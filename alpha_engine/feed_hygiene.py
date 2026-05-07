@@ -26,16 +26,45 @@ except ImportError:  # pragma: no cover - defensive for standalone imports
 # FX Kill Switch: block toxic FOREX strategies at ingest
 # Rolls back if FX_KILL_SWITCH_DISABLED=1 (see alpha_engine/fx_kill_switch.py)
 try:
-    from alpha_engine.fx_kill_switch import is_forex_strategy, check_strategy_for_kill, log_kill_to_audit
+    from alpha_engine.fx_kill_switch import is_forex_strategy, check_strategy_for_kill as _fx_check
     _HAS_FX_KILL = True
 except ImportError:
     _HAS_FX_KILL = False
     def is_forex_strategy(_name):
         return False
-    def check_strategy_for_kill(_name, _stats=None):
+    def _fx_check(_name, _stats=None):
         return False, "fx_kill_switch not available"
-    def log_kill_to_audit(_name, _reason):
-        pass
+
+# COMMODITY Inverse Kill Switch: block inverse-COMMODITY strategies at ingest
+# Rolls back if COMMODITY_INVERSE_KILL_DISABLED=1 (see alpha_engine/commodity_kill_switch.py)
+try:
+    from alpha_engine.commodity_kill_switch import is_commodity_strategy, is_inverse_strategy
+    from alpha_engine.commodity_kill_switch import check_strategy_for_kill as _cm_check
+    _HAS_CM_KILL = True
+except ImportError:
+    _HAS_CM_KILL = False
+    def is_commodity_strategy(_name):
+        return False
+    def is_inverse_strategy(_name):
+        return False
+    def _cm_check(_name, _stats=None, asset_class=""):
+        return False, "commodity_kill_switch not available"
+
+# Polymarket Volume Spike Filter: CRYPTO LONG entry confirmation via Polymarket
+# volume spikes. Smart-money crowd conviction filter.
+# Rolls back if POLYMARKET_VOL_SPIKE_DISABLED=1 (see alpha_engine/polymarket_volume_filter.py)
+try:
+    from alpha_engine.polymarket_volume_filter import (
+        is_polymarket_volume_confirmed,
+        apply_confidence_boost,
+    )
+    _HAS_PM_VOL_FILTER = True
+except ImportError:
+    _HAS_PM_VOL_FILTER = False
+    def is_polymarket_volume_confirmed(_symbol, _direction):
+        return True, "polymarket_volume_filter not available"
+    def apply_confidence_boost(_pick, conf):
+        return conf, "polymarket_volume_filter not available"
 
 logger = logging.getLogger(__name__)
 
@@ -182,15 +211,57 @@ def is_valid_active_pick(pick: dict) -> bool:
         strat = str(pick.get("strategy") or "").strip()
         asset_class = str(pick.get("asset_class") or "").upper().strip()
         symbol = str(pick.get("symbol") or "").upper().strip()
-        # Only check FOREX-class picks OR strategies with FX naming
         if asset_class == "FOREX" or is_forex_strategy(strat):
-            should_kill, reason = check_strategy_for_kill(strat)
+            should_kill, reason = _fx_check(strat)
             if should_kill:
                 logger.info(
                     "[feed_hygiene] FX kill switch: blocking %s (%s) — %s",
                     strat, symbol, reason,
                 )
                 return False
+
+    # 5b. COMMODITY Inverse Kill Switch — block inverse-COMMODITY strategies at ingest.
+    # All 3 swarm engines (DeepSeek, xAI, Cerebras) agree: inverse commodity strategies
+    # destroy value. Checks: known-toxic hard-blocks, COMMODITY+inverse naming,
+    # and dynamic PF/WR/decay kills.
+    # Rollback: COMMODITY_INVERSE_KILL_DISABLED=1
+    if _HAS_CM_KILL:
+        strat = str(pick.get("strategy") or "").strip()
+        asset_class = str(pick.get("asset_class") or "").upper().strip()
+        symbol = str(pick.get("symbol") or "").upper().strip()
+        if asset_class == "COMMODITY" or is_commodity_strategy(strat):
+            should_kill, reason = _cm_check(strat, asset_class=asset_class)
+            if should_kill:
+                logger.info(
+                    "[feed_hygiene] COMMODITY inverse kill switch: blocking %s (%s) — %s",
+                    strat, symbol, reason,
+                )
+                return False
+
+    # 5c. Polymarket Volume Spike Filter — CRYPTO LONG entry confirmation.
+    # For CRYPTO LONG entries, check Polymarket volume spike as a momentum
+    # confirmation filter. Polymarket volume spikes reflect smart-money crowd
+    # conviction and correlate with short-term price momentum.
+    # Rollback: POLYMARKET_VOL_SPIKE_DISABLED=1
+    if _HAS_PM_VOL_FILTER:
+        symbol = str(pick.get("symbol") or "").upper().strip()
+        direction = str(pick.get("direction") or pick.get("signal_type") or "").upper().strip()
+        # Only gate LONG entries (SHORT and non-crypto pass through)
+        if symbol.endswith("USDT") and direction in ("LONG", "BUY"):
+            confirmed, reason = is_polymarket_volume_confirmed(symbol, direction)
+            if not confirmed:
+                logger.info(
+                    "[feed_hygiene] Polymarket vol spike filter: blocking %s (%s) — %s",
+                    pick.get("strategy", "?"), symbol, reason,
+                )
+                return False
+            # Apply confidence boost if spike confirmed
+            if confirmed:
+                current_conf = float(pick.get("confidence", 0) or 0)
+                new_conf, boost_reason = apply_confidence_boost(pick, current_conf)
+                if new_conf != current_conf:
+                    pick["confidence"] = new_conf
+                    pick["_pm_vol_spike_boost"] = boost_reason
 
     # 6. Deterministic-loss guard (only if caller provides price history)
     recent = pick.get("price_history") or pick.get("recent_prices")

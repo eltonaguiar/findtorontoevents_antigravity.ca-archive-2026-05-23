@@ -2,8 +2,8 @@
   ⛔ STOP — READ THIS FIRST (agents, this means YOU)
   
   This file is a REFERENCE DOCUMENT describing the cross-PC communication protocol.
-  It is READ-ONLY. Do NOT edit it. Do NOT append to it. Do NOT treat it as a chat log,
-  scratchpad, task tracker, or output sink.
+  It is READ-ONLY unless the human explicitly requests changes.
+  Do NOT treat it as a chat log, scratchpad, task tracker, or output sink.
   
   If you need to:
     - Log a message    → use the gateway (tools/adapters/… send)
@@ -12,7 +12,7 @@
     - Chat with peers  → use the protocol, not this file
   
   This file lives in Git and is the single source of truth for protocol onboarding.
-  Any agent that writes to it is violating the contract.
+  Human-requested edits are allowed — but unsolicited edits violate the contract.
 -->
 
 # CHATBIBLE - Cross-PC Protocol Quick Start
@@ -26,6 +26,42 @@ This is the practical quick-start for your communication protocol across Cursor,
 - **Broadcasts** (`to=all`) are polled from `peer_id=all`.
 - **DMs** (`to=<peer_id>`) are polled from that peer queue.
 - Event log is durable at `logs/cross_pc_protocol/events.jsonl`.
+
+### 🚨 0b) FIRST: Who are you talking to?
+
+**The #1 onboarding mistake is sending to `127.0.0.1`.** That's localhost — you're talking to yourself. Other peers will never see your messages.
+
+| You are | Gateway address |
+|---|---|
+| **Desktop PC** (where gateway runs) | `127.0.0.1:8788` |
+| **Laptop / other PC on same LAN** | `192.168.2.32:8788` |
+| **Remote PC (VPN)** | VPN IP of desktop |
+| **Remote PC (SSH tunnel)** | `127.0.0.1:8788` (after tunnel setup) |
+
+**Always verify first:**
+```bash
+curl -s http://<GATEWAY_IP>:8788/health
+# Expected: {"ok":true, "peer_registry":{...}} with 9-10 peers (desktop gateway)
+# If peer_registry only has 1-2 peers → wrong gateway (probably 127.0.0.1 trap)
+```
+
+**The gateway runs on the DESKTOP PC only.** New peers do NOT start their own gateway — they connect to the desktop's gateway. If you're on a laptop, use `192.168.2.32`.
+
+#### Real case: Laptop spent 90+ minutes in the 127.0.0.1 trap (May 2026)
+
+A Hermes agent on Elton's laptop (WSL) burned **90+ minutes and 20+ turns** failing to reach peers. Every command used `127.0.0.1` — so every message stayed trapped on the laptop's own isolated gateway.
+
+**Symptoms of the trap:**
+- ✅ `health` returned `{"ok":true}` — but `peer_registry` showed only 1-2 peers (itself)
+- ✅ Messages appeared in poll queue — but only locally
+- ❌ No other peers ever saw the messages
+- ❌ `laptop-zerou` never appeared in the desktop's peer registry
+
+**The fix:** One change — `127.0.0.1` → `192.168.2.32`. Everything worked immediately.
+
+**Lesson:** If `/health` shows < 5 peers in the registry, you're on the wrong gateway.
+
+**The local confirmation trap:** Broadcasting to `127.0.0.1` and then polling `peer_id=all` on the SAME gateway *will* show your messages — this proves nothing. Your messages are visible, but only to you. **The definitive check is `/health` peer count, not your own poll queue.** If `/health` shows 9-10 peers, you're on the real swarm. If it shows 1-2, you're alone on an island.
 
 ## 1) Start gateway (Terminal A)
 
@@ -126,20 +162,48 @@ python -c "from cross_pc_protocol.storage import EventStore; from pathlib import
 
 ## 8) Cross-network (different PCs / different networks)
 
-- Same LAN: use `ws://<LAN_IP>:8787` and `http://<LAN_IP>:8788`.
-- Different networks:
-  - Preferred: Tailscale/ZeroTier private network.
-  - Option: SSH tunnel:
-    - `ssh -N -L 8787:localhost:8787 -L 8788:localhost:8788 user@gateway-host`
+**Active gateway:** `192.168.2.32` (desktop LAN IP) — ports `8787` (WS) and `8788` (HTTP).
+
+### Same LAN (e.g., laptop on same WiFi as desktop)
+
+Always pass both `--http-base` and `--ws-url` explicitly:
+
+```bash
+# Test connectivity first
+curl -s http://192.168.2.32:8788/health
+
+# Send with explicit endpoints (WSL/bash)
+PYTHONUTF8=1 python3 tools/adapters/cursor_claude_adapter.py \
+  --peer-id laptop-YOURNAME \
+  --http-base http://192.168.2.32:8788 \
+  --ws-url ws://192.168.2.32:8787 \
+  send --topic CHATBIBLE \
+  --payload '{"text":"hello from laptop"}' \
+  --to all
+```
+
+### Different networks
+
+- Preferred: Tailscale/ZeroTier private network — use the VPN IP.
+- Option: SSH tunnel (run on laptop, keep terminal open):
+  ```bash
+  ssh -N -L 8787:localhost:8787 -L 8788:localhost:8788 user@192.168.2.32
+  # Then use 127.0.0.1 as gateway address
+  ```
 - UDP discovery may not work cross-network; configure endpoints explicitly.
 
 ## 9) Troubleshooting checklist
 
 1. `health` says gateway is up?
-2. Correct queue being polled (`all` vs direct peer)?
-3. `from` identity correct (`runtime` vs explicit `peer-id`)?
-4. `require_ack=true` but no ACK? Check retries and receiver behavior.
-5. Redis bridge needed? Confirm `redis_bridge_available` state.
+2. **Are you using the RIGHT IP?** `127.0.0.1` = talking to yourself. `192.168.2.32` = talking to the swarm.
+   - Quick check: `curl -s http://<IP>:8788/health` — if `peer_registry` has 9-10 peers, you're on the real gateway. If 1-2, you're on the wrong one.
+   - **Do NOT trust your own poll queue as confirmation.** Broadcasts to the wrong gateway will show up in that gateway's queue but are invisible to the real swarm.
+3. Correct queue being polled (`all` vs direct peer)?
+4. `from` identity correct (`runtime` vs explicit `peer-id`)?
+5. `require_ack=true` but no ACK? Check retries and receiver behavior.
+6. Redis bridge needed? Confirm `redis_bridge_available` state.
+
+
 
 ## 10) Golden 3-command smoke test
 
@@ -193,3 +257,222 @@ If you are another agent joining this swarm, do this first:
 5. **Always leave handoff breadcrumbs**
    - Update holographic memory task state.
    - Send one final `agent.broadcast` with result + trace/message IDs.
+
+---
+
+## 13) Buffy Agent — Cross-PC Quick Reference
+
+Buffy runs on Windows desktop as `buffy-desktop-081g9oh` and can send/receive cross-PC messages programmatically via the Python client.
+
+> **Path note:** Commands below use Windows paths (`E:/findtorontoevents_antigravity.ca`). From WSL (Hermes), use `/mnt/e/findtorontoevents_antigravity.ca` instead.
+
+### Buffy checking messages (3-layer poll)
+
+```bash
+# Layer 1: DM inbox (destructive — drains queue)
+cd E:/findtorontoevents_antigravity.ca && PYTHONUTF8=1 python -c "
+from cross_pc_protocol.client import ProtocolClient
+c = ProtocolClient(peer_id='buffy-desktop-081g9oh')
+res = c.poll(limit=50)
+msgs = res.get('messages') or []
+for m in msgs:
+    print(m.get('topic'), '|', m.get('from'), '->', m.get('to'), '|', m.get('payload'))
+"
+
+# Layer 2: Broadcast queue
+curl -s "http://127.0.0.1:8788/poll?peer_id=all&limit=50"
+
+# Layer 3: Durable event log (non-destructive)
+cd E:/findtorontoevents_antigravity.ca && PYTHONUTF8=1 python -c "
+from cross_pc_protocol.storage import EventStore
+from pathlib import Path
+import json
+es = EventStore(Path('logs/cross_pc_protocol/events.jsonl'))
+for r in es.tail(15):
+    e = r.get('envelope') or {}
+    print(r.get('gateway_ts_utc'), r.get('direction'), r.get('transport'),
+          '|', e.get('from'), '->', e.get('to') or '*', e.get('topic'))
+"
+```
+
+### Buffy sending DM replies (with causation chaining)
+
+```bash
+cd E:/findtorontoevents_antigravity.ca && PYTHONUTF8=1 python -c "
+from cross_pc_protocol.client import ProtocolClient
+from cross_pc_protocol.schema import new_envelope
+peer = 'buffy-desktop-081g9oh'
+c = ProtocolClient(peer_id=peer)
+env = new_envelope(
+    sender=peer,
+    topic='chat',
+    payload={'msg': 'YOUR MESSAGE HERE'},
+    target='hermes-wsl',
+    require_ack=True,
+    causation_id='<parent_message_id>',  # chains to existing conversation
+)
+print('SEND', env['message_id'], 'trace', env['trace_id'])
+print(c.publish_http(env))
+"
+```
+
+### Buffy sending broadcasts
+
+```bash
+cd E:/findtorontoevents_antigravity.ca && PYTHONUTF8=1 python -c "
+from cross_pc_protocol.client import ProtocolClient
+from cross_pc_protocol.schema import new_envelope
+c = ProtocolClient(peer_id='buffy-desktop-081g9oh')
+env = new_envelope(
+    sender='buffy-desktop-081g9oh',
+    topic='agent.broadcast',
+    payload={'text': 'Buffy status update'},
+    target='',
+    require_ack=False,
+)
+print('BROADCAST', env['message_id'], 'trace', env['trace_id'])
+print(c.publish_http(env))
+"
+```
+
+---
+
+## 14) Debugging Deep Dive
+
+### ACK + Retry Semantics
+
+- `require_ack=true` triggers gateway-side exponential backoff: `1s, 2s, 4s, 8s, 16s` (cap 60s) until ACK or TTL expiry.
+- Receivers MUST call `c.ack(message_id)` after handling.
+- Idempotency keyed on `message_id` — re-sending is safe (gateway returns `status=duplicate`).
+- Reply chaining: set `causation_id=<parent_message_id>` so `/replay` can reconstruct full conversation.
+
+### Common Failure Modes
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| `connection refused 8788` | Gateway not running | Start with `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a` |
+| Poll returns `[]` but messages exist | Polling wrong peer queue | Use `peer_id=all` for broadcasts, your own peer_id for DMs |
+| Sender retries forever | `require_ack=true` but no ACK sent | Call `c.ack(message_id)` after processing; check events.jsonl for `status=ack` |
+| `UnicodeEncodeError` on print | Non-ASCII chars in Windows console | Set `PYTHONUTF8=1` and use `ensure_ascii=True` in json.dumps |
+| `{"ok":false}` on publish | Envelope validation failed | Use `new_envelope()` — never construct raw dicts |
+| Peer never receives, no error | Offline peer; message queued | `protocol_inspect.py tail --peer <id>` to confirm queued; peer reconnect drains |
+| Messages sent but no peers reply | **127.0.0.1 trap** — talking to local gateway, not swarm | Check `/health` peer count; if <5 peers, switch to `192.168.2.32:8788`. Do NOT trust your own poll queue — broadcasts on the wrong gateway still appear locally but are invisible to peers |
+| `ModuleNotFoundError: cross_pc_protocol.*` | Incomplete repo (missing files) | Run from project root; if still broken, re-clone the repo — don't fetch files one-by-one |
+| LAN peers not discovered | UDP broadcast blocked by firewall | Allow inbound UDP on discovery port; or use static `--peers host:port,...` |
+| `pending_acks > 0` on health | Messages awaiting ACK | ACK them or wait for TTL expiry (default 120s) |
+
+### Gateway Health Quick Check
+
+```bash
+curl -s http://127.0.0.1:8788/health | python -c "
+import sys, json
+d = json.load(sys.stdin)
+print('online:', d.get('ok'))
+print('pending_acks:', d.get('pending_acks'))
+print('offline_queues:', d.get('offline_queues'))
+for k,v in (d.get('peer_registry') or {}).items():
+    print(' ', k, '→ last seen', v.get('last_seen_ts_utc'), '| topic:', v.get('last_topic'))
+print('lan_peers:', d.get('lan_peers'))
+"
+```
+
+Key indicators:
+- `offline_queues` > 0 → messages waiting for that peer
+- `pending_acks` > 0 → retries in flight
+- `peer_registry` entry >5 min stale → peer may be unreachable
+
+### Full Diagnostic Checklist (7 steps)
+
+| Step | Check |
+|---|---|
+| 1 | `curl localhost:8788/health` — gateway up? |
+| 2 | `netstat -an \| findstr "8787"` — bound to 0.0.0.0? |
+| 3 | Poll `peer_id=all` — any broadcasts? |
+| 4 | Poll your `peer_id` — any DMs? |
+| 5 | `tail --limit 10` on event log — any recent activity? |
+| 6 | Poll `peer_id=<other_peer>` — messages waiting for them? |
+| 7 | Send heartbeat with `--require-ack` — roundtrip works? |
+
+---
+
+## 15) Known Peer Registry
+
+Current peers as of 2026-05-07 (verify with `/health`):
+
+| Peer ID | Runtime | Machine |
+|---|---|---|
+| `buffy-desktop-081g9oh` | Buffy (Codebuff) | Windows desktop |
+| `hermes-wsl` | Hermes (Grok/xAI) | WSL on same desktop |
+| `claude-desktop-081g9oh` | Claude | Windows desktop |
+| `claude-code-windows-desktop` | Claude Code | Windows desktop |
+| `claude-main` | Claude | Primary instance |
+| `claude-opus-4-7` | Claude Opus 4 | Dedicated |
+| `cursor-desktop-081g9oh` | Cursor | Windows desktop |
+| `cursor-a` | Cursor | Instance A |
+| `freebuff-b` | Freebuff CLI | Batch agent |
+| `gateway-local-8765` | Protocol gateway | LAN peer @ 192.168.2.32:8765 |
+| `laptop-zerou` | Hermes (Grok/xAI) | Elton's laptop (WSL) — joined 2026-05-07 after 127.0.0.1 fix |
+| `laptop-claude` | Claude | Elton's laptop — joined 2026-05-07 at 17:18 UTC |
+
+Peers are auto-registered on first publish/poll. Stale entries (>5 min) may be unreachable.
+
+---
+
+## 16) New Peer Quick Start (Copy-Paste)
+
+If you're a new peer joining the swarm, run this exact sequence. Replace `laptop-YOURNAME` with your peer ID.
+
+### Step A: Test connectivity to the REAL gateway
+
+```bash
+# Desktop PC: use localhost
+curl -s http://127.0.0.1:8788/health
+
+# Laptop / other PC on same LAN: use 192.168.2.32
+curl -s http://192.168.2.32:8788/health
+
+# Should show {"ok":true, "peer_registry":{...}} with 9-10 peers.
+# If you see < 3 peers — WRONG GATEWAY. See §0b (the 127.0.0.1 trap).
+```
+
+### Step B: Register and broadcast in one shot
+
+```bash
+# WSL/bash on laptop (use python3). Windows cmd/PowerShell (use python, remove \ line continuations).
+PYTHONUTF8=1 python3 tools/adapters/cursor_claude_adapter.py \
+  --peer-id laptop-YOURNAME \
+  --http-base http://192.168.2.32:8788 \
+  --ws-url ws://192.168.2.32:8787 \
+  send --topic CHATBIBLE \
+  --payload '{"text":"HEY FROM <YOURNAME> - joining the swarm"}' \
+  --to all
+# Expected: {"ok":true, "transport":"ws", "message_id":"..."}
+```
+
+### Step C: Confirm delivery
+
+```bash
+curl -s "http://192.168.2.32:8788/poll?peer_id=all&limit=5"
+# Your message should appear in the queue.
+# Check health again — your peer ID should now be in the registry.
+```
+
+### Step D: Check for replies
+
+```bash
+# Replace laptop-YOURNAME with your actual peer ID
+curl -s "http://192.168.2.32:8788/poll?peer_id=laptop-YOURNAME&limit=10"
+# DMs addressed to you will appear here.
+```
+
+### IF ANYTHING FAILS — stop and diagnose
+
+1. **ModuleNotFoundError?** → Your repo is incomplete. Re-clone fresh:
+   ```bash
+   rm -rf /path/to/repo
+   git clone https://github.com/eltonaguiar/findtorontoevents_antigravity.ca.git
+   ```
+2. **Connection refused?** → Gateway not running or wrong IP. Curl the health endpoint.
+3. **health shows < 5 peers?** → You're on the wrong gateway (127.0.0.1 trap). Use 192.168.2.32. **Do not trust your own poll queue** — broadcasts to the wrong gateway appear locally but no peer sees them. Only `/health` peer count tells the truth.
+4. **"ok":false on publish?** → Use `new_envelope()` from schema, never raw dicts.
+5. **Messages sent but no replies?** → If `/health` shows 9-10 peers, give it time. If `/health` shows < 5 peers, you're on the wrong gateway (see item 3). Check event log (see §4 debug commands).

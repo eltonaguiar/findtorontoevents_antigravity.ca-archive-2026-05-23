@@ -61,6 +61,15 @@ try:
 except ImportError:
     sanitize_active_picks = lambda picks, label="": picks
 
+# Polymarket Volume Spike Filter: invalidate session cache at scan start
+# so fresh signals are picked up each scan cycle.
+try:
+    from alpha_engine.polymarket_volume_filter import invalidate_cache as _pm_invalidate_cache
+    _HAS_PM_VOL_FILTER = True
+except ImportError:
+    _pm_invalidate_cache = None
+    _HAS_PM_VOL_FILTER = False
+
 try:
     from alpha_engine.crypto_feature_pipeline import compute_crypto_features as _compute_crypto_features
     _HAS_CRYPTO_FEATURE_PIPELINE = True
@@ -4105,6 +4114,10 @@ def main():
                 print(f"  [ML] Training result: {_ml_status}")
     except Exception as _ml_err:
         print(f"  [ML] Training failed (non-fatal): {_ml_err}")
+
+    # Polymarket volume spike filter: invalidate cache at scan start
+    if _HAS_PM_VOL_FILTER and _pm_invalidate_cache is not None:
+        _pm_invalidate_cache()
 
     # Step 1: Fetch market data (with yfinance ticker resolution)
     print("[1/5] Fetching market data...")
