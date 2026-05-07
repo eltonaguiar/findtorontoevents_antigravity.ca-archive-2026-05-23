@@ -2045,19 +2045,21 @@ def print_report(report: dict) -> None:
 #
 # 2026-05-06: closed_picks.json had 0/7,867 picks with these fields populated
 # (elite_score was present on 6,383, but score/trust_score/smart_score/grade/
-# strat_fwd_wr/trust_tier were all 0). Root cause: resolve_active_non_crypto
-# and run_outcome_resolver write to closed_picks.json without copying them.
+# 2026-05-07: Add method_a_score + ml_composite_score (actual scoring fields)
+# and ml_score (alias). strat_fwd_wr removed — it is nested under
+# forward_validation (pick["forward_validation"]["strat_fwd_wr"]), not a
+# top-level key, so the old top-level lookup always returned None.
 SCORE_FIELDS_TO_PRESERVE = (
     "score",
     "trust_score",
     "smart_score",
     "grade",
-    "strat_fwd_wr",
     "trust_tier",
-    # elite_score and ml_score are already well-populated in closed_picks.json
-    # (6,383/7,867 and 1,723/7,867 respectively) but we preserve them too so
-    # re-resolution passes don't regress coverage.
+    # Written by scanner.py / ml_ranker.py at pick creation time.
     "elite_score",
+    "method_a_score",
+    "ml_composite_score",
+    # Alias for ml_composite_score — some pipelines use this name.
     "ml_score",
 )
 
