@@ -241,6 +241,12 @@ BANNED_SYSTEMS = {
     "Dividend Aristocrats",               # 0% WR, 8 trades, -50% PnL — zero edge on equity div plays
     "futures_ema_stack_momentum",          # 0/4=0% WR, 7 zombie picks — killed 2026-04-02
     "quan_engine_scalp",                   # 0% WR, -794% total PnL zombie — killed 2026-04-22
+    # 2026-05-06 P0-B: quan_engine base 0 closed/0 active — proactive block
+    "quan_engine",
+    # 2026-05-06 P1-E: futures_momentum 0% WR on 56 closed, PF 0.00, 8 active picks
+    "futures_momentum",
+    # Day-2 audit kills (2026-05-06): wins-it-all-loses-it and large-n bleeders
+    "combined_confidence",  # 52.2% WR, PF 0.28, n=23 — kills wins, bleeds on losses
 }
 
 # ── High Volume FOMO Protection ─────────────────────────────────────
@@ -419,10 +425,10 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "commodity": {
-        # 2026-04-15: NEW — futures_momentum (43% WR n=284 +16.7% PnL),
-        # cftc_cot_commercial_signal (active picks), cta_cross_asset_tsmom
+        # 2026-04-15: futures_momentum (43% WR n=284 +16.7% PnL).
+        # 2026-05-06 KILLED: 0% WR on 56 closed, PF 0.00 — removed from allowlist.
         "allowlist": {
-            "futures_momentum", "cftc_cot_commercial_signal", "cot_positioning",
+            "cftc_cot_commercial_signal", "cot_positioning",
             "cta_cross_asset_tsmom", "cta_commodity_momentum_term",
             # "futures_ema_stack_momentum",  # REMOVED: 0/4=0% WR, killed 2026-04-02
             # "ema_stack_momentum",           # REMOVED: same strategy, also killed
@@ -449,7 +455,7 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "bond": {
-        "allowlist": {"cta_tsmom_blend", "cot_positioning", "futures_momentum"},
+        "allowlist": {"cta_tsmom_blend", "cot_positioning"},  # futures_momentum KILLED 2026-05-06
         "min_trades": 5,
         "min_wr": 40.0,
         "min_pf": 1.00,
@@ -460,8 +466,7 @@ NON_CRYPTO_POLICY = {
         "allowed_trust": {"PROVEN", "RELIABLE", "DEVELOPING"},
     },
     "futures": {
-        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term",
-                      "futures_momentum"},  # futures_ema_stack_momentum REMOVED: 0/4=0% WR
+        "allowlist": {"cot_positioning", "cta_tsmom_blend", "cta_commodity_momentum_term"},  # futures_momentum KILLED 2026-05-06
         "min_trades": 5,
         "min_wr": 40.0,
         "min_pf": 1.00,
