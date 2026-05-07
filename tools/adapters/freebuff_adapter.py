@@ -60,18 +60,32 @@ async def _run(args: argparse.Namespace) -> int:
     else:
         # Poll self inbox + all inbox (broadcasts go to peer "all")
         results = []
+        acks_sent = []
         peers_to_poll = [args.peer_id]
         if args.poll_peer and args.poll_peer != args.peer_id:
             peers_to_poll.append(args.poll_peer)
         for peer in peers_to_poll:
-            r = client.poll(limit=args.limit)
+            r = client.poll(peer_id=peer, limit=args.limit)
             if peer != args.peer_id:
                 r["peer_id"] = peer  # annotate which inbox
             results.append(r)
+            # Auto-ACK any messages that require acknowledgment
+            for msg in r.get("messages", []):
+                if msg.get("require_ack"):
+                    msg_id = msg.get("message_id", "")
+                    if msg_id:
+                        try:
+                            ack_result = client.ack(msg_id)
+                            acks_sent.append({"message_id": msg_id, "ack": ack_result})
+                        except Exception as exc:
+                            acks_sent.append({"message_id": msg_id, "error": str(exc)})
+        output = {"ok": True, "polls": results}
+        if acks_sent:
+            output["acks_sent"] = acks_sent
         if len(results) == 1:
-            print(json.dumps(results[0], indent=2))
+            print(json.dumps(output, indent=2))
         else:
-            print(json.dumps({"ok": True, "combined": results}, indent=2))
+            print(json.dumps(output, indent=2))
 
     await client.close_ws()
     return 0
