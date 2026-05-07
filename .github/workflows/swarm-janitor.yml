@@ -13,6 +13,9 @@ on:
     - cron: "0 4 * * *"   # daily 04:00 UTC
   workflow_dispatch:
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   janitor:
     runs-on: ubuntu-latest
@@ -20,7 +23,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Run swarm janitor
