@@ -1196,6 +1196,24 @@ note.
 | 1 | V1 | ✅ re-confirmed — 17/69 active + 22/227 active_raw carry source_system=ueps (2026-05-07) |
 | 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC; all prereqs met; implement on that run |
 
+**2026-05-07 loop iteration findings (~04Z, parallel run):**
+- **V1**: ✅ confirmed — 5/208 active_raw carry ueps (0/52 active; UEPS bypass OFF until 2026-05-15 by design; V1 criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0/271 EQUITY closed picks have timeframe=POSITION (all have `timeframe=None`). Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows "Update goldmine data - 2026-05-07 00:59 UTC [skip ci]".
+- **V6**: ✅ re-confirmed — 52/52 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **Hourly audit context** (02Z/03Z reports by separate agents): EQUITY 7d PF=3.60 (T1 candidate after goldmine_6x_consensus kill); CRYPTO 7d PF=1.70 (T2 floor reached); COMMODITY `futures_momentum` 24h WR=0% (n=23) P1 kill candidate gated on 3-AI consensus per mutation protocol. `cftc_cot_commercial_signal` COMMODITY positive (PF=7.44, WR=79%) — preserve. These are in hourly audit scope, not in our queue.
+- **B13 hook point re-verified at 04Z**: `quality_gates.py:4075` `_crypto_short_gate_block_reason` call; insert point at :4079 (unchanged after B5 merge). Explore-agent review confirmed. Implementation plan complete.
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15.
+- **B13 soak**: ~41h remaining (expires 2026-05-08 21:20 UTC). Two AI reviews done. No-code-before-soak rule strictly honored.
+- **Consecutive no-progress count: 2** (prior 00Z run = 1; this 04Z run = 2; no escalation per §7 exception — B13 imminent within 2 days).
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC; hook verified at :4079; two AI reviews done; implement on 2026-05-08 21:20+ run |
+
 ## 7. When to stop
 
 The loop completes when:
