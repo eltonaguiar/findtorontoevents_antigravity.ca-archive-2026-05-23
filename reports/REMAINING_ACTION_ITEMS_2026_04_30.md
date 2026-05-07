@@ -1177,6 +1177,25 @@ note.
 | 24 | B5 | ✅ merged #843 — 2026-05-06T17:12 UTC |
 | 26 | B13 | ⏳ soak ends 2026-05-08 21:20 UTC (only remaining gate; B5 ✅ cleared); two AI reviews done (reports/feedback/B13-*-2026-05-*.md); ready to implement |
 
+**2026-05-07 loop iteration findings (~this run, post-prior run):**
+- **V1**: ✅ confirmed — 17/69 active picks carry source_system=ueps (22/227 active_raw) in dashboard_data.json. UEPS bypass flag OFF by design until 2026-05-15; V1 criterion met per B28 architectural note.
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes (flag output observed).
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present.
+- **V5**: ✅ re-confirmed — "Forward scan 2026-05-07 00:31 UTC [skip ci]" auto-commit present in `data/earnings/` git log.
+- **V6**: ✅ re-confirmed — 69/69 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **Open PRs in our queue**: none newly merged since prior run. PRs outside queue (#846 B18 shadow panel, #849 Copilot draft, #854 chore, #855 hourly audit) left for human review.
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; 5d 6h elapsed; soak gate expires **2026-05-08 21:20 UTC** (~1d 20h remaining). B5 gate ✅ already cleared. Single gate remaining: time.
+- **No escalation warranted**: B13 unblocks within 24h. Per prior session note (2026-05-05), escalation is paused when B13 is imminent. Next run on or after 2026-05-08 21:20 UTC should begin B13 implementation.
+- **Consecutive no-progress count: 1** (no V row flips; no 🟢 row consumed; B13 gate not yet expired).
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 1 | V1 | ✅ re-confirmed — 17/69 active + 22/227 active_raw carry source_system=ueps (2026-05-07) |
+| 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC; all prereqs met; implement on that run |
+
 ## 7. When to stop
 
 The loop completes when:
