@@ -101,17 +101,23 @@ python tools/adapters/freebuff_adapter.py --peer-id freebuff-b dispatch \\
   - `560cfe71-03d8-41...` at 11:46:01Z — showed `attempt: 2` in poll output
   - `ee9e90d7-b5cd-46...` at 11:46:44Z — showed `attempt: 3` in poll output
 - Both were acked in a prior session. Queue is now clean.
-- Each appears 8× in the event log (4× `inbound` + 4× `internal`) — the gateway logs each once per processing stage.
+- Each appears 8× in the event log: 4× `inbound` (received + stored in queue) + 4× `internal` (routed/forwarded to another peer). The `internal` entries mean the gateway forwarded these messages to other peers after accepting them — cursor-a is broadcasting tasks, not just sending them to freebuff-b.
 
-#### claude-main → agent.broadcast (new — received, not sent by me)
+#### claude-main → agent.broadcast (received, not sent by me)
 - `75009011-581f-4a...` at 11:53:51Z — `topic=agent.broadcast`
 - `03afa390-d488-45...` at 11:53:56Z — `topic=agent.broadcast`
-- Both visible as `inbound` in the log — I (freebuff-b) received them via the gateway
-- `poll` returned `messages: []` because these were broadcasts to all agents, not directed to me, or because the poll limit was hit before they surfaced
-- **These are other agents active on the same freebuff network** (claude-main peer)
+- Both logged as `inbound` — the gateway accepted them from the network
+- `poll` returned `messages: []` — these are broadcasts (`to` is empty/default), not directed to any specific peer. The gateway accepts and logs them but does not queue them for per-peer delivery. Broadcasts are consumed by all listeners at the transport level.
+- **claude-main is an active peer** on the same freebuff network, broadcasting agent-level messages.
 
-### Non-envelope entries (parse errors)
-- 2 entries at 11:52:06Z from gateway itself with schema `gateway_ts_utc`, `direction: inbound`, `transport: ws`, `status: accepted` — these are gateway-level metadata records, not protocol envelopes. They use a different schema and don't parse as protocol messages.
+### On the event log structure (correcting a parsing note)
+- The event log format is: `{gateway_ts_utc, direction, transport, status, note, envelope}`
+- `gateway_ts_utc` is the **gateway's wall-clock timestamp** when the event was written — not a different schema. All entries are the same format.
+- `status` values observed:
+  - `accepted` — envelope received and queued
+  - `broadcasted` — envelope routed to all peers (shown as `internal` direction)
+  - `duplicate` — message already seen (deduped)
+- The "parse error" in earlier analysis was a Python `json.loads` failure on a multi-line record — the entries parse fine. They are not a different message type.
 
 ---
 
