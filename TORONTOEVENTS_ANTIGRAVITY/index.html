@@ -122,6 +122,83 @@
                  // Keep if start is upcoming OR end is today-or-later (still running)
                  return _ed.substring(0, 10) >= _today || _end.substring(0, 10) >= _today;
                });
+
+               // 2026-05-07 fix: today's events whose start time has already
+               // passed in Toronto local time get hidden by the React widget's
+               // default "Ongoing Hidden" toggle (it gates on start < now).
+               // The "🔥 Today" chip uses a date-string match so it bypasses
+               // that gate; "All Dates" does not — so today's already-started
+               // dating/etc events are invisible under All Dates even though
+               // they DO show under Today.
+               //
+               // Bump such events' start timestamps to a future moment that is
+               // still on the same Toronto-local date, so React's gate no
+               // longer drops them while the displayed "MAY 7" label stays
+               // correct. We skip multi-day events (their start is allowed to
+               // be in the past — they're "actually ongoing" and have separate
+               // handling at applyFilters line ~3629).
+               try {
+                 var __nowMs = Date.now();
+                 var __torKey = function (d) {
+                   try {
+                     return d.toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+                   } catch (_) {
+                     return d.toISOString().slice(0, 10);
+                   }
+                 };
+                 var __torTodayKey = __torKey(new Date(__nowMs));
+                 // Aim 5 minutes ahead of "now". If that crosses Toronto
+                 // midnight, fall back to +1 minute. If THAT also crosses
+                 // (i.e. we are within the last minute of the local day),
+                 // skip the bump entirely — there is nothing meaningful to
+                 // surface this late.
+                 var __bumpMs = __nowMs + 5 * 60 * 1000;
+                 if (__torKey(new Date(__bumpMs)) !== __torTodayKey) {
+                   __bumpMs = __nowMs + 60 * 1000;
+                 }
+                 var __canBump = __torKey(new Date(__bumpMs)) === __torTodayKey;
+                 var __bumpedIso = __canBump ? new Date(__bumpMs).toISOString() : null;
+                 if (__bumpedIso) {
+                   events.forEach(function (e) {
+                     var raw = String(e.date || e.start_date || e.startDate || '');
+                     if (!raw) return;
+                     var start = new Date(raw);
+                     if (isNaN(start.getTime())) return;
+                     // Only events on today's Toronto-local date.
+                     if (__torKey(start) !== __torTodayKey) return;
+                     // Only events whose start has already passed.
+                     if (start.getTime() >= __nowMs) return;
+                     // Skip multi-day (>24h span) — those are handled by the
+                     // active-today exception in applyFilters().
+                     var endRaw = e.end_date || e.endDate;
+                     if (endRaw) {
+                       var end = new Date(endRaw);
+                       if (!isNaN(end.getTime()) &&
+                           (end.getTime() - start.getTime()) > 86400000) {
+                         return;
+                       }
+                     }
+                     if (e.date) e.date = __bumpedIso;
+                     if (e.start_date) e.start_date = __bumpedIso;
+                     if (e.startDate) e.startDate = __bumpedIso;
+                   });
+                 }
+               } catch (_) {}
+
+               // Re-serialise so the fetch wrapper hands React the
+               // filtered+bumped set instead of the original unfiltered text.
+               // applyFilters() relies on having eventData for every visible
+               // card (PR #750 background), so React's view and __RAW_EVENTS__
+               // staying in sync here is the safer mode.
+               try {
+                 if (Array.isArray(parsed)) {
+                   txt = JSON.stringify(events);
+                 } else if (parsed && Array.isArray(parsed.events)) {
+                   parsed.events = events;
+                   txt = JSON.stringify(parsed);
+                 }
+               } catch (_) {}
+
                window.__RAW_EVENTS__ = events;
               console.log("✅ [events-cache] Loaded " + events.length + " events from " + src);
               return txt;
