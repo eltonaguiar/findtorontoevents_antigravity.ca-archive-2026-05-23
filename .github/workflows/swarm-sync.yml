@@ -6,6 +6,11 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
     # Can be triggered manually: gh workflow run swarm-sync.yml
+    inputs:
+      debug:
+        description: 'Enable debug output'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
