@@ -858,7 +858,7 @@ items.
 | 21 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ✅ merged #772 — 2026-05-05T12:11 UTC |
 | 22 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
-| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | 🔵 PR open — feat/b5-concept-scorer-2026-05-06 (re-impl 2026-05-06); all 4 PR-764 blockers fixed; awaiting human merge |
+| 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ✅ merged #843 — 2026-05-06T17:12 UTC |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
 | 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
@@ -1154,6 +1154,28 @@ note.
 | Order | ID | Updated status |
 |------:|---|---|
 | 24 | B5 | 🔵 PR #843 — conflict resolved + rebased 2026-05-06; CI ✅ 4/4 green; ready for human merge |
+
+**2026-05-07 loop iteration findings (~this run):**
+- **Major discovery: B5 (PR #843) MERGED 2026-05-06T17:12:33 UTC** by eltonaguiar. 25/25 concept_scorer tests + 212/212 existing tests. `CONCEPT_SCORING_SHADOW=0` default — zero production impact.
+- **V1**: ✅ confirmed — 0/56 active picks carry ueps in rebuild at 2026-05-07T01:42 UTC (UEPS bypass flag OFF by design until 2026-05-15; V1 criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present.
+- **V5**: ✅ re-confirmed — "Forward scan 2026-05-07 00:31 UTC [skip ci]" auto-commit landed on `data/earnings/`.
+- **V6**: ✅ re-confirmed — 56/56 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B5**: ✅ MERGED #843. B13 Bucket-C one-in-flight gate CLEARED.
+- **B10**: ⏳ blocked — 0/0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; soak gate expires **2026-05-08 21:20 UTC** (~1d 21h from this run). B5 gate ✅ CLEARED. B13 now single-gated on soak only.
+- **B13 hook point re-verified**: `quality_gates.py:4012` (passes_active_gate), `_crypto_short_gate_block_reason` at `:4075`, insertion at `:4079`. No drift after B5 merge.
+- **B13 second AI review COMPLETE**: Explore agent independently reviewed; verdict: "Ready-to-ship — blocked only by timing gates, NOT design gaps." Full review at `reports/feedback/B13-explore-agent-2026-05-07.md`. §5 two-AI requirement now satisfied (self-review 2026-05-06 + explore-agent 2026-05-07).
+- **PRs not in queue**: #846 (B18 shadow panel by another agent — leave for human review), #849 (Copilot draft analysis), #854 (remove freebuff chore).
+- **Consecutive no-progress count: RESET TO 0** — B5 merge discovered this run.
+- **Next action: B13 implementation on 2026-05-08 21:20 UTC** when soak expires.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 24 | B5 | ✅ merged #843 — 2026-05-06T17:12 UTC |
+| 26 | B13 | ⏳ soak ends 2026-05-08 21:20 UTC (only remaining gate; B5 ✅ cleared); two AI reviews done (reports/feedback/B13-*-2026-05-*.md); ready to implement |
 
 ## 7. When to stop
 
