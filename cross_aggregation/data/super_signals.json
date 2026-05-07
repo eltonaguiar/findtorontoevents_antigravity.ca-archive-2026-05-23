@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-05-07T06:17:35Z",
+  "generated_at": "2026-05-07T07:37:47Z",
   "market_direction": "LONG",
-  "cross_pair_ratio": 0.813,
+  "cross_pair_ratio": 0.824,
   "active_symbols": 91,
-  "systems_reporting": 14,
+  "systems_reporting": 13,
   "super_signals": [
     {
       "symbol": "BTCUSDT",
       "direction": "LONG",
       "confidence": 0.99,
-      "raw_confidence": 62.11,
-      "entry_price": 81057.95,
+      "raw_confidence": 62.67,
+      "entry_price": 81034.14,
       "take_profit": 0,
-      "stop_loss": 80484.49122315114,
+      "stop_loss": 80471.91201531263,
       "agreeing_systems": [
         "battleground",
         "chatgpt_combined",
@@ -23,10 +23,10 @@
         "quan_engine"
       ],
       "agreement_count": 7,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "claude_gainer_st",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via claude_gainer_st",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -57,13 +57,64 @@
       }
     },
     {
+      "symbol": "AVAXUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "raw_confidence": 75.54,
+      "entry_price": 9.56,
+      "take_profit": 0,
+      "stop_loss": 9.431536371758316,
+      "agreeing_systems": [
+        "alpha_engine",
+        "chatgpt_combined",
+        "claude_gainer_st",
+        "kimi",
+        "luxalgo_filters",
+        "ml_crypto_pred",
+        "paper_trading"
+      ],
+      "agreement_count": 7,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "SUPER",
+      "source_system": "claude_gainer_st",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (super) via claude_gainer_st",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 0.99,
+        "rules_applied": [
+          {
+            "rule_id": 2,
+            "rule": "SUPER consensus (4+ systems) beats any individual signal",
+            "effect": "5 systems agree on LONG \u2014 confidence boosted to 0.99"
+          }
+        ],
+        "overrides": [],
+        "warnings": [
+          "kimi (kimi_standalone) is BANNED \u2014 signal suppressed (20% WR solo, only useful as confirmer)",
+          "paper_trading (paper_trading) is BANNED \u2014 signal suppressed (Heavy losses across 34 trades)"
+        ],
+        "suppressed_systems": [
+          "kimi",
+          "paper_trading"
+        ]
+      },
+      "_conflict_lessons": {
+        "system_canonical": "claude_gainer_st",
+        "trust_weight": 0.8,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
       "symbol": "LINKUSDT",
       "direction": "LONG",
       "confidence": 0.99,
-      "raw_confidence": 75.2,
+      "raw_confidence": 75.37,
       "entry_price": 9.98,
       "take_profit": 0,
-      "stop_loss": 9.846019330749403,
+      "stop_loss": 9.845104683253934,
       "agreeing_systems": [
         "alpha_engine",
         "chatgpt_combined",
@@ -73,10 +124,10 @@
         "paper_trading"
       ],
       "agreement_count": 6,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "claude_gainer_st",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via claude_gainer_st",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -108,77 +159,24 @@
       "symbol": "BNBUSDT",
       "direction": "LONG",
       "confidence": 0.99,
-      "raw_confidence": 35.0,
-      "entry_price": 635.43,
-      "take_profit": 654.91575,
-      "stop_loss": 622.4395,
+      "raw_confidence": 76.75,
+      "entry_price": 646.02,
+      "take_profit": 0,
+      "stop_loss": 640.489141807902,
       "agreeing_systems": [
         "alpha_engine",
         "chatgpt_combined",
+        "claude_gainer_st",
         "kimi",
-        "ml_crypto_pred",
-        "paper_trading",
-        "quan_engine"
-      ],
-      "agreement_count": 6,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "SUPER",
-      "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (super) via kimi",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 0.99,
-        "rules_applied": [
-          {
-            "rule_id": 2,
-            "rule": "SUPER consensus (4+ systems) beats any individual signal",
-            "effect": "4 systems agree on LONG \u2014 confidence boosted to 0.99"
-          }
-        ],
-        "overrides": [],
-        "warnings": [
-          "kimi (kimi_standalone) is BANNED \u2014 signal suppressed (20% WR solo, only useful as confirmer)",
-          "paper_trading (paper_trading) is BANNED \u2014 signal suppressed (Heavy losses across 34 trades)"
-        ],
-        "suppressed_systems": [
-          "kimi",
-          "paper_trading"
-        ]
-      },
-      "_conflict_lessons": {
-        "system_canonical": "kimi_standalone",
-        "trust_weight": 0.0,
-        "is_suppressed": true,
-        "suppression_reason": "20% WR solo, only useful as confirmer",
-        "historical_wr": 0.2,
-        "historical_pnl": -125.38,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "AVAXUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "raw_confidence": 35.0,
-      "entry_price": 9.66,
-      "take_profit": 10.09028571,
-      "stop_loss": 9.37314286,
-      "agreeing_systems": [
-        "alpha_engine",
-        "chatgpt_combined",
-        "kimi",
-        "luxalgo_filters",
         "ml_crypto_pred",
         "paper_trading"
       ],
       "agreement_count": 6,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
-      "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (super) via kimi",
+      "source_system": "claude_gainer_st",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (super) via claude_gainer_st",
       "conflict_resolution": {
         "recommended_direction": "LONG",
         "conflict_confidence": 0.99,
@@ -200,54 +198,8 @@
         ]
       },
       "_conflict_lessons": {
-        "system_canonical": "kimi_standalone",
-        "trust_weight": 0.0,
-        "is_suppressed": true,
-        "suppression_reason": "20% WR solo, only useful as confirmer",
-        "historical_wr": 0.2,
-        "historical_pnl": -125.38,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "RENDERUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "raw_confidence": 0.929,
-      "entry_price": 1.786,
-      "take_profit": 1.83175,
-      "stop_loss": 1.75332143,
-      "agreeing_systems": [
-        "alpha_engine",
-        "luxalgo_filters",
-        "mercury2",
-        "ml_crypto_pred",
-        "quan_engine"
-      ],
-      "agreement_count": 5,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "SUPER",
-      "source_system": "alpha_engine",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (super) via alpha_engine",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 0.99,
-        "rules_applied": [
-          {
-            "rule_id": 2,
-            "rule": "SUPER consensus (4+ systems) beats any individual signal",
-            "effect": "5 systems agree on LONG \u2014 confidence boosted to 0.99"
-          }
-        ],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "alpha_engine_short",
-        "trust_weight": 1.1,
+        "system_canonical": "claude_gainer_st",
+        "trust_weight": 0.8,
         "is_suppressed": false,
         "age_hours": 0.0,
         "applicable_rules": []
@@ -257,10 +209,10 @@
       "symbol": "TRXUSDT",
       "direction": "LONG",
       "confidence": 0.99,
-      "raw_confidence": 0.798,
-      "entry_price": 0.34477,
-      "take_profit": 0.3551131,
-      "stop_loss": 0.3378746,
+      "raw_confidence": 0.789,
+      "entry_price": 0.34528,
+      "take_profit": 0.3556384,
+      "stop_loss": 0.3383744,
       "agreeing_systems": [
         "alpha_engine",
         "chatgpt_combined",
@@ -269,10 +221,10 @@
         "quan_engine"
       ],
       "agreement_count": 5,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -312,71 +264,19 @@
         "ml_crypto_pred"
       ],
       "agreement_count": 5,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
-        "conflict_confidence": 0.8077,
+        "conflict_confidence": 0.907,
         "rules_applied": [
           {
             "rule_id": 2,
             "rule": "SUPER consensus (4+ systems) beats any individual signal",
-            "effect": "4 systems agree on LONG \u2014 confidence boosted to 0.81"
-          }
-        ],
-        "overrides": [],
-        "warnings": [
-          "kimi (kimi_standalone) is BANNED \u2014 signal suppressed (20% WR solo, only useful as confirmer)",
-          "paper_trading (paper_trading) is BANNED \u2014 signal suppressed (Heavy losses across 34 trades)"
-        ],
-        "suppressed_systems": [
-          "kimi",
-          "paper_trading"
-        ]
-      },
-      "_conflict_lessons": {
-        "system_canonical": "kimi_standalone",
-        "trust_weight": 0.0,
-        "is_suppressed": true,
-        "suppression_reason": "20% WR solo, only useful as confirmer",
-        "historical_wr": 0.2,
-        "historical_pnl": -125.38,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "SOLUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "raw_confidence": 35.0,
-      "entry_price": 89.22,
-      "take_profit": 92.10171429,
-      "stop_loss": 87.77914286,
-      "agreeing_systems": [
-        "alpha_engine",
-        "battleground",
-        "chatgpt_combined",
-        "kimi",
-        "ml_crypto_pred"
-      ],
-      "agreement_count": 5,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "SUPER",
-      "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (super) via kimi",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 0.9246,
-        "rules_applied": [
-          {
-            "rule_id": 2,
-            "rule": "SUPER consensus (4+ systems) beats any individual signal",
-            "effect": "4 systems agree on LONG \u2014 confidence boosted to 0.92"
+            "effect": "4 systems agree on LONG \u2014 confidence boosted to 0.91"
           }
         ],
         "overrides": [],
@@ -415,10 +315,10 @@
         "ml_crypto_pred"
       ],
       "agreement_count": 4,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -446,6 +346,86 @@
       }
     },
     {
+      "symbol": "SOLUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "raw_confidence": 35.0,
+      "entry_price": 89.22,
+      "take_profit": 92.10171429,
+      "stop_loss": 87.77914286,
+      "agreeing_systems": [
+        "battleground",
+        "chatgpt_combined",
+        "kimi",
+        "ml_crypto_pred"
+      ],
+      "agreement_count": 4,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "SUPER",
+      "source_system": "kimi",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (super) via kimi",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 0.6316,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [
+          "kimi (kimi_standalone) is BANNED \u2014 signal suppressed (20% WR solo, only useful as confirmer)",
+          "paper_trading (paper_trading) is BANNED \u2014 signal suppressed (Heavy losses across 34 trades)"
+        ],
+        "suppressed_systems": [
+          "kimi",
+          "paper_trading"
+        ]
+      },
+      "_conflict_lessons": {
+        "system_canonical": "kimi_standalone",
+        "trust_weight": 0.0,
+        "is_suppressed": true,
+        "suppression_reason": "20% WR solo, only useful as confirmer",
+        "historical_wr": 0.2,
+        "historical_pnl": -125.38,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "RENDERUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "raw_confidence": 0.929,
+      "entry_price": 1.786,
+      "take_profit": 1.83175,
+      "stop_loss": 1.75332143,
+      "agreeing_systems": [
+        "alpha_engine",
+        "mercury2",
+        "quan_engine"
+      ],
+      "agreement_count": 3,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "SUPER",
+      "source_system": "alpha_engine",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (super) via alpha_engine",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 0.7297,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "alpha_engine_short",
+        "trust_weight": 1.1,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
       "symbol": "INJUSDT",
       "direction": "LONG",
       "confidence": 0.99,
@@ -459,10 +439,10 @@
         "ml_crypto_pred"
       ],
       "agreement_count": 3,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -491,59 +471,24 @@
       "symbol": "APTUSDT",
       "direction": "LONG",
       "confidence": 0.99,
-      "raw_confidence": 75.17,
-      "entry_price": 1.024,
+      "raw_confidence": 75.22,
+      "entry_price": 1.019,
       "take_profit": 0,
-      "stop_loss": 1.002666612748766,
+      "stop_loss": 0.9977133844072239,
       "agreeing_systems": [
         "alpha_engine",
         "claude_gainer_st",
         "ml_crypto_pred"
       ],
       "agreement_count": 3,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "claude_gainer_st",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via claude_gainer_st",
       "conflict_resolution": {
         "recommended_direction": "LONG",
         "conflict_confidence": 1.0,
-        "rules_applied": [],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "claude_gainer_st",
-        "trust_weight": 0.8,
-        "is_suppressed": false,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "ARBUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "raw_confidence": 75.33,
-      "entry_price": 0.1261,
-      "take_profit": 0,
-      "stop_loss": 0.12311124183227964,
-      "agreeing_systems": [
-        "alpha_engine",
-        "claude_gainer_st",
-        "ml_crypto_pred"
-      ],
-      "agreement_count": 3,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "SUPER",
-      "source_system": "claude_gainer_st",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 0.7297,
         "rules_applied": [],
         "overrides": [],
         "warnings": [],
@@ -571,10 +516,10 @@
         "ml_crypto_pred"
       ],
       "agreement_count": 3,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "chatgpt_combined",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via chatgpt_combined",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -595,21 +540,21 @@
     {
       "symbol": "SUIUSDT",
       "direction": "LONG",
-      "confidence": 0.911,
-      "raw_confidence": 0.78,
-      "entry_price": 0.9842,
-      "take_profit": 1.013726,
-      "stop_loss": 0.964516,
+      "confidence": 0.97,
+      "raw_confidence": 0.837,
+      "entry_price": 1.0064,
+      "take_profit": 1.036592,
+      "stop_loss": 0.986272,
       "agreeing_systems": [
         "alpha_engine",
         "luxalgo_filters",
         "ml_crypto_pred"
       ],
       "agreement_count": 3,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "SUPER",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (super) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -621,40 +566,6 @@
       },
       "_conflict_lessons": {
         "system_canonical": "ml_crypto_pred",
-        "trust_weight": 0.8,
-        "is_suppressed": false,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "OPUSDT",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "raw_confidence": 78.0,
-      "entry_price": 0.1467,
-      "take_profit": 0,
-      "stop_loss": 0.13784837514394266,
-      "agreeing_systems": [
-        "alpha_engine",
-        "claude_gainer_st"
-      ],
-      "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "STRONG",
-      "source_system": "claude_gainer_st",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via claude_gainer_st",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 1.0,
-        "rules_applied": [],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "claude_gainer_st",
         "trust_weight": 0.8,
         "is_suppressed": false,
         "age_hours": 0.0,
@@ -674,10 +585,10 @@
         "kimi"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -715,10 +626,10 @@
         "kimi"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -744,34 +655,33 @@
       }
     },
     {
-      "symbol": "ONDOUSDT",
+      "symbol": "ARBUSDT",
       "direction": "LONG",
       "confidence": 0.99,
-      "raw_confidence": 74.552,
-      "entry_price": 0.3329,
+      "raw_confidence": 75.43,
+      "entry_price": 0.1267,
       "take_profit": 0,
-      "stop_loss": 0.32457749999999996,
+      "stop_loss": 0.12363314285560548,
       "agreeing_systems": [
         "alpha_engine",
-        "quan_engine",
-        "rapid_fire"
+        "claude_gainer_st"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
-      "source_system": "rapid_fire",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via rapid_fire",
+      "source_system": "claude_gainer_st",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via claude_gainer_st",
       "conflict_resolution": {
         "recommended_direction": "LONG",
-        "conflict_confidence": 1.0,
+        "conflict_confidence": 0.6552,
         "rules_applied": [],
         "overrides": [],
         "warnings": [],
         "suppressed_systems": []
       },
       "_conflict_lessons": {
-        "system_canonical": "rapid_fire",
+        "system_canonical": "claude_gainer_st",
         "trust_weight": 0.8,
         "is_suppressed": false,
         "age_hours": 0.0,
@@ -791,10 +701,10 @@
         "kimi"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -832,10 +742,10 @@
         "kimi"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "kimi",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via kimi",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -863,54 +773,20 @@
     {
       "symbol": "FETUSDT",
       "direction": "LONG",
-      "confidence": 0.907,
-      "raw_confidence": 0.826,
-      "entry_price": 0.2091,
-      "take_profit": 0.23001,
-      "stop_loss": 0.194463,
+      "confidence": 0.91,
+      "raw_confidence": 0.828,
+      "entry_price": 0.2312,
+      "take_profit": 0.238136,
+      "stop_loss": 0.226576,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "STRONG",
-      "source_system": "alpha_engine",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via alpha_engine",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 1.0,
-        "rules_applied": [],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "alpha_engine_short",
-        "trust_weight": 1.1,
-        "is_suppressed": false,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "CHZUSDT",
-      "direction": "LONG",
-      "confidence": 0.867,
-      "raw_confidence": 0.785,
-      "entry_price": 0.04272,
-      "take_profit": 0.0440016,
-      "stop_loss": 0.0418656,
-      "agreeing_systems": [
-        "alpha_engine",
-        "ml_crypto_pred"
-      ],
-      "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -929,22 +805,56 @@
       }
     },
     {
-      "symbol": "ALGOUSDT",
+      "symbol": "FILUSDT",
       "direction": "LONG",
-      "confidence": 0.863,
-      "raw_confidence": 0.782,
-      "entry_price": 0.12496,
-      "take_profit": 0.1287088,
-      "stop_loss": 0.1224608,
+      "confidence": 0.894,
+      "raw_confidence": 0.811,
+      "entry_price": 1.0934,
+      "take_profit": 1.126202,
+      "stop_loss": 1.071532,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via ml_crypto_pred",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 1.0,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "ml_crypto_pred",
+        "trust_weight": 0.8,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "DYDXUSDT",
+      "direction": "LONG",
+      "confidence": 0.891,
+      "raw_confidence": 0.808,
+      "entry_price": 0.15158,
+      "take_profit": 0.1561274,
+      "stop_loss": 0.1485484,
+      "agreeing_systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "agreement_count": 2,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "STRONG",
+      "source_system": "ml_crypto_pred",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -965,20 +875,20 @@
     {
       "symbol": "WUSDT",
       "direction": "LONG",
-      "confidence": 0.844,
-      "raw_confidence": 0.763,
-      "entry_price": 0.01374,
-      "take_profit": 0.0141522,
-      "stop_loss": 0.0134652,
+      "confidence": 0.869,
+      "raw_confidence": 0.786,
+      "entry_price": 0.01397,
+      "take_profit": 0.0143891,
+      "stop_loss": 0.0136906,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -997,22 +907,90 @@
       }
     },
     {
-      "symbol": "SHIBUSDT",
+      "symbol": "ALGOUSDT",
       "direction": "LONG",
-      "confidence": 0.835,
-      "raw_confidence": 0.754,
-      "entry_price": 6.348e-06,
-      "take_profit": 6.54e-06,
-      "stop_loss": 6.22e-06,
+      "confidence": 0.864,
+      "raw_confidence": 0.782,
+      "entry_price": 0.12943,
+      "take_profit": 0.1333129,
+      "stop_loss": 0.1268414,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via ml_crypto_pred",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 1.0,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "ml_crypto_pred",
+        "trust_weight": 0.8,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "ONDOUSDT",
+      "direction": "LONG",
+      "confidence": 0.862,
+      "raw_confidence": 0.78,
+      "entry_price": 0.2606,
+      "take_profit": 0.26096484,
+      "stop_loss": 0.257994,
+      "agreeing_systems": [
+        "alpha_engine",
+        "quan_engine"
+      ],
+      "agreement_count": 2,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "STRONG",
+      "source_system": "alpha_engine",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via alpha_engine",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 1.0,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "alpha_engine_short",
+        "trust_weight": 1.1,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "ZROUSDT",
+      "direction": "LONG",
+      "confidence": 0.853,
+      "raw_confidence": 0.77,
+      "entry_price": 1.484,
+      "take_profit": 1.52852,
+      "stop_loss": 1.45432,
+      "agreeing_systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "agreement_count": 2,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "STRONG",
+      "source_system": "ml_crypto_pred",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -1033,122 +1011,20 @@
     {
       "symbol": "SEIUSDT",
       "direction": "LONG",
-      "confidence": 0.813,
-      "raw_confidence": 0.732,
-      "entry_price": 0.06108,
-      "take_profit": 0.0629124,
-      "stop_loss": 0.0598584,
+      "confidence": 0.843,
+      "raw_confidence": 0.76,
+      "entry_price": 0.06176,
+      "take_profit": 0.0636128,
+      "stop_loss": 0.0605248,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via ml_crypto_pred",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 1.0,
-        "rules_applied": [],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "ml_crypto_pred",
-        "trust_weight": 0.8,
-        "is_suppressed": false,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "ENAUSDT",
-      "direction": "LONG",
-      "confidence": 0.811,
-      "raw_confidence": 0.73,
-      "entry_price": 0.1034,
-      "take_profit": 0.10354476,
-      "stop_loss": 0.102366,
-      "agreeing_systems": [
-        "alpha_engine",
-        "luxalgo_filters"
-      ],
-      "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "STRONG",
-      "source_system": "alpha_engine",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via alpha_engine",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 1.0,
-        "rules_applied": [],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "alpha_engine_short",
-        "trust_weight": 1.1,
-        "is_suppressed": false,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "ETCUSDT",
-      "direction": "LONG",
-      "confidence": 0.794,
-      "raw_confidence": 0.713,
-      "entry_price": 9.15999985,
-      "take_profit": 9.32928586,
-      "stop_loss": 9.07535684,
-      "agreeing_systems": [
-        "alpha_engine",
-        "quan_engine"
-      ],
-      "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "STRONG",
-      "source_system": "quan_engine",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via quan_engine",
-      "conflict_resolution": {
-        "recommended_direction": "LONG",
-        "conflict_confidence": 1.0,
-        "rules_applied": [],
-        "overrides": [],
-        "warnings": [],
-        "suppressed_systems": []
-      },
-      "_conflict_lessons": {
-        "system_canonical": "quan_engine",
-        "trust_weight": 0.8,
-        "is_suppressed": false,
-        "age_hours": 0.0,
-        "applicable_rules": []
-      }
-    },
-    {
-      "symbol": "ZKUSDT",
-      "direction": "LONG",
-      "confidence": 0.766,
-      "raw_confidence": 0.684,
-      "entry_price": 0.01835,
-      "take_profit": 0.0189005,
-      "stop_loss": 0.017983,
-      "agreeing_systems": [
-        "alpha_engine",
-        "ml_crypto_pred"
-      ],
-      "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
-      "signal_tier": "STRONG",
-      "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -1169,20 +1045,20 @@
     {
       "symbol": "HBARUSDT",
       "direction": "LONG",
-      "confidence": 0.762,
-      "raw_confidence": 0.681,
-      "entry_price": 0.09077,
-      "take_profit": 0.0934931,
-      "stop_loss": 0.0889546,
+      "confidence": 0.828,
+      "raw_confidence": 0.745,
+      "entry_price": 0.091,
+      "take_profit": 0.09373,
+      "stop_loss": 0.08918,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -1201,22 +1077,22 @@
       }
     },
     {
-      "symbol": "JTOUSDT",
+      "symbol": "APEUSDT",
       "direction": "LONG",
-      "confidence": 0.742,
-      "raw_confidence": 0.66,
-      "entry_price": 0.4169,
-      "take_profit": 0.429407,
-      "stop_loss": 0.408562,
+      "confidence": 0.809,
+      "raw_confidence": 0.726,
+      "entry_price": 0.15779,
+      "take_profit": 0.1625237,
+      "stop_loss": 0.1546342,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "ml_crypto_pred",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -1235,23 +1111,23 @@
       }
     },
     {
-      "symbol": "POLUSDT",
+      "symbol": "CHZUSDT",
       "direction": "LONG",
-      "confidence": 0.725,
-      "raw_confidence": 0.644,
-      "entry_price": 0.0978,
-      "take_profit": 0.10048571,
-      "stop_loss": 0.09645714,
+      "confidence": 0.799,
+      "raw_confidence": 0.716,
+      "entry_price": 0.0429,
+      "take_profit": 0.044187,
+      "stop_loss": 0.042042,
       "agreeing_systems": [
-        "mercury2",
+        "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
-      "source_system": "mercury2",
-      "generated_at": "2026-05-07T06:17:35Z",
-      "strategy": "super signal (strong) via mercury2",
+      "source_system": "ml_crypto_pred",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via ml_crypto_pred",
       "conflict_resolution": {
         "recommended_direction": "LONG",
         "conflict_confidence": 1.0,
@@ -1261,7 +1137,7 @@
         "suppressed_systems": []
       },
       "_conflict_lessons": {
-        "system_canonical": "mercury2",
+        "system_canonical": "ml_crypto_pred",
         "trust_weight": 0.8,
         "is_suppressed": false,
         "age_hours": 0.0,
@@ -1269,22 +1145,90 @@
       }
     },
     {
-      "symbol": "TONUSDT",
+      "symbol": "ETCUSDT",
       "direction": "LONG",
-      "confidence": 0.581,
-      "raw_confidence": 0.5,
-      "entry_price": 1.34,
-      "take_profit": 1.3802,
-      "stop_loss": 1.3132,
+      "confidence": 0.795,
+      "raw_confidence": 0.713,
+      "entry_price": 9.15999985,
+      "take_profit": 9.32928586,
+      "stop_loss": 9.07535684,
+      "agreeing_systems": [
+        "alpha_engine",
+        "quan_engine"
+      ],
+      "agreement_count": 2,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "STRONG",
+      "source_system": "quan_engine",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via quan_engine",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 1.0,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "quan_engine",
+        "trust_weight": 0.8,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "SHIBUSDT",
+      "direction": "LONG",
+      "confidence": 0.792,
+      "raw_confidence": 0.71,
+      "entry_price": 6.365e-06,
+      "take_profit": 6.56e-06,
+      "stop_loss": 6.24e-06,
       "agreeing_systems": [
         "alpha_engine",
         "ml_crypto_pred"
       ],
       "agreement_count": 2,
-      "cross_pair_ratio": 0.813,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "STRONG",
+      "source_system": "ml_crypto_pred",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via ml_crypto_pred",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 1.0,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "ml_crypto_pred",
+        "trust_weight": 0.8,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "ZKUSDT",
+      "direction": "LONG",
+      "confidence": 0.787,
+      "raw_confidence": 0.705,
+      "entry_price": 0.01847,
+      "take_profit": 0.01967055,
+      "stop_loss": 0.01795469,
+      "agreeing_systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "agreement_count": 2,
+      "cross_pair_ratio": 0.824,
       "signal_tier": "STRONG",
       "source_system": "alpha_engine",
-      "generated_at": "2026-05-07T06:17:35Z",
+      "generated_at": "2026-05-07T07:37:47Z",
       "strategy": "super signal (strong) via alpha_engine",
       "conflict_resolution": {
         "recommended_direction": "LONG",
@@ -1297,6 +1241,40 @@
       "_conflict_lessons": {
         "system_canonical": "alpha_engine_short",
         "trust_weight": 1.1,
+        "is_suppressed": false,
+        "age_hours": 0.0,
+        "applicable_rules": []
+      }
+    },
+    {
+      "symbol": "WLDUSDT",
+      "direction": "LONG",
+      "confidence": 0.775,
+      "raw_confidence": 0.692,
+      "entry_price": 0.2603,
+      "take_profit": 0.268109,
+      "stop_loss": 0.255094,
+      "agreeing_systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "agreement_count": 2,
+      "cross_pair_ratio": 0.824,
+      "signal_tier": "STRONG",
+      "source_system": "ml_crypto_pred",
+      "generated_at": "2026-05-07T07:37:47Z",
+      "strategy": "super signal (strong) via ml_crypto_pred",
+      "conflict_resolution": {
+        "recommended_direction": "LONG",
+        "conflict_confidence": 1.0,
+        "rules_applied": [],
+        "overrides": [],
+        "warnings": [],
+        "suppressed_systems": []
+      },
+      "_conflict_lessons": {
+        "system_canonical": "ml_crypto_pred",
+        "trust_weight": 0.8,
         "is_suppressed": false,
         "age_hours": 0.0,
         "applicable_rules": []
@@ -1394,80 +1372,6 @@
         }
       ]
     },
-    "ETHUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 8,
-      "long": 5,
-      "short": 3,
-      "systems": [
-        "alpha_engine",
-        "kimi",
-        "battleground",
-        "ml_crypto_pred",
-        "paper_trading",
-        "quan_engine",
-        "luxalgo_filters",
-        "chatgpt_combined"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "SHORT",
-          "strategy": "clone_hl_copy_lb_None",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "kimi",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "battleground",
-          "direction": "LONG",
-          "strategy": "drawdown_recovery_rsi_eth",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "paper_trading",
-          "direction": "SHORT",
-          "strategy": "kimi_lgbm_features",
-          "trust_tier": "UNTRUSTED",
-          "vote_weight": 0.3
-        },
-        {
-          "system": "quan_engine",
-          "direction": "SHORT",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "luxalgo_filters",
-          "direction": "LONG",
-          "strategy": "luxalgo_confluence",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "chatgpt_combined",
-          "direction": "LONG",
-          "strategy": "chatgpt_combined_v1 (super)",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
     "ADAUSDT": {
       "dominant_direction": "SHORT",
       "system_agreement": 7,
@@ -1534,7 +1438,73 @@
         }
       ]
     },
-    "SOLUSDT": {
+    "AVAXUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 7,
+      "long": 7,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "kimi",
+        "ml_crypto_pred",
+        "paper_trading",
+        "claude_gainer_st",
+        "luxalgo_filters",
+        "chatgpt_combined"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "clone_hl_copy_Auros_66M",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "kimi",
+          "direction": "LONG",
+          "strategy": "",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "paper_trading",
+          "direction": "LONG",
+          "strategy": "leap_elliott_impulse",
+          "trust_tier": "UNTRUSTED",
+          "vote_weight": 0.3
+        },
+        {
+          "system": "claude_gainer_st",
+          "direction": "LONG",
+          "strategy": "st_rsi_momentum_confluence",
+          "trust_tier": "PROVEN",
+          "vote_weight": 2.0
+        },
+        {
+          "system": "luxalgo_filters",
+          "direction": "LONG",
+          "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "chatgpt_combined",
+          "direction": "LONG",
+          "strategy": "chatgpt_combined_v1 (strong)",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "ETHUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 7,
       "long": 5,
@@ -1551,8 +1521,74 @@
       "system_details": [
         {
           "system": "alpha_engine",
+          "direction": "SHORT",
+          "strategy": "clone_hl_copy_lb_None",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "kimi",
           "direction": "LONG",
-          "strategy": "combined_confidence",
+          "strategy": "",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "battleground",
+          "direction": "LONG",
+          "strategy": "drawdown_recovery_rsi_eth",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "paper_trading",
+          "direction": "SHORT",
+          "strategy": "kimi_lgbm_features",
+          "trust_tier": "UNTRUSTED",
+          "vote_weight": 0.3
+        },
+        {
+          "system": "luxalgo_filters",
+          "direction": "LONG",
+          "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "chatgpt_combined",
+          "direction": "LONG",
+          "strategy": "chatgpt_combined_v1 (super)",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "SOLUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 7,
+      "long": 4,
+      "short": 3,
+      "systems": [
+        "alpha_engine",
+        "kimi",
+        "battleground",
+        "ml_crypto_pred",
+        "paper_trading",
+        "luxalgo_filters",
+        "chatgpt_combined"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "SHORT",
+          "strategy": "clone_hl_copy_lb_None",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
@@ -1668,7 +1704,7 @@
         "kimi",
         "ml_crypto_pred",
         "paper_trading",
-        "quan_engine",
+        "claude_gainer_st",
         "chatgpt_combined"
       ],
       "system_details": [
@@ -1701,11 +1737,11 @@
           "vote_weight": 0.3
         },
         {
-          "system": "quan_engine",
+          "system": "claude_gainer_st",
           "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
+          "strategy": "st_rsi_momentum_confluence",
+          "trust_tier": "PROVEN",
+          "vote_weight": 2.0
         },
         {
           "system": "chatgpt_combined",
@@ -1774,114 +1810,6 @@
         }
       ]
     },
-    "AVAXUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 6,
-      "long": 6,
-      "short": 0,
-      "systems": [
-        "alpha_engine",
-        "kimi",
-        "ml_crypto_pred",
-        "paper_trading",
-        "luxalgo_filters",
-        "chatgpt_combined"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "clone_hl_copy_Auros_66M",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "kimi",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "paper_trading",
-          "direction": "LONG",
-          "strategy": "leap_elliott_impulse",
-          "trust_tier": "UNTRUSTED",
-          "vote_weight": 0.3
-        },
-        {
-          "system": "luxalgo_filters",
-          "direction": "LONG",
-          "strategy": "luxalgo_confluence",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "chatgpt_combined",
-          "direction": "LONG",
-          "strategy": "chatgpt_combined_v1 (strong)",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
-    "RENDERUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 5,
-      "long": 5,
-      "short": 0,
-      "systems": [
-        "mercury2",
-        "alpha_engine",
-        "ml_crypto_pred",
-        "quan_engine",
-        "luxalgo_filters"
-      ],
-      "system_details": [
-        {
-          "system": "mercury2",
-          "direction": "LONG",
-          "strategy": "ensemble",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "quan_engine",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        },
-        {
-          "system": "luxalgo_filters",
-          "direction": "LONG",
-          "strategy": "luxalgo_confluence",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
     "TRXUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 5,
@@ -1905,7 +1833,7 @@
         {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ml_enhanced_TRXUSDT",
+          "strategy": "ml_enhanced_TRXUSDT_4h_D_ensemble_stack",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
@@ -1922,6 +1850,56 @@
           "strategy": "",
           "trust_tier": "WATCH",
           "vote_weight": 1.0
+        },
+        {
+          "system": "chatgpt_combined",
+          "direction": "LONG",
+          "strategy": "chatgpt_combined_v1 (strong)",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "DOTUSDT": {
+      "dominant_direction": "SHORT",
+      "system_agreement": 5,
+      "long": 3,
+      "short": 2,
+      "systems": [
+        "alpha_engine",
+        "paper_trading",
+        "quan_engine",
+        "luxalgo_filters",
+        "chatgpt_combined"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "SHORT",
+          "strategy": "mega_mutation_ema_momentum_m006",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "paper_trading",
+          "direction": "LONG",
+          "strategy": "leap_elliott_impulse",
+          "trust_tier": "UNTRUSTED",
+          "vote_weight": 0.3
+        },
+        {
+          "system": "quan_engine",
+          "direction": "LONG",
+          "strategy": "",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        },
+        {
+          "system": "luxalgo_filters",
+          "direction": "SHORT",
+          "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
         },
         {
           "system": "chatgpt_combined",
@@ -1954,8 +1932,8 @@
         },
         {
           "system": "ml_crypto_pred",
-          "direction": "SHORT",
-          "strategy": "",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
           "trust_tier": "WATCH",
           "vote_weight": 1.0
         },
@@ -1968,7 +1946,7 @@
         },
         {
           "system": "quan_engine",
-          "direction": "LONG",
+          "direction": "SHORT",
           "strategy": "",
           "trust_tier": "WATCH",
           "vote_weight": 1.0
@@ -1982,80 +1960,38 @@
         }
       ]
     },
-    "DOTUSDT": {
-      "dominant_direction": "SHORT",
-      "system_agreement": 4,
-      "long": 2,
-      "short": 2,
-      "systems": [
-        "alpha_engine",
-        "paper_trading",
-        "luxalgo_filters",
-        "chatgpt_combined"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "SHORT",
-          "strategy": "mega_mutation_ema_momentum_m006",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "paper_trading",
-          "direction": "LONG",
-          "strategy": "leap_elliott_impulse",
-          "trust_tier": "UNTRUSTED",
-          "vote_weight": 0.3
-        },
-        {
-          "system": "luxalgo_filters",
-          "direction": "SHORT",
-          "strategy": "luxalgo_confluence",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "chatgpt_combined",
-          "direction": "LONG",
-          "strategy": "chatgpt_combined_v1 (strong)",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
-    "ARBUSDT": {
+    "RENDERUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 4,
       "long": 3,
       "short": 1,
       "systems": [
+        "mercury2",
         "alpha_engine",
-        "ml_crypto_pred",
-        "claude_gainer_st",
+        "quan_engine",
         "luxalgo_filters"
       ],
       "system_details": [
         {
-          "system": "alpha_engine",
+          "system": "mercury2",
           "direction": "LONG",
-          "strategy": "ml_enhanced_ARBUSDT_1h_D_ensemble_stack",
+          "strategy": "ensemble",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
         {
-          "system": "ml_crypto_pred",
+          "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
+          "strategy": "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
         },
         {
-          "system": "claude_gainer_st",
+          "system": "quan_engine",
           "direction": "LONG",
-          "strategy": "st_rsi_momentum_confluence",
-          "trust_tier": "PROVEN",
-          "vote_weight": 2.0
+          "strategy": "",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
         },
         {
           "system": "luxalgo_filters",
@@ -2210,29 +2146,37 @@
         }
       ]
     },
-    "POLUSDT": {
+    "ARBUSDT": {
       "dominant_direction": "LONG",
-      "system_agreement": 2,
+      "system_agreement": 3,
       "long": 2,
-      "short": 0,
+      "short": 1,
       "systems": [
-        "mercury2",
-        "ml_crypto_pred"
+        "alpha_engine",
+        "claude_gainer_st",
+        "luxalgo_filters"
       ],
       "system_details": [
         {
-          "system": "mercury2",
+          "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ensemble",
+          "strategy": "ml_enhanced_ARBUSDT_1h_D_ensemble_stack",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
         {
-          "system": "ml_crypto_pred",
+          "system": "claude_gainer_st",
           "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
+          "strategy": "st_rsi_momentum_confluence",
+          "trust_tier": "PROVEN",
+          "vote_weight": 2.0
+        },
+        {
+          "system": "luxalgo_filters",
+          "direction": "SHORT",
+          "strategy": "luxalgo_confluence",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
         }
       ]
     },
@@ -2259,32 +2203,6 @@
           "strategy": "luxalgo_confluence",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
-        }
-      ]
-    },
-    "OPUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 2,
-      "long": 2,
-      "short": 0,
-      "systems": [
-        "alpha_engine",
-        "claude_gainer_st"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "rsi_vwap_contrarian",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "claude_gainer_st",
-          "direction": "LONG",
-          "strategy": "st_multi_day_momentum",
-          "trust_tier": "PROVEN",
-          "vote_weight": 2.0
         }
       ]
     },
@@ -2366,32 +2284,6 @@
         }
       ]
     },
-    "TONUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 2,
-      "long": 2,
-      "short": 0,
-      "systems": [
-        "alpha_engine",
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "ml_enhanced_TONUSDT",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
     "WUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 2,
@@ -2431,7 +2323,7 @@
         {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ml_enhanced_ZKUSDT",
+          "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         },
@@ -2626,32 +2518,6 @@
         }
       ]
     },
-    "JTOUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 2,
-      "long": 2,
-      "short": 0,
-      "systems": [
-        "alpha_engine",
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "ml_enhanced_JTOUSDT",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        },
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
     "ONDOUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 2,
@@ -2707,8 +2573,8 @@
     "ENAUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 2,
-      "long": 2,
-      "short": 0,
+      "long": 1,
+      "short": 1,
       "systems": [
         "alpha_engine",
         "luxalgo_filters"
@@ -2723,10 +2589,140 @@
         },
         {
           "system": "luxalgo_filters",
-          "direction": "LONG",
+          "direction": "SHORT",
           "strategy": "luxalgo_confluence",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
+        }
+      ]
+    },
+    "FILUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_FILUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "DYDXUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_DYDXUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "WLDUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_WLDUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "APEUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_APEUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
+        }
+      ]
+    },
+    "ZROUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 2,
+      "long": 2,
+      "short": 0,
+      "systems": [
+        "alpha_engine",
+        "ml_crypto_pred"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_ZROUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        },
+        {
+          "system": "ml_crypto_pred",
+          "direction": "LONG",
+          "strategy": "enhanced_ml_A_xgboost",
+          "trust_tier": "WATCH",
+          "vote_weight": 1.0
         }
       ]
     },
@@ -2783,6 +2779,24 @@
       ]
     },
     "SAHARAUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "mercury2"
+      ],
+      "system_details": [
+        {
+          "system": "mercury2",
+          "direction": "LONG",
+          "strategy": "ensemble",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "POLUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
       "long": 1,
@@ -2890,6 +2904,24 @@
         }
       ]
     },
+    "OPUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "rsi_vwap_contrarian",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
     "GOOGL": {
       "dominant_direction": "SHORT",
       "system_agreement": 1,
@@ -2944,6 +2976,24 @@
         }
       ]
     },
+    "TONUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_TONUSDT",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
     "STRKUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
@@ -2975,6 +3025,24 @@
           "system": "alpha_engine",
           "direction": "LONG",
           "strategy": "ml_enhanced_LTCUSDT_4h_A_xgboost",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "JTOUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ml_enhanced_JTOUSDT",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3016,6 +3084,24 @@
         }
       ]
     },
+    "CL=F": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "cta_commodity_momentum_term",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
     "ZC=F": {
       "dominant_direction": "SHORT",
       "system_agreement": 1,
@@ -3028,24 +3114,6 @@
         {
           "system": "alpha_engine",
           "direction": "SHORT",
-          "strategy": "cta_commodity_momentum_term",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
-    "GC=F": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "alpha_engine"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
           "strategy": "cta_commodity_momentum_term",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
@@ -3100,7 +3168,7 @@
         {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ig_contrarian_sentiment",
+          "strategy": "myfxbook_retail_contrarian",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3178,7 +3246,7 @@
         }
       ]
     },
-    "GBPJPY=X": {
+    "HG=F": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
       "long": 1,
@@ -3190,7 +3258,25 @@
         {
           "system": "alpha_engine",
           "direction": "LONG",
-          "strategy": "ig_contrarian_sentiment",
+          "strategy": "futures_momentum",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
+    "PL=F": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "futures_momentum",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3250,6 +3336,24 @@
         }
       ]
     },
+    "GBPJPY=X": {
+      "dominant_direction": "LONG",
+      "system_agreement": 1,
+      "long": 1,
+      "short": 0,
+      "systems": [
+        "alpha_engine"
+      ],
+      "system_details": [
+        {
+          "system": "alpha_engine",
+          "direction": "LONG",
+          "strategy": "ig_contrarian_sentiment",
+          "trust_tier": "RELIABLE",
+          "vote_weight": 1.5
+        }
+      ]
+    },
     "TLT": {
       "dominant_direction": "SHORT",
       "system_agreement": 1,
@@ -3263,24 +3367,6 @@
           "system": "alpha_engine",
           "direction": "SHORT",
           "strategy": "cta_cross_asset_tsmom",
-          "trust_tier": "RELIABLE",
-          "vote_weight": 1.5
-        }
-      ]
-    },
-    "PL=F": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "alpha_engine"
-      ],
-      "system_details": [
-        {
-          "system": "alpha_engine",
-          "direction": "LONG",
-          "strategy": "cot_positioning",
           "trust_tier": "RELIABLE",
           "vote_weight": 1.5
         }
@@ -3430,96 +3516,6 @@
         }
       ]
     },
-    "FILUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
-    "DYDXUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
-    "WLDUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
-    "APEUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
-    "ZROUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "ml_crypto_pred"
-      ],
-      "system_details": [
-        {
-          "system": "ml_crypto_pred",
-          "direction": "LONG",
-          "strategy": "enhanced_ml_A_xgboost",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
-        }
-      ]
-    },
     "UNIUSDT": {
       "dominant_direction": "LONG",
       "system_agreement": 1,
@@ -3535,24 +3531,6 @@
           "strategy": "st_rsi_momentum_confluence",
           "trust_tier": "PROVEN",
           "vote_weight": 2.0
-        }
-      ]
-    },
-    "ICPUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 1,
-      "long": 1,
-      "short": 0,
-      "systems": [
-        "quan_engine"
-      ],
-      "system_details": [
-        {
-          "system": "quan_engine",
-          "direction": "LONG",
-          "strategy": "",
-          "trust_tier": "WATCH",
-          "vote_weight": 1.0
         }
       ]
     },
@@ -3592,18 +3570,18 @@
         }
       ]
     },
-    "XLMUSDT": {
-      "dominant_direction": "SHORT",
+    "ICPUSDT": {
+      "dominant_direction": "LONG",
       "system_agreement": 1,
-      "long": 0,
-      "short": 1,
+      "long": 1,
+      "short": 0,
       "systems": [
         "quan_engine"
       ],
       "system_details": [
         {
           "system": "quan_engine",
-          "direction": "SHORT",
+          "direction": "LONG",
           "strategy": "",
           "trust_tier": "WATCH",
           "vote_weight": 1.0
@@ -3736,6 +3714,13 @@
         "rules_count": 1,
         "warnings_count": 2
       },
+      "AVAXUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 1,
+        "warnings_count": 2
+      },
       "LINKUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
@@ -3749,20 +3734,6 @@
         "aligned": true,
         "rules_count": 1,
         "warnings_count": 2
-      },
-      "AVAXUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 1,
-        "warnings_count": 2
-      },
-      "RENDERUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 1,
-        "warnings_count": 0
       },
       "TRXUSDT": {
         "consensus_dir": "LONG",
@@ -3778,19 +3749,26 @@
         "rules_count": 1,
         "warnings_count": 2
       },
-      "SOLUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 1,
-        "warnings_count": 2
-      },
       "XRPUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
         "rules_count": 0,
         "warnings_count": 2
+      },
+      "SOLUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 2
+      },
+      "RENDERUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
       },
       "INJUSDT": {
         "consensus_dir": "LONG",
@@ -3800,13 +3778,6 @@
         "warnings_count": 1
       },
       "APTUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 0,
-        "warnings_count": 0
-      },
-      "ARBUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
@@ -3827,13 +3798,6 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "OPUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 0,
-        "warnings_count": 0
-      },
       "SPY": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
@@ -3848,7 +3812,7 @@
         "rules_count": 0,
         "warnings_count": 1
       },
-      "ONDOUSDT": {
+      "ARBUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
@@ -3876,14 +3840,14 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "CHZUSDT": {
+      "FILUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
         "rules_count": 0,
         "warnings_count": 0
       },
-      "ALGOUSDT": {
+      "DYDXUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
@@ -3897,7 +3861,21 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "SHIBUSDT": {
+      "ALGOUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "ONDOUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "ZROUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
@@ -3911,7 +3889,21 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "ENAUSDT": {
+      "HBARUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "APEUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
+      "CHZUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
@@ -3925,6 +3917,13 @@
         "rules_count": 0,
         "warnings_count": 0
       },
+      "SHIBUSDT": {
+        "consensus_dir": "LONG",
+        "lessons_dir": "LONG",
+        "aligned": true,
+        "rules_count": 0,
+        "warnings_count": 0
+      },
       "ZKUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
@@ -3932,28 +3931,7 @@
         "rules_count": 0,
         "warnings_count": 0
       },
-      "HBARUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 0,
-        "warnings_count": 0
-      },
-      "JTOUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 0,
-        "warnings_count": 0
-      },
-      "POLUSDT": {
-        "consensus_dir": "LONG",
-        "lessons_dir": "LONG",
-        "aligned": true,
-        "rules_count": 0,
-        "warnings_count": 0
-      },
-      "TONUSDT": {
+      "WLDUSDT": {
         "consensus_dir": "LONG",
         "lessons_dir": "LONG",
         "aligned": true,
