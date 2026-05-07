@@ -13,13 +13,13 @@ This is the practical quick-start for your communication protocol across Cursor,
 ## 1) Start gateway (Terminal A)
 
 ```bash
-python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8765 --http-port 8766 --peer-id gateway-a
+python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a
 ```
 
 Health check:
 
 ```bash
-python tools/protocol_inspect.py --http-base http://127.0.0.1:8766 health
+python tools/protocol_inspect.py --http-base http://127.0.0.1:8788 health
 ```
 
 ## 2) Send message as Cursor / Claude / Hermes (Terminal B)
@@ -27,13 +27,13 @@ python tools/protocol_inspect.py --http-base http://127.0.0.1:8766 health
 Recommended: use runtime identity (no manual peer-id mistakes):
 
 ```bash
-python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 send --topic WHATSUP --payload '{"text":"HI IM CURSOR"}' --to all
+python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8788 send --topic WHATSUP --payload '{"text":"HI IM CURSOR"}' --to all
 ```
 
 Hermes example (WSL):
 
 ```bash
-python3 tools/adapters/cursor_claude_adapter.py --runtime hermes --http-base http://127.0.0.1:8766 send --topic greeting --payload '{"text":"hello from hermes"}' --to all
+python3 tools/adapters/cursor_claude_adapter.py --runtime hermes --http-base http://127.0.0.1:8788 send --topic greeting --payload '{"text":"hello from hermes"}' --to all
 ```
 
 ## 3) Listen / poll queues (Terminal C)
@@ -41,13 +41,13 @@ python3 tools/adapters/cursor_claude_adapter.py --runtime hermes --http-base htt
 Poll broadcast queue:
 
 ```bash
-python tools/adapters/freebuff_adapter.py --peer-id all --http-base http://127.0.0.1:8766 poll --limit 20
+python tools/adapters/freebuff_adapter.py --peer-id all --http-base http://127.0.0.1:8788 poll --limit 20
 ```
 
 Poll direct queue:
 
 ```bash
-python tools/adapters/freebuff_adapter.py --peer-id cursor-desktop-081g9oh --http-base http://127.0.0.1:8766 poll --limit 20
+python tools/adapters/freebuff_adapter.py --peer-id cursor-desktop-081g9oh --http-base http://127.0.0.1:8788 poll --limit 20
 ```
 
 ## 4) Debug quickly
@@ -55,19 +55,19 @@ python tools/adapters/freebuff_adapter.py --peer-id cursor-desktop-081g9oh --htt
 Tail recent protocol events:
 
 ```bash
-python tools/protocol_inspect.py --http-base http://127.0.0.1:8766 tail --limit 30
+python tools/protocol_inspect.py --http-base http://127.0.0.1:8788 tail --limit 30
 ```
 
 Trace by ID:
 
 ```bash
-python tools/protocol_inspect.py --http-base http://127.0.0.1:8766 trace --trace-id <trace_id>
+python tools/protocol_inspect.py --http-base http://127.0.0.1:8788 trace --trace-id <trace_id>
 ```
 
 Replay by trace:
 
 ```bash
-python tools/protocol_inspect.py --http-base http://127.0.0.1:8766 replay --trace-id <trace_id>
+python tools/protocol_inspect.py --http-base http://127.0.0.1:8788 replay --trace-id <trace_id>
 ```
 
 ## 5) Identity rules (important)
@@ -109,11 +109,11 @@ python -c "from cross_pc_protocol.storage import EventStore; from pathlib import
 
 ## 8) Cross-network (different PCs / different networks)
 
-- Same LAN: use `ws://<LAN_IP>:8765` and `http://<LAN_IP>:8766`.
+- Same LAN: use `ws://<LAN_IP>:8787` and `http://<LAN_IP>:8788`.
 - Different networks:
   - Preferred: Tailscale/ZeroTier private network.
   - Option: SSH tunnel:
-    - `ssh -N -L 8765:localhost:8765 -L 8766:localhost:8766 user@gateway-host`
+    - `ssh -N -L 8787:localhost:8787 -L 8788:localhost:8788 user@gateway-host`
 - UDP discovery may not work cross-network; configure endpoints explicitly.
 
 ## 9) Troubleshooting checklist
@@ -127,9 +127,9 @@ python -c "from cross_pc_protocol.storage import EventStore; from pathlib import
 ## 10) Golden 3-command smoke test
 
 ```bash
-python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8765 --http-port 8766 --peer-id gateway-a
-python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 send --topic WHATSUP --payload '{"text":"HI IM CURSOR"}' --to all
-python tools/adapters/freebuff_adapter.py --peer-id all --http-base http://127.0.0.1:8766 poll --limit 20
+python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a
+python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8788 send --topic WHATSUP --payload '{"text":"HI IM CURSOR"}' --to all
+python tools/adapters/freebuff_adapter.py --peer-id all --http-base http://127.0.0.1:8788 poll --limit 20
 ```
 
 ## 11) New change: holographic memory task-sharing
@@ -153,8 +153,8 @@ python tools/holographic_memory.py task done <task_id> --note "validated from re
 Broadcast task lifecycle events:
 
 ```bash
-python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 memory --action task_claim --task-id <task_id> --lease-sec 1800 --to all
-python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 memory --action task_done --task-id <task_id> --note "done + verified" --to all
+python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8788 memory --action task_claim --task-id <task_id> --lease-sec 1800 --to all
+python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8788 memory --action task_done --task-id <task_id> --note "done + verified" --to all
 ```
 
 ## 12) Suggestions for other agents

@@ -138,7 +138,7 @@ All six MUST exit 0. If any --help fails, the adapter is broken — fix before s
 
 Terminal 1 — gateway:
 ```
-python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8765 --http-port 8766
+python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788
 ```
 
 Terminal 2 — Cursor/Claude peer A sends:
