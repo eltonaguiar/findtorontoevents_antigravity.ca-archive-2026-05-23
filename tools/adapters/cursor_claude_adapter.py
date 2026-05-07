@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Cursor/Claude adapter for cross-PC protocol."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import socket
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from cross_pc_protocol.client import ProtocolClient
+
+
+def _runtime_default() -> str:
+    return str(os.environ.get("CROSS_PC_RUNTIME", "cursor")).strip().lower() or "cursor"
+
+
+def _resolve_peer_id(args: argparse.Namespace) -> str:
+    if args.peer_id:
+        return args.peer_id.strip()
+    env_peer = str(os.environ.get("CROSS_PC_PEER_ID", "")).strip()
+    if env_peer:
+        return env_peer
+    runtime = args.runtime
+    host = socket.gethostname().lower().replace(" ", "-")
+    return f"{runtime}-{host}"
+
+
+async def _run(args: argparse.Namespace) -> int:
+    peer_id = _resolve_peer_id(args)
+    client = ProtocolClient(
+        peer_id=peer_id,
+        ws_url=args.ws_url,
+        http_base=args.http_base,
+    )
+    await client.connect_ws(capabilities=["cursor", "claude", "mcp-adapter"])
+
+    if args.mode == "send":
+        payload: Dict[str, Any] = json.loads(args.payload)
+        result = await client.send(
+            topic=args.topic,
+            payload=payload,
+            to=args.to,
+            require_ack=args.require_ack,
+        )
+        print(json.dumps(result, indent=2))
+        await client.close_ws()
+        return 0
+
+    if args.mode == "poll":
+        result = client.poll(limit=args.limit)
+        print(json.dumps(result, indent=2))
+        await client.close_ws()
+        return 0
+
+    if args.mode == "listen":
+        print("Listening for one message...")
+        message = await client.listen_once()
+        if not message:
+            print("No WS message received.")
+            await client.close_ws()
+            return 1
+        print(json.dumps(message, indent=2))
+        payload = message.get("payload", {})
+        source_message_id = payload.get("message_id")
+        if args.auto_ack and source_message_id:
+            ack = client.ack(str(source_message_id))
+            print(json.dumps({"ack": ack}, indent=2))
+        await client.close_ws()
+        return 0
+
+    await client.close_ws()
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Cursor/Claude protocol adapter")
+    parser.add_argument(
+        "--peer-id",
+        default="",
+        help="Explicit sender identity. If omitted, uses CROSS_PC_PEER_ID or inferred runtime-host id.",
+    )
+    parser.add_argument(
+        "--runtime",
+        default=_runtime_default(),
+        choices=["cursor", "claude", "hermes", "freebuff", "agent"],
+        help="Runtime identity namespace used when --peer-id is omitted.",
+    )
+    parser.add_argument("--ws-url", default="ws://127.0.0.1:8787")
+    parser.add_argument("--http-base", default="http://127.0.0.1:8788")
+    sub = parser.add_subparsers(dest="mode", required=True)
+
+    send_p = sub.add_parser("send")
+    send_p.add_argument("--topic", required=True)
+    send_p.add_argument("--payload", required=True, help="JSON object string")
+    send_p.add_argument("--to", default="")
+    send_p.add_argument("--require-ack", action="store_true")
+
+    poll_p = sub.add_parser("poll")
+    poll_p.add_argument("--limit", type=int, default=20)
+
+    listen_p = sub.add_parser("listen")
+    listen_p.add_argument("--auto-ack", action="store_true")
+
+    args = parser.parse_args()
+    try:
+        return asyncio.run(_run(args))
+    except json.JSONDecodeError as exc:
+        print(f"Invalid JSON payload: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
