@@ -244,11 +244,9 @@ SMART_PICKS_MIN_SCORE_BOND = (
     35  # LOWERED 60->35 (2026-05-03): Phase 1 remediation — lower vol = lower natural scores, WR floor already 0.35
 )
 SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remediation — slightly above commodity for thinner market
-# Same reason as COMMODITY above. n=17 closed futures (was 5 in original
-# comment) but per-strategy WR shows futures_momentum is the winner getting
-# drowned by killed strategies (now blocked in commit 19b8eda365). With the
-# winner filter open + strategy_filter="all" + downstream defenses,
-# floor=40 lets futures_momentum candidates survive the smart picks gate.
+# Note: futures_momentum was the winner in that window but has since been
+# KILLED (0% WR on 56 closed, PF 0.00 — added 2026-05-06).
+# Score floor override remains for other futures strategies.
 SMART_PICKS_MIN_SCORE_ETF = (
     40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — academic strategies need room, match original floor
 )
@@ -275,7 +273,7 @@ SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile t
 # =========================================================================
 STRATEGY_SCORE_OVERRIDES: dict[str, int] = {
     # FOREX — proven strategies scoring 30-45
-    "forex_rsi2_mean_reversion": 30,
+    # "forex_rsi2_mean_reversion": 30,  # KILLED 2026-05-06: 43.3% WR, PF 0.37, n=593 — large-n bleeder
     "myfxbook_retail_contrarian": 30,
     "forex_bollinger_squeeze": 35,
     "forex_session_momentum": 35,
@@ -294,7 +292,6 @@ STRATEGY_SCORE_OVERRIDES: dict[str, int] = {
     "cot_positioning": 35,
     "commodity_seasonal": 30,
     # FUTURES
-    "futures_momentum": 35,
     "futures_bb_mean_reversion": 35,
 }
 
@@ -863,11 +860,19 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # Portfolio optimization kills (2026-03-29 analysis)
     # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
     "quan_engine_scalp",  # 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss
+    "quan_engine",           # 2026-05-06 P0-B: 0 closed + 0 active — proactively blocked
     "quan_engine_position",  # 0% WR, -$995, 100% SL exits
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
     "maplestax_vwap_cbc_flip",  # 12% WR, avg score=1, -4.98% avg PnL
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
     "flash-crash-reversal",  # 0% WR active, -3.65% avg PnL
+    # 2026-05-06 P1-E: futures_momentum 0% WR on 56 closed, PF 0.00 — KILLED
+    "futures_momentum",      # 0% WR on 56 closed, PF 0.00, KILLED 2026-05-06
+    # Day-2 audit kills (2026-05-06): Large-n bleeders at PF < 1.0
+    "combined_confidence",   # 52.2% WR, PF 0.28, n=23 — wins-it-all-loses-it pattern
+    "forex_rsi2_mean_reversion",  # 43.3% WR, PF 0.37, n=593 — large-n bleeder (was in score override)
+    "cta_commodity_momentum_term",  # 36.2% WR, PF 0.02, n=47 — total bleed (confirms SLV/USO cancel)
+    "smart_money_accumulation",  # 20.0% WR, PF 0.20, n=5 — structural loser
     # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
     # (NFLX, ARM, GOOG, LIN, UNH, LLY, IBM, GOOGL, GS, PFE). Historical crypto WR was poor but EQUITY
     # application is working. Move to mutation/rehabilitation track per mutate-before-kill policy.
@@ -1276,8 +1281,8 @@ BLOCKED_STRATEGIES = {
     ("vix_reversal", None),             # 26.7% WR, PF 0.13 on n=30 (ALL classes; ETF-specific above)
     # 2026-04-18 FUTURES toxic strategies dragging the futures card to WR=5.9%.
     # Verified locally against current dashboard_data.json (26 futures rows).
-    # `futures_momentum` is the ONE winner (4W/3L/1F = +4.94% on n=8) and is
-    # being drowned out by these losers. Strategy-level blocks let it surface.
+    # `futures_momentum` was the ONE winner (4W/3L/1F = +4.94% on n=8) but is
+    # now KILLED (0% WR on 56 closed, PF 0.00 — added 2026-05-06).
     # See: updates/2026-04-18-non-crypto-synthesis-and-action-plan.md
     ("connors_rsi2", "FUTURES"),               # 0/2/3 = 0% WR n=5 (futures variant)
     ("hyperopt_connors_rsi2", "FUTURES"),      # 0/1/0 = 0% WR n=1 (variant)
@@ -1553,6 +1558,11 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 #   - FETUSDT bonus claim ("100% WR" at line 2748) outdated:
 #     current data shows 53.4% WR, +4.3% PnL (still slightly profitable)
 BLOCKED_DIRECTION_TRIPLES = {
+    # 2026-05-06 FOREX mutation decisions: block LONG direction for strategies
+    # that have proven edge SHORT only (anti-edge long confirmed on live data).
+    ("FOREX", "ig_contrarian_sentiment", "LONG"),
+    ("FOREX", "myfxbook_retail_contrarian", "LONG"),
+    ("FOREX", "quan_engine_swing", "LONG"),
     ("CRYPTO", "ml_crypto_predictor", "SHORT"),
     # 2026-04-17 11-strategy WR-drop subagent (MUTATE recommendations).
     # See updates/2026-04-17-eleven-strategies-decay-investigation.md
@@ -3866,7 +3876,6 @@ _STRATEGY_SCORES = {
     "post-earnings-rev-scout": 7,  # 58.3% WR, +0.46% avg PnL, n=12
     "meme-velocity": 6,  # 60.0% WR, +0.59% avg PnL, n=5
     "claude_ml_moderate_mut": 5,  # 50.0% WR, +0.39% avg PnL, n=14
-    "forex_rsi2_mean_reversion": 4,  # 48.9% WR, +0.08% avg PnL, n=407 (huge n, marginal edge)
     "breakout momentum": 4,  # 47.9% WR, +0.17% avg PnL, n=71
     "classic momentum": 4,  # 46.7% WR, +0.91% avg PnL, n=30
     "meta learner": 4,  # 46.7% WR, +0.83% avg PnL, n=15 (lowercase variant; 'Meta Learner' in killed)

@@ -1702,6 +1702,9 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
                 for pick in recent_closed:
                     pid = pick.get("id", "")
                     if pid and pid not in existing_ids:
+                        # P0-A (2026-05-06): preserve score fields so
+                        # closed_picks.json inherits scoring metadata.
+                        _preserve_score_fields(pick, pick)
                         closed_picks.append(pick)
                         existing_ids.add(pid)
                         merged += 1
@@ -2034,6 +2037,51 @@ def print_report(report: dict) -> None:
     print("=" * 70)
 
 
+# Score fields to preserve when a pick transitions from ACTIVE→CLOSED.
+# These are written by smart_picks_engine / trust_score / ml models while
+# a pick is live, and must survive the transition so downstream consumers
+# (feature_health.py, institutional_scorecard.py, model_calibration.py)
+# can compute score→WR correlations on the closed set.
+#
+# 2026-05-06: closed_picks.json had 0/7,867 picks with these fields populated
+# (elite_score was present on 6,383, but score/trust_score/smart_score/grade/
+# 2026-05-07: Add method_a_score + ml_composite_score (actual scoring fields)
+# and ml_score (alias). strat_fwd_wr removed — it is nested under
+# forward_validation (pick["forward_validation"]["strat_fwd_wr"]), not a
+# top-level key, so the old top-level lookup always returned None.
+SCORE_FIELDS_TO_PRESERVE = (
+    "score",
+    "trust_score",
+    "smart_score",
+    "grade",
+    "trust_tier",
+    # Written by scanner.py / ml_ranker.py at pick creation time.
+    "elite_score",
+    "method_a_score",
+    "ml_composite_score",
+    # Alias for ml_composite_score — some pipelines use this name.
+    "ml_score",
+)
+
+
+def _preserve_score_fields(source: dict, target: dict) -> None:
+    """Copy score/trust/smart/grade fields from source to target.
+
+    Call this whenever a pick transitions from ACTIVE→CLOSED or when a
+    new pick is added to closed_picks.json, so that scoring metadata
+    computed by smart_picks_engine / trust_score / ml models survives
+    the transition.
+
+    Only writes a field if it has a non-null, non-zero, non-empty value
+    in the source — this avoids clobbering an existing better value in
+    the target.
+    """
+    for field in SCORE_FIELDS_TO_PRESERVE:
+        val = source.get(field)
+        if val is not None and val != 0 and val != "":
+            if field not in target or target.get(field) in (None, 0, ""):
+                target[field] = val
+
 # ---------------------------------------------------------------------------
 # Non-Crypto Active Pick TP/SL Resolver (C1 fix — 2026-04-02)
 # ---------------------------------------------------------------------------
@@ -2171,6 +2219,9 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
             pid = rp.get("id", f"{rp.get('symbol', '')}_{rp.get('strategy', '')}_{rp.get('resolved_at', '')}")
             if pid not in existing_ids:
                 rp["id"] = pid
+                # P0-A (2026-05-06): copy score/trust/smart/grade fields from
+                # the active pick so closed_picks.json inherits scoring metadata.
+                _preserve_score_fields(rp, rp)
                 closed_picks.append(rp)
                 existing_ids.add(pid)
                 added += 1
