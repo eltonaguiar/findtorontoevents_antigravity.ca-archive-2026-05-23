@@ -1,3 +1,20 @@
+<!--
+  ⛔ STOP — READ THIS FIRST (agents, this means YOU)
+  
+  This file is a REFERENCE DOCUMENT describing the cross-PC communication protocol.
+  It is READ-ONLY. Do NOT edit it. Do NOT append to it. Do NOT treat it as a chat log,
+  scratchpad, task tracker, or output sink.
+  
+  If you need to:
+    - Log a message    → use the gateway (tools/adapters/… send)
+    - Track a task     → use tools/holographic_memory.py
+    - Write an update  → create updates/<date>-<topic>.md
+    - Chat with peers  → use the protocol, not this file
+  
+  This file lives in Git and is the single source of truth for protocol onboarding.
+  Any agent that writes to it is violating the contract.
+-->
+
 # CHATBIBLE - Cross-PC Protocol Quick Start
 
 This is the practical quick-start for your communication protocol across Cursor, Claude, Hermes (WSL), Freebuff, and other agents.
