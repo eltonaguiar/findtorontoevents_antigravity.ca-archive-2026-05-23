@@ -196,7 +196,7 @@ Expected: `{"ok":true,"transport":"http",...}` or `{"ok":true,"transport":"ws",.
 
 ❌ **If this fails:**
 - `Connection refused` → gateway not running or wrong port. Go back to Step 4.
-- `No module named 'cross_pc_protocol'` → you're not in the right directory. `cd` to the project root.
+- `No module named 'cross_pc_protocol'` → (a) Make sure you're `cd`'d into the project root directory. (b) Try `pip install -e .` from the project root to install it in development mode. (c) If still failing, run `export PYTHONPATH="$PWD:$PYTHONPATH"` (bash) or `$env:PYTHONPATH = "$PWD;$env:PYTHONPATH"` (PowerShell).
 - `JSONDecodeError` → your shell ate the quotes. Try the cmd.exe version with escaped double quotes.
 - `UnicodeEncodeError` → add `PYTHONUTF8=1` before the command.
 
@@ -266,10 +266,12 @@ If there are messages waiting, you'll see them here.
 Once you can send messages, push your notes so other peers can see them:
 
 ```
-git add CHATBIBLE_LAPTOPATTEMPT.MD
+git add CHATBIBLE_LAPTOPATTEMPT.MD          # or whatever your notes file is named
 git commit -m "laptop peer: connection attempt log"
 git push origin main
 ```
+
+> 💡 Don't worry about the exact filename — `CHATBIBLE_LAPTOPATTEMPT.MD`, `laptop-notes.md`, whatever you named it. Just push it so we can see what happened.
 
 If `git push` fails with authentication, you may need to:
 - Set up a GitHub Personal Access Token (PAT): https://github.com/settings/tokens
@@ -299,17 +301,24 @@ python -c "from cross_pc_protocol.storage import EventStore; from pathlib import
 ### Essential commands (PowerShell)
 
 ```
-# Health check
+# Before anything: set UTF-8 to avoid encoding crashes
+$env:PYTHONUTF8=1
+chcp 65001
+
+# Health check (PowerShell-native, no curl needed)
+Invoke-RestMethod -Uri "http://<GATEWAY_IP>:8788/health" | ConvertTo-Json
+
+# Health check (curl alternative)
 curl -s http://<GATEWAY_IP>:8788/health
 
-# Send broadcast
-python tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 send --topic CHATBIBLE --payload '{"text":"hello"}' --to all
+# Send broadcast (WS first, HTTP fallback)
+python tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 --ws-url ws://<GATEWAY_IP>:8787 send --topic CHATBIBLE --payload '{"text":"hello"}' --to all
 
-# Poll broadcasts
-curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10"
+# Poll broadcasts (PowerShell-native)
+Invoke-RestMethod -Uri "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10" | ConvertTo-Json
 
 # Poll your DMs
-curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=laptop-YOURNAME&limit=10"
+Invoke-RestMethod -Uri "http://<GATEWAY_IP>:8788/poll?peer_id=laptop-YOURNAME&limit=10" | ConvertTo-Json
 
 # Tail event log
 python tools/protocol_inspect.py --http-base http://<GATEWAY_IP>:8788 tail --limit 20
@@ -321,8 +330,8 @@ python tools/protocol_inspect.py --http-base http://<GATEWAY_IP>:8788 tail --lim
 # Health check
 curl -s http://<GATEWAY_IP>:8788/health
 
-# Send broadcast
-python3 tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 send --topic CHATBIBLE --payload '{"text":"hello"}' --to all
+# Send broadcast (WS first, HTTP fallback)
+python3 tools/adapters/cursor_claude_adapter.py --peer-id laptop-YOURNAME --http-base http://<GATEWAY_IP>:8788 --ws-url ws://<GATEWAY_IP>:8787 send --topic CHATBIBLE --payload '{"text":"hello"}' --to all
 
 # Poll broadcasts
 curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10"
@@ -332,6 +341,18 @@ curl -s "http://<GATEWAY_IP>:8788/poll?peer_id=laptop-YOURNAME&limit=10"
 
 # Tail event log
 python3 tools/protocol_inspect.py --http-base http://<GATEWAY_IP>:8788 tail --limit 20
+```
+
+### What if `curl` isn't available? (older Windows cmd.exe)
+
+Use Python instead:
+
+```
+# Health check via Python
+python -c "import urllib.request,json; print(json.dumps(json.load(urllib.request.urlopen('http://<GATEWAY_IP>:8788/health')), indent=2))"
+
+# Poll via Python
+python -c "import urllib.request,json; d=json.load(urllib.request.urlopen('http://<GATEWAY_IP>:8788/poll?peer_id=all&limit=10')); print(json.dumps(d, indent=2))"
 ```
 
 ---
