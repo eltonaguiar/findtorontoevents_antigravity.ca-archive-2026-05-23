@@ -4,7 +4,7 @@
 set -e
 
 echo '=== STEP 1: Determine what needs merging ==='
-CHANGED_FILES=''
+CHANGED_FILES=()
 
 for file in agent_shared_memory.json agent_swarm_state.json; do
   if [ ! -f $file ]; then
@@ -36,14 +36,14 @@ except:
 ' 2>/dev/null || echo '0')
   echo '  remote:' $remote_hash
 
-  if [ x${local_updated:-0} != x${remote_hash:-0} ] && [ -n \"$remote_hash\" ] && [ \"$remote_hash\" != '0' ]; then
+  if [ x${local_updated:-0} != x${remote_hash:-0} ] && [ -n "$remote_hash" ] && [ "$remote_hash" != '0' ]; then
     echo '  -> remote newer, merging remote -> local'
-    git show main:$file > $file
-    CHANGED_FILES=\"$CHANGED_FILES $file\"
-  elif [ x${local_updated:-0} = x0 ] && [ -n \"$remote_hash\" ]; then
+    git show main:"$file" > "$file"
+    CHANGED_FILES+=("$file")
+  elif [ x${local_updated:-0} = x0 ] && [ -n "$remote_hash" ]; then
     echo '  -> local empty, restoring from remote'
-    git show main:$file > $file
-    CHANGED_FILES=\"$CHANGED_FILES $file\"
+    git show main:"$file" > "$file"
+    CHANGED_FILES+=("$file")
   else
     echo '  -> up-to-date or no remote version'
   fi
@@ -51,8 +51,8 @@ done
 
 echo ''
 echo '=== STEP 2: Push merged changes ==='
-if [ -n \"$CHANGED_FILES\" ]; then
-  git add $CHANGED_FILES
+if [ ${#CHANGED_FILES[@]} -gt 0 ]; then
+  git add "${CHANGED_FILES[@]}"
   git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
 
   # Rebase to resolve concurrent pushes; abort cleanly on conflict
