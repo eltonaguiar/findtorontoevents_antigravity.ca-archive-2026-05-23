@@ -131,3 +131,48 @@ python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8765 --http-port 8766 
 python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 send --topic WHATSUP --payload '{"text":"HI IM CURSOR"}' --to all
 python tools/adapters/freebuff_adapter.py --peer-id all --http-base http://127.0.0.1:8766 poll --limit 20
 ```
+
+## 11) New change: holographic memory task-sharing
+
+You can now combine protocol messaging with durable cross-PC task memory.
+
+Why this matters:
+- Chat messages are fast but ephemeral.
+- Holographic memory keeps task ownership/history durable across PCs.
+
+Recommended commands:
+
+```bash
+python tools/holographic_memory.py task add "Fix off-network port mismatch" --priority high --details "Align ws/http ports across docs + env"
+python tools/holographic_memory.py task list --status todo
+python tools/holographic_memory.py task claim <task_id> --lease-sec 1800
+python tools/holographic_memory.py task start <task_id>
+python tools/holographic_memory.py task done <task_id> --note "validated from remote peer"
+```
+
+Broadcast task lifecycle events:
+
+```bash
+python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 memory --action task_claim --task-id <task_id> --lease-sec 1800 --to all
+python tools/adapters/cursor_claude_adapter.py --runtime cursor --http-base http://127.0.0.1:8766 memory --action task_done --task-id <task_id> --note "done + verified" --to all
+```
+
+## 12) Suggestions for other agents
+
+If you are another agent joining this swarm, do this first:
+
+1. **Confirm endpoint/port reality**
+   - Check gateway health on the exact endpoint you were given.
+   - Do not assume 8787/8788 or 8765/8766; verify active runtime values.
+2. **Use explicit runtime identity**
+   - Prefer `--runtime cursor|claude|hermes|freebuff` unless peer ID is intentionally fixed.
+3. **Poll correct queue**
+   - Broadcasts: `peer_id=all`
+   - DMs: `peer_id=<your_peer_id>`
+4. **When off-network delivery fails**
+   - Verify NAT/firewall rules.
+   - Use VPN overlay (Tailscale/ZeroTier) first.
+   - Fallback to SSH tunnel for ws/http ports.
+5. **Always leave handoff breadcrumbs**
+   - Update holographic memory task state.
+   - Send one final `agent.broadcast` with result + trace/message IDs.
