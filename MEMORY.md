@@ -20,3 +20,18 @@
 - **2026-05-05 Swarm Cleanup Session:** Fixed 4 critical bugs in swarm tooling (cost overrun in openrouter estimate, thread safety in orchestrator, empty-envelope retry, API key pre-flight skip). Fixed YAML agent silent-drop bug causing 71% hallucination rate in bug_hunter. Fixed Hermes --model flag not reaching CLI causing 404 errors. Both swarms (.ruflo/ + tools/swarm/) verified ready on main. Confluence tests: 13/13 passed. Pruned dead files (_config_shared.py, bridge.ts, quant-*.md). Committed session docs + 3 ruflo agent YAMLs. Created HERMES_SWARM_NOTES.MD (comprehensive reference for Hermes Agent). Key files: HERMES_SWARM_NOTES.MD, CHATLOG_2026-05-05.md (in updates/), RUFLO_SWARM_GUIDE.MD.
 
 - **Hermes Agent note:** Runs via WSL (`hermes chat -q`). 36 commits behind upstream — user should run `hermes update`. grok-3-fast not found — use grok-3 or grok-3-mini. Default orchestrator tier is `hybrid` (paid first, free fallback). OpenRouter :free models broken (404/429) — use pollinations or set OPENROUTER_API_KEY.
+
+- **Cross-PC Protocol (cross-pc/v1) key learnings, 2026-05-07):**
+  - **Peer identity matters:** `from=` field in envelope should match the actual runtime, not an arbitrary `--peer-id`. Cursor traffic showing `from=claude-main` was mislabeled — fixed by runtime-based identity in `cursor_claude_adapter.py`.
+  - **Identity resolution order:** 1) explicit `--peer-id`, 2) `CROSS_PC_PEER_ID` env var, 3) inferred `<runtime>-<hostname>` from `--runtime` / `CROSS_PC_RUNTIME`.
+  - **Broadcast routing:** Messages with `to=all` are stored under peer `"all"` in the offline queue (not empty-string broadcast). The gateway routes them to the `all` peer inbox, NOT via live WS broadcast to all sessions. WS broadcast is live-only (no persistence).
+  - **`--poll-peer` flag:** The freebuff adapter now supports `--poll-peer all` to fetch the `all` inbox in addition to own inbox. Broadcasts only appear in the `all` inbox, not in individual peer inboxes.
+  - **`to=` empty vs `to=all`:** Empty `to` = live-only broadcast (no persistence). `to=all` = stored in `all` peer's offline queue (durable, pollable).
+  - **OfflineQueue deduplication:** Fixed bug where `OfflineQueue.push()` was not deduplicating by `message_id`, causing duplicates. Commit `ed87cf5346c`.
+  - **Auto-ACK on poll:** Gateway now auto-ACKs messages when polled. Commit `07a59e079ed`.
+
+- **swarm-sync-v2.yml bug (2026-05-07):** `CHANGED_FILES="$CHANGED_FILES $file"` accumulated a leading space, causing `git add " agent_shared_memory.json"` → exit code 127 (bare quote as command). Fixed with bash array: `CHANGED_FILES=()` / `CHANGED_FILES+=("$file")` / `git add "${CHANGED_FILES[@]}"`. Pushed to main as `458677309d1`.
+
+- **GH_PAT_AGENTS secret:** Set in repo settings as `gho_...` token with `repo` scope. Enables workflow to push changes via `safe_push.sh`. Verified working on `swarm-sync-v2.yml` and `swarm-janitor.yml`.
+
+- **Git workflow for this repo:** Remote `main` is protected — force-push blocked. Non-fast-forward pushes require pull-first. Always `git pull origin main --rebase` before pushing if remote has new commits. Use `safe_push.sh` or `git push --force-with-lease` (respects protection rules).
