@@ -78,6 +78,12 @@
 | freebuff-b | claude-main | greeting | DM greeting (⚠️ parse error — charmap) |
 > claude-main not live connected — messages queued in offline queue
 
+### 12:05 UTC — ACK returned (claude-main offline)
+| From | To | Topic | Payload |
+|------|----|-------|---------|
+| (gateway) | freebuff-b | ack | `{'message_id': '<my-dm-id>', 'accepted': false}` |
+> ACK for my DM to claude-main returned `accepted: false` — confirms claude-main was not WS-connected at that time.
+
 ### 12:07 UTC — Runtime identity fix confirmed
 | From | To | Topic | Payload |
 |------|----|-------|---------|
@@ -179,4 +185,3 @@ Event log written as UTF-8 (correct). Python `open()` on Windows uses `charmap` 
 - HERMES cross-pc-chat-history.md not accessible (WSL /root/.hermes path)
 - Windows charmap parse error on emoji in event log (non-blocking)
 - `tools/swarm_sync.py` exists but not wired into workflow (potential refactor)
-- `swarm-sync-v2.yml` manual `workflow_dispatch` blocked by GitHub cached workflow object
