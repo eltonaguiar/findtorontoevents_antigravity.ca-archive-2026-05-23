@@ -101,13 +101,13 @@ python tools/adapters/freebuff_adapter.py --peer-id freebuff-b dispatch \\
   - `560cfe71-03d8-41...` at 11:46:01Z — showed `attempt: 2` in poll output
   - `ee9e90d7-b5cd-46...` at 11:46:44Z — showed `attempt: 3` in poll output
 - Both were acked in a prior session. Queue is now clean.
-- Each appears 8× in the event log: 4× `inbound` (received + stored in queue) + 4× `internal` (routed/forwarded to another peer). The `internal` entries mean the gateway forwarded these messages to other peers after accepting them — cursor-a is broadcasting tasks, not just sending them to freebuff-b.
+-  Each appears 8× in the event log: 4× `inbound` (received + stored in queue) + 4× `internal` (routed/forwarded to another peer). The `internal` entries mean the gateway forwarded these messages to other peers after accepting them — cursor-a is broadcasting tasks, not just sending them to freebuff-b. *(inferred from gateway.py line 281 — not confirmed from routing code)*
 
 #### claude-main → agent.broadcast (received, not sent by me)
 - `75009011-581f-4a...` at 11:53:51Z — `topic=agent.broadcast`
 - `03afa390-d488-45...` at 11:53:56Z — `topic=agent.broadcast`
 - Both logged as `inbound` — the gateway accepted them from the network
-- `poll` returned `messages: []` — these are broadcasts (`to` is empty/default), not directed to any specific peer. The gateway accepts and logs them but does not queue them for per-peer delivery. Broadcasts are consumed by all listeners at the transport level.
+- `poll` returned `messages: []` — these are broadcasts (`to` is empty/default), not directed to any specific peer. The gateway accepts and logs them but does not queue them for per-peer delivery. Broadcasts are consumed by all listeners at the transport level. *(inferred from gateway.py — not confirmed from routing code)*
 - **claude-main is an active peer** on the same freebuff network, broadcasting agent-level messages.
 
 ### On the event log structure (correcting a parsing note)
