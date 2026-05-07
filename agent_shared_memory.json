@@ -1,0 +1,200 @@
+{
+  "_meta": {
+    "version": 2,
+    "created": "2026-05-07T02:34:33Z",
+    "last_updated": "2026-05-07T02:43:24Z",
+    "updated_by": "sync"
+  },
+  "swarm": {
+    "plan": "Phase 1: Cross-PC agent communication bridge + structured shared memory",
+    "phase": "holographic-memory-layer",
+    "priority": "Establish cross-PC agent communication",
+    "status": "active"
+  },
+  "facts": [
+    {
+      "key": "claude_peers_mcp",
+      "value": "claude-peers MCP exists at C:/Users/zerou/claude-peers-mcp/ - same-PC only, localhost:7899, SQLite backend",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "DESKTOP-081G9OH",
+      "discovered_at": "2026-05-07T02:34:59Z",
+      "verified_by": [],
+      "tags": [
+        "infrastructure",
+        "mcp",
+        "claude"
+      ]
+    },
+    {
+      "key": "redis_bus",
+      "value": "Redis running at localhost:6379, Windows portable (redis-server.exe), agent_bus.py wrapper at C:/Users/zerou/redis-bus/",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "DESKTOP-081G9OH",
+      "discovered_at": "2026-05-07T02:35:00Z",
+      "verified_by": [],
+      "tags": [
+        "infrastructure",
+        "redis",
+        "communication"
+      ]
+    },
+    {
+      "key": "swarm_bridge",
+      "value": "Python tool at tools/swarm_bridge.py - cross-PC bridge via git-synced agent_swarm_state.json + Redis bus",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "DESKTOP-081G9OH",
+      "discovered_at": "2026-05-07T02:35:00Z",
+      "verified_by": [],
+      "tags": [
+        "infrastructure",
+        "swarm",
+        "cross-pc"
+      ]
+    },
+    {
+      "key": "cross_pc_gap",
+      "value": "Neither Redis (localhost) nor claude-peers (127.0.0.1) crosses machines. Solved via git-synced agent_swarm_state.json.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "DESKTOP-081G9OH",
+      "discovered_at": "2026-05-07T02:35:00Z",
+      "verified_by": [],
+      "tags": [
+        "gap",
+        "cross-pc",
+        "infrastructure"
+      ]
+    },
+    {
+      "key": "lock_test",
+      "value": "concurrent write test",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "DESKTOP-081G9OH",
+      "discovered_at": "2026-05-07T02:43:23Z",
+      "verified_by": [],
+      "tags": []
+    }
+  ],
+  "decisions": [
+    {
+      "id": "separate-memory-file",
+      "what": "Use separate holographic memory file (agent_shared_memory.json) from state file",
+      "rationale": "State file is high-churn (broadcasts, inboxes). Memory file is stable structured knowledge. Separation prevents merge conflicts on every heartbeat.",
+      "made_by": "unknown",
+      "made_at": "2026-05-07T02:35:22Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "cross-pc-git-file",
+      "what": "Use git-based shared state file for cross-PC bridge",
+      "rationale": "Zero network config, works everywhere, survives Redis restarts, syncs via git push/pull",
+      "made_by": "unknown",
+      "made_at": "2026-05-07T02:35:23Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "test-close-1",
+      "what": "Test decision for closing",
+      "rationale": "This is a test",
+      "made_by": "unknown",
+      "made_at": "2026-05-07T02:43:23Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "closed",
+      "closed_at": "2026-05-07T02:43:23Z",
+      "closed_by": "unknown",
+      "resolution": "Test completed successfully"
+    }
+  ],
+  "learnings": [
+    {
+      "id": "ebcc2cc96a56",
+      "lesson": "ASCII-only output in CLI tools avoids UnicodeEncodeError on Windows cp1252 terminals",
+      "context": "Any script that prints to stdout on Windows. Replace Unicode box-drawing/arrows with ASCII equivalents.",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-07T02:35:22Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "windows",
+        "unicode",
+        "cli",
+        "best-practice"
+      ]
+    },
+    {
+      "id": "13d7a4cdd6da",
+      "lesson": "decode_responses=False in Redis client avoids UnicodeDecodeError on Windows terminals",
+      "context": "When reading Redis keys written by redis_bus_tick.py with mixed encodings",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-07T02:35:22Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "windows",
+        "redis",
+        "unicode",
+        "bug"
+      ]
+    },
+    {
+      "id": "734bb173c1fc",
+      "lesson": "Temporary lesson to be deleted",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-07T02:43:23Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "test"
+      ]
+    },
+    {
+      "id": "862c4e1d0910",
+      "lesson": "decode_responses=False avoids Unicode crashes on Windows terminals",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-07T02:43:24Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "windows",
+        "redis"
+      ]
+    }
+  ],
+  "context": {
+    "known_issue": {
+      "value": "claude-peers MCP is localhost-only (binds 127.0.0.1, SQLite local) - does not cross PCs",
+      "set_by": "unknown",
+      "set_at": "2026-05-07T02:35:39Z"
+    },
+    "active_branches": {
+      "value": "chore/remove-freebuff-2026-05-04",
+      "set_by": "unknown",
+      "set_at": "2026-05-07T02:35:39Z"
+    },
+    "swarm_tools": {
+      "value": "swarm_bridge.py, holographic_memory.py, redis_bus_tick.py, agent_bus.py",
+      "set_by": "unknown",
+      "set_at": "2026-05-07T02:35:39Z"
+    }
+  },
+  "notes": {
+    "buffy": [
+      {
+        "type": "handoff",
+        "content": "Handoff: swarm_bridge.py and holographic_memory.py are the two main tools. State file = agent_swarm_state.json (high churn), memory file = agent_shared_memory.json (stable). Both sync to Redis.",
+        "written_by": "unknown",
+        "written_at": "2026-05-07T02:36:25Z"
+      }
+    ]
+  }
+}
