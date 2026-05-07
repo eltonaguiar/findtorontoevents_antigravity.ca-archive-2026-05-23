@@ -100,6 +100,15 @@ except ImportError:
     _shared_fetch_tickers_24h = None  # type: ignore[assignment]
     _shared_fetch_klines = None  # type: ignore[assignment]
     _shared_fetch_funding_rate = None  # type: ignore[assignment]
+# Polymarket Volume Spike Filter: invalidate session cache at scan start
+# so fresh signals are picked up each scan cycle.
+try:
+    from alpha_engine.polymarket_volume_filter import invalidate_cache as _pm_invalidate_cache
+    _HAS_PM_VOL_FILTER = True
+except ImportError:
+    _pm_invalidate_cache = None
+    _HAS_PM_VOL_FILTER = False
+
 from forward_validator import (
     run_generation,
     run_validation,

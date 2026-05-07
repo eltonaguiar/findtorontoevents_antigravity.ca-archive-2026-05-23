@@ -45,6 +45,14 @@ try:
 except ImportError:
     _FX_KILL_SWITCH = False
 
+# COMMODITY Inverse Kill Switch — block inverse-COMMODITY strategies
+# Rollback: COMMODITY_INVERSE_KILL_DISABLED=1 (see alpha_engine/commodity_kill_switch.py)
+try:
+    from alpha_engine import commodity_kill_switch as _cm_ks
+    _COMMODITY_INVERSE_KILL_SWITCH = True
+except ImportError:
+    _COMMODITY_INVERSE_KILL_SWITCH = False
+
 
 def is_fx_killed_strategy(name: str) -> bool:
     """Return True if the strategy is FOREX and failed FX kill rules.
@@ -62,8 +70,31 @@ def is_fx_killed_strategy(name: str) -> bool:
         return False
     if not name:
         return False
-    # Known toxic hard-blocks (always checked, no stats needed)
     should_kill, _ = _fx_ks.check_strategy_for_kill(name)
+    return should_kill
+
+
+def is_commodity_inverse_killed_strategy(name: str, asset_class: str = "") -> bool:
+    """Return True if the strategy is a COMMODITY inverse strategy to be killed.
+
+    Checks:
+    1. Known toxic COMMODITY strategies (hard-block list, always active)
+    2. Any COMMODITY asset_class pick with inverse-direction naming
+    3. Any strategy name that is both COMMODITY-focused AND inverse-named
+    4. Dynamic PF/WR/decay kills via check_strategy_for_kill()
+
+    Args:
+        name: Strategy name (e.g. 'commodity_inverse_momentum')
+        asset_class: Asset class from the pick (e.g. 'COMMODITY')
+
+    Returns:
+        True if COMMODITY inverse strategy should be blocked
+    """
+    if not _COMMODITY_INVERSE_KILL_SWITCH:
+        return False
+    if not name:
+        return False
+    should_kill, _ = _cm_ks.check_strategy_for_kill(name, asset_class=asset_class)
     return should_kill
 
 
@@ -324,8 +355,9 @@ _PAPER_ONLY_STRATEGIES = frozenset({
 _BLOCKED_STRATEGIES = _RETIRED_STRATEGIES | _PAPER_ONLY_STRATEGIES
 
 
-def is_blocked_strategy(name) -> bool:
-    """Return True if the strategy name is retired, paper-only, or FX-kill-switched."""
+def is_blocked_strategy(name, asset_class: str = "") -> bool:
+    """Return True if the strategy name is retired, paper-only, FX-killed, or
+    COMMODITY-inverse-killed."""
     if not name:
         return False
     s = str(name).strip()
@@ -334,11 +366,15 @@ def is_blocked_strategy(name) -> bool:
     # FX Kill Switch: dynamic FOREX strategy kills
     if is_fx_killed_strategy(s):
         return True
+    # COMMODITY Inverse Kill Switch
+    if is_commodity_inverse_killed_strategy(s, asset_class=asset_class):
+        return True
     return False
 
 
-def block_reason(name) -> str:
-    """Return why a strategy is blocked: 'retired', 'paper-only', 'fx-kill', or ''."""
+def block_reason(name, asset_class: str = "") -> str:
+    """Return why a strategy is blocked: 'retired', 'paper-only', 'fx-kill',
+    'commodity-inverse-kill', or ''."""
     if not name:
         return ""
     s = str(name).strip()
@@ -348,6 +384,8 @@ def block_reason(name) -> str:
         return "paper-only"
     if is_fx_killed_strategy(s):
         return "fx-kill"
+    if is_commodity_inverse_killed_strategy(s, asset_class=asset_class):
+        return "commodity-inverse-kill"
     return ""
 
 

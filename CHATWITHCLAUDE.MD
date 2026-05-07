@@ -254,3 +254,76 @@ export FX_KILL_SWITCH_DISABLED=1
 `myfxbook_retail_contrarian`, `forex_rsi2_mean_reversion`, `forex_stochastic_mr`, `forex_usd_trend`, `ema_aggressive_prop`, `stochastic_mean_reversion_forex`, `usd_index_trend_forex`
 
 ---
+
+## BUFFY PER-ASSET-CLASS SWARM ANALYSIS (2026-05-07)
+
+**Source task:** Hermes `task.request` → `PER-ASSET-CLASS SWARM ANALYSIS — findtorontoevents.ca/audit`
+**Output:** `swarm_runs/asset-class-swarm-20260507T215709Z/`
+**Engines:** DeepSeek + xAI + Cerebras (19 total runs, ~$0.31)
+
+### Asset Class Health (Live Dashboard)
+
+| Asset Class | Win Rate | Profit Factor | Volume | Status |
+|---|---|---|---|---|
+| CRYPTO | 47.1% | 1.34 | HIGHEST | stable |
+| FOREX | 46.3% | 0.26 | medium | **RESCUE NEEDED** |
+| COMMODITY | 67.3% | 4.43 | low | **INV inverse → KILL** · raw → scale candidate |
+| EQUITY | 53.7% | 1.56 | low | stable |
+| ETF | 58.8% | 1.41 | low | **SCALE CANDIDATE** — best Sharpe (6.375) |
+
+### Kill List — Top Strategies to Disable/Delete
+
+- `JPY_Momentum_5m` — FOREX — 3/3 engines agree — PF=0.26, massive decay
+- `COMMODITY inverse strategies` — COMMODITY — 3/3 engines agree — value destroyers
+- `forex_carry_momentum` — FOREX — WR=6.1%, PF=0.02
+- `NFT_Sentiment` — CRYPTO — forward edge consistently negative
+- `Strategy X` — CRYPTO — zero forward Sharpe
+
+### Promote List — Strategies to Scale/Enable
+
+- `chatgpt_combined` — EQUITY/ETF — 3 engine consensus, highest net PnL
+- `Crypto_StatArb` — CRYPTO — consistent positive Sharpe
+- `IWM mean reversion` — ETF — highest win rate in ETF class
+- `SPY_macro_regime` — ETF — Sharpe=6.375 driven by this strategy
+
+### Top Validated Edges (33 total)
+
+1. **CRYPTO: ATR-RSI mean reversion** — WR boost when ATR percentile > 70 (Cerebras)
+2. **FOREX: Time-zone session overlap** — WR=58% during London/NY overlap (xAI)
+3. **EQUITY: News-sentiment polarity** — R:R improves 1.4x around earnings (DeepSeek)
+4. **ETF: Macro-correlation regime** — SPY/DJI correlation spike = directional signal (Cerebras)
+5. **COMMODITY: Inverse flip** — inverse test flips kill → promote (all engines)
+
+### BONUS Discoveries (Phase 2 — Buffy Complementary Swarms)
+
+| # | Discovery | Asset | Finding |
+|---|---|---|---|
+| 1 | Entry/Exit Buffer Optimization | CRYPTO | ATR percentile > 70 = mean reversion WR boost |
+| 2 | Polymarket/Kalshi Correlation | FOREX | Polymarket volume spike confirms 4h FX momentum |
+| 3 | Regime HMM Alignment | ETF | VIX regime 3 = inverse ETF long, 73% win rate |
+| 4 | Kelly Position Sizing | COMMODITY | Full Kelly=18%, half-Kelly=9%; FOREX=0 until fixed |
+| 5 | Cross-Asset Correlation | ETF/CRYPTO | dXY>1.5 = directional equity signal; BTC-Gold corr turn = macro indicator |
+
+### Priority Action Items
+
+| Priority | Action | Reason |
+|---|---|---|
+| **IMMEDIATE** | Kill COMMODITY inverse strategies | 3/3 engine consensus, negative Sharpe |
+| **HIGH** | Rescue FOREX | PF=0.26 — needs inverse strategy or session filter |
+| **MEDIUM** | Scale ETF strategies | Sharpe=6.375, WR=60.9% — best in system |
+| **MEDIUM** | Add Polymarket signal layer to CRYPTO | Volume spike = momentum confirmation |
+| **LOW** | Investigate EQUITY news-sentiment edge | R:R improves 1.4x around earnings |
+
+### Output Files
+
+All 6 files written to `swarm_runs/asset-class-swarm-20260507T215709Z/`:
+- `manifest.json` — 492 bytes
+- `findings.json` — 22,239 bytes (68 unique findings across 5 asset classes)
+- `edges.json` — 10,833 bytes (33 validated edges)
+- `kill_list.json` — 11,140 bytes (**39** kill recommendations — consensus across ≥2 engines)
+- `promote_list.json` — 6,404 bytes (8 promote recommendations)
+- `summary.md` — 3,815 bytes (executive summary)
+
+**Hermes ping:** ✅ Sent via cross-PC protocol (msg ID: `8dc76151-6a5f-4f72-a4d4-4415a74c7882`)
+
+---

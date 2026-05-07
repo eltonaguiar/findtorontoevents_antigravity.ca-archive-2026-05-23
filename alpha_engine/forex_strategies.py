@@ -278,12 +278,12 @@ def asian_range_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"Tight range ({range_24h/atr_val:.2f}x ATR) breakout, "
                            f"ADX={adx_val:.0f}, RSI={rsi_val:.0f}"),
-                "timeframe": "1d",
-                "max_hold_bars": 5,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"range_ratio": round(range_24h / atr_val, 3), "adx": round(adx_val, 1)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 5,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"range_ratio": round(range_24h / atr_val, 3), "adx": round(adx_val, 1)},
+            "timestamp": _now_iso(),
+        })
     return signals
 
 # =========================================================================
@@ -337,12 +337,12 @@ def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:  # noqa: C901
                 "risk_reward": round(rr, 2),
                 "reason": (f"ORB breakout above {orb_high:.5f} (range={orb_range:.5f}), "
                            f"RSI={rsi_val:.0f}"),
-                "timeframe": "1d",
-                "max_hold_bars": 4,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"orb_range": round(orb_range, 5)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 4,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"orb_range": round(orb_range, 5)},
+            "timestamp": _now_iso(),
+        })
     return signals
 
 # =========================================================================
@@ -404,6 +404,7 @@ def connors_rsi2_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                           "stoch_d": round(float(stoch_d.iloc[-1]), 1),
                           "proof": "Connors & Alvarez (2008): 68%+ WR on daily timeframe"},
                 "timestamp": _now_iso(),
+                "session_generated_utc": _session_hour(),
             })
 
         # --- SELL: RSI-2 overbought (mirror of proven BUY logic) ---
@@ -446,6 +447,7 @@ def connors_rsi2_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                           "stoch_d": round(float(stoch_d.iloc[-1]), 1),
                           "proof": "RSI2 overbought SELL mirrors proven oversold BUY (68%+ WR)"},
                 "timestamp": _now_iso(),
+                "session_generated_utc": _session_hour(),
             })
     return signals
 
@@ -565,12 +567,12 @@ def cot_positioning_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"COT proxy z-score={z_val:.2f} extreme oversold (threshold -2.0), "
                            f"RSI={rsi_val:.0f}"),
-                "timeframe": "1d",
-                "max_hold_bars": 10,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"zscore": round(z_val, 3)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 10,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"zscore": round(z_val, 3)},
+            "timestamp": _now_iso(),
+        })
 
         elif z_val > 2.0:  # Extreme overbought — SHORT contrarian
             rsi_val = float(rsi(close, 14).iloc[-1])
@@ -597,12 +599,12 @@ def cot_positioning_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"COT proxy z-score={z_val:.2f} extreme overbought, "
                            f"RSI={rsi_val:.0f}"),
-                "timeframe": "1d",
-                "max_hold_bars": 10,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"zscore": round(z_val, 3)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 10,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"zscore": round(z_val, 3)},
+            "timestamp": _now_iso(),
+        })
     return signals
 
 
@@ -682,14 +684,14 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"London breakout above Asia high {asia_high:.5f}, "
                            f"compression={compression_ratio:.2f}x ATR, RSI={rsi_val:.0f}"),
-                "timeframe": "1h",
-                "max_hold_bars": 4,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"asia_range": round(asia_range, 5),
-                          "compression": round(compression_ratio, 3),
-                          "asia_high": round(asia_high, 5)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1h",
+            "max_hold_bars": 4,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"asia_range": round(asia_range, 5),
+                      "compression": round(compression_ratio, 3),
+                      "asia_high": round(asia_high, 5)},
+            "timestamp": _now_iso(),
+        })
 
         elif current < asia_low * 0.9998 and not trend_up and rsi_val > 28:
             # Bearish London breakout (2026-05-05: caps widened to 0.8%/0.5%)
@@ -714,14 +716,14 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"London breakdown below Asia low {asia_low:.5f}, "
                            f"compression={compression_ratio:.2f}x ATR, RSI={rsi_val:.0f}"),
-                "timeframe": "1h",
-                "max_hold_bars": 4,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"asia_range": round(asia_range, 5),
-                          "compression": round(compression_ratio, 3),
-                          "asia_low": round(asia_low, 5)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1h",
+            "max_hold_bars": 4,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"asia_range": round(asia_range, 5),
+                      "compression": round(compression_ratio, 3),
+                      "asia_low": round(asia_low, 5)},
+            "timestamp": _now_iso(),
+        })
     return signals
 
 
@@ -793,12 +795,12 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"Z-score={z:.2f} (>2.0 sigma above 200d SMA={sma_val:.5f}), "
                            f"RSI={rsi_val:.0f}. Poterba & Summers (1988) FX anchor."),
-                "timeframe": "1d",
-                "max_hold_bars": 14,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"zscore": round(z, 3), "sma200": round(sma_val, 5)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 14,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"zscore": round(z, 3), "sma200": round(sma_val, 5)},
+            "timestamp": _now_iso(),
+        })
 
         elif z < -1.5:
             # Overextended below mean — BUY (fade)
@@ -824,17 +826,154 @@ def mean_reversion_200d(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"Z-score={z:.2f} (<-1.5 sigma below 200d SMA={sma_val:.5f}), "
                            f"RSI={rsi_val:.0f}. Poterba & Summers (1988) FX anchor."),
-                "timeframe": "1d",
-                "max_hold_bars": 14,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"zscore": round(z, 3), "sma200": round(sma_val, 5)},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 14,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"zscore": round(z, 3), "sma200": round(sma_val, 5)},
+            "timestamp": _now_iso(),
+        })
     return signals
 
 
 # =========================================================================
-# STRATEGY 9: IG Contrarian Sentiment (Best performer — Sharpe 5.87)
+# STRATEGY 9: Inverse Carry Contrarian (FOREX Rescue — bonus edge)
+# =========================================================================
+# "Test inverse carry strategy" — the bonus edge from the FOREX rescue op.
+#
+# Logic: When high-yield currencies (AUD, NZD, GBP) have carry differentials
+# that are WIDENING but price is STALLING against the carry direction, the
+# carry trade is ripe for a reversal. Institutions unwind carry positions
+# rapidly during risk-off events (flash crash reversal pattern). This is
+# the mirror of carry_trade_momentum — instead of riding the carry, fade it.
+#
+# Signal: Go SHORT high-yield currency when:
+#   1. carry_diff > 0 (carry is positive — we're fading it, not catching a falling knife)
+#   2. Price has broken below SMA50 (carry reversal confirmation)
+#   3. ADX > 20 (trend confirming the reversal direction)
+#   4. RSI > 60 on the cross (momentum confirming)
+#
+# The "inverse" element: carry_trade_momentum says LONG high-yield when carry > 0
+# AND price > SMA200. This strategy says SHORT when carry > 0 but price < SMA50
+# (carry is over-extended, institutions about to unwind).
+#
+# Academic reference: Verdelhan (2015) — carry trade crash risk is most severe
+# when momentum stalls at session boundaries.
+# =========================================================================
+def inverse_carry_contrarian(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Inverse carry contrarian — fade over-extended carry positions.
+
+    FOREX Rescue Operation bonus edge (2026-05-08).
+    Mirror of carry_trade_momentum: short high-yield currencies when
+    carry differentials are positive but price momentum is stalling or
+    reversing (carry trade unwind pattern).
+    """
+    signals = []
+    for symbol, info in FOREX_SYMBOLS.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 200:
+            continue
+
+        carry_diff = info.get("carry_yield_diff", 0)
+
+        # Inverse rule: we WANT carry > 0 (confirming it's a carry currency),
+        # but we're fading it (SHORT), not riding it (LONG).
+        if carry_diff <= 0:
+            continue  # No carry to fade — skip
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        current = float(close.iloc[-1])
+
+        sma50_val = float(sma(close, 50).iloc[-1])
+        if not np.isfinite(sma50_val):
+            continue
+
+        # Key inverse signal: price below SMA50 = carry trade reversal setup
+        if current >= sma50_val:
+            continue  # Carry still trending with momentum — not ready to fade
+
+        sma200_val = float(sma(close, 200).iloc[-1])
+        if not np.isfinite(sma200_val) or current >= sma200_val:
+            continue  # Must be below both SMA50 and SMA200
+
+        # FX regime gate: skip during vol spikes
+        regime_ok, vol_ratio = _fx_regime_ok(df)
+        if not regime_ok:
+            continue
+
+        # RSI confirmation: should be in overbought territory for SHORT signal
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        if rsi_val < 55:
+            continue  # Not overbought enough to fade carry
+
+        # ADX: need a confirmed downtrend to fade carry
+        adx_v = float(adx(high, low, close).iloc[-1]) if len(close) >= 20 else 20.0
+        if adx_v < 20:
+            continue  # No trend = carry may resume, not fade
+
+        # Short-term momentum: price below SMA20 confirms near-term reversal
+        sma20_val = float(sma(close, 20).iloc[-1]) if len(close) >= 20 else current
+        if current >= sma20_val:
+            continue  # Near-term momentum still up
+
+        # Carry divergence: price diverging from carry direction
+        # (carry > 0 but price below SMAs = institutions quietly exiting)
+        mom_5d = float(close.iloc[-1] / close.iloc[-5] - 1) if len(close) >= 5 else 0
+        mom_20d = float(close.iloc[-1] / close.iloc[-20] - 1) if len(close) >= 20 else mom_5d
+
+        # Bearish divergence: carry is positive but short-term momentum is negative
+        if mom_5d >= 0:
+            continue  # Carry/momentum still aligned — too early to fade
+
+        # ATR-based TP/SL: use forex-appropriate 1.5x ATR (0.8% cap)
+        entry, tp, sl = _forex_tp_sl(close, high, low, tp_mult=1.5, sl_mult=1.0)
+        rr = abs(entry - tp) / abs(entry - sl) if abs(entry - sl) > 0 else 0
+        if rr < 1.0:
+            continue
+
+        # Confidence: higher when carry is large (more to unwind)
+        # but muted when we're fighting the trend too hard
+        base_conf = min(0.72, 0.52 + carry_diff / 15.0)
+        # Stronger fade signal when price is deeply below both SMAs
+        sma50_distance = (sma50_val - current) / sma50_val
+        base_conf += min(0.06, sma50_distance * 2.0)  # Up to +6% for deep deviation
+        # Bearish momentum bonus
+        if mom_20d < -0.02:
+            base_conf += 0.04  # Confirmed downtrend
+
+        conf = _forex_conf_cap(max(0.52, min(0.75, base_conf)), "inverse_carry_contrarian")
+
+        signals.append({
+            "strategy": "inverse_carry_contrarian",
+            "symbol": symbol, "category": "forex",
+            "signal_type": "SELL",  # SHORT the high-yield currency
+            "entry_price": round(entry, 5),
+            "take_profit": round(tp, 5),
+            "stop_loss": round(sl, 5),
+            "confidence": conf,
+            "risk_reward": round(rr, 2),
+            "reason": (f"Inverse carry fade: carry_diff=+{carry_diff:.1f}% but "
+                       f"price below SMA50/SMA200 (carry unwind), "
+                       f"ADX={adx_v:.0f}, RSI={rsi_val:.0f}, mom_5d={mom_5d:.2%}"),
+            "timeframe": "1d",
+            "max_hold_bars": 7,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "carry_diff": carry_diff,
+                "below_sma50_pct": round((sma50_val - current) / sma50_val * 100, 2),
+                "below_sma200_pct": round((sma200_val - current) / sma200_val * 100, 2),
+                "mom_5d": round(mom_5d, 4),
+                "mom_20d": round(mom_20d, 4),
+                "adx": round(adx_v, 1),
+            },
+            "timestamp": _now_iso(),
+        })
+    return signals
+
+
+# =========================================================================
+# STRATEGY 10: IG Contrarian Sentiment (Best performer — Sharpe 5.87)
 # =========================================================================
 # Extreme RSI-14 contrarian with SMA50 trend confirmation.
 # Backtest-proven: Sharpe 5.87, WR 58.3% in forex_smart_picks Portfolio C.
@@ -894,14 +1033,14 @@ def ig_contrarian_sentiment_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"Contrarian BUY: RSI={rsi_val:.0f} (<25 oversold), "
                            f"SMA50 slope={sma_slope*100:.2f}% (bullish)"),
-                "timeframe": "1d",
-                "max_hold_bars": 5,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"rsi14": round(rsi_val, 1),
-                          "sma50_slope_pct": round(sma_slope * 100, 3),
-                          "backtest_sharpe": 5.87, "backtest_wr": 0.583},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 5,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"rsi14": round(rsi_val, 1),
+                      "sma50_slope_pct": round(sma_slope * 100, 3),
+                      "backtest_sharpe": 5.87, "backtest_wr": 0.583},
+            "timestamp": _now_iso(),
+        })
 
         elif rsi_val > 75 and sma_slope < 0:
             # Overbought with bearish trend = contrarian SELL
@@ -923,29 +1062,32 @@ def ig_contrarian_sentiment_forex(data: dict[str, pd.DataFrame]) -> list[dict]:
                 "risk_reward": round(rr, 2),
                 "reason": (f"Contrarian SELL: RSI={rsi_val:.0f} (>75 overbought), "
                            f"SMA50 slope={sma_slope*100:.2f}% (bearish)"),
-                "timeframe": "1d",
-                "max_hold_bars": 5,
-                "rsi_at_entry": round(rsi_val, 1),
-                "extra": {"rsi14": round(rsi_val, 1),
-                          "sma50_slope_pct": round(sma_slope * 100, 3),
-                          "backtest_sharpe": 5.87, "backtest_wr": 0.583},
-                "timestamp": _now_iso(),
-            })
+            "timeframe": "1d",
+            "max_hold_bars": 5,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {"rsi14": round(rsi_val, 1),
+                      "sma50_slope_pct": round(sma_slope * 100, 3),
+                      "backtest_sharpe": 5.87, "backtest_wr": 0.583},
+            "timestamp": _now_iso(),
+        })
     return signals
 
 
 def _session_guard(fn):
-    """Wrap forex strategy to run during active market hours (07-16 UTC).
+    """Wrap forex strategy to run during active market hours (07-22 UTC).
 
-    2026-05-05 fix: widened from 13-16 UTC to 07-16 UTC.
-    Rationale: Asian session end (07:00 UTC) provides optimal entry signals
-    for asian_range_breakout. London open (08:00 UTC) is critical for
-    london_session_breakout. Keep generation window open through NY overlap
-    (13-16 UTC).
+    Signal generation window — not emission. The actual emission filter
+    is passes_fx_session_gate() in non_crypto_policy.py (07-21 UTC), which
+    gates already-generated picks before they enter the pipeline.
+
+    Keep generation open so asian_range_breakout (fires 21-07 UTC),
+    london_session_breakout (fires ~08 UTC), and orb_breakout (fires ~07 UTC)
+    all get a chance to generate. The emission gate in non_crypto_policy.py
+    then filters which ones actually get emitted based on the current UTC hour.
     """
     def wrapper(*args, **kwargs):
         hour = datetime.now(timezone.utc).hour
-        if not (7 <= hour < 16):
+        if not (7 <= hour < 22):
             return []
         return fn(*args, **kwargs)
     wrapper.__name__ = fn.__name__
@@ -953,15 +1095,17 @@ def _session_guard(fn):
 
 
 FOREX_STRATEGIES = {
-    "carry_trade_momentum": _session_guard(carry_trade),
-    "asian_range_breakout": _session_guard(asian_range_breakout),
-    "orb_breakout": _session_guard(orb_breakout),
-    "forex_rsi2_mean_reversion": _session_guard(connors_rsi2_forex),
+    # London/NY overlap window (13-21 UTC) — highest edge at 58% WR
+    "carry_trade_momentum":        _session_guard(carry_trade),
+    "inverse_carry_contrarian":    _session_guard(inverse_carry_contrarian),  # FOREX Rescue bonus edge
+    "asian_range_breakout":        _session_guard(asian_range_breakout),
+    "orb_breakout":                _session_guard(orb_breakout),
+    "forex_rsi2_mean_reversion":   _session_guard(connors_rsi2_forex),
     # forex_tsmom_12m REMOVED 2026-05-05 — Sharpe -1.73 in backtest.
     # FX pairs mean-revert due to central bank policy; long-term trend-following fails.
     # Replaced by ig_contrarian_sentiment (Sharpe 5.87).
-    "cot_positioning": _session_guard(cot_positioning_forex),
-    "london_session_breakout": _session_guard(london_session_breakout),
-    "forex_mean_reversion_200d": _session_guard(mean_reversion_200d),
-    "ig_contrarian_sentiment": _session_guard(ig_contrarian_sentiment_forex),
+    "cot_positioning":             _session_guard(cot_positioning_forex),
+    "london_session_breakout":     _session_guard(london_session_breakout),
+    "forex_mean_reversion_200d":   _session_guard(mean_reversion_200d),
+    "ig_contrarian_sentiment":     _session_guard(ig_contrarian_sentiment_forex),
 }
