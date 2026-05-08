@@ -4017,6 +4017,23 @@ JSON_PICK_SOURCES.append((
     None,  # no separate closed-pick file; resolved via universal resolver
 ))
 
+# STOCKSUNIFY2 sibling-repo equity picks (top-7 swarm #1 2026-05-08).
+# Pulled daily by .github/workflows/stocksunify2-pull.yml from
+# https://github.com/eltonaguiar/STOCKSUNIFY2 main branch and transformed
+# by tools/sync_stocksunify2.py into the standard active-picks schema.
+# Source repo's `data/daily-stocks.json` schema:
+#   { lastUpdated, totalPicks, stocks: [{symbol, rating, algorithm, score,
+#     entryPrice, stopLoss, ...}] }
+# Sync writes audit_dashboard/data/stocksunify2_active_picks.json with
+# normalized fields (symbol, direction=BUY, strategy=<algorithm-slug>,
+# source=stocksunify2, asset_class=EQUITY, score, entry_price, stop_loss,
+# pick_type=long_term_value).
+JSON_PICK_SOURCES.append((
+    "stocksunify2",
+    "audit_dashboard/data/stocksunify2_active_picks.json",
+    None,  # closed-pick outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
