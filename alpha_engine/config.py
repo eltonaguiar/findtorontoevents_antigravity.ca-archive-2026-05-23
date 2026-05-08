@@ -151,6 +151,13 @@ STRATEGY_WEIGHT_OVERRIDES: dict[str, float] = {
     "funding_rate_carry_pro":   2.5,  # Cerebrus enhanced variant
     "funding_rate_arbitrage":   2.0,  # Related carry strategy, 19-115% annual
     "cross_exchange_basis_carry": 2.5, # Cross-exchange funding spread, 3:1 R:R
+    # COMMODITY — Tier 1 per asset_class_health 2026-05-08 (PF 4.07 / WR 67.2% / n=750).
+    # Charter "size up where edge is best worth the risk". Per-symbol concentration
+    # cap added in config/risk_policy.json::commodity to mitigate inverse-momentum
+    # blowup. Banned strategies (commodity_inverse_momentum, cta_commodity_momentum_term)
+    # are already excluded by commodity_kill_switch / hedge_fund_quality_gate.
+    "cta_commodity_momentum":   2.0,  # cta_bridge.py — metals/energy/grains TSMOM
+    "commodity_momentum_12_1":  2.0,  # 12-1 month classical momentum (Asness)
 }
 DEFAULT_ALLOCATION = 2000.0  # Base per-pick allocation in dollars
 

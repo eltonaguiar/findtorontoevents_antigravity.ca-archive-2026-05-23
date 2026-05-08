@@ -835,15 +835,54 @@ a:hover { text-decoration: underline; }
     <span style="font-size:1.05em;font-weight:700;color:#22c55e;letter-spacing:0.4px">&#x1F3AF; MAJOR GOAL</span>
     <span style="color:#cbd5e1;font-size:0.95em;font-weight:600">Phenomenal performance across <strong style="color:#22c55e">ALL</strong> asset classes &mdash; sustainable, hedge-fund-grade.</span>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
-    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.42, WR 52.8%, n=428). Scale.<span class="metric-tip" tabindex="0" role="img" aria-label="EQUITY capped vs raw PnL caveat" data-metric-tooltip="EQUITY system_clean_metrics shows raw PnL 363.32 vs capped (10% per-pick) PnL 35.71 — a 10x gap that means 1-2 outlier wins drive most of the headline edge. The numbers above use the capped basis. For sizing decisions, weigh the capped figure; do not assume raw PnL persists out-of-sample. Source: dashboard_data.json::system_clean_metrics.alpha_engine.">&#9432;</span></span>
-    <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.26, WR 44.8%, n=8162. Sub-T2; <code>quan_engine</code> base (PF 0.66, 21% vol) not yet blocked — PR #461 closed without merge.</span>
-    <span><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.20, WR 53.4%, n=88. Borderline; n→100.</span>
-    <span><strong style="color:#22c55e">COMMODITY</strong> &mdash; <strong style="color:#22c55e">PF 2.08</strong>, WR 48.7%, n=816 (post-resolver-v2, 7d clean). T2 PF confirmed ✓; lift WR to 50%+ for full T2.</span>
-    <span><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.28, WR 45.6%, n=1249 (post-resolver-v2, 7d clean). Confirmed genuine sub-floor — NOT resolver noise. Mutation protocol required; deep-dive gate open.</span>
-    <span><strong style="color:#22c55e">BOND</strong> &mdash; PF 1.72, WR 55.6%, n=18. Meets T2 thresholds; n&lt;100 charter floor.</span>
-    <span style="color:#a5b4fc">7d recompute: <a href="/updates/2026-05-05-post-resolver-clean-recompute.md" style="color:#a5b4fc;text-decoration:underline">2026-05-05 status</a></span>
+  <div id="major-goal-classes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
+    <span data-mg-class="EQUITY"><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.42, WR 52.8%, n=428). Scale.<span class="metric-tip" tabindex="0" role="img" aria-label="EQUITY capped vs raw PnL caveat" data-metric-tooltip="EQUITY system_clean_metrics shows raw PnL 363.32 vs capped (10% per-pick) PnL 35.71 — a 10x gap that means 1-2 outlier wins drive most of the headline edge. The numbers above use the capped basis. For sizing decisions, weigh the capped figure; do not assume raw PnL persists out-of-sample. Source: dashboard_data.json::system_clean_metrics.alpha_engine.">&#9432;</span></span>
+    <span data-mg-class="CRYPTO"><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.26, WR 44.8%, n=8162. Sub-T2; <code>quan_engine</code> base (PF 0.66, 21% vol) not yet blocked — PR #461 closed without merge.</span>
+    <span data-mg-class="ETF"><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.20, WR 53.4%, n=88. Borderline; n→100.</span>
+    <span data-mg-class="COMMODITY"><strong style="color:#22c55e">COMMODITY</strong> &mdash; <strong style="color:#22c55e">PF 2.08</strong>, WR 48.7%, n=816 (post-resolver-v2, 7d clean). T2 PF confirmed ✓; lift WR to 50%+ for full T2.</span>
+    <span data-mg-class="FOREX"><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.28, WR 45.6%, n=1249 (post-resolver-v2, 7d clean). Confirmed genuine sub-floor — NOT resolver noise. Mutation protocol required; deep-dive gate open.</span>
+    <span data-mg-class="BOND"><strong style="color:#22c55e">BOND</strong> &mdash; PF 1.72, WR 55.6%, n=18. Meets T2 thresholds; n&lt;100 charter floor.</span>
+    <span id="major-goal-asof" style="color:#a5b4fc">7d recompute: <a href="/updates/2026-05-05-post-resolver-clean-recompute.md" style="color:#a5b4fc;text-decoration:underline">2026-05-05 status</a></span>
   </div>
+  <script>
+  // MAJOR GOAL banner data-driven update (loop2 #11 2026-05-08).
+  // Populates each per-class span from window.DASHBOARD_DATA.performance.asset_class_health
+  // when available, falling back to the static text already rendered above.
+  (function updateMajorGoalBanner(){
+    function fmt(v, d){ if (v == null || isNaN(v)) return '—'; return Number(v).toFixed(d == null ? 1 : d); }
+    function tier(pf, wr, n){
+      pf = Number(pf || 0); wr = Number(wr || 0); n = Number(n || 0);
+      if (n < 100) return { label: 'Building', color: '#94a3b8' };
+      if (pf >= 2.0 && wr >= 55) return { label: 'T1 (Renaissance)', color: '#22c55e' };
+      if (pf >= 1.5 && wr >= 50) return { label: 'T2 (Institutional)', color: '#22c55e' };
+      if (pf >= 1.2 && wr >= 45) return { label: 'T3 (Retail)', color: '#06b6d4' };
+      if (pf < 1.0) return { label: 'Sub-floor', color: '#ef4444' };
+      return { label: 'Below T3', color: '#f59e0b' };
+    }
+    var d = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.performance &&
+             window.DASHBOARD_DATA.performance.asset_class_health) || null;
+    if (!d) return;  // graceful: keep static text
+    Object.keys(d).forEach(function(cls){
+      var key = String(cls).toUpperCase();
+      var span = document.querySelector('[data-mg-class="' + key + '"]');
+      if (!span) return;
+      var row = d[cls] || {};
+      var pf = row.profit_factor != null ? row.profit_factor : row.pf;
+      var wr = row.win_rate_pct != null ? row.win_rate_pct : (row.win_rate != null ? row.win_rate * (row.win_rate <= 1 ? 100 : 1) : null);
+      var n  = row.closed_trades != null ? row.closed_trades : (row.n != null ? row.n : row.trades);
+      if (pf == null && wr == null && n == null) return;
+      var t = tier(pf, wr, n);
+      var labelColor = t.color;
+      span.innerHTML = '<strong style="color:' + labelColor + '">' + key + '</strong> &mdash; ' +
+        t.label + ' (PF ' + fmt(pf, 2) + ', WR ' + fmt(wr, 1) + '%, n=' + (n != null ? n : '—') + ').';
+    });
+    var asof = document.getElementById('major-goal-asof');
+    var ts = window.DASHBOARD_DATA && (window.DASHBOARD_DATA.generated_at || (window.DASHBOARD_DATA.meta && window.DASHBOARD_DATA.meta.generated_at));
+    if (asof && ts) {
+      asof.innerHTML = 'live: <span style="color:#e2e8f0">' + String(ts).slice(0,19).replace('T',' ') + ' UTC</span>';
+    }
+  })();
+  </script>
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
     <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-05T01:37Z). Resolver v2 shipped 2026-04-28; v2.1 bug bundle 2026-05-02. Historical re-resolve (<code>re_resolve_historical_v2.py</code>) pending — pre-fix labels still in closed_picks for picks closed before 2026-04-28.
   </div>
@@ -4815,7 +4854,7 @@ function renderSummary() {
     active: `Total active (open) picks across ${statsFiltered ? 'filtered' : 'all'} systems. ${provenPicks} from proven systems (30+ trades, 45%+ WR) and ${probationPicks} from probation/sandbox systems. Stale picks (>48h with <1% PnL) and broken entries (>$1M) are auto-hidden.\n\n????? PROVEN BREAKDOWN ?????\n${provenBreakdownHtml}`,
     closed: `Recently closed trades ${statsFiltered ? 'matching current filters / trust book' : '(up to 2,000 most recent)'}. Used to calculate Win Rate, PnL, and Profit Factor.`,
     winRate: `Percentage of resolved trades that were profitable. Calculated as wins / (wins + losses + flat) from ${statsFiltered ? totalClosed + ' filtered' : 'all'} closed trades. Above 50% = edge exists.`,
-    totalPnl: `Cumulative PnL% across all ${statsFiltered ? totalClosed + ' filtered' : ''} closed trades. Headline: 500%-capped sum (full book) or raw purged sum (institutional). EW compound sub-line matches that population (purged raw chrono vs full book capped chrono).${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
+    totalPnl: `Cumulative PnL% across all ${statsFiltered ? totalClosed + ' filtered' : ''} closed trades.\n\nWARNING: this is a sum of per-trade PnL %, NOT a portfolio compound return. Each trade's % is on its own entry price; summing assumes equal-weight non-compounding sizing. For a portfolio-compound figure, see "EW Compound" sub-line (capped at 10% per pick to prevent outlier blow-up).\n\nHeadline: 500%-capped sum (full book) or raw purged sum (institutional). EW compound sub-line matches that population (purged raw chrono vs full book capped chrono).${cappedPnl != null ? '\n\nExcl. Outliers (capped +/-10%): ' + fmtPct(cappedPnl) + '\n' + outlierCount + ' trades had |PnL| > 10% and were capped.' : ''}${concWarning ? '\n\n' + concWarning : ''}`,
     profitFactor: `Total winning PnL / Total losing PnL. PF > 1.0 = making more than losing. PF > 2.0 = strong edge. ${statsFiltered ? 'Computed from filtered data.' : ''}`,
     expectancy: `Average PnL per trade. Positive = each trade makes money on average. Calculated as Total PnL / Number of closed trades.`,
     avgWinLoss: `Average winning trade size vs average losing trade size. Ideally wins should be larger than losses (favorable R:R).`,
@@ -11126,10 +11165,39 @@ function renderBtVsFwd() {
 ${wRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="color:var(--text-dim)">${String(r.system||'').replace(/_/g,' ').replace(/</g,'')}</td><td class="num">${r.bt_wr!=null?fmt(r.bt_wr):'\u2014'}</td><td class="num">${r.fwd_wr!=null?fmt(r.fwd_wr):'\u2014'}</td><td class="num pnl-neg">${fmt(r.decay)}</td><td>${r.hf_threshold_a ? 'Y' : ''}</td></tr>`).join('')}
     </tbody></table></div>` : '';
 
+  // FRED macro context strip (top-7 swarm #2 2026-05-08)
+  const mc = D.macro_context || {};
+  const mcInd = (mc && mc.indicators) || {};
+  const mcReg = (mc && mc.regime) || {};
+  const mcVal = k => (mcInd[k] && mcInd[k].value != null) ? fmt(mcInd[k].value, 2) : '—';
+  const macroBox = (mc && mcReg && (mcReg.usd || mcReg.curve || mcReg.vol)) ? `<div style="margin-bottom:12px;padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(59,130,246,0.06);font-size:12px">
+    <div style="font-weight:700;color:#93c5fd;margin-bottom:6px">FRED Macro Context</div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;color:var(--text-dim)">
+      <span>USD <span style="color:var(--text)">${mcReg.usd||'—'}</span> (DXY ${mcVal('DTWEXBGS')}, 30d ${mc.deltas&&mc.deltas.DTWEXBGS_30d_pct!=null?fmt(mc.deltas.DTWEXBGS_30d_pct,2)+'%':'—'})</span>
+      <span>Curve <span style="color:var(--text)">${mcReg.curve||'—'}</span> (10Y-2Y ${mcVal('T10Y2Y')})</span>
+      <span>Vol <span style="color:var(--text)">${mcReg.vol||'—'}</span> (VIX ${mcVal('VIXCLS')})</span>
+      <span>Rates: 10Y ${mcVal('DGS10')} | 2Y ${mcVal('DGS2')} | FF ${mcVal('FEDFUNDS')}</span>
+    </div>
+  </div>` : '';
+
+  // F8 Forward-vs-Backtest divergence card (top-7 swarm #6 2026-05-08)
+  const dv = D.fwd_vs_bt_divergence || {};
+  const dvRows = Array.isArray(dv.rows) ? dv.rows : [];
+  const divBox = dvRows.length ? `<div style="margin-bottom:16px;padding:12px;border:1px solid rgba(245,158,11,0.4);border-radius:8px;background:rgba(245,158,11,0.08)">
+    <div style="font-weight:700;color:#fbbf24;margin-bottom:6px">F8 FWD-vs-BT Divergence (statistical)</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Strategies whose forward draws diverge from backtest at &ge;2&sigma; on WR or where fwd_PF/bt_PF &lt; 0.6 (both n &ge; 20). Sorted by severity. Catches overfit before live bleed.</div>
+    <table class="data-table" style="font-size:12px"><thead><tr><th>Strategy</th><th>System</th><th class="num">BT WR</th><th class="num">FWD WR</th><th class="num">WR z</th><th class="num">BT PF</th><th class="num">FWD PF</th><th class="num">PF ratio</th><th class="num">FWD n</th><th>Flags</th></tr></thead><tbody>
+${dvRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="color:var(--text-dim)">${String(r.system||'').replace(/_/g,' ').replace(/</g,'')}</td><td class="num">${r.bt_wr!=null?fmt(r.bt_wr):'\u2014'}</td><td class="num">${r.fwd_wr!=null?fmt(r.fwd_wr):'\u2014'}</td><td class="num pnl-neg">${r.wr_z!=null?fmt(r.wr_z,2):'\u2014'}</td><td class="num">${r.bt_pf!=null?fmt(r.bt_pf,2):'\u2014'}</td><td class="num">${r.fwd_pf!=null?fmt(r.fwd_pf,2):'\u2014'}</td><td class="num ${(r.pf_ratio!=null&&r.pf_ratio<0.6)?'pnl-neg':''}">${r.pf_ratio!=null?fmt(r.pf_ratio,2):'\u2014'}</td><td class="num">${r.fwd_trades||'\u2014'}</td><td style="font-size:10px">${(r.flags||[]).join(', ')}</td></tr>`).join('')}
+    </tbody></table>
+    <div style="font-size:10px;color:var(--text-dim);margin-top:6px">${dv.disclaimer || ''}</div>
+  </div>` : '';
+
   el('tab-btvsfwd').innerHTML = `
     <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies${sysVal ? ', showing ' + filtered.length : ''})</h2>
     <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR ? BT WR. Negative decay = overfitting (worse live than backtested). Default sort: worst decay first. Click column headers to re-sort.</p>
+    ${macroBox}
     ${watchBox}
+    ${divBox}
     <div class="filter-bar" style="margin-bottom:12px">
       <label>System:</label>
       <select id="bf-system" onchange="renderBtVsFwd()"><option value="">All Systems</option>${bfSysOpts}</select>
@@ -11449,6 +11517,9 @@ function renderLeaderboard() {
 
   let filterMinWr = '';
   let filterActiveOnly = false;
+  // F2: Per-asset-class leaderboard switcher.
+  // Backend writes `asset_class` (dominant) + `asset_classes` (all) on each row.
+  let filterAssetClass = '';
 
   // Sort arrow helper
   function sa(key) {
@@ -11463,6 +11534,11 @@ function renderLeaderboard() {
     if (filterType) filtered = filtered.filter(r => r.portfolio_type === filterType);
     if (filterMinWr) { const min = parseFloat(filterMinWr); filtered = filtered.filter(r => (r.fwd_wr || r.bt_wr || 0) >= min); }
     if (filterActiveOnly) filtered = filtered.filter(r => (r.active_picks || 0) > 0);
+    if (filterAssetClass) filtered = filtered.filter(r => {
+      const ac = (r.asset_class || '').toUpperCase();
+      const list = (r.asset_classes || []).map(x => (x || '').toUpperCase());
+      return ac === filterAssetClass || list.indexOf(filterAssetClass) >= 0;
+    });
 
     // Sort - supports both numeric and string columns
     const strKeys = new Set(['strategy','bt_verdict','portfolio_type','health']);
@@ -11530,6 +11606,17 @@ function renderLeaderboard() {
         <div class="stat-card"><div class="label">Avg Decay</div><div class="value ${avgDecayVal != null && avgDecayVal >= 0 ? 'positive' : 'negative'}">${avgDecayVal != null ? (avgDecayVal >= 0 ? '+' : '') + fmt(avgDecayVal) + '%' : '-'}</div></div>
       </div>
 
+      <div id="lb-asset-bar" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center">
+        <span style="font-size:11px;color:var(--text-dim);margin-right:4px">Asset Class:</span>
+        ${['', 'CRYPTO', 'EQUITY', 'FOREX', 'COMMODITY', 'ETF', 'BOND', 'FUTURES', 'PENNY', 'MEME'].map(ac => {
+          const label = ac || 'ALL';
+          const active = filterAssetClass === ac;
+          const style = active
+            ? 'background:rgba(245,158,11,0.2);color:#f59e0b;border:1px solid rgba(245,158,11,0.4)'
+            : 'background:var(--bg);color:var(--text-dim);border:1px solid var(--border)';
+          return `<button data-lb-ac="${ac}" style="${style};padding:3px 10px;border-radius:12px;font-size:11px;cursor:pointer">${label}</button>`;
+        }).join('')}
+      </div>
       <div class="filter-bar" style="margin-bottom:12px">
         <label>Verdict:</label>
         <select id="lb-verdict"><option value="">All</option><option value="SURVIVOR">Survivor</option><option value="PROMISING">Promising</option><option value="MARGINAL">Marginal</option><option value="ELIMINATED">Eliminated</option></select>
@@ -11603,6 +11690,14 @@ function renderLeaderboard() {
     const lbActiveOnly = document.getElementById('lb-active-only');
     lbMinWr?.addEventListener('change', () => { filterMinWr = lbMinWr.value; render(); });
     lbActiveOnly?.addEventListener('change', () => { filterActiveOnly = lbActiveOnly.checked; render(); });
+
+    // Asset-class chip wiring (F2)
+    document.querySelectorAll('#lb-asset-bar button[data-lb-ac]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterAssetClass = btn.getAttribute('data-lb-ac') || '';
+        render();
+      });
+    });
 
     // Clickable column headers for sorting
     document.querySelectorAll('#lb-table th[data-sort]').forEach(th => {
