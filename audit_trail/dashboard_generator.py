@@ -9823,6 +9823,79 @@ def collect_backtest_vs_forward():
     return results
 
 
+def _compute_fwd_vs_bt_divergence(bt_vs_fwd_rows: list, limit: int = 12) -> dict:
+    """F8 Forward-vs-Backtest divergence card (top-7 swarm #6 2026-05-08).
+
+    Statistical-rigor companion to ``_compute_hf_decay_watchlist``:
+      - WR z-score using sqrt(p*(1-p)/n) std-error on backtest rate
+      - PF ratio fwd_pf / bt_pf
+      - Severity = max(|wr_z|, 1.0 - pf_ratio); higher = more divergent
+
+    Flags any row where wr_z <= -2.0 OR pf_ratio < 0.6 (and n_fwd >= 20).
+
+    Would have caught alpha_engine_fast (BT WR ~55, FWD WR ~38 on n=80+,
+    PF 0.62) before live drag accumulated.
+
+    NOT FINANCIAL ADVICE — research/ops visibility only.
+    """
+    import math
+
+    flagged: list[dict] = []
+    for r in bt_vs_fwd_rows or []:
+        ft = int(_float(r.get("fwd_trades", 0)))
+        bt_n = int(_float(r.get("bt_trades", 0)))
+        if ft < 20 or bt_n < 20:
+            continue
+        bt_wr = r.get("bt_wr")
+        fw_wr = r.get("fwd_wr")
+        if bt_wr is None or fw_wr is None:
+            continue
+        # Win-rate z-score under H0: forward draws from same distribution
+        # as backtest. p = bt_wr/100; sigma = sqrt(p*(1-p)/n_fwd).
+        p = max(0.001, min(0.999, _float(bt_wr) / 100.0))
+        sigma = math.sqrt(p * (1.0 - p) / max(ft, 1))
+        wr_z = ((_float(fw_wr) / 100.0) - p) / sigma if sigma > 0 else 0.0
+
+        bt_pf = r.get("bt_pf")
+        fw_pf = r.get("fwd_pf")
+        try:
+            pf_ratio = (_float(fw_pf) / _float(bt_pf)) if (bt_pf and _float(bt_pf) > 0) else None
+        except Exception:
+            pf_ratio = None
+
+        wr_alarm = wr_z <= -2.0
+        pf_alarm = pf_ratio is not None and pf_ratio < 0.6
+        if not (wr_alarm or pf_alarm):
+            continue
+
+        severity = max(abs(wr_z), (1.0 - pf_ratio) if pf_ratio is not None else 0.0)
+        flagged.append({
+            "strategy": r.get("strategy"),
+            "system": r.get("system"),
+            "bt_wr": bt_wr,
+            "fwd_wr": fw_wr,
+            "wr_z": round(wr_z, 2),
+            "bt_pf": bt_pf,
+            "fwd_pf": fw_pf,
+            "pf_ratio": round(pf_ratio, 2) if pf_ratio is not None else None,
+            "bt_trades": bt_n,
+            "fwd_trades": ft,
+            "decay": r.get("decay"),
+            "severity": round(severity, 2),
+            "flags": (["WR_2SIGMA"] if wr_alarm else []) + (["PF_RATIO_LOW"] if pf_alarm else []),
+        })
+    flagged.sort(key=lambda x: x.get("severity", 0), reverse=True)
+    return {
+        "rows": flagged[:limit],
+        "min_fwd_trades": 20,
+        "min_bt_trades": 20,
+        "wr_z_threshold": -2.0,
+        "pf_ratio_threshold": 0.6,
+        "policy_note": "Forward draws diverge from backtest distribution at 2sigma WR z-score OR PF ratio < 0.6 (n_fwd, n_bt >= 20).",
+        "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
+    }
+
+
 def _compute_hf_decay_watchlist(bt_vs_fwd_rows: list, limit: int = 10) -> dict:
     """Worst BT-vs-FWD decay rows for HF transparency (matches gate A sample size).
 
@@ -12357,6 +12430,7 @@ def generate():
     filter_events = collect_filter_log(50)
     bt_vs_fwd = collect_backtest_vs_forward()
     hf_decay_watchlist = _compute_hf_decay_watchlist(bt_vs_fwd)
+    fwd_vs_bt_divergence = _compute_fwd_vs_bt_divergence(bt_vs_fwd)
     # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
     # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
     # as hero cards above the alphabetical /audit systems grid.
@@ -14101,6 +14175,7 @@ def generate():
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
+        "fwd_vs_bt_divergence": fwd_vs_bt_divergence,
         "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
