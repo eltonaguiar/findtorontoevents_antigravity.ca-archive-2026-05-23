@@ -3,15 +3,26 @@
 3-engine swarm (deepseek + cerebras + gemini) ranked top-7 across 4 proposal docs.
 Kilo timed out (>5 min); proceed w/ 3-of-4 consensus.
 
-## "If only one could ship today" — split decision
+## "If only one could ship today" — 4-engine split
 
 | engine | pick | rationale |
 |---|---|---|
 | **cerebras** | STOCKSUNIFY2 wire-in | EQUITY T2→T1 jump; biggest single-class Sharpe boost |
 | **gemini** | STOCKSUNIFY2 wire-in | Highest-leverage pipeline integration; daily commits, ready to wire |
 | **deepseek** | FOREX carry+TSMOM mutate-before-kill | FOREX PF 0.28 is biggest drag on overall portfolio |
+| **kilo** (late, 9.6KB) | **COMMODITY 2.0x sizing + per-symbol cap** | Highest $ PnL ROI in 0.5d; PF 4.07 track record; capital reallocation only, zero model risk |
 
-**Verdict: 2/3 → STOCKSUNIFY2 wire-in is the single-shot pick.** Deepseek's FOREX bet is also defensible since freebuff already pushed FOREX TP/SL caps in this session — they're complementary, not competing.
+**Verdict: 2/4 STOCKSUNIFY2, 1/4 COMMODITY, 1/4 FOREX.** Plurality = STOCKSUNIFY2.
+
+Kilo's reordering insight: **ship the 3 trivial fast-wins (EW compound cap, LONG_TERM 3-LoC, hyro-bridge numpy) FIRST as foundation** — total ~5 LoC, ~30 minutes work — before starting any of the 2-week strategy work. They unblock observability for the bigger items.
+
+Kilo's left-outs (high-potential, cut for budget):
+- ETF emission-cap raise — STOCKSUNIFY2 delivers 1000+ EQUITY picks/day so 2-pick ETF gap is negligible
+- F2/F7/F8 dashboard features — performance lifts move PFs; UI observability is secondary
+- A2/A1/A6 automation — week-2 follow-ups; outage guards not performance lifts
+- SEC Form 4 — incremental on top of CAN SLIM, not standalone
+
+Kilo's highest-risk: **#4 CRYPTO drag-cohort kill** (Polymarket gate could over-block 40-60% of CRYPTO LONG volume). Mitigation: gate ONLY alpha_engine_fast + kimi_signal_tracking; HIGH_CONVICTION-tier-only elsewhere; monitor daily CRYPTO n; rollback within 48h if volume drops >50%.
 
 ## Final top-7 (cross-engine synthesis)
 
