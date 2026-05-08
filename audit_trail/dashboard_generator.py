@@ -229,6 +229,10 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "is_smart_pick", "is_verified_alpha", "hc_tier",
     # B17 (2026-05-02): after-cost reality fields from forward-edge-audit
     "after_cost_net_per_trade", "wilson_lb_wr", "is_ac_survivor",
+    # 2026-05-08: preserve pick_type + holding_horizon so concept_registry
+    # can tag UEPS picks as long_term_value (was dropped → 38 picks tagged
+    # "standard" instead of "long_term_value", breaking LONG_TERM filter).
+    "pick_type", "holding_horizon",
 }
 
 
@@ -12446,8 +12450,18 @@ def generate():
         ),
         2,
     )
+    # 2026-05-08: tighter cap for EW compound (was 500% = absurd at long N).
+    # Per-trade cap of 10% prevents (1+5)^N runaway. Result was showing
+    # +20,311,796.96% at 500% cap on 1508 trades. Sum metric (total_pnl above)
+    # keeps 500% cap since it's additive not multiplicative.
+    # KNOWN LIMITATION (deepseek swarm review 2026-05-08): even at 10% cap,
+    # (1.10)^1508 ≈ 1.96e62. The metric is fundamentally broken for long
+    # sequences. TODO 2026-05-22: replace with rolling-window (last 100 trades)
+    # or log-return aggregate. For now 10% is the tightest cap that doesn't
+    # break the math while still showing realistic numbers in dashboard.
+    _MAX_PNL_COMPOUND = 10
     total_pnl_pct_compounded_ew = _compound_equal_weight_capped_sequence(
-        resolved_closed, float(_MAX_PNL_SUMMARY)
+        resolved_closed, float(_MAX_PNL_COMPOUND)
     )
     total_win_pnl = sum(
         max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))

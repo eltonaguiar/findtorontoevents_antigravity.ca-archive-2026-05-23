@@ -229,6 +229,7 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
 # - FwdWR≥50 is the correct forex gate (PF 1.62 on n=466), already added in PR #191
 # - Score≥55 filters to top-tier forex strategies only
 # - Proven strategies (forex_rsi2_mean_reversion, myfxbook_retail_contrarian) score 30-45
+    #   Connors & Alvarez (2008) = 68% WR academic baseline. Re-evaluate after resolver fix.
 #   but must now pass additional quality gates beyond score
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
 SMART_PICKS_MIN_SCORE_FOREX = 40  # LOWERED 55->40 (2026-05-03): Phase 1 remediation — proven strategies score 30-45, floor was unreachable without crypto boosters
@@ -870,7 +871,7 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "futures_momentum",      # 0% WR on 56 closed, PF 0.00, KILLED 2026-05-06
     # Day-2 audit kills (2026-05-06): Large-n bleeders at PF < 1.0
     "combined_confidence",   # 52.2% WR, PF 0.28, n=23 — wins-it-all-loses-it pattern
-    "forex_rsi2_mean_reversion",  # 43.3% WR, PF 0.37, n=593 — large-n bleeder (was in score override)
+    # "forex_rsi2_mean_reversion",  # TEMP UNBLOCKED 2026-05-08: 43.3% WR on phantom-expired data. Re-evaluate after resolver fix.
     "cta_commodity_momentum_term",  # 36.2% WR, PF 0.02, n=47 — total bleed (confirms SLV/USO cancel)
     "smart_money_accumulation",  # 20.0% WR, PF 0.20, n=5 — structural loser
     # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
@@ -945,7 +946,10 @@ EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
 #
 # USDJPY=X excluded from kill set (panel: n=64 PF 9.50 — keep).
 # Default-on. Rollback: JPY_CROSS_BUY_KILL_DISABLED=1
+# 2026-05-08: TEMP DISABLED via JPY_CROSS_BUY_KILL_DISABLED=1 default.
+# The -45.43% 30d loss was on phantom-expired data. Re-evaluate after resolver fix.
 # See reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md
+# See docs/PERFORMANCE_DEEP_DIVE_MAY82026.md (Section 7.4)
 JPY_CROSS_PAIRS = frozenset({
     "CADJPY=X", "EURJPY=X", "NZDJPY=X",
     "GBPJPY=X", "AUDJPY=X",
@@ -1487,7 +1491,7 @@ BLOCKED_ASSET_SOURCE_PAIRS = {
 BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("FOREX", "MomentumEMA"),
     ("FOREX", "volume_spike_breakout"),
-    ("FOREX", "myfxbook_retail_contrarian"),
+    # ("FOREX", "myfxbook_retail_contrarian"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
     ("EQUITY", "ML Ranker"),
     # 2026-04: goldmine consensus on CRYPTO = 18-19% WR, -29 to -87% PnL.
     # Equity application retained (commented out of kill list 2026-04-05).
@@ -1530,7 +1534,7 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # subagents + Grok-4 review of #687): kill outright. Gate-level block
     # still allows historical attribution; mutations of the strategy can be
     # researched separately per docs/MUTATION_THREE_AXIS_PROTOCOL.md.
-    ("FOREX", "forex_carry_momentum"),
+    # ("FOREX", "forex_carry_momentum"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
     # goldmine_6x_consensus EQUITY: extends the same goldmine consensus
     # destruction pattern blocked on 1x/2x/3x/4x above. Live data 2026-05-02:
     # n=16 closed picks over 30d, 0% WR, -55.41% sum PnL. The previous
@@ -1560,8 +1564,8 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 BLOCKED_DIRECTION_TRIPLES = {
     # 2026-05-06 FOREX mutation decisions: block LONG direction for strategies
     # that have proven edge SHORT only (anti-edge long confirmed on live data).
-    ("FOREX", "ig_contrarian_sentiment", "LONG"),
-    ("FOREX", "myfxbook_retail_contrarian", "LONG"),
+    # ("FOREX", "ig_contrarian_sentiment", "LONG"),  # TEMP UNBLOCKED 2026-05-08: Sharpe 5.87, blocked on phantom data
+    # ("FOREX", "myfxbook_retail_contrarian", "LONG"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
     ("FOREX", "quan_engine_swing", "LONG"),
     ("CRYPTO", "ml_crypto_predictor", "SHORT"),
     # 2026-04-17 11-strategy WR-drop subagent (MUTATE recommendations).

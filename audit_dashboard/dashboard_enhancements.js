@@ -431,6 +431,124 @@
     document.querySelectorAll('[id^="enh-tw-panel-"]').forEach(p => p.style.display = p.id === 'enh-tw-panel-' + key ? 'block' : 'none');
   };
 
+  // ── DB Health Cards (async; reads audit_dashboard/data/db_health.json) ──
+  // Surfaces PnL integrity %, ghost-row count, OPEN bloat warning. Generated
+  // hourly by tools/db_health_check.py. Fully isolated — section is its own
+  // <div id="enh-db-health">; if fetch fails, no other section is impacted.
+  async function renderDbHealth() {
+    let payload;
+    try {
+      const resp = await fetch('data/db_health.json', {cache: 'no-cache'});
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      payload = await resp.json();
+    } catch (e) {
+      console.warn('[Enhancements] db_health.json fetch failed:', e);
+      return;
+    }
+    const checks = (payload && payload.checks) || {};
+
+    // helper: extract data + tier; degrade gracefully if check failed
+    function pick(name) {
+      const c = checks[name];
+      if (!c || !c.ok || !c.data) return null;
+      return c.data;
+    }
+
+    const tierColor = t => t === 'red' ? '#e74c3c' : t === 'yellow' ? '#f39c12' : t === 'green' ? '#27ae60' : '#888';
+
+    // build 6 cards; missing data shows a dim placeholder
+    const cards = [];
+
+    const pnl = pick('pnl_integrity');
+    if (pnl) {
+      cards.push({
+        title: 'PnL Integrity (sampled)',
+        value: (100 - pnl.mismatch_pct).toFixed(1) + '%',
+        sub: htmlEscape((pnl.gt1pct_mismatch || 0).toLocaleString()) + ' / ' +
+             htmlEscape((pnl.sampled || 0).toLocaleString()) + ' mismatch >1pp',
+        color: tierColor(pnl.tier),
+      });
+    }
+    const ghosts = pick('ghost_rows');
+    if (ghosts) {
+      cards.push({
+        title: 'Ghost Rows (constant pnl_pct)',
+        value: (ghosts.total_ghost_rows || 0).toLocaleString(),
+        sub: htmlEscape(String(ghosts.cohort_count || 0)) + ' cohorts (n>1000, distinct_entries<5)',
+        color: tierColor(ghosts.tier),
+      });
+    }
+    const openb = pick('open_bloat');
+    if (openb) {
+      const hr = openb.hours_since_last_close;
+      cards.push({
+        title: 'Forward Validator Freshness',
+        value: hr == null ? 'NULL' : hr + 'h',
+        sub: htmlEscape(openb.last_terminal_write || 'never') + ' last WON/LOST',
+        color: tierColor(openb.tier),
+      });
+    }
+    const phantom = pick('phantom_expired');
+    if (phantom) {
+      cards.push({
+        title: 'Phantom EXPIRED rows',
+        value: phantom.worst_phantom_pct.toFixed(1) + '%',
+        sub: htmlEscape(String((phantom.by_class || []).length)) + ' classes, worst-case',
+        color: tierColor(phantom.tier),
+      });
+    }
+    const oc = pick('outcome_coverage');
+    if (oc) {
+      cards.push({
+        title: 'Raw-Pick Outcome Coverage',
+        value: oc.raw_resolved_pct.toFixed(2) + '%',
+        sub: htmlEscape((oc.raw_picks_resolved || 0).toLocaleString()) + ' / ' +
+             htmlEscape((oc.raw_picks_total || 0).toLocaleString()) + ' resolved',
+        color: tierColor(oc.tier),
+      });
+    }
+    const wp = pick('won_pnl_contradiction');
+    if (wp && wp.contradiction_detected !== undefined) {
+      cards.push({
+        title: 'WON-vs-PnL contradiction',
+        value: wp.contradiction_detected ? 'YES' : 'no',
+        sub: 'avg pnl per status ' + (wp.contradiction_detected ? '— writer bug' : '— OK'),
+        color: tierColor(wp.tier),
+      });
+    }
+
+    if (cards.length === 0) return;
+
+    let html = '<div class="enh-section" id="enh-db-health">';
+    html += '<h3>DB Health <span style="font-size:11px;color:#888;font-weight:400;">— ' +
+            htmlEscape(payload.generated_at || '') + '</span></h3>';
+    html += '<div class="enh-grid">';
+    for (const c of cards) {
+      html += '<div class="enh-card">';
+      html += '<div class="enh-card-title">' + htmlEscape(c.title) + '</div>';
+      html += '<div class="enh-card-value" style="color:' + c.color + '">' + htmlEscape(c.value) + '</div>';
+      html += '<div class="enh-card-sub">' + c.sub + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    if (payload.overall && payload.overall.any_red) {
+      html += '<div style="margin-top:10px;padding:8px;background:#3a1a1a;border-left:3px solid #e74c3c;border-radius:4px;font-size:12px;">';
+      html += '<strong>Action required:</strong> red-tier metric detected. See <code>reports/db_evidence_graded_final_2026-05-08.md</code> for remediation.';
+      html += '</div>';
+    }
+    html += '</div>';
+
+    // Insert at top of #enh-host (or body if missing) so it's visible
+    const host = document.getElementById('enh-host') || document.body;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+    const node = wrapper.firstElementChild;
+    // Remove existing if re-rendering
+    const existing = document.getElementById('enh-db-health');
+    if (existing) existing.remove();
+    host.insertBefore(node, host.firstChild);
+  }
+
   // ── Main initialization ──────────────────────────────────────
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
@@ -448,8 +566,10 @@
     try { renderSystemTrends(D); } catch (e) { console.warn('[Enhancements] System Trends error:', e); }
     try { renderStrategyConsensus(D); } catch (e) { console.warn('[Enhancements] Strategy Consensus error:', e); }
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
+    // DB health cards — async; isolated try/catch so a fetch error never breaks other sections
+    renderDbHealth().catch(e => console.warn('[Enhancements] DB Health error:', e));
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health');
   }
 
   // Start on DOM ready or immediately
@@ -463,7 +583,7 @@
   document.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
