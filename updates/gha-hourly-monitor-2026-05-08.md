@@ -116,3 +116,53 @@ Not available. No change from prior hours.
 *Data sources: MCP `get_check_runs` (PRs #854, #855, #858, #859, #860, #861, #846, #849),
 `list_commits` (10 most recent main), `list_pull_requests` (open perPage=30; closed perPage=5
 sort=updated desc). `gh` CLI absent — Steps 1–2 UNKNOWN.*
+
+---
+
+## 05:00 UTC
+
+**Verdict:** DEGRADED *(unchanged from 04:00 UTC — same tooling gap + test(3.11) failure now confirmed on two PRs)*
+
+**Main CI Tests (last 5):** UNKNOWN — `gh` CLI unavailable; MCP has no workflow-run listing endpoint.
+All 10 most-recent main commits carry `[skip ci]` (bot writers: What-Worked-insights,
+Volatile-Alt-scan, KIMI_FEB172026-validate, QuantumFusion-report, pick-check, forward-tracking,
+Signal-Engine-scan, Forward-scan, KIMI-scan, Regime-Terminal-scan). No CI-eligible commits
+found in the observable main window. CI Tests last seen failing on PR #854 (2026-05-07T11:30Z,
+test 3.11 failure pre-merge) and now confirmed again on open PR #862 — both same symptom.
+
+**Chronic workflows:** UNKNOWN — `gh run list --workflow "<name>" --limit 15` not available.
+No change from prior hours. `actions-failure-guardian.yml` is the authoritative source.
+
+**Open PRs CI snapshot (5 open, 1 draft skipped):**
+
+| PR | Title snippet | Checks | Classification |
+|----|--------------|--------|----------------|
+| #864 | chore(loop): V1-V7 re-verified 04:17Z | scan ✅ (04:29Z) | OK |
+| #863 | audit(04Z 2026-05-08): CRYPTO alarm cleared | scan ✅ (04:29Z) | OK |
+| #862 | DB query bank: forex pnl corruption + 50 untested live pairs | scan ✅ · test(3.11) ❌ · test(3.12) cancelled | **RED — AUTHOR_FIX** |
+| #849 | Edge action plan + swarm peer-review harness | 0 checks (draft) | SKIP |
+| #846 | feat(b18): Shadow Probation panel on /audit | scan ✅ · drift ✅ (2026-05-06T03:38Z) | DO NOT ADMIN-MERGE (explicit hold) |
+
+**Open PRs RED:** #862 — `test (3.11)` failure (04:10Z) + `test (3.12)` cancelled.
+PR adds `tools/db_query_bank_2026-05-07.py`, `tests/playwright/test_pr860_dating_today_visible.spec.ts`,
+and 16 CSV report files. Failure is assertion/import error (not infra flake) — **AUTHOR_FIX required**.
+Note: test(3.11) now failing on 2 consecutive PRs (#854 merged 2026-05-07, #862 open) — possible
+systemic issue with 3.11 compatibility in new test files.
+
+**Action required:**
+1. **Tooling gap persists (carry-over)** — Steps 1–2 require `gh run list --workflow "CI Tests"`.
+   Check `scripts/actions_failure_guardian.py` GHA results for authoritative CI Tests data.
+2. **PR #862 — AUTHOR_FIX** — `test (3.11)` failure on `findings/db-query-bank-2026-05-07`.
+   Author should inspect job https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/25536096031/job/74952123684,
+   fix failing tests, and push a new commit. Do not merge until CI Tests green.
+3. **Systemic 3.11 concern** — test(3.11) failed on both #854 (merged) and #862 (open).
+   Investigate whether a recent dependency or import change broke 3.11 compat system-wide.
+4. **PR #846 hold** — explicit "DO NOT ADMIN-MERGE"; scan + drift passing; no CI action needed.
+
+*Verdict vs previous section (2026-05-08 04:00Z): DEGRADED → DEGRADED (no change in verdict).*
+*No commit triggered — verdict unchanged and chronic-workflow list unchanged.*
+*New finding: PR #862 RED (test 3.11 failure); systemic 3.11 pattern now on 2 PRs.*
+
+*Data sources: MCP `get_check_runs` (PRs #858, #859, #861, #862, #863, #864, #846, #849),
+`list_commits` (10 most recent main), `list_pull_requests` (open perPage=30; closed perPage=5
+sort=updated desc), `get_commit` (main tip 51a8380f). `gh` CLI absent — Steps 1–2 UNKNOWN.*
