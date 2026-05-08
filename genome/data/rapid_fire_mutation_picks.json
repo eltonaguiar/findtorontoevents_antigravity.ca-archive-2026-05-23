@@ -1,130 +1,21 @@
 {
   "metadata": {
-    "timestamp": "2026-05-08T10:03:31.094701+00:00",
+    "timestamp": "2026-05-08T12:48:39.636846+00:00",
     "total_mutations": 5,
-    "total_picks": 4,
-    "mutations_triggered": 4,
-    "mutations_silent": 1,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 5,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [
-    {
-      "strategy": "rapid_momentum_filter_mut",
-      "symbol": "BTCUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 79979.1,
-      "take_profit": 80670.51,
-      "stop_loss": 79460.54,
-      "confidence": 0.8,
-      "risk_reward": 1.33,
-      "reason": "RapidFire MACD-confirmed: BUY, histogram=72.170234 (accelerating) \u2014 momentum confirmed",
-      "timestamp": "2026-05-08T10:03:31.072481+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "momentum_filter",
-      "macd_histogram": 72.17023355,
-      "histogram_accelerating": true,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_rsi_filter_mut",
-      "symbol": "BTCUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 79979.1,
-      "take_profit": 80670.51,
-      "stop_loss": 79460.54,
-      "confidence": 0.5264,
-      "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: BUY, RSI=47.0 (<60 room to run) \u2014 not chasing extremes",
-      "timestamp": "2026-05-08T10:03:31.089938+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "rsi_filter",
-      "rsi_14": 47.0,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_top10_only_mut",
-      "symbol": "BTCUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 79979.1,
-      "take_profit": 80670.51,
-      "stop_loss": 79460.54,
-      "confidence": 0.4748,
-      "risk_reward": 1.33,
-      "reason": "RapidFire top-10: BUY on BTCUSDT (top-10 mktcap), RSI=47.0 \u2014 liquid large-cap only",
-      "timestamp": "2026-05-08T10:03:31.085303+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "top10_filter",
-      "rsi_14": 47.0,
-      "is_top10": true,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_trend_only_mut",
-      "symbol": "BTCUSDT",
-      "signal_type": "BUY",
-      "direction": "BUY",
-      "entry_price": 79979.1,
-      "take_profit": 80670.51,
-      "stop_loss": 79460.54,
-      "confidence": 0.4288,
-      "risk_reward": 1.33,
-      "reason": "RapidFire trend-only: BUY with 200-EMA trend, price above EMA200=$79629.2486 (0.44% distance) \u2014 no counter-trend trades",
-      "timestamp": "2026-05-08T10:03:31.065071+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "trend_filter",
-      "ema_200": 79629.25,
-      "trend_distance": 0.0044,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "rapid_trend_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "trend_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_momentum_filter_mut",
-      "parent": "rapid_fire",
-      "mutation": "momentum_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_top10_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "top10_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_rsi_filter_mut",
-      "parent": "rapid_fire",
-      "mutation": "rsi_filter",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
-    "rapid_volume_gate_mut"
+    "rapid_trend_only_mut",
+    "rapid_momentum_filter_mut",
+    "rapid_volume_gate_mut",
+    "rapid_top10_only_mut",
+    "rapid_rsi_filter_mut"
   ]
 }
