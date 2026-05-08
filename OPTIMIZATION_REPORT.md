@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-05-08T03:25:56.890009
+**Generated:** 2026-05-08T05:14:08.132153
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 267
-- **Accuracy:** 59.3%
+- **Total Signals:** 268
+- **Accuracy:** 58.9%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-05-08T03:25:56**
+**2026-05-08T05:14:07**
 - TIMEFRAME_OPTIMIZATION: BTC-USD
   - Reason: Accuracy 57.1% below target, best at 4h
   - Change: default → 4h
@@ -45,9 +45,9 @@
 - SYMBOL_DISABLE: USD-CHF
   - Reason: Accuracy 44.4% below minimum 55.0%
   - Change: enabled → disabled
-- TIMEFRAME_OPTIMIZATION: AUD-USD
-  - Reason: Accuracy 55.6% below target, best at 4h
-  - Change: default → 4h
+- SYMBOL_DISABLE: AUD-USD
+  - Reason: Accuracy 50.0% below minimum 55.0%
+  - Change: enabled → disabled
 
 ---
 
