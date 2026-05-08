@@ -49,10 +49,20 @@ def _pick_closed_time(pick):
 
 
 def _win_fraction(picks):
+    """Win % over picks that have a real pnl_pct (loop2 #7 ghost-row filter).
+
+    Picks where ``pnl_pct`` is None are "ghost rows" — settled status but no
+    realized outcome. Counting them as losses inflated drop alerts and flagged
+    healthy strategies as degrading. We now exclude them from both numerator
+    and denominator. Returns None if no resolved picks remain.
+    """
     if not picks:
         return None
-    wins = sum(1 for p in picks if (p.get("pnl_pct") or 0) > 0)
-    return 100.0 * wins / float(len(picks))
+    resolved = [p for p in picks if p.get("pnl_pct") is not None]
+    if not resolved:
+        return None
+    wins = sum(1 for p in resolved if float(p.get("pnl_pct") or 0) > 0)
+    return 100.0 * wins / float(len(resolved))
 
 
 def _alert(sev, typ, msg, action, **kw):

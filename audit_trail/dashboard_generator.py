@@ -4017,6 +4017,23 @@ JSON_PICK_SOURCES.append((
     None,  # no separate closed-pick file; resolved via universal resolver
 ))
 
+# STOCKSUNIFY2 sibling-repo equity picks (top-7 swarm #1 2026-05-08).
+# Pulled daily by .github/workflows/stocksunify2-pull.yml from
+# https://github.com/eltonaguiar/STOCKSUNIFY2 main branch and transformed
+# by tools/sync_stocksunify2.py into the standard active-picks schema.
+# Source repo's `data/daily-stocks.json` schema:
+#   { lastUpdated, totalPicks, stocks: [{symbol, rating, algorithm, score,
+#     entryPrice, stopLoss, ...}] }
+# Sync writes audit_dashboard/data/stocksunify2_active_picks.json with
+# normalized fields (symbol, direction=BUY, strategy=<algorithm-slug>,
+# source=stocksunify2, asset_class=EQUITY, score, entry_price, stop_loss,
+# pick_type=long_term_value).
+JSON_PICK_SOURCES.append((
+    "stocksunify2",
+    "audit_dashboard/data/stocksunify2_active_picks.json",
+    None,  # closed-pick outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
@@ -6352,8 +6369,13 @@ def assign_concept_fields(pick: dict) -> dict:
         return pick
 
     # Already stamped (e.g. by an upstream emitter that wants to override
-    # the default derivation). Trust the upstream tag.
-    if pick.get("concept_family"):
+    # the default derivation). Trust the upstream tag — UNLESS it is the
+    # default "standard" placeholder, which an earlier _normalize_pick pass
+    # may have stamped before pick_type/source was fully populated. Allow
+    # the registry to upgrade "standard" to a real concept (loop3 2026-05-08:
+    # was blocking 16 UEPS picks from getting concept_family=long_term_value).
+    cur = pick.get("concept_family")
+    if cur and str(cur).lower() != "standard":
         if "concept_source" not in pick:
             pick["concept_source"] = pick.get("strategy") or pick.get("source_system") or ""
         return pick
@@ -9806,6 +9828,79 @@ def collect_backtest_vs_forward():
     return results
 
 
+def _compute_fwd_vs_bt_divergence(bt_vs_fwd_rows: list, limit: int = 12) -> dict:
+    """F8 Forward-vs-Backtest divergence card (top-7 swarm #6 2026-05-08).
+
+    Statistical-rigor companion to ``_compute_hf_decay_watchlist``:
+      - WR z-score using sqrt(p*(1-p)/n) std-error on backtest rate
+      - PF ratio fwd_pf / bt_pf
+      - Severity = max(|wr_z|, 1.0 - pf_ratio); higher = more divergent
+
+    Flags any row where wr_z <= -2.0 OR pf_ratio < 0.6 (and n_fwd >= 20).
+
+    Would have caught alpha_engine_fast (BT WR ~55, FWD WR ~38 on n=80+,
+    PF 0.62) before live drag accumulated.
+
+    NOT FINANCIAL ADVICE — research/ops visibility only.
+    """
+    import math
+
+    flagged: list[dict] = []
+    for r in bt_vs_fwd_rows or []:
+        ft = int(_float(r.get("fwd_trades", 0)))
+        bt_n = int(_float(r.get("bt_trades", 0)))
+        if ft < 20 or bt_n < 20:
+            continue
+        bt_wr = r.get("bt_wr")
+        fw_wr = r.get("fwd_wr")
+        if bt_wr is None or fw_wr is None:
+            continue
+        # Win-rate z-score under H0: forward draws from same distribution
+        # as backtest. p = bt_wr/100; sigma = sqrt(p*(1-p)/n_fwd).
+        p = max(0.001, min(0.999, _float(bt_wr) / 100.0))
+        sigma = math.sqrt(p * (1.0 - p) / max(ft, 1))
+        wr_z = ((_float(fw_wr) / 100.0) - p) / sigma if sigma > 0 else 0.0
+
+        bt_pf = r.get("bt_pf")
+        fw_pf = r.get("fwd_pf")
+        try:
+            pf_ratio = (_float(fw_pf) / _float(bt_pf)) if (bt_pf and _float(bt_pf) > 0) else None
+        except Exception:
+            pf_ratio = None
+
+        wr_alarm = wr_z <= -2.0
+        pf_alarm = pf_ratio is not None and pf_ratio < 0.6
+        if not (wr_alarm or pf_alarm):
+            continue
+
+        severity = max(abs(wr_z), (1.0 - pf_ratio) if pf_ratio is not None else 0.0)
+        flagged.append({
+            "strategy": r.get("strategy"),
+            "system": r.get("system"),
+            "bt_wr": bt_wr,
+            "fwd_wr": fw_wr,
+            "wr_z": round(wr_z, 2),
+            "bt_pf": bt_pf,
+            "fwd_pf": fw_pf,
+            "pf_ratio": round(pf_ratio, 2) if pf_ratio is not None else None,
+            "bt_trades": bt_n,
+            "fwd_trades": ft,
+            "decay": r.get("decay"),
+            "severity": round(severity, 2),
+            "flags": (["WR_2SIGMA"] if wr_alarm else []) + (["PF_RATIO_LOW"] if pf_alarm else []),
+        })
+    flagged.sort(key=lambda x: x.get("severity", 0), reverse=True)
+    return {
+        "rows": flagged[:limit],
+        "min_fwd_trades": 20,
+        "min_bt_trades": 20,
+        "wr_z_threshold": -2.0,
+        "pf_ratio_threshold": 0.6,
+        "policy_note": "Forward draws diverge from backtest distribution at 2sigma WR z-score OR PF ratio < 0.6 (n_fwd, n_bt >= 20).",
+        "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
+    }
+
+
 def _compute_hf_decay_watchlist(bt_vs_fwd_rows: list, limit: int = 10) -> dict:
     """Worst BT-vs-FWD decay rows for HF transparency (matches gate A sample size).
 
@@ -10572,6 +10667,21 @@ def collect_strategy_leaderboard(active, closed):
 
         # Convert sets to lists for JSON
         s["systems"] = sorted(s["systems"] - {""})
+
+        # F2: dominant asset_class for per-class leaderboard switcher.
+        # Computed from realized trades; if a strategy has mixed classes,
+        # `asset_class` = the most-traded one and `asset_classes` lists all.
+        ac_counts: dict[str, int] = {}
+        for t in trades_list:
+            ac = (t.get("asset_class") or t.get("category") or "").upper().strip()
+            if ac:
+                ac_counts[ac] = ac_counts.get(ac, 0) + 1
+        if ac_counts:
+            s["asset_class"] = max(ac_counts.items(), key=lambda kv: kv[1])[0]
+            s["asset_classes"] = sorted(ac_counts.keys())
+        else:
+            s["asset_class"] = ""
+            s["asset_classes"] = []
 
         result.append(s)
 
@@ -12325,6 +12435,16 @@ def generate():
     filter_events = collect_filter_log(50)
     bt_vs_fwd = collect_backtest_vs_forward()
     hf_decay_watchlist = _compute_hf_decay_watchlist(bt_vs_fwd)
+    fwd_vs_bt_divergence = _compute_fwd_vs_bt_divergence(bt_vs_fwd)
+    # Top-7 swarm #2: FRED macro context for FOREX/BOND regime overlay.
+    # Off-by-default in production (no caller wiring yet); dashboard surface
+    # is the first wire-in point. Empty dict if FRED_MACRO_DISABLED=1.
+    try:
+        from alpha_engine.fred_macro_context import summarize_for_dashboard as _fred_dash
+        macro_context = _fred_dash() or {}
+    except Exception as _fred_exc:
+        log.warning("  FRED macro context fetch failed (non-fatal): %s", _fred_exc)
+        macro_context = {}
     # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
     # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
     # as hero cards above the alphabetical /audit systems grid.
@@ -14069,6 +14189,8 @@ def generate():
         },
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
+        "fwd_vs_bt_divergence": fwd_vs_bt_divergence,
+        "macro_context": macro_context,
         "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──

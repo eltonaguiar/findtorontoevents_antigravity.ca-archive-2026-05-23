@@ -1319,6 +1319,14 @@ BLOCKED_STRATEGIES = {
     ("goldmine_stocks", "EQUITY"),       # 0% WR n=5, -22.3% PnL — zero wins ever
     # fast_stocks_competition on EQUITY: 0% WR (0W/6L), -22.0% PnL
     ("fast_stocks_competition", "EQUITY"), # 0% WR n=6 — zero wins ever
+    # 2026-05-08 swarm #4 drag-cohort kill: alpha_engine_fast on CRYPTO.
+    # PF 0.62 system-wide; net drag on `asset_class_health.CRYPTO` aggregate.
+    # Asset-scoped block — alpha_engine (non-fast) remains active. Polymarket
+    # vol-spike gate v2 (alpha_engine/feed_hygiene.py) is the additional soft
+    # filter applied if this hard block is rolled back.
+    # Rollback condition: if CRYPTO active n drops >50% within 48h, comment
+    # this row + raise an issue (see reports/swarm_decision_2026-05-08.md).
+    ("alpha_engine_fast", "CRYPTO"),
 }
 
 
