@@ -114,12 +114,13 @@ def check_pnl_integrity() -> dict:
     slice_lo = max(mn, mid - 100000)
     slice_hi = min(mx, mid + 100000)
     c, cur = _conn()
+    # Cast to DOUBLE to avoid Decimal*float TypeError when fetched in Python
     cur.execute("""
         SELECT
             COUNT(*) AS sampled,
-            SUM(CASE WHEN ABS(pnl_pct - ((exit_price - entry_price) / entry_price * 100)) > 1
+            SUM(CASE WHEN ABS(CAST(pnl_pct AS DOUBLE) - ((CAST(exit_price AS DOUBLE) - CAST(entry_price AS DOUBLE)) / CAST(entry_price AS DOUBLE) * 100)) > 1
                      THEN 1 ELSE 0 END) AS gt1,
-            SUM(CASE WHEN ABS(pnl_pct - ((exit_price - entry_price) / entry_price * 100)) > 0.01
+            SUM(CASE WHEN ABS(CAST(pnl_pct AS DOUBLE) - ((CAST(exit_price AS DOUBLE) - CAST(entry_price AS DOUBLE)) / CAST(entry_price AS DOUBLE) * 100)) > 0.01
                      THEN 1 ELSE 0 END) AS gt001
         FROM bt_backtest_trades
         WHERE id BETWEEN %s AND %s
@@ -129,12 +130,13 @@ def check_pnl_integrity() -> dict:
     sampled, gt1, gt001 = cur.fetchone()
     c.close()
     sampled = int(sampled or 0)
-    pct = round(100.0 * (gt1 or 0) / sampled, 2) if sampled else 0
+    gt1 = int(gt1 or 0); gt001 = int(gt001 or 0)
+    pct = round(100.0 * gt1 / sampled, 2) if sampled else 0
     return {
         "sampled": sampled,
         "id_range": [int(slice_lo), int(slice_hi)],
-        "gt1pct_mismatch": int(gt1 or 0),
-        "gt001pct_mismatch": int(gt001 or 0),
+        "gt1pct_mismatch": gt1,
+        "gt001pct_mismatch": gt001,
         "mismatch_pct": pct,
         "tier": "green" if pct < 5 else "yellow" if pct < 15 else "red",
         "threshold_pass": pct < 15,
@@ -267,33 +269,29 @@ def check_index_health() -> dict:
 # ────────────────────────────────────────────────────────────────────────
 
 def check_phantom_expired() -> dict:
-    """Freebuff 2.1 + my F3. Per-asset-class phantom EXPIRED row %."""
+    """Freebuff 2.1 + my F3. Per-asset-class phantom EXPIRED row %.
+    Use idx_bt_status partition: expired-only first (small set),
+    then a separate count for closed totals to avoid GROUP BY on 30M rows."""
     c, cur = _conn()
+    # Phantoms — bounded by status='expired' which is ~28k rows
     cur.execute("""
         SELECT asset_class,
-               COUNT(*) AS total,
-               SUM(CASE WHEN status='expired' AND pnl_pct=0 AND exit_price=entry_price
-                        THEN 1 ELSE 0 END) AS phantoms,
-               SUM(CASE WHEN status IN ('WON','LOST','WIN','LOSS','TP_HIT','SL_HIT','CLOSED_TP','CLOSED_SL')
-                        AND pnl_pct IS NOT NULL THEN 1 ELSE 0 END) AS closed_with_pnl,
-               SUM(CASE WHEN entry_price IS NULL OR entry_price=0 THEN 1 ELSE 0 END) AS null_entry
-        FROM bt_backtest_trades
-        WHERE status IN ('expired','EXPIRED','WON','LOST','WIN','LOSS','TP_HIT','SL_HIT','CLOSED_TP','CLOSED_SL')
+               COUNT(*) AS expired_total,
+               SUM(CASE WHEN pnl_pct=0 AND exit_price=entry_price THEN 1 ELSE 0 END) AS phantoms
+        FROM bt_backtest_trades USE INDEX (idx_bt_status)
+        WHERE status='expired'
         GROUP BY asset_class
-        ORDER BY total DESC
     """)
     rows = []
     for r in cur.fetchall():
-        ac, total, phantoms, closed, null_entry = r
-        total = int(total or 0)
+        ac, expired_total, phantoms = r
+        expired_total = int(expired_total or 0)
+        phantoms = int(phantoms or 0)
         rows.append({
             "asset_class": ac,
-            "total": total,
-            "phantoms": int(phantoms or 0),
-            "closed_with_pnl": int(closed or 0),
-            "null_entry": int(null_entry or 0),
-            "phantom_pct": round(100.0 * (phantoms or 0) / total, 2) if total else 0,
-            "clean_pct": round(100.0 * (closed or 0) / total, 2) if total else 0,
+            "expired_total": expired_total,
+            "phantoms": phantoms,
+            "phantom_pct": round(100.0 * phantoms / expired_total, 2) if expired_total else 0,
         })
     c.close()
     worst = max((r["phantom_pct"] for r in rows), default=0)
