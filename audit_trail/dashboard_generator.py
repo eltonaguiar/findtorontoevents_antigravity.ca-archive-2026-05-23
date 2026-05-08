@@ -12431,6 +12431,15 @@ def generate():
     bt_vs_fwd = collect_backtest_vs_forward()
     hf_decay_watchlist = _compute_hf_decay_watchlist(bt_vs_fwd)
     fwd_vs_bt_divergence = _compute_fwd_vs_bt_divergence(bt_vs_fwd)
+    # Top-7 swarm #2: FRED macro context for FOREX/BOND regime overlay.
+    # Off-by-default in production (no caller wiring yet); dashboard surface
+    # is the first wire-in point. Empty dict if FRED_MACRO_DISABLED=1.
+    try:
+        from alpha_engine.fred_macro_context import summarize_for_dashboard as _fred_dash
+        macro_context = _fred_dash() or {}
+    except Exception as _fred_exc:
+        log.warning("  FRED macro context fetch failed (non-fatal): %s", _fred_exc)
+        macro_context = {}
     # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
     # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
     # as hero cards above the alphabetical /audit systems grid.
@@ -14176,6 +14185,7 @@ def generate():
         "backtest_vs_forward": bt_vs_fwd,
         "hf_decay_watchlist": hf_decay_watchlist,
         "fwd_vs_bt_divergence": fwd_vs_bt_divergence,
+        "macro_context": macro_context,
         "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──

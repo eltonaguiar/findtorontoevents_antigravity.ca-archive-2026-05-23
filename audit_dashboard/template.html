@@ -11126,6 +11126,21 @@ function renderBtVsFwd() {
 ${wRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="color:var(--text-dim)">${String(r.system||'').replace(/_/g,' ').replace(/</g,'')}</td><td class="num">${r.bt_wr!=null?fmt(r.bt_wr):'\u2014'}</td><td class="num">${r.fwd_wr!=null?fmt(r.fwd_wr):'\u2014'}</td><td class="num pnl-neg">${fmt(r.decay)}</td><td>${r.hf_threshold_a ? 'Y' : ''}</td></tr>`).join('')}
     </tbody></table></div>` : '';
 
+  // FRED macro context strip (top-7 swarm #2 2026-05-08)
+  const mc = D.macro_context || {};
+  const mcInd = (mc && mc.indicators) || {};
+  const mcReg = (mc && mc.regime) || {};
+  const mcVal = k => (mcInd[k] && mcInd[k].value != null) ? fmt(mcInd[k].value, 2) : '—';
+  const macroBox = (mc && mcReg && (mcReg.usd || mcReg.curve || mcReg.vol)) ? `<div style="margin-bottom:12px;padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(59,130,246,0.06);font-size:12px">
+    <div style="font-weight:700;color:#93c5fd;margin-bottom:6px">FRED Macro Context</div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;color:var(--text-dim)">
+      <span>USD <span style="color:var(--text)">${mcReg.usd||'—'}</span> (DXY ${mcVal('DTWEXBGS')}, 30d ${mc.deltas&&mc.deltas.DTWEXBGS_30d_pct!=null?fmt(mc.deltas.DTWEXBGS_30d_pct,2)+'%':'—'})</span>
+      <span>Curve <span style="color:var(--text)">${mcReg.curve||'—'}</span> (10Y-2Y ${mcVal('T10Y2Y')})</span>
+      <span>Vol <span style="color:var(--text)">${mcReg.vol||'—'}</span> (VIX ${mcVal('VIXCLS')})</span>
+      <span>Rates: 10Y ${mcVal('DGS10')} | 2Y ${mcVal('DGS2')} | FF ${mcVal('FEDFUNDS')}</span>
+    </div>
+  </div>` : '';
+
   // F8 Forward-vs-Backtest divergence card (top-7 swarm #6 2026-05-08)
   const dv = D.fwd_vs_bt_divergence || {};
   const dvRows = Array.isArray(dv.rows) ? dv.rows : [];
@@ -11141,6 +11156,7 @@ ${dvRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="c
   el('tab-btvsfwd').innerHTML = `
     <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies${sysVal ? ', showing ' + filtered.length : ''})</h2>
     <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR ? BT WR. Negative decay = overfitting (worse live than backtested). Default sort: worst decay first. Click column headers to re-sort.</p>
+    ${macroBox}
     ${watchBox}
     ${divBox}
     <div class="filter-bar" style="margin-bottom:12px">
