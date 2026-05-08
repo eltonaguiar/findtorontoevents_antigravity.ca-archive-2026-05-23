@@ -10573,6 +10573,21 @@ def collect_strategy_leaderboard(active, closed):
         # Convert sets to lists for JSON
         s["systems"] = sorted(s["systems"] - {""})
 
+        # F2: dominant asset_class for per-class leaderboard switcher.
+        # Computed from realized trades; if a strategy has mixed classes,
+        # `asset_class` = the most-traded one and `asset_classes` lists all.
+        ac_counts: dict[str, int] = {}
+        for t in trades_list:
+            ac = (t.get("asset_class") or t.get("category") or "").upper().strip()
+            if ac:
+                ac_counts[ac] = ac_counts.get(ac, 0) + 1
+        if ac_counts:
+            s["asset_class"] = max(ac_counts.items(), key=lambda kv: kv[1])[0]
+            s["asset_classes"] = sorted(ac_counts.keys())
+        else:
+            s["asset_class"] = ""
+            s["asset_classes"] = []
+
         result.append(s)
 
     # Finalize legacy by-name rows (for external-source merge and legacy lookup)

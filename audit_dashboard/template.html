@@ -11449,6 +11449,9 @@ function renderLeaderboard() {
 
   let filterMinWr = '';
   let filterActiveOnly = false;
+  // F2: Per-asset-class leaderboard switcher.
+  // Backend writes `asset_class` (dominant) + `asset_classes` (all) on each row.
+  let filterAssetClass = '';
 
   // Sort arrow helper
   function sa(key) {
@@ -11463,6 +11466,11 @@ function renderLeaderboard() {
     if (filterType) filtered = filtered.filter(r => r.portfolio_type === filterType);
     if (filterMinWr) { const min = parseFloat(filterMinWr); filtered = filtered.filter(r => (r.fwd_wr || r.bt_wr || 0) >= min); }
     if (filterActiveOnly) filtered = filtered.filter(r => (r.active_picks || 0) > 0);
+    if (filterAssetClass) filtered = filtered.filter(r => {
+      const ac = (r.asset_class || '').toUpperCase();
+      const list = (r.asset_classes || []).map(x => (x || '').toUpperCase());
+      return ac === filterAssetClass || list.indexOf(filterAssetClass) >= 0;
+    });
 
     // Sort - supports both numeric and string columns
     const strKeys = new Set(['strategy','bt_verdict','portfolio_type','health']);
@@ -11530,6 +11538,17 @@ function renderLeaderboard() {
         <div class="stat-card"><div class="label">Avg Decay</div><div class="value ${avgDecayVal != null && avgDecayVal >= 0 ? 'positive' : 'negative'}">${avgDecayVal != null ? (avgDecayVal >= 0 ? '+' : '') + fmt(avgDecayVal) + '%' : '-'}</div></div>
       </div>
 
+      <div id="lb-asset-bar" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center">
+        <span style="font-size:11px;color:var(--text-dim);margin-right:4px">Asset Class:</span>
+        ${['', 'CRYPTO', 'EQUITY', 'FOREX', 'COMMODITY', 'ETF', 'BOND', 'FUTURES', 'PENNY', 'MEME'].map(ac => {
+          const label = ac || 'ALL';
+          const active = filterAssetClass === ac;
+          const style = active
+            ? 'background:rgba(245,158,11,0.2);color:#f59e0b;border:1px solid rgba(245,158,11,0.4)'
+            : 'background:var(--bg);color:var(--text-dim);border:1px solid var(--border)';
+          return `<button data-lb-ac="${ac}" style="${style};padding:3px 10px;border-radius:12px;font-size:11px;cursor:pointer">${label}</button>`;
+        }).join('')}
+      </div>
       <div class="filter-bar" style="margin-bottom:12px">
         <label>Verdict:</label>
         <select id="lb-verdict"><option value="">All</option><option value="SURVIVOR">Survivor</option><option value="PROMISING">Promising</option><option value="MARGINAL">Marginal</option><option value="ELIMINATED">Eliminated</option></select>
@@ -11603,6 +11622,14 @@ function renderLeaderboard() {
     const lbActiveOnly = document.getElementById('lb-active-only');
     lbMinWr?.addEventListener('change', () => { filterMinWr = lbMinWr.value; render(); });
     lbActiveOnly?.addEventListener('change', () => { filterActiveOnly = lbActiveOnly.checked; render(); });
+
+    // Asset-class chip wiring (F2)
+    document.querySelectorAll('#lb-asset-bar button[data-lb-ac]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterAssetClass = btn.getAttribute('data-lb-ac') || '';
+        render();
+      });
+    });
 
     // Clickable column headers for sorting
     document.querySelectorAll('#lb-table th[data-sort]').forEach(th => {
