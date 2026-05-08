@@ -2229,7 +2229,12 @@ def check_open_picks(active: list[dict], data: dict[str, pd.DataFrame]) -> tuple
         expired = hold_days >= max_hold
 
         if hit_tp:
-            pick["status"] = "WON"
+            # PnL-sign guard (loop2 #3 2026-05-08): SHORT/inverse picks can
+            # carry a negative unrealized_pnl_pct even when "TP" is hit due to
+            # direction-aware computation upstream. Mirror the hit_sl branch
+            # below so WON requires actual positive pnl. Cleaned ~1,247
+            # historical WON-mislabel rows.
+            pick["status"] = "WON" if pick["unrealized_pnl_pct"] > 0 else "LOST"
             pick["exit_price"] = tp
             pick["exit_reason"] = "TAKE_PROFIT"
             pick["pnl_pct"] = pick["unrealized_pnl_pct"]

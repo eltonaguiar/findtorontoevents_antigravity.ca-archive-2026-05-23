@@ -835,15 +835,54 @@ a:hover { text-decoration: underline; }
     <span style="font-size:1.05em;font-weight:700;color:#22c55e;letter-spacing:0.4px">&#x1F3AF; MAJOR GOAL</span>
     <span style="color:#cbd5e1;font-size:0.95em;font-weight:600">Phenomenal performance across <strong style="color:#22c55e">ALL</strong> asset classes &mdash; sustainable, hedge-fund-grade.</span>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
-    <span><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.42, WR 52.8%, n=428). Scale.<span class="metric-tip" tabindex="0" role="img" aria-label="EQUITY capped vs raw PnL caveat" data-metric-tooltip="EQUITY system_clean_metrics shows raw PnL 363.32 vs capped (10% per-pick) PnL 35.71 — a 10x gap that means 1-2 outlier wins drive most of the headline edge. The numbers above use the capped basis. For sizing decisions, weigh the capped figure; do not assume raw PnL persists out-of-sample. Source: dashboard_data.json::system_clean_metrics.alpha_engine.">&#9432;</span></span>
-    <span><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.26, WR 44.8%, n=8162. Sub-T2; <code>quan_engine</code> base (PF 0.66, 21% vol) not yet blocked — PR #461 closed without merge.</span>
-    <span><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.20, WR 53.4%, n=88. Borderline; n→100.</span>
-    <span><strong style="color:#22c55e">COMMODITY</strong> &mdash; <strong style="color:#22c55e">PF 2.08</strong>, WR 48.7%, n=816 (post-resolver-v2, 7d clean). T2 PF confirmed ✓; lift WR to 50%+ for full T2.</span>
-    <span><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.28, WR 45.6%, n=1249 (post-resolver-v2, 7d clean). Confirmed genuine sub-floor — NOT resolver noise. Mutation protocol required; deep-dive gate open.</span>
-    <span><strong style="color:#22c55e">BOND</strong> &mdash; PF 1.72, WR 55.6%, n=18. Meets T2 thresholds; n&lt;100 charter floor.</span>
-    <span style="color:#a5b4fc">7d recompute: <a href="/updates/2026-05-05-post-resolver-clean-recompute.md" style="color:#a5b4fc;text-decoration:underline">2026-05-05 status</a></span>
+  <div id="major-goal-classes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
+    <span data-mg-class="EQUITY"><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.42, WR 52.8%, n=428). Scale.<span class="metric-tip" tabindex="0" role="img" aria-label="EQUITY capped vs raw PnL caveat" data-metric-tooltip="EQUITY system_clean_metrics shows raw PnL 363.32 vs capped (10% per-pick) PnL 35.71 — a 10x gap that means 1-2 outlier wins drive most of the headline edge. The numbers above use the capped basis. For sizing decisions, weigh the capped figure; do not assume raw PnL persists out-of-sample. Source: dashboard_data.json::system_clean_metrics.alpha_engine.">&#9432;</span></span>
+    <span data-mg-class="CRYPTO"><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.26, WR 44.8%, n=8162. Sub-T2; <code>quan_engine</code> base (PF 0.66, 21% vol) not yet blocked — PR #461 closed without merge.</span>
+    <span data-mg-class="ETF"><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.20, WR 53.4%, n=88. Borderline; n→100.</span>
+    <span data-mg-class="COMMODITY"><strong style="color:#22c55e">COMMODITY</strong> &mdash; <strong style="color:#22c55e">PF 2.08</strong>, WR 48.7%, n=816 (post-resolver-v2, 7d clean). T2 PF confirmed ✓; lift WR to 50%+ for full T2.</span>
+    <span data-mg-class="FOREX"><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.28, WR 45.6%, n=1249 (post-resolver-v2, 7d clean). Confirmed genuine sub-floor — NOT resolver noise. Mutation protocol required; deep-dive gate open.</span>
+    <span data-mg-class="BOND"><strong style="color:#22c55e">BOND</strong> &mdash; PF 1.72, WR 55.6%, n=18. Meets T2 thresholds; n&lt;100 charter floor.</span>
+    <span id="major-goal-asof" style="color:#a5b4fc">7d recompute: <a href="/updates/2026-05-05-post-resolver-clean-recompute.md" style="color:#a5b4fc;text-decoration:underline">2026-05-05 status</a></span>
   </div>
+  <script>
+  // MAJOR GOAL banner data-driven update (loop2 #11 2026-05-08).
+  // Populates each per-class span from window.DASHBOARD_DATA.performance.asset_class_health
+  // when available, falling back to the static text already rendered above.
+  (function updateMajorGoalBanner(){
+    function fmt(v, d){ if (v == null || isNaN(v)) return '—'; return Number(v).toFixed(d == null ? 1 : d); }
+    function tier(pf, wr, n){
+      pf = Number(pf || 0); wr = Number(wr || 0); n = Number(n || 0);
+      if (n < 100) return { label: 'Building', color: '#94a3b8' };
+      if (pf >= 2.0 && wr >= 55) return { label: 'T1 (Renaissance)', color: '#22c55e' };
+      if (pf >= 1.5 && wr >= 50) return { label: 'T2 (Institutional)', color: '#22c55e' };
+      if (pf >= 1.2 && wr >= 45) return { label: 'T3 (Retail)', color: '#06b6d4' };
+      if (pf < 1.0) return { label: 'Sub-floor', color: '#ef4444' };
+      return { label: 'Below T3', color: '#f59e0b' };
+    }
+    var d = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.performance &&
+             window.DASHBOARD_DATA.performance.asset_class_health) || null;
+    if (!d) return;  // graceful: keep static text
+    Object.keys(d).forEach(function(cls){
+      var key = String(cls).toUpperCase();
+      var span = document.querySelector('[data-mg-class="' + key + '"]');
+      if (!span) return;
+      var row = d[cls] || {};
+      var pf = row.profit_factor != null ? row.profit_factor : row.pf;
+      var wr = row.win_rate_pct != null ? row.win_rate_pct : (row.win_rate != null ? row.win_rate * (row.win_rate <= 1 ? 100 : 1) : null);
+      var n  = row.closed_trades != null ? row.closed_trades : (row.n != null ? row.n : row.trades);
+      if (pf == null && wr == null && n == null) return;
+      var t = tier(pf, wr, n);
+      var labelColor = t.color;
+      span.innerHTML = '<strong style="color:' + labelColor + '">' + key + '</strong> &mdash; ' +
+        t.label + ' (PF ' + fmt(pf, 2) + ', WR ' + fmt(wr, 1) + '%, n=' + (n != null ? n : '—') + ').';
+    });
+    var asof = document.getElementById('major-goal-asof');
+    var ts = window.DASHBOARD_DATA && (window.DASHBOARD_DATA.generated_at || (window.DASHBOARD_DATA.meta && window.DASHBOARD_DATA.meta.generated_at));
+    if (asof && ts) {
+      asof.innerHTML = 'live: <span style="color:#e2e8f0">' + String(ts).slice(0,19).replace('T',' ') + ' UTC</span>';
+    }
+  })();
+  </script>
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
     <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-05T01:37Z). Resolver v2 shipped 2026-04-28; v2.1 bug bundle 2026-05-02. Historical re-resolve (<code>re_resolve_historical_v2.py</code>) pending — pre-fix labels still in closed_picks for picks closed before 2026-04-28.
   </div>
