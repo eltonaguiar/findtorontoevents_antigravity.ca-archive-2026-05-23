@@ -6369,8 +6369,13 @@ def assign_concept_fields(pick: dict) -> dict:
         return pick
 
     # Already stamped (e.g. by an upstream emitter that wants to override
-    # the default derivation). Trust the upstream tag.
-    if pick.get("concept_family"):
+    # the default derivation). Trust the upstream tag — UNLESS it is the
+    # default "standard" placeholder, which an earlier _normalize_pick pass
+    # may have stamped before pick_type/source was fully populated. Allow
+    # the registry to upgrade "standard" to a real concept (loop3 2026-05-08:
+    # was blocking 16 UEPS picks from getting concept_family=long_term_value).
+    cur = pick.get("concept_family")
+    if cur and str(cur).lower() != "standard":
         if "concept_source" not in pick:
             pick["concept_source"] = pick.get("strategy") or pick.get("source_system") or ""
         return pick
