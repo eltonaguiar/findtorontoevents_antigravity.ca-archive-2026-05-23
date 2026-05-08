@@ -183,7 +183,14 @@ def get_concept_family(pick: dict) -> str:
     category = str(pick.get("category") or "").strip().lower()
     pick_type = str(pick.get("pick_type") or "").strip().lower()
 
-    if pick_type == "long_term_value" or source_lc.startswith(("value_screener", "ueps_")):
+    # 2026-05-08: also match bare "ueps" source_system (was prefix-only "ueps_"
+    # which dropped 38 live UEPS picks into concept_family="standard" instead
+    # of "long_term_value", breaking the LONG_TERM filter on /audit).
+    if (
+        pick_type == "long_term_value"
+        or source_lc.startswith(("value_screener", "ueps_"))
+        or source_lc == "ueps"
+    ):
         return "long_term_value"
     if strategy == "skyrocket_detector" or source_system == "skyrocket_detector":
         return "skyrocket"

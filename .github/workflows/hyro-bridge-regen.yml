@@ -55,7 +55,10 @@ jobs:
 
       - name: Install minimal deps
         run: |
-          python -m pip install --quiet pyyaml
+          # 2026-05-08: add numpy + pandas + requests; tools/hyro_quan_bridge.py
+          # imports numpy at module load. Workflow had been failing 5+ days with
+          # ModuleNotFoundError; hyro_quan_bridge.json was 20 days stale.
+          python -m pip install --quiet pyyaml numpy pandas requests
 
       - name: Resolve symbol list
         id: symbols
