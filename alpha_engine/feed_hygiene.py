@@ -11,6 +11,7 @@ Usage:
 """
 
 import logging
+import os
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -238,24 +239,45 @@ def is_valid_active_pick(pick: dict) -> bool:
                 )
                 return False
 
-    # 5c. Polymarket Volume Spike Filter — CRYPTO LONG entry confirmation.
-    # For CRYPTO LONG entries, check Polymarket volume spike as a momentum
-    # confirmation filter. Polymarket volume spikes reflect smart-money crowd
-    # conviction and correlate with short-term price momentum.
+    # 5c. Polymarket Volume Spike Filter v2 — CRYPTO LONG entry confirmation.
+    # v2 (2026-05-08, swarm #4): scoped per drag-cohort to avoid over-blocking
+    # 40-60% of CRYPTO LONG volume. Rules:
+    #   - Drag cohort (alpha_engine_fast, kimi_signal_tracking): always require
+    #     Polymarket spike for any LONG. These two have PF 0.62 / 0.26 — Polymarket
+    #     momentum confirmation gates the bleed cohort.
+    #   - HIGH_CONVICTION tier elsewhere: require Polymarket spike (extra rigor for
+    #     bigger sizes only).
+    #   - All others (MEDIUM/LOW conviction non-drag): pass through (boost on spike
+    #     hit, no block on miss).
     # Rollback: POLYMARKET_VOL_SPIKE_DISABLED=1
+    # Full disable of v2 scoping (revert to v1 universal gate): POLYMARKET_VOL_SPIKE_V2_DISABLED=1
+    _PM_DRAG_COHORT = {"alpha_engine_fast", "kimi_signal_tracking"}
     if _HAS_PM_VOL_FILTER:
         symbol = str(pick.get("symbol") or "").upper().strip()
         direction = str(pick.get("direction") or pick.get("signal_type") or "").upper().strip()
         # Only gate LONG entries (SHORT and non-crypto pass through)
         if symbol.endswith("USDT") and direction in ("LONG", "BUY"):
+            v2_disabled = os.environ.get("POLYMARKET_VOL_SPIKE_V2_DISABLED", "").strip() in ("1", "true", "TRUE")
+            src_lc = (str(pick.get("source_system") or pick.get("source") or "").lower().strip())
+            strat_lc = str(pick.get("strategy") or "").lower().strip()
+            in_drag_cohort = src_lc in _PM_DRAG_COHORT or strat_lc in _PM_DRAG_COHORT
+            tier = str(
+                pick.get("hf_conviction_tier")
+                or pick.get("trust_tier")
+                or pick.get("conviction_tier")
+                or ""
+            ).upper().strip()
+            is_high_conv = tier in ("HIGH", "HIGH_CONVICTION", "PROVEN", "ELITE")
+
+            should_gate = v2_disabled or in_drag_cohort or is_high_conv
             confirmed, reason = is_polymarket_volume_confirmed(symbol, direction)
-            if not confirmed:
+            if should_gate and not confirmed:
                 logger.info(
-                    "[feed_hygiene] Polymarket vol spike filter: blocking %s (%s) — %s",
-                    pick.get("strategy", "?"), symbol, reason,
+                    "[feed_hygiene] Polymarket vol spike filter v2: blocking %s (%s) — drag=%s high_conv=%s reason=%s",
+                    pick.get("strategy", "?"), symbol, in_drag_cohort, is_high_conv, reason,
                 )
                 return False
-            # Apply confidence boost if spike confirmed
+            # Apply confidence boost if spike confirmed (always, regardless of gate scope)
             if confirmed:
                 current_conf = float(pick.get("confidence", 0) or 0)
                 new_conf, boost_reason = apply_confidence_boost(pick, current_conf)
