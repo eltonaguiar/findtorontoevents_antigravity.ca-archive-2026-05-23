@@ -18,8 +18,10 @@ TP must use 1.5-2.0x ATR (not 3x crypto-scale). Max TP cap = 0.8%.
 Hold: 4-7 bars max for momentum plays, up to 14 bars for mean-reversion.
 
 2026-05-05 fix: widened TP from 0.3% → 0.8%, SL from 0.2% → 0.5%.
-Rationale: spreads eat 3-6% of the 0.3% TP target. Wider caps let edge
-outrun transaction costs. See updates/2026-05-05-forex-audit-swarm-review.md.
+2026-05-08 fix (P0-CRITICAL): widened TP from 0.8% → 1.5%, SL from 0.5% → 0.8%
+to align with config.py (forex_tp_pct: 0.015, forex_sl_pct: 0.008).
+The old caps contradicted config.py and left trades unable to outrun
+3-6% spread costs. RR target = 1.87:1 after fix. See docs/PERFORMANCE_DEEP_DIVE_MAY82026.md.
 """
 
 from __future__ import annotations
@@ -63,15 +65,14 @@ def _forex_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
     """ATR-based TP/SL for forex -- wider targets to outrun spreads.
 
     Forex ATR ~0.3-0.8% of price. TP=2.0x, SL=1.5x ATR gives R:R=1.33.
-    Hard caps: 0.8% TP, 0.5% SL — achievable in 2-4 days of forex movement.
-    2026-05-05 fix: widened from 0.3%/0.2% (audit showed PF 0.28).
-    Spreads consume 3-6% of a 0.3% TP target. Wider caps let edge outrun costs.
+    Hard caps: 1.5% TP, 0.8% SL (aligned with config.py 2026-05-08).
+    Spreads consume 3-6% of a narrow TP target. Wider caps let edge outrun costs.
     """
     atr_ser = atr(high, low, close, 14)
     current_atr = float(atr_ser.iloc[-1])
     price = float(close.iloc[-1])
-    tp_distance = min(tp_mult * current_atr, price * 0.008)  # cap 0.8%
-    sl_distance = min(sl_mult * current_atr, price * 0.005)  # cap 0.5%
+    tp_distance = min(tp_mult * current_atr, price * 0.015)  # cap 1.5% (aligns with config.py)
+    sl_distance = min(sl_mult * current_atr, price * 0.008)  # cap 0.8% (aligns with config.py)
     tp = price + tp_distance
     sl = price - sl_distance
     return price, tp, sl
@@ -257,9 +258,9 @@ def asian_range_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
             if adx_val < 18:
                 continue  # Ranging market — breakout likely false
 
-            # Forex-appropriate TP/SL: 2.0x ATR caps at 0.8%/0.5% (2026-05-05)
-            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
-            sl_dist = min(current - high_5d, current * 0.005)  # cap 0.5%
+            # Forex-appropriate TP/SL: 1.5x ATR caps at 1.5%/0.8% (2026-05-08)
+            tp_dist = min(1.5 * atr_val, current * 0.015)  # cap 1.5%
+            sl_dist = min(current - high_5d, current * 0.008)  # cap 0.8%
             tp = current + tp_dist
             sl = max(high_5d - atr_val * 0.2, current - sl_dist)  # use cap-aware SL
             rr = tp_dist / max(current - sl, 0.0001)
@@ -319,7 +320,7 @@ def orb_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:  # noqa: C901
 
             # TP = 1.5x ORB range (forex-appropriate), SL = 0.5x ORB range back
             atr_val = float(atr(high, low, close).iloc[-1])
-            tp = current + min(orb_range * 1.5, atr_val * 1.5, current * 0.008)  # cap 0.8% (2026-05-05)
+            tp = current + min(orb_range * 1.5, atr_val * 1.5, current * 0.015)  # cap 1.5% (2026-05-08)
             sl = orb_high - orb_range * 0.5
             rr = (tp - current) / max(current - sl, 0.0001)
             if rr < 1.0:
@@ -662,9 +663,9 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         rsi_val = float(rsi(close, 14).iloc[-1])
 
         if current > asia_high * 1.0002 and trend_up and rsi_val < 72:
-            # Bullish London breakout (2026-05-05: caps widened to 0.8%/0.5%)
-            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
-            sl_dist = min(0.8 * atr_val, current * 0.005)  # cap 0.5%
+            # Bullish London breakout (2026-05-08: caps widened to 1.5%/0.8%)
+            tp_dist = min(1.5 * atr_val, current * 0.015)  # cap 1.5%
+            sl_dist = min(0.8 * atr_val, current * 0.008)  # cap 0.8%
             tp = current + tp_dist
             sl = asia_high - sl_dist  # SL just below breakout level
             rr = tp_dist / max(current - sl, 0.0001)
@@ -694,9 +695,9 @@ def london_session_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         })
 
         elif current < asia_low * 0.9998 and not trend_up and rsi_val > 28:
-            # Bearish London breakout (2026-05-05: caps widened to 0.8%/0.5%)
-            tp_dist = min(1.5 * atr_val, current * 0.008)  # cap 0.8%
-            sl_dist = min(0.8 * atr_val, current * 0.005)  # cap 0.5%
+            # Bearish London breakout (2026-05-08: caps widened to 1.5%/0.8%)
+            tp_dist = min(1.5 * atr_val, current * 0.015)  # cap 1.5%
+            sl_dist = min(0.8 * atr_val, current * 0.008)  # cap 0.8%
             tp = current - tp_dist
             sl = asia_low + sl_dist
             rr = tp_dist / max(sl - current, 0.0001)
