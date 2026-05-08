@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>5h (0.2 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>6h (0.3 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -174,7 +174,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
       </tr></thead><tbody><tr>
           <td><b>alpha engine</b><br><span class="dim" style="font-size:11px">Proven Underdog Portfolio. 100 statistically-validated strategies (Connors RSI-2 75% WR, VIX Spike 72% WR). Scans crypto</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">16</td>
+          <td class="num">15</td>
           <td class="num">12549</td>
           <td class="num">476</td><td class="num">490</td>
           <td class="num" style="color:#ef4444">47.6%</td>
@@ -1223,13 +1223,13 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+0.63%</td>
           <td class="num">None:1</td>
         </tr><tr>
-          <td><b>copy_pm_pm_6e1d5040</b></td>
+          <td><b>moderate consensus (claude_gainer_st, ki</b></td>
           <td class="num">1</td>
           <td class="num">LONG:1</td>
-          <td class="num" style="font-size:11px">BTC</td>
+          <td class="num" style="font-size:11px">BNB</td>
           <td class="num">n/a</td>
-          <td class="num" style="color:#22c55e">100.0%</td>
-          <td class="num">42</td>
+          <td class="num" style="color:#22c55e">68.7%</td>
+          <td class="num">319</td>
           <td class="num" style="color:#ef4444">0.00</td>
           <td class="num">0.95</td>
           <td class="num">2.0</td>
@@ -1632,6 +1632,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2288.86</td><td class="num">2315.49</td><td class="num">2272.88</td>
+              <td class="num" style="color:#ef4444">-0.06%</td>
+              <td class="num">1h</td>
+              <td class="num">0.73</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">63%</td>
+              <td class="num">12</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+            </tr><tr>
               <td>XRP</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.38</td><td class="num">1.42</td><td class="num">1.37</td>
@@ -1716,7 +1727,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">2.0</td>
               <td class="num" style="color:#22c55e">64%</td>
-              <td class="num">10</td>
+              <td class="num">11</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -1736,9 +1747,9 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">635.43</td><td class="num">654.91575</td><td class="num">622.4395</td>
               <td class="num" style="color:#22c55e">+0.08%</td>
               <td class="num">1h</td>
-              <td class="num">0.99</td><td class="num">1.5</td>
+              <td class="num">0.99</td><td class="num">1.7</td>
               <td class="num" style="color:#22c55e">64%</td>
-              <td class="num">5</td>
+              <td class="num">6</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr></tbody></table>
@@ -1761,6 +1772,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2288.86</td><td class="num">2315.49</td><td class="num">2272.88</td>
+              <td class="num" style="color:#ef4444">-0.06%</td>
+              <td class="num">1h</td>
+              <td class="num">0.73</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">63%</td>
+              <td class="num">12</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+            </tr><tr>
               <td>XRP</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">1.38</td><td class="num">1.42</td><td class="num">1.37</td>
@@ -1845,7 +1867,18 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">2.0</td>
               <td class="num" style="color:#22c55e">64%</td>
-              <td class="num">10</td>
+              <td class="num">11</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>AVAX</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">9.47</td><td class="num">9.786298</td><td class="num">9.2806</td>
+              <td class="num" style="color:#22c55e">+0.11%</td>
+              <td class="num">1h</td>
+              <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">64%</td>
+              <td class="num">6</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -1900,7 +1933,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.98</td><td class="num">1.7</td>
               <td class="num" style="color:#ef4444">39%</td>
-              <td class="num">10</td>
+              <td class="num">11</td>
               <td class="dim" style="font-size:11px">regime_terminal</td>
               <td class="dim" style="font-size:11px">regime_terminal</td>
             </tr><tr>
@@ -2022,6 +2055,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">rsi-divergence-scalp-scou</td>
               <td class="dim" style="font-size:11px">kimi_live_signals</td>
             </tr><tr>
+              <td>INJ-USD</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">3.695</td><td class="num">4.02885708</td><td class="num">3.4724285</td>
+              <td class="num" style="color:#22c55e">+3.90%</td>
+              <td class="num">67h</td>
+              <td class="num">0.35</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">60%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">rsi-divergence-scalp-scou</td>
+              <td class="dim" style="font-size:11px">riseoftheclaw</td>
+            </tr><tr>
               <td>DOGE-USD</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.1079</td><td class="num">0.111137</td><td class="num">0.10574199999999999</td>
@@ -2051,7 +2095,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.99</td><td class="num">2.0</td>
               <td class="num" style="color:#22c55e">64%</td>
-              <td class="num">10</td>
+              <td class="num">11</td>
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
@@ -2356,7 +2400,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">1h</td>
               <td class="num">0.98</td><td class="num">1.7</td>
               <td class="num" style="color:#ef4444">39%</td>
-              <td class="num">10</td>
+              <td class="num">11</td>
               <td class="dim" style="font-size:11px">regime_terminal</td>
               <td class="dim" style="font-size:11px">regime_terminal</td>
             </tr><tr>
@@ -2428,6 +2472,17 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">14</td>
               <td class="dim" style="font-size:11px">mtf-align-scout</td>
               <td class="dim" style="font-size:11px">riseoftheclaw</td>
+            </tr><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2288.86</td><td class="num">2315.49</td><td class="num">2272.88</td>
+              <td class="num" style="color:#ef4444">-0.06%</td>
+              <td class="num">1h</td>
+              <td class="num">0.73</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">63%</td>
+              <td class="num">12</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
             </tr><tr>
               <td>ETH-USD</td>
               <td style="color:#22c55e">LONG</td>
@@ -2583,6 +2638,17 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">super signal (super) via </td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
+              <td>ATOM</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.511</td><td class="num">1.55633</td><td class="num">1.48078</td>
+              <td class="num" style="color:#ef4444">-0.93%</td>
+              <td class="num">1h</td>
+              <td class="num">0.92</td><td class="num">1.5</td>
+              <td class="num" style="color:#22c55e">64%</td>
+              <td class="num">2</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
               <td>FET</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.2091</td><td class="num">0.23001</td><td class="num">0.194463</td>
@@ -2601,7 +2667,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">1h</td>
               <td class="num">0.98</td><td class="num">1.7</td>
               <td class="num" style="color:#ef4444">39%</td>
-              <td class="num">10</td>
+              <td class="num">11</td>
               <td class="dim" style="font-size:11px">regime_terminal</td>
               <td class="dim" style="font-size:11px">regime_terminal</td>
             </tr><tr>
@@ -2658,6 +2724,17 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2288.86</td><td class="num">2315.49</td><td class="num">2272.88</td>
+              <td class="num" style="color:#ef4444">-0.06%</td>
+              <td class="num">1h</td>
+              <td class="num">0.73</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">63%</td>
+              <td class="num">12</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+            </tr><tr>
               <td>DOGE-USD</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.1079</td><td class="num">0.111137</td><td class="num">0.10574199999999999</td>
@@ -2697,6 +2774,17 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
           <th>Symbol</th><th>Dir</th><th>Entry</th><th>TP</th><th>SL</th><th>PnL (unreal.)</th>
           <th>Age(h)</th><th>Conf</th><th>R:R</th><th>FWD WR</th><th>Agree</th><th>Strategy</th><th>System</th>
         </tr></thead><tbody><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2288.86</td><td class="num">2315.49</td><td class="num">2272.88</td>
+              <td class="num" style="color:#ef4444">-0.06%</td>
+              <td class="num">1h</td>
+              <td class="num">0.73</td><td class="num">1.7</td>
+              <td class="num" style="color:#22c55e">63%</td>
+              <td class="num">12</td>
+              <td class="dim" style="font-size:11px">drawdown_recovery_rsi_eth</td>
+              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+            </tr><tr>
               <td>DOGE-USD</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">0.1079</td><td class="num">0.111137</td><td class="num">0.10574199999999999</td>
