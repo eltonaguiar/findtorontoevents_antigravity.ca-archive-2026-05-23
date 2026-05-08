@@ -40,6 +40,7 @@ name: Unified Audit Dashboard
       - 'tools/hyro_quan_bridge.py'
       - 'tools/hyro_pick_performance_validator.py'
       - 'tools/hyro_ml_pick_optimizer.py'
+      - 'tools/db_health_check.py'
       - 'copy_trader_intel/technical_analyzer.py'
       - 'copy_trader_intel/non_crypto_consensus.py'
       - 'copy_trader_intel/non_crypto_quality_enhancer.py'
@@ -250,6 +251,18 @@ jobs:
 
           print(f"\nAll 4 pre-scanners completed ({sum(1 for rc,_,_ in results.values() if rc==0)}/4 succeeded)")
           PYEOF
+
+      - name: Run DB health check (PnL integrity, ghost rows, OPEN bloat → audit_dashboard/data/db_health.json)
+        id: db_health_check
+        env:
+          AUDIT_DB_HOST: mysql.50webs.com
+          AUDIT_DB_USER: ejaguiar1_stocks
+          AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD }}
+          AUDIT_DB_NAME: ejaguiar1_stocks
+          DB_HEALTH_READ_TIMEOUT: '180'
+          PYTHONUTF8: '1'
+        run: python tools/db_health_check.py --quick || echo "db_health_check non-fatal"
+        continue-on-error: true
 
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)
         id: hyro_quan_bridge
