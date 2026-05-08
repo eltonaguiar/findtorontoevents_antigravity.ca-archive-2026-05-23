@@ -1231,6 +1231,28 @@ note.
 |------:|---|---|
 | 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC (~18h); hook at quality_gates.py:4079; implement on 2026-05-08 21:20+ run |
 
+**2026-05-08 loop iteration findings (~04:17 UTC):**
+- **V1**: ✅ re-confirmed — 0/47 active picks carry ueps (UEPS bypass flag OFF until 2026-05-15 by design; criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks (0/3500 total closed). Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — auto-commit present touching `data/earnings/`.
+- **V6**: ✅ re-confirmed — 47/47 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15.
+- **B13 soak**: ~17h remaining (expires 2026-05-08 21:20 UTC). All prereqs met (B5 ✅, B12 ✅). Two AI reviews done (self-review 2026-05-06 + explore-agent 2026-05-07). Hook point at `quality_gates.py:4079`. **Implement on 2026-05-08 21:20+ run.**
+- **Consecutive no-progress count: 4** — escalation paused per §7 exception (B13 imminent within 17h; next 21:20+ run will consume B13).
+
+**2026-05-08 loop iteration findings (~05:10 UTC):**
+- **V1–V7**: ✅ all re-confirmed (same results as 04:17 run; 47/47 concept_family; 0 bond picks non-fail; earnings commit "Forward scan 2026-05-08 03:06 UTC").
+- **V2**: ⏳ still pending — 0/3500 EQUITY×POSITION closed picks. Self-resolves.
+- **B13 hook point re-verified**: `_crypto_short_gate_block_reason` call now at **lines 4084-4087** (shifted +5 vs spec; prior doc entry said 4079, now 4084; insertion point after line 4087). No change to logic — just line drift after B5 merge.
+- **Consecutive no-progress count: 4** — escalation paused per §7 exception (B13 imminent within 16h). Implement at 2026-05-08 21:20+ run.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC (~16h from 05:10 run); hook re-verified quality_gates.py:4084-4087; implement on 2026-05-08 21:20+ run |
+
 ## 7. When to stop
 
 The loop completes when:
