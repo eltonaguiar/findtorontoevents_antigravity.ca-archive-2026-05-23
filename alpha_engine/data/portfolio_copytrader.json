@@ -1,7 +1,7 @@
 {
   "created_at": "2026-03-21T06:54:22.305469+00:00",
   "starting_balance": 10000,
-  "current_balance": 9799.91543188282,
+  "current_balance": 9804.784930347509,
   "leverage": 5,
   "tracker_type": "copytrader_forward_test_v2",
   "description": "Forward test v2: 5x leverage, $500-1000 positions, data-driven filters (score>=80, block bad hours, RSI gate, pump guard). ML-powered TP/SL and position sizing.",
@@ -77,38 +77,36 @@
       "position_size": 800.0,
       "leverage": 5,
       "opened_at": "2026-05-08T00:40:09.603333+00:00",
-      "current_pnl_pct": 0.3890028518537049,
-      "current_pnl_usdt": 3.1120228148296394,
+      "current_pnl_pct": 0.28893780957622456,
+      "current_pnl_usdt": 2.3115024766097965,
       "hwm_price": 80310.0,
       "trailing_stop": 0,
       "high_water_mark_pnl": 0.4527943163055987,
       "ml_score_at_entry": 0.86,
       "conformal_multiplier": 1.0,
       "consensus_count": 10,
-      "current_price": 80259.0,
-      "last_checked": "2026-05-08T23:06:01.543809+00:00"
+      "current_price": 80179.0,
+      "last_checked": "2026-05-08T23:48:24.300385+00:00"
     },
     "AVAXUSDT_clone_hl_copy_PensionFund_24M": {
       "symbol": "AVAXUSDT",
       "strategy": "clone_hl_copy_PensionFund_24M",
       "direction": "LONG",
-      "entry_price": 9.77,
-      "take_profit": 10.356200000000001,
-      "stop_loss": 9.476899999999999,
+      "entry_price": 9.88,
+      "take_profit": 10.472800000000001,
+      "stop_loss": 9.5836,
       "score": 100.0,
-      "position_size": 432.5,
+      "position_size": 450.0,
       "leverage": 5,
-      "opened_at": "2026-05-08T16:03:59.309349+00:00",
-      "current_pnl_pct": 1.7400204708290679,
-      "current_pnl_usdt": 7.525588536335719,
-      "hwm_price": 9.96,
-      "trailing_stop": 9.880320000000001,
-      "high_water_mark_pnl": 1.9447287615148543,
+      "opened_at": "2026-05-08T23:48:24.300385+00:00",
+      "current_pnl_pct": 0,
+      "current_pnl_usdt": 0,
+      "hwm_price": 9.88,
+      "trailing_stop": 0,
+      "high_water_mark_pnl": 0,
       "ml_score_at_entry": 1.0,
       "conformal_multiplier": 0.5,
-      "consensus_count": 1,
-      "current_price": 9.94,
-      "last_checked": "2026-05-08T23:06:01.543809+00:00"
+      "consensus_count": 1
     }
   },
   "closed_positions": [
@@ -9994,19 +9992,37 @@
       "pnl_pct": 1.2884043607532334,
       "pnl_usdt": 5.572348860257734,
       "hours_held": 4.7
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "strategy": "clone_hl_copy_PensionFund_24M",
+      "direction": "LONG",
+      "entry_price": 9.77,
+      "take_profit": 10.356200000000001,
+      "stop_loss": 9.476899999999999,
+      "score": 100.0,
+      "position_size": 432.5,
+      "leverage": 5,
+      "opened_at": "2026-05-08T16:03:59.309349+00:00",
+      "current_pnl_pct": 1.7400204708290679,
+      "current_pnl_usdt": 7.525588536335719,
+      "hwm_price": 9.96,
+      "trailing_stop": 9.880320000000001,
+      "high_water_mark_pnl": 1.9447287615148543,
+      "ml_score_at_entry": 1.0,
+      "conformal_multiplier": 0.5,
+      "consensus_count": 1,
+      "current_price": 9.94,
+      "last_checked": "2026-05-08T23:06:01.543809+00:00",
+      "close_reason": "TRAILING_STOP",
+      "close_price": 9.88,
+      "close_time": "2026-05-08T23:48:24.300385+00:00",
+      "pnl_pct": 1.1258955987717627,
+      "pnl_usdt": 4.869498464687874,
+      "hours_held": 7.7
     }
   ],
   "snapshots": [
-    {
-      "time": "2026-04-22T21:48:12.858961+00:00",
-      "balance": 9899.674412495202,
-      "unrealized_pnl": -20.331516339415977,
-      "equity": 9879.342896155786,
-      "open_positions": 7,
-      "total_trades": 250,
-      "wins": 88,
-      "losses": 156
-    },
     {
       "time": "2026-04-22T22:44:27.582761+00:00",
       "balance": 9899.674412495202,
@@ -14996,22 +15012,32 @@
       "total_trades": 362,
       "wins": 130,
       "losses": 225
+    },
+    {
+      "time": "2026-05-08T23:48:24.300385+00:00",
+      "balance": 9804.784930347509,
+      "unrealized_pnl": 2.3115024766097965,
+      "equity": 9807.096432824119,
+      "open_positions": 5,
+      "total_trades": 363,
+      "wins": 131,
+      "losses": 225
     }
   ],
   "stats": {
-    "total_trades": 362,
-    "wins": 130,
+    "total_trades": 363,
+    "wins": 131,
     "losses": 225,
     "tp_hits": 16,
     "sl_hits": 218,
-    "trailing_stops": 63,
+    "trailing_stops": 64,
     "time_exits": 58,
-    "total_pnl_usdt": 258.34558464494376,
+    "total_pnl_usdt": 263.2150831096316,
     "best_trade_pnl": 499.893644379133,
     "worst_trade_pnl": -89.99999999999997,
     "copytrader_metrics": {
-      "avg_hold_hours": 13.49,
-      "total_hold_hours": 4787.699999999998,
+      "avg_hold_hours": 13.47,
+      "total_hold_hours": 4795.399999999998,
       "hold_duration_buckets": {
         "0-4h": {
           "trades": 136,
@@ -15019,9 +15045,9 @@
           "pnl": -101.77
         },
         "4-12h": {
-          "trades": 71,
-          "wins": 39,
-          "pnl": -63.22
+          "trades": 72,
+          "wins": 40,
+          "pnl": -58.35
         },
         "12-24h": {
           "trades": 67,
@@ -15121,9 +15147,9 @@
           "pnl": -67.4
         },
         "16": {
-          "trades": 8,
-          "wins": 3,
-          "pnl": -12.53
+          "trades": 9,
+          "wins": 4,
+          "pnl": -7.66
         }
       }
     }
