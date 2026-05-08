@@ -1214,6 +1214,23 @@ note.
 |------:|---|---|
 | 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC; hook verified at :4079; two AI reviews done; implement on 2026-05-08 21:20+ run |
 
+**2026-05-08 loop iteration findings (~03:14 UTC):**
+- **V1**: ✅ re-confirmed — 17/68 active picks carry source_system=ueps in dashboard_data.json (UEPS bypass flag OFF until 2026-05-15 by design; criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — "Audit impact tracker update 2026-05-08 00:25 UTC [skip ci]" auto-commit present.
+- **V6**: ✅ re-confirmed — 68/68 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B5**: ✅ re-confirmed on main — `concept_gate_shadow_audit` at `quality_gates.py:5668`.
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15.
+- **B13 soak**: B12 merged 2026-05-01 21:20 UTC; soak gate expires **2026-05-08 21:20 UTC** (~18h from this run). All prereqs met (B5 ✅, B12 ✅). Two AI reviews done. Hook point at `quality_gates.py:4079`. **Implement on 2026-05-08 21:20+ run.**
+- **Consecutive no-progress count: 3** — escalation paused per §7 exception (B13 imminent within 18h).
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC (~18h); hook at quality_gates.py:4079; implement on 2026-05-08 21:20+ run |
+
 ## 7. When to stop
 
 The loop completes when:
