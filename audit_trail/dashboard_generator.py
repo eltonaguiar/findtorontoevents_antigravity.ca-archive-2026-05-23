@@ -4603,6 +4603,14 @@ def _compound_equal_weight_capped_sequence(
     Each trade's ``pnl_pct`` is treated as a percent return on one unit of capital,
     capped at +/- ``max_pnl_pct`` to match headline summation, then multiplied in
     timestamp order (tie-break by symbol).
+
+    DEPRECATED 2026-05-09: at large N (>1000) the metric balloons unboundedly
+    even with tight per-trade caps (mean ~0.11%/trade × 9634 trades → e^10.6
+    ≈ 4M%, ceiling-clamped to 9999%). Prefer ``_compound_rolling_window`` for
+    headline display and ``_compound_per_day_geomean_annualized`` for an
+    annualized rate. Kept for back-compat — callers may still import it. See
+    PR replacing `total_pnl_pct_compounded_ew` semantics with rolling+geomean
+    keys (T1.4 + loop2 #6 redesign).
     """
     if not picks:
         return 0.0
@@ -4616,6 +4624,125 @@ def _compound_equal_weight_capped_sequence(
         capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
         prod *= 1.0 + capped / 100.0
     return round((prod - 1.0) * 100.0, 2)
+
+
+def _compound_rolling_window(
+    picks: list[dict], window: int = 100, max_pnl_pct: float = 10.0
+) -> float:
+    """Geometric compound of the LAST ``window`` resolved trades (chronological).
+
+    Replaces _compound_equal_weight_capped_sequence for headline display: the
+    headline number tracks recent performance (last 100 trades) instead of the
+    full ledger, so the metric stays bounded as N grows. Per-trade pnl_pct is
+    capped at +/- ``max_pnl_pct`` (default 10%) to neutralize price-stamp bugs
+    that the resolved-pick filter doesn't catch.
+
+    Returns the compound return % over the window. Empty input → 0.0.
+    """
+    if not picks:
+        return 0.0
+
+    def _sort_key(p: dict) -> tuple[str, str]:
+        return (str(p.get("timestamp") or ""), str(p.get("symbol") or ""))
+
+    sorted_picks = sorted(picks, key=_sort_key)
+    tail = sorted_picks[-window:] if len(sorted_picks) > window else sorted_picks
+
+    prod = 1.0
+    for p in tail:
+        raw = float(p.get("pnl_pct", 0) or 0)
+        capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
+        prod *= 1.0 + capped / 100.0
+    return round((prod - 1.0) * 100.0, 2)
+
+
+def _compound_per_day_geomean_annualized(
+    picks: list[dict],
+    max_pnl_pct: float = 10.0,
+    sanity_cap: float = 9999.0,
+) -> float | None:
+    """Annualized geometric mean of daily portfolio PnL%.
+
+    Steps:
+      1. Group resolved picks by day (YYYY-MM-DD prefix of timestamp).
+      2. Sum capped per-trade pnl_pct within each day → daily_pnl[day]
+         (each trade is 1 unit of capital; daily sum = portfolio day return
+         under equal-weight sizing).
+      3. Compute mean daily return mu_d (in %).
+      4. Annualize geometrically: ((1 + mu_d/100) ^ 252 - 1) * 100.
+      5. Clamp at +/- ``sanity_cap`` (and floor at -99% = total wipeout).
+
+    Returns None when there are <2 days of data (insufficient sample).
+    """
+    if not picks:
+        return None
+
+    daily: dict[str, float] = defaultdict(float)
+    for p in picks:
+        ts = str(p.get("timestamp") or "")
+        if len(ts) < 10 or ts[4] != "-":
+            continue
+        day = ts[:10]
+        raw = float(p.get("pnl_pct", 0) or 0)
+        capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
+        daily[day] += capped
+
+    if len(daily) < 2:
+        return None
+
+    daily_vals = list(daily.values())
+    mean_daily = sum(daily_vals) / len(daily_vals)
+    try:
+        annualized = ((1.0 + mean_daily / 100.0) ** 252 - 1.0) * 100.0
+    except (OverflowError, ValueError):
+        annualized = sanity_cap if mean_daily > 0 else -99.0
+
+    if annualized > sanity_cap:
+        annualized = sanity_cap
+    elif annualized < -99.0:
+        annualized = -99.0
+    return round(annualized, 2)
+
+
+def _per_trade_sharpe(
+    picks: list[dict], days_span: int | None = None
+) -> tuple[float, float]:
+    """Per-trade Sharpe + annualized variant.
+
+    Returns ``(sharpe_per_trade, sharpe_per_trade_annualized)``. When variance
+    is zero (or n<2), returns (0.0, 0.0) — never raises.
+
+    Per-trade Sharpe = mean(pnl_pct) / stdev(pnl_pct). Annualized version
+    estimates trades_per_year from ``days_span`` (calendar days observed) and
+    scales by sqrt(trades_per_year). When ``days_span`` is None, falls back
+    to len(picks) for the annualization factor (degenerate but stable).
+
+    Comment for callers (see also `mercury_net_sharpe_daily` block):
+      - Use **daily Sharpe** for portfolio-aggregate Sharpe (institutional /
+        Morningstar-comparable; collapses intra-day vol).
+      - Use **per-trade Sharpe** for strategy-quality Sharpe (each trade is
+        an independent draw; what KPI tables typically want).
+    """
+    trade_pnls = [
+        float(p.get("pnl_pct", 0) or 0)
+        for p in picks
+        if p.get("pnl_pct") is not None
+    ]
+    n = len(trade_pnls)
+    if n < 2:
+        return (0.0, 0.0)
+
+    mean_t = sum(trade_pnls) / n
+    var_t = sum((x - mean_t) ** 2 for x in trade_pnls) / (n - 1)
+    std_t = math.sqrt(var_t)
+    if std_t <= 0:
+        return (0.0, 0.0)
+
+    sharpe = mean_t / std_t
+    days = days_span if (days_span and days_span > 0) else n
+    trades_per_year = (n / days) * 252
+    annual = sharpe * math.sqrt(max(trades_per_year, 1.0))
+    return (round(sharpe, 4), round(annual, 4))
 
 
 def _outcome_bucket_from_pnl(
@@ -10277,6 +10404,162 @@ def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
     }
 
 
+# ── Sidecar promotion tracker (2026-05-09) ──
+# Per-strategy promotion gates for opt-in / wired sidecar strategies. Each entry
+# defines the (n, wr%, pf) thresholds a sidecar must clear to be eligible for
+# promotion to a production caller. The ``_PROMOTED_SIDECARS`` set lists those
+# already wired into production pick-generation paths (status overrides stats).
+#
+# Refs: 214d2468b93 (confluence/PROVEN_RESEARCH/equity wires), 398bbdf0036
+# (commodity_cot_contrarian opt-in), 98f8fa4a845 (volume_weighted_candle_sequence
+# + market_structure_volume opt-in), 54c1d5868a5 (pm_consensus_overlay opt-in).
+_SIDECAR_PROMOTION_GATES = {
+    "sentiment_macro_contrarian":      {"gate_n": 30,  "gate_wr": 55.0, "gate_pf": 1.3},
+    "crypto_pairs_arb":                {"gate_n": 30,  "gate_wr": 50.0, "gate_pf": 1.3},
+    "regime_filtered_momentum":        {"gate_n": 20,  "gate_wr": 50.0, "gate_pf": 1.2},
+    "commodity_cot_contrarian":        {"gate_n": 20,  "gate_wr": 55.0, "gate_pf": 1.5},
+    "volume_weighted_candle_sequence": {"gate_n": 100, "gate_wr": 38.9, "gate_pf": 1.3},
+    "market_structure_volume":         {"gate_n": 50,  "gate_wr": 50.0, "gate_pf": 1.3},
+    "pm_consensus_overlay":            {"gate_n": 10,  "gate_wr": 60.0, "gate_pf": 1.5},
+}
+
+# Strategies already wired into production pick-generation callers (PROMOTED).
+_PROMOTED_SIDECARS = {
+    "sentiment_macro_contrarian",
+    "crypto_pairs_arb",
+    "regime_filtered_momentum",
+}
+
+
+def _compute_sidecar_promotion_status(closed_picks: list, leaderboard=None) -> dict:
+    """Sidecar live-validation tracker for /audit promotion gates.
+
+    For each registered sidecar strategy, computes live forward stats from
+    ``closed_picks`` and classifies it on a 4-state promotion ladder:
+
+        INCUBATING        — n < gate_n (insufficient sample)
+        BELOW_GATE        — n >= gate_n but failing wr or pf threshold
+        READY_TO_PROMOTE  — passing all 3 gates (n, wr, pf)
+        PROMOTED          — already wired into a production caller
+
+    PROMOTED status is sticky — driven by ``_PROMOTED_SIDECARS`` not stats.
+
+    ``eta_to_promotion_days`` is a simple linear extrapolation: if the strategy
+    has been trading for ``days_since_first_trade`` days at pace
+    ``P_d = n / days``, then ETA = ``(gate_n - n) / P_d``. Returns None when
+    promoted, when the gate is already met, or when pace is unmeasurable.
+
+    Args:
+        closed_picks: list of closed-pick dicts (uses ``strategy``,
+            ``source_system``, ``pnl_pct``, and a timestamp field).
+        leaderboard: optional, currently unused (reserved for future cross-ref
+            against backtest baselines).
+
+    Returns:
+        dict mapping strategy_name -> 9-key entry:
+            {n, wr, pf, gate_n, gate_wr, gate_pf, status,
+             days_since_first_trade, eta_to_promotion_days}
+
+    Empty closed_picks -> all sidecars present with n=0 in INCUBATING (or
+    PROMOTED if in the hardcoded list).
+
+    NOT FINANCIAL ADVICE — promotion-readiness visibility only.
+    """
+    buckets = {name: [] for name in _SIDECAR_PROMOTION_GATES}
+    sidecar_names_lc = {name.lower(): name for name in _SIDECAR_PROMOTION_GATES}
+
+    for p in (closed_picks or []):
+        if not isinstance(p, dict):
+            continue
+        strat_raw = str(p.get("strategy") or p.get("source_system") or "").strip().lower()
+        if not strat_raw:
+            continue
+        canonical = sidecar_names_lc.get(strat_raw)
+        if canonical is None:
+            continue
+        buckets[canonical].append(p)
+
+    out = {}
+    for name, gates in _SIDECAR_PROMOTION_GATES.items():
+        rows = buckets[name]
+        n = len(rows)
+        is_promoted = name in _PROMOTED_SIDECARS
+
+        if n == 0:
+            wr = 0.0
+            pf = 0.0
+            days_since_first = 0
+        else:
+            wins = 0
+            win_pnl = 0.0
+            loss_pnl = 0.0
+            timestamps = []
+            for r in rows:
+                pnl = _float(r.get("pnl_pct") if r.get("pnl_pct") is not None else r.get("pnlPct"))
+                if pnl > 0:
+                    wins += 1
+                    win_pnl += pnl
+                else:
+                    loss_pnl += abs(pnl)
+                ts_raw = (
+                    r.get("closed_at") or r.get("close_time")
+                    or r.get("exit_time") or r.get("timestamp")
+                )
+                if ts_raw:
+                    try:
+                        dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+                        if dt.tzinfo is None:
+                            dt = dt.replace(tzinfo=timezone.utc)
+                        timestamps.append(dt)
+                    except (ValueError, TypeError):
+                        pass
+
+            wr = round(100.0 * wins / n, 2) if n else 0.0
+            if loss_pnl > 0:
+                pf = round(win_pnl / loss_pnl, 3)
+            elif win_pnl > 0:
+                pf = 999.0  # all-wins sentinel
+            else:
+                pf = 0.0
+
+            if timestamps:
+                first = min(timestamps)
+                now = datetime.now(timezone.utc)
+                days_since_first = max(0, int((now - first).total_seconds() // 86400))
+            else:
+                days_since_first = 0
+
+        # Status — PROMOTED is sticky.
+        if is_promoted:
+            status = "PROMOTED"
+        elif n < gates["gate_n"]:
+            status = "INCUBATING"
+        elif wr >= gates["gate_wr"] and pf >= gates["gate_pf"]:
+            status = "READY_TO_PROMOTE"
+        else:
+            status = "BELOW_GATE"
+
+        # ETA — linear extrapolation; only meaningful if INCUBATING with pace.
+        eta = None
+        if status == "INCUBATING" and n > 0 and days_since_first > 0:
+            pace = n / float(days_since_first)
+            if pace > 0:
+                eta = round((gates["gate_n"] - n) / pace, 1)
+
+        out[name] = {
+            "n": n,
+            "wr": wr,
+            "pf": pf,
+            "gate_n": gates["gate_n"],
+            "gate_wr": gates["gate_wr"],
+            "gate_pf": gates["gate_pf"],
+            "status": status,
+            "days_since_first_trade": days_since_first,
+            "eta_to_promotion_days": eta,
+        }
+    return out
+
+
 def collect_strategy_leaderboard(active, closed):
     """Build a per-strategy leaderboard combining backtest + forward metrics."""
     strats = {}
@@ -10863,6 +11146,10 @@ def collect_strategy_leaderboard(active, closed):
                 "systems": set(), "portfolio_type": "ml_group",
                 "active_picks": 0, "_is_ml_group": True,
                 "_child_strategies": [],
+                # F2 leaderboard chips: track constituent asset_class
+                # frequencies so the rollup can derive a dominant class +
+                # full union from the children that actually fed in.
+                "_ac_counts": {},
             }
         g = _ml_group_agg[gname]
         # Accumulate forward stats
@@ -10885,6 +11172,23 @@ def collect_strategy_leaderboard(active, closed):
         for sys in (r.get("systems", []) or []):
             g["systems"].add(sys)
         g["_child_strategies"].append(r.get("strategy", ""))
+        # Inherit asset_class info from the constituent row. Prefer the
+        # multi-class `asset_classes` list (already populated by the F2
+        # block in _finalize_row); fall back to the dominant `asset_class`.
+        # Weight each child's contribution by its trade count so the
+        # group's dominant class reflects realized volume, not row count.
+        _child_trades = max(int(r.get("fwd_trades") or 0), 1)
+        _child_acs = r.get("asset_classes") or []
+        if not _child_acs:
+            _ac_single = str(r.get("asset_class") or "").upper().strip()
+            if _ac_single:
+                _child_acs = [_ac_single]
+        for _ac in _child_acs:
+            _ac_u = str(_ac).upper().strip()
+            if _ac_u:
+                g["_ac_counts"][_ac_u] = (
+                    g["_ac_counts"].get(_ac_u, 0) + _child_trades
+                )
 
     # Finalize ML group rows using the same helper
     for gname, g in _ml_group_agg.items():
@@ -10962,6 +11266,18 @@ def collect_strategy_leaderboard(active, closed):
         # Store child strategy count for UI
         g["ml_child_count"] = len(g.pop("_child_strategies", []))
         g["_is_ml_group"] = True
+        # F2 leaderboard chips: derive dominant asset_class + full union
+        # from constituent strategies. Mirrors the per-row injection in
+        # _finalize_row so rollup rows are NOT missing these fields.
+        _ac_counts = g.pop("_ac_counts", {}) or {}
+        if _ac_counts:
+            g["asset_class"] = max(
+                _ac_counts.items(), key=lambda kv: kv[1]
+            )[0]
+            g["asset_classes"] = sorted(_ac_counts.keys())
+        else:
+            g["asset_class"] = ""
+            g["asset_classes"] = []
         result.append(g)
 
     if _ml_group_agg:
@@ -12598,6 +12914,13 @@ def generate():
             "lookback_days": 30,
             "error": str(_xac_exc),
         }
+    # Sidecar promotion tracker (2026-05-09) — promotion-gate readiness for the
+    # 7 newly-shipped sidecar strategies. Surfaced under the BtVsFwd tab.
+    try:
+        sidecar_promotion_status = _compute_sidecar_promotion_status(closed, leaderboard=None)
+    except Exception as _spr_exc:
+        log.warning("  Sidecar promotion status computation failed (non-fatal): %s", _spr_exc)
+        sidecar_promotion_status = {}
     # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
     # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
     # as hero cards above the alphabetical /audit systems grid.
@@ -12744,6 +13067,17 @@ def generate():
         total_pnl_pct_compounded_ew = 9999.0
     elif total_pnl_pct_compounded_ew is not None and total_pnl_pct_compounded_ew < -99:
         total_pnl_pct_compounded_ew = -99.0
+    # T1.4 redesign (2026-05-09): rolling-window compound (last 100 trades)
+    # is the bounded headline replacement for the unbounded full-ledger EW
+    # compound. Per-day geomean × 252 is the annualized rate companion. Both
+    # use a 10% per-trade cap (looser than the 2% summary-cap above because
+    # the rolling window already bounds N).
+    total_pnl_pct_compounded_rolling_100 = _compound_rolling_window(
+        resolved_closed, window=100, max_pnl_pct=10.0
+    )
+    total_pnl_pct_geomean_annualized = _compound_per_day_geomean_annualized(
+        resolved_closed, max_pnl_pct=10.0
+    )
     total_win_pnl = sum(
         max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))
         for p in resolved_closed
@@ -12780,6 +13114,16 @@ def generate():
     mercury_daily_vol = None
     mercury_net_sharpe = None
     mercury_rolling_30d_dd = None
+    # loop2 #6 redesign (2026-05-09): keep the daily-aggregated Sharpe (valid
+    # for portfolio-aggregate / institutional comparison) AND emit a per-trade
+    # Sharpe (strategy-quality signal). Annualization rules:
+    #   - daily Sharpe → × sqrt(252)              (calendar-day basis)
+    #   - per-trade Sharpe → × sqrt(trades_per_year)  (estimated from span)
+    # See `_per_trade_sharpe()` docstring for guidance on which to cite.
+    mercury_net_sharpe_daily = None
+    mercury_net_sharpe_daily_annual = None
+    mercury_net_sharpe_per_trade = None
+    mercury_net_sharpe_per_trade_annual = None
     if len(daily_pnl) >= 2:
         daily_returns = sorted(daily_pnl.items())  # sorted by date
         daily_vals = [v for _, v in daily_returns]
@@ -12803,9 +13147,20 @@ def generate():
             )
             # Annualize: multiply by sqrt(252) for reference
             mercury_net_sharpe_annual = round(mercury_net_sharpe * math.sqrt(252), 2)
+            mercury_net_sharpe_daily = mercury_net_sharpe
+            mercury_net_sharpe_daily_annual = mercury_net_sharpe_annual
         else:
             mercury_net_sharpe = 0.0
             mercury_net_sharpe_annual = 0.0
+            mercury_net_sharpe_daily = 0.0
+            mercury_net_sharpe_daily_annual = 0.0
+
+        # Per-trade Sharpe (strategy-quality lens). Pass days_span = number of
+        # observed days so the annualization factor is calibrated to the data
+        # window rather than degenerating to sqrt(N).
+        _spt, _spt_annual = _per_trade_sharpe(resolved_closed, days_span=total_days)
+        mercury_net_sharpe_per_trade = _spt
+        mercury_net_sharpe_per_trade_annual = _spt_annual
 
         # Rolling 30-day max drawdown
         # NOTE: daily_pnl[day] is a SUM of pnl_pct across all trades that day.
@@ -14278,6 +14633,11 @@ def generate():
             "total_pnl_pct": total_pnl_pct_compounded_ew,
             "total_pnl_pct_sum_raw": total_pnl,  # deprecated, retained for debugging
             "total_pnl_pct_compounded_ew": total_pnl_pct_compounded_ew,
+            # T1.4 redesign (2026-05-09): bounded headline replacements for the
+            # unbounded full-ledger EW compound. Rolling = last 100 trades only;
+            # geomean_annualized = ((1 + mu_d/100)^252 - 1) * 100 from daily means.
+            "total_pnl_pct_compounded_rolling_100": total_pnl_pct_compounded_rolling_100,
+            "total_pnl_pct_geomean_annualized": total_pnl_pct_geomean_annualized,
             "profit_factor": overall_pf,
             "avg_win": overall_avg_win,
             "avg_loss": overall_avg_loss,
@@ -14289,6 +14649,13 @@ def generate():
             "daily_volatility_pct": mercury_daily_vol,
             "net_sharpe": mercury_net_sharpe,
             "net_sharpe_annual": mercury_net_sharpe_annual,
+            # loop2 #6 redesign (2026-05-09): explicit daily-vs-per-trade Sharpe
+            # split. Daily = portfolio-aggregate (institutional/Morningstar);
+            # per-trade = strategy-quality (each trade independent draw).
+            "net_sharpe_daily": mercury_net_sharpe_daily,
+            "net_sharpe_daily_annual": mercury_net_sharpe_daily_annual,
+            "net_sharpe_per_trade": mercury_net_sharpe_per_trade,
+            "net_sharpe_per_trade_annual": mercury_net_sharpe_per_trade_annual,
             "rolling_30d_max_dd": mercury_rolling_30d_dd,
             "signal_to_trade_pct": mercury_signal_to_trade,
             "regime_win_rates": regime_wr if regime_wr else None,
@@ -14353,6 +14720,7 @@ def generate():
         "fwd_vs_bt_divergence": fwd_vs_bt_divergence,
         "macro_context": macro_context,
         "cross_asset_correlation": cross_asset_correlation,
+        "sidecar_promotion_status": sidecar_promotion_status,
         "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
