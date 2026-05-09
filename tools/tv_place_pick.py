@@ -247,10 +247,48 @@ def verify_account(expected: str) -> str:
     return actual
 
 
-def place(symbol: str, side: str, order_type: str, qty: float, tp: float, sl: float,
-          limit: float | None = None, expected_account: str | None = None) -> dict:
+def read_fill_price(symbol: str) -> float | None:
+    """Read the actual fill price from the Position row for the symbol.
+
+    Cycle-4 LL1: NEAR was placed expecting entry $1.599 but filled at $1.570.
+    SL set at $1.55 (designed as -3% of expected $1.599) was actually -1.3%
+    of real fill — too tight, stopped out. Reading the actual fill lets us
+    apply tp_pct/sl_pct relative to reality, not pre-fill expectation.
+
+    Returns None if the row hasn't materialized yet (caller should retry).
+    """
+    sym_short = symbol.split(":")[-1]
+    expr = (
+        "(function(){var rows=document.querySelectorAll('table tr');"
+        "for(var i=0;i<rows.length;i++){var c=rows[i].querySelectorAll('td');"
+        "if(c.length>=4&&(c[0].textContent||'').includes('" + sym_short + "')){"
+        "var raw=(c[3]?c[3].textContent.trim():'').replace(/,/g,'');"
+        "var f=parseFloat(raw);"
+        "if(!isNaN(f)&&f>0)return String(f);"
+        "}}return 'NF';})()"
+    )
+    raw = js(expr)
+    try:
+        return float(raw)
+    except (ValueError, TypeError):
+        return None
+
+
+def place(symbol: str, side: str, order_type: str, qty: float, tp: float | None, sl: float | None,
+          limit: float | None = None, expected_account: str | None = None,
+          tp_pct: float | None = None, sl_pct: float | None = None) -> dict:
+    """Place a trade. tp/sl can be absolute prices OR pct distances.
+
+    LL1 (2026-05-09): Use tp_pct/sl_pct (e.g. 0.03 for ±3%) to compute TP/SL
+    relative to ACTUAL fill price, not pre-fill expected entry. For LIMIT
+    orders, --limit is the entry — pct distances apply to that. For MARKET
+    orders, fill price is read from Positions table after execute.
+    """
     out = {"symbol": symbol, "side": side, "type": order_type}
-    print(f"→ {symbol} {side} {order_type} qty={qty} tp={tp} sl={sl}" + (f" limit={limit}" if limit else ""))
+    if tp_pct is not None or sl_pct is not None:
+        print(f"→ {symbol} {side} {order_type} qty={qty} tp_pct={tp_pct} sl_pct={sl_pct}" + (f" limit={limit}" if limit else ""))
+    else:
+        print(f"→ {symbol} {side} {order_type} qty={qty} tp={tp} sl={sl}" + (f" limit={limit}" if limit else ""))
 
     if expected_account:
         out["account"] = verify_account(expected_account)
@@ -258,7 +296,42 @@ def place(symbol: str, side: str, order_type: str, qty: float, tp: float, sl: fl
     set_chart_symbol(symbol)
     out["chart_set"] = True
 
-    setup = setup_order(side, order_type, qty, limit, tp, sl)
+    # LL1: pre-execute TP/SL — used only for the order panel + side-sanity gate.
+    # For MARKET orders we'll RECOMPUTE post-fill if pct flags were given.
+    pre_mid = None
+    pre_tp = tp
+    pre_sl = sl
+    if (tp_pct is not None or sl_pct is not None):
+        # Need a mid to materialize initial TP/SL. Use limit price for LIMIT,
+        # else read order panel placeholder.
+        if order_type == "LIMIT" and limit is not None:
+            pre_mid = limit
+        else:
+            # Read panel mid placeholders BEFORE first setup_order call
+            mid_probe = read_live_mid()
+            pre_mid = mid_probe
+        if pre_mid is None:
+            out["error"] = "pct_mode_no_mid"
+            return out
+        if side == "BUY":
+            if tp_pct is not None:
+                pre_tp = round(pre_mid * (1 + tp_pct), 8)
+            if sl_pct is not None:
+                pre_sl = round(pre_mid * (1 - sl_pct), 8)
+        else:  # SELL
+            if tp_pct is not None:
+                pre_tp = round(pre_mid * (1 - tp_pct), 8)
+            if sl_pct is not None:
+                pre_sl = round(pre_mid * (1 + sl_pct), 8)
+        out["pre_mid"] = pre_mid
+        out["pre_tp"] = pre_tp
+        out["pre_sl"] = pre_sl
+
+    if pre_tp is None or pre_sl is None:
+        out["error"] = "missing_tp_or_sl"
+        return out
+
+    setup = setup_order(side, order_type, qty, limit, pre_tp, pre_sl)
     out["setup"] = setup
     if not setup.startswith("OK"):
         out["error"] = "setup_failed"
@@ -267,7 +340,7 @@ def place(symbol: str, side: str, order_type: str, qty: float, tp: float, sl: fl
     # LL2 — side-sanity gate BEFORE execute
     mid = read_live_mid()
     out["mid"] = mid
-    gate = side_sanity_gate(side, tp, sl, mid, limit)
+    gate = side_sanity_gate(side, pre_tp, pre_sl, mid, limit)
     out["side_sanity"] = gate
     if gate.startswith("BLOCKED"):
         out["error"] = "side_sanity_blocked"
@@ -286,13 +359,42 @@ def place(symbol: str, side: str, order_type: str, qty: float, tp: float, sl: fl
         out["status"] = "complete_limit"
         return out
 
+    # LL1: read ACTUAL fill price + recompute TP/SL from pct distances if given.
+    fill_price = read_fill_price(symbol)
+    out["fill_price"] = fill_price
+    final_tp = pre_tp
+    final_sl = pre_sl
+    if fill_price is not None and (tp_pct is not None or sl_pct is not None):
+        if side == "BUY":
+            if tp_pct is not None:
+                final_tp = round(fill_price * (1 + tp_pct), 8)
+            if sl_pct is not None:
+                final_sl = round(fill_price * (1 - sl_pct), 8)
+        else:
+            if tp_pct is not None:
+                final_tp = round(fill_price * (1 - tp_pct), 8)
+            if sl_pct is not None:
+                final_sl = round(fill_price * (1 + sl_pct), 8)
+        out["final_tp"] = final_tp
+        out["final_sl"] = final_sl
+        if (pre_tp != final_tp) or (pre_sl != final_sl):
+            print(f"   LL1 fill-relative recompute: pre tp={pre_tp} sl={pre_sl} → fill={fill_price} → final tp={final_tp} sl={final_sl}")
+
     audit = audit_row(symbol)
     out["audit_pre_protect"] = audit
-    if audit.startswith("OK_AUDIT"):
+    # If pct-mode AND pre/final differ, ALWAYS go through Protect to apply final.
+    pct_recompute_needed = (
+        (tp_pct is not None or sl_pct is not None)
+        and (final_tp != pre_tp or final_sl != pre_sl)
+    )
+    if audit.startswith("OK_AUDIT") and not pct_recompute_needed:
         out["status"] = "complete"
         return out
 
-    print(f"   audit needs protect: {audit}")
+    if pct_recompute_needed:
+        print(f"   pct-mode: applying fill-relative TP/SL via Protect dialog")
+    else:
+        print(f"   audit needs protect: {audit}")
     op = open_protect(symbol)
     out["open_protect"] = op
     if op != "opened":
@@ -300,7 +402,7 @@ def place(symbol: str, side: str, order_type: str, qty: float, tp: float, sl: fl
         return out
     time.sleep(1)
 
-    fp = fill_protect(tp, sl)
+    fp = fill_protect(final_tp, final_sl)
     out["fill_protect"] = fp
 
     cp = confirm_protect()
@@ -320,13 +422,23 @@ def main():
     ap.add_argument("--type", required=True, choices=["MARKET", "LIMIT"], dest="order_type")
     ap.add_argument("--qty", required=True, type=float)
     ap.add_argument("--limit", type=float)
-    ap.add_argument("--tp", required=True, type=float)
-    ap.add_argument("--sl", required=True, type=float)
+    ap.add_argument("--tp", type=float, help="Absolute TP price (use this OR --tp-pct)")
+    ap.add_argument("--sl", type=float, help="Absolute SL price (use this OR --sl-pct)")
+    ap.add_argument("--tp-pct", type=float, dest="tp_pct",
+                    help="LL1: TP as fractional distance from fill (e.g. 0.03 = +3%% LONG / -3%% SHORT). For MARKET orders, applied to actual fill price post-execute, not pre-fill expected entry.")
+    ap.add_argument("--sl-pct", type=float, dest="sl_pct",
+                    help="LL1: SL as fractional distance from fill (e.g. 0.02 = -2%% LONG / +2%% SHORT). Same fill-relative semantics.")
     ap.add_argument("--expected-account", help="Verify this account is active before trade (LL5)")
     args = ap.parse_args()
 
+    if args.tp is None and args.tp_pct is None:
+        ap.error("Must provide --tp or --tp-pct")
+    if args.sl is None and args.sl_pct is None:
+        ap.error("Must provide --sl or --sl-pct")
+
     result = place(args.symbol, args.side, args.order_type, args.qty,
-                   args.tp, args.sl, args.limit, args.expected_account)
+                   args.tp, args.sl, args.limit, args.expected_account,
+                   tp_pct=args.tp_pct, sl_pct=args.sl_pct)
     print(json.dumps(result, indent=2))
 
 
