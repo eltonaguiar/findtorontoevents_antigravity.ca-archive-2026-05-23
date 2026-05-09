@@ -41,7 +41,11 @@ concurrency:
 jobs:
   regen:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 2026-05-09: bumped 15→45 after run 25613214079 cancelled mid-write at
+    # 15:00. The yfinance/Hoffman variations + bridge regen across 30 days
+    # × N symbols actually needs ~20-25 min on free runners. 45 gives margin
+    # without burning runner minutes on a hung process (CI cap is 6h anyway).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
