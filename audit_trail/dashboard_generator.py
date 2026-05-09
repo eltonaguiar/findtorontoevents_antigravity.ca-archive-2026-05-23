@@ -10404,6 +10404,162 @@ def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
     }
 
 
+# ── Sidecar promotion tracker (2026-05-09) ──
+# Per-strategy promotion gates for opt-in / wired sidecar strategies. Each entry
+# defines the (n, wr%, pf) thresholds a sidecar must clear to be eligible for
+# promotion to a production caller. The ``_PROMOTED_SIDECARS`` set lists those
+# already wired into production pick-generation paths (status overrides stats).
+#
+# Refs: 214d2468b93 (confluence/PROVEN_RESEARCH/equity wires), 398bbdf0036
+# (commodity_cot_contrarian opt-in), 98f8fa4a845 (volume_weighted_candle_sequence
+# + market_structure_volume opt-in), 54c1d5868a5 (pm_consensus_overlay opt-in).
+_SIDECAR_PROMOTION_GATES = {
+    "sentiment_macro_contrarian":      {"gate_n": 30,  "gate_wr": 55.0, "gate_pf": 1.3},
+    "crypto_pairs_arb":                {"gate_n": 30,  "gate_wr": 50.0, "gate_pf": 1.3},
+    "regime_filtered_momentum":        {"gate_n": 20,  "gate_wr": 50.0, "gate_pf": 1.2},
+    "commodity_cot_contrarian":        {"gate_n": 20,  "gate_wr": 55.0, "gate_pf": 1.5},
+    "volume_weighted_candle_sequence": {"gate_n": 100, "gate_wr": 38.9, "gate_pf": 1.3},
+    "market_structure_volume":         {"gate_n": 50,  "gate_wr": 50.0, "gate_pf": 1.3},
+    "pm_consensus_overlay":            {"gate_n": 10,  "gate_wr": 60.0, "gate_pf": 1.5},
+}
+
+# Strategies already wired into production pick-generation callers (PROMOTED).
+_PROMOTED_SIDECARS = {
+    "sentiment_macro_contrarian",
+    "crypto_pairs_arb",
+    "regime_filtered_momentum",
+}
+
+
+def _compute_sidecar_promotion_status(closed_picks: list, leaderboard=None) -> dict:
+    """Sidecar live-validation tracker for /audit promotion gates.
+
+    For each registered sidecar strategy, computes live forward stats from
+    ``closed_picks`` and classifies it on a 4-state promotion ladder:
+
+        INCUBATING        — n < gate_n (insufficient sample)
+        BELOW_GATE        — n >= gate_n but failing wr or pf threshold
+        READY_TO_PROMOTE  — passing all 3 gates (n, wr, pf)
+        PROMOTED          — already wired into a production caller
+
+    PROMOTED status is sticky — driven by ``_PROMOTED_SIDECARS`` not stats.
+
+    ``eta_to_promotion_days`` is a simple linear extrapolation: if the strategy
+    has been trading for ``days_since_first_trade`` days at pace
+    ``P_d = n / days``, then ETA = ``(gate_n - n) / P_d``. Returns None when
+    promoted, when the gate is already met, or when pace is unmeasurable.
+
+    Args:
+        closed_picks: list of closed-pick dicts (uses ``strategy``,
+            ``source_system``, ``pnl_pct``, and a timestamp field).
+        leaderboard: optional, currently unused (reserved for future cross-ref
+            against backtest baselines).
+
+    Returns:
+        dict mapping strategy_name -> 9-key entry:
+            {n, wr, pf, gate_n, gate_wr, gate_pf, status,
+             days_since_first_trade, eta_to_promotion_days}
+
+    Empty closed_picks -> all sidecars present with n=0 in INCUBATING (or
+    PROMOTED if in the hardcoded list).
+
+    NOT FINANCIAL ADVICE — promotion-readiness visibility only.
+    """
+    buckets = {name: [] for name in _SIDECAR_PROMOTION_GATES}
+    sidecar_names_lc = {name.lower(): name for name in _SIDECAR_PROMOTION_GATES}
+
+    for p in (closed_picks or []):
+        if not isinstance(p, dict):
+            continue
+        strat_raw = str(p.get("strategy") or p.get("source_system") or "").strip().lower()
+        if not strat_raw:
+            continue
+        canonical = sidecar_names_lc.get(strat_raw)
+        if canonical is None:
+            continue
+        buckets[canonical].append(p)
+
+    out = {}
+    for name, gates in _SIDECAR_PROMOTION_GATES.items():
+        rows = buckets[name]
+        n = len(rows)
+        is_promoted = name in _PROMOTED_SIDECARS
+
+        if n == 0:
+            wr = 0.0
+            pf = 0.0
+            days_since_first = 0
+        else:
+            wins = 0
+            win_pnl = 0.0
+            loss_pnl = 0.0
+            timestamps = []
+            for r in rows:
+                pnl = _float(r.get("pnl_pct") if r.get("pnl_pct") is not None else r.get("pnlPct"))
+                if pnl > 0:
+                    wins += 1
+                    win_pnl += pnl
+                else:
+                    loss_pnl += abs(pnl)
+                ts_raw = (
+                    r.get("closed_at") or r.get("close_time")
+                    or r.get("exit_time") or r.get("timestamp")
+                )
+                if ts_raw:
+                    try:
+                        dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+                        if dt.tzinfo is None:
+                            dt = dt.replace(tzinfo=timezone.utc)
+                        timestamps.append(dt)
+                    except (ValueError, TypeError):
+                        pass
+
+            wr = round(100.0 * wins / n, 2) if n else 0.0
+            if loss_pnl > 0:
+                pf = round(win_pnl / loss_pnl, 3)
+            elif win_pnl > 0:
+                pf = 999.0  # all-wins sentinel
+            else:
+                pf = 0.0
+
+            if timestamps:
+                first = min(timestamps)
+                now = datetime.now(timezone.utc)
+                days_since_first = max(0, int((now - first).total_seconds() // 86400))
+            else:
+                days_since_first = 0
+
+        # Status — PROMOTED is sticky.
+        if is_promoted:
+            status = "PROMOTED"
+        elif n < gates["gate_n"]:
+            status = "INCUBATING"
+        elif wr >= gates["gate_wr"] and pf >= gates["gate_pf"]:
+            status = "READY_TO_PROMOTE"
+        else:
+            status = "BELOW_GATE"
+
+        # ETA — linear extrapolation; only meaningful if INCUBATING with pace.
+        eta = None
+        if status == "INCUBATING" and n > 0 and days_since_first > 0:
+            pace = n / float(days_since_first)
+            if pace > 0:
+                eta = round((gates["gate_n"] - n) / pace, 1)
+
+        out[name] = {
+            "n": n,
+            "wr": wr,
+            "pf": pf,
+            "gate_n": gates["gate_n"],
+            "gate_wr": gates["gate_wr"],
+            "gate_pf": gates["gate_pf"],
+            "status": status,
+            "days_since_first_trade": days_since_first,
+            "eta_to_promotion_days": eta,
+        }
+    return out
+
+
 def collect_strategy_leaderboard(active, closed):
     """Build a per-strategy leaderboard combining backtest + forward metrics."""
     strats = {}
@@ -12758,6 +12914,13 @@ def generate():
             "lookback_days": 30,
             "error": str(_xac_exc),
         }
+    # Sidecar promotion tracker (2026-05-09) — promotion-gate readiness for the
+    # 7 newly-shipped sidecar strategies. Surfaced under the BtVsFwd tab.
+    try:
+        sidecar_promotion_status = _compute_sidecar_promotion_status(closed, leaderboard=None)
+    except Exception as _spr_exc:
+        log.warning("  Sidecar promotion status computation failed (non-fatal): %s", _spr_exc)
+        sidecar_promotion_status = {}
     # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
     # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
     # as hero cards above the alphabetical /audit systems grid.
@@ -14557,6 +14720,7 @@ def generate():
         "fwd_vs_bt_divergence": fwd_vs_bt_divergence,
         "macro_context": macro_context,
         "cross_asset_correlation": cross_asset_correlation,
+        "sidecar_promotion_status": sidecar_promotion_status,
         "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
