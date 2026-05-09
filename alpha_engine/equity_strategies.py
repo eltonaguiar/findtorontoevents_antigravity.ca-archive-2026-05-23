@@ -1132,6 +1132,24 @@ def _wrap_with_factor_model(fn):
     return wrapper
 
 
+# Wire-Up Rule (CLAUDE.md): opt-in registration of regime_filtered_momentum.
+# Module's own REGIME_MOMENTUM_DISABLED=1 env flag short-circuits to [].
+# non_crypto_consensus.py is missing on 2026-05-09 per regime_filtered_momentum
+# wiring-plan note; equity_strategies registry is the next-best caller.
+# Idempotent: dict assignment overrides cleanly on re-import.
+try:
+    from alpha_engine.regime_filtered_momentum import (
+        regime_filtered_momentum as _regime_filtered_momentum,
+    )
+except Exception:  # pragma: no cover
+    try:
+        from regime_filtered_momentum import (  # type: ignore
+            regime_filtered_momentum as _regime_filtered_momentum,
+        )
+    except Exception:
+        _regime_filtered_momentum = None
+
+
 _RAW_EQUITY_STRATEGIES = {
     "momentum_factor_12m":            momentum_factor_12m,
     "penny_volume_breakout":          penny_volume_breakout,
@@ -1148,6 +1166,9 @@ _RAW_EQUITY_STRATEGIES = {
     "gap_reversal_tech_stocks":       gap_reversal_tech_stocks,
     **COMMUNITY_EQUITY_STRATEGIES,
 }
+
+if _regime_filtered_momentum is not None:
+    _RAW_EQUITY_STRATEGIES["regime_filtered_momentum"] = _regime_filtered_momentum
 
 # Apply factor model + PEAD earnings momentum to ALL equity strategies
 EQUITY_STRATEGIES = {
