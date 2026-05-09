@@ -9901,6 +9901,147 @@ def _compute_fwd_vs_bt_divergence(bt_vs_fwd_rows: list, limit: int = 12) -> dict
     }
 
 
+def _compute_cross_asset_correlation(closed_picks: list, lookback_days: int = 30) -> dict:
+    """T2.2/B7: Cross-asset correlation matrix from daily realized PnL series.
+
+    Buckets ``closed_picks`` by (asset_class, day) over a trailing window,
+    computes the daily total realized PnL per asset class, and emits a pairwise
+    Pearson correlation matrix across asset classes.
+
+    Returns:
+        dict with keys:
+          - matrix: {AC1: {AC2: rho, ...}, ...}  (diagonal = 1.0; missing = None)
+          - n_days: int (count of dates spanning at least one observation)
+          - asset_classes: sorted list of asset classes observed
+          - lookback_days: echo of input
+          - generated_at: ISO timestamp (UTC)
+
+    Empty closed_picks → matrix={}, asset_classes=[], n_days=0.
+
+    Pure numpy — uses np.corrcoef on aligned per-class daily PnL vectors over
+    the union of observed dates (missing dates filled with 0.0 so unobserved
+    days do not bias the rho).
+
+    NOT FINANCIAL ADVICE — research/ops visibility only.
+    """
+    from datetime import datetime, timezone, timedelta
+
+    generated_at = datetime.now(timezone.utc).isoformat()
+    empty_payload = {
+        "matrix": {},
+        "n_days": 0,
+        "asset_classes": [],
+        "lookback_days": lookback_days,
+        "generated_at": generated_at,
+        "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
+    }
+
+    if not closed_picks:
+        return empty_payload
+
+    try:
+        import numpy as np
+    except ImportError:
+        return empty_payload
+
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=lookback_days)
+
+    # Bucket: {asset_class: {date_str: total_pnl}}
+    buckets: dict[str, dict[str, float]] = {}
+
+    for p in closed_picks:
+        if not isinstance(p, dict):
+            continue
+        # Asset class — prefer existing helper if present, else upper().strip().
+        try:
+            ac = _coerce_asset_class(p)
+        except Exception:
+            ac = str(p.get("asset_class") or "").upper().strip()
+        if not ac or ac in ("UNKNOWN", "NONE"):
+            continue
+
+        ts_raw = (
+            p.get("closed_at")
+            or p.get("close_time")
+            or p.get("exit_time")
+            or p.get("timestamp")
+        )
+        if not ts_raw:
+            continue
+        try:
+            pick_dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+            if pick_dt.tzinfo is None:
+                pick_dt = pick_dt.replace(tzinfo=timezone.utc)
+        except (ValueError, TypeError):
+            continue
+        if pick_dt < cutoff:
+            continue
+
+        try:
+            pnl = float(p.get("pnl_pct") if p.get("pnl_pct") is not None else p.get("pnlPct"))
+        except (TypeError, ValueError):
+            continue
+
+        date_str = pick_dt.strftime("%Y-%m-%d")
+        buckets.setdefault(ac, {}).setdefault(date_str, 0.0)
+        buckets[ac][date_str] += pnl
+
+    if not buckets:
+        return empty_payload
+
+    asset_classes = sorted(buckets.keys())
+    all_dates = sorted({d for series in buckets.values() for d in series})
+    n_days = len(all_dates)
+
+    if n_days == 0:
+        return {
+            "matrix": {ac: {ac: 1.0} for ac in asset_classes},
+            "n_days": 0,
+            "asset_classes": asset_classes,
+            "lookback_days": lookback_days,
+            "generated_at": generated_at,
+            "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
+        }
+
+    # Build aligned per-class vectors over the union of dates (0.0 for missing).
+    vectors = {
+        ac: np.array([buckets[ac].get(d, 0.0) for d in all_dates], dtype=float)
+        for ac in asset_classes
+    }
+
+    matrix: dict[str, dict[str, float | None]] = {}
+    for ac_a in asset_classes:
+        matrix[ac_a] = {}
+        va = vectors[ac_a]
+        for ac_b in asset_classes:
+            if ac_a == ac_b:
+                matrix[ac_a][ac_b] = 1.0
+                continue
+            vb = vectors[ac_b]
+            # np.corrcoef requires both vectors to have non-zero variance.
+            if len(va) < 2 or va.std() == 0 or vb.std() == 0:
+                matrix[ac_a][ac_b] = None
+                continue
+            try:
+                rho = float(np.corrcoef(va, vb)[0, 1])
+                if np.isnan(rho) or np.isinf(rho):
+                    matrix[ac_a][ac_b] = None
+                else:
+                    matrix[ac_a][ac_b] = round(rho, 4)
+            except Exception:
+                matrix[ac_a][ac_b] = None
+
+    return {
+        "matrix": matrix,
+        "n_days": n_days,
+        "asset_classes": asset_classes,
+        "lookback_days": lookback_days,
+        "generated_at": generated_at,
+        "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
+    }
+
+
 def _compute_hf_decay_watchlist(bt_vs_fwd_rows: list, limit: int = 10) -> dict:
     """Worst BT-vs-FWD decay rows for HF transparency (matches gate A sample size).
 
@@ -12445,6 +12586,18 @@ def generate():
     except Exception as _fred_exc:
         log.warning("  FRED macro context fetch failed (non-fatal): %s", _fred_exc)
         macro_context = {}
+    # T2.2/B7: Cross-asset correlation matrix (concentration vs diversification).
+    try:
+        cross_asset_correlation = _compute_cross_asset_correlation(closed, lookback_days=30)
+    except Exception as _xac_exc:
+        log.warning("  Cross-asset correlation computation failed (non-fatal): %s", _xac_exc)
+        cross_asset_correlation = {
+            "matrix": {},
+            "n_days": 0,
+            "asset_classes": [],
+            "lookback_days": 30,
+            "error": str(_xac_exc),
+        }
     # Tier-2 hero-card promotion surface — surfaces 4 buried-but-high-edge
     # strategies (signal_validation, mega_mutation, rl_agent, claude_gainer)
     # as hero cards above the alphabetical /audit systems grid.
@@ -14199,6 +14352,7 @@ def generate():
         "hf_decay_watchlist": hf_decay_watchlist,
         "fwd_vs_bt_divergence": fwd_vs_bt_divergence,
         "macro_context": macro_context,
+        "cross_asset_correlation": cross_asset_correlation,
         "tier2_proven_strategies": tier2_proven_strategies,
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
