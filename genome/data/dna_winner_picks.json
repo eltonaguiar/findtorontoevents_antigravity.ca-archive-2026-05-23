@@ -1,16 +1,45 @@
 {
   "metadata": {
-    "timestamp": "2026-05-09T07:02:12.417683+00:00",
+    "timestamp": "2026-05-09T09:53:35.344723+00:00",
     "total_mutations": 18,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 18,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 17,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "battleground_contrarian_sell_mut",
+      "symbol": "SOLUSDT",
+      "signal_type": "SELL",
+      "entry_price": 93.26,
+      "take_profit": 91.7889,
+      "stop_loss": 94.3633,
+      "confidence": 0.5905,
+      "risk_reward": 1.33,
+      "reason": "Battleground contrarian SELL: RSI14=66.3 (>65, falling), RSI50=63.5 (>60), VWAP dev=+1.55% \u2014 overbought fade",
+      "timestamp": "2026-05-09T09:53:35.333375+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "battleground",
+      "mutation_type": "contrarian",
+      "rsi_14": 66.3,
+      "rsi_50": 63.5,
+      "vwap_deviation": 0.0155,
+      "timeframe": "4h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "battleground_contrarian_sell_mut",
+      "parent": "battleground",
+      "mutation": "contrarian",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
     "claude_ml_moderate_mut",
@@ -25,7 +54,6 @@
     "battleground_ml_relaxed_mut",
     "battleground_rsi_no_regime_mut",
     "battleground_vwap_1h_mut",
-    "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
     "justin_moderate_mut",
     "justin_aggressive_mut",
