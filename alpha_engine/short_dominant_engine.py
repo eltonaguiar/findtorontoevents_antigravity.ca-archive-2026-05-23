@@ -634,6 +634,65 @@ def _evaluate_symbol(symbol: str, price: float,
 # ---------------------------------------------------------------------------
 # Main run function
 # ---------------------------------------------------------------------------
+def _btc_regime_or_unknown() -> str:
+    """Best-effort BTC regime read for the bull-regime gate.
+
+    Returns one of STRONG_BULL, BULL, CHOPPY, RANGING, BEAR, STRONG_BEAR, UNKNOWN.
+    UNKNOWN is returned on any import or runtime failure so the gate fails
+    open (i.e. preserves legacy behavior when regime infra is broken).
+    """
+    try:
+        from alpha_engine.fast_regime_detector import get_regime_for_symbol
+        regime = get_regime_for_symbol("BTCUSDT")
+        return str(regime or "UNKNOWN").upper()
+    except Exception as e:
+        logger.warning("Regime detector unavailable: %s", e)
+        return "UNKNOWN"
+
+
+def _filter_picks_by_regime(picks: List[Dict], btc_regime: str) -> Tuple[List[Dict], int]:
+    """Apply BULL-regime gate to short_dominant_engine's pick output.
+
+    2026-05-09 — `reports/portfolio_lessons_2026-05-08.md` showed this engine
+    emitted 485 SHORTs in 14d with 100% short bias. During the same window,
+    TONUSDT pumped 40% ($1.97 -> $2.76) while we held 7 open SHORTs on it,
+    and ENA/JUP/RENDER/ADA/TON were all top 14d gainers we shorted into.
+    The engine's "default SHORT" philosophy is structurally wrong-side in
+    BULL regimes.
+
+    Gate behavior:
+      STRONG_BULL: drop ALL shorts (pump regime, no fade)
+      BULL:        drop SHORTs except where confidence >= 0.85
+                   (high-conviction divergent shorts can stay)
+      CHOPPY/RANGING/BEAR/STRONG_BEAR/UNKNOWN: pass through unchanged
+
+    Override: env SHORT_DOMINANT_REGIME_GATE_DISABLE=1 disables the gate
+    entirely (legacy behavior). Use only for forensic/replay runs.
+    """
+    if os.environ.get("SHORT_DOMINANT_REGIME_GATE_DISABLE") == "1":
+        logger.warning("regime gate DISABLED via env override — shipping all SHORTs")
+        return picks, 0
+
+    if btc_regime not in ("STRONG_BULL", "BULL"):
+        return picks, 0  # gate inactive in non-bull regimes
+
+    kept: List[Dict] = []
+    suppressed = 0
+    for p in picks:
+        if p.get("direction") != "SHORT":
+            kept.append(p)
+            continue
+        if btc_regime == "STRONG_BULL":
+            suppressed += 1
+            continue
+        # BULL: keep only conviction >= 0.85 SHORTs (rare divergent setups)
+        if float(p.get("confidence", 0) or 0) >= 0.85:
+            kept.append(p)
+        else:
+            suppressed += 1
+    return kept, suppressed
+
+
 def run() -> Dict:
     """
     Run the SHORT-dominant engine.
@@ -686,11 +745,28 @@ def run() -> Dict:
     # Sort by confidence descending
     picks.sort(key=lambda p: p["confidence"], reverse=True)
 
+    # 2026-05-09 — BULL-regime gate.
+    # See _filter_picks_by_regime docstring for rationale.
+    btc_regime = _btc_regime_or_unknown()
+    picks, suppressed = _filter_picks_by_regime(picks, btc_regime)
+    if suppressed:
+        logger.warning(
+            "regime_gate: BTC=%s — suppressed %d SHORT picks (kept %d total)",
+            btc_regime, suppressed, len(picks),
+        )
+    else:
+        logger.info("regime_gate: BTC=%s — no picks suppressed", btc_regime)
+    # Recompute counts after gate
+    shorts = sum(1 for p in picks if p["direction"] == "SHORT")
+    longs = sum(1 for p in picks if p["direction"] == "LONG")
+
     # Build output
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     output = {
         "engine": "short_dominant_engine",
-        "version": "1.0.0",
+        "version": "1.1.0",  # bumped for regime-gate addition
+        "btc_regime_at_run": btc_regime,
+        "regime_suppressed_count": suppressed,
         "generated_at": now_str,
         "philosophy": "Default SHORT. Altcoins trend DOWN vs BTC. LONG only with 6/6 overwhelming evidence.",
         "evidence": {
