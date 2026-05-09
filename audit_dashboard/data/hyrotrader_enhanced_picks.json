@@ -74,6 +74,97 @@
   },
   "picks": [
     {
+      "id": "hyro-v2-xrp-bbsqueeze",
+      "rank": 4,
+      "asset_class": "CRYPTO",
+      "label": "XRP \u2014 BB Squeeze Breakout",
+      "symbol_hint": "XRPUSDT",
+      "direction": "BOTH",
+      "confidence_pct": 85,
+      "timeframe": "1H",
+      "strategy": "squeeze_breakout",
+      "backtest_grade": "A",
+      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
+      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "status": "pending_entry",
+      "opened_at": null,
+      "closed_at": null,
+      "pnl_pct": null,
+      "sl_confirmed": false,
+      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
+      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
+      "technical_indicators": {
+        "rsi": 52.21,
+        "macd": {
+          "macd": 0.0034,
+          "signal": 0.0016,
+          "histogram": 0.0019,
+          "direction": "bullish"
+        },
+        "bollinger": {
+          "upper": 1.45,
+          "middle": 1.41,
+          "lower": 1.37,
+          "pct_b": 0.531,
+          "squeeze": false
+        },
+        "atr_pct": 1.034,
+        "volume": {
+          "ratio": 1.17,
+          "expansion": false,
+          "direction": "neutral"
+        },
+        "trend": "strong_uptrend",
+        "sma_20": 1.41,
+        "sma_50": 1.4,
+        "current_price": 1.4133
+      },
+      "enhanced_scoring": {
+        "enhanced_score": 77,
+        "breakdown": {
+          "base": 85,
+          "ml_edge_blend": -8,
+          "ml_blend_weights": "85%/15%"
+        },
+        "validation": "high_conviction",
+        "notes": [],
+        "warnings": [
+          "ML cross-strategy match: using cci_divergence ranking for squeeze_breakout/XRPUSDT",
+          "ML optimizer: F \u2014 weak edge (28.7)"
+        ]
+      },
+      "backtest": {
+        "status": "completed",
+        "win_rate": 38.8,
+        "avg_pnl": -0.37,
+        "total_trades": 160,
+        "wins": 62,
+        "losses": 98,
+        "avg_bars_held": 17.6
+      },
+      "short_term_entry": {
+        "entry_quality": 47,
+        "actionable": false,
+        "horizon": "4-24h",
+        "reasons": [
+          "atr_in_tradeable_band",
+          "backtest_wr_weak"
+        ]
+      },
+      "ml_edge": {
+        "ml_score": 28.7,
+        "ml_grade": "F",
+        "ml_method": "ml",
+        "ml_boost_applied": true,
+        "ml_cross_strategy_match": true
+      },
+      "processed_at": "2026-05-09T15:22:21.904861+00:00",
+      "ml_rank": 1
+    },
+    {
       "id": "hyro-v2-sol-multiema",
       "rank": 5,
       "asset_class": "CRYPTO",
@@ -123,17 +214,14 @@
         "current_price": 93.1
       },
       "enhanced_scoring": {
-        "enhanced_score": 79,
+        "enhanced_score": 75,
         "breakdown": {
           "base": 88,
-          "bb_overbought": 5,
-          "ml_edge_blend": -14,
+          "ml_edge_blend": -13,
           "ml_blend_weights": "85%/15%"
         },
         "validation": "high_conviction",
-        "notes": [
-          "Price at upper Bollinger Band"
-        ],
+        "notes": [],
         "warnings": [
           "ML cross-strategy match: using cci_divergence ranking for ema_pullback_adx/SOLUSDT",
           "ML optimizer: F \u2014 weak edge (0.2)"
@@ -414,11 +502,11 @@
       },
       "backtest": {
         "status": "completed",
-        "win_rate": 35.0,
-        "avg_pnl": -0.37,
+        "win_rate": 35.6,
+        "avg_pnl": -0.36,
         "total_trades": 160,
-        "wins": 56,
-        "losses": 104,
+        "wins": 57,
+        "losses": 103,
         "avg_bars_held": 17.5
       },
       "short_term_entry": {
@@ -666,7 +754,7 @@
         "volume": {
           "ratio": 0.0,
           "expansion": false,
-          "direction": "neutral"
+          "direction": "distribution"
         },
         "trend": "strong_uptrend",
         "sma_20": 80496.5,
@@ -674,7 +762,7 @@
         "current_price": 80588.56
       },
       "enhanced_scoring": {
-        "enhanced_score": 61,
+        "enhanced_score": 63,
         "breakdown": {
           "base": 82,
           "ml_edge_blend": -21,
