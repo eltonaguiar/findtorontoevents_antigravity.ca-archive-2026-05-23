@@ -10990,6 +10990,10 @@ def collect_strategy_leaderboard(active, closed):
                 "systems": set(), "portfolio_type": "ml_group",
                 "active_picks": 0, "_is_ml_group": True,
                 "_child_strategies": [],
+                # F2 leaderboard chips: track constituent asset_class
+                # frequencies so the rollup can derive a dominant class +
+                # full union from the children that actually fed in.
+                "_ac_counts": {},
             }
         g = _ml_group_agg[gname]
         # Accumulate forward stats
@@ -11012,6 +11016,23 @@ def collect_strategy_leaderboard(active, closed):
         for sys in (r.get("systems", []) or []):
             g["systems"].add(sys)
         g["_child_strategies"].append(r.get("strategy", ""))
+        # Inherit asset_class info from the constituent row. Prefer the
+        # multi-class `asset_classes` list (already populated by the F2
+        # block in _finalize_row); fall back to the dominant `asset_class`.
+        # Weight each child's contribution by its trade count so the
+        # group's dominant class reflects realized volume, not row count.
+        _child_trades = max(int(r.get("fwd_trades") or 0), 1)
+        _child_acs = r.get("asset_classes") or []
+        if not _child_acs:
+            _ac_single = str(r.get("asset_class") or "").upper().strip()
+            if _ac_single:
+                _child_acs = [_ac_single]
+        for _ac in _child_acs:
+            _ac_u = str(_ac).upper().strip()
+            if _ac_u:
+                g["_ac_counts"][_ac_u] = (
+                    g["_ac_counts"].get(_ac_u, 0) + _child_trades
+                )
 
     # Finalize ML group rows using the same helper
     for gname, g in _ml_group_agg.items():
@@ -11089,6 +11110,18 @@ def collect_strategy_leaderboard(active, closed):
         # Store child strategy count for UI
         g["ml_child_count"] = len(g.pop("_child_strategies", []))
         g["_is_ml_group"] = True
+        # F2 leaderboard chips: derive dominant asset_class + full union
+        # from constituent strategies. Mirrors the per-row injection in
+        # _finalize_row so rollup rows are NOT missing these fields.
+        _ac_counts = g.pop("_ac_counts", {}) or {}
+        if _ac_counts:
+            g["asset_class"] = max(
+                _ac_counts.items(), key=lambda kv: kv[1]
+            )[0]
+            g["asset_classes"] = sorted(_ac_counts.keys())
+        else:
+            g["asset_class"] = ""
+            g["asset_classes"] = []
         result.append(g)
 
     if _ml_group_agg:
