@@ -12571,18 +12571,26 @@ def generate():
         2,
     )
     # 2026-05-08: tighter cap for EW compound (was 500% = absurd at long N).
-    # Per-trade cap of 10% prevents (1+5)^N runaway. Result was showing
-    # +20,311,796.96% at 500% cap on 1508 trades. Sum metric (total_pnl above)
-    # keeps 500% cap since it's additive not multiplicative.
-    # KNOWN LIMITATION (deepseek swarm review 2026-05-08): even at 10% cap,
-    # (1.10)^1508 ≈ 1.96e62. The metric is fundamentally broken for long
-    # sequences. TODO 2026-05-22: replace with rolling-window (last 100 trades)
-    # or log-return aggregate. For now 10% is the tightest cap that doesn't
-    # break the math while still showing realistic numbers in dashboard.
-    _MAX_PNL_COMPOUND = 10
+    # 2026-05-09: post-resolver run on N=9634 trades produced +4,092,342% at
+    # cap=10 (mean per-trade capped pnl ~0.11% compounded over 9634 = e^10.6).
+    # Tightened cap to 2.0% — still too generous mathematically (the metric is
+    # fundamentally broken for sequences w/ N>1000) but acts as the safety
+    # ceiling pending the rolling-window / log-return redesign.
+    # KNOWN LIMITATION: TODO 2026-05-22 replace with rolling-window
+    # (last 100 trades) compound OR per-day geomean × 252 annualization.
+    # Until then, the metric should be read with the disclaimer:
+    #   "fictitious sequential reinvestment of 1 unit on every trade"
+    _MAX_PNL_COMPOUND = 2
     total_pnl_pct_compounded_ew = _compound_equal_weight_capped_sequence(
         resolved_closed, float(_MAX_PNL_COMPOUND)
     )
+    # Hard sanity ceiling so the summary card doesn't show absurd numbers
+    # while the redesign lands. 9999% is well above any realistic portfolio
+    # return but visually communicates "uncapped".
+    if total_pnl_pct_compounded_ew is not None and total_pnl_pct_compounded_ew > 9999:
+        total_pnl_pct_compounded_ew = 9999.0
+    elif total_pnl_pct_compounded_ew is not None and total_pnl_pct_compounded_ew < -99:
+        total_pnl_pct_compounded_ew = -99.0
     total_win_pnl = sum(
         max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))
         for p in resolved_closed
