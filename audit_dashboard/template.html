@@ -4973,6 +4973,27 @@ function renderSummary() {
     },
     { label: usingInstitutionalPnl ? 'Institutional PnL' : 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: (usingInstitutionalPnl ? `Institutional PnL: excludes known toxic/broken assets (TRXUSDT, KATUSDT, Mercury2 — ${purgedCount} purged picks).\n\nRaw total (incl. toxic): ${fmtPct(rawTotalPnl)}\nTop toxic: TRXUSDT alone = 93% of raw total.\n\n` : '') + cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
       sub: totalPnlSubHtml },
+    // ── loop3 49759d10 new compound metrics (rendered alongside Total PnL) ──
+    (function() {
+      var v = s.total_pnl_pct_compounded_rolling_100;
+      var has = (v !== null && v !== undefined && !Number.isNaN(v));
+      return {
+        label: 'Rolling 100',
+        value: has ? fmtPct(v) : '—',
+        cls: has ? (v >= 0 ? 'positive' : 'negative') : '',
+        tip: 'Last 100 closed trades compounded equal-weight, ±10% per-trade cap. Bounded headline metric for recent performance. (summary.total_pnl_pct_compounded_rolling_100)'
+      };
+    })(),
+    (function() {
+      var v = s.total_pnl_pct_geomean_annualized;
+      var has = (v !== null && v !== undefined && !Number.isNaN(v));
+      return {
+        label: 'Annualized geomean',
+        value: has ? fmtPct(v) : '—',
+        cls: has ? (v >= 0 ? 'positive' : 'negative') : '',
+        tip: 'Daily mean return × 252 trading days. Reflects per-day expected return scaled to a year. Sanity-capped ±9999%. (summary.total_pnl_pct_geomean_annualized)'
+      };
+    })(),
     ...((!statsFiltered && s.closed_pnl_concentration) ? (function() {
       const conc = s.closed_pnl_concentration;
       const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';
@@ -5151,6 +5172,35 @@ function renderSummary() {
       tip: 'Per-trade Sharpe Ratio computed on capped (+/-10%) returns.' + (_mercuryFiltered ? ' Computed from ' + closedPicks.length + ' filtered trades.' : ' Computed from ' + (cm.total_resolved || 0) + ' resolved trades.')
     });
   }
+
+  // ── loop3 49759d10 new per-trade Sharpe (mean/std on per-trade pnl) ──
+  // Color: green > 1.0, yellow 0–1.0, red < 0.
+  function _ptSharpeCls(v) {
+    if (v === null || v === undefined || Number.isNaN(v)) return '';
+    if (v > 1.0) return 'positive';
+    if (v < 0) return 'negative';
+    return '';  // 0..1.0 → neutral (yellow via inline style fallback)
+  }
+  (function() {
+    var v = s.net_sharpe_per_trade;
+    var has = (v !== null && v !== undefined && !Number.isNaN(v));
+    mercuryCards.push({
+      label: 'Sharpe (per-trade) *',
+      value: has ? fmt(v, 4) : '—',
+      cls: _ptSharpeCls(v),
+      tip: 'Strategy-quality Sharpe = mean(per-trade pnl_pct) / std(per-trade pnl_pct). Use this for per-strategy edge assessment. Different from daily-aggregated Sharpe (better for portfolio-level). (summary.net_sharpe_per_trade)'
+    });
+  })();
+  (function() {
+    var v = s.net_sharpe_per_trade_annual;
+    var has = (v !== null && v !== undefined && !Number.isNaN(v));
+    mercuryCards.push({
+      label: 'Sharpe (per-trade, ann.)',
+      value: has ? fmt(v, 2) : '—',
+      cls: _ptSharpeCls(v),
+      tip: 'Per-trade Sharpe × sqrt(trades_per_year). Annualized form. (summary.net_sharpe_per_trade_annual)'
+    });
+  })();
 
   // ?? Backtest-Forward Correlation card ??
   const mBtFwdCorr = _mercuryFiltered ? null : s.bt_fwd_correlation;
