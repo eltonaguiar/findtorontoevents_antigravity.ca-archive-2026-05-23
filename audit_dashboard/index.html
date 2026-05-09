@@ -11192,12 +11192,48 @@ ${dvRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="c
     <div style="font-size:10px;color:var(--text-dim);margin-top:6px">${dv.disclaimer || ''}</div>
   </div>` : '';
 
+  // T2.2/B7 Cross-asset correlation matrix (concentration vs diversification).
+  const xac = D.cross_asset_correlation || {};
+  const xacClasses = Array.isArray(xac.asset_classes) ? xac.asset_classes : [];
+  const xacMatrix = (xac && typeof xac.matrix === 'object' && xac.matrix) ? xac.matrix : {};
+  const xacCellColor = (rho) => {
+    if (rho == null || isNaN(rho)) return 'background:rgba(75,85,99,0.15);color:var(--text-dim)';
+    if (rho > 0.3) {
+      const a = Math.min(1, (rho - 0.3) / 0.7);
+      return `background:rgba(34,197,94,${(0.18 + a * 0.55).toFixed(2)});color:#052e16;font-weight:700`;
+    }
+    if (rho < -0.3) {
+      const a = Math.min(1, Math.abs(rho + 0.3) / 0.7);
+      return `background:rgba(239,68,68,${(0.18 + a * 0.55).toFixed(2)});color:#450a0a;font-weight:700`;
+    }
+    return 'background:rgba(156,163,175,0.18);color:var(--text-dim)';
+  };
+  let corrBox = '';
+  if (xacClasses.length > 0 && Object.keys(xacMatrix).length > 0) {
+    const headerCells = xacClasses.map(c => `<th style="padding:4px 8px;font-size:11px;color:var(--text-dim);text-align:center">${c}</th>`).join('');
+    const bodyRows = xacClasses.map(rA => {
+      const cells = xacClasses.map(rB => {
+        const rho = (xacMatrix[rA] && xacMatrix[rA][rB] != null) ? Number(xacMatrix[rA][rB]) : null;
+        const txt = (rho == null || isNaN(rho)) ? '\u2014' : rho.toFixed(2);
+        return `<td style="padding:6px 10px;text-align:center;font-size:12px;border:1px solid var(--border);${xacCellColor(rho)}">${txt}</td>`;
+      }).join('');
+      return `<tr><th style="padding:4px 8px;font-size:11px;color:var(--text-dim);text-align:left">${rA}</th>${cells}</tr>`;
+    }).join('');
+    corrBox = `<div style="margin-bottom:16px;padding:12px;border:1px solid rgba(168,85,247,0.4);border-radius:8px;background:rgba(168,85,247,0.06)">
+      <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px">T2.2 Cross-Asset Correlation (daily realized PnL)</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Pairwise Pearson &rho; across asset classes over the trailing ${xac.lookback_days || 30}d window (n_days=${xac.n_days || 0}). Green &rho;&gt;0.3 = concentration risk (classes move together). Red &rho;&lt;-0.3 = diversification opportunity. Gray = neutral.</div>
+      <div style="overflow-x:auto"><table style="border-collapse:collapse;margin:0 auto"><thead><tr><th></th>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>
+      <div style="font-size:10px;color:var(--text-dim);margin-top:6px">${xac.disclaimer || 'NOT FINANCIAL ADVICE \u2014 research/ops visibility only.'}</div>
+    </div>`;
+  }
+
   el('tab-btvsfwd').innerHTML = `
     <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies${sysVal ? ', showing ' + filtered.length : ''})</h2>
     <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR ? BT WR. Negative decay = overfitting (worse live than backtested). Default sort: worst decay first. Click column headers to re-sort.</p>
     ${macroBox}
     ${watchBox}
     ${divBox}
+    ${corrBox}
     <div class="filter-bar" style="margin-bottom:12px">
       <label>System:</label>
       <select id="bf-system" onchange="renderBtVsFwd()"><option value="">All Systems</option>${bfSysOpts}</select>
