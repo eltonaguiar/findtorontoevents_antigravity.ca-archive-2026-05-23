@@ -1629,6 +1629,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "forex_logistic_direction":         "momentum",
     "forex_rsi2_mean_reversion":        "momentum",
     "cot_positioning":                  "sentiment",
+    "inverse_carry_contrarian":         "sentiment",   # Mirror of carry_trade_momentum — fades over-extended carry (FOREX Rescue 2026-05-08)
 
     # -----------------------------------------------------------------------
     # FOREX strategies — extended (forex_strategies.py / community)
