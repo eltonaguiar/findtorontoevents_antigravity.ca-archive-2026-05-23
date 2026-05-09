@@ -452,8 +452,31 @@ def main() -> int:
         # committing a truncated JSON if the CI job is cancelled mid-write
         # (root cause of prior corrupt hyro_quan_bridge.json incidents).
         tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
+
+        # Coerce numpy scalars (bool_/int64/float64) so json can serialize.
+        # Root cause of 2026-05-09 22:09 fail: numpy.bool_ leaked from a
+        # downstream filter (e.g. ATR threshold check). Stdlib json default
+        # raises TypeError for any np.* type. Cheap recursive walker covers
+        # bool_, integer types, floats, ndarray, and falls through to repr
+        # for unknowns so the write never crashes mid-payload.
+        def _np_safe(o):  # noqa: ANN001
+            try:
+                import numpy as _np  # type: ignore
+            except Exception:  # pragma: no cover
+                _np = None  # type: ignore
+            if _np is not None:
+                if isinstance(o, _np.bool_):
+                    return bool(o)
+                if isinstance(o, _np.integer):
+                    return int(o)
+                if isinstance(o, _np.floating):
+                    return float(o)
+                if isinstance(o, _np.ndarray):
+                    return o.tolist()
+            return repr(o)
+
         with open(tmp_path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2)
+            json.dump(payload, f, indent=2, default=_np_safe)
             f.flush()
             try:
                 import os as _os
