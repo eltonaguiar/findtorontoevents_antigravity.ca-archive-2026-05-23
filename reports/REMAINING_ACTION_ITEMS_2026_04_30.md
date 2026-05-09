@@ -1253,6 +1253,30 @@ note.
 |------:|---|---|
 | 26 | B13 | ⏳ soak expires 2026-05-08 21:20 UTC (~16h from 05:10 run); hook re-verified quality_gates.py:4084-4087; implement on 2026-05-08 21:20+ run |
 
+**2026-05-09 loop iteration findings (~this run):**
+- **V1**: ✅ re-confirmed — 15/69 active picks carry source_system=ueps in dashboard_data.json (UEPS bypass flag OFF until 2026-05-15 by design; criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks (277 EQUITY total). Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present.
+- **V5**: ✅ re-confirmed — auto-commit present touching `data/earnings/` (MOMENTUM TRACKER 2026-05-09 01:16 UTC).
+- **V6**: ✅ re-confirmed — 69/69 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B13 soak**: EXPIRED (2026-05-08 21:20 UTC). B5 gate ✅. Two AI reviews done. **B13 IMPLEMENTED THIS RUN.**
+  - New file: `alpha_engine/risk/regime_filter.py` (120 LOC, default-OFF, LOG_ONLY=1 shadow default).
+  - Hook: `audit_trail/quality_gates.py` after line 4099 (10-line try/except).
+  - Tests: `tests/test_regime_filter_sidecar.py` 14/14 PASS + 2 regression tests in `tests/test_quality_gates.py`.
+  - Branch: `feat/b13-per-class-regime-filter-2026-05-09`. PR #868 open — awaiting human merge.
+- **Consecutive no-progress count: RESET TO 0** — B13 implementation is concrete code progress.
+- **Remaining open queue items after this run:**
+  - B10: ⏳ blocked on n≥10 UEPS closes (earliest ~2026-05-15)
+  - B22: ⏳ blocked on operator decision (meme producer scope)
+  - B13: 🔵 PR #868 open — awaiting human merge
+  - All other rows: ✅ or 🔵 previously opened PRs merged by human
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | 🔵 PR #868 open `feat/b13-per-class-regime-filter-2026-05-09` — 14/14 sidecar tests + 2 regression tests; default-OFF; awaiting human merge |
+
 ## 7. When to stop
 
 The loop completes when:
