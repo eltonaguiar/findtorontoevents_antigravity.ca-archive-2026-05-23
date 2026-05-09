@@ -4098,6 +4098,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected: %s (%s)", _short_block_reason, symbol)
         return False
 
+    # B13 — Per-asset-class HMM regime filter (default-OFF; LOG_ONLY=1 shadow)
+    try:
+        from alpha_engine.risk.regime_filter import passes_regime_filter
+        _regime_block = passes_regime_filter(pick)
+        if _regime_block is not None:
+            logger.debug("Pick rejected: %s (%s)", _regime_block, symbol)
+            return False
+    except ImportError:
+        pass  # sidecar not yet importable; no-op
+
     # Hard-block BANNED/AVOID trust tiers — catastrophic trust picks must never display
     _pick_trust_tier = str(pick.get("trust_tier", "") or "").upper()
     if _pick_trust_tier in BLOCKED_ACTIVE_TRUST_TIERS:
