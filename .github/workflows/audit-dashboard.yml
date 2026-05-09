@@ -70,6 +70,8 @@ name: Unified Audit Dashboard
       - '.github/scripts/verify_dashboard_publish_consistency.py'
       # --- Strategy & workflow ---
       - 'paper_trading/strategies/**'
+      # --- Hyro backtest cron (weekly) ---
+      - '.github/workflows/hyro-backtest-cron.yml'
       # REMOVED: .github/workflows/audit-dashboard.yml — self-trigger caused
       # cascading cancellations (editing the workflow queued a new run that bumped
       # the pending scheduled run). Hourly cron + manual dispatch are sufficient.

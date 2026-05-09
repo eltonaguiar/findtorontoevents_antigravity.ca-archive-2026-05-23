@@ -221,6 +221,16 @@ SYSTEM_SOURCES = [
     # never tracks TP/SL/TIME_EXIT outcomes for tradingagents picks —
     # they would stay permanently OPEN.
     ("tradingagents",                "alpha_engine/data/tradingagents_picks.json"),
+    # ── STOCKSUNIFY2 equity picks (top-7 swarm #1 2026-05-08) ──
+    # Registered in dashboard_generator.py JSON_PICK_SOURCES since 2026-05-08
+    # but was MISSING from SYSTEM_SOURCES — picks never got TP/SL/TIME_EXIT
+    # resolution.  Fix: phase 1, 2026-05-09.
+    ("stocksunify2",                   "audit_dashboard/data/stocksunify2_active_picks.json"),
+    # ── Additional systems registered in JSON_PICK_SOURCES but missing here ──
+    ("skyrocket_detector",             "data/skyrocket_active.json"),
+    ("ueps",                            "audit_dashboard/data/ueps_picks.json"),
+    ("penny_screener",                  "data/penny_screener_active.json"),
+    ("cot_positioning",                 "data/cot_positioning_active.json"),
 ]
 
 
@@ -758,6 +768,37 @@ def main():
 
             if current_price is None:
                 stats[system_name]["no_price"] += 1
+                # ── TIME_EXIT fallback for picks without live prices ──
+                # loop2 fix #9 2026-05-08: Non-crypto picks (FOREX like EURUSD,
+                # penny stocks, etc.) that can't get live prices from Binance/
+                # Bybit/yfinance would skip BOTH TP/SL and TIME_EXIT checks,
+                # accumulating forever in active ledgers. The dashboard stale-
+                # filter eventually catches them as auto-expired (phantom
+                # EXPIRED, 15,744 rows). Now they resolve as TIME_EXIT after
+                # their per-asset-class hold window.
+                pick_dt = _parse_timestamp(pick["timestamp"])
+                _max_hold = _max_hold_hours_for(pick)
+                if pick_dt and pick.get("entry_price") and (now - pick_dt).total_seconds() > _max_hold * 3600:
+                    entry = pick["entry_price"]
+                    hold_hours = round((now - pick_dt).total_seconds() / 3600, 1)
+                    resolved = {
+                        **pick,
+                        "exit_price": entry,
+                        "pnl_pct": 0.0,
+                        "exit_reason": "TIME_EXIT",
+                        "status": "CLOSED",
+                        "resolved_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "hold_hours": hold_hours,
+                        "_note": "no-live-price",
+                    }
+                    apply_pnl_clamp_to_pick(resolved)
+                    newly_resolved.append(resolved)
+                    resolved_ids.add(pick_id)
+                    stats[system_name]["expired"] += 1
+                    log.info(
+                        "  TIME_EXIT (no-live-price) %s %s %s pnl=0.0%% (held %.0fh)",
+                        system_name, pick["symbol"], pick["direction"], hold_hours,
+                    )
                 continue
 
             if (not pick["entry_price"] or pick["entry_price"] == 0) and _is_prediction_market_pick(system_name, pick):
