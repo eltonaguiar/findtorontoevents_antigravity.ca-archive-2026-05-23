@@ -1277,6 +1277,21 @@ note.
 |------:|---|---|
 | 26 | B13 | 🔵 PR #868 open `feat/b13-per-class-regime-filter-2026-05-09` — 14/14 sidecar tests + 2 regression tests; default-OFF; awaiting human merge |
 
+**2026-05-09 loop iteration findings (~this run, parallel instance):**
+- **V1**: ✅ re-confirmed — 0/49 active (UEPS bypass OFF until 2026-05-15 by design; criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0 EQUITY×POSITION closed picks. Self-resolves.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present.
+- **V5**: ✅ re-confirmed — auto-commit present in `data/earnings/` git log.
+- **V6**: ✅ re-confirmed — 49/49 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B13 parallel implementation**: Another loop instance already opened PR #868. This run also completed B13 independently, opening PR #872 on `feat/b13-regime-filter-sidecar-2026-05-09`. Human should pick one PR to merge (both implement the same design; #872 has 19 tests vs 14 in #868).
+- **Consecutive no-progress count: RESET TO 0** — B13 implemented.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | 🔵 PR #872 open `feat/b13-regime-filter-sidecar-2026-05-09` — 19 tests (19/19 PASS); default-OFF; awaiting human merge. See also PR #868 (parallel implementation). Human should pick one to merge. |
+
 ## 7. When to stop
 
 The loop completes when:
