@@ -1,0 +1,2089 @@
+[
+  {
+    "table": "bt_backtest_trades",
+    "approx_rows": 1312509,
+    "patterns": [],
+    "errors": [
+      [
+        "constant_pnl_cohort",
+        "(2013, 'Lost connection to MySQL server during query (timed out)')"
+      ]
+    ],
+    "real_rows": 29961463,
+    "elapsed_s": 79.93,
+    "meta": {
+      "table": "bt_backtest_trades",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": "strategy",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "at_raw_picks",
+    "approx_rows": 121857,
+    "patterns": [
+      {
+        "type": "constant_pnl_cohort",
+        "cohorts": [
+          {
+            "source_system": "quan_engine",
+            "symbol": "MATICUSDT",
+            "direction": "LONG",
+            "pnl_round": "-15.0000",
+            "n": 1085,
+            "dist_entries": 1
+          },
+          {
+            "source_system": "alpha_engine",
+            "symbol": "MATICUSDT",
+            "direction": "LONG",
+            "pnl_round": "-15.0000",
+            "n": 440,
+            "dist_entries": 1
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "real_rows": 136406,
+    "sample": [
+      {
+        "id": "00005e31-373d-4b14-9161-98eaf62cd449",
+        "aggregation_run_id": "e5332222-bb0a-444b-9b6b-37348091ea54",
+        "source_system": "alpha_engine",
+        "symbol": "FETUSDT",
+        "asset_class": "CRYPTO",
+        "direction": "LONG",
+        "entry_price": "0.25060000",
+        "take_profit": "0.25811800",
+        "stop_loss": "0.24558800",
+        "risk_reward": "1.5000",
+        "confidence": "0.5000",
+        "strategy": "ml_enhanced_FETUSDT",
+        "raw_payload": "{\"id\": \"ml_enhanced_FETUSDT::FETUSDT::2026-03-28\", \"status\": \"ACTIVE\", \"symbol\": \"FETUSDT\", \"category\": \"crypto\", \"strategy\": \"ml_enhanced_FETUSDT\", \"direction\": \"LONG\", \"reasoning\": [], \"stop_loss\": 0.245588, \"timeframe\": \"1h\", \"timestamp\": \"2026-03-28T14:15:44.548787+00:00\", \"btc_regime\": null, \"confidence\": 0.5, \"created_at\": \"2026-03-28T14:15:44.548787+00:00\", \"entry_date\": \"2026-03-28\", \"fear_greed\": null, \"asset_class\": \"CRYPTO\", \"entry_price\": 0.2506, \"signal_type\": \"LONG\", \"take_profit\": 0.258118, \"model_variant\": \"\", \"source_system\": \"ml_crypto_predictor\", \"ml_probability\": 0.5, \"feedback_win_prob\": null}",
+        "signal_timestamp": "2026-03-28 14:15:44",
+        "recorded_at": "2026-03-28 14:54:20",
+        "dedup_hash": "221cb7c67218e9185a4300b91433f3803790f2dd0b7ccfc43ac0aae6eb556273",
+        "was_stale": 0,
+        "was_banned": 0,
+        "was_demoted": 0,
+        "was_wr_suppressed": 0,
+        "created_by": "aggregator",
+        "status": "EXPIRED",
+        "exit_price": null,
+        "exit_reason": null,
+        "pnl_pct": null,
+        "closed_at": null
+      },
+      {
+        "id": "00011612-93ad-42ce-8b89-776ce1f775d1",
+        "aggregation_run_id": "44c92f20-1c8a-465f-84ce-a15e92951276",
+        "source_system": "audit_trail_local",
+        "symbol": "BTCUSDT",
+        "asset_class": "CRYPTO",
+        "direction": "LONG",
+        "entry_price": "67989.00000000",
+        "take_profit": "68941.88000000",
+        "stop_loss": "67353.75000000",
+        "risk_reward": "1.5000",
+        "confidence": "0.7000",
+        "strategy": "coinglass_leverage_squeeze",
+        "raw_payload": "{\"id\": \"22e393df-3002-48ba-9750-6d8390eda1ae\", \"symbol\": \"BTCUSDT\", \"strategy\": \"coinglass_leverage_squeeze\", \"direction\": \"LONG\", \"stop_loss\": 67353.75, \"was_stale\": 0, \"confidence\": 0.7, \"created_by\": \"backfill\", \"dedup_hash\": \"d870d313b5405337daa72c050899fe25bf4a185897c63c186ad8f05659a8a521\", \"was_banned\": 0, \"asset_class\": \"CRYPTO\", \"entry_price\": 67989.0, \"raw_payload\": \"{\\\"id\\\": 459, \\\"signal_id\\\": \\\"coinglass_leverage_squeeze::BTCUSDT::2026-03-06T20:45:12\\\", \\\"symbol\\\": \\\"BTCUSDT\\\", \\\"direction\\\": \\\"LONG\\\", \\\"strategy\\\": \\\"coinglass_leverage_squeeze\\\", \\\"confidence\\\": 0.7, \\\"entry_price\\\": 67989.0, \\\"take_profit\\\": 68941.88, \\\"stop_loss\\\": 67353.75, \\\"ratios_snapshot\\\": \\\"{\\\\\\\"global\\\\\\\": 1.84, \\\\\\\"top_trader_account\\\\\\\": null, \\\\\\\"top_trader_position\\\\\\\": null, \\\\\\\"taker\\\\\\\": null, \\\\\\\"source\\\\\\\": \\\\\\\"okx\\\\\\\", \\\\\\\"fetched_at\\\\\\\": \\\\\\\"2026-03-06T20:45:11.211966+00:00\\\\\\\"}\\\", \\\"reason\\\": \\\"Leverage squeeze: ratio=1.840, funding=-0.000020, signal=-0.8400\\\", \\\"generated_at\\\": \\\"2026-03-06T20:45:12.091522+00:00\\\", \\\"status\\\": \\\"ACTIVE\\\"}\", \"recorded_at\": \"2026-03-09T22:53:04+00:00\", \"risk_reward\": 1.5, \"take_profit\": 68941.88, \"was_demoted\": 0, \"source_system\": \"sqlite:coinglass\", \"signal_timestamp\": \"2026-03-06T20:45:12.091522+00:00\", \"was_wr_suppressed\": 0, \"aggregation_run_id\": \"6b4d76f7-8f37-447e-9483-e7cb2bb77b62\"}",
+        "signal_timestamp": null,
+        "recorded_at": "2026-03-10 19:09:56",
+        "dedup_hash": "63b36fc0ab5afb79f5fe86c8f117494026304693170874bb2738ae0214bc8ce0",
+        "was_stale": 0,
+        "was_banned": 0,
+        "was_demoted": 0,
+        "was_wr_suppressed": 0,
+        "created_by": "full_sync",
+        "status": "EXPIRED",
+        "exit_price": null,
+        "exit_reason": "",
+        "pnl_pct": null,
+        "closed_at": null
+      },
+      {
+        "id": "0001b2c9-e52d-44fb-8c04-6d73c7debb96",
+        "aggregation_run_id": "44c92f20-1c8a-465f-84ce-a15e92951276",
+        "source_system": "audit_trail_local",
+        "symbol": "BTCUSDT",
+        "asset_class": "CRYPTO",
+        "direction": "LONG",
+        "entry_price": "8654.86000000",
+        "take_profit": "8787.00000000",
+        "stop_loss": "8602.00000000",
+        "risk_reward": "2.5000",
+        "confidence": null,
+        "strategy": "justin_rsi_divergence_v2",
+        "raw_payload": "{\"id\": 2795, \"status\": \"LOST\", \"symbol\": \"BTC/USDT\", \"pnl_pct\": -0.6107551133120649, \"raw_data\": null, \"strategy\": \"justin_rsi_divergence_v2\", \"direction\": \"LONG\", \"exit_time\": \"2020-01-21T19:00:00\", \"source_db\": \"justin_bravo_backtest\", \"stop_loss\": 8602.0, \"confidence\": null, \"entry_time\": \"2020-01-21T14:00:00\", \"exit_price\": 8602.0, \"asset_class\": \"CRYPTO\", \"entry_price\": 8654.86, \"imported_at\": \"2026-03-07T20:08:15.102960+00:00\", \"take_profit\": 8787.0, \"source_table\": \"backtest_trades\", \"backtest_run_id\": \"20260307_200815_justin_rsi_divergence_v2_BTC/USDT\"}",
+        "signal_timestamp": "2020-01-21 14:00:00",
+        "recorded_at": "2026-03-10 19:11:01",
+        "dedup_hash": "0aa73a11dec1e9a5dbc8d9aa041f2055e3df268854572f433ed5ef21f5a460c9",
+        "was_stale": 0,
+        "was_banned": 0,
+        "was_demoted": 0,
+        "was_wr_suppressed": 0,
+        "created_by": "full_sync",
+        "status": "LOST",
+        "exit_price": "8602.00000000",
+        "exit_reason": "",
+        "pnl_pct": "-61.0755",
+        "closed_at": null
+      }
+    ],
+    "elapsed_s": 1.71,
+    "meta": {
+      "table": "at_raw_picks",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": "source_system",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "lm_signals",
+    "approx_rows": 33557,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 33702,
+    "elapsed_s": 2.02,
+    "meta": {
+      "table": "lm_signals",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "trading_picks",
+    "approx_rows": 24644,
+    "patterns": [
+      {
+        "type": "timestamp_cluster",
+        "top": [
+          {
+            "t": "2026-03-27 16:49:02",
+            "n": 207
+          },
+          {
+            "t": "2026-04-18 19:02:59",
+            "n": 161
+          },
+          {
+            "t": "2026-04-18 19:43:44",
+            "n": 161
+          },
+          {
+            "t": "2026-04-18 21:07:33",
+            "n": 161
+          },
+          {
+            "t": "2026-04-19 00:00:14",
+            "n": 161
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "real_rows": 64283,
+    "sample": [
+      {
+        "id": "0006cfc20f04",
+        "symbol": "ENAUSDT",
+        "direction": "",
+        "strategy": "",
+        "entry_price": "0.09200000",
+        "take_profit": null,
+        "stop_loss": null,
+        "confidence": null,
+        "elite_score": null,
+        "trust_score": null,
+        "category": "",
+        "source_system": "mega_mutation",
+        "status": "WON",
+        "pnl_pct": "8.6610",
+        "exit_price": "0.10015200",
+        "created_at": null,
+        "closed_at": "2026-04-24 23:03:08",
+        "exit_reason": "TP_HIT",
+        "updated_at": "2026-04-24 23:47:50"
+      },
+      {
+        "id": "000b6a5bbfe8",
+        "symbol": "STXUSDT",
+        "direction": "SELL",
+        "strategy": "luxalgo_confluence",
+        "entry_price": "0.25660000",
+        "take_profit": "0.25221600",
+        "stop_loss": "0.25919100",
+        "confidence": "0.7025",
+        "elite_score": null,
+        "trust_score": null,
+        "category": "",
+        "source_system": "luxalgo_filters",
+        "status": "SL_HIT",
+        "pnl_pct": "-2.4900",
+        "exit_price": null,
+        "created_at": "2026-03-15 21:37:28",
+        "closed_at": "2026-03-16 03:33:51",
+        "exit_reason": null,
+        "updated_at": "2026-04-11 03:30:20"
+      },
+      {
+        "id": "0018421e052b",
+        "symbol": "DOTUSDT",
+        "direction": "BUY",
+        "strategy": "luxalgo_confluence",
+        "entry_price": "1.21500000",
+        "take_profit": "1.24328600",
+        "stop_loss": "1.19828600",
+        "confidence": "0.6725",
+        "elite_score": null,
+        "trust_score": null,
+        "category": "",
+        "source_system": "luxalgo_filters",
+        "status": "TP_HIT",
+        "pnl_pct": "2.8800",
+        "exit_price": null,
+        "created_at": "2026-04-02 10:41:34",
+        "closed_at": "2026-04-03 05:56:44",
+        "exit_reason": null,
+        "updated_at": "2026-04-11 03:30:30"
+      }
+    ],
+    "elapsed_s": 0.44,
+    "meta": {
+      "table": "trading_picks",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": "source_system",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "rapid_signals",
+    "approx_rows": 11709,
+    "patterns": [
+      {
+        "type": "constant_pnl_cohort",
+        "cohorts": [
+          {
+            "strategy_name": "crypto-fear-reversal-scout",
+            "pair": "BNB-USD",
+            "pnl_round": 0.0,
+            "n": 932,
+            "dist_entries": 1
+          },
+          {
+            "strategy_name": "donchian-stock-breakout",
+            "pair": "NFLX",
+            "pnl_round": 0.0,
+            "n": 926,
+            "dist_entries": 1
+          },
+          {
+            "strategy_name": "meme-velocity",
+            "pair": "NVAX",
+            "pnl_round": 0.0,
+            "n": 898,
+            "dist_entries": 1
+          },
+          {
+            "strategy_name": "forex-rsi-ema-scout",
+            "pair": "GBPJPY=X",
+            "pnl_round": 0.0,
+            "n": 835,
+            "dist_entries": 1
+          },
+          {
+            "strategy_name": "williams-r-scout",
+            "pair": "DOGE-USD",
+            "pnl_round": 0.0,
+            "n": 791,
+            "dist_entries": 2
+          },
+          {
+            "strategy_name": "altseason-rotation-scout",
+            "pair": "SOL-USD",
+            "pnl_round": 0.0,
+            "n": 747,
+            "dist_entries": 2
+          },
+          {
+            "strategy_name": "vol-contraction-scout",
+            "pair": "COIN",
+            "pnl_round": 0.0,
+            "n": 731,
+            "dist_entries": 2
+          },
+          {
+            "strategy_name": "rsi-divergence-scout",
+            "pair": "COIN",
+            "pnl_round": 0.0,
+            "n": 727,
+            "dist_entries": 1
+          }
+        ]
+      },
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 35352
+      },
+      {
+        "type": "timestamp_cluster",
+        "top": [
+          {
+            "t": "2026-02-27 14:43:26",
+            "n": 3684
+          },
+          {
+            "t": "2026-02-27 15:01:28",
+            "n": 3129
+          },
+          {
+            "t": "2026-02-28 20:33:59",
+            "n": 2444
+          },
+          {
+            "t": "2026-02-25 14:24:35",
+            "n": 1864
+          },
+          {
+            "t": "2026-02-23 14:52:32",
+            "n": 1858
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "real_rows": 35352,
+    "sample": [
+      {
+        "signal_id": 1,
+        "strategy_name": "quality-minus-junk",
+        "pair": "XOM",
+        "signal_type": "long",
+        "strength": "33.39",
+        "entry_price": "152.36000100",
+        "take_profit": "147.30000300",
+        "stop_loss": null,
+        "created_at": "2026-02-19 14:49:46",
+        "status": "closed",
+        "outcome": "loss",
+        "closed_at": "2026-02-21 07:08:52",
+        "pnl": "-0.03"
+      },
+      {
+        "signal_id": 2,
+        "strategy_name": "quality-momentum-scout",
+        "pair": "XOM",
+        "signal_type": "long",
+        "strength": "34.09",
+        "entry_price": "152.13999900",
+        "take_profit": "147.30000300",
+        "stop_loss": null,
+        "created_at": "2026-02-19 14:49:46",
+        "status": "closed",
+        "outcome": "loss",
+        "closed_at": "2026-02-21 07:08:52",
+        "pnl": "-0.03"
+      },
+      {
+        "signal_id": 3,
+        "strategy_name": "quality-minus-junk",
+        "pair": "XOM",
+        "signal_type": "long",
+        "strength": "33.39",
+        "entry_price": "152.36000100",
+        "take_profit": "147.30000300",
+        "stop_loss": null,
+        "created_at": "2026-02-19 14:49:46",
+        "status": "closed",
+        "outcome": "loss",
+        "closed_at": "2026-02-21 07:08:50",
+        "pnl": "-0.03"
+      }
+    ],
+    "elapsed_s": 0.36,
+    "meta": {
+      "table": "rapid_signals",
+      "pnl_col": "outcome",
+      "sym_col": "pair",
+      "strat_col": "strategy_name",
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "stock_picks",
+    "approx_rows": 7239,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 7239,
+    "elapsed_s": 0.17,
+    "meta": {
+      "table": "stock_picks",
+      "pnl_col": null,
+      "sym_col": "ticker",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "simulation_grid",
+    "approx_rows": 6000,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 6000,
+    "elapsed_s": 0.16,
+    "meta": {
+      "table": "simulation_grid",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": "algorithm",
+      "dir_col": "direction",
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "at_consensus_picks",
+    "approx_rows": 5176,
+    "patterns": [
+      {
+        "type": "constant_pnl_cohort",
+        "cohorts": [
+          {
+            "symbol": "SPY",
+            "direction": "LONG",
+            "pnl_round": "-1.3358",
+            "n": 287,
+            "dist_entries": 1
+          },
+          {
+            "symbol": "QQQ",
+            "direction": "LONG",
+            "pnl_round": "0.0000",
+            "n": 283,
+            "dist_entries": 2
+          },
+          {
+            "symbol": "ETHUSDT",
+            "direction": "LONG",
+            "pnl_round": "1.8748",
+            "n": 187,
+            "dist_entries": 1
+          },
+          {
+            "symbol": "BTCUSDT",
+            "direction": "LONG",
+            "pnl_round": "6.3688",
+            "n": 111,
+            "dist_entries": 1
+          },
+          {
+            "symbol": "SOLUSDT",
+            "direction": "LONG",
+            "pnl_round": "-0.6186",
+            "n": 105,
+            "dist_entries": 2
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "real_rows": 11453,
+    "sample": [
+      {
+        "id": "0010db92-4441-4154-856f-fcaeafcba85b",
+        "aggregation_run_id": "1a91d633-0974-4a2c-a607-4d11cb6ac9d2",
+        "symbol": "BTCUSDT",
+        "asset_class": "CRYPTO",
+        "direction": "LONG",
+        "entry_price": "71090.70000000",
+        "take_profit": "75799.89642857",
+        "stop_loss": "67951.23571429",
+        "risk_reward": "1.5000",
+        "confidence": "0.7550",
+        "agreement_count": 5,
+        "source_systems": "[\"crypto_ml_edge\", \"genome\", \"kimi\", \"alpha_engine\", \"incubator_fwd\", \"quan_engine\"]",
+        "source_strategies": "{\"kimi\": \"Extreme Fear Contrarian Buy\", \"genome\": \"AuditEnsemble_LONG\", \"alpha_engine\": \"winner_pattern_precursor\", \"incubator_fwd\": \"ConsecutiveBodyRatioShiftStrategy\"}",
+        "system_confidences": "{\"kimi\": null, \"genome\": null, \"quan_engine\": null, \"alpha_engine\": 50.0, \"incubator_fwd\": null, \"crypto_ml_edge\": null}",
+        "consensus_tier": "STRONG",
+        "classification": null,
+        "regime_data": null,
+        "discord_channel": null,
+        "discord_message_id": null,
+        "status": "LOST",
+        "exit_price": "70284.74000000",
+        "exit_reason": "SL_HIT",
+        "pnl_pct": "-0.5649",
+        "slippage_estimate": null,
+        "generated_at": "2026-03-20 02:21:48",
+        "closed_at": "2026-03-20 02:22:06"
+      },
+      {
+        "id": "00126486-2a94-4e76-ac0e-a8f7e9c559e0",
+        "aggregation_run_id": "fc0a1088-f7e2-496f-ba29-9acb2bbfd8e0",
+        "symbol": "XRPUSDT",
+        "asset_class": "CRYPTO",
+        "direction": "LONG",
+        "entry_price": "1.41390000",
+        "take_profit": "1.45631700",
+        "stop_loss": "1.38562200",
+        "risk_reward": "1.5000",
+        "confidence": "0.6650",
+        "agreement_count": 2,
+        "source_systems": "[\"kimi\", \"battleground\", \"ml_crypto_pred\"]",
+        "source_strategies": "{\"kimi\": \"Skyrocket Breakout Scalper\", \"battleground\": \"drawdown_recovery_rsi_xrp\", \"ml_crypto_pred\": \"enhanced_ml_A_xgboost\"}",
+        "system_confidences": "{\"kimi\": null, \"battleground\": null, \"ml_crypto_pred\": null}",
+        "consensus_tier": "MODERATE",
+        "classification": null,
+        "regime_data": null,
+        "discord_channel": null,
+        "discord_message_id": null,
+        "status": "WON",
+        "exit_price": "1.44040000",
+        "exit_reason": "TP_HIT",
+        "pnl_pct": "2.1277",
+        "slippage_estimate": null,
+        "generated_at": "2026-05-07 13:18:24",
+        "closed_at": "2026-05-06 09:20:20"
+      },
+      {
+        "id": "00132405-1e39-4519-b86c-27d73c18eb7b",
+        "aggregation_run_id": "12d0b268-32d5-48de-8929-79b469a62b84",
+        "symbol": "ADAUSDT",
+        "asset_class": "CRYPTO",
+        "direction": "LONG",
+        "entry_price": "0.26260000",
+        "take_profit": "0.28718929",
+        "stop_loss": "0.24620714",
+        "risk_reward": "1.5000",
+        "confidence": "0.3800",
+        "agreement_count": 2,
+        "source_systems": "[\"mega_mutation\", \"kimi\"]",
+        "source_strategies": "{\"kimi\": \"StochRSI Scout\"}",
+        "system_confidences": "{\"kimi\": null, \"mega_mutation\": null}",
+        "consensus_tier": "MODERATE",
+        "classification": null,
+        "regime_data": null,
+        "discord_channel": null,
+        "discord_message_id": null,
+        "status": "LOST",
+        "exit_price": "0.25880000",
+        "exit_reason": "SL_HIT",
+        "pnl_pct": "-1.7918",
+        "slippage_estimate": null,
+        "generated_at": "2026-03-15 21:52:03",
+        "closed_at": "2026-03-14 18:17:58"
+      }
+    ],
+    "elapsed_s": 0.19,
+    "meta": {
+      "table": "at_consensus_picks",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "alpha_picks",
+    "approx_rows": 5043,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 5043,
+    "elapsed_s": 0.24,
+    "meta": {
+      "table": "alpha_picks",
+      "pnl_col": null,
+      "sym_col": "ticker",
+      "strat_col": "strategy",
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "at_discord_notifications",
+    "approx_rows": 4637,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 0,
+        "rows": 40242
+      }
+    ],
+    "errors": [],
+    "real_rows": 40242,
+    "sample": [
+      {
+        "id": 1,
+        "symbol": "TLT",
+        "direction": "LONG",
+        "entry_price": "89.43000000",
+        "take_profit": "90.33990000",
+        "stop_loss": "88.82340000",
+        "confidence": "0.6600",
+        "agreement_count": null,
+        "source_systems": null,
+        "strategy": null,
+        "signal_tier": null,
+        "asset_class": "EQUITY",
+        "discord_channel": "freshpicks",
+        "discord_webhook": null,
+        "discord_message_id": null,
+        "event_type": "PICK_POSTED",
+        "pnl_pct": null,
+        "payload": null,
+        "created_at": "2026-03-04 03:19:15"
+      },
+      {
+        "id": 2,
+        "symbol": "NEARUSDT",
+        "direction": "SHORT",
+        "entry_price": "1.38700000",
+        "take_profit": "0.90480000",
+        "stop_loss": "1.45940000",
+        "confidence": "0.8650",
+        "agreement_count": null,
+        "source_systems": null,
+        "strategy": null,
+        "signal_tier": null,
+        "asset_class": "CRYPTO",
+        "discord_channel": "freshpicks",
+        "discord_webhook": null,
+        "discord_message_id": null,
+        "event_type": "PICK_POSTED",
+        "pnl_pct": null,
+        "payload": null,
+        "created_at": "2026-03-04 03:37:21"
+      },
+      {
+        "id": 3,
+        "symbol": "NEARUSDT",
+        "direction": "LONG",
+        "entry_price": "1.38700000",
+        "take_profit": "1.62810000",
+        "stop_loss": "1.24230000",
+        "confidence": "0.6790",
+        "agreement_count": null,
+        "source_systems": null,
+        "strategy": null,
+        "signal_tier": null,
+        "asset_class": "CRYPTO",
+        "discord_channel": "freshpicks",
+        "discord_webhook": null,
+        "discord_message_id": null,
+        "event_type": "PICK_POSTED",
+        "pnl_pct": null,
+        "payload": null,
+        "created_at": "2026-03-04 03:37:21"
+      }
+    ],
+    "elapsed_s": 0.64,
+    "meta": {
+      "table": "at_discord_notifications",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": "strategy",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "at_local_picks",
+    "approx_rows": 2103,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 27652,
+    "elapsed_s": 0.31,
+    "meta": {
+      "table": "at_local_picks",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": "source_system",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "gm_sec_13f_holdings",
+    "approx_rows": 2084,
+    "patterns": [
+      {
+        "type": "timestamp_cluster",
+        "top": [
+          {
+            "t": "2026-02-15 06:51:06",
+            "n": 1040
+          },
+          {
+            "t": "2026-02-11 01:23:50",
+            "n": 1033
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "real_rows": 2084,
+    "sample": [
+      {
+        "id": 1,
+        "cik": "0001336528",
+        "fund_name": "Bridgewater Associates",
+        "ticker": "GOOG",
+        "cusip": "02079K107",
+        "name_of_issuer": "ALPHABET INC",
+        "value_thousands": 1540217750,
+        "shares": 6324031,
+        "filing_quarter": "Q3-2025",
+        "filing_date": "2025-11-14",
+        "prev_shares": 0,
+        "change_pct": "0.0000",
+        "change_type": "new",
+        "created_at": "2026-02-11 01:23:50"
+      },
+      {
+        "id": 2,
+        "cik": "0001336528",
+        "fund_name": "Bridgewater Associates",
+        "ticker": "GOOGL",
+        "cusip": "02079K305",
+        "name_of_issuer": "ALPHABET INC",
+        "value_thousands": 1177569836,
+        "shares": 4843973,
+        "filing_quarter": "Q3-2025",
+        "filing_date": "2025-11-14",
+        "prev_shares": 0,
+        "change_pct": "0.0000",
+        "change_type": "new",
+        "created_at": "2026-02-11 01:23:50"
+      },
+      {
+        "id": 3,
+        "cik": "0001336528",
+        "fund_name": "Bridgewater Associates",
+        "ticker": "AMZN",
+        "cusip": "023135106",
+        "name_of_issuer": "AMAZON COM INC",
+        "value_thousands": 1278625494,
+        "shares": 5823316,
+        "filing_quarter": "Q3-2025",
+        "filing_date": "2025-11-14",
+        "prev_shares": 0,
+        "change_pct": "0.0000",
+        "change_type": "new",
+        "created_at": "2026-02-11 01:23:50"
+      }
+    ],
+    "elapsed_s": 0.15,
+    "meta": {
+      "table": "gm_sec_13f_holdings",
+      "pnl_col": null,
+      "sym_col": "ticker",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "gm_unified_picks",
+    "approx_rows": 1846,
+    "patterns": [
+      {
+        "type": "timestamp_cluster",
+        "top": [
+          {
+            "t": "2026-02-10 23:52:57",
+            "n": 363
+          },
+          {
+            "t": "2026-02-11 18:57:26",
+            "n": 339
+          },
+          {
+            "t": "2026-02-12 02:05:11",
+            "n": 254
+          },
+          {
+            "t": "2026-02-12 18:58:25",
+            "n": 223
+          },
+          {
+            "t": "2026-02-13 18:41:48",
+            "n": 202
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "real_rows": 1846,
+    "sample": [
+      {
+        "id": 1,
+        "source_system": "consolidated",
+        "source_page": "/findstocks/portfolio2/consolidated.html",
+        "source_id": 1,
+        "source_table": "consensus_tracked",
+        "pick_date": "2026-02-10",
+        "pick_time": "2026-02-10 13:00:42",
+        "asset_type": "stock",
+        "ticker": "AAPL",
+        "asset_name": "Apple Inc",
+        "direction": "LONG",
+        "algorithm_name": "Cursor Genius, Blue Chip Growth, Alpha Factor Quality, Alpha Factor Earnings, Alpha Factor Momentum,",
+        "algo_count": 7,
+        "entry_price": "278.12000000",
+        "target_price": "300.36960000",
+        "stop_loss_price": "266.99520000",
+        "target_pct": "8.0000",
+        "stop_loss_pct": "4.0000",
+        "confidence_score": 544,
+        "hold_period_hours": 0,
+        "metadata_json": null,
+        "status": "sl_hit",
+        "current_price": "261.73000000",
+        "current_return_pct": "-5.8931",
+        "peak_price": "278.12000000",
+        "trough_price": "261.73000000",
+        "exit_price": "261.73000000",
+        "exit_date": "2026-02-13 02:08:12",
+        "exit_reason": "stop_loss_hit",
+        "final_return_pct": "-5.8931",
+        "hold_hours": "61.13",
+        "dividends_earned": "0.0000",
+        "earnings_events": 0,
+        "total_return_pct": "-5.8931",
+        "created_at": "2026-02-10 23:52:57",
+        "updated_at": "2026-02-13 02:08:12"
+      },
+      {
+        "id": 2,
+        "source_system": "consolidated",
+        "source_page": "/findstocks/portfolio2/consolidated.html",
+        "source_id": 2,
+        "source_table": "consensus_tracked",
+        "pick_date": "2026-02-10",
+        "pick_time": "2026-02-10 13:00:42",
+        "asset_type": "stock",
+        "ticker": "GM",
+        "asset_name": "General Motors Company",
+        "direction": "LONG",
+        "algorithm_name": "Technical Momentum, Composite Rating",
+        "algo_count": 2,
+        "entry_price": "84.24000000",
+        "target_price": "90.97920000",
+        "stop_loss_price": "80.87040000",
+        "target_pct": "8.0000",
+        "stop_loss_pct": "4.0000",
+        "confidence_score": 175,
+        "hold_period_hours": 0,
+        "metadata_json": null,
+        "status": "sl_hit",
+        "current_price": "79.93000000",
+        "current_return_pct": "-5.1163",
+        "peak_price": "84.24000000",
+        "trough_price": "79.93000000",
+        "exit_price": "79.93000000",
+        "exit_date": "2026-02-13 02:08:12",
+        "exit_reason": "stop_loss_hit",
+        "final_return_pct": "-5.1163",
+        "hold_hours": "61.13",
+        "dividends_earned": "0.0000",
+        "earnings_events": 0,
+        "total_return_pct": "-5.1163",
+        "created_at": "2026-02-10 23:52:57",
+        "updated_at": "2026-02-13 02:08:12"
+      },
+      {
+        "id": 3,
+        "source_system": "consolidated",
+        "source_page": "/findstocks/portfolio2/consolidated.html",
+        "source_id": 3,
+        "source_table": "consensus_tracked",
+        "pick_date": "2026-02-10",
+        "pick_time": "2026-02-10 13:00:42",
+        "asset_type": "stock",
+        "ticker": "PFE",
+        "asset_name": "Pfizer Inc.",
+        "direction": "LONG",
+        "algorithm_name": "Technical Momentum, Composite Rating, CAN SLIM, Alpha Factor Value, Alpha Factor Earnings, Alpha Fac",
+        "algo_count": 8,
+        "entry_price": "27.22000000",
+        "target_price": "29.39760000",
+        "stop_loss_price": "26.13120000",
+        "target_pct": "8.0000",
+        "stop_loss_pct": "4.0000",
+        "confidence_score": 606,
+        "hold_period_hours": 0,
+        "metadata_json": null,
+        "status": "open",
+        "current_price": "27.22000000",
+        "current_return_pct": "0.0000",
+        "peak_price": "27.22000000",
+        "trough_price": "27.22000000",
+        "exit_price": "0E-8",
+        "exit_date": null,
+        "exit_reason": "",
+        "final_return_pct": "0.0000",
+        "hold_hours": "149.66",
+        "dividends_earned": "0.0000",
+        "earnings_events": 0,
+        "total_return_pct": "0.0000",
+        "created_at": "2026-02-10 23:52:57",
+        "updated_at": "2026-02-16 18:40:23"
+      }
+    ],
+    "elapsed_s": 0.24,
+    "meta": {
+      "table": "gm_unified_picks",
+      "pnl_col": null,
+      "sym_col": "ticker",
+      "strat_col": "source_system",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "at_permutation_picks",
+    "approx_rows": 1514,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 1614,
+    "elapsed_s": 0.1,
+    "meta": {
+      "table": "at_permutation_picks",
+      "pnl_col": "pnl_pct",
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": null,
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "fxp_pair_picks",
+    "approx_rows": 1184,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 1184,
+    "elapsed_s": 0.09,
+    "meta": {
+      "table": "fxp_pair_picks",
+      "pnl_col": null,
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "cr_pair_picks",
+    "approx_rows": 952,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 952,
+    "elapsed_s": 0.12,
+    "meta": {
+      "table": "cr_pair_picks",
+      "pnl_col": null,
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "daytrader_sim_trades",
+    "approx_rows": 838,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 838
+      }
+    ],
+    "errors": [],
+    "real_rows": 838,
+    "sample": [
+      {
+        "id": 1,
+        "sim_date": "2026-02-09",
+        "ticker": "META",
+        "strategy_name": "Momentum Continuation",
+        "source_table": "miracle_picks3",
+        "entry_price": "680.9900",
+        "exit_price": "680.9900",
+        "shares": 1,
+        "invested": "680.99",
+        "pnl": "0.00",
+        "return_pct": "0.0000",
+        "exit_reason": "no_data",
+        "algo_version": "original",
+        "created_at": "2026-02-09 20:41:33"
+      },
+      {
+        "id": 2,
+        "sim_date": "2026-02-09",
+        "ticker": "AMZN",
+        "strategy_name": "Mean Reversion Sniper",
+        "source_table": "miracle_picks2",
+        "entry_price": "210.2000",
+        "exit_price": "210.2000",
+        "shares": 1,
+        "invested": "210.20",
+        "pnl": "0.00",
+        "return_pct": "0.0000",
+        "exit_reason": "no_data",
+        "algo_version": "original",
+        "created_at": "2026-02-09 20:41:33"
+      },
+      {
+        "id": 3,
+        "sim_date": "2026-02-09",
+        "ticker": "BA",
+        "strategy_name": "CDR Zero-Fee Priority",
+        "source_table": "miracle_picks3",
+        "entry_price": "244.0000",
+        "exit_price": "244.0000",
+        "shares": 1,
+        "invested": "244.00",
+        "pnl": "0.00",
+        "return_pct": "0.0000",
+        "exit_reason": "no_data",
+        "algo_version": "original",
+        "created_at": "2026-02-09 20:41:33"
+      }
+    ],
+    "elapsed_s": 0.2,
+    "meta": {
+      "table": "daytrader_sim_trades",
+      "pnl_col": "pnl",
+      "sym_col": "ticker",
+      "strat_col": "strategy_name",
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "gm_sec_insider_trades",
+    "approx_rows": 714,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 714,
+    "elapsed_s": 0.09,
+    "meta": {
+      "table": "gm_sec_insider_trades",
+      "pnl_col": null,
+      "sym_col": "ticker",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "miracle_picks3",
+    "approx_rows": 644,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 644
+      }
+    ],
+    "errors": [],
+    "real_rows": 644,
+    "sample": [
+      {
+        "id": 1,
+        "ticker": "META",
+        "company_name": "Meta Platforms",
+        "strategy_name": "Momentum Continuation",
+        "scan_date": "2026-02-09",
+        "scan_time": "2026-02-09 18:52:46",
+        "entry_price": "680.9900",
+        "stop_loss_price": "659.5388",
+        "take_profit_price": "743.9816",
+        "stop_loss_pct": "3.15",
+        "take_profit_pct": "9.25",
+        "score": 78,
+        "confidence": "Very Strong",
+        "direction": "LONG",
+        "signals_json": "{\"sma20\":660.09,\"sma50\":659.56,\"pullback_dist\":0.2}",
+        "is_cdr": 1,
+        "is_canadian": 0,
+        "questrade_buy_fee": "0.00",
+        "questrade_sell_fee": "0.00",
+        "net_profit_if_tp": "62.99",
+        "risk_reward_ratio": "2.94",
+        "outcome": "lost",
+        "outcome_price": "659.5388",
+        "outcome_pct": "-3.1500",
+        "outcome_date": "2026-02-11",
+        "outcome_reason": "stop_loss",
+        "pick_hash": "c6c77a6e46dd9ab7d8c28340f316fe9e"
+      },
+      {
+        "id": 2,
+        "ticker": "INTC",
+        "company_name": "Intel Corp",
+        "strategy_name": "CDR Zero-Fee Priority",
+        "scan_date": "2026-02-09",
+        "scan_time": "2026-02-09 18:52:46",
+        "entry_price": "51.1600",
+        "stop_loss_price": "49.8810",
+        "take_profit_price": "53.7180",
+        "stop_loss_pct": "2.50",
+        "take_profit_pct": "5.00",
+        "score": 75,
+        "confidence": "Very Strong",
+        "direction": "LONG",
+        "signals_json": "{\"rsi\":53.95,\"sma20\":48.23,\"vol_ratio\":0.46}",
+        "is_cdr": 1,
+        "is_canadian": 0,
+        "questrade_buy_fee": "0.00",
+        "questrade_sell_fee": "0.00",
+        "net_profit_if_tp": "51.16",
+        "risk_reward_ratio": "2.00",
+        "outcome": "lost",
+        "outcome_price": "49.8810",
+        "outcome_pct": "-2.5000",
+        "outcome_date": "2026-02-11",
+        "outcome_reason": "stop_loss",
+        "pick_hash": "450bfea15f5fdbe42a0ec9feb0189674"
+      },
+      {
+        "id": 3,
+        "ticker": "NVDA",
+        "company_name": "NVIDIA Corp",
+        "strategy_name": "CDR Zero-Fee Priority",
+        "scan_date": "2026-02-09",
+        "scan_time": "2026-02-09 18:52:46",
+        "entry_price": "191.0550",
+        "stop_loss_price": "186.2786",
+        "take_profit_price": "200.6077",
+        "stop_loss_pct": "2.50",
+        "take_profit_pct": "5.00",
+        "score": 75,
+        "confidence": "Very Strong",
+        "direction": "LONG",
+        "signals_json": "{\"rsi\":61.46,\"sma20\":184.99,\"vol_ratio\":0.79}",
+        "is_cdr": 1,
+        "is_canadian": 0,
+        "questrade_buy_fee": "0.00",
+        "questrade_sell_fee": "0.00",
+        "net_profit_if_tp": "47.76",
+        "risk_reward_ratio": "2.00",
+        "outcome": "lost",
+        "outcome_price": "186.2786",
+        "outcome_pct": "-2.5000",
+        "outcome_date": "2026-02-13",
+        "outcome_reason": "stop_loss",
+        "pick_hash": "118bc64a87e76b47d5bce94343950400"
+      }
+    ],
+    "elapsed_s": 0.17,
+    "meta": {
+      "table": "miracle_picks3",
+      "pnl_col": "outcome",
+      "sym_col": "ticker",
+      "strat_col": "strategy_name",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "challenge_200_trades",
+    "approx_rows": 620,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 620,
+    "elapsed_s": 0.16,
+    "meta": {
+      "table": "challenge_200_trades",
+      "pnl_col": "pnl",
+      "sym_col": "ticker",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "goldmine_cursor_predictions",
+    "approx_rows": 478,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 2,
+        "rows": 478
+      }
+    ],
+    "errors": [],
+    "real_rows": 478,
+    "sample": [
+      {
+        "id": 1,
+        "prediction_id": "522643b9fbda93b4f0d50f1280b843fc",
+        "asset_class": "stocks",
+        "ticker": "GME",
+        "algorithm": "Volatility-Adjusted Momentum (V2)",
+        "direction": "long",
+        "entry_price": "24.820000",
+        "target_price": "26.061000",
+        "stop_loss": "24.075400",
+        "confidence_score": 65,
+        "source_system": "findstocks",
+        "logged_at": "2026-02-10 16:00:00",
+        "market_regime": "unknown",
+        "status": "open",
+        "exit_price": null,
+        "exit_date": null,
+        "pnl_pct": null,
+        "benchmark_return_pct": null,
+        "hold_days": null,
+        "resolved_at": null
+      },
+      {
+        "id": 2,
+        "prediction_id": "ac9716e0d16dd3fc932492bb2c5b8360",
+        "asset_class": "stocks",
+        "ticker": "AMD",
+        "algorithm": "Regime-Aware Reversion (V2)",
+        "direction": "long",
+        "entry_price": "213.570000",
+        "target_price": "224.248500",
+        "stop_loss": "207.162900",
+        "confidence_score": 69,
+        "source_system": "findstocks",
+        "logged_at": "2026-02-10 16:00:00",
+        "market_regime": "unknown",
+        "status": "open",
+        "exit_price": null,
+        "exit_date": null,
+        "pnl_pct": null,
+        "benchmark_return_pct": null,
+        "hold_days": null,
+        "resolved_at": null
+      },
+      {
+        "id": 3,
+        "prediction_id": "2de53fc5f01012b70ccbade24f05a192",
+        "asset_class": "stocks",
+        "ticker": "JNJ",
+        "algorithm": "Adversarial Trend (V2)",
+        "direction": "long",
+        "entry_price": "238.350000",
+        "target_price": "250.267500",
+        "stop_loss": "231.199500",
+        "confidence_score": 71,
+        "source_system": "findstocks",
+        "logged_at": "2026-02-10 16:00:00",
+        "market_regime": "unknown",
+        "status": "open",
+        "exit_price": null,
+        "exit_date": null,
+        "pnl_pct": null,
+        "benchmark_return_pct": null,
+        "hold_days": null,
+        "resolved_at": null
+      }
+    ],
+    "elapsed_s": 0.14,
+    "meta": {
+      "table": "goldmine_cursor_predictions",
+      "pnl_col": "pnl_pct",
+      "sym_col": "ticker",
+      "strat_col": "algorithm",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "mf2_backtest_trades",
+    "approx_rows": 450,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 450,
+    "elapsed_s": 0.1,
+    "meta": {
+      "table": "mf2_backtest_trades",
+      "pnl_col": "return_pct",
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "gm_failure_alerts",
+    "approx_rows": 414,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 414,
+    "elapsed_s": 0.08,
+    "meta": {
+      "table": "gm_failure_alerts",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": "source_system",
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "ua_predictions",
+    "approx_rows": 355,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 355,
+    "elapsed_s": 0.16,
+    "meta": {
+      "table": "ua_predictions",
+      "pnl_col": "pnl_pct",
+      "sym_col": "pair",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "cw_winners",
+    "approx_rows": 342,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 346
+      }
+    ],
+    "errors": [],
+    "real_rows": 346,
+    "sample": [
+      {
+        "id": 1,
+        "scan_id": "20260210113339",
+        "pair": "WLD_USDT",
+        "price_at_signal": 0.393,
+        "price_at_resolve": 0.3806,
+        "score": 74,
+        "factors_json": "{\"multi_timeframe_momentum\":{\"score\":20,\"max\":20,\"mom_4h\":2.21,\"mom_1h\":2.21},\"volume_surge\":{\"score\":14,\"max\":20,\"ratio\":2.92},\"rsi_sweet_spot\":{\"score\":15,\"max\":15,\"rsi\":56.4},\"above_moving_averages\":{\"score\":15,\"max\":15,\"price\":0.393,\"sma20\":0.387415,\"sma50\":0.38616},\"macd_bullish\":{\"score\":0,\"max\":10,\"macd\":0,\"signal\":0},\"higher_highs_lows\":{\"score\":0,\"max\":10,\"hh\":1,\"hl\":1},\"near_24h_high\":{\"score\":10,\"max\":10,\"position\":90.7}}",
+        "verdict": "LEAN_BUY",
+        "target_pct": 1.5,
+        "risk_pct": 1.5,
+        "pnl_pct": -3.1552,
+        "outcome": "loss",
+        "vol_usd_24h": 33867.92,
+        "chg_24h": 3.56,
+        "created_at": "2026-02-10 11:33:39",
+        "resolved_at": "2026-02-10 15:35:41"
+      },
+      {
+        "id": 2,
+        "scan_id": "20260210113829",
+        "pair": "WLD_USDT",
+        "price_at_signal": 0.3923,
+        "price_at_resolve": 0.3799,
+        "score": 80,
+        "factors_json": "{\"multi_timeframe_momentum\":{\"score\":20,\"max\":20,\"mom_4h\":2.03,\"mom_1h\":2.78},\"volume_surge\":{\"score\":20,\"max\":20,\"ratio\":3.29},\"rsi_sweet_spot\":{\"score\":15,\"max\":15,\"rsi\":55.7},\"above_moving_averages\":{\"score\":15,\"max\":15,\"price\":0.3923,\"sma20\":0.38738,\"sma50\":0.386132},\"macd_bullish\":{\"score\":0,\"max\":10,\"macd\":0,\"signal\":0},\"higher_highs_lows\":{\"score\":0,\"max\":10,\"hh\":1,\"hl\":1},\"near_24h_high\":{\"score\":10,\"max\":10,\"position\":86.6}}",
+        "verdict": "BUY",
+        "target_pct": 2.0,
+        "risk_pct": 1.5,
+        "pnl_pct": -3.1608,
+        "outcome": "loss",
+        "vol_usd_24h": 34302.33,
+        "chg_24h": 3.18,
+        "created_at": "2026-02-10 11:38:29",
+        "resolved_at": "2026-02-10 16:35:13"
+      },
+      {
+        "id": 3,
+        "scan_id": "20260210125003",
+        "pair": "PENDLE_USDT",
+        "price_at_signal": 1.151,
+        "price_at_resolve": 1.1354,
+        "score": 73,
+        "factors_json": "{\"multi_timeframe_momentum\":{\"score\":20,\"max\":20,\"mom_4h\":1.24,\"mom_1h\":0.88},\"volume_surge\":{\"score\":8,\"max\":20,\"ratio\":1.9},\"rsi_sweet_spot\":{\"score\":15,\"max\":15,\"rsi\":53.6},\"above_moving_averages\":{\"score\":15,\"max\":15,\"price\":1.151,\"sma20\":1.13281,\"sma50\":1.131196},\"macd_bullish\":{\"score\":0,\"max\":10,\"macd\":0,\"signal\":0},\"higher_highs_lows\":{\"score\":5,\"max\":10,\"hh\":2,\"hl\":1},\"near_24h_high\":{\"score\":10,\"max\":10,\"position\":91.9}}",
+        "verdict": "LEAN_BUY",
+        "target_pct": 1.5,
+        "risk_pct": 1.5,
+        "pnl_pct": -1.3553,
+        "outcome": "loss",
+        "vol_usd_24h": 55532.98,
+        "chg_24h": 3.11,
+        "created_at": "2026-02-10 12:50:03",
+        "resolved_at": "2026-02-10 17:40:07"
+      }
+    ],
+    "elapsed_s": 0.14,
+    "meta": {
+      "table": "cw_winners",
+      "pnl_col": "outcome",
+      "sym_col": "pair",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "gm_system_health",
+    "approx_rows": 272,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 272,
+    "elapsed_s": 0.09,
+    "meta": {
+      "table": "gm_system_health",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": "source_system",
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "miracle_picks2",
+    "approx_rows": 249,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 249
+      }
+    ],
+    "errors": [],
+    "real_rows": 249,
+    "sample": [
+      {
+        "id": 1,
+        "ticker": "AMZN",
+        "strategy_name": "Mean Reversion Sniper",
+        "scan_date": "2026-02-09",
+        "scan_time": "2026-02-09 18:51:39",
+        "entry_price": "210.2000",
+        "stop_loss_price": "203.4316",
+        "take_profit_price": "235.1928",
+        "stop_loss_pct": "3.22",
+        "take_profit_pct": "11.89",
+        "score": 78,
+        "confidence": "high",
+        "signals_json": "{\"zscore\":-2.5271,\"sma20\":235.1875,\"sma50\":232.912,\"vol_ratio\":1.22}",
+        "is_cdr": 1,
+        "questrade_fee": "0.00",
+        "net_profit_if_tp": "118.90",
+        "risk_reward_ratio": "3.69",
+        "outcome": "loser",
+        "outcome_price": "203.4316",
+        "outcome_pct": "-3.2200",
+        "outcome_date": "2026-02-11",
+        "pick_hash": "9ba0d1fc6910f9e5164e93ac0e2a02bd2a4d4000"
+      },
+      {
+        "id": 2,
+        "ticker": "SMCI",
+        "strategy_name": "Earnings Catalyst Runner",
+        "scan_date": "2026-02-09",
+        "scan_time": "2026-02-09 18:51:39",
+        "entry_price": "33.7200",
+        "stop_loss_price": "32.0340",
+        "take_profit_price": "37.0920",
+        "stop_loss_pct": "5.00",
+        "take_profit_pct": "10.00",
+        "score": 60,
+        "confidence": "medium",
+        "signals_json": "{\"catalyst_return\":13.78,\"catalyst_vol_ratio\":3.59,\"days_ago\":3}",
+        "is_cdr": 0,
+        "questrade_fee": "34.43",
+        "net_profit_if_tp": "65.57",
+        "risk_reward_ratio": "2.00",
+        "outcome": "loser",
+        "outcome_price": "32.0340",
+        "outcome_pct": "-5.0000",
+        "outcome_date": "2026-02-11",
+        "pick_hash": "95315a95c24b41da65a43addb9f1595852fd02ae"
+      },
+      {
+        "id": 3,
+        "ticker": "SNAP",
+        "strategy_name": "Oversold Bounce",
+        "scan_date": "2026-02-09",
+        "scan_time": "2026-02-09 18:51:39",
+        "entry_price": "5.1850",
+        "stop_loss_price": "5.0383",
+        "take_profit_price": "5.8072",
+        "stop_loss_pct": "2.83",
+        "take_profit_pct": "12.00",
+        "score": 60,
+        "confidence": "medium",
+        "signals_json": "{\"rsi\":18.21,\"bb_lower\":5.1091,\"bb_middle\":7.0213,\"red_days\":13,\"reversal_candle\":true}",
+        "is_cdr": 0,
+        "questrade_fee": "36.19",
+        "net_profit_if_tp": "83.81",
+        "risk_reward_ratio": "4.24",
+        "outcome": "loser",
+        "outcome_price": "5.0383",
+        "outcome_pct": "-2.8293",
+        "outcome_date": "2026-02-11",
+        "pick_hash": "68c64103630e062909531ec082d57f0a11d00efe"
+      }
+    ],
+    "elapsed_s": 0.12,
+    "meta": {
+      "table": "miracle_picks2",
+      "pnl_col": "outcome",
+      "sym_col": "ticker",
+      "strat_col": "strategy_name",
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "lm_sports_daily_picks",
+    "approx_rows": 222,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 222,
+    "elapsed_s": 0.12,
+    "meta": {
+      "table": "lm_sports_daily_picks",
+      "pnl_col": "pnl",
+      "sym_col": null,
+      "strat_col": "algorithm",
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": null,
+      "is_probe": false
+    }
+  },
+  {
+    "table": "lm_trades",
+    "approx_rows": 200,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 200,
+    "elapsed_s": 0.15,
+    "meta": {
+      "table": "lm_trades",
+      "pnl_col": "realized_pct",
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "daytrader_sim_days",
+    "approx_rows": 176,
+    "patterns": [
+      {
+        "type": "constant_pnl_cohort",
+        "cohorts": [
+          {
+            "pnl_round": "0.0000",
+            "n": 176,
+            "dist_entries": null
+          }
+        ]
+      },
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 176
+      }
+    ],
+    "errors": [],
+    "real_rows": 176,
+    "sample": [
+      {
+        "id": 1,
+        "sim_date": "2026-02-09",
+        "budget": "500.00",
+        "picks_used": 5,
+        "total_invested": "1377.41",
+        "total_pnl": "0.00",
+        "return_pct": "0.0000",
+        "wins": 0,
+        "losses": 5,
+        "best_pick_ticker": "META",
+        "best_pick_pct": "0.0000",
+        "worst_pick_ticker": "META",
+        "worst_pick_pct": "0.0000",
+        "algo_version": "original",
+        "cumulative_pnl": "0.00",
+        "created_at": "2026-02-09 20:41:33"
+      },
+      {
+        "id": 2,
+        "sim_date": "2026-02-09",
+        "budget": "500.00",
+        "picks_used": 5,
+        "total_invested": "1377.41",
+        "total_pnl": "0.00",
+        "return_pct": "0.0000",
+        "wins": 0,
+        "losses": 5,
+        "best_pick_ticker": "META",
+        "best_pick_pct": "0.0000",
+        "worst_pick_ticker": "META",
+        "worst_pick_pct": "0.0000",
+        "algo_version": "revised",
+        "cumulative_pnl": "0.00",
+        "created_at": "2026-02-09 20:41:33"
+      },
+      {
+        "id": 3,
+        "sim_date": "2026-02-10",
+        "budget": "500.00",
+        "picks_used": 5,
+        "total_invested": "1540.24",
+        "total_pnl": "0.00",
+        "return_pct": "0.0000",
+        "wins": 0,
+        "losses": 5,
+        "best_pick_ticker": "AMZN",
+        "best_pick_pct": "0.0000",
+        "worst_pick_ticker": "AMZN",
+        "worst_pick_pct": "0.0000",
+        "algo_version": "original",
+        "cumulative_pnl": "0.00",
+        "created_at": "2026-02-10 03:31:07"
+      }
+    ],
+    "elapsed_s": 0.14,
+    "meta": {
+      "table": "daytrader_sim_days",
+      "pnl_col": "return_pct",
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "gm_news_sentiment",
+    "approx_rows": 140,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 140,
+    "elapsed_s": 0.09,
+    "meta": {
+      "table": "gm_news_sentiment",
+      "pnl_col": null,
+      "sym_col": "ticker",
+      "strat_col": "source",
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "at_signal_outcomes",
+    "approx_rows": 121,
+    "patterns": [
+      {
+        "type": "fixed_bracket",
+        "distinct_pnl": 1,
+        "rows": 121
+      }
+    ],
+    "errors": [],
+    "real_rows": 121,
+    "sample": [
+      {
+        "id": 1,
+        "symbol": "ATOM-USD",
+        "direction": "LONG",
+        "entry_price": "2.23789716",
+        "take_profit": "2.57702300",
+        "stop_loss": "2.03442200",
+        "exit_price": "1.83400000",
+        "outcome": "LOSS",
+        "pnl_pct": "-18.0481",
+        "source_system": "kimi_signal_tracker",
+        "strategy": null,
+        "asset_class": "CRYPTO",
+        "opened_at": null,
+        "closed_at": null,
+        "created_at": "2026-03-04 17:59:31"
+      },
+      {
+        "id": 2,
+        "symbol": "APT21794-USD",
+        "direction": "LONG",
+        "entry_price": "0.92000026",
+        "take_profit": "1.13604900",
+        "stop_loss": "0.79037100",
+        "exit_price": "0.94800000",
+        "outcome": "WIN",
+        "pnl_pct": "3.0434",
+        "source_system": "kimi_signal_tracker",
+        "strategy": null,
+        "asset_class": "CRYPTO",
+        "opened_at": null,
+        "closed_at": null,
+        "created_at": "2026-03-04 17:59:31"
+      },
+      {
+        "id": 3,
+        "symbol": "BTC-USD",
+        "direction": "LONG",
+        "entry_price": "67515.13281250",
+        "take_profit": "78375.78780700",
+        "stop_loss": "60998.73981600",
+        "exit_price": "66753.72000000",
+        "outcome": "LOSS",
+        "pnl_pct": "-1.1278",
+        "source_system": "kimi_signal_tracker",
+        "strategy": null,
+        "asset_class": "CRYPTO",
+        "opened_at": null,
+        "closed_at": null,
+        "created_at": "2026-03-04 17:59:31"
+      }
+    ],
+    "elapsed_s": 0.12,
+    "meta": {
+      "table": "at_signal_outcomes",
+      "pnl_col": "outcome",
+      "sym_col": "symbol",
+      "strat_col": "source_system",
+      "dir_col": "direction",
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": false
+    }
+  },
+  {
+    "table": "crypto_exchange_netflow",
+    "approx_rows": 20,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 20,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.06,
+    "meta": {
+      "table": "crypto_exchange_netflow",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "KIMI_GOLDMINE_SOURCES",
+    "approx_rows": 14,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 14,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.08,
+    "meta": {
+      "table": "KIMI_GOLDMINE_SOURCES",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_assets",
+    "approx_rows": 14,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 14,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.08,
+    "meta": {
+      "table": "crypto_assets",
+      "pnl_col": null,
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "KIMI_GOLDMINE_ALERTS",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.08,
+    "meta": {
+      "table": "KIMI_GOLDMINE_ALERTS",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "KIMI_GOLDMINE_DAILY_SNAPSHOT",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "KIMI_GOLDMINE_DAILY_SNAPSHOT",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "KIMI_GOLDMINE_PERFORMANCE",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.08,
+    "meta": {
+      "table": "KIMI_GOLDMINE_PERFORMANCE",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "KIMI_GOLDMINE_PICKS",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "KIMI_GOLDMINE_PICKS",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "KIMI_GOLDMINE_WINNERS",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "KIMI_GOLDMINE_WINNERS",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_indicators",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.06,
+    "meta": {
+      "table": "crypto_indicators",
+      "pnl_col": null,
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_ohlcv",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "crypto_ohlcv",
+      "pnl_col": null,
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "timestamp",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_patterns",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "crypto_patterns",
+      "pnl_col": null,
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_signals",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "crypto_signals",
+      "pnl_col": "pnl_percent",
+      "sym_col": "symbol",
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": "entry_price",
+      "ts_col": "created_at",
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_whale_movements",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.07,
+    "meta": {
+      "table": "crypto_whale_movements",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": null,
+      "is_probe": true
+    }
+  },
+  {
+    "table": "crypto_whale_wallets",
+    "approx_rows": 0,
+    "patterns": [],
+    "errors": [],
+    "real_rows": 0,
+    "skipped": "row_count_under_100",
+    "elapsed_s": 0.08,
+    "meta": {
+      "table": "crypto_whale_wallets",
+      "pnl_col": null,
+      "sym_col": null,
+      "strat_col": null,
+      "dir_col": null,
+      "entry_col": null,
+      "ts_col": null,
+      "is_probe": true
+    }
+  }
+]

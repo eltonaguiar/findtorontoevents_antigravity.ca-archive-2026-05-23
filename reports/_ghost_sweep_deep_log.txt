@@ -1,0 +1,350 @@
+================================================================================
+RAPID_SIGNALS deep-dive
+================================================================================
+
+--- outcome distinct values + counts ---
+   {'outcome': 'win', 'n': '17730'}
+   {'outcome': 'loss', 'n': '17622'}
+
+--- status distinct values ---
+   {'status': 'closed', 'n': '35352'}
+
+--- rows where outcome IS NOT NULL grouped by status ---
+   {'status': 'closed', 'n': '35352'}
+
+--- sample rows ---
+   {'signal_id': '1', 'strategy_name': 'quality-minus-junk', 'pair': 'XOM', 'signal_type': 'long', 'entry_price': '152.36000100', 'status': 'closed', 'outcome': 'loss', 'created_at': '2026-02-19 14:49:46'}
+   {'signal_id': '2', 'strategy_name': 'quality-momentum-scout', 'pair': 'XOM', 'signal_type': 'long', 'entry_price': '152.13999900', 'status': 'closed', 'outcome': 'loss', 'created_at': '2026-02-19 14:49:46'}
+   {'signal_id': '3', 'strategy_name': 'quality-minus-junk', 'pair': 'XOM', 'signal_type': 'long', 'entry_price': '152.36000100', 'status': 'closed', 'outcome': 'loss', 'created_at': '2026-02-19 14:49:46'}
+   {'signal_id': '4', 'strategy_name': 'quality-momentum-scout', 'pair': 'XOM', 'signal_type': 'long', 'entry_price': '152.13999900', 'status': 'closed', 'outcome': 'loss', 'created_at': '2026-02-19 14:49:46'}
+   {'signal_id': '5', 'strategy_name': 'quality-minus-junk', 'pair': 'XOM', 'signal_type': 'long', 'entry_price': '152.36000100', 'status': 'closed', 'outcome': 'loss', 'created_at': '2026-02-19 14:49:46'}
+
+================================================================================
+AT_CONSENSUS_PICKS deep-dive
+================================================================================
+
+--- top constant cohorts (n>50, dist_entries<=2) ---
+   {'symbol': 'SPY', 'direction': 'LONG', 'pnl_r': '-1.3358', 'n': '287', 'de': '1', 'dtp': '1'}
+   {'symbol': 'QQQ', 'direction': 'LONG', 'pnl_r': '0.0000', 'n': '283', 'de': '2', 'dtp': '2'}
+   {'symbol': 'ETHUSDT', 'direction': 'LONG', 'pnl_r': '1.8748', 'n': '187', 'de': '1', 'dtp': '1'}
+   {'symbol': 'BTCUSDT', 'direction': 'LONG', 'pnl_r': '6.3688', 'n': '111', 'de': '1', 'dtp': '1'}
+   {'symbol': 'SOLUSDT', 'direction': 'LONG', 'pnl_r': '-0.6186', 'n': '105', 'de': '2', 'dtp': '2'}
+   {'symbol': 'TLT', 'direction': 'LONG', 'pnl_r': '-0.6464', 'n': '78', 'de': '1', 'dtp': '1'}
+   {'symbol': 'XRPUSDT', 'direction': 'LONG', 'pnl_r': '1.4493', 'n': '70', 'de': '1', 'dtp': '2'}
+   {'symbol': 'SOLUSDT', 'direction': 'LONG', 'pnl_r': '-4.7968', 'n': '60', 'de': '2', 'dtp': '2'}
+
+--- sample SPY -1.3358 cohort ---
+   {'id': 'e2c71c3a-0379-4adb-b824-9a3fb9aec836', 'symbol': 'SPY', 'direction': 'LONG', 'entry_price': '671.01001000', 'take_profit': '684.45537250', 'stop_loss': '662.04643500', 'pnl_pct': '-1.3358', 'status': 'LOST', 'generated_at': '2026-03-06 21:01:27', 'closed_at': '2026-03-13 19:44:11', 'exit_price': '661.61500000'}
+   {'id': 'afd4b0e9-be5f-470a-82e5-e0a296f56ee8', 'symbol': 'SPY', 'direction': 'LONG', 'entry_price': '671.01001000', 'take_profit': '684.45537250', 'stop_loss': '662.04643500', 'pnl_pct': '-1.3358', 'status': 'LOST', 'generated_at': '2026-03-06 21:34:13', 'closed_at': '2026-03-13 19:46:08', 'exit_price': '661.53000000'}
+   {'id': 'c45cf95e-feb7-475d-a13d-20d54ab02f81', 'symbol': 'SPY', 'direction': 'LONG', 'entry_price': '671.01001000', 'take_profit': '684.45537250', 'stop_loss': '662.04643500', 'pnl_pct': '-1.3358', 'status': 'LOST', 'generated_at': '2026-03-06 21:55:08', 'closed_at': '2026-03-13 19:46:08', 'exit_price': '661.53000000'}
+   {'id': '90bfa5c9-9079-4498-8c10-9004a378e8b5', 'symbol': 'SPY', 'direction': 'LONG', 'entry_price': '671.01001000', 'take_profit': '684.45537250', 'stop_loss': '662.04643500', 'pnl_pct': '-1.3358', 'status': 'LOST', 'generated_at': '2026-03-06 22:15:45', 'closed_at': '2026-03-13 19:46:08', 'exit_price': '661.53000000'}
+   {'id': '31979d50-f946-412d-acba-8c976e806d17', 'symbol': 'SPY', 'direction': 'LONG', 'entry_price': '671.01001000', 'take_profit': '684.45537250', 'stop_loss': '662.04643500', 'pnl_pct': '-1.3358', 'status': 'LOST', 'generated_at': '2026-03-06 22:49:35', 'closed_at': '2026-03-13 19:46:08', 'exit_price': '661.53000000'}
+
+--- entry_price + tp distinct on SPY -1.3358 cohort ---
+   {'n': '287', 'de': '1', 'dxp': '6', 'dgen': '287', 'dclose': '56'}
+
+--- status dist ---
+   {'status': 'LOST', 'n': '5363'}
+   {'status': 'WON', 'n': '3315'}
+   {'status': 'OPEN', 'n': '2235'}
+   {'status': 'EXPIRED', 'n': '540'}
+
+================================================================================
+AT_DISCORD_NOTIFICATIONS deep-dive
+================================================================================
+
+--- pnl_pct distribution ---
+   {'pnl_pct': None, 'n': '40242'}
+
+--- sample ---
+   {'id': '1', 'symbol': 'TLT', 'direction': 'LONG', 'entry_price': '89.43000000', 'pnl_pct': None, 'strategy': None, 'created_at': '2026-03-04 03:19:15'}
+   {'id': '2', 'symbol': 'NEARUSDT', 'direction': 'SHORT', 'entry_price': '1.38700000', 'pnl_pct': None, 'strategy': None, 'created_at': '2026-03-04 03:37:21'}
+   {'id': '3', 'symbol': 'NEARUSDT', 'direction': 'LONG', 'entry_price': '1.38700000', 'pnl_pct': None, 'strategy': None, 'created_at': '2026-03-04 03:37:21'}
+
+================================================================================
+TRADING_PICKS deep-dive
+================================================================================
+
+--- biggest timestamp clusters ---
+   {'created_at': None, 'n': '2834', 'dsym': '172', 'dstr': '61', 'dsrc': '33'}
+   {'created_at': '2026-03-27 16:49:02', 'n': '207', 'dsym': '3', 'dstr': '1', 'dsrc': '1'}
+   {'created_at': '2026-04-18 19:02:59', 'n': '161', 'dsym': '161', 'dstr': '1', 'dsrc': '1'}
+   {'created_at': '2026-04-18 19:43:44', 'n': '161', 'dsym': '161', 'dstr': '1', 'dsrc': '1'}
+   {'created_at': '2026-04-18 21:07:33', 'n': '161', 'dsym': '160', 'dstr': '1', 'dsrc': '1'}
+   {'created_at': '2026-04-19 00:00:14', 'n': '161', 'dsym': '161', 'dstr': '2', 'dsrc': '1'}
+   {'created_at': '2026-04-19 01:27:26', 'n': '160', 'dsym': '160', 'dstr': '1', 'dsrc': '1'}
+   {'created_at': '2026-04-19 03:02:16', 'n': '160', 'dsym': '160', 'dstr': '1', 'dsrc': '1'}
+   {'created_at': '2026-03-19 11:50:50', 'n': '140', 'dsym': '27', 'dstr': '24', 'dsrc': '3'}
+   {'created_at': '2026-02-22 13:38:39', 'n': '109', 'dsym': '40', 'dstr': '109', 'dsrc': '1'}
+
+--- biggest constant cohorts ---
+
+--- status dist ---
+   {'status': 'OPEN', 'n': '49671'}
+   {'status': 'active', 'n': '4847'}
+   {'status': 'LOST', 'n': '3090'}
+   {'status': 'WON', 'n': '2557'}
+   {'status': 'EXPIRED', 'n': '1358'}
+   {'status': 'SL_HIT', 'n': '827'}
+   {'status': 'TP_HIT', 'n': '635'}
+   {'status': 'LOSS', 'n': '546'}
+   {'status': 'CLOSED', 'n': '177'}
+   {'status': 'SIGNAL', 'n': '154'}
+
+--- pnl_pct distinct count ---
+   {'dpnl': '3703', 'total': '64283', 'nulls': '51639'}
+
+================================================================================
+MIRACLE_PICKS3 deep-dive (n=644 distinct_pnl=1)
+================================================================================
+
+--- outcome distribution ---
+   {'outcome': 'lost', 'n': '344'}
+   {'outcome': 'won', 'n': '258'}
+   {'outcome': 'pending', 'n': '42'}
+
+--- sample ---
+   {'id': '1', 'ticker': 'META', 'strategy_name': 'Momentum Continuation', 'entry_price': '680.9900', 'take_profit_price': '743.9816', 'outcome': 'lost', 'scan_date': '2026-02-09'}
+   {'id': '2', 'ticker': 'INTC', 'strategy_name': 'CDR Zero-Fee Priority', 'entry_price': '51.1600', 'take_profit_price': '53.7180', 'outcome': 'lost', 'scan_date': '2026-02-09'}
+   {'id': '3', 'ticker': 'NVDA', 'strategy_name': 'CDR Zero-Fee Priority', 'entry_price': '191.0550', 'take_profit_price': '200.6077', 'outcome': 'lost', 'scan_date': '2026-02-09'}
+
+================================================================================
+MIRACLE_PICKS2 deep-dive
+================================================================================
+
+--- outcome distribution ---
+   {'outcome': 'loser', 'n': '117'}
+   {'outcome': 'expired', 'n': '115'}
+   {'outcome': 'winner', 'n': '14'}
+   {'outcome': 'pending', 'n': '3'}
+
+================================================================================
+DAYTRADER_SIM_TRADES deep-dive
+================================================================================
+
+--- pnl distribution ---
+   {'pnl': '0.00', 'n': '838'}
+
+--- sample ---
+   {'id': '1', 'ticker': 'META', 'strategy_name': 'Momentum Continuation', 'entry_price': '680.9900', 'exit_price': '680.9900', 'pnl': '0.00', 'sim_date': '2026-02-09'}
+   {'id': '2', 'ticker': 'AMZN', 'strategy_name': 'Mean Reversion Sniper', 'entry_price': '210.2000', 'exit_price': '210.2000', 'pnl': '0.00', 'sim_date': '2026-02-09'}
+   {'id': '3', 'ticker': 'BA', 'strategy_name': 'CDR Zero-Fee Priority', 'entry_price': '244.0000', 'exit_price': '244.0000', 'pnl': '0.00', 'sim_date': '2026-02-09'}
+
+================================================================================
+CW_WINNERS deep-dive
+================================================================================
+
+--- outcome distribution ---
+   {'outcome': 'loss', 'n': '163'}
+   {'outcome': 'win', 'n': '100'}
+   {'outcome': 'partial_loss', 'n': '40'}
+   {'outcome': 'partial_win', 'n': '39'}
+   {'outcome': None, 'n': '4'}
+
+--- verdict distribution ---
+   {'verdict': 'LEAN_BUY', 'n': '186'}
+   {'verdict': 'BUY', 'n': '151'}
+   {'verdict': 'STRONG_BUY', 'n': '9'}
+
+--- sample ---
+   {'id': '1', 'pair': 'WLD_USDT', 'price_at_signal': '0.393', 'price_at_resolve': '0.3806', 'verdict': 'LEAN_BUY', 'target_pct': '1.5', 'outcome': 'loss'}
+   {'id': '2', 'pair': 'WLD_USDT', 'price_at_signal': '0.3923', 'price_at_resolve': '0.3799', 'verdict': 'BUY', 'target_pct': '2.0', 'outcome': 'loss'}
+   {'id': '3', 'pair': 'PENDLE_USDT', 'price_at_signal': '1.151', 'price_at_resolve': '1.1354', 'verdict': 'LEAN_BUY', 'target_pct': '1.5', 'outcome': 'loss'}
+
+================================================================================
+AT_SIGNAL_OUTCOMES deep-dive
+================================================================================
+
+--- outcome distribution ---
+   {'outcome': 'LOSS', 'n': '49'}
+   {'outcome': 'OPEN', 'n': '38'}
+   {'outcome': 'EXPIRED', 'n': '13'}
+   {'outcome': 'WIN', 'n': '13'}
+   {'outcome': 'CLOSED', 'n': '6'}
+   {'outcome': 'SL_HIT', 'n': '2'}
+
+--- pnl_pct distribution ---
+   {'pnl_r': '0.0000', 'n': '8'}
+   {'pnl_r': None, 'n': '6'}
+   {'pnl_r': '-6.5000', 'n': '5'}
+   {'pnl_r': '-5.2835', 'n': '3'}
+   {'pnl_r': '-7.1700', 'n': '2'}
+   {'pnl_r': '-0.7900', 'n': '2'}
+   {'pnl_r': '-7.2667', 'n': '2'}
+   {'pnl_r': '-1.4384', 'n': '2'}
+   {'pnl_r': '-6.3936', 'n': '2'}
+   {'pnl_r': '-3.3308', 'n': '2'}
+
+--- sample ---
+   {'id': '1', 'symbol': 'ATOM-USD', 'direction': 'LONG', 'entry_price': '2.23789716', 'exit_price': '1.83400000', 'pnl_pct': '-18.0481', 'outcome': 'LOSS', 'source_system': 'kimi_signal_tracker'}
+   {'id': '2', 'symbol': 'APT21794-USD', 'direction': 'LONG', 'entry_price': '0.92000026', 'exit_price': '0.94800000', 'pnl_pct': '3.0434', 'outcome': 'WIN', 'source_system': 'kimi_signal_tracker'}
+   {'id': '3', 'symbol': 'BTC-USD', 'direction': 'LONG', 'entry_price': '67515.13281250', 'exit_price': '66753.72000000', 'pnl_pct': '-1.1278', 'outcome': 'LOSS', 'source_system': 'kimi_signal_tracker'}
+
+================================================================================
+DAYTRADER_SIM_DAYS deep-dive (n=176 distinct_pnl=1 ALL ZEROES?)
+================================================================================
+
+--- return_pct dist ---
+   {'return_pct': '0.0000', 'n': '176'}
+
+--- sample ---
+   {'id': '1', 'sim_date': '2026-02-09', 'total_invested': '1377.41', 'total_pnl': '0.00', 'return_pct': '0.0000', 'wins': '0', 'losses': '5'}
+   {'id': '2', 'sim_date': '2026-02-09', 'total_invested': '1377.41', 'total_pnl': '0.00', 'return_pct': '0.0000', 'wins': '0', 'losses': '5'}
+   {'id': '3', 'sim_date': '2026-02-10', 'total_invested': '1540.24', 'total_pnl': '0.00', 'return_pct': '0.0000', 'wins': '0', 'losses': '5'}
+   {'id': '4', 'sim_date': '2026-02-10', 'total_invested': '1540.24', 'total_pnl': '0.00', 'return_pct': '0.0000', 'wins': '0', 'losses': '5'}
+   {'id': '5', 'sim_date': '2026-02-10', 'total_invested': '1540.24', 'total_pnl': '0.00', 'return_pct': '0.0000', 'wins': '0', 'losses': '5'}
+
+================================================================================
+AT_RAW_PICKS — NEW finding: alpha_engine MATICUSDT LONG @ -15.0 cohort
+================================================================================
+Traceback (most recent call last):
+  File "E:\findtorontoevents_antigravity.ca\tools\ghost_sweep_2026_05_08_deep.py", line 144, in <module>
+    q("""SELECT id, source_system, symbol, direction, entry_price, take_profit, stop_loss, pnl_pct, created_at, status
+    ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         FROM at_raw_picks WHERE source_system='alpha_engine' AND symbol='MATICUSDT' AND ROUND(pnl_pct,4)=-15.0 LIMIT 3"""))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\findtorontoevents_antigravity.ca\tools\ghost_sweep_2026_05_08_deep.py", line 14, in q
+    cur.execute(sql, params)
+    ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\cursors.py", line 153, in execute
+    result = self._query(query)
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\cursors.py", line 322, in _query
+    conn.query(q)
+    ~~~~~~~~~~^^^
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\connections.py", line 575, in query
+    self._affected_rows = self._read_query_result(unbuffered=unbuffered)
+                          ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\connections.py", line 826, in _read_query_result
+    result.read()
+    ~~~~~~~~~~~^^
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\connections.py", line 1203, in read
+    first_packet = self.connection._read_packet()
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\connections.py", line 782, in _read_packet
+    packet.raise_for_error()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\protocol.py", line 219, in raise_for_error
+    err.raise_mysql_exception(self._data)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "C:\Users\zerou\AppData\Local\Programs\Python\Python314\Lib\site-packages\pymysql\err.py", line 150, in raise_mysql_exception
+    raise errorclass(errno, errval)
+pymysql.err.OperationalError: (1054, "Unknown column 'created_at' in 'field list'")
+AT_RAW_PICKS — NEW finding: alpha_engine MATICUSDT LONG @ -15.0 cohort
+================================================================================
+
+--- at_raw_picks columns ---
+   {'COLUMN_NAME': 'aggregation_run_id'}
+   {'COLUMN_NAME': 'asset_class'}
+   {'COLUMN_NAME': 'closed_at'}
+   {'COLUMN_NAME': 'confidence'}
+   {'COLUMN_NAME': 'created_by'}
+   {'COLUMN_NAME': 'dedup_hash'}
+   {'COLUMN_NAME': 'direction'}
+   {'COLUMN_NAME': 'entry_price'}
+   {'COLUMN_NAME': 'exit_price'}
+   {'COLUMN_NAME': 'exit_reason'}
+  ... +16 more
+
+--- alpha_engine MATIC -15 cohort sample ---
+   {'id': '00633cb8-edb3-49a8-a6b6-2d881aaa51bc', 'source_system': 'alpha_engine', 'symbol': 'MATICUSDT', 'direction': 'LONG', 'entry_price': '0.37940000', 'take_profit': '0.38505714', 'stop_loss': '0.37657143', 'pnl_pct': '-15.0000', 'status': 'CLOSED'}
+   {'id': '0083f2bf-5eef-4c44-9bb9-476b45c9ced4', 'source_system': 'alpha_engine', 'symbol': 'MATICUSDT', 'direction': 'LONG', 'entry_price': '0.37940000', 'take_profit': '0.38505714', 'stop_loss': '0.37657143', 'pnl_pct': '-15.0000', 'status': 'CLOSED'}
+   {'id': '009b5089-36d0-414c-904b-4e196aec562c', 'source_system': 'alpha_engine', 'symbol': 'MATICUSDT', 'direction': 'LONG', 'entry_price': '0.37940000', 'take_profit': '0.38505714', 'stop_loss': '0.37657143', 'pnl_pct': '-15.0000', 'status': 'CLOSED'}
+
+================================================================================
+SIMULATION_GRID schema + sample
+================================================================================
+
+--- columns ---
+   {'COLUMN_NAME': 'algo_combo', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'algorithm', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'batch_id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'commission', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'created_at', 'DATA_TYPE': 'datetime'}
+   {'COLUMN_NAME': 'direction', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'final_value', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'hold_days', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'max_drawdown_pct', 'DATA_TYPE': 'decimal'}
+  ... +11 more
+
+--- sample ---
+   {'id': '1', 'batch_id': '0', 'direction': 'LONG', 'algorithm': '13F Hedge Fund Clone', 'algo_combo': '', 'tp': '3.00', 'sl': '2.00', 'hold_days': '1', 'commission': '0.00', 'regime': 'all', 'total_trades': '160', 'winning_trades': '41', 'win_rate': '25.63', 'total_return_pct': '-11.8356', 'final_value': '8816.44', 'max_drawdown_pct': '12.2631', 'sharpe_ratio': '-0.6528', 'profit_factor': '0.0000', 'total_pnl': '-1183.56', 'total_commissions': '0.00', 'created_at': '2026-04-26 06:38:10'}
+   {'id': '2', 'batch_id': '0', 'direction': 'LONG', 'algorithm': '13F Hedge Fund Clone', 'algo_combo': '', 'tp': '3.00', 'sl': '2.00', 'hold_days': '2', 'commission': '0.00', 'regime': 'all', 'total_trades': '161', 'winning_trades': '53', 'win_rate': '32.92', 'total_return_pct': '-9.9001', 'final_value': '9009.99', 'max_drawdown_pct': '10.3002', 'sharpe_ratio': '-0.4368', 'profit_factor': '0.0000', 'total_pnl': '-990.01', 'total_commissions': '0.00', 'created_at': '2026-04-26 06:38:10'}
+
+================================================================================
+ALPHA_PICKS schema + outcome cols
+================================================================================
+
+--- columns ---
+   {'COLUMN_NAME': 'avoid_reasons', 'DATA_TYPE': 'text'}
+   {'COLUMN_NAME': 'conviction', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'created_at', 'DATA_TYPE': 'datetime'}
+   {'COLUMN_NAME': 'entry_price', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'expected_horizon', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'pick_date', 'DATA_TYPE': 'date'}
+   {'COLUMN_NAME': 'pick_hash', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'position_size_pct', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'rationale', 'DATA_TYPE': 'text'}
+  ... +7 more
+
+--- sample ---
+   {'id': '1', 'ticker': 'GOOGL', 'strategy': 'Alpha Factor Momentum', 'pick_date': '2026-02-09', 'entry_price': '325.1100', 'score': '91.0800', 'conviction': 'high', 'expected_horizon': '1m', 'risk_level': 'Medium', 'position_size_pct': '8.0000', 'stop_loss_pct': '20.0000', 'take_profit_pct': '40.0000', 'rationale': 'Rank #1 in Alpha Factor Momentum. Composite: 66.8. Regime: c', 'top_factors': 'Momentum: 91.1; Earnings: 86.5; Growth: 80.4', 'avoid_reasons': '', 'pick_hash': '36c0b126fa3c98122cd603ab8aa40fe48c97d115', 'created_at': '2026-02-09 18:26:50'}
+
+================================================================================
+STOCK_PICKS schema
+================================================================================
+
+--- columns ---
+   {'COLUMN_NAME': 'algorithm_id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'algorithm_name', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'entry_price', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'indicators_json', 'DATA_TYPE': 'text'}
+   {'COLUMN_NAME': 'pick_date', 'DATA_TYPE': 'date'}
+   {'COLUMN_NAME': 'pick_hash', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'pick_time', 'DATA_TYPE': 'datetime'}
+   {'COLUMN_NAME': 'rating', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'risk_level', 'DATA_TYPE': 'varchar'}
+  ... +6 more
+
+================================================================================
+FXP_PAIR_PICKS schema
+================================================================================
+
+--- cols ---
+   {'COLUMN_NAME': 'algorithm_id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'algorithm_name', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'direction', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'entry_price', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'pick_date', 'DATA_TYPE': 'date'}
+   {'COLUMN_NAME': 'pick_hash', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'pick_time', 'DATA_TYPE': 'datetime'}
+   {'COLUMN_NAME': 'rating', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'risk_level', 'DATA_TYPE': 'varchar'}
+  ... +3 more
+
+================================================================================
+CR_PAIR_PICKS schema
+================================================================================
+
+--- cols ---
+   {'COLUMN_NAME': 'algorithm_id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'algorithm_name', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'direction', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'entry_price', 'DATA_TYPE': 'decimal'}
+   {'COLUMN_NAME': 'id', 'DATA_TYPE': 'int'}
+   {'COLUMN_NAME': 'pick_date', 'DATA_TYPE': 'date'}
+   {'COLUMN_NAME': 'pick_hash', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'pick_time', 'DATA_TYPE': 'datetime'}
+   {'COLUMN_NAME': 'rating', 'DATA_TYPE': 'varchar'}
+   {'COLUMN_NAME': 'rationale_json', 'DATA_TYPE': 'text'}
+  ... +4 more
+
+================================================================================
+LM_ARENA_BETS (sports DB) deep-dive
+================================================================================
+  total rows: {'n': 344}
+  status dist:
+    {'status': 'pending', 'n': 344}
+  cols: ['actual_away_score', 'actual_home_score', 'away_team', 'bet_amount', 'bookmaker', 'commence_time', 'ev_pct', 'event_id', 'home_team', 'id', 'implied_prob', 'market', 'odds', 'pick', 'pick_point', 'placed_at', 'pnl', 'potential_payout', 'rating_grade', 'rating_score', 'result', 'settled_at', 'sport', 'status', 'strategy_id']
