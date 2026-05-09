@@ -4603,6 +4603,14 @@ def _compound_equal_weight_capped_sequence(
     Each trade's ``pnl_pct`` is treated as a percent return on one unit of capital,
     capped at +/- ``max_pnl_pct`` to match headline summation, then multiplied in
     timestamp order (tie-break by symbol).
+
+    DEPRECATED 2026-05-09: at large N (>1000) the metric balloons unboundedly
+    even with tight per-trade caps (mean ~0.11%/trade × 9634 trades → e^10.6
+    ≈ 4M%, ceiling-clamped to 9999%). Prefer ``_compound_rolling_window`` for
+    headline display and ``_compound_per_day_geomean_annualized`` for an
+    annualized rate. Kept for back-compat — callers may still import it. See
+    PR replacing `total_pnl_pct_compounded_ew` semantics with rolling+geomean
+    keys (T1.4 + loop2 #6 redesign).
     """
     if not picks:
         return 0.0
@@ -4616,6 +4624,125 @@ def _compound_equal_weight_capped_sequence(
         capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
         prod *= 1.0 + capped / 100.0
     return round((prod - 1.0) * 100.0, 2)
+
+
+def _compound_rolling_window(
+    picks: list[dict], window: int = 100, max_pnl_pct: float = 10.0
+) -> float:
+    """Geometric compound of the LAST ``window`` resolved trades (chronological).
+
+    Replaces _compound_equal_weight_capped_sequence for headline display: the
+    headline number tracks recent performance (last 100 trades) instead of the
+    full ledger, so the metric stays bounded as N grows. Per-trade pnl_pct is
+    capped at +/- ``max_pnl_pct`` (default 10%) to neutralize price-stamp bugs
+    that the resolved-pick filter doesn't catch.
+
+    Returns the compound return % over the window. Empty input → 0.0.
+    """
+    if not picks:
+        return 0.0
+
+    def _sort_key(p: dict) -> tuple[str, str]:
+        return (str(p.get("timestamp") or ""), str(p.get("symbol") or ""))
+
+    sorted_picks = sorted(picks, key=_sort_key)
+    tail = sorted_picks[-window:] if len(sorted_picks) > window else sorted_picks
+
+    prod = 1.0
+    for p in tail:
+        raw = float(p.get("pnl_pct", 0) or 0)
+        capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
+        prod *= 1.0 + capped / 100.0
+    return round((prod - 1.0) * 100.0, 2)
+
+
+def _compound_per_day_geomean_annualized(
+    picks: list[dict],
+    max_pnl_pct: float = 10.0,
+    sanity_cap: float = 9999.0,
+) -> float | None:
+    """Annualized geometric mean of daily portfolio PnL%.
+
+    Steps:
+      1. Group resolved picks by day (YYYY-MM-DD prefix of timestamp).
+      2. Sum capped per-trade pnl_pct within each day → daily_pnl[day]
+         (each trade is 1 unit of capital; daily sum = portfolio day return
+         under equal-weight sizing).
+      3. Compute mean daily return mu_d (in %).
+      4. Annualize geometrically: ((1 + mu_d/100) ^ 252 - 1) * 100.
+      5. Clamp at +/- ``sanity_cap`` (and floor at -99% = total wipeout).
+
+    Returns None when there are <2 days of data (insufficient sample).
+    """
+    if not picks:
+        return None
+
+    daily: dict[str, float] = defaultdict(float)
+    for p in picks:
+        ts = str(p.get("timestamp") or "")
+        if len(ts) < 10 or ts[4] != "-":
+            continue
+        day = ts[:10]
+        raw = float(p.get("pnl_pct", 0) or 0)
+        capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
+        daily[day] += capped
+
+    if len(daily) < 2:
+        return None
+
+    daily_vals = list(daily.values())
+    mean_daily = sum(daily_vals) / len(daily_vals)
+    try:
+        annualized = ((1.0 + mean_daily / 100.0) ** 252 - 1.0) * 100.0
+    except (OverflowError, ValueError):
+        annualized = sanity_cap if mean_daily > 0 else -99.0
+
+    if annualized > sanity_cap:
+        annualized = sanity_cap
+    elif annualized < -99.0:
+        annualized = -99.0
+    return round(annualized, 2)
+
+
+def _per_trade_sharpe(
+    picks: list[dict], days_span: int | None = None
+) -> tuple[float, float]:
+    """Per-trade Sharpe + annualized variant.
+
+    Returns ``(sharpe_per_trade, sharpe_per_trade_annualized)``. When variance
+    is zero (or n<2), returns (0.0, 0.0) — never raises.
+
+    Per-trade Sharpe = mean(pnl_pct) / stdev(pnl_pct). Annualized version
+    estimates trades_per_year from ``days_span`` (calendar days observed) and
+    scales by sqrt(trades_per_year). When ``days_span`` is None, falls back
+    to len(picks) for the annualization factor (degenerate but stable).
+
+    Comment for callers (see also `mercury_net_sharpe_daily` block):
+      - Use **daily Sharpe** for portfolio-aggregate Sharpe (institutional /
+        Morningstar-comparable; collapses intra-day vol).
+      - Use **per-trade Sharpe** for strategy-quality Sharpe (each trade is
+        an independent draw; what KPI tables typically want).
+    """
+    trade_pnls = [
+        float(p.get("pnl_pct", 0) or 0)
+        for p in picks
+        if p.get("pnl_pct") is not None
+    ]
+    n = len(trade_pnls)
+    if n < 2:
+        return (0.0, 0.0)
+
+    mean_t = sum(trade_pnls) / n
+    var_t = sum((x - mean_t) ** 2 for x in trade_pnls) / (n - 1)
+    std_t = math.sqrt(var_t)
+    if std_t <= 0:
+        return (0.0, 0.0)
+
+    sharpe = mean_t / std_t
+    days = days_span if (days_span and days_span > 0) else n
+    trades_per_year = (n / days) * 252
+    annual = sharpe * math.sqrt(max(trades_per_year, 1.0))
+    return (round(sharpe, 4), round(annual, 4))
 
 
 def _outcome_bucket_from_pnl(
@@ -12744,6 +12871,17 @@ def generate():
         total_pnl_pct_compounded_ew = 9999.0
     elif total_pnl_pct_compounded_ew is not None and total_pnl_pct_compounded_ew < -99:
         total_pnl_pct_compounded_ew = -99.0
+    # T1.4 redesign (2026-05-09): rolling-window compound (last 100 trades)
+    # is the bounded headline replacement for the unbounded full-ledger EW
+    # compound. Per-day geomean × 252 is the annualized rate companion. Both
+    # use a 10% per-trade cap (looser than the 2% summary-cap above because
+    # the rolling window already bounds N).
+    total_pnl_pct_compounded_rolling_100 = _compound_rolling_window(
+        resolved_closed, window=100, max_pnl_pct=10.0
+    )
+    total_pnl_pct_geomean_annualized = _compound_per_day_geomean_annualized(
+        resolved_closed, max_pnl_pct=10.0
+    )
     total_win_pnl = sum(
         max(0, min(_MAX_PNL_SUMMARY, float(p.get("pnl_pct", 0) or 0)))
         for p in resolved_closed
@@ -12780,6 +12918,16 @@ def generate():
     mercury_daily_vol = None
     mercury_net_sharpe = None
     mercury_rolling_30d_dd = None
+    # loop2 #6 redesign (2026-05-09): keep the daily-aggregated Sharpe (valid
+    # for portfolio-aggregate / institutional comparison) AND emit a per-trade
+    # Sharpe (strategy-quality signal). Annualization rules:
+    #   - daily Sharpe → × sqrt(252)              (calendar-day basis)
+    #   - per-trade Sharpe → × sqrt(trades_per_year)  (estimated from span)
+    # See `_per_trade_sharpe()` docstring for guidance on which to cite.
+    mercury_net_sharpe_daily = None
+    mercury_net_sharpe_daily_annual = None
+    mercury_net_sharpe_per_trade = None
+    mercury_net_sharpe_per_trade_annual = None
     if len(daily_pnl) >= 2:
         daily_returns = sorted(daily_pnl.items())  # sorted by date
         daily_vals = [v for _, v in daily_returns]
@@ -12803,9 +12951,20 @@ def generate():
             )
             # Annualize: multiply by sqrt(252) for reference
             mercury_net_sharpe_annual = round(mercury_net_sharpe * math.sqrt(252), 2)
+            mercury_net_sharpe_daily = mercury_net_sharpe
+            mercury_net_sharpe_daily_annual = mercury_net_sharpe_annual
         else:
             mercury_net_sharpe = 0.0
             mercury_net_sharpe_annual = 0.0
+            mercury_net_sharpe_daily = 0.0
+            mercury_net_sharpe_daily_annual = 0.0
+
+        # Per-trade Sharpe (strategy-quality lens). Pass days_span = number of
+        # observed days so the annualization factor is calibrated to the data
+        # window rather than degenerating to sqrt(N).
+        _spt, _spt_annual = _per_trade_sharpe(resolved_closed, days_span=total_days)
+        mercury_net_sharpe_per_trade = _spt
+        mercury_net_sharpe_per_trade_annual = _spt_annual
 
         # Rolling 30-day max drawdown
         # NOTE: daily_pnl[day] is a SUM of pnl_pct across all trades that day.
@@ -14278,6 +14437,11 @@ def generate():
             "total_pnl_pct": total_pnl_pct_compounded_ew,
             "total_pnl_pct_sum_raw": total_pnl,  # deprecated, retained for debugging
             "total_pnl_pct_compounded_ew": total_pnl_pct_compounded_ew,
+            # T1.4 redesign (2026-05-09): bounded headline replacements for the
+            # unbounded full-ledger EW compound. Rolling = last 100 trades only;
+            # geomean_annualized = ((1 + mu_d/100)^252 - 1) * 100 from daily means.
+            "total_pnl_pct_compounded_rolling_100": total_pnl_pct_compounded_rolling_100,
+            "total_pnl_pct_geomean_annualized": total_pnl_pct_geomean_annualized,
             "profit_factor": overall_pf,
             "avg_win": overall_avg_win,
             "avg_loss": overall_avg_loss,
@@ -14289,6 +14453,13 @@ def generate():
             "daily_volatility_pct": mercury_daily_vol,
             "net_sharpe": mercury_net_sharpe,
             "net_sharpe_annual": mercury_net_sharpe_annual,
+            # loop2 #6 redesign (2026-05-09): explicit daily-vs-per-trade Sharpe
+            # split. Daily = portfolio-aggregate (institutional/Morningstar);
+            # per-trade = strategy-quality (each trade independent draw).
+            "net_sharpe_daily": mercury_net_sharpe_daily,
+            "net_sharpe_daily_annual": mercury_net_sharpe_daily_annual,
+            "net_sharpe_per_trade": mercury_net_sharpe_per_trade,
+            "net_sharpe_per_trade_annual": mercury_net_sharpe_per_trade_annual,
             "rolling_30d_max_dd": mercury_rolling_30d_dd,
             "signal_to_trade_pct": mercury_signal_to_trade,
             "regime_win_rates": regime_wr if regime_wr else None,
