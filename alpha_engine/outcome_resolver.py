@@ -199,6 +199,56 @@ YFINANCE_TIMEOUT_SECS = 15
 # downstream consumers can distinguish post-fix data without schema migration.
 # v2.1 increment for the bugfix bundle (retry cap + empty-list guard + yfinance timeout).
 RESOLVER_VERSION = "v2.1"
+# v2.2 (2026-05-09) — Time-exit replay sub-revision.  Kept on the v2.1 string
+# to preserve backwards-compat with downstream pinning (see
+# tests/test_outcome_resolver_v21_bugfixes.py).  Use RESOLVER_SUBVERSION when
+# you need to identify the time-exit-replay path specifically.
+RESOLVER_SUBVERSION = "v2.2"
+
+# v2.2 (2026-05-09) — Per-asset-class TIME_EXIT window for non-crypto picks.
+# Mirrors audit_trail/universal_pick_resolver.MAX_HOLD_HOURS_BY_CLASS so a pick
+# that has aged past this window with no TP/SL touch can be resolved at the
+# LAST OHLC BAR'S CLOSE (real time-exit pnl) instead of retrying-then-breakeven.
+#
+# Root cause this fixes: pre-v2.2 the no-touch + aged path would call
+# _resolve_retry_needed=True → MAX_RESOLVE_RETRIES → breakeven force-close at
+# entry with pnl_pct=0.0 status=FLAT. That hid real winners and losers in the
+# noise floor and dropped them out of WR aggregations.
+NON_CRYPTO_MAX_HOLD_HOURS_BY_CLASS = {
+    "EQUITY":    96,
+    "ETF":       96,
+    "COMMODITY": 96,
+    "FUTURES":   96,
+    "STOCK":     96,
+    "INDEX":     96,
+    "FOREX":    120,
+    "BOND":     120,
+}
+NON_CRYPTO_MAX_HOLD_HOURS_DEFAULT = 96
+
+
+def _non_crypto_max_hold_hours(asset_class) -> int:
+    """Return the per-asset-class TIME_EXIT window for non-crypto picks (hours)."""
+    return NON_CRYPTO_MAX_HOLD_HOURS_BY_CLASS.get(
+        str(asset_class or "").upper(),
+        NON_CRYPTO_MAX_HOLD_HOURS_DEFAULT,
+    )
+
+
+def _pick_age_hours(pick: dict) -> Optional[float]:
+    """Return how long a pick has been open in hours, or None if unparseable.
+
+    Tries entry_date / entry_time / created_at / timestamp in that order.
+    """
+    for key in ("entry_date", "entry_time", "created_at", "timestamp",
+                "opened_at", "scan_time"):
+        raw = pick.get(key)
+        if not raw:
+            continue
+        parsed = _parse_utc_timestamp(str(raw))
+        if parsed:
+            return (datetime.now(timezone.utc) - parsed).total_seconds() / 3600.0
+    return None
 
 # ---------------------------------------------------------------------------
 # Yahoo Finance symbols (forex, equity, commodity, bond)
@@ -760,21 +810,44 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
             pick["_replay_bar_date"] = hit.get("bar_date", "")
         else:
             # Neither TP nor SL was touched in the window.
-            # v2.1 (2026-05-02): increment retry counter here too (not only
-            # in the breakeven fallback below). Otherwise picks stuck on the
-            # no-touch path loop forever — Copilot review of Kimi's PR #609
-            # caught this. After MAX_RESOLVE_RETRIES, fall through to the
-            # breakeven block which will force-close at entry.
-            retry_count = int(pick.get("_resolve_retry_count", 0) or 0) + 1
-            pick["_resolve_retry_count"] = retry_count
-            if retry_count < MAX_RESOLVE_RETRIES:
-                pick["_resolve_retry_needed"] = True
+            #
+            # v2.2 (2026-05-09): if the pick has aged past its per-asset-class
+            # MAX_HOLD window, resolve at the LAST OHLC BAR'S CLOSE (real
+            # time-exit pnl) instead of retry-then-breakeven. This was the
+            # core no_resolve bug — non-crypto picks with valid OHLC but no
+            # TP/SL touch were stuck in an infinite retry → breakeven loop
+            # that hid real winners and losers in the noise floor.
+            #
+            # Direction-aware pnl is computed downstream by compute_pnl()
+            # using the existing direction/entry; we just supply effective_exit.
+            age_h = _pick_age_hours(pick)
+            max_hold_h = _non_crypto_max_hold_hours(asset_class)
+            if age_h is not None and age_h >= max_hold_h:
+                last_bar = ohlc_window[-1]
+                last_close = float(last_bar.get("close", 0) or 0)
+                if last_close > 0:
+                    effective_exit = last_close
+                    exit_reason = "TIME_EXIT_REPLAY"
+                    pick["_replay_bar_date"] = last_bar.get("date", "")
+                    pick["_time_exit_age_hours"] = round(age_h, 1)
+                    pick["_resolver_subversion"] = RESOLVER_SUBVERSION
+                else:
+                    # Last bar has no usable close — fall through to retry path.
+                    pick["_resolver_v2_no_touch"] = True
+            if effective_exit is None:
+                # v2.1 retry path preserved for picks too young to time-exit.
+                # Increment retry counter; after MAX_RESOLVE_RETRIES, fall
+                # through to the breakeven block which force-closes at entry.
+                retry_count = int(pick.get("_resolve_retry_count", 0) or 0) + 1
+                pick["_resolve_retry_count"] = retry_count
+                if retry_count < MAX_RESOLVE_RETRIES:
+                    pick["_resolve_retry_needed"] = True
+                    pick["_resolver_v2_no_touch"] = True
+                    return pick
+                # else: retries exhausted — fall through to effective_exit=None
+                # → breakeven block force-closes at entry with status=FLAT and
+                # exit_reason=RESOLVE_FAILED_MAX_RETRIES.
                 pick["_resolver_v2_no_touch"] = True
-                return pick
-            # else: retries exhausted — fall through to effective_exit=None
-            # → breakeven block force-closes at entry with status=FLAT and
-            # exit_reason=RESOLVE_FAILED_MAX_RETRIES.
-            pick["_resolver_v2_no_touch"] = True
     elif is_non_crypto and (ohlc_window is None or len(ohlc_window) == 0):
         # v2.1 (2026-05-02): empty/missing ohlc_window for non-crypto. Refuse
         # to close at live spot — this was the legacy bug AND the bug that the
