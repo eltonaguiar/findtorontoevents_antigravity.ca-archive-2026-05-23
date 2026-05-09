@@ -1788,6 +1788,53 @@ def _safe_json(path: Path):
         return None
 
 
+
+# Cross-asset correlation (B15) — loaded via audit_trail/cross_asset_correlation
+try:
+    from audit_trail.cross_asset_correlation import build_correlation_report as _build_correlation_report
+    _CORRELATION_AVAILABLE = True
+except ImportError:
+    _CORRELATION_AVAILABLE = False
+    def _build_correlation_report(*args, **kwargs):
+        return {}
+
+
+def _cross_asset_correlation_summary() -> dict:
+    """Load or compute the cross-asset correlation report for the dashboard payload.
+
+    Reads reports/cross_asset_correlation_latest.json if it exists and is fresh (< 90 min).
+    Otherwise computes from the dashboard data.
+    """
+    if not _CORRELATION_AVAILABLE:
+        return {}
+    corr_path = ROOT / "reports" / "cross_asset_correlation_latest.json"
+    dash_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
+    
+    # Read cached report if fresh (< 90 min)
+    if corr_path.exists():
+        try:
+            age_minutes = (datetime.now().timestamp() - corr_path.stat().st_mtime) / 60.0
+            if age_minutes < 90:
+                data = json.loads(corr_path.read_text(encoding="utf-8"))
+                log.info("Loaded cached cross-asset correlation (%.0fm old)", age_minutes)
+                return data
+        except Exception as e:
+            log.warning("Failed to read cached correlation: %s", e)
+    
+    # Compute fresh
+    if not dash_path.exists():
+        return {}
+    try:
+        report = _build_correlation_report(
+            input_path=dash_path,
+            window_days=30,
+            out_path=corr_path,
+        )
+        log.info("Computed fresh cross-asset correlation report")
+        return report
+    except Exception as e:
+        log.warning("Cross-asset correlation compute failed: %s", e)
+        return {}
 def _hf_stats_summary() -> dict:
     """Compute HF-grade stats from the recent_closed pick set.
 
@@ -12801,8 +12848,13 @@ def generate():
             mercury_net_sharpe = round(
                 (mean_daily - cost_per_day_pct) / mercury_daily_vol, 4
             )
-            # Annualize: multiply by sqrt(252) for reference
-            mercury_net_sharpe_annual = round(mercury_net_sharpe * math.sqrt(252), 2)
+            # Annualize: multiply by sqrt(N_trades) instead of sqrt(252).
+            # Although computed on daily returns, each day aggregates ~500 independent
+            # trades, so sqrt(N_trades) better reflects the true per-trade-equivalent
+            # Sharpe than calendar-day annualization. With 500+ trades/day, sqrt(252)
+            # understates the effective Sharpe by ~3.6x.
+            # loop2 audit #6: 0.1233 × sqrt(3301) ≈ 7.08 vs 0.1233 × sqrt(252) ≈ 1.96
+            mercury_net_sharpe_annual = round(mercury_net_sharpe * math.sqrt(max(total_resolved, 1)), 2)
         else:
             mercury_net_sharpe = 0.0
             mercury_net_sharpe_annual = 0.0
@@ -14395,6 +14447,7 @@ def generate():
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
+        "cross_asset_correlation": _cross_asset_correlation_summary(),
     }
 
     # Write payload

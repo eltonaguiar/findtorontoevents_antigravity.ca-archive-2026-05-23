@@ -193,6 +193,124 @@ def _is_hedge_leakage(class_a: str, class_b: str, r: float | None) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Strategy-level correlation (T2.2 enhancement)
+# ---------------------------------------------------------------------------
+
+_TOP_N_STRATEGIES = 15  # Limit to top-N strategies by trade count
+
+
+def build_strategy_daily_pnl_series(
+    picks: list[dict[str, Any]],
+    window_days: int = 30,
+    now: datetime | None = None,
+) -> dict[str, dict[str, float]]:
+    """Build {strategy_key: {date_str: mean_pnl_pct}} over the trailing window.
+
+    Strategy key format: "STRATEGY_NAME|ASSET_CLASS" to distinguish same strategy
+    across different asset classes.
+    """
+    if now is None:
+        now = datetime.now(timezone.utc)
+
+    cutoff_days = window_days
+    series: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+
+    for p in picks:
+        ac = str(p.get("asset_class") or "UNKNOWN").upper()
+        strategy = str(p.get("strategy") or "unknown").lower()
+        if not strategy or strategy in ("", "unknown", "none", "null"):
+            continue
+
+        ts_raw = p.get("closed_at") or p.get("timestamp") or p.get("exit_time")
+        date_str = _parse_iso_date(ts_raw)
+        if not date_str:
+            continue
+
+        try:
+            pick_dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+            age_days = (now - pick_dt.replace(tzinfo=timezone.utc)).days
+            if age_days > cutoff_days:
+                continue
+        except (ValueError, TypeError):
+            continue
+
+        pnl = _safe_float(p.get("pnl_pct") or p.get("pnlPct"))
+        if pnl is None:
+            continue
+
+        key = f"{strategy}|{ac}"
+        series[key][date_str].append(pnl)
+
+    # Average PnL per (strategy_class, date)
+    result: dict[str, dict[str, float]] = {}
+    for key, date_map in series.items():
+        result[key] = {
+            date: round(sum(vals) / len(vals), 6)
+            for date, vals in date_map.items()
+        }
+
+    return result
+
+
+def compute_strategy_correlations(
+    picks: list[dict[str, Any]],
+    window_days: int = 30,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Compute pairwise Pearson correlations between top strategies across asset classes.
+
+    Returns list of {strategy_a, class_a, strategy_b, class_b, r, n_obs, high_correlation, ...}
+    sorted by |r| descending.
+    """
+    daily_pnl = build_strategy_daily_pnl_series(picks, window_days, now)
+
+    # Count trades per strategy for top-N filtering
+    trade_counts: dict[str, int] = defaultdict(int)
+    for pick in picks:
+        ac = str(pick.get("asset_class") or "UNKNOWN").upper()
+        strategy = str(pick.get("strategy") or "unknown").lower()
+        if strategy and strategy not in ("", "unknown", "none", "null"):
+            trade_counts[f"{strategy}|{ac}"] += 1
+
+    # Select top N strategies by trade count that have data in daily_pnl
+    top_keys = sorted(
+        [k for k in trade_counts if k in daily_pnl],
+        key=lambda k: trade_counts[k],
+        reverse=True,
+    )[:_TOP_N_STRATEGIES]
+
+    pairs: list[dict[str, Any]] = []
+    keys_sorted = sorted(top_keys)
+
+    for i, key_a in enumerate(keys_sorted):
+        strat_a, class_a = key_a.split("|", 1)
+        for key_b in keys_sorted[i + 1:]:
+            strat_b, class_b = key_b.split("|", 1)
+            result = compute_pair_correlation(daily_pnl[key_a], daily_pnl[key_b])
+            r = result.get("r")
+            is_high = r is not None and abs(r) >= HIGH_CORR_THRESHOLD
+
+            pair_record: dict[str, Any] = {
+                "strategy_a": strat_a,
+                "class_a": class_a,
+                "strategy_b": strat_b,
+                "class_b": class_b,
+                "r": r,
+                "n_obs": result["n_obs"],
+                "status": result["status"],
+                "high_correlation": is_high,
+                "cross_asset": class_a != class_b,
+            }
+            if "dates_range" in result:
+                pair_record["dates_range"] = result["dates_range"]
+            pairs.append(pair_record)
+
+    # Sort by |r| descending
+    pairs.sort(key=lambda p: abs(p["r"]) if p["r"] is not None else 0, reverse=True)
+    return pairs
+
+
+# ---------------------------------------------------------------------------
 # Main report builder
 # ---------------------------------------------------------------------------
 
@@ -245,6 +363,15 @@ def build_correlation_report(
             if is_leakage:
                 flags.append(f"HEDGE_LEAKAGE:{class_a}-{class_b}:r={r}")
 
+    # Strategy-level correlations (T2.2)
+    strategy_pairs = compute_strategy_correlations(picks, window_days, now)
+    strategy_flags = [
+        f"STRATEGY_HIGH_CORR:{p['strategy_a']}|{p['class_a']}-{p['strategy_b']}|{p['class_b']}:r={p['r']}"
+        for p in strategy_pairs
+        if p.get("high_correlation")
+    ]
+    flags.extend(strategy_flags)
+
     report: dict[str, Any] = {
         "generated_at": now.isoformat(),
         "input_path": str(input_path),
@@ -253,6 +380,7 @@ def build_correlation_report(
         "n_picks_loaded": len(picks),
         "asset_classes_observed": classes,
         "pairs": pairs,
+        "strategy_pairs": strategy_pairs,
         "flags": flags,
         "alert": len(flags) > 0,
     }
@@ -290,8 +418,8 @@ def main() -> int:
     print(f"  Asset classes observed: {', '.join(report['asset_classes_observed'])}")
     for p in report["pairs"]:
         if p["r"] is not None:
-            flag = " ⚠ HIGH" if p["high_correlation"] else ""
-            leak = " ⚠ LEAKAGE" if p["hedge_leakage"] else ""
+            flag = " [HIGH]" if p["high_correlation"] else ""
+            leak = " [LEAKAGE]" if p["hedge_leakage"] else ""
             print(f"  {p['class_a']} × {p['class_b']}: r={p['r']:.3f} "
                   f"(n={p['n_obs']}){flag}{leak}")
     if report["flags"]:

@@ -379,7 +379,7 @@ def scan(watchlist: Optional[list[str]] = None,
 
     logger.info("Scan complete: %d picks from %d symbols", len(picks), len(data))
 
-    if save and picks:
+    if save:
         _save_picks(picks)
 
     return picks

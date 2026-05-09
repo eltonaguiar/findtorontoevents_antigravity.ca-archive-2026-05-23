@@ -975,6 +975,118 @@ a:hover { text-decoration: underline; }
 })();
 </script>
 
+<!-- B15 CROSS-ASSET CORRELATION - class-level + strategy-level correlation matrix from
+     audit_trail/cross_asset_correlation.py. Renders class-level heatmap and flags
+     high-correlation strategy pairs across asset classes.
+     Source key: cross_asset_correlation (top-level payload from dashboard_generator.py). -->
+<div id="cross-asset-correlation-card" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(251,146,60,0.08),rgba(245,158,11,0.05));border:1px solid rgba(251,146,60,0.35);border-radius:12px;color:#e0e7ff;display:none">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <span style="font-size:1.05em;font-weight:700;color:#fb923c;letter-spacing:0.4px">&#x1F504; Cross-Asset Correlation (B15)</span>
+    <span style="color:#cbd5e1;font-size:0.88em">Daily PnL correlation across asset classes (30d window). High |r| &gt; 0.6 flagged: <span style="color:#ef4444">concentration risk</span>. Negative pairs: natural hedge.</span>
+    <span id="corr-card-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="corr-card-body">
+    <div style="font-size:0.85em;color:#94a3b8;font-style:italic">Loading&hellip;</div>
+  </div>
+  <div id="corr-card-flags" style="margin-top:10px;display:none"></div>
+</div>
+<script>
+(function renderCrossAssetCorrelation(){
+  function pickRColor(r){
+    if (r === null || r === undefined || isNaN(r)) return "#94a3b8";
+    var absR = Math.abs(r);
+    if (absR >= 0.6) return "#ef4444";
+    if (absR >= 0.4) return "#f59e0b";
+    if (absR >= 0.2) return "#60a5fa";
+    return "#94a3b8";
+  }
+  function fmtR(r){
+    if (r === null || r === undefined || isNaN(r)) return "\u2014";
+    return (r >= 0 ? "+" : "") + Number(r).toFixed(3);
+  }
+  function render(){
+    var host = document.getElementById("corr-card-body");
+    var flagsEl = document.getElementById("corr-card-flags");
+    var meta = document.getElementById("corr-card-meta");
+    var card = document.getElementById("cross-asset-correlation-card");
+    if (!host || !card) return;
+    var corr = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.cross_asset_correlation) || null;
+    if (!corr || !corr.pairs || !corr.pairs.length){
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    if (meta && corr.generated_at) meta.textContent = "updated " + String(corr.generated_at).slice(0,19).replace("T"," ");
+    var pairs = corr.pairs || [];
+    var classes = [];
+    var seen = {};
+    pairs.forEach(function(p){
+      if (!seen[p.class_a]){ seen[p.class_a]=true; classes.push(p.class_a); }
+      if (!seen[p.class_b]){ seen[p.class_b]=true; classes.push(p.class_b); }
+    });
+    var lookup = {};
+    pairs.forEach(function(p){
+      lookup[p.class_a + "|" + p.class_b] = { r: p.r, n: p.n_obs, high: p.high_correlation };
+      lookup[p.class_b + "|" + p.class_a] = { r: p.r, n: p.n_obs, high: p.high_correlation };
+    });
+    var headerCells = "<th style='padding:6px 8px;text-align:left;color:#94a3b8;font-size:0.78em;text-transform:uppercase'>Class</th>";
+    classes.forEach(function(cls){
+      headerCells += "<th style='padding:6px 8px;text-align:center;color:#94a3b8;font-size:0.78em;text-transform:uppercase'>" + cls + "</th>";
+    });
+    var rows = classes.map(function(clsA){
+      var cells = "<td style='padding:6px 8px;font-weight:600;color:#e0e7ff;white-space:nowrap'>" + clsA + "</td>";
+      classes.forEach(function(clsB){
+        if (clsA === clsB){
+          cells += "<td style='padding:6px 8px;text-align:center;color:#334155'>1.0</td>";
+        } else {
+          var entry = lookup[clsA + "|" + clsB];
+          if (entry){
+            var color = pickRColor(entry.r);
+            var suffix = entry.high ? " <span style='font-size:9px;color:#ef4444'>&#x26A0;</span>" : "";
+            cells += "<td style='padding:6px 8px;text-align:center;font-weight:600;color:" + color + ";font-size:0.82em' title='n=" + entry.n + " obs" + (entry.high ? ", HIGH corr" : "") + "'>" + fmtR(entry.r) + suffix + "</td>";
+          } else {
+            cells += "<td style='padding:6px 8px;text-align:center;color:#94a3b8'>\u2014</td>";
+          }
+        }
+      });
+      return "<tr style='border-bottom:1px solid rgba(148,163,184,0.1)'>" + cells + "</tr>";
+    }).join("");
+    host.innerHTML = "<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse;font-size:0.86em'><thead><tr>" + headerCells + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+    var strategyPairs = (corr.strategy_pairs || []).filter(function(p){ return p.high_correlation && p.cross_asset; });
+    var classHighPairs = pairs.filter(function(p){ return p.high_correlation; });
+    if (classHighPairs.length || strategyPairs.length){
+      var flagHtml = "<div style='font-size:0.78em;line-height:1.6;color:#fbbf24;padding:6px 10px;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);border-radius:6px'>";
+      flagHtml += "<strong style='color:#ef4444'>&#x26A0; Flags:</strong> ";
+      if (classHighPairs.length){
+        flagHtml += classHighPairs.map(function(p){
+          return "<span style='color:#fca5a5'>" + p.class_a + " &harr; " + p.class_b + ": r=" + fmtR(p.r) + " (n=" + p.n_obs + ")</span>";
+        }).join(" | ");
+      }
+      if (strategyPairs.length){
+        var topStrats = strategyPairs.slice(0, 5);
+        if (classHighPairs.length) flagHtml += " | ";
+        flagHtml += "<span style='color:#fdba74'>Cross-asset strategy:</span> ";
+        flagHtml += topStrats.map(function(p){
+          return "<span style='color:#fca5a5'>" + p.strategy_a + "|" + p.class_a + " &harr; " + p.strategy_b + "|" + p.class_b + ": r=" + fmtR(p.r) + "</span>";
+        }).join(" | ");
+        if (strategyPairs.length > 5) flagHtml += " <span style='color:#94a3b8'>(+" + (strategyPairs.length-5) + " more)</span>";
+      }
+      flagHtml += "</div>";
+      flagsEl.innerHTML = flagHtml;
+      flagsEl.style.display = "block";
+    } else {
+      flagsEl.style.display = "none";
+    }
+  }
+  if (document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", render);
+  } else {
+    render();
+  }
+  document.addEventListener("dashboard-data-loaded", render);
+})();
+</script>
+
 <!-- TIER-2 PROVEN HERO CARDS — promotes 4 buried high-edge strategies from
      the alphabetical systems[] grid into a featured panel above the fold.
      Data source: window.DASHBOARD_DATA.tier2_proven_strategies (computed in
