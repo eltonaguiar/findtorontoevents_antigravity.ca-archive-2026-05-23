@@ -1791,6 +1791,19 @@ def regime_reversal_detector(data: dict[str, pd.DataFrame],
 
 # -- Strategy Registry -------------------------------------------------------
 
+# Wire-Up Rule (CLAUDE.md): opt-in registration of crypto_pairs_arb.
+# Module's own CRYPTO_PAIRS_ARB_DISABLED=1 env flag short-circuits to [].
+# Import is best-effort (numpy/pandas required); idempotent because dict-key
+# assignment overrides cleanly on re-import.
+try:
+    from alpha_engine.crypto_pairs_arb import crypto_pairs_arb as _crypto_pairs_arb
+except Exception:  # pragma: no cover
+    try:
+        from crypto_pairs_arb import crypto_pairs_arb as _crypto_pairs_arb  # type: ignore
+    except Exception:
+        _crypto_pairs_arb = None
+
+
 PROVEN_RESEARCH_STRATEGIES = {
     "vwap_trend_bounce": vwap_trend_bounce,
     "hoffman_ema_irb": hoffman_ema_irb,
@@ -1815,3 +1828,8 @@ PROVEN_RESEARCH_STRATEGIES = {
     "whale_consensus_follow": whale_consensus_follow,
     "regime_reversal_detector": regime_reversal_detector,
 }
+
+# Idempotent registration: only added when import succeeded. Reassigning the
+# same key on re-import is a no-op for Python dicts (single entry).
+if _crypto_pairs_arb is not None:
+    PROVEN_RESEARCH_STRATEGIES["crypto_pairs_arb"] = _crypto_pairs_arb
