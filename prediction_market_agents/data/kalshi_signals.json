@@ -179,7 +179,7 @@
       "strategy": "kalshi_mtf_consensus",
       "source_system": "kalshi_signal_agent",
       "category": "crypto",
-      "signal_type": "BUY",
+      "signal_type": "SELL",
       "status": "OPEN",
       "entry_price": 0,
       "take_profit": 0,
@@ -190,8 +190,45 @@
         "timeframes_analyzed": 3,
         "timeframes_agreeing": 2,
         "direction_votes": {
-          "LONG": 2,
+          "LONG": 1,
           "SHORT": 1,
+          "NEUTRAL": 0
+        },
+        "timeframe_details": {
+          "daily": {
+            "direction": "LONG",
+            "bullish_ratio": 0.5732
+          },
+          "15min": {
+            "direction": "SHORT",
+            "bullish_ratio": 0.12
+          }
+        }
+      },
+      "reason": "Kalshi consensus: SHORT SOLUSDT (1/2 timeframes agree, net score: -0.11)",
+      "timestamp": "2026-05-09T14:05:28.572358+00:00",
+      "entry_date": "2026-05-09"
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "direction": "SHORT",
+      "confidence": 0.931,
+      "strategy": "kalshi_mtf_consensus",
+      "source_system": "kalshi_signal_agent",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "kalshi_data": {
+        "net_score": -0.5406,
+        "agreement_pct": 1.0,
+        "timeframes_analyzed": 3,
+        "timeframes_agreeing": 3,
+        "direction_votes": {
+          "LONG": 0,
+          "SHORT": 3,
           "NEUTRAL": 0
         },
         "timeframe_details": {
