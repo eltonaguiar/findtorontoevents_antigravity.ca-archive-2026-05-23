@@ -11,6 +11,7 @@ Usage:
 """
 
 import json
+import logging
 import os
 import sys
 import time
@@ -18,6 +19,8 @@ import math
 import argparse
 from pathlib import Path
 from datetime import datetime, timezone
+
+logger = logging.getLogger("mysql_trading_sync")
 
 # ── Ensure pymysql is available ──────────────────────────────────────────────
 try:
@@ -217,6 +220,25 @@ def pick_to_row(pick):
     pnl = _safe_float(pnl)
     if pnl is not None:
         pnl = round(pnl, 4)
+        # 2026-05-09 — Anomaly clamp.
+        # `reports/db_query_bank_2026-05-07/FINDINGS.md` Critical Finding #0:
+        # `category='forex'` rows had `pnl_pct` range -106,700.679 to +95.58
+        # (avg -57.47, stddev 2,346) — single outlier swamped system-wide PF
+        # to 0.063 vs sane crypto ~0. Root cause is upstream: raw price-diff
+        # or pip count being passed in as % for some forex resolver paths.
+        # While that's tracked separately for fix, this writer-level guard
+        # rejects any pnl_pct outside the [-100, 200]% sanity envelope —
+        # logs the anomaly so the upstream source can be identified.
+        if not (-100.0 <= pnl <= 200.0):
+            logger.warning(
+                "pnl_pct anomaly clamp: pick %s symbol=%s category=%s "
+                "raw=%s — dropping to None (out of [-100, 200] range)",
+                (pick.get("id") or "?")[:60],
+                (pick.get("symbol") or "?")[:20],
+                (pick.get("category") or "?")[:20],
+                pnl,
+            )
+            pnl = None
 
     return {
         "id": pick.get("id", "")[:100],
