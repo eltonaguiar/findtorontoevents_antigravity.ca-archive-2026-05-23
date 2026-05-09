@@ -385,6 +385,37 @@ def sync(dry_run=False):
         log_info("No picks to sync. Done.")
         return 0
 
+    # 2026-05-09 — Elite-score backfill before sync.
+    # `reports/portfolio_lessons_2026-05-08.md` showed 92% of crypto picks
+    # (3,128 of 3,394 in 14d) had elite_score=NULL, which made them
+    # invisible to the cycle picks workflow. Polymarket-derived sources
+    # (prediction_market_agents, copy_trader_polymarket, polymarket_whale_tracker,
+    # polymarket_momentum, short_dominant_engine) bypass elite_scorer in their
+    # own pipelines. Backfill here so every pick reaching trading_picks gets
+    # scored once. Skipped on import failure so the sync still runs in
+    # environments where elite_scorer's MC-results data files aren't present.
+    unscored_pre = sum(
+        1 for p in all_active + all_closed
+        if p.get("elite_score") is None or p.get("elite_score") == ""
+    )
+    try:
+        from alpha_engine.elite_scorer import enrich_picks_with_elite_score
+        # Score the combined unique-ids list (in-place mutation on shared dicts).
+        enrich_picks_with_elite_score(list(all_active) + list(all_closed))
+        unscored_post = sum(
+            1 for p in all_active + all_closed
+            if p.get("elite_score") is None or p.get("elite_score") == ""
+        )
+        log_ok(
+            f"elite_score backfill: scored {unscored_pre - unscored_post} "
+            f"of {unscored_pre} previously-unscored picks "
+            f"(remaining unscored: {unscored_post})"
+        )
+    except ImportError as e:
+        log_err(f"elite_scorer import failed — proceeding without backfill: {e}")
+    except Exception as e:
+        log_err(f"elite_scorer backfill error — proceeding with partial fill: {e}")
+
     # Build rows
     rows = []
     seen_ids = set()
