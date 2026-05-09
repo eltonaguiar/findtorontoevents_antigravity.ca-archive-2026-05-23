@@ -27,17 +27,20 @@ Rollback / kill switch:
   SENTIMENT_MACRO_DISABLED=1   -> module returns [] (no-op).
 
 Wiring Plan (Wire-Up Rule compliance):
-  1. Initial wire-up (next PR): ``alpha_engine/confluence_strategies.py``
-     ``run_confluence_strategies()`` (line ~899) — adds this module's entry
-     fn to the dispatch list. Production callers reach run_confluence_*
-     through ``alpha_engine/scanner.py`` and ``alpha_engine/production_scanner.py``.
-  2. Asset-class router (follow-up): ``alpha_engine/strategy_router.py`` (or
-     wherever scanner.py dispatches per-asset; grep for ``confluence_strategies``
-     callers — confluence_engine.py + scanner.py + production_scanner.py).
-     Route CRYPTO data to fear_greed branch, EQUITY/ETF data to VIX branch.
-  3. Acceptance criteria for promotion: 4-week live run with n>=40, WR>=55%,
-     macro-aligned subset PF >= sentiment-only PF + 0.5.
-  4. Until wire-up: this is a SIDECAR module (opt-in). PR labelled "opt-in".
+  STATUS: WIRED (T2.3, 2026-05-09). Registered into
+  ``alpha_engine/confluence_strategies.py::run_confluence_strategies`` via
+  module-level import + dispatch-list append guarded by env
+  ``SENTIMENT_MACRO_WIRED`` (default "1") AND module's own
+  ``SENTIMENT_MACRO_DISABLED`` rollback (default "0"). Production callers
+  reach run_confluence_strategies through ``alpha_engine/scanner.py`` and
+  ``alpha_engine/production_scanner.py`` (no further wiring needed).
+
+  Follow-ups (not yet wired):
+  1. Asset-class router (``alpha_engine/strategy_router.py`` or scanner
+     per-asset dispatch): route CRYPTO data to fear_greed branch, EQUITY/ETF
+     data to VIX branch (currently both branches share one call).
+  2. Acceptance criteria for promotion to default-on: 4-week live run with
+     n>=40, WR>=55%, macro-aligned subset PF >= sentiment-only PF + 0.5.
 
 References:
   - st_fear_greed_contrarian baseline: reports/forward_edge_audit_2026-05-02.json

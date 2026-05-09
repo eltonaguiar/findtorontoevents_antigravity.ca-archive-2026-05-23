@@ -896,20 +896,46 @@ def night_fear_short_triple(
 # Convenience runner and strategy registry
 # ──────────────────────────────────────────────────────────────────────
 
+# Wire-Up Rule (CLAUDE.md): opt-in registration of sentiment_macro_contrarian.
+# Module's own SENTIMENT_MACRO_DISABLED=1 env flag short-circuits to []. We
+# additionally guard the dispatcher membership behind SENTIMENT_MACRO_WIRED
+# defaulting to "1" (wired) so peers can flip the dispatcher off without
+# touching the module. Idempotent: import-once + list literal so re-import
+# can never duplicate the entry.
+try:
+    from alpha_engine.sentiment_macro_contrarian import (
+        sentiment_macro_contrarian as _sentiment_macro_contrarian,
+    )
+except Exception:  # pragma: no cover
+    try:
+        from sentiment_macro_contrarian import (  # type: ignore
+            sentiment_macro_contrarian as _sentiment_macro_contrarian,
+        )
+    except Exception:
+        _sentiment_macro_contrarian = None
+
+
 def run_confluence_strategies(
     data: Dict[str, pd.DataFrame],
     fear_greed: Optional[int] = None,
     **kwargs,
 ) -> List[Dict[str, Any]]:
-    """Run all five confluence strategies and return combined signals."""
+    """Run all confluence strategies and return combined signals."""
+    import os as _os
     signals = []
-    for fn in [
+    dispatch = [
         fear_keltner_confluence,
         rsi_volume_regime_triple,
         whale_momentum_trust,
         multi_source_validated,
         night_fear_short_triple,
-    ]:
+    ]
+    if (
+        _sentiment_macro_contrarian is not None
+        and _os.environ.get("SENTIMENT_MACRO_WIRED", "1") == "1"
+    ):
+        dispatch.append(_sentiment_macro_contrarian)
+    for fn in dispatch:
         try:
             result = fn(data, fear_greed=fear_greed, **kwargs)
             signals.extend(result)

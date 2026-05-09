@@ -46,28 +46,19 @@ full deploy.
 
 Wiring Plan
 -----------
-This module follows the same `(data, context) -> List[Dict]` signature as
-`alpha_engine/proven_research_strategies.py::statistical_pairs_zscore`. The
-registry-driven production caller chain is:
+STATUS: WIRED (T2.3, 2026-05-09). Registered into
+`alpha_engine/proven_research_strategies.py::PROVEN_RESEARCH_STRATEGIES`
+via best-effort import + idempotent dict assignment guarded by module's
+own `CRYPTO_PAIRS_ARB_DISABLED=1` rollback. The registry is iterated by
+`alpha_engine/scanner.py` (CRYPTO_STRATEGIES.update(PROVEN_RESEARCH_STRATEGIES)
+at crypto_strategies.py:4307) and consumed by
+`alpha_engine/smart_picks_engine.py` + `alpha_engine/production_scanner.py`.
+Scanner's invocation pattern falls through to `func(data)` since this
+function exposes only `**kwargs` (no `context` named param) -- compatible.
 
-    alpha_engine/proven_research_strategies.py
-        PROVEN_RESEARCH_STRATEGIES dict (line ~1794)
-            -> consumed by alpha_engine/smart_picks_engine.py
-            -> consumed by alpha_engine/production_scanner.py
-
-Wire-up commit (next PR, target by 2026-05-12):
-    1. In `alpha_engine/proven_research_strategies.py` add import:
-           from alpha_engine.crypto_pairs_arb import crypto_pairs_arb
-       and register into PROVEN_RESEARCH_STRATEGIES with key
-       `"crypto_pairs_arb": crypto_pairs_arb`.
-    2. Verify smart_picks_engine + production_scanner pick up the new
-       strategy via the registry (no further wiring needed -- the
-       registry is iterated, not hard-listed).
-    3. Tag PR opt-in via the env flag for first 7 days; flip default-on
-       after audit shows n>=20 closed trades with PF >= 1.2.
-
-Until that wire-up PR lands, this is an opt-in sidecar (importable +
-unit-testable) per the CLAUDE.md Wire-Up Rule.
+Follow-ups (not yet wired):
+    1. Audit: after 7 days of shadow runs, gate flip default-on requires
+       n>=20 closed trades and PF >= 1.2 (per audit_dashboard).
 """
 from __future__ import annotations
 

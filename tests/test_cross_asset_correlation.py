@@ -214,3 +214,114 @@ def test_report_dashboard_data_format(tmp_path):
     fp = _write(tmp_path, "dash.json", payload)
     out = build_correlation_report(fp, window_days=30, now=_NOW)
     assert out["n_picks_loaded"] == 1
+
+
+# ===========================================================================
+# T2.2/B7: _compute_cross_asset_correlation — dashboard payload integration.
+# Lives in audit_trail/dashboard_generator.py (separate from B15 sidecar).
+# ===========================================================================
+
+from datetime import timedelta
+
+from audit_trail.dashboard_generator import _compute_cross_asset_correlation
+
+
+def _live_pick(asset_class: str, days_ago: int, pnl_pct: float, pid: str = "x") -> dict:
+    """Build a pick anchored to NOW (the dashboard helper uses datetime.now)."""
+    ts = (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+    return {
+        "asset_class": asset_class,
+        "closed_at": ts,
+        "pnl_pct": pnl_pct,
+        "id": pid,
+        "symbol": "TEST",
+    }
+
+
+class TestDashboardCorrelationEmpty:
+    def test_empty_picks_returns_empty_matrix(self):
+        result = _compute_cross_asset_correlation([])
+        assert result["matrix"] == {}
+        assert result["asset_classes"] == []
+        assert result["n_days"] == 0
+        assert result["lookback_days"] == 30
+        assert "generated_at" in result
+
+    def test_picks_outside_lookback_window_excluded(self):
+        picks = [_live_pick("CRYPTO", 60, 1.0, f"c{i}") for i in range(5)]
+        result = _compute_cross_asset_correlation(picks, lookback_days=30)
+        assert result["matrix"] == {}
+        assert result["n_days"] == 0
+
+
+class TestDashboardCorrelationSingleClass:
+    def test_single_asset_class_returns_identity_1x1(self):
+        picks = [_live_pick("CRYPTO", i, 1.0 + i * 0.1, f"c{i}") for i in range(5)]
+        result = _compute_cross_asset_correlation(picks, lookback_days=30)
+        assert result["asset_classes"] == ["CRYPTO"]
+        assert result["matrix"] == {"CRYPTO": {"CRYPTO": 1.0}}
+        assert result["n_days"] == 5
+
+    def test_single_class_diagonal_is_one(self):
+        picks = [_live_pick("EQUITY", i, float(i + 1), f"e{i}") for i in range(3)]
+        result = _compute_cross_asset_correlation(picks)
+        assert result["matrix"]["EQUITY"]["EQUITY"] == 1.0
+
+
+class TestDashboardCorrelationPerfectlyCorrelated:
+    def test_two_classes_perfectly_correlated_rho_near_one(self):
+        picks = []
+        for i in range(7):
+            pnl = float(i + 1)
+            picks.append(_live_pick("CRYPTO", i, pnl, f"c{i}"))
+            picks.append(_live_pick("EQUITY", i, pnl, f"e{i}"))
+        result = _compute_cross_asset_correlation(picks, lookback_days=30)
+        assert set(result["asset_classes"]) == {"CRYPTO", "EQUITY"}
+        rho = result["matrix"]["CRYPTO"]["EQUITY"]
+        assert rho is not None
+        assert rho == pytest.approx(1.0, abs=1e-3)
+        assert result["matrix"]["EQUITY"]["CRYPTO"] == pytest.approx(1.0, abs=1e-3)
+        assert result["matrix"]["CRYPTO"]["CRYPTO"] == 1.0
+        assert result["matrix"]["EQUITY"]["EQUITY"] == 1.0
+
+
+class TestDashboardCorrelationPerfectlyAntiCorrelated:
+    def test_two_classes_perfectly_anti_correlated_rho_near_neg_one(self):
+        picks = []
+        for i in range(7):
+            picks.append(_live_pick("CRYPTO", i, float(i + 1), f"c{i}"))
+            picks.append(_live_pick("EQUITY", i, -float(i + 1), f"e{i}"))
+        result = _compute_cross_asset_correlation(picks, lookback_days=30)
+        rho = result["matrix"]["CRYPTO"]["EQUITY"]
+        assert rho is not None
+        assert rho == pytest.approx(-1.0, abs=1e-3)
+
+
+class TestDashboardCorrelationLookbackWindow:
+    def test_different_lookbacks_produce_different_n_days(self):
+        picks = [_live_pick("CRYPTO", i, float(i + 1), f"c{i}") for i in range(20)]
+        result_7d = _compute_cross_asset_correlation(picks, lookback_days=7)
+        result_30d = _compute_cross_asset_correlation(picks, lookback_days=30)
+        assert result_7d["n_days"] < result_30d["n_days"]
+        assert result_7d["n_days"] <= 8
+        assert result_30d["n_days"] == 20
+        assert result_7d["lookback_days"] == 7
+        assert result_30d["lookback_days"] == 30
+
+
+class TestDashboardCorrelationPayloadShape:
+    def test_payload_has_required_keys(self):
+        picks = [_live_pick("CRYPTO", i, 1.0, f"c{i}") for i in range(3)]
+        result = _compute_cross_asset_correlation(picks)
+        for key in ("matrix", "n_days", "asset_classes", "lookback_days", "generated_at"):
+            assert key in result, f"missing key: {key}"
+
+    def test_unknown_asset_class_excluded(self):
+        picks = [
+            _live_pick("UNKNOWN", 1, 1.0, "u1"),
+            _live_pick("", 2, 2.0, "u2"),
+            _live_pick("CRYPTO", 3, 3.0, "c1"),
+        ]
+        result = _compute_cross_asset_correlation(picks)
+        assert "UNKNOWN" not in result["asset_classes"]
+        assert "" not in result["asset_classes"]

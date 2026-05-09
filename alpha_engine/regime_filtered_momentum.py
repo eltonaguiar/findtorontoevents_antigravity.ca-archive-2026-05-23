@@ -19,16 +19,27 @@ Output schema matches the rest of alpha_engine/equity_strategies.py family:
   entry_price, stop_loss, take_profit, confidence, regime_context.
 
 Wiring plan (Wire-Up Rule compliance):
-  1. alpha_engine/equity_strategies.py exposes a list of EQUITY strategy
-     callables consumed by smart_picks_engine + production_scanner. After
-     this PR lands and a 7-day shadow run produces n>=20 picks, append
-     `regime_filtered_momentum` to the equity strategy registry there
-     (or via the non_crypto_consensus aggregator if that file is restored
-     -- it was missing on 2026-05-09, see git log). Acceptance criteria:
-     no >10% n drop on EQUITY/ETF asset class after enable; macro_gated
-     skip-log observable; PF>1.0 over the shadow window.
-  2. dashboard_generator surfaces `regime_context` snapshot inside
+  STATUS: WIRED (T2.3, 2026-05-09). Registered into
+  ``alpha_engine/equity_strategies.py::_RAW_EQUITY_STRATEGIES`` (which is
+  then wrapped by ``_wrap_with_factor_model`` into ``EQUITY_STRATEGIES``)
+  via best-effort import + idempotent dict assignment guarded by module's
+  own ``REGIME_MOMENTUM_DISABLED=1`` rollback. Production callers
+  (``alpha_engine/scanner.py``, ``alpha_engine/production_scanner.py``)
+  iterate ``EQUITY_STRATEGIES`` at scanner.py:1962, so no further wiring
+  needed. The factor-model wrapper calls ``fn(data)`` only -- compatible
+  because this function's ``**kwargs`` are optional.
+
+  Gap noted: ``non_crypto_consensus.py`` is missing on 2026-05-09; the
+  equity_strategies registry is the next-best caller per CLAUDE.md
+  Wire-Up Rule. If/when non_crypto_consensus is restored, prefer
+  registering there for asset-class-aware dispatch.
+
+  Follow-ups:
+  1. dashboard_generator surfaces `regime_context` snapshot inside
      pick.extra so /audit can render the gating decision.
+  2. Audit acceptance for promotion to default-on: 7-day shadow run with
+     no >10% n drop on EQUITY/ETF asset class; macro_gated skip-log
+     observable; PF>1.0.
 
 Rollback:
   REGIME_MOMENTUM_DISABLED=1 -> regime_filtered_momentum() returns [].
