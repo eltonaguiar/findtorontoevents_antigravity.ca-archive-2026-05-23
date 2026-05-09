@@ -4973,6 +4973,27 @@ function renderSummary() {
     },
     { label: usingInstitutionalPnl ? 'Institutional PnL' : 'Total PnL', value: fmtPct(displayPnl), cls: displayPnl >= 0 ? 'positive' : 'negative', tip: (usingInstitutionalPnl ? `Institutional PnL: excludes known toxic/broken assets (TRXUSDT, KATUSDT, Mercury2 — ${purgedCount} purged picks).\n\nRaw total (incl. toxic): ${fmtPct(rawTotalPnl)}\nTop toxic: TRXUSDT alone = 93% of raw total.\n\n` : '') + cardTips.totalPnl + '\n\nClick for concentration & top trades drill-down.', clickable: true, clickFn: 'showPnlDrillDown',
       sub: totalPnlSubHtml },
+    // ── loop3 49759d10 new compound metrics (rendered alongside Total PnL) ──
+    (function() {
+      var v = s.total_pnl_pct_compounded_rolling_100;
+      var has = (v !== null && v !== undefined && !Number.isNaN(v));
+      return {
+        label: 'Rolling 100',
+        value: has ? fmtPct(v) : '—',
+        cls: has ? (v >= 0 ? 'positive' : 'negative') : '',
+        tip: 'Last 100 closed trades compounded equal-weight, ±10% per-trade cap. Bounded headline metric for recent performance. (summary.total_pnl_pct_compounded_rolling_100)'
+      };
+    })(),
+    (function() {
+      var v = s.total_pnl_pct_geomean_annualized;
+      var has = (v !== null && v !== undefined && !Number.isNaN(v));
+      return {
+        label: 'Annualized geomean',
+        value: has ? fmtPct(v) : '—',
+        cls: has ? (v >= 0 ? 'positive' : 'negative') : '',
+        tip: 'Daily mean return × 252 trading days. Reflects per-day expected return scaled to a year. Sanity-capped ±9999%. (summary.total_pnl_pct_geomean_annualized)'
+      };
+    })(),
     ...((!statsFiltered && s.closed_pnl_concentration) ? (function() {
       const conc = s.closed_pnl_concentration;
       const t1 = conc.top1_share_pct != null ? fmt(conc.top1_share_pct) + '%' : 'N/A';
@@ -5151,6 +5172,35 @@ function renderSummary() {
       tip: 'Per-trade Sharpe Ratio computed on capped (+/-10%) returns.' + (_mercuryFiltered ? ' Computed from ' + closedPicks.length + ' filtered trades.' : ' Computed from ' + (cm.total_resolved || 0) + ' resolved trades.')
     });
   }
+
+  // ── loop3 49759d10 new per-trade Sharpe (mean/std on per-trade pnl) ──
+  // Color: green > 1.0, yellow 0–1.0, red < 0.
+  function _ptSharpeCls(v) {
+    if (v === null || v === undefined || Number.isNaN(v)) return '';
+    if (v > 1.0) return 'positive';
+    if (v < 0) return 'negative';
+    return '';  // 0..1.0 → neutral (yellow via inline style fallback)
+  }
+  (function() {
+    var v = s.net_sharpe_per_trade;
+    var has = (v !== null && v !== undefined && !Number.isNaN(v));
+    mercuryCards.push({
+      label: 'Sharpe (per-trade) *',
+      value: has ? fmt(v, 4) : '—',
+      cls: _ptSharpeCls(v),
+      tip: 'Strategy-quality Sharpe = mean(per-trade pnl_pct) / std(per-trade pnl_pct). Use this for per-strategy edge assessment. Different from daily-aggregated Sharpe (better for portfolio-level). (summary.net_sharpe_per_trade)'
+    });
+  })();
+  (function() {
+    var v = s.net_sharpe_per_trade_annual;
+    var has = (v !== null && v !== undefined && !Number.isNaN(v));
+    mercuryCards.push({
+      label: 'Sharpe (per-trade, ann.)',
+      value: has ? fmt(v, 2) : '—',
+      cls: _ptSharpeCls(v),
+      tip: 'Per-trade Sharpe × sqrt(trades_per_year). Annualized form. (summary.net_sharpe_per_trade_annual)'
+    });
+  })();
 
   // ?? Backtest-Forward Correlation card ??
   const mBtFwdCorr = _mercuryFiltered ? null : s.bt_fwd_correlation;
@@ -11227,6 +11277,45 @@ ${dvRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="c
     </div>`;
   }
 
+  // Sidecar promotion tracker (2026-05-09) \u2014 live-validation gate readiness
+  // for the 7 newly-shipped sidecar strategies. Empty when backend payload is
+  // missing or no sidecars are registered.
+  const sps = D.sidecar_promotion_status || {};
+  const spsNames = Object.keys(sps);
+  let spsBox = '';
+  if (spsNames.length > 0) {
+    const statusStyle = (st) => {
+      if (st === 'READY_TO_PROMOTE') return 'background:rgba(34,197,94,0.25);color:#86efac;border:1px solid rgba(34,197,94,0.5)';
+      if (st === 'BELOW_GATE')       return 'background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.5)';
+      if (st === 'PROMOTED')         return 'background:rgba(156,163,175,0.22);color:var(--text-dim);border:1px solid rgba(156,163,175,0.4)';
+      return 'background:rgba(59,130,246,0.20);color:#93c5fd;border:1px solid rgba(59,130,246,0.5)'; // INCUBATING
+    };
+    const fmtNum = (v, d) => (v == null || isNaN(v)) ? '\u2014' : Number(v).toFixed(d == null ? 2 : d);
+    const fmtEta = (v) => (v == null) ? '\u2014' : `${Number(v).toFixed(1)}d`;
+    const spsRows = spsNames.map(name => {
+      const r = sps[name] || {};
+      const gateStr = `${r.gate_n||0} / ${fmtNum(r.gate_wr,1)}% / ${fmtNum(r.gate_pf,2)}`;
+      const badge = `<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;${statusStyle(r.status)}">${r.status||'INCUBATING'}</span>`;
+      return `<tr>
+        <td>${name.replace(/</g,'')}</td>
+        <td class="num">${r.n||0}</td>
+        <td class="num">${fmtNum(r.wr,1)}%</td>
+        <td class="num">${fmtNum(r.pf,2)}</td>
+        <td class="num" style="font-size:11px;color:var(--text-dim)">${gateStr}</td>
+        <td>${badge}</td>
+        <td class="num">${fmtEta(r.eta_to_promotion_days)}</td>
+      </tr>`;
+    }).join('');
+    spsBox = `<div style="margin-bottom:16px;padding:12px;border:1px solid rgba(59,130,246,0.4);border-radius:8px;background:rgba(59,130,246,0.06)">
+      <div style="font-weight:700;color:#93c5fd;margin-bottom:6px">Sidecar Promotion Tracker (live-validation gates)</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Promotion-readiness for opt-in / wired sidecar strategies. <span style="color:#93c5fd">INCUBATING</span> = sample building; <span style="color:#fbbf24">BELOW_GATE</span> = enough trades but failing WR/PF; <span style="color:#86efac">READY_TO_PROMOTE</span> = passing all gates; <span style="color:var(--text-dim)">PROMOTED</span> = already wired into a production caller. Gate format: n / WR% / PF.</div>
+      <table class="data-table" style="font-size:12px"><thead><tr>
+        <th>Strategy</th><th class="num">n</th><th class="num">WR</th><th class="num">PF</th><th class="num">Gate (n/WR/PF)</th><th>Status</th><th class="num">ETA</th>
+      </tr></thead><tbody>${spsRows}</tbody></table>
+      <div style="font-size:10px;color:var(--text-dim);margin-top:6px">NOT FINANCIAL ADVICE \u2014 promotion-readiness visibility only.</div>
+    </div>`;
+  }
+
   el('tab-btvsfwd').innerHTML = `
     <h2 style="margin-bottom:12px">Backtest vs Forward Performance (${data.length} strategies${sysVal ? ', showing ' + filtered.length : ''})</h2>
     <p style="color:var(--text-dim);font-size:12px;margin-bottom:12px">Compare how strategies perform in backtesting vs live forward testing. Decay = FWD WR ? BT WR. Negative decay = overfitting (worse live than backtested). Default sort: worst decay first. Click column headers to re-sort.</p>
@@ -11234,6 +11323,7 @@ ${dvRows.map(r => `<tr><td>${(r.strategy||'').replace(/</g,'')}</td><td style="c
     ${watchBox}
     ${divBox}
     ${corrBox}
+    ${spsBox}
     <div class="filter-bar" style="margin-bottom:12px">
       <label>System:</label>
       <select id="bf-system" onchange="renderBtVsFwd()"><option value="">All Systems</option>${bfSysOpts}</select>
