@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-05-08 20:44:46 UTC
+**Last Updated:** 2026-05-09 01:07:46 UTC
 
 ## Portfolio Summary
 
@@ -21,8 +21,8 @@
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| ADA-USD | SHORT | $0.27 | $0.28 | $0.26 | MeanReversion |
-| DOT-USD | SHORT | $1.38 | $1.41 | $1.30 | MeanReversion |
+| ADA-USD | SHORT | $0.28 | $0.28 | $0.26 | MeanReversion |
+| DOT-USD | SHORT | $1.37 | $1.40 | $1.29 | MeanReversion |
 
 ---
 
