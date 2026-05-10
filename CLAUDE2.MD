@@ -98,9 +98,10 @@ Tests: 93/94 pass. 1 fail = pre-existing `test_smart_gate_uses_strategy_score_ov
 
 | # | Action | Status |
 |---|---|---|
-| A1 | Track quarantine effectiveness (24h verification per swarm Q3) | watching |
+| A1 | Track quarantine effectiveness (24h verification per swarm Q3) | **Stage 1 PASS** at 2026-05-10T05:30Z (0 active from 14 quarantined). 16h checkpoint at T17:23Z. Doc at `reports/quarantine_verification_2026-05-10T05-30Z.md` |
 | A2 | Coordinate with peers via claude-peers + cross-PC | ongoing |
 | A3 | Red-team peer's outputs when committed | on standby |
+| A4 | swarm-meta-questioning v0.2 next-steps run | DONE — terminated round 2 (false-positive drift); rounds 1+2 valid: deepseek=verify-quarantine-first, xai=define-Tier1-lift-criteria |
 
 ### Future (post-current-cycle)
 
