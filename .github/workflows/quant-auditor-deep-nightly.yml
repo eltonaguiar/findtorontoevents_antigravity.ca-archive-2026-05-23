@@ -137,10 +137,19 @@ jobs:
           DATE_ONLY=$(echo "$STAMP" | cut -d'T' -f1)
           OUT="reports/quant_auditor_deep/${DATE_ONLY}.json"
           cp tmp/audit/result.json "$OUT"
+          # Export the resolved path so the Python summary block reads the file
+          # we actually wrote. Previous version used ${{ env.TIMESTAMP }}.json
+          # which produced reports/quant_auditor_deep/<full-timestamp>.json
+          # while the cp above wrote <date-only>.json — Python crashed every
+          # nightly run since 2026-05-06 with FileNotFoundError on the
+          # non-existent timestamped path. Aligned now.
+          export OUT_FILE="$OUT"
+          export STAMP
           # Tiny human-readable summary for trend dashboards.
-          python - <<PY
+          python - <<'PY'
           import json, os
-          r = json.load(open(os.environ['OUT_FILE']))
+          out = os.environ['OUT_FILE']
+          r = json.load(open(out))
           lines = [
               f"# quant-auditor-deep — {os.environ['STAMP']}",
               "",
@@ -152,8 +161,8 @@ jobs:
               "## Top claims (max 10)",
           ]
           for c in r.get('claims', [])[:10]:
-              lines.append(f"- **{c.get('severity','?')}** \`{c.get('rule_id','?')}\` — {c.get('claim','')[:200]}")
-          open(os.environ['OUT_FILE'].replace('.json','.md'),'w').write('\n'.join(lines))
+              lines.append(f"- **{c.get('severity','?')}** `{c.get('rule_id','?')}` — {c.get('claim','')[:200]}")
+          open(out.replace('.json','.md'),'w').write('\n'.join(lines))
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -165,9 +174,6 @@ jobs:
             git commit -m "chore(audit): quant-auditor-deep nightly $DATE_ONLY [skip ci]"
             git push origin main || echo "::warning::push failed — likely concurrent main update; will retry next run"
           fi
-        env:
-          OUT_FILE: reports/quant_auditor_deep/${{ env.TIMESTAMP }}.json
-          STAMP: ${{ env.TIMESTAMP }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
