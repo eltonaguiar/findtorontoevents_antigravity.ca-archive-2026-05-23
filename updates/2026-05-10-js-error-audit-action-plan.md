@@ -186,7 +186,46 @@ Raw outputs preserved in `C:\Users\zerou\AppData\Local\Temp\claude\...\tasks\*.o
 | `updates/2026-05-10-js-error-audit-action-plan.md` | +1 (this doc) |
 | **separate repo** `src/components/EventFeed.tsx` | +12, +3 (mount gate + defensive fallback) — PR #13 |
 
-## Appendix D — Cross-PC peer notes
+## Appendix D — `/audit` + `/audit/hyrotrader` GHA pipeline health
+
+Spawned a separate investigator after Phase 1-3 to review every workflow producing data behind those two pages. Findings + actions:
+
+### Healthy (no action)
+
+| Workflow | Cadence | Last 5 | Notes |
+|---|---|---|---|
+| `audit-dashboard.yml` | hourly :10 | 5/5 ✅ | Regenerates `dashboard_data.json`, FTPs to `/audit/` on all 3 hosts. Last run 2026-05-10T03:21Z. |
+| `audit-drift-telemetry.yml` | hourly :10 | 5/5 ✅ | Backtest-vs-forward drift + probation triggers. Most recent 2026-05-10T04:14Z. |
+| `audit-impact-tracker.yml` | 6h | 5/5 ✅ | Battleground baseline. |
+| `dashboard-pick-trader.yml` | 15 min | 5/5 ✅ | Portfolio rebalance from audit picks. |
+| `hyro-daily.yml` | daily 13:35 UTC | 5/5 ✅ | Hyro filter + backtest. |
+
+### Resolved during this session
+
+| Workflow | Was | Now |
+|---|---|---|
+| `hyro-bridge-regen.yml` | 6/6 failing 2026-05-04 to 2026-05-09T22:04 (json bool-serialization regression) | Recovered manually @ 2026-05-09T22:34 (run 25613520178); `hyro_quan_bridge.json` on origin/main is fresh `2026-05-10T04:01Z`. /audit/hyrotrader/ tile data is current. **Investigator misread local branch staleness as pipeline failure** — the local working tree had the 2026-04-18 version because feature branch hadn't pulled main. Pipeline itself is healthy. |
+| `quant-auditor-deep-nightly.yml` | 4/4 failing 2026-05-06 to 2026-05-09 (`FileNotFoundError`) | Fixed by commit `0562bb9a306` (this branch). Two mismatched naming patterns: shell wrote `reports/quant_auditor_deep/<DATE_ONLY>.json` but step-level `env:` set `OUT_FILE=...<TIMESTAMP>.json`, so Python summary block crashed reading non-existent path. Aligned via inline `export OUT_FILE="$OUT"`. Smoke-tested via `workflow_dispatch` w/ `bootstraps=200`. |
+
+### Minor / monitoring
+
+| Workflow | Issue | Action |
+|---|---|---|
+| `deploy-alpha-dashboard.yml` | Last run 2026-04-17 (23d stale) | Path-triggered only — `live_dashboard.html` simply hasn't changed in 23d. Not broken. Leave. |
+| `drift_scores_latest.json` orphan | Produced by `audit-drift-telemetry.yml` as artifact, **never committed to repo, never read by dashboard generator** | Decide: either commit it on each green run (so `dashboard_generator.py` can ingest), or delete the production step. Recommend the former — drift telemetry is high-value Goal #1 input. **TODO sub-PR.** |
+| `sports-smoke-and-e2e.yml` | 1/5 transient timeout 2026-05-09T23:32Z (`page.goto` `networkidle` 30s timeout). New Hermes-jserr step (this branch) is passing. | Already mitigated — timeout was raised 30→60s 2026-05-09. Monitor. |
+
+### Cron collision audit — clean
+
+`audit-dashboard.yml` and `audit-drift-telemetry.yml` both fire at `:10` of the hour, but write disjoint files (`dashboard_data.json` vs `drift_scores_latest.json`). Other crons staggered (`13:35`, `:43`/15min, `0 */6`, `06:15`). No collision.
+
+### `[skip ci]` loop audit — clean
+
+All commit-back workflows tag `[skip ci]` correctly. No infinite-loop risk.
+
+---
+
+## Appendix E — Cross-PC peer notes
 
 - `7f3eotwj` peer was building VectorBT POC during this session. Notified about Wire-Up Rule risk (CLAUDE.md: production caller required, or PR closes as orphan) — same trap that hit 11 quant libs from 2026-04-22 round.
 - Hermes session that produced the original audit — kimi-k2.6 / kimi-coding — has a known pattern this session of confident-wrong verifications (38,129-row DB cleanup hallucination, ghost-path writes, AuthenticationError loop). Add to feedback memory: don't accept Hermes browser-tool verdicts on SSR React pages without independent Playwright capture.
