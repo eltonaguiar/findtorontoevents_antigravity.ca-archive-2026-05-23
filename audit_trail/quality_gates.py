@@ -1499,7 +1499,7 @@ BLOCKED_ASSET_SOURCE_PAIRS = {
 BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("FOREX", "MomentumEMA"),
     ("FOREX", "volume_spike_breakout"),
-    # ("FOREX", "myfxbook_retail_contrarian"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    ("FOREX", "myfxbook_retail_contrarian"),  # Re-blocked 2026-05-09 per swarm consensus (P5 Option A) — TEMP UNBLOCKED 2026-05-08 was phantom-expired-data trigger; resolver-fix verification gate not cleared. Re-unblock when asset_class_health shows PF>0.9 on n>=20 post-resolver trades.
     ("EQUITY", "ML Ranker"),
     # 2026-04: goldmine consensus on CRYPTO = 18-19% WR, -29 to -87% PnL.
     # Equity application retained (commented out of kill list 2026-04-05).
@@ -1542,7 +1542,7 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # subagents + Grok-4 review of #687): kill outright. Gate-level block
     # still allows historical attribution; mutations of the strategy can be
     # researched separately per docs/MUTATION_THREE_AXIS_PROTOCOL.md.
-    # ("FOREX", "forex_carry_momentum"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    ("FOREX", "forex_carry_momentum"),  # Re-blocked 2026-05-09 per swarm consensus (P5 Option A). Aligns with Hermes Tier 3 BLACKLISTED_STRATEGIES expansion (94.2% SL rate, 145 SL hits). Re-evaluate by 2026-05-22 or when asset_class_health shows PF>0.9 on n>=20 post-resolver trades.
     # goldmine_6x_consensus EQUITY: extends the same goldmine consensus
     # destruction pattern blocked on 1x/2x/3x/4x above. Live data 2026-05-02:
     # n=16 closed picks over 30d, 0% WR, -55.41% sum PnL. The previous
