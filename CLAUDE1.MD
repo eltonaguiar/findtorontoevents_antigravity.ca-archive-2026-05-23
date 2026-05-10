@@ -41,7 +41,7 @@
 | B | drift orphan ingest design | DONE — full diff for workflow + dashboard_generator + template + size cap + path-filter tighten | `tasks/a036630034048986a.output` |
 | C | post-PR-#13 verify ladder | DONE — 5 rungs (V1-V5) + Outcome A/B branches + 7-day monitoring + rollback plan | `tasks/abe36225f24e32227.output` |
 | D | drift-pause activation flow | DONE — winner Approach C (hybrid: JSON probation tier auto-managed; permanent BAN in Python human-only). 6-phase roadmap, 26h dev + 7d soak. Key gap: drift is per-asset-class but blocklist is per-source-system → recommend extending compute_dynamic_drift_score.js to per-source. | `tasks/a53c89219838c17e1.output` |
-| E | post-quarantine verification suite (5 layers) | IN FLIGHT | `tasks/a40184ecb43a6dd80.output` |
+| E | post-quarantine verification suite (5 layers) | DONE — 5 layers (UNIT/GENERATION/STORAGE/EXECUTION/DASHBOARD) + orchestrator `tools/verify_quarantine.py` + 8 instrumentation gaps + 7-day rollout | `tasks/a40184ecb43a6dd80.output` |
 
 **Handoff:** A + B handed to CLAUDE2 (covering UI hydration + drift ingest). I keep C/D/E.
 
@@ -56,9 +56,9 @@
 - [x] Update action plan with Appendix D — DONE
 - [x] Notify all 4 peers of work split — DONE
 - [x] Agent D (drift-pause activation) DONE
-- [ ] **Wait for agent E (post-quarantine verification)** — IN PROGRESS
-- [ ] Synthesize D + E findings → implementation PR scaffold (D-Phase-1 ships first: JSON-backed probation tier + `quality_gates.py::is_on_probation()`)
-- [ ] Take over CLAUDE4's residual: TV chart-widget access bug, PR #879 monitoring, audit functionality expansion. Read recent commits + diff with what they shipped.
+- [x] Agent E (post-quarantine verification) DONE
+- [ ] Ship E-Day-1: Layer 1 unit test + GAP #1 (`blocklist_history.jsonl`) — zero-risk anchor for `--since`. **STARTING NOW.**
+- [ ] Take over CLAUDE4's residual: TV chart-widget access bug, PR #879 monitoring, audit functionality expansion.
 
 ### Pending external (gated on humans / other systems)
 - [ ] Human merge PR #13 → Next.js rebuild → SFTP `_next/static/chunks/` redeploy
@@ -68,7 +68,16 @@
 - [ ] CLAUDE2 ships SettingsContext consumer-gate (Option B from Agent A)
 - [ ] CLAUDE2 ships drift orphan ingest (Agent B diff)
 
-### Next implementation cycle (post-D/E synthesis)
+### E-7-day rollout (Agent E)
+- [ ] **E-D1:** Layer 1 unit test + `blocklist_history.jsonl` schema (anchors --since for all later layers) — STARTING
+- [ ] **E-D2:** generator skip-logging + dry_run entries — unblocks L2
+- [ ] **E-D3:** Layer 2 generation test + `quarantine-verify.yml` workflow (hourly)
+- [ ] **E-D4:** MySQL env stub + Layer 3 storage script
+- [ ] **E-D5:** check_active_picks --json + tv_place_pick comment tag
+- [ ] **E-D6:** Layer 4 execution + orchestrator `tools/verify_quarantine.py`
+- [ ] **E-D7:** dashboard data-testid + Layer 5 Playwright + exec-time gate enforcement (highest-leverage gap)
+
+### D-roadmap (Agent D, runs parallel to E)
 - [ ] **D-Phase-1 (8h):** ship `config/strategy_probation.json` + `quality_gates.py::_load_probation()` + `is_on_probation()` (mtime-cached) + wire into `is_blocked_pick()` returning sizer multiplier. Hot-reload + sizer math unit tests. Behind `feature_flags.json::auto_probation_enabled=false` initially.
 - [ ] **D-Phase-2 (6h):** ship `tools/drift/reconcile_probation.py` (single writer): tier ladder + 8h hysteresis + 25% blast-circuit-breaker + data-freshness pre-check.
 - [ ] **D-Phase-3 (5h):** `tools/drift/generate_kill_investigation.ps1` + `tools/drift/run_mutation_for_probation.py` — auto-investigation docs per `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md` + mutation analysis per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`. CLAUDE4-style manual quarantines (`kimi_signal_tracking`, baby_strats, ml_crypto_pred_v12) become test fixtures for the auto path.
