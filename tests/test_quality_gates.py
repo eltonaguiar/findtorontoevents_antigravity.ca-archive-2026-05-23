@@ -1003,10 +1003,14 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
     from audit_trail.quality_gates import get_effective_min_score
     import audit_trail.quality_gates as qg
 
-    # Confirm registry override is honored in the helper itself
-    assert get_effective_min_score("forex_rsi2_mean_reversion", "FOREX") == 30
+    # Confirm registry override is honored in the helper itself.
+    # forex_rsi2_mean_reversion was KILLED 2026-05-06 (PF 0.37 n=593 large-n bleeder);
+    # it now falls back to the FOREX class default of 40. Use myfxbook_retail_contrarian
+    # (still in STRATEGY_SCORE_OVERRIDES at 30) to test the override path.
+    assert get_effective_min_score("myfxbook_retail_contrarian", "FOREX") == 30
     assert get_effective_min_score("bond_yield_momentum", "BOND") == 28
-    # Non-registered strategies still get the class default (FOREX=40)
+    # Killed/unregistered strategies get the class default (FOREX=40)
+    assert get_effective_min_score("forex_rsi2_mean_reversion", "FOREX") == 40
     assert get_effective_min_score("unknown_forex_strategy", "FOREX") == 40
 
     # Verify passes_smart_gate sources its FOREX floor from get_effective_min_score
@@ -1027,7 +1031,7 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
             "symbol": "EURUSD=X",
             "direction": "LONG",
             "asset_class": "FOREX",
-            "strategy": "forex_rsi2_mean_reversion",
+            "strategy": "myfxbook_retail_contrarian",
             "confidence": 0.55,
             "elite_score": 32,
             "score": 32,
@@ -1056,5 +1060,5 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
 
     # Helper must have been called with the FOREX strategy name and asset class.
     assert any(
-        s == "forex_rsi2_mean_reversion" and ac == "FOREX" for s, ac in calls
+        s == "myfxbook_retail_contrarian" and ac == "FOREX" for s, ac in calls
     ), f"passes_smart_gate did not consult get_effective_min_score; calls={calls}"

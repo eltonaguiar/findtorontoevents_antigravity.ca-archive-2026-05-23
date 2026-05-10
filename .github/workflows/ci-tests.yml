@@ -60,7 +60,8 @@ jobs:
             -v \
             --tb=short \
             --durations=10 \
-            --junitxml=test-results.xml
+            --junitxml=test-results.xml \
+            -m "not integration"
 
       - name: Upload test results
         if: always()

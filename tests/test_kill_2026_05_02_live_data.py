@@ -36,9 +36,10 @@ def _base_pick(**overrides):
 
 
 def test_forex_carry_momentum_in_blocklist():
-    """Issue #688 — strategy has 0% WR on n=8 non-JPY (30d) and bypassed
-    JPY rule (now fixed in PR #687); kill the strategy class-wide."""
-    assert ("FOREX", "forex_carry_momentum") in BLOCKED_ASSET_STRATEGY_PAIRS
+    """Issue #688 — TEMP UNBLOCKED 2026-05-08: phantom-expired data inflated
+    0% WR on n=8. Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    Pinned here so re-block is explicit when the re-evaluation fires."""
+    assert ("FOREX", "forex_carry_momentum") not in BLOCKED_ASSET_STRATEGY_PAIRS
 
 
 def test_goldmine_6x_consensus_in_blocklist():
@@ -48,10 +49,11 @@ def test_goldmine_6x_consensus_in_blocklist():
 
 
 def test_forex_carry_momentum_active_gate_rejects():
-    """End-to-end: a forex_carry_momentum pick on a non-JPY symbol must
-    be rejected by passes_active_gate via the blocklist."""
+    """End-to-end: TEMP UNBLOCKED 2026-05-08 — forex_carry_momentum now passes
+    active_gate (phantom-expired data was causing false 0% WR). Verifies the
+    pick is allowed through. Re-evaluate by 2026-05-22; restore False if re-blocked."""
     pick = _base_pick(symbol="NZDUSD=X", strategy="forex_carry_momentum")
-    assert passes_active_gate(pick) is False
+    assert passes_active_gate(pick) is True
 
 
 def test_goldmine_6x_consensus_active_gate_rejects():

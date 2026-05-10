@@ -136,10 +136,12 @@ class TestCheckStrategyForKill(unittest.TestCase):
 
 class TestKnownToxicStrategies(unittest.TestCase):
     def test_hard_coded_list(self):
-        self.assertIn('myfxbook_retail_contrarian', _KNOWN_TOXIC_FOREX_STRATEGIES)
-        self.assertIn('forex_rsi2_mean_reversion', _KNOWN_TOXIC_FOREX_STRATEGIES)
+        # myfxbook_retail_contrarian and forex_rsi2_mean_reversion were TEMP UNBLOCKED
+        # 2026-05-08 (phantom-expired data inflated their WR); re-evaluate by 2026-05-22.
+        self.assertNotIn('myfxbook_retail_contrarian', _KNOWN_TOXIC_FOREX_STRATEGIES)
+        self.assertNotIn('forex_rsi2_mean_reversion', _KNOWN_TOXIC_FOREX_STRATEGIES)
         self.assertIn('ema_aggressive_prop', _KNOWN_TOXIC_FOREX_STRATEGIES)
-        self.assertGreater(len(_KNOWN_TOXIC_FOREX_STRATEGIES), 5)
+        self.assertGreaterEqual(len(_KNOWN_TOXIC_FOREX_STRATEGIES), 5)
 
 
 if __name__ == '__main__':

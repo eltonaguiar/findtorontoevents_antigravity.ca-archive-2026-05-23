@@ -18,6 +18,7 @@ import importlib
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -179,9 +180,11 @@ def test_collect_all_picks_reads_orphan_emitters(tmp_path, monkeypatch):
     dg = _reload_dashboard_generator()
 
     # Build mock pick payloads for the 4 orphan paths
+    # Use a dynamic timestamp so the bond pick doesn't exceed NON_CRYPTO_MAX_AGE_HOURS (240h)
+    _fresh_ts = datetime.now(tz=timezone.utc).isoformat()
     bond_payload = {
         "agent": "bond",
-        "timestamp": "2026-04-28T12:00:00",
+        "timestamp": _fresh_ts,
         "picks": [
             {
                 "symbol": "TLT",
@@ -229,7 +232,7 @@ def test_collect_all_picks_reads_orphan_emitters(tmp_path, monkeypatch):
         ],
     }
     forex_futures_payload = {
-        "generated_at": "2026-04-28T12:00:00Z",
+        "generated_at": _fresh_ts,  # dynamic so pick doesn't exceed NON_CRYPTO_MAX_AGE_HOURS
         "total_picks": 1,
         "picks": [
             {
@@ -241,7 +244,7 @@ def test_collect_all_picks_reads_orphan_emitters(tmp_path, monkeypatch):
                 "stop_loss": 1.04,
                 "confidence": 0.7,
                 "strategy": "regime_accumulation",
-                "source_system": "regime_terminal",
+                # No source_system so _normalize_orphan_emitter_pick stamps "orphan_emitter_forex_futures"
                 "status": "ACTIVE",
             }
         ],
