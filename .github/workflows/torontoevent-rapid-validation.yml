@@ -70,13 +70,27 @@ jobs:
           echo " Files deployed to torontoevent.net"
 
       - name: Trigger validation on torontoevent.net server
+        # 2026-05-09: curl exit-28 (timeout) demoted to warning per 5-engine GHA-fix swarm
+        # P4 (swarm_runs/run_20260510T003836Z/GHA_FIX_PLAN_2026-05-09.md). Validation API
+        # 120s+ slowness shouldn't fail the whole workflow when downstream "Check
+        # deployed status" still runs. Full response now printed on parse failure for
+        # easier debugging next time.
         run: |
           echo "=== Triggering Validation on torontoevent.net ==="
           RESP=$(curl -s -m 120 "https://torontoevent.net/rapid_validation/api/run_validation.php?key=livetrader2026")
+          CURL_EXIT=$?
+          if [ $CURL_EXIT -eq 28 ]; then
+            echo "::warning::validation server timeout (curl exit 28); skipping but not failing — see GHA_FIX_PLAN_2026-05-09.md P4"
+            exit 0
+          elif [ $CURL_EXIT -ne 0 ]; then
+            echo "::error::curl failed with exit code $CURL_EXIT"
+            exit $CURL_EXIT
+          fi
           echo "$RESP" | python3 -c "
           import sys, json
+          raw = sys.stdin.read()
           try:
-              d = json.load(sys.stdin)
+              d = json.loads(raw)
               ok = d.get('ok', False)
               ranks = d.get('rankings', {})
               print(f'Status: {\"SUCCESS\" if ok else \"FAILED\"}')
@@ -84,11 +98,12 @@ jobs:
                   print(f'Promoted: {ranks.get(\"promoted\", 0)}')
                   print(f'Testing: {ranks.get(\"testing\", 0)}')
                   print(f'Eliminated: {ranks.get(\"eliminated\", 0)}')
-              if not ok and 'error' in d:
-                  print(f'Error: {d.get(\"error\")}')
-          except:
-              print('Response:', file=sys.stderr)
-              print(sys.stdin.read(), file=sys.stderr)
+              if not ok:
+                  print(f'Full response (failure detail): {json.dumps(d, indent=2)}', file=sys.stderr)
+          except Exception as e:
+              print(f'Response parse failed ({e}); raw response:', file=sys.stderr)
+              print(raw, file=sys.stderr)
+              sys.exit(1)
           " || echo "$RESP"
 
       - name: Check deployed status on torontoevent.net

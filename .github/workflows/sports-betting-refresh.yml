@@ -28,6 +28,14 @@ jobs:
     timeout-minutes: 20  # 2026-05-06: was 10 — Playwright Betway step runs ~2-3 min and pushes total runtime to 10+ min; raised to 20 so post-scraper steps (auto-place/settle) also complete instead of timing out at step boundary
 
     steps:
+    - name: Checkout repo
+      uses: actions/checkout@v4
+      with:
+        persist-credentials: true
+
+    - name: Verify checkout (sanity)
+      run: git rev-parse --is-inside-work-tree
+
     - name: Check active sports
       continue-on-error: true
       run: |

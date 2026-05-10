@@ -85,13 +85,22 @@ jobs:
           npm ci --no-audit --no-fund --prefer-offline 2>/dev/null || npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
 
+      - name: Pre-flight reachability check (live findtorontoevents.ca)
+        continue-on-error: true
+        run: |
+          curl -sSf -o /dev/null -w "HTTP %{http_code} in %{time_total}s\n" --max-time 30 https://findtorontoevents.ca/ \
+            || echo "::warning::live homepage unreachable from CI runner; Playwright likely to time out"
+
       - name: Run Playwright JS-error suite (chromium only, live production)
         run: |
           # Force only the chromium project to keep CI under 2 min.
+          # Timeout raised 30s -> 60s 2026-05-09 after recurring page.goto timeouts on
+          # live production homepage (recommended by 5-engine GHA-fix swarm at
+          # swarm_runs/run_20260510T003836Z/GHA_FIX_PLAN_2026-05-09.md P2).
           npx playwright test tests/sports_betting_js_errors.spec.js \
             --project='Desktop Chrome' \
             --reporter=list \
-            --timeout 30000
+            --timeout 60000
 
       - name: Compute last-known-good commit (last green main)
         id: lkg
