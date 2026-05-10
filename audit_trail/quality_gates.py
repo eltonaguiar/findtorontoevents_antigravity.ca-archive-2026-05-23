@@ -4059,6 +4059,41 @@ PROVEN_SYMBOL_BOOSTS: Dict[str, int] = {
 }
 
 
+def _drift_pause_active() -> tuple[bool, str]:
+    """
+    Drift auto-pause check. Reads dashboard_data.json::hf_stats.concept_drift.
+
+    Returns (paused, reason).
+
+    Default: ADVISORY ONLY — logs warning when drift_alert TRUE but does not
+    block. Set DRIFT_AUTO_PAUSE_ENABLED=1 to enable hard pause (blocks new
+    picks across all classes when KS_D > DRIFT_PAUSE_THRESHOLD, default 0.10).
+
+    Source: per `reports/PRODUCTION_READINESS_SWARM_VERDICT_2026-05-09.md` —
+    standard hedge-fund response to KS drift alert is pause-while-investigate.
+    Drift alert TRUE since 2026-04-22 (KS_D=0.31 vs critical 0.047) with no
+    auto-response logic existed prior to 2026-05-10.
+    """
+    if os.environ.get("DRIFT_AUTO_PAUSE_ENABLED", "0") != "1":
+        return (False, "advisory_only_mode")
+    try:
+        import json as _json
+        from pathlib import Path as _Path
+        dash_path = _Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "dashboard_data.json"
+        if not dash_path.exists():
+            return (False, "dashboard_data_missing")
+        with open(dash_path, "r", encoding="utf-8") as _fh:
+            _d = _json.load(_fh)
+        cd = (_d.get("hf_stats", {}) or {}).get("concept_drift", {}) or {}
+        ks_d = float(cd.get("ks_D", 0) or 0)
+        threshold = float(os.environ.get("DRIFT_PAUSE_THRESHOLD", "0.10"))
+        if cd.get("drift_alert") and ks_d > threshold:
+            return (True, f"drift_pause: KS_D={ks_d:.3f} > {threshold}")
+    except Exception as _e:
+        return (False, f"drift_check_err: {_e}")
+    return (False, "no_drift_detected")
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -4068,7 +4103,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
+
+    Drift auto-pause: when DRIFT_AUTO_PAUSE_ENABLED=1 + KS_D > DRIFT_PAUSE_THRESHOLD,
+    blocks ALL picks regardless of class. Default OFF (advisory log only).
     """
+    # Drift auto-pause check (env-gated)
+    _drift_paused, _drift_reason = _drift_pause_active()
+    if _drift_paused:
+        logger.warning(f"DRIFT_AUTO_PAUSE active: {_drift_reason} — pick rejected ({pick.get('symbol','?')})")
+        return False
+    elif os.environ.get("DRIFT_ADVISORY_LOG", "0") == "1":
+        # Advisory-mode logging (off by default to avoid log spam)
+        try:
+            import json as _json
+            from pathlib import Path as _Path
+            dash_path = _Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "dashboard_data.json"
+            if dash_path.exists():
+                with open(dash_path, "r", encoding="utf-8") as _fh:
+                    cd = (_json.load(_fh).get("hf_stats", {}) or {}).get("concept_drift", {}) or {}
+                if cd.get("drift_alert"):
+                    logger.info(f"DRIFT_ADVISORY: drift_alert TRUE (KS_D={cd.get('ks_D')}); auto-pause OFF — set DRIFT_AUTO_PAUSE_ENABLED=1 to block")
+        except Exception:
+            pass
     # Auto-generate ID if missing
     pick_id = str(pick.get("id", "") or "").strip()
     if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
