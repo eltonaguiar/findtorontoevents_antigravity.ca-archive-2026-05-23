@@ -8,7 +8,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-ROUNDS_DIR = Path("/mnt/e/findtorontoevents_antigravity.ca/docs/strategy-audit-rounds")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+ROUNDS_DIR = Path(os.environ.get("STRATEGY_AUDIT_ROUNDS_DIR", REPO_ROOT / "docs" / "strategy-audit-rounds"))
 ROUNDS_DIR.mkdir(parents=True, exist_ok=True)
 
 STRATEGIES = [
