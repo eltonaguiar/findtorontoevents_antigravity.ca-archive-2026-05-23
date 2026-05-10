@@ -213,7 +213,23 @@ TRAIL_ACTIVATE_PCT = 0.04
 # ---------------------------------------------------------------------------
 # binance_smart_money: 45.8% WR, -0.21% PnL — net loser
 # hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
-BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade', 'quan_engine_scalp', 'claude_gainer_st']  # claude_gainer_st: 26.5% WR, -355% total PnL, 778/790 PROVEN picks (2026-05-01 fix)
+# Tier 3.3b (2026-05-10): SL root cause analysis — added 8 serial SL generators
+# (>60% SL rate, negative total PnL) to stop the bleed on 1,407 total SL hits.
+# See updates/2026-05-10-next-steps-tier3-serial-sl-generators.md for full data.
+BLACKLISTED_STRATEGIES = [
+    'binance_smart_money',          # 45.8% WR, -0.21% PnL
+    'hl_funding_fade',              # 0/11 = 0% WR
+    'quan_engine_scalp',            # 45.2% SL rate, -960.3% total PnL, 2394 SL hits
+    'quan_engine_swing',            # 67.0% SL rate, 73 SL hits (2026-05-10 add)
+    'quan_engine_position',         # 100.0% SL rate, -1.1% PnL, 26 SL hits (2026-05-10 add)
+    'claude_gainer_st',             # 26.5% WR, -355% total PnL
+    'cta_cross_asset_tsmom',        # 61.7% SL rate, -1.0% PnL, 116 SL hits (2026-05-10 add)
+    'myfxbook_retail_contrarian',   # 86.3% SL rate, -0.6% PnL, 113 SL hits (2026-05-10 add)
+    'forex_rsi2_mean_reversion',    # 92.6% SL rate, -0.5% PnL, 113 SL hits (2026-05-10 add)
+    'forex_carry_momentum',         # 94.2% SL rate, -0.7% PnL, 145 SL hits (2026-05-10 add)
+    'futures_momentum',             # 100.0% SL rate, -3.3% PnL, 114 SL hits (2026-05-10 add)
+    'ig_contrarian_sentiment',      # 75.1% SL rate, -0.4% PnL, 157 SL hits (2026-05-10 add)
+]
 BLACKLISTED_EXCHANGES = ['bitget']
 
 # ---------------------------------------------------------------------------

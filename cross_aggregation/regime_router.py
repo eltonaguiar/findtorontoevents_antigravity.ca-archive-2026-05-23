@@ -421,6 +421,92 @@ def get_regime_rr_cap(regime: str = "UNKNOWN") -> float:
     return caps.get(regime, 1.5)
 
 
+# ── Strategy classification keywords for regime multiplier ─────
+# Breakout strategies perform poorly in low-ADX (range-bound) markets.
+# Mean-reversion strategies perform better in range-bound markets.
+_BREAKOUT_KEYWORDS = frozenset({
+    "breakout", "squeeze", "expansion", "compression", "keltner",
+    "bollinger", "ignition", "donchian", "momentum", "trend",
+    "spike", "accel", "impulse", "continuation", "gap", "tsmom",
+})
+_MEAN_REVERSION_KEYWORDS = frozenset({
+    "mean_reversion", "meanrev", "reversal", "bounce", "contrarian",
+    "reversion", "oversold", "overbought", "divergence", "extreme",
+    "fear_greed", "rsi", "williams", "stoch", "vwap",
+})
+
+
+def classify_strategy_family(strategy_name: str) -> str:
+    """Classify a strategy as 'breakout', 'mean_reversion', or 'neutral'.
+
+    Uses keyword matching against strategy name (case-insensitive).
+    Returns 'breakout', 'mean_reversion', or 'neutral'.
+    """
+    name_lower = str(strategy_name).lower()
+    for kw in _BREAKOUT_KEYWORDS:
+        if kw in name_lower:
+            return "breakout"
+    for kw in _MEAN_REVERSION_KEYWORDS:
+        if kw in name_lower:
+            return "mean_reversion"
+    return "neutral"
+
+
+def get_strategy_regime_multiplier(strategy_name: str, adx: float | None = None,
+                                   regime: str = "UNKNOWN") -> float:
+    """Return a score multiplier for a strategy based on current ADX regime.
+
+    Per NEXT_STEPS_PLAN_2026-05-09.md Tier 4.1:
+      - Breakout strategies in low-ADX (range-bound): 0.5x (penalized)
+      - Breakout strategies in trending (ADX > 25): 1.2x (favored)
+      - Mean-reversion in trending: 0.8x (slightly penalized)
+      - Mean-reversion in range-bound (ADX < 20): 1.1x (slightly favored)
+      - All others: 1.0x (neutral)
+
+    This preserves the signal while de-prioritizing strategies that
+    are historically unfavorable in the current regime, instead of
+    hard-blocking them and risking missed volatility expansions.
+
+    Args:
+        strategy_name: Strategy identifier (e.g., 'st_atr_vol_breakout')
+        adx: Current ADX value (0-100). If None, returns 1.0.
+        regime: 'TRENDING_UP', 'TRENDING_DOWN', 'RANGE_BOUND', or 'UNKNOWN'
+
+    Returns:
+        Score multiplier in [0.5, 1.2]. 1.0 = no adjustment.
+    """
+    if adx is None:
+        return 1.0
+
+    family = classify_strategy_family(strategy_name)
+    low_adx = adx < 20
+    high_adx = adx >= 25
+    trending = regime in ("TRENDING_UP", "TRENDING_DOWN")
+
+    if family == "breakout":
+        if low_adx:
+            return 0.5  # Breakout in range-bound: heavily penalized
+        elif high_adx and trending:
+            return 1.2  # Breakout in strong trend: favored
+        elif high_adx:
+            return 1.1  # Breakout in high ADX but not cleanly trending
+        return 0.8  # Moderate ADX, slight penalty
+
+    if family == "mean_reversion":
+        if trending and high_adx:
+            return 0.8  # Mean-rev in strong trend: slightly penalized
+        elif low_adx:
+            return 1.1  # Mean-rev in range-bound: slightly favored
+        return 1.0
+
+    # Neutral family: apply mild regime-based nudges only
+    if trending and high_adx:
+        return 1.05  # Slight tailwind for trend-following neutral strats
+    if low_adx:
+        return 0.95  # Slight headwind in chop for non-reverting strats
+    return 1.0
+
+
 def get_market_context() -> dict:
     """Get unified market context for all scoring systems.
 
@@ -438,6 +524,13 @@ def get_market_context() -> dict:
         else "NEUTRAL"
     )
     regime["adx_strong"] = adx is not None and adx >= 15
+    # Per Tier 4.1: expose multiplier helpers for strategy scoring
+    regime["strategy_multipliers"] = {
+        "breakout_low_adx": 0.5,
+        "breakout_high_adx": 1.2,
+        "meanrev_low_adx": 1.1,
+        "meanrev_high_adx": 0.8,
+    }
     return regime
 
 
