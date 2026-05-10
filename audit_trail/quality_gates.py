@@ -3802,14 +3802,39 @@ _SOURCE_SYSTEM_SCORES = {
     # 2026-04-05: Closed-pick analysis on 3017 trades reveals source skew
     "claude_gainer_st": 15,  # UPGRADED 10->15: W:L 2.05x, XRP 73% WR (35/48), drives 3 TV winners today
     "stocks_competition": 15,  # ELITE EQUITY (79.2% WR, PF 3.76, audit 2026-04-05)
-    "multi_asset_copytrader": 5,  # ELITE FOREX (55.7% WR, PF 2.17, audit 2026-04-05)
+    # 2026-05-09: DOWNGRADED 5 → -10 per swarm 4/4 + 3-axis autopsy.
+    # 30d (2026-04-09 → 2026-05-09): n=1620, PF 1.00, sum +0.0 — "noise generator,
+    # not loss generator." Per docs/MUTATION_THREE_AXIS_PROTOCOL.md autopsy:
+    #   DIRECTION: LONG WR 47.8% +2.8 sum, SHORT WR 49.8% -4.5 sum (no flip>5pp)
+    #   CATEGORY:  forex 50.8% -1.7, commodity 44.5% 0, equity 50% 0 — all flat
+    #   STRATEGY:  no n>=30 path with PF>=1.2; futures_momentum (n=520, 44%, sum 0)
+    #              dominant variant is breakeven; cftc_cot_commercial_signal high
+    #              WR but small wins / big losses asymmetry
+    # The "ELITE FOREX 55.7% WR PF 2.17" 2026-04-05 audit is stale — system has
+    # decayed to flat. Penalty downsizes routing weight; not added to BLOCKED_
+    # SOURCE_SYSTEMS yet (per mutate-before-kill protocol — kill only after a
+    # 30d -PF window). RE-EVALUATE 2026-06-09. Refs: swarm_runs/next_steps_perf_
+    # 2026-05-09/, reports/db_query_bank_2026-05-07/FINDINGS.md.
+    "multi_asset_copytrader": -10,
     "goldmine_stocks": 12,  # +1.17% avg PnL, 67% WR on closed (per sector analysis)
     "alpha_engine": -8,  # INCREASED PENALTY -5->-8: 36.4% WR LONG (claude-paper-tv live validation),
     # ejaguiar1 backtest -161K cum. Only SHORT side has edge (66.7% WR n=9).
     # NEW SOURCES from today's TV winners (2026-04-05 lessons learned)
     "tsmom_strategy": 8,  # NEW: KITE SHORT won on ALL 5 books (+2.24 to +8.6%). tsmom_volscaled
     # produced leveraged-inverse-alt SHORTs that captured regime-driven decay.
-    "battleground": 8,  # NEW: drove BTC+BNB LONGs (XRPUSDT LONG 80% WR per dashboard, BTC +3.59%)
+    # 2026-05-09: UPSIZED 8 → 15 per swarm 4/4 + 30d data.
+    # n=107, WR 68.2%, PF 2.92, sum +418.2% — top alpha source by sum_pnl. Volume
+    # is criminally underweight (107 trades vs luxalgo_filters 746). Higher score
+    # → routing prioritizes battleground signals first.
+    "battleground": 15,
+    # 2026-05-09: NEW source — top alpha by sum_pnl 30d.
+    # n=151, WR 67.5%, PF 3.45, sum +383.3%. Was missing from _SOURCE_SYSTEM_SCORES
+    # so picks router treated as default-0. Adding +15 weight.
+    "mega_mutation": 15,
+    # 2026-05-09: NEW source distinct from blocked mercury2_fast.
+    # n=74, WR 16.2%, PF 2.34, sum +116.5% — paradoxical low WR + high PF =
+    # asymmetric wins (few big wins outweigh many small losses). Worth +12.
+    "mercury2": 12,
     "contrarian_consensus": 8,  # NEW: BNBUSDT SHORT +3.96% (biggest single active winner, score was 0!)
     # Underperformers / Drains (penalty)
     "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
@@ -3817,7 +3842,11 @@ _SOURCE_SYSTEM_SCORES = {
     "quan_engine_scalp": -15,  # Same system, dominant volume, drags everything down
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
     # 2026-04: Over-penalized source — luxalgo_confluence (64.4% WR) gets 0 source bonus
-        "luxalgo_filters": 10,  # Powers luxalgo_confluence (64.4% WR, 90 trades, +120.8% PnL)
+    # 2026-05-09: DOWNSIZED 10 → 5 per swarm 4/4 — volume vampire.
+    # 30d: n=746, PF 1.12, sum +97.3 (vs battleground n=107 sum +418). 5-7x
+    # alpha dilution by volume. Score reduction signals lower priority to
+    # picks router; volume cap at workflow level is a separate follow-up.
+    "luxalgo_filters": 5,
     # ── 2026-04-15: Missing source_system entries added (edge audit P1 fix) ──
     # Proven winners
     "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
@@ -3830,7 +3859,10 @@ _SOURCE_SYSTEM_SCORES = {
     "dna_winner_picks": 2,  # 41.7% WR, +0.14% avg PnL, n=24
     # Proven losers
     "rapid_fire": -5,  # 40.0% WR, -0.59% avg PnL, n=35
-    "non_crypto_consensus": -5,  # 38.9% WR, flat PnL, n=18
+    # 2026-05-09: DOWNGRADED -5 → -15 per Q14 (PR #862 DB query bank).
+    # 30d updated: PF 0.16 / WR 38.50% / n=200 — major drag, not "flat" per
+    # stale 2026-04-15 audit (n=18). Stale comment was the bug.
+    "non_crypto_consensus": -15,
     "alpha_engine_fast": -10,  # 39.5% WR, -0.14% avg PnL, n=81
     "cta_replicator": -10,  # 34.0% WR, -0.04% avg PnL, n=50
     "multi_asset_institutional": -15,  # 33.3% WR, -2.23% avg PnL, n=18
@@ -3892,7 +3924,10 @@ _STRATEGY_SCORES = {
     "classic momentum": 4,  # 46.7% WR, +0.91% avg PnL, n=30
     "meta learner": 4,  # 46.7% WR, +0.83% avg PnL, n=15 (lowercase variant; 'Meta Learner' in killed)
     # Proven losers (WR < 40% + negative PnL)
-    "non_crypto_consensus": -5,  # 38.9% WR, flat PnL, n=18
+    # 2026-05-09: DOWNGRADED -5 → -15 per Q14 (PR #862 DB query bank).
+    # 30d updated: PF 0.16 / WR 38.50% / n=200 — major drag, not "flat" per
+    # stale 2026-04-15 audit (n=18). Stale comment was the bug.
+    "non_crypto_consensus": -15,
     "ema_stack_momentum": -15,  # 21.4% WR, n=14
     "carry-trade-momentum": -15,  # 26.7% WR, -0.14% avg PnL, n=15
     "dxy-reversal-scout": -15,  # 20.0% WR, -0.19% avg PnL, n=10
