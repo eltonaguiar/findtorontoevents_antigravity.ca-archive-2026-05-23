@@ -1,8 +1,8 @@
 {
   "version": "1.0.0",
   "engine": "Gaussian HMM (hmmlearn)",
-  "generated_at": "2026-05-10T07:20:50Z",
-  "elapsed_seconds": 88.0,
+  "generated_at": "2026-05-10T08:17:18Z",
+  "elapsed_seconds": 92.1,
   "config": {
     "n_regimes": 7,
     "covariance_type": "full",
@@ -28,6 +28,17 @@
       "confirmations": 6,
       "price": 711.23,
       "rsi": 84.2
+    },
+    {
+      "ticker": "SPY",
+      "category": "stocks",
+      "signal": "LONG",
+      "regime": "Accumulation",
+      "confidence": 0.9999,
+      "leverage": 0.75,
+      "confirmations": 5,
+      "price": 737.62,
+      "rsi": 73.8
     },
     {
       "ticker": "OPEN",
@@ -2510,11 +2521,11 @@
         "category": "stocks",
         "price": 737.62,
         "regime": "Accumulation",
-        "confidence": 1.0,
-        "signal": "WAIT",
-        "signal_reason": "Regime 'Accumulation' not confirmed (3-bar hysteresis)",
-        "leverage": 0.0,
-        "regime_stable": false,
+        "confidence": 0.9999,
+        "signal": "LONG",
+        "signal_reason": "Bullish regime 'Accumulation' confirmed, leverage 0.75x",
+        "leverage": 0.75,
+        "regime_stable": true,
         "most_likely_next": "Accumulation",
         "confirmations": 5,
         "confirmations_met": true,
@@ -2530,32 +2541,32 @@
         },
         "rsi": 73.8,
         "transition_probs": {
-          "Crash": 0.027887441940377768,
-          "Strong Bear": 1.0412841814419469e-11,
-          "Mild Bear": 9.524992225976009e-22,
-          "Chop/Neutral": 1.8088402395279233e-11,
-          "Accumulation": 0.6945616645588865,
-          "Mild Bull": 0.27755089347223466,
-          "Strong Bull": 0.0
+          "Crash": 3.4149402700888736e-77,
+          "Strong Bear": 0.020927081917644415,
+          "Mild Bear": 8.142289424071773e-46,
+          "Chop/Neutral": 0.026904329948911936,
+          "Accumulation": 0.9310685530809817,
+          "Mild Bull": 2.5796578354333124e-146,
+          "Strong Bull": 0.021100035052462
         },
         "all_probabilities": {
-          "Crash": 9.801888810388107e-13,
-          "Strong Bear": 1.2524999352140773e-08,
-          "Mild Bear": 3.424200777954421e-13,
-          "Chop/Neutral": 7.214227151757724e-06,
-          "Accumulation": 0.9999927653527942,
-          "Mild Bull": 7.893721033330915e-09,
-          "Strong Bull": 0.0
+          "Crash": 7.598149763441866e-21,
+          "Strong Bear": 3.536997829439755e-06,
+          "Mild Bear": 6.291857228489382e-21,
+          "Chop/Neutral": 2.1385901656749717e-05,
+          "Accumulation": 0.9999297081435002,
+          "Mild Bull": 1.1854854991262863e-08,
+          "Strong Bull": 4.5357101950210785e-05
         },
         "regime_stats": {
-          "state_id": 4,
-          "mean_return": 0.0037076852078648916,
-          "mean_volatility": 0.01006221008763469,
-          "mean_volume_change": -0.08358335519395149,
-          "mean_momentum_5d": 0.02708118242956813,
-          "mean_momentum_20d": 0.03525121348765774,
-          "return_std": 0.006571322151650027,
-          "stationary_probability": 0.17146798897039747
+          "state_id": 0,
+          "mean_return": 0.0018392648742986378,
+          "mean_volatility": 0.010087567643470416,
+          "mean_volume_change": 0.06324179711301994,
+          "mean_momentum_5d": 0.014386948676531909,
+          "mean_momentum_20d": 0.08033506886328096,
+          "return_std": 0.009556318552195376,
+          "stationary_probability": 0.13027311821997262
         },
         "training_points": 480,
         "returns": {
@@ -2568,42 +2579,42 @@
         "history": {
           "distribution": {
             "Crash": {
-              "count": 21,
-              "percentage": 4.4
+              "count": 16,
+              "percentage": 3.3
             },
             "Strong Bear": {
-              "count": 114,
-              "percentage": 23.8
+              "count": 92,
+              "percentage": 19.2
             },
             "Mild Bear": {
-              "count": 99,
-              "percentage": 20.6
+              "count": 95,
+              "percentage": 19.8
             },
             "Chop/Neutral": {
-              "count": 140,
-              "percentage": 29.2
+              "count": 166,
+              "percentage": 34.6
             },
             "Accumulation": {
-              "count": 75,
-              "percentage": 15.6
+              "count": 48,
+              "percentage": 10.0
             },
             "Mild Bull": {
-              "count": 28,
-              "percentage": 5.8
+              "count": 32,
+              "percentage": 6.7
             },
             "Strong Bull": {
-              "count": 3,
-              "percentage": 0.6
+              "count": 31,
+              "percentage": 6.5
             }
           },
           "avg_duration": {
-            "Crash": 1.0,
-            "Strong Bear": 1.6,
-            "Mild Bear": 5.5,
-            "Chop/Neutral": 1.9,
-            "Accumulation": 3.0,
-            "Mild Bull": 1.0,
-            "Strong Bull": 3.0
+            "Crash": 1.5,
+            "Strong Bear": 7.7,
+            "Mild Bear": 4.5,
+            "Chop/Neutral": 7.5,
+            "Accumulation": 12.0,
+            "Mild Bull": 1.3,
+            "Strong Bull": 1.0
           }
         }
       },
@@ -2632,32 +2643,32 @@
         },
         "rsi": 84.2,
         "transition_probs": {
-          "Crash": 1.622059223517715e-128,
-          "Strong Bear": 4.7678798493992334e-223,
-          "Mild Bear": 1.4289413442775842e-122,
-          "Chop/Neutral": 5.484528528567454e-83,
-          "Accumulation": 0.022670468960444237,
-          "Mild Bull": 0.9773295310395558,
-          "Strong Bull": 4.644907144116096e-130
+          "Crash": 1.624872231654883e-128,
+          "Strong Bear": 4.762980480580105e-223,
+          "Mild Bear": 1.4309343873455262e-122,
+          "Chop/Neutral": 5.486381859859396e-83,
+          "Accumulation": 0.02267046696870622,
+          "Mild Bull": 0.9773295330312938,
+          "Strong Bull": 4.646594530511085e-130
         },
         "all_probabilities": {
-          "Crash": 2.7710540901631704e-25,
-          "Strong Bear": 4.78421834199245e-47,
-          "Mild Bear": 1.1405935489649516e-30,
-          "Chop/Neutral": 1.1221186559384413e-67,
-          "Accumulation": 1.409218244049624e-10,
+          "Crash": 2.771376929368179e-25,
+          "Strong Bear": 4.785491633819627e-47,
+          "Mild Bear": 1.140881410467082e-30,
+          "Chop/Neutral": 1.1227085109960488e-67,
+          "Accumulation": 1.4092277967459042e-10,
           "Mild Bull": 0.9999999998590283,
-          "Strong Bull": 3.0115716821301433e-46
+          "Strong Bull": 3.0126330526176025e-46
         },
         "regime_stats": {
           "state_id": 2,
-          "mean_return": 0.005488834422795654,
-          "mean_volatility": 0.01257946039654952,
-          "mean_volume_change": 0.029037670023757282,
-          "mean_momentum_5d": 0.02708448534255405,
-          "mean_momentum_20d": 0.11780434058082988,
-          "return_std": 0.011471428529405312,
-          "stationary_probability": 0.16872605589208906
+          "mean_return": 0.005488835072569802,
+          "mean_volatility": 0.01257945999718858,
+          "mean_volume_change": 0.029037649609176607,
+          "mean_momentum_5d": 0.02708449708084314,
+          "mean_momentum_20d": 0.11780436194397127,
+          "return_std": 0.011471423702846107,
+          "stationary_probability": 0.16872606847402088
         },
         "training_points": 480,
         "returns": {
@@ -2734,32 +2745,32 @@
         },
         "rsi": 68.9,
         "transition_probs": {
-          "Crash": 0.011388523572238948,
-          "Strong Bear": 0.05662198167481406,
-          "Mild Bear": 6.927488005487932e-115,
-          "Chop/Neutral": 0.90534897778045,
-          "Accumulation": 8.868154161470336e-56,
-          "Mild Bull": 0.026640516972496912,
-          "Strong Bull": 1.371779247874945e-163
+          "Crash": 0.01138852229301515,
+          "Strong Bear": 0.05662199441763587,
+          "Mild Bear": 6.928414207782264e-115,
+          "Chop/Neutral": 0.9053489634077305,
+          "Accumulation": 8.870283780104426e-56,
+          "Mild Bull": 0.02664051988161842,
+          "Strong Bull": 1.3719504862749126e-163
         },
         "all_probabilities": {
-          "Crash": 9.55036709997431e-05,
-          "Strong Bear": 4.8982723890044705e-06,
-          "Mild Bear": 1.1304736454853776e-22,
-          "Chop/Neutral": 0.9998995972230696,
-          "Accumulation": 8.189388455457192e-10,
-          "Mild Bull": 9.310266868487888e-12,
-          "Strong Bull": 5.392230719130204e-12
+          "Crash": 9.55037751770471e-05,
+          "Strong Bear": 4.8984104444148595e-06,
+          "Mild Bear": 1.1304112279998653e-22,
+          "Chop/Neutral": 0.9998995969807136,
+          "Accumulation": 8.189103460478258e-10,
+          "Mild Bull": 9.309611163839297e-12,
+          "Strong Bull": 5.392185807309133e-12
         },
         "regime_stats": {
           "state_id": 0,
-          "mean_return": 0.0034016372981087056,
-          "mean_volatility": 0.01777024129216138,
-          "mean_volume_change": -0.020071204249983828,
-          "mean_momentum_5d": 0.027655310851428604,
-          "mean_momentum_20d": 0.10197622751833585,
-          "return_std": 0.013699055940198285,
-          "stationary_probability": 0.22154047357166376
+          "mean_return": 0.0034016359935545083,
+          "mean_volatility": 0.017770241159101308,
+          "mean_volume_change": -0.02007121850665631,
+          "mean_momentum_5d": 0.027655315436285573,
+          "mean_momentum_20d": 0.10197623523441784,
+          "return_std": 0.013699056135882222,
+          "stationary_probability": 0.22154046813891826
         },
         "training_points": 480,
         "returns": {
@@ -2836,32 +2847,32 @@
         },
         "rsi": 48.4,
         "transition_probs": {
-          "Crash": 0.10476927740209578,
-          "Strong Bear": 0.16811507036841286,
-          "Mild Bear": 2.0470741547297e-64,
-          "Chop/Neutral": 1.5047579478162727e-59,
-          "Accumulation": 7.872357044536439e-45,
-          "Mild Bull": 0.7271156522294915,
-          "Strong Bull": 3.0949921830600307e-35
+          "Crash": 0.10476910698506194,
+          "Strong Bear": 0.16811520536600935,
+          "Mild Bear": 2.0034303896843196e-64,
+          "Chop/Neutral": 1.5107369361021972e-59,
+          "Accumulation": 7.853269562917202e-45,
+          "Mild Bull": 0.7271156876489289,
+          "Strong Bull": 3.109216563764679e-35
         },
         "all_probabilities": {
-          "Crash": 0.0001136685983531842,
-          "Strong Bear": 0.00106377120039554,
-          "Mild Bear": 2.721676754856216e-10,
-          "Chop/Neutral": 5.672874024920983e-18,
-          "Accumulation": 3.3443976223018074e-13,
-          "Mild Bull": 0.9934947727803456,
-          "Strong Bull": 0.00532778714849421
+          "Crash": 0.00011366876522546995,
+          "Strong Bear": 0.0010636940033014039,
+          "Mild Bear": 2.721687143350656e-10,
+          "Chop/Neutral": 5.6730276852748715e-18,
+          "Accumulation": 3.3445021084553924e-13,
+          "Mild Bull": 0.9934948602616314,
+          "Strong Bull": 0.0053277766975075415
         },
         "regime_stats": {
           "state_id": 6,
-          "mean_return": 0.005360126457801577,
-          "mean_volatility": 0.01457831837772196,
-          "mean_volume_change": 0.020920598448440422,
-          "mean_momentum_5d": 0.03080309356892662,
-          "mean_momentum_20d": 0.07247204349764666,
-          "return_std": 0.009142762946146011,
-          "stationary_probability": 0.14685506628111275
+          "mean_return": 0.005360117757336447,
+          "mean_volatility": 0.014578319273885997,
+          "mean_volume_change": 0.020920559468905038,
+          "mean_momentum_5d": 0.030803077108858067,
+          "mean_momentum_20d": 0.07247204554331997,
+          "return_std": 0.009142762135038366,
+          "stationary_probability": 0.14685506635143358
         },
         "training_points": 480,
         "returns": {
@@ -2938,32 +2949,32 @@
         },
         "rsi": 60.3,
         "transition_probs": {
-          "Crash": 1.6193207824009714e-173,
-          "Strong Bear": 1.5969289206449262e-14,
-          "Mild Bear": 0.33078058180657494,
-          "Chop/Neutral": 2.1608194998897982e-19,
-          "Accumulation": 0.669219418193409,
-          "Mild Bull": 1.2963498431910854e-96,
-          "Strong Bull": 1.851571079785758e-161
+          "Crash": 1.625786860481725e-173,
+          "Strong Bear": 1.5959840709126117e-14,
+          "Mild Bear": 0.33077988617459836,
+          "Chop/Neutral": 2.1637199318064506e-19,
+          "Accumulation": 0.6692201138253857,
+          "Mild Bull": 1.3001641738687204e-96,
+          "Strong Bull": 1.853635422045145e-161
         },
         "all_probabilities": {
-          "Crash": 5.576966607920589e-09,
-          "Strong Bear": 2.4679342441213822e-05,
-          "Mild Bear": 0.011003438684578122,
-          "Chop/Neutral": 2.322011638801087e-05,
-          "Accumulation": 0.9889486561637563,
-          "Mild Bull": 2.390885996888262e-11,
-          "Strong Bull": 9.174844170857469e-11
+          "Crash": 5.577037872138087e-09,
+          "Strong Bear": 2.4679434784920373e-05,
+          "Mild Bear": 0.011003377918125324,
+          "Chop/Neutral": 2.3220105639008244e-05,
+          "Accumulation": 0.9889487168487656,
+          "Mild Bull": 2.3908956719872478e-11,
+          "Strong Bull": 9.174980779587068e-11
         },
         "regime_stats": {
           "state_id": 4,
-          "mean_return": 0.007809866587767905,
-          "mean_volatility": 0.023159042808086356,
-          "mean_volume_change": -0.08676386392485738,
-          "mean_momentum_5d": 0.03622328431766045,
-          "mean_momentum_20d": 0.1588613574187783,
-          "return_std": 0.01583158999936314,
-          "stationary_probability": 0.2271759856115126
+          "mean_return": 0.007809856115154346,
+          "mean_volatility": 0.02315903797530909,
+          "mean_volume_change": -0.08676378271519722,
+          "mean_momentum_5d": 0.036223281306659756,
+          "mean_momentum_20d": 0.15886131548371232,
+          "return_std": 0.01583158868168139,
+          "stationary_probability": 0.2271760422284403
         },
         "training_points": 480,
         "returns": {
@@ -3244,32 +3255,32 @@
         },
         "rsi": 28.0,
         "transition_probs": {
-          "Crash": 0.1103977579700331,
-          "Strong Bear": 6.858130060684965e-28,
-          "Mild Bear": 6.608709956305587e-55,
-          "Chop/Neutral": 0.8696902519692457,
-          "Accumulation": 3.190372220393036e-33,
-          "Mild Bull": 0.010917484055402396,
-          "Strong Bull": 0.008994506005318854
+          "Crash": 0.1103977124988234,
+          "Strong Bear": 6.845776688182114e-28,
+          "Mild Bear": 6.599786237697872e-55,
+          "Chop/Neutral": 0.8696902673368856,
+          "Accumulation": 3.193219723471049e-33,
+          "Mild Bull": 0.010917514108909017,
+          "Strong Bull": 0.008994506055382096
         },
         "all_probabilities": {
-          "Crash": 0.0002651371763980188,
-          "Strong Bear": 0.00592249478327398,
-          "Mild Bear": 6.545364526292761e-09,
-          "Chop/Neutral": 0.9937570268567472,
-          "Accumulation": 8.601603380856841e-09,
-          "Mild Bull": 2.3084108656874492e-07,
-          "Strong Bull": 5.509519574409393e-05
+          "Crash": 0.0002651373871952411,
+          "Strong Bear": 0.005922484306737777,
+          "Mild Bear": 6.545400569583078e-09,
+          "Chop/Neutral": 0.9937570373310796,
+          "Accumulation": 8.601722701305308e-09,
+          "Mild Bull": 2.3084075965505594e-07,
+          "Strong Bull": 5.5094986979024454e-05
         },
         "regime_stats": {
           "state_id": 2,
-          "mean_return": 5.355328822534612e-05,
-          "mean_volatility": 0.020479264857632264,
-          "mean_volume_change": 0.017953591737485695,
-          "mean_momentum_5d": -0.008532897006936737,
-          "mean_momentum_20d": -0.02587238512262843,
-          "return_std": 0.01474118875265809,
-          "stationary_probability": 0.25778708294224967
+          "mean_return": 5.35538005619084e-05,
+          "mean_volatility": 0.020479264661812362,
+          "mean_volume_change": 0.01795362529364765,
+          "mean_momentum_5d": -0.008532906304544521,
+          "mean_momentum_20d": -0.025872399347802066,
+          "return_std": 0.014741193940056388,
+          "stationary_probability": 0.25778709583122833
         },
         "training_points": 480,
         "returns": {
@@ -3448,32 +3459,32 @@
         },
         "rsi": 89.3,
         "transition_probs": {
-          "Crash": 0.04834592592111408,
-          "Strong Bear": 0.015595004856408969,
-          "Mild Bear": 0.1107879525281166,
-          "Chop/Neutral": 6.2994945376728274e-18,
-          "Accumulation": 0.7888335060323186,
-          "Mild Bull": 0.03643761066204161,
-          "Strong Bull": 2.3326591685868492e-40
+          "Crash": 0.04834608270974642,
+          "Strong Bear": 0.015595023716009735,
+          "Mild Bear": 0.11078757795903581,
+          "Chop/Neutral": 6.302845507990277e-18,
+          "Accumulation": 0.7888335168697297,
+          "Mild Bull": 0.036437798745478346,
+          "Strong Bull": 2.341560417277321e-40
         },
         "all_probabilities": {
-          "Crash": 0.0026378115380819855,
-          "Strong Bear": 2.5802640624195177e-14,
-          "Mild Bear": 1.96409105105776e-08,
-          "Chop/Neutral": 1.536696041685839e-13,
-          "Accumulation": 0.9973619945584015,
-          "Mild Bull": 1.7426222970521863e-07,
-          "Strong Bull": 3.324588551277756e-13
+          "Crash": 0.0026377975867048643,
+          "Strong Bear": 2.5803676151932615e-14,
+          "Mild Bear": 1.9639711790484475e-08,
+          "Chop/Neutral": 1.5367885164331265e-13,
+          "Accumulation": 0.9973620085036335,
+          "Mild Bull": 1.742694512020258e-07,
+          "Strong Bull": 3.324688347302253e-13
         },
         "regime_stats": {
           "state_id": 0,
-          "mean_return": 0.007480701578677222,
-          "mean_volatility": 0.024529227598361174,
-          "mean_volume_change": -0.029935755496730554,
-          "mean_momentum_5d": 0.06864350347865093,
-          "mean_momentum_20d": 0.14369897667823622,
-          "return_std": 0.018635462836499986,
-          "stationary_probability": 0.1455310312112158
+          "mean_return": 0.0074806964871235405,
+          "mean_volatility": 0.02452922299913791,
+          "mean_volume_change": -0.029936094418247003,
+          "mean_momentum_5d": 0.06864349331565858,
+          "mean_momentum_20d": 0.14369896512653024,
+          "return_std": 0.018635455664210838,
+          "stationary_probability": 0.14553099606846406
         },
         "training_points": 480,
         "returns": {
