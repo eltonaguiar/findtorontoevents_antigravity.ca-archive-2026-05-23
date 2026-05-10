@@ -195,11 +195,19 @@ def pick_to_row(pick):
     else:
         status = raw_status
 
-    # Determine closed_at: use exit_date if present
+    # Determine closed_at: use exit_date if present.
+    # 2026-05-10: + exit_time fallback. battleground/data/closed_picks.json and
+    # alpha_engine/data/active_picks.json emit `exit_time` (not exit_date /
+    # closed_at). Without this fallback, all 115 battleground closed picks
+    # land in MySQL with closed_at=NULL — driving 57,710 of 66,058 NULL
+    # closed_at rows (87%) per dry-run preview at
+    # reports/battleground_timestamp_gap_2026-05-10/preview.csv.
     closed_at = None
     if status not in ("ACTIVE", "OPEN"):
-        closed_at = parse_datetime(pick.get("exit_date")) or parse_datetime(
-            pick.get("closed_at")
+        closed_at = (
+            parse_datetime(pick.get("exit_date"))
+            or parse_datetime(pick.get("closed_at"))
+            or parse_datetime(pick.get("exit_time"))
         )
 
     # Persist explicit exit price for closed picks when available.
@@ -234,10 +242,14 @@ def pick_to_row(pick):
         "status": status[:20],
         "pnl_pct": pnl,
         "exit_price": exit_price,
+        # 2026-05-10: + entry_time fallback. battleground + alpha_engine emit
+        # `entry_time` (not created_at / detected_at / timestamp). See
+        # reports/battleground_timestamp_gap_2026-05-10/preview.csv.
         "created_at": parse_datetime(
             pick.get("created_at")
             or pick.get("detected_at")
             or pick.get("timestamp")
+            or pick.get("entry_time")
         ),
         "closed_at": closed_at,
         "exit_reason": (pick.get("exit_reason") or "")[:30] or None,
