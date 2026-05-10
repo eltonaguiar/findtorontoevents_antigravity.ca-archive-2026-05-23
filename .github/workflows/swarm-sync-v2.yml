@@ -30,58 +30,63 @@ jobs:
           token: ${{ secrets.GH_PAT_AGENTS }}
 
       - name: Sync state files
+        # 2026-05-09: removed redundant \" escapes (YAML | block sends content
+        # to bash literally; backslash-escaped quotes were causing word-splitting
+        # bugs). Properly quote $file in redirects + git operations.
+        # Per swarm_runs/run_20260510T003836Z/GHA_FIX_PLAN_2026-05-09.md P3.
         run: |
           set -e
 
-          echo '=== STEP 1: Determine what needs merging ==='
-          CHANGED_FILES=''
+          echo "=== STEP 1: Determine what needs merging ==="
+          CHANGED_FILES=""
 
           for file in agent_shared_memory.json agent_swarm_state.json; do
-            if [ ! -f $file ]; then
-              echo 'SKIP: does not exist in main branch'
+            if [ ! -f "$file" ]; then
+              echo "SKIP: $file does not exist locally"
               continue
             fi
 
-            echo '--- $file ---'
+            echo "--- $file ---"
 
-            local_updated=$(python3 tools/swarm_sync.py $file)
-            echo \"  local: $local_updated\"
+            local_updated=$(python3 tools/swarm_sync.py "$file")
+            echo "  local: $local_updated"
 
-            remote_hash=$(git show main:$file 2>/dev/null | python3 tools/swarm_sync.py /dev/stdin) || echo '0'
-            echo \"  remote: $remote_hash\"
+            remote_hash=$(git show "main:$file" 2>/dev/null | python3 tools/swarm_sync.py /dev/stdin) || remote_hash="0"
+            echo "  remote: $remote_hash"
 
-            if [ x${local_updated:-0} != x${remote_hash:-0} ] && [ -n \"$remote_hash\" ] && [ \"$remote_hash\" != '0' ]; then
-              echo '  -> remote newer, merging remote -> local'
-              git show main:$file > $file
-              CHANGED_FILES=\"$CHANGED_FILES $file\"
-            elif [ x${local_updated:-0} = x0 ] && [ -n \"$remote_hash\" ]; then
-              echo '  -> local empty, restoring from remote'
-              git show main:$file > $file
-              CHANGED_FILES=\"$CHANGED_FILES $file\"
+            if [ "x${local_updated:-0}" != "x${remote_hash:-0}" ] && [ -n "$remote_hash" ] && [ "$remote_hash" != "0" ]; then
+              echo "  -> remote newer, merging remote -> local"
+              git show "main:$file" > "$file"
+              CHANGED_FILES="$CHANGED_FILES $file"
+            elif [ "x${local_updated:-0}" = "x0" ] && [ -n "$remote_hash" ]; then
+              echo "  -> local empty, restoring from remote"
+              git show "main:$file" > "$file"
+              CHANGED_FILES="$CHANGED_FILES $file"
             else
-              echo '  -> up-to-date or no remote version'
+              echo "  -> up-to-date or no remote version"
             fi
           done
 
-          echo ''
-          echo '=== STEP 2: Push merged changes ==='
-          if [ -n \"$CHANGED_FILES\" ]; then
+          echo ""
+          echo "=== STEP 2: Push merged changes ==="
+          if [ -n "$CHANGED_FILES" ]; then
+            # shellcheck disable=SC2086  # intentional word-split: filenames are alphanumeric
             git add $CHANGED_FILES
-            git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
+            git commit -m "chore(swarm): bidirectional sync agent state files [skip ci]"
 
             if ! git pull --rebase origin main; then
-              echo 'ERROR: rebase conflict — aborting sync to avoid corrupting state files'
+              echo "ERROR: rebase conflict — aborting sync to avoid corrupting state files"
               git rebase --abort 2>/dev/null || true
               exit 1
             fi
 
             if git diff --cached | grep -qE '^<<<<<<<|^=======|^>>>>>>>'; then
-              echo 'ERROR: conflict markers in staged files — aborting push'
+              echo "ERROR: conflict markers in staged files — aborting push"
               exit 1
             fi
 
             git push origin main
-            echo 'PUSHED OK'
+            echo "PUSHED OK"
           else
-            echo 'No files changed — nothing to push'
+            echo "No files changed — nothing to push"
           fi

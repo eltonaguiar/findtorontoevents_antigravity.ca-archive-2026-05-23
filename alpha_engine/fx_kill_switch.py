@@ -41,10 +41,14 @@ _FX_KILL_SWITCH_DISABLED = os.getenv("FX_KILL_SWITCH_DISABLED", "0") == "1"
 # Known toxic FOREX strategies from swarm analysis
 # These are immediately blocked without waiting for threshold breach
 _KNOWN_TOXIC_FOREX_STRATEGIES = frozenset({
-    # "myfxbook_retail_contrarian",      # TEMP UNBLOCKED 2026-05-08: 0/20 WR was 100% phantom-expired data
-    #                                       Re-evaluate after resolver fix. Re-block if PF<0.9 on clean data.
-    # "forex_rsi2_mean_reversion",       # TEMP UNBLOCKED 2026-05-08: 0/40 WR was 100% phantom-expired data.
-    #                                       Connors & Alvarez (2008) = 68% WR. Re-evaluate after resolver fix.
+    "myfxbook_retail_contrarian",      # Restored 2026-05-09 per 4-engine swarm consensus (3/4 Option A)
+                                       # at swarm_runs/run_20260510T005925Z/P5_FOREX_POLICY_CONSENSUS.md.
+                                       # 2026-05-08 TEMP UNBLOCK was phantom-expired-data trigger; resolver
+                                       # fix verification gate not yet cleared. Re-unblock when
+                                       # asset_class_health shows PF>0.9 on n>=20 post-resolver trades.
+    "forex_rsi2_mean_reversion",       # Restored 2026-05-09 per same consensus. Connors & Alvarez (2008)
+                                       # 68% WR was on 1990s-era data; needs forward-validation under
+                                       # current liquidity regime before unblock.
     "ema_aggressive_prop",             # ~1326 trades, PF~0.40 (already in blocklist)
     "stochastic_mean_reversion_forex",
     "forex_stochastic_mr",
