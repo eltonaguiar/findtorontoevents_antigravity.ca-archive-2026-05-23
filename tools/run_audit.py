@@ -267,15 +267,15 @@ def run_audit(dashboard_path, output_path, max_window_days=30):
 
     if issues:
         for issue in issues:
-            print(f"  ❌ {issue}")
+            print(f"  [ERROR] {issue}")
     else:
-        print(f"  ✅ All gates clean. {len(active)} active picks pass all checks.")
+        print(f"  [OK] All gates clean. {len(active)} active picks pass all checks.")
 
     # Write JSON output
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, default=str)
 
-    print(f"\n✅ Full audit written to: {output_path}")
+    print(f"\n[OK] Full audit written to: {output_path}")
     print(f"   Alerts: {len(report['alerts'])}")
     return report
 

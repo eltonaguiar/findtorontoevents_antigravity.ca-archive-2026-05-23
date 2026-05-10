@@ -1550,6 +1550,35 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # is the highest-leverage variant of the same broken signal source.
     # Cross-AI consensus (Kimi #689 + Claude subagent verification).
     ("EQUITY", "goldmine_6x_consensus"),
+    # ── 2026-05-10 P0 quarantine (production-readiness baseline) ──
+    # kimi_signal_tracking: PF 0.26, n=657, -955 PnL% — single-system drag
+    # explains majority of compounded -95.85% on 30,626 closed picks.
+    # Source: audit_dashboard/data/dashboard_data.json::systems[name=kimi_signal_tracking]
+    # Verified by fabrication-red-team subagent against fresh data 2026-05-10T04:03Z.
+    # Reports: PRODUCTION_READINESS_BASELINE_2026-05-09.md, money_maker_ready_2026-05-10T05Z.md
+    ("CRYPTO", "kimi_signal_tracking"),
+    # ── baby_strats:crypto_soc_* family — 12 strategies flagged WR_2SIGMA ──
+    # bt_wr 51-66% vs fwd_wr 32-42% (decay 13-34pp). Aggregate baby_strats_forward
+    # system stays positive (+303 PnL on n=5,487) — surgical quarantine, NOT
+    # blanket system block. Source: dashboard_data.json::fwd_vs_bt_divergence.rows.
+    # Per reports/baby_strats_overfit_quarantine_proposal_2026_05_10.md.
+    # 10 of 12 are crypto_soc_* family; 2 are crypto_adx_pullback + crypto_choppiness.
+    ("CRYPTO", "crypto_soc_proxy_decoupling_a03_v1"),
+    ("CRYPTO", "crypto_soc_proxy_decoupling_a07_v1"),
+    ("CRYPTO", "crypto_soc_delta_divergence_a02_v1"),
+    ("CRYPTO", "crypto_soc_delta_divergence_a07_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a03_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a04_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a07_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a08_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a09_v1"),
+    ("CRYPTO", "crypto_soc_regime_filters_a03_v1"),
+    ("CRYPTO", "crypto_adx_pullback_trendresume_v1"),
+    ("CRYPTO", "crypto_choppiness_regime_switch_v1"),
+    # ml_crypto_pred_v12: last_signal 2026-02-22 (DEAD 2.5mo); listed as
+    # "monitoring" but emitting nothing. Block to prevent any zombie revival.
+    # Source: dashboard_data.json::systems[name=ml_crypto_pred_v12].last_signal_at
+    ("CRYPTO", "ml_crypto_pred_v12"),
 }
 
 

@@ -884,7 +884,7 @@ a:hover { text-decoration: underline; }
   })();
   </script>
   <div style="font-size:0.74em;color:#94a3b8;margin-top:6px;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px">
-    <strong>Tier definitions:</strong> T1 PF&gt;2/WR&gt;55/MDD&lt;10 (Renaissance). T2 PF&gt;1.5/WR&gt;50/MDD&lt;20 (Institutional). T3 PF&gt;1.2/WR&gt;48/MDD&lt;30 (Retail-OK). Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter, generated 2026-05-05T01:37Z). Resolver v2 shipped 2026-04-28; v2.1 bug bundle 2026-05-02. Historical re-resolve (<code>re_resolve_historical_v2.py</code>) pending — pre-fix labels still in closed_picks for picks closed before 2026-04-28.
+    <strong>Tier definitions:</strong> T1 PF&ge;2/WR&ge;55/MDD&le;10/n&ge;200 (Renaissance). T2 PF&ge;1.5/WR&ge;50/MDD&le;20/n&ge;100 (Institutional). T3 PF&ge;1.2/WR&ge;45/MDD&le;25/n&ge;100 (Retail-OK). <em>Synced 2026-05-10 to docs/PERFORMANCE_CHARTER.md v1.0 (was: T3 WR&gt;48/MDD&lt;30 — drift fixed).</em> Source: <code>asset_class_health</code> in <code>audit_dashboard/data/dashboard_data.json</code> (post-resolver-v2 noise filter). Resolver v2 shipped 2026-04-28; v2.1 bug bundle 2026-05-02.
   </div>
   <!-- PF contradiction disclosure (Tier-A #2, 2026-05-04) — resolves AHF-05 from
        audit hyperfocus swarm: hf_stats vs asset_class_health show different PF
