@@ -1,14 +1,14 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-05-10T14:47:14.894265
+**Generated:** 2026-05-10T16:40:25.625601
 **Status:** ⏳ OPTIMIZING
 
 ---
 
 ## 📊 Overall Performance
-- **Total Signals Tracked:** 280
-- **Signals Validated:** 276
-- **Overall Accuracy:** 59.6%
+- **Total Signals Tracked:** 285
+- **Signals Validated:** 278
+- **Overall Accuracy:** 58.9%
 - **Target Accuracy:** 60%
 - **Status:** ⏳ BELOW TARGET
 
@@ -17,7 +17,7 @@
 |-------|----------|---------|--------|
 | BTC-USD | 57.1% | 26 | ⚠️ |
 | ETH-USD | 68.8% | 36 | ✅ |
-| SOL-USD | 54.5% | 21 | ⚠️ |
+| SOL-USD | 50.0% | 22 | ⚠️ |
 | ADA-USD | 66.7% | 20 | ✅ |
 | DOT-USD | 62.5% | 25 | ⚠️ |
 
@@ -29,8 +29,8 @@
 | USD-JPY | 58.8% | 17 | ⚠️ |
 
 ## 🎯 Road to Beating the Market
-- **Signals:** 280/50 (560%)
-- **Accuracy:** 59.6%/65.0%
+- **Signals:** 285/50 (570%)
+- **Accuracy:** 58.9%/65.0%
 
 ### ⏳ Continuing Optimization
 The system is gathering more data and refining parameters.
