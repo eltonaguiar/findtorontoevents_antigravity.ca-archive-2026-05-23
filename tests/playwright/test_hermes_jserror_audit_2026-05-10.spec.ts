@@ -30,29 +30,37 @@ interface CapturedError {
 
 async function auditPage(page: Page, path: string): Promise<CapturedError[]> {
   const errors: CapturedError[] = [];
+  // Third-party hosts that bury findtorontoevents.ca in query strings — must
+  // NOT trigger site-owned classification just because the regex catches the
+  // referrer URL. AdSense/DoubleClick 400s and other ad-network noise.
+  const THIRD_PARTY_HOSTS = /googleads\.g\.doubleclick\.net|googlesyndication\.com|google-analytics\.com|googletagmanager\.com|doubleclick\.net/;
+
+  const classify = (locOrStack: string): boolean => {
+    if (THIRD_PARTY_HOSTS.test(locOrStack)) return false;
+    return /findtorontoevents\.ca|audit\/|hyrotrader|\/next\/_next\/|TORONTOEVENTS_ANTIGRAVITY/.test(locOrStack);
+  };
+
   page.on('pageerror', (err) => {
     const stack = err.stack || '';
-    // Site-owned = stack mentions findtorontoevents.ca, /audit/, /next/_next/, etc.
-    const isSiteOwned = /findtorontoevents\.ca|audit\/|hyrotrader|\/next\/_next\/|TORONTOEVENTS_ANTIGRAVITY/.test(stack);
     errors.push({
       pageUrl: path,
       message: err.message || '(empty)',
       name: err.name || '(no-name)',
       stack: stack.slice(0, 1000),
-      isSiteOwned,
+      isSiteOwned: classify(stack),
     });
   });
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      // Treat console.error as an error too if it's non-empty
       if (text && text.length > 1) {
+        const url = msg.location().url || '';
         errors.push({
           pageUrl: path,
           message: text,
           name: 'console.error',
-          stack: msg.location().url || '',
-          isSiteOwned: /findtorontoevents\.ca|\/next\/_next\//.test(msg.location().url || ''),
+          stack: url,
+          isSiteOwned: classify(url),
         });
       }
     }

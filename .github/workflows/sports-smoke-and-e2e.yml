@@ -102,6 +102,23 @@ jobs:
             --reporter=list \
             --timeout 60000
 
+      - name: Run Hermes 2026-05-10 JS-error audit (homepage + audit pages)
+        # Independent verification that production /index.html, /audit/, and
+        # /audit/hyrotrader/ stay free of site-owned pageerror + console.error.
+        # Originally added 2026-05-10 after Hermes' "no real errors" verdict
+        # was refuted by independent Playwright capture (React #418 hydration +
+        # leftover 127.0.0.1:7838/ingest dev script). See:
+        #   updates/2026-05-10-js-error-audit-claude-verification.md
+        # Non-blocking for now (continue-on-error) until the upstream EventFeed
+        # hydration PR (eltonaguiar/TORONTOEVENTS_ANTIGRAVITY#13) ships.
+        continue-on-error: true
+        env:
+          VERIFY_REMOTE: '1'
+        run: |
+          npx playwright test \
+            --config=playwright.hermes_jserr.config.ts \
+            --reporter=list
+
       - name: Compute last-known-good commit (last green main)
         id: lkg
         if: failure() && github.event_name == 'pull_request'
