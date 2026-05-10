@@ -57,7 +57,7 @@
 - [x] Notify all 4 peers of work split — DONE
 - [x] Agent D (drift-pause activation) DONE
 - [x] Agent E (post-quarantine verification) DONE
-- [ ] Ship E-Day-1: Layer 1 unit test + GAP #1 (`blocklist_history.jsonl`) — zero-risk anchor for `--since`. **STARTING NOW.**
+- [x] Ship E-Day-1: Layer 1 unit test + GAP #1 (`blocklist_history.jsonl`) — DONE commit `7333b41e278`. 92/92 tests pass in 0.43s. Schema doc defines event enum + Wire-Up Rule callers.
 - [ ] Take over CLAUDE4's residual: TV chart-widget access bug, PR #879 monitoring, audit functionality expansion.
 
 ### Pending external (gated on humans / other systems)
@@ -69,7 +69,7 @@
 - [ ] CLAUDE2 ships drift orphan ingest (Agent B diff)
 
 ### E-7-day rollout (Agent E)
-- [ ] **E-D1:** Layer 1 unit test + `blocklist_history.jsonl` schema (anchors --since for all later layers) — STARTING
+- [x] **E-D1:** Layer 1 unit test + `blocklist_history.jsonl` schema — DONE `7333b41e278` (92/92 pass, 0.43s)
 - [ ] **E-D2:** generator skip-logging + dry_run entries — unblocks L2
 - [ ] **E-D3:** Layer 2 generation test + `quarantine-verify.yml` workflow (hourly)
 - [ ] **E-D4:** MySQL env stub + Layer 3 storage script
