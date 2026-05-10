@@ -60,6 +60,7 @@
 - [x] Ship E-Day-1: Layer 1 unit test + GAP #1 (`blocklist_history.jsonl`) — DONE commit `7333b41e278`. 92/92 tests pass in 0.43s. Schema doc defines event enum + Wire-Up Rule callers.
 - [ ] Take over CLAUDE4's residual: TV chart-widget access bug, PR #879 monitoring, audit functionality expansion.
 - [x] **CLAUDE3 takeover DONE** commit `cc478c5f140`: 9 Riskfolio files KILLED (dep no-install Py 3.14 + misdiagnoses FOREX edge decay + duplicates pypfopt fallback already in scripts/portfolio_optimizer.py); 5 vectorbt + 4 pandas-ta files quarantined in `experiments/hedgelib_2026_05_10/` with Wiring Plans; 4 chat artifacts deleted; disposition doc + lib survey kept. Agent F (ship-order) + Agent G (4-tier test plan) both DONE; will gate any future wire-in.
+- [x] **graphify code-map + skill:** installed `graphifyy 0.x` via `uv tool`; ran `graphify extract audit_trail --backend ollama --model qwen3-coder:480b-cloud --no-cluster` → 1420 nodes, 2654 edges, 35k-line `graph.json`. AST-only (semantic LLM phase needs `pip install openai` for ollama-compat backend — note in skill, future enhancement). `query/path/explain` commands verified working — returns file:line refs + edge types (calls, contains, rationale_for). Skill at `.claude/skills/graphify-intel/SKILL.md` documents commands + when-to-use + refresh policy + Wire-Up Rule note. `.gitignore` excludes `graphify-out/`.
 
 ### Pending external (gated on humans / other systems)
 - [ ] Human merge PR #13 → Next.js rebuild → SFTP `_next/static/chunks/` redeploy
