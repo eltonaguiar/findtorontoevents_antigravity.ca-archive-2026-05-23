@@ -1008,6 +1008,41 @@ COMMODITY_BLACKLIST = frozenset({
     "SI=F", "GC=F",
 })
 
+# ─────────────────────────────────────────────────────────────────────
+# WIN-RATE TRAP blacklist (xai swarm blind spot, 2026-05-09)
+# ─────────────────────────────────────────────────────────────────────
+# Symbols where WR>=50% but sum_pnl<0 over 90d — the classic "small wins,
+# catastrophic losses" asymmetry. xai swarm 1/4 flagged (others missed it
+# but the data confirms when run as a separate query).
+#
+# Verified 2026-05-09 vs trading_picks (forex excluded, ±50% pnl clamp):
+#
+#   symbol     n   WR     avg_win   avg_loss   sum_pnl
+#   ETHUSDT   68  51.5%   +3.82%    -5.18%     -37.2%
+#   INJUSDT   90  50.0%   +0.17%    -0.69%     -23.3%
+#   DYDXUSDT  67  70.1%   +0.07%    -1.25%     -21.6%   ← worst PF
+#   FETUSDT   88  56.8%   +0.30%    -0.57%      -6.4%
+#   STRKUSDT  58  69.0%   +0.01%    -0.20%      -3.1%
+#   ETCUSDT   12  50.0%   +0.71%    -0.86%      -0.9%
+#
+# DYDXUSDT especially: 70% WR but losses are 17x bigger than wins. The
+# system clusters wins around tight TPs but lets losses run.
+#
+# This is a SYMBOL-level surgical kill. Asymmetry is structural to these
+# tickers (often illiquid alts with frequent fakeouts), not a strategy
+# bug. Per docs/MUTATION_THREE_AXIS_PROTOCOL.md the symbol-axis kill is
+# the right axis when DIRECTION + STRATEGY axes don't isolate the bleed
+# — and they don't here (50%+ WR across both directions).
+#
+# Default-on. Rollback: WIN_RATE_TRAP_KILL_DISABLED=1
+WIN_RATE_TRAP_BLACKLIST = frozenset({
+    "DYDXUSDT", "ETHUSDT", "INJUSDT", "FETUSDT", "STRKUSDT", "ETCUSDT",
+    "NIO",       # equity bleed: n=11 WR 27% sum -48.9% (not a trap, just
+                 # a loser — but lumped here for unified symbol-block)
+    "BCH-USD",   # equity-tagged BCH bleed: n=4 sum -17.3% (yahoo-style;
+                 # complements PR #884 category inference)
+})
+
 # Asset-class-level blocks — temporarily disable entire classes with systemic issues
 # FUTURES: score penalty (not an active-list hard ban) per kilo-audit-agent + bus (2026-04-04):
 #   - Closed book showed 0% WR / heavy loss on Connors/hyperopt lane (sample n small)
