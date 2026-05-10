@@ -102,3 +102,54 @@ For now, the rounds 1-4 chain demonstrates the feature works for production-read
 - `meta_04/synthesized_next_question.md` (last on-topic synthesis)
 
 These 4 files are the persistent meta-analysis artifacts the user requested.
+
+---
+
+## CORRECTION — Round 4 was also fabricated (caught post-hoc)
+
+I initially called rounds 1-4 the "working chain" but on closer inspection round 4 (inception/mercury-2) FABRICATED:
+
+- Cited file `data/round3_summary.json` — VERIFIED DOES NOT EXIST
+- "Risk-parity penalty term with 2% L1-norm distance" — INVENTED (prior round cerebras did not specify this)
+- Self-flagged `fabrication_risk: moderate` and admitted "numerical values are synthetic to demonstrate the principle"
+
+Repo DOES have real `risk_parity` code in `alpha_engine/backtest/portfolio.py` — but inception didn't cite that path; it cited a fake file.
+
+**REVISED truthful chain length: rounds 1-3 only.**
+
+| Round | Verdict |
+|---|---|
+| 1 (deepseek) | ✓ on-topic + grounded |
+| 2 (xai) | ✓ on-topic, asked for evidence |
+| 3 (cerebras) | ✓ on-topic, abstract math (ungrounded but not fabricated file paths) |
+| 4 (inception) | 🔴 fabricated file path + synthetic numbers presented as analysis |
+| 5-10 | broken chain / off-topic |
+
+## Critical v0.2 fix added (CHAIN-AMPLIFIES-FABRICATION)
+
+Without grounding, round 5+ would inherit round 4's fake "risk-parity penalty" framing as fact and build on it — multiplying the fabrication damage. This is more dangerous than single-shot fabrication because the chain mechanism propagates errors.
+
+**v0.2 must add: grounding-check between every round.** Before round N+1 runs, verify that round N's `file_paths_cited` actually exist on disk. Reject + redo if any cited path is fake.
+
+```python
+# pseudocode for grounding-check
+for path in round_response.get('file_paths_cited', []):
+    if not Path(path).exists():
+        flag_fabrication(round_num, path)
+        # Force meta-round to surface this in next-question
+```
+
+## Final acceptance verdict — REVISED
+
+| Criterion | Result |
+|---|---|
+| ≥8/10 rounds healthy | ❌ 5-6/10 |
+| ≥6/9 meta-rounds non-redundant | ⚠ 3 trustworthy, 6 lower-quality |
+| RUN_LOG.md captures full chain | ✓ |
+| ≥1 fabrication-flag triggered | ✓ inception self-flagged moderate |
+| Cost ≤$0.50 | ✓ $0.07 |
+| **TRUSTWORTHY chain length** | **3 rounds** (not 4) |
+
+## Recommendation REVISED
+
+v0.2 must add ground-truth checking + drift-anchor + key pre-flight + adapter fixes. Currently only suitable as research tool, not production decision-support.
