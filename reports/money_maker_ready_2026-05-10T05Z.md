@@ -193,3 +193,20 @@ UI mapping: `reports/audit_ui_filter_mapping_2026-05-10.md` (verified by caveman
 ---
 
 **Next concrete action:** apply P0 actions in order. Then re-run this audit to verify metrics stabilize.
+
+---
+
+## Red-team verification stamp — 2026-05-10T05:30Z
+
+Independently verified by `fabrication-red-team` subagent against
+`audit_dashboard/data/dashboard_data.json` snapshot at commit
+`fa3f9b04d01` (origin/main 2026-05-10T04:03Z).
+
+7 of 8 load-bearing claims VERIFIED. 1 minor decimal drift (FOREX
+oos_sharpe -3.85 → actual -3.74). 3 metric drifts noted — all 6
+Tier-2 systems still pass charter on fresh data.
+
+NEW finding: compounded PnL worsened from -90.87% to -95.85% in 8h.
+Confirms P0 urgency.
+
+Full verification report: `reports/production_readiness_red_team_verification_2026-05-10.md`
