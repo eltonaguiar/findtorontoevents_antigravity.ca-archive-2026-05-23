@@ -1,40 +1,40 @@
 {
-  "generated_at": "2026-05-10T08:19:49.029109+00:00",
+  "generated_at": "2026-05-10T08:57:06.694181+00:00",
   "source": "kalshi_signal_agent",
   "events_analyzed": 32,
   "analyses_completed": 32,
   "consensus_symbols": 5,
-  "signals_generated": 3,
+  "signals_generated": 5,
   "consensus": {
     "BTCUSDT": {
       "symbol": "BTCUSDT",
-      "direction": "NEUTRAL",
-      "confidence": 0.602,
-      "net_score": 0.0151,
-      "agreement_pct": 0.0,
+      "direction": "SHORT",
+      "confidence": 0.769,
+      "net_score": -0.1273,
+      "agreement_pct": 0.6,
       "timeframes_analyzed": 5,
-      "timeframes_agreeing": 0,
+      "timeframes_agreeing": 3,
       "direction_votes": {
-        "LONG": 3,
-        "SHORT": 2,
+        "LONG": 2,
+        "SHORT": 3,
         "NEUTRAL": 0
       },
       "timeframe_details": {
         "hourly": {
           "direction": "SHORT",
-          "bullish_ratio": 0.2736
+          "bullish_ratio": 0.4135
         },
         "daily": {
           "direction": "LONG",
-          "bullish_ratio": 0.6287
+          "bullish_ratio": 0.5906
         },
         "15min": {
-          "direction": "LONG",
-          "bullish_ratio": 0.73
+          "direction": "SHORT",
+          "bullish_ratio": 0.12
         },
         "annual": {
           "direction": "LONG",
-          "bullish_ratio": 0.6307
+          "bullish_ratio": 0.6277
         },
         "unknown": {
           "direction": "SHORT",
@@ -45,8 +45,8 @@
     "ETHUSDT": {
       "symbol": "ETHUSDT",
       "direction": "SHORT",
-      "confidence": 0.811,
-      "net_score": -0.4051,
+      "confidence": 0.787,
+      "net_score": -0.2497,
       "agreement_pct": 0.67,
       "timeframes_analyzed": 3,
       "timeframes_agreeing": 2,
@@ -58,43 +58,43 @@
       "timeframe_details": {
         "hourly": {
           "direction": "SHORT",
-          "bullish_ratio": 0.0874
+          "bullish_ratio": 0.4341
         },
         "daily": {
           "direction": "SHORT",
-          "bullish_ratio": 0.3025
+          "bullish_ratio": 0.1338
         },
         "15min": {
           "direction": "LONG",
-          "bullish_ratio": 0.6
+          "bullish_ratio": 0.89
         }
       }
     },
     "SOLUSDT": {
       "symbol": "SOLUSDT",
-      "direction": "NEUTRAL",
-      "confidence": 0.855,
-      "net_score": -0.0308,
+      "direction": "LONG",
+      "confidence": 0.869,
+      "net_score": 0.1248,
       "agreement_pct": 1.0,
       "timeframes_analyzed": 1,
       "timeframes_agreeing": 1,
       "direction_votes": {
-        "LONG": 0,
+        "LONG": 1,
         "SHORT": 0,
-        "NEUTRAL": 1
+        "NEUTRAL": 0
       },
       "timeframe_details": {
         "daily": {
-          "direction": "NEUTRAL",
-          "bullish_ratio": 0.4846
+          "direction": "LONG",
+          "bullish_ratio": 0.5624
         }
       }
     },
     "DOGEUSDT": {
       "symbol": "DOGEUSDT",
       "direction": "SHORT",
-      "confidence": 0.923,
-      "net_score": -0.4856,
+      "confidence": 0.918,
+      "net_score": -0.451,
       "agreement_pct": 1.0,
       "timeframes_analyzed": 2,
       "timeframes_agreeing": 2,
@@ -106,19 +106,19 @@
       "timeframe_details": {
         "hourly": {
           "direction": "SHORT",
-          "bullish_ratio": 0.059
+          "bullish_ratio": 0.0731
         },
         "daily": {
           "direction": "SHORT",
-          "bullish_ratio": 0.3761
+          "bullish_ratio": 0.3953
         }
       }
     },
     "XRPUSDT": {
       "symbol": "XRPUSDT",
       "direction": "SHORT",
-      "confidence": 0.686,
-      "net_score": -0.2405,
+      "confidence": 0.688,
+      "net_score": -0.2545,
       "agreement_pct": 0.5,
       "timeframes_analyzed": 2,
       "timeframes_agreeing": 1,
@@ -130,20 +130,20 @@
       "timeframe_details": {
         "hourly": {
           "direction": "SHORT",
-          "bullish_ratio": 0.0995
+          "bullish_ratio": 0.1191
         },
         "daily": {
           "direction": "NEUTRAL",
-          "bullish_ratio": 0.5479
+          "bullish_ratio": 0.5249
         }
       }
     }
   },
   "signals": [
     {
-      "symbol": "ETHUSDT",
+      "symbol": "BTCUSDT",
       "direction": "SHORT",
-      "confidence": 0.811,
+      "confidence": 0.769,
       "strategy": "kalshi_mtf_consensus",
       "source_system": "kalshi_signal_agent",
       "category": "crypto",
@@ -153,7 +153,56 @@
       "take_profit": 0,
       "stop_loss": 0,
       "kalshi_data": {
-        "net_score": -0.4051,
+        "net_score": -0.1273,
+        "agreement_pct": 0.6,
+        "timeframes_analyzed": 5,
+        "timeframes_agreeing": 3,
+        "direction_votes": {
+          "LONG": 2,
+          "SHORT": 3,
+          "NEUTRAL": 0
+        },
+        "timeframe_details": {
+          "hourly": {
+            "direction": "SHORT",
+            "bullish_ratio": 0.4135
+          },
+          "daily": {
+            "direction": "LONG",
+            "bullish_ratio": 0.5906
+          },
+          "15min": {
+            "direction": "SHORT",
+            "bullish_ratio": 0.12
+          },
+          "annual": {
+            "direction": "LONG",
+            "bullish_ratio": 0.6277
+          },
+          "unknown": {
+            "direction": "SHORT",
+            "bullish_ratio": 0.21
+          }
+        }
+      },
+      "reason": "Kalshi consensus: SHORT BTCUSDT (3/5 timeframes agree, net score: -0.13)",
+      "timestamp": "2026-05-10T08:57:06.694181+00:00",
+      "entry_date": "2026-05-10"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "direction": "SHORT",
+      "confidence": 0.787,
+      "strategy": "kalshi_mtf_consensus",
+      "source_system": "kalshi_signal_agent",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "kalshi_data": {
+        "net_score": -0.2497,
         "agreement_pct": 0.67,
         "timeframes_analyzed": 3,
         "timeframes_agreeing": 2,
@@ -165,26 +214,59 @@
         "timeframe_details": {
           "hourly": {
             "direction": "SHORT",
-            "bullish_ratio": 0.0874
+            "bullish_ratio": 0.4341
           },
           "daily": {
             "direction": "SHORT",
-            "bullish_ratio": 0.3025
+            "bullish_ratio": 0.1338
           },
           "15min": {
             "direction": "LONG",
-            "bullish_ratio": 0.6
+            "bullish_ratio": 0.89
           }
         }
       },
-      "reason": "Kalshi consensus: SHORT ETHUSDT (2/3 timeframes agree, net score: -0.41)",
-      "timestamp": "2026-05-10T08:19:49.029109+00:00",
+      "reason": "Kalshi consensus: SHORT ETHUSDT (2/3 timeframes agree, net score: -0.25)",
+      "timestamp": "2026-05-10T08:57:06.694181+00:00",
+      "entry_date": "2026-05-10"
+    },
+    {
+      "symbol": "SOLUSDT",
+      "direction": "LONG",
+      "confidence": 0.869,
+      "strategy": "kalshi_mtf_consensus",
+      "source_system": "kalshi_signal_agent",
+      "category": "crypto",
+      "signal_type": "BUY",
+      "status": "OPEN",
+      "entry_price": 0,
+      "take_profit": 0,
+      "stop_loss": 0,
+      "kalshi_data": {
+        "net_score": 0.1248,
+        "agreement_pct": 1.0,
+        "timeframes_analyzed": 1,
+        "timeframes_agreeing": 1,
+        "direction_votes": {
+          "LONG": 1,
+          "SHORT": 0,
+          "NEUTRAL": 0
+        },
+        "timeframe_details": {
+          "daily": {
+            "direction": "LONG",
+            "bullish_ratio": 0.5624
+          }
+        }
+      },
+      "reason": "Kalshi consensus: LONG SOLUSDT (1/1 timeframes agree, net score: +0.12)",
+      "timestamp": "2026-05-10T08:57:06.694181+00:00",
       "entry_date": "2026-05-10"
     },
     {
       "symbol": "DOGEUSDT",
       "direction": "SHORT",
-      "confidence": 0.923,
+      "confidence": 0.918,
       "strategy": "kalshi_mtf_consensus",
       "source_system": "kalshi_signal_agent",
       "category": "crypto",
@@ -194,7 +276,7 @@
       "take_profit": 0,
       "stop_loss": 0,
       "kalshi_data": {
-        "net_score": -0.4856,
+        "net_score": -0.451,
         "agreement_pct": 1.0,
         "timeframes_analyzed": 2,
         "timeframes_agreeing": 2,
@@ -206,22 +288,22 @@
         "timeframe_details": {
           "hourly": {
             "direction": "SHORT",
-            "bullish_ratio": 0.059
+            "bullish_ratio": 0.0731
           },
           "daily": {
             "direction": "SHORT",
-            "bullish_ratio": 0.3761
+            "bullish_ratio": 0.3953
           }
         }
       },
-      "reason": "Kalshi consensus: SHORT DOGEUSDT (2/2 timeframes agree, net score: -0.49)",
-      "timestamp": "2026-05-10T08:19:49.029109+00:00",
+      "reason": "Kalshi consensus: SHORT DOGEUSDT (2/2 timeframes agree, net score: -0.45)",
+      "timestamp": "2026-05-10T08:57:06.694181+00:00",
       "entry_date": "2026-05-10"
     },
     {
       "symbol": "XRPUSDT",
       "direction": "SHORT",
-      "confidence": 0.686,
+      "confidence": 0.688,
       "strategy": "kalshi_mtf_consensus",
       "source_system": "kalshi_signal_agent",
       "category": "crypto",
@@ -231,7 +313,7 @@
       "take_profit": 0,
       "stop_loss": 0,
       "kalshi_data": {
-        "net_score": -0.2405,
+        "net_score": -0.2545,
         "agreement_pct": 0.5,
         "timeframes_analyzed": 2,
         "timeframes_agreeing": 1,
@@ -243,16 +325,16 @@
         "timeframe_details": {
           "hourly": {
             "direction": "SHORT",
-            "bullish_ratio": 0.0995
+            "bullish_ratio": 0.1191
           },
           "daily": {
             "direction": "NEUTRAL",
-            "bullish_ratio": 0.5479
+            "bullish_ratio": 0.5249
           }
         }
       },
-      "reason": "Kalshi consensus: SHORT XRPUSDT (1/2 timeframes agree, net score: -0.24)",
-      "timestamp": "2026-05-10T08:19:49.029109+00:00",
+      "reason": "Kalshi consensus: SHORT XRPUSDT (1/2 timeframes agree, net score: -0.25)",
+      "timestamp": "2026-05-10T08:57:06.694181+00:00",
       "entry_date": "2026-05-10"
     }
   ]
