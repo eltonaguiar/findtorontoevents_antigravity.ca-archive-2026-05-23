@@ -2414,7 +2414,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Forex-specific confidence calibration guard:
     # high confidence with weak sample should not rank as premium by default.
     if _asset_class == "FOREX":
-        _fx_conf = _float(pick.get("confidence", 0))
+        _fx_conf = _normalize_confidence(pick.get("confidence", 0))
         if _fx_conf >= 0.75 and (_edge_trades < 10 or _edge_wr < 0.52):
             score -= 8
             penalties.append(
@@ -2426,7 +2426,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   These are high-confidence picks from low-quality strategies — deadly combo
     #   RECALIBRATED 2026-04-05: Reduced from -25 to -18 for 0.90-0.95 bucket
     _elite = _float(pick.get("elite_score", 0))
-    _conf_raw = _float(pick.get("confidence", 0))
+    _conf_raw = _normalize_confidence(pick.get("confidence", 0))
     if _conf_raw >= 0.65 and 0 < _elite < 40:
         # Tiered penalty based on confidence level
         if _conf_raw >= 0.90:
@@ -2601,7 +2601,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   0.95-1.00 = 43.6% WR (n=78, -1.25% avgPnL).
     # Previous 2026-04-03 claim (87.4% sweet spot, 22.2% overconf) was from n=1000
     # older sample — revised down but pattern holds: 0.75-0.84 is best, 0.90+ worst.
-    conf = _float(pick.get("confidence", 0))
+    conf = _normalize_confidence(pick.get("confidence", 0))
     if conf >= 0.95:
         # 43.6% WR but -1.25% avgPnL = still losing money
         score -= 12
@@ -3291,7 +3291,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Data: confidence 70-80% = 64% WR (only profitable band)
     # Data: R:R 1.2-1.5 = 67% WR (best bracket)
     # Combined: if both in optimal range, big boost
-    _conf = _float(pick.get("confidence", 0))
+    _conf = _normalize_confidence(pick.get("confidence", 0))
     if _conf > 1:
         _conf = _conf / 100  # normalize
     _rr = _float(pick.get("rr", pick.get("rr_ratio", pick.get("risk_reward", 0))))
@@ -5188,7 +5188,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Smart gate: R:R {rr} exceeds ceiling {SMART_PICKS_MAX_RR}")
         return False
 
-    conf = _float(pick.get("confidence", 0))
+    conf = _normalize_confidence(pick.get("confidence", 0))
     _raw_trust_score = pick.get("trust_score")
     trust_score = _float(_raw_trust_score) if _raw_trust_score is not None else None
     trust_label = str(pick.get("trust_label", "") or "").upper()
@@ -5758,7 +5758,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     # Smart gate checks (if applicable)
     if all(checks.values()):
         score = _smart_floor_score(pick)
-        conf = _float(pick.get("confidence", 0))
+        conf = _normalize_confidence(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
 
         smart_checks = {
