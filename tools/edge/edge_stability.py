@@ -52,7 +52,9 @@ OUT_DIR = REPO_ROOT / "audit_dashboard" / "data" / "edge_stability"
 
 WINDOWS_DAYS = {"7d": 7, "30d": 30, "90d": 90, "all": None}
 WINDOWS_ORDER = ["7d", "30d", "90d", "all"]
-ASSET_CLASSES = ["CRYPTO", "FOREX", "COMMODITY", "BOND", "EQUITY", "ETF", "FUTURES", "INDEX"]
+# "INDEX" stock-index class renamed to "INDEX_STOCK" to avoid filename collision
+# with aggregate edge_stability_index.json output. Per code review HIGH bug #1.
+ASSET_CLASSES = ["CRYPTO", "FOREX", "COMMODITY", "BOND", "EQUITY", "ETF", "FUTURES", "INDEX_STOCK"]
 TIER2_FLOOR = {"pf": 1.5, "wr": 50.0, "mdd": 20.0, "n": 100}
 
 # Known data-quality artifacts to strip (see memory feedback files)
@@ -352,7 +354,8 @@ def write_index(out_dir: Path | None = None) -> Path:
         "classes": {},
     }
     for path in sorted(out_dir.glob("edge_stability_*.json")):
-        if path.name == "edge_stability_index.json":
+        # Skip both lowercase aggregate AND any future uppercase reintroduction
+        if path.name.lower() in ("edge_stability_index.json",):
             continue
         try:
             d = json.loads(path.read_text(encoding="utf-8"))
@@ -360,6 +363,9 @@ def write_index(out_dir: Path | None = None) -> Path:
             continue
         cls = d.get("asset_class")
         if not cls:
+            continue
+        # Defense-in-depth: never self-include an aggregate file as a class
+        if cls.upper() == "INDEX":
             continue
         idx["classes"][cls] = {
             "consistency_verdict": d.get("consistency_verdict"),

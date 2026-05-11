@@ -14016,7 +14016,27 @@ def generate():
     # tier2_proven_strategies card that earned "Tier 1" from classic thresholds
     # but fails walk-forward consistency >=60% AND oos_sharpe>0. Downgrade
     # to "Tier 2" with an explicit walkforward_gate_failed reason.
+    # Phase 1.5.3 (real-money-edge plan v2): walk-forward by_class is ADVISORY ONLY
+    # while concept_drift.drift_alert==TRUE. 3-engine swarm unanimous (deepseek+xai
+    # +cerebras) consensus: OOS distribution non-stationary during regime collapse;
+    # PF>1.5 can be regime artefact not edge. Demote nothing while drift is hot;
+    # tag Tier-1 cards as ADVISORY pending drift clearance.
     try:
+        _drift_alert_hot = False
+        try:
+            import json as _json2
+            from pathlib import Path as _Path2
+            _dd_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
+            if _dd_path.exists():
+                with open(_dd_path, "r", encoding="utf-8") as _fh:
+                    _drift_alert_hot = bool(
+                        (
+                            (_json2.load(_fh).get("hf_stats") or {}).get("concept_drift") or {}
+                        ).get("drift_alert")
+                    )
+        except Exception:
+            _drift_alert_hot = False
+
         if _wf_by_class and tier2_proven_strategies and tier2_proven_strategies.get("cards"):
             _gate_demotions = []
             for _card in tier2_proven_strategies["cards"]:
@@ -14026,24 +14046,40 @@ def generate():
                     asset_classes=_card.get("asset_classes") or [],
                     wf_by_class=_wf_by_class,
                 )
-                _card["walkforward_gate"] = {"passed": _passed, "reason": _reason}
+                _card["walkforward_gate"] = {
+                    "passed": _passed,
+                    "reason": _reason,
+                    "drift_alert_hot": _drift_alert_hot,
+                    "advisory_only": _drift_alert_hot,
+                }
                 if not _passed:
-                    _gate_demotions.append({
-                        "name": _card.get("name"),
-                        "from_tier": "Tier 1",
-                        "to_tier": "Tier 2",
-                        "reason": _reason,
-                    })
-                    _card["tier"] = "Tier 2"
-                    _card["tier_reason"] = (
-                        f"Tier-1 classical pass, walk-forward gate fail: {_reason}"
-                    )
-                    _card["is_strict_tier2"] = True
+                    if _drift_alert_hot:
+                        # Phase 1.5.3: do NOT demote during drift — advisory tag only
+                        _card["tier_reason"] = (
+                            f"Tier-1 classical pass, walk-forward gate fail "
+                            f"(ADVISORY ONLY — drift_alert TRUE; demotion deferred): {_reason}"
+                        )
+                    else:
+                        _gate_demotions.append({
+                            "name": _card.get("name"),
+                            "from_tier": "Tier 1",
+                            "to_tier": "Tier 2",
+                            "reason": _reason,
+                        })
+                        _card["tier"] = "Tier 2"
+                        _card["tier_reason"] = (
+                            f"Tier-1 classical pass, walk-forward gate fail: {_reason}"
+                        )
+                        _card["is_strict_tier2"] = True
             if _gate_demotions:
                 tier2_proven_strategies["walkforward_gate_demotions"] = _gate_demotions
                 log.info(
                     "  Opt-B walk-forward gate demoted %d Tier-1 cards to Tier 2",
                     len(_gate_demotions),
+                )
+            elif _drift_alert_hot:
+                log.info(
+                    "  Opt-B walk-forward gate ADVISORY-ONLY (drift_alert=TRUE); demotions deferred"
                 )
     except Exception as _wfg_exc:
         log.warning("  Opt-B walk-forward promotion gate failed (non-fatal): %s", _wfg_exc)
