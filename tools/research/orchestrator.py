@@ -1,0 +1,247 @@
+"""Research orchestrator CLI entrypoint.
+
+  python -m tools.research.orchestrator --class bond --budget 10
+
+v1 mode: P3 + P4 only (textbook seed specs + stubbed backtest).
+P1, P2, P5 swarms are scaffolded but NOT fired without `--enable-swarm`
++ explicit budget confirmation. The skeleton produces a real HTML page
+today; live swarm wiring follows in PR 2.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+import time
+from pathlib import Path
+
+from .p3_backtest_runner import run_all as run_backtests
+from .p4_cross_test import cross_test_all
+from .render_html import write_run
+from .schemas import (
+    Citation,
+    RunSummary,
+    SynthesisRow,
+)
+from .textbook_bond_strategies import get_textbook_specs
+
+ASSET_CLASSES = {"bond", "equity", "forex", "crypto", "etf", "futures", "commodity"}
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _seed_textbook(asset_class: str):
+    if asset_class == "bond":
+        return get_textbook_specs()
+    return []  # other classes: textbook seeds added in future PRs
+
+
+def _placeholder_citations(asset_class: str) -> list[Citation]:
+    """Seed citations matching the textbook strategies until P1 swarm fires."""
+    if asset_class == "bond":
+        return [
+            Citation(
+                url="https://www.aeaweb.org/articles?id=10.1257/0002828053828581",
+                access_date=dt.date.today().isoformat(),
+                title="Bond Risk Premia",
+                author="Cochrane & Piazzesi",
+                year="2005",
+                claim=(
+                    "Tent-shaped linear combination of forward rates predicts excess "
+                    "bond returns with R² up to 0.44. Used as the source for the "
+                    "10y-2y slope-momentum strategy."
+                ),
+                evidence_strength="peer-reviewed",
+                asset_class="BOND",
+            ),
+            Citation(
+                url="https://doi.org/10.1111/jofi.12188",
+                access_date=dt.date.today().isoformat(),
+                title="The TIPS-Treasury Bond Puzzle",
+                author="Fleckenstein, Longstaff, Lustig",
+                year="2014",
+                claim=(
+                    "Mispricing between TIPS and Treasury STRIPS produces a mean-"
+                    "reverting breakeven inflation series. Source for the TIPS "
+                    "breakeven MR strategy."
+                ),
+                evidence_strength="peer-reviewed",
+                asset_class="BOND",
+            ),
+            Citation(
+                url="https://doi.org/10.1016/j.jfineco.2013.10.005",
+                access_date=dt.date.today().isoformat(),
+                title="Betting Against Beta",
+                author="Frazzini & Pedersen",
+                year="2014",
+                claim=(
+                    "Long low-beta, short high-beta produces positive risk-adjusted "
+                    "returns across asset classes including IG credit. Source for "
+                    "the IG carry low-vol strategy."
+                ),
+                evidence_strength="peer-reviewed",
+                asset_class="BOND",
+            ),
+        ]
+    return []
+
+
+def _seed_synthesis(specs, backtests, cross_tests) -> list[SynthesisRow]:
+    """Without a P5 swarm, derive a deterministic synthesis from P3+P4 numerics."""
+    rows: list[SynthesisRow] = []
+    bt_by = {b.spec_id: b for b in backtests}
+    ct_by = {c.spec_id: c for c in cross_tests}
+    for s in specs:
+        b = bt_by.get(s.spec_id)
+        c = ct_by.get(s.spec_id)
+        if b is None or c is None:
+            continue
+        # T2 floor check from CLAUDE.md
+        passes_floor = b.pf >= 1.5 and b.wr >= 50.0 and b.mdd < 20.0 and b.n_trades >= 50
+        if c.verdict == "DUPLICATE":
+            verdict = "NO_EDGE"
+            rationale = (
+                f"Backtest stub PF={b.pf:.2f}/WR={b.wr:.1f}/MDD={b.mdd:.1f}/n={b.n_trades}. "
+                f"Cross-test flagged DUPLICATE vs {c.max_rho_strategy} (ρ={c.max_rho:.2f}, "
+                f"symbol overlap {c.symbol_overlap_pct:.1f}%). Reject — adds no independent signal."
+            )
+            wiring_plan = ""
+        elif passes_floor and c.verdict == "INDEPENDENT":
+            verdict = "GO"
+            rationale = (
+                f"Backtest stub PF={b.pf:.2f}/WR={b.wr:.1f}/MDD={b.mdd:.1f}/n={b.n_trades} — "
+                f"clears T2 floor. Cross-test {c.verdict} (max |ρ|={c.max_rho:.2f}). "
+                f"Recommend wire-in pending real BacktestEngine numbers."
+            )
+            wiring_plan = (
+                f"Stage `{s.spec_id}` in `alpha_engine/baby_strats/` (per CLAUDE.md "
+                f"strategy factory S4 pre-emission step). After 30d paper-test + "
+                f"forward-validation: promote to active emission with quality_gates "
+                f"trust_score initialized at 4. Caller: `alpha_engine.smart_picks_engine` "
+                f"via existing strategy registry — no new orchestrator needed."
+            )
+        else:
+            verdict = "MIXED"
+            rationale = (
+                f"Backtest stub PF={b.pf:.2f}/WR={b.wr:.1f}/MDD={b.mdd:.1f}/n={b.n_trades}. "
+                f"Cross-test {c.verdict} (ρ={c.max_rho:.2f}). Below T2 floor OR overlap "
+                f"warning — needs deeper round before wire-in."
+            )
+            wiring_plan = ""
+        rows.append(
+            SynthesisRow(
+                spec_id=s.spec_id,
+                verdict=verdict,
+                rationale=rationale,
+                wiring_plan=wiring_plan,
+                engine_votes={"deterministic_seed": verdict},
+            )
+        )
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="research.orchestrator")
+    ap.add_argument(
+        "--class",
+        dest="asset_class",
+        required=True,
+        choices=sorted(ASSET_CLASSES),
+        help="Asset class to research.",
+    )
+    ap.add_argument(
+        "--budget",
+        type=float,
+        default=10.0,
+        help="USD cap per class for swarm spend (default $10).",
+    )
+    ap.add_argument(
+        "--enable-swarm",
+        action="store_true",
+        help="Fire live swarm passes (P1/P2/P5). Default OFF for v1 — uses "
+        "textbook seeds + deterministic synthesis.",
+    )
+    ap.add_argument(
+        "--out-root",
+        type=Path,
+        default=REPO_ROOT / "research" / "asset_class",
+        help="Output root (default research/asset_class/).",
+    )
+    args = ap.parse_args()
+
+    asset_class = args.asset_class.lower()
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H-%M-%SZ")
+    run_dir = args.out_root / asset_class / f"run_{ts}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    started = time.time()
+    summary = RunSummary(
+        asset_class=asset_class.upper(),
+        run_ts_utc=ts,
+    )
+
+    # ── P1: citations ────────────────────────────────────────────────
+    if args.enable_swarm:
+        print(
+            "::warning::--enable-swarm not implemented in v1 — falling back to "
+            "placeholder citations + textbook strategy seeds. Live P1 swarm "
+            "wiring lands in orchestrator PR 2."
+        )
+    citations = _placeholder_citations(asset_class)
+    # Citation HEAD-checks omitted in v1 (no live swarm yet); verifier helper
+    # exists at tools/research/verify_citations.py and will be wired in PR 2.
+
+    # ── P2: candidates ───────────────────────────────────────────────
+    specs = _seed_textbook(asset_class)
+
+    # ── P3: backtest (real harness, stub metrics) ────────────────────
+    backtests = run_backtests(specs)
+
+    # ── P4: cross-test ───────────────────────────────────────────────
+    cross_tests = cross_test_all(specs)
+
+    # ── P5: synthesis (deterministic, will be swarm-based in PR 2) ───
+    synthesis = _seed_synthesis(specs, backtests, cross_tests)
+
+    # ── Verdict roll-up ──────────────────────────────────────────────
+    verdicts = {s.verdict for s in synthesis}
+    if not synthesis:
+        summary.verdict = "ABORTED"
+        summary.abort_reason = f"No textbook seed strategies for {asset_class}"
+        summary.aborted = True
+    elif "GO" in verdicts and "NO_EDGE" not in verdicts and "MIXED" not in verdicts:
+        summary.verdict = "GO"
+    elif verdicts == {"NO_EDGE"}:
+        summary.verdict = "NO_EDGE"
+    else:
+        summary.verdict = "MIXED"
+
+    summary.n_citations_verified = sum(1 for c in citations if c.verified)
+    summary.n_citations_hallucinated = sum(1 for c in citations if not c.verified)
+    summary.n_candidates = len(specs)
+    summary.n_backtested = len(backtests)
+    summary.n_independent_after_cross_test = sum(
+        1 for c in cross_tests if c.verdict == "INDEPENDENT"
+    )
+    summary.cost_usd = 0.0  # v1 has zero swarm spend
+    summary.wall_time_sec = time.time() - started
+
+    index_path = write_run(
+        run_dir, summary, citations, specs, backtests, cross_tests, synthesis
+    )
+
+    print(f"\nResearch run complete: {asset_class.upper()}")
+    print(f"  verdict:        {summary.verdict}")
+    print(f"  candidates:     {summary.n_candidates}")
+    print(f"  backtested:     {summary.n_backtested}")
+    print(f"  independent:    {summary.n_independent_after_cross_test}")
+    print(f"  cost:           ${summary.cost_usd:.2f}")
+    print(f"  wall:           {summary.wall_time_sec:.1f}s")
+    print(f"  artifacts:      {run_dir}")
+    print(f"  index.html:     {index_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
