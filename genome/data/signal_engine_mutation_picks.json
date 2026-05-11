@@ -1,20 +1,106 @@
 {
   "metadata": {
-    "timestamp": "2026-05-11T07:28:25.216466+00:00",
+    "timestamp": "2026-05-11T10:37:03.818083+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 3,
+    "mutations_triggered": 2,
+    "mutations_silent": 2,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "ATOMUSDT",
+      "signal_type": "BUY",
+      "entry_price": 2.06,
+      "take_profit": 2.1102,
+      "stop_loss": 2.0237,
+      "confidence": 0.78,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=65.7, mom3d=+1.6%, mom7d=+3.5% \u2014 pure trend follow",
+      "timestamp": "2026-05-11T10:37:03.818061+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.56,
+      "rsi_14": 65.7,
+      "macd_hist": 0.00335623,
+      "ema_cross": 1,
+      "momentum_3d": 0.0163,
+      "momentum_7d": 0.0347,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "INJUSDT",
+      "signal_type": "BUY",
+      "entry_price": 4.374,
+      "take_profit": 4.4814,
+      "stop_loss": 4.2964,
+      "confidence": 0.7701,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=64.9, mom3d=+1.6%, mom7d=+3.7% \u2014 pure trend follow",
+      "timestamp": "2026-05-11T10:37:03.811048+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.43,
+      "rsi_14": 64.9,
+      "macd_hist": 0.00806768,
+      "ema_cross": 1,
+      "momentum_3d": 0.016,
+      "momentum_7d": 0.0372,
+      "timeframe": "1h"
+    },
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "symbol": "ATOMUSDT",
+      "signal_type": "BUY",
+      "entry_price": 2.06,
+      "take_profit": 2.1158,
+      "stop_loss": 2.0181,
+      "confidence": 0.7,
+      "risk_reward": 1.33,
+      "reason": "Signal engine wide net: conf_score=0.56 (>= 0.45), RSI=65.7, vol=3.3x (>= 0.8), 15-symbol scan",
+      "timestamp": "2026-05-11T10:37:03.743612+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "moderate",
+      "conf_score": 0.56,
+      "rsi_14": 65.7,
+      "volume_ratio": 3.29,
+      "bb_position": 0.957,
+      "momentum_3d": 0.0163,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_wide_net_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "moderate",
+      "picks": 1
+    },
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "aggressive",
+      "picks": 2
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
-    "signal_engine_wide_net_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_no_premium_mut"
   ]
 }
