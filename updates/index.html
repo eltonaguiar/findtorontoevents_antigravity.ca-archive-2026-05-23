@@ -118,6 +118,40 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 11, 2026 ~19:35 UTC — Research orchestrator full pipeline: 5-pass swarm × 7 asset classes, real backtests, real consensus -->
+    <div class="update-entry" style="--dot-color: #60a5fa;" data-tags="research,orchestrator,multi-ai,swarm,consensus,asset-class,backtest,citations,hallucination-guard,verify-citations,p1-literature,p2-candidates,p3-backtest,p4-cross-test,p5-synthesis,yfinance,sma,signal-handlers,bond,forex,equity,crypto,etf,futures,commodity,audit,wire-up-rule,goal-1,feature,documentation" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">May 11, 2026 &mdash; 19:35 UTC &mdash; <strong style="color:#60a5fa;">Research orchestrator &mdash; multi-AI consensus research per asset class</strong>: 5-pass swarm pipeline (P1 LITERATURE &rarr; P2 CANDIDATES &rarr; P3 REAL BACKTEST &rarr; P4 CROSS-TEST &rarr; P5 SYNTHESIS) shipped across all 7 asset classes. 26 runs published under <a href="/audit/research_index.html">/audit/research_index.html</a>. Total session cost ~$1 across 21 swarm passes (3 cheap engines: deepseek + cerebras + xai). Hallucination guard fires per class &mdash; most engines fabricate 25-80% URLs; verified subset only feeds P2.</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">7-class research pipeline live on <a href="/audit/research_index.html">/audit/research_index.html</a> &mdash; linked from /audit/ main nav (&ldquo;&#x1F4D6; Research&rdquo; badge)</span>
+        <span class="badge badge-feature">P5 SYNTHESIS swarm produces real LLM consensus verdicts (GO/MIXED/NO_EDGE) per candidate &mdash; orchestrator refuses to fabricate GO if P5 votes NO_EDGE based on real numbers</span>
+        <span class="badge badge-feature">P3 REAL backtest math via yfinance + 6 signal handlers (sma_cross / rsi_mr / momentum / mean_reversion_zscore / breakout / buy_and_hold) keyword-routed from spec.entry text</span>
+        <span class="badge badge-feature"><code>verify_citations.py</code> HEAD-checks every cited URL; engines &gt;25% hallucination get 0.5x P2 weight, &gt;50% excluded entirely</span>
+        <span class="badge badge-documentation">Weekly cron at <code>.github/workflows/research-orchestrator.yml</code> fires Saturday 06:00 UTC + manual workflow_dispatch for per-class refresh; commits back to main with [skip ci]</span>
+        <span class="badge badge-documentation">CLAUDE.md Wire-Up Rule compliant: orchestrator writes to <code>research/</code> + <code>audit_dashboard/research_index.html</code> linked from production /audit/ nav. Not orphan.</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Package:</strong> <code>tools/research/</code> (15 modules) &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; <strong>Commits:</strong> <code>7241f1135bd</code> &rarr; <code>bf9f65ed699</code> (9 PRs)</span>
+      </div>
+
+      <h3 style="color:#60a5fa;margin:14px 0 6px;font-size:1.05em">Per-asset-class research pages</h3>
+      <ul style="margin:0 0 12px 22px;line-height:1.6;font-size:0.94em">
+        <li><strong style="color:#22c55e">BOND</strong> &mdash; <a href="/audit/research/asset_class/bond/">/audit/research/asset_class/bond/</a> (4 runs, P5 verdict NO_EDGE unanimous). Top P3 stub: <code>bond_inflation_rotation_v1</code> (TIP) PF 1.99 / Sharpe 0.40 / MDD 5.5% / n=11. Blocked by n&lt;30 (SMA proxy).</li>
+        <li><strong style="color:#ef4444">FOREX</strong> &mdash; <a href="/audit/research/asset_class/forex/">/audit/research/asset_class/forex/</a> (NO_EDGE, expected stress-test verdict on sub-floor class). Top P3: <code>forex_momentum_uup_v1</code> PF 1.61 / Sharpe 0.46 / n=30.</li>
+        <li><strong style="color:#fbbf24">EQUITY</strong> &mdash; <a href="/audit/research/asset_class/equity/">/audit/research/asset_class/equity/</a> (NO_EDGE, 5 candidates).</li>
+        <li><strong style="color:#fbbf24">CRYPTO</strong> &mdash; <a href="/audit/research/asset_class/crypto/">/audit/research/asset_class/crypto/</a> (NO_EDGE, 16 candidates &mdash; cerebras + deepseek + xai unanimous).</li>
+        <li><strong style="color:#22c55e">ETF</strong> &mdash; <a href="/audit/research/asset_class/etf/">/audit/research/asset_class/etf/</a> (<strong>MIXED</strong> &mdash; only class with surfaced signal. Worth deeper round.).</li>
+        <li><strong style="color:#fbbf24">FUTURES</strong> &mdash; <a href="/audit/research/asset_class/futures/">/audit/research/asset_class/futures/</a> (NO_EDGE, 10 candidates).</li>
+        <li><strong style="color:#fbbf24">COMMODITY</strong> &mdash; <a href="/audit/research/asset_class/commodity/">/audit/research/asset_class/commodity/</a> (NO_EDGE, 10 candidates).</li>
+      </ul>
+
+      <p style="margin:0 0 12px;color:#cbd5e1;font-size:0.92em"><strong>Why so many NO_EDGE?</strong> P3 backtest currently uses SMA(50)/SMA(200) crossover as a proxy for natural-language <code>spec.entry</code> text &mdash; gives few trades (n&lt;30 per candidate). T2 floor requires n&ge;100. <strong>v3b LLM-driven signal translator</strong> queued next: cheap engine call per spec emits a structured <code>signal_spec</code> JSON, dispatched to the same handler registry. Likely flips several NO_EDGE &rarr; MIXED/GO once spec-faithful signals replace the proxy.</p>
+
+      <div class="update-meta-row">
+        <span><strong>Design doc:</strong> <a href="/updates/2026-05-11-research-orchestrator-design.md">2026-05-11-research-orchestrator-design.md</a> &middot; <strong>Reproduce:</strong> <code>python -m tools.research.orchestrator --class &lt;class&gt; --enable-swarm</code> &middot; <strong>Schema version:</strong> v1 (stable contract; readers must support N-1 on breaking change)</span>
+      </div>
+    </div>
+
     <!-- Update: May 5, 2026 ~17:30 UTC — Claude Agent quant-performance-auditor: per-asset-class /audit review, 3 PR proposals, charter compliance violations identified -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="claude-agent,quant-auditor,asset-class,audit,charter-compliance,multi-asset-copytrader,st-fear-greed-contrarian,smart-picks-engine,outcome-resolver,performance-alerts,shadow-probation,sizing,wire-up-rule,goal-1,improvement,fix,documentation,feature" data-category="trading" data-types="feature,fix,improvement,documentation">
       <div class="update-date">May 5, 2026 &mdash; 17:30 UTC &mdash; <strong style="color:#06b6d4;">Claude Agent <code>quant-performance-auditor</code></strong>: per-asset-class <code>/audit</code> review against <code>dashboard_data.json::performance.asset_class_health</code>; identified 3 charter violations (CRYPTO/EQUITY/COMMODITY sized at full Kelly without meeting T2 floors), traced cross-class root cause to <code>multi_asset_copytrader</code> system (n=1276 picks at WR 27.2% across 5 asset classes), drafted 3 priority PRs anchored to specific files + line numbers</div>
