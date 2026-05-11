@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from .p1_loader import load_p1_citations
+from .p2_loader import load_p2_specs
 from .p3_backtest_runner import run_all as run_backtests
 from .p4_cross_test import cross_test_all
 from .render_html import write_run
@@ -223,7 +224,20 @@ def main():
         )
 
     # ── P2: candidates ───────────────────────────────────────────────
-    specs = _seed_textbook(asset_class)
+    if args.enable_swarm:
+        p2 = load_p2_specs(asset_class, engine_weights=engine_weights or None)
+        if p2["specs"]:
+            specs = p2["specs"]
+            print(
+                f"P2: loaded {len(specs)} candidate specs from "
+                f"{p2['p2_dir'].name if p2['p2_dir'] else '(unknown)'} "
+                f"(engines: {', '.join(p2['engines_seen'])})"
+            )
+        else:
+            print("P2: --enable-swarm set but no P2 swarm dir found; using textbook seeds.")
+            specs = _seed_textbook(asset_class)
+    else:
+        specs = _seed_textbook(asset_class)
 
     # ── P3: backtest (real harness, stub metrics) ────────────────────
     backtests = run_backtests(specs)
