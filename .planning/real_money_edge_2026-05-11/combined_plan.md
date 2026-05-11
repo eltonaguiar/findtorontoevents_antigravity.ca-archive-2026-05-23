@@ -1,4 +1,14 @@
-# Combined Real-Money Edge Plan — 2026-05-11T20Z
+# Combined Real-Money Edge Plan — 2026-05-11T20Z (v2 — swarm-revised)
+
+> **Swarm review revisions (3-engine deepseek/xai/cerebras, run_20260511T205216Z):**
+> - **Phase ordering:** Phase 4 (measurement infrastructure) MOVED ahead of Phase 2 (fast-track classes). Unanimous swarm consensus — cannot certify T2 readiness without measurement infrastructure live first.
+> - **NEW Phase 1.5 — Drift Clearance Gate:** require `drift_alert=false` for 7 consecutive days before any class advances past Phase 2 fast-track. If drift persists >30d, trigger plan halt + regime-recalibration sprint.
+> - **Walk-forward by_class downgraded to advisory** while `drift_alert=TRUE`. Opt B gate (commit cf4e924744a) currently feeds on by_class — add drift_alert precondition.
+> - **NEW Risk:** regime-overfitting + no Phase 5 rollback mechanism — added to risk register.
+> - **Refuted baseline values corrected:** EQUITY sharpe 6.555/87.5%, CRYPTO sharpe 1.936/68.0%, FOREX sharpe -3.518/46.2% (was 6.43/75 / 2.57/84 / -3.74/48).
+> - **Unfixed Block A:** edge_stability INDEX class collision still present (commit dae4ae1c979 fixed XSS only). Block A remains BLOCKING for Phase 1.
+
+
 
 **Sources merged:**
 - Cursor's `real_money_edge_plan_ed80c0d8.md` (strategy + capital-gate scaffold)
@@ -19,10 +29,10 @@ that gate clears.
 | Class | n | WR % | PF | Verdict | Walk-forward |
 |---|---|---|---|---|---|
 | COMMODITY | 408 | 67.4 | **3.92** | strong (T2+) | MISSING |
-| EQUITY | 443 | 54.0 | 1.60 | T2 candidate | sharpe 6.43 / 75% consistency |
-| ETF | 100 | 60.0 | 1.48 | near-T2 (PF gap) | sharpe 11.41 / 100% consistency |
-| CRYPTO | 7875 | 47.4 | 1.39 | sub-T2 (drag) | sharpe 2.57 / 84% consistency |
-| FOREX | 1825 | 41.8 | **0.28** | stressed (size disabled) | sharpe -3.74 / 48% consistency |
+| EQUITY | 443 | 54.0 | 1.60 | T2 candidate | sharpe 6.555 / 87.5% consistency |
+| ETF | 100 | 60.0 | 1.48 | near-T2 (PF gap) | sharpe 11.414 / 100% consistency |
+| CRYPTO | 7875 | 47.4 | 1.39 | sub-T2 (drag) | sharpe 1.936 / 68.0% consistency |
+| FOREX | 1825 | 41.8 | **0.28** | stressed (size disabled) | sharpe -3.518 / 46.2% consistency |
 | BOND | 11 | 54.5 | 0.66 | thin | MISSING |
 
 Additional state:
@@ -43,7 +53,15 @@ Additional state:
 
 **Gate to Phase 2:** Phase 1 items all green + at least 1 class has walk-forward by_class verified.
 
-### Phase 2 — Fast-track classes with measurable edge
+### Phase 1.5 — Drift Clearance Gate (NEW per swarm consensus)
+
+| # | Item | Owner | Trigger |
+|---|---|---|---|
+| 1.5.1 | Require `dashboard_data.json::hf_stats.concept_drift.drift_alert == false` for 7 consecutive daily snapshots before any class advances past Phase 2 fast-track | claude-b + cursor | continuous |
+| 1.5.2 | If drift persists >30d, trigger plan halt + regime-recalibration sprint (rebuild rolling baselines on post-VIX-collapse data) | cursor | conditional |
+| 1.5.3 | While drift_alert TRUE: walk-forward by_class is ADVISORY only (NOT a Tier-1 gate input). Opt B gate (commit `cf4e924744a`) needs drift_alert precondition wired in. | claude-b | 2h |
+
+### Phase 2 — Measurement infrastructure FIRST (was Phase 4 — swarm consensus reorder)
 
 | # | Block | Item | Owner | Effort |
 |---|---|---|---|---|
@@ -53,7 +71,7 @@ Additional state:
 | 2.4 | cursor | COMMODITY preserve PF≥2.0 / WR≥55 — requires 2.1 walk-forward verification first | cursor | continuous |
 | 2.5 | cursor | ETF controlled expansion: PF 1.48→1.5, n 100→180+, consistency ≥80% | cursor | continuous |
 
-### Phase 3 — Contain weak classes
+### Phase 3 — Fast-track classes with measurable edge (was Phase 2)
 
 | # | Block | Item | Owner | Effort |
 |---|---|---|---|---|
@@ -63,7 +81,7 @@ Additional state:
 | 3.4 | cursor | CRYPTO targeted quarantine for overfit baby_strats per divergence table (already shipped commit `d884694ace2`) | done | — |
 | 3.5 | cursor | BOND: paper-only until n≥100; data generation quality first | cursor | gate |
 
-### Phase 4 — Measurement infrastructure
+### Phase 4 — Contain weak classes (was Phase 3)
 
 | # | Block | Item | Owner | Effort |
 |---|---|---|---|---|
@@ -119,6 +137,9 @@ Additional state:
 | Local-vs-prod state divergence | Phase 4.3 DB-lineage card surfaces provenance |
 | Peer commit collisions on shared `.git` | DM peer before any >1-file edit; this plan was DM'd before commit |
 | Concentration error: scaling COMMODITY based on `multi_asset_cot` PF 19.19 / n=130 (statistical outlier) | Phase 5.3 top-N portfolio Monte Carlo + walk-forward by_strategy gate |
+| **Regime-overfitting** (added per swarm consensus) — strategies calibrated on PANIC-vol regime that no longer exists; walk-forward results structurally biased | Phase 1.5 drift-clearance gate + walk-forward by_class advisory-only during drift |
+| **No Phase 5 rollback mechanism** (added per deepseek) — if drift fires post-real-money-deploy, no auto-circuit-breaker | Add `deploy_rollback`: drift_alert within 14d of real-money start auto-reverts to paper-trading within 1h |
+| **Plan-references-non-existent-functions** (per cavecrew-reviewer) — `walk_forward_by_strategy()` and `class_capital_gate()` cited but not yet implemented | Mark Phase 2.2 + Phase 4.2 as PROPOSED-NEW not READY-PENDING-WIRING |
 
 ## References
 
