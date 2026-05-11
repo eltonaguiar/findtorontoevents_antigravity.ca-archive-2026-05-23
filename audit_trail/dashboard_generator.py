@@ -10255,6 +10255,55 @@ def _strategy_pnl_sparkline(
     return cum_series[::step][:max_points]
 
 
+def _walkforward_promotion_gate(
+    asset_classes: list,
+    wf_by_class: dict,
+    min_consistency: float = 60.0,
+    require_positive_sharpe: bool = True,
+) -> tuple[bool, str]:
+    """Tier-1 promotion gate (Opt B per reports/tradingview_backtest_benchmark_2026-05-11.md).
+
+    A system claiming PF>=2.0 / WR>=55 / MDD<=10 (classic Tier-1 thresholds)
+    only earns the Renaissance-grade label if its PRIMARY asset class also
+    passes walk-forward robustness:
+
+      walkforward.by_class[CLASS].consistency >= min_consistency  (default 60)
+      walkforward.by_class[CLASS].oos_sharpe  > 0                 (default ON)
+
+    Rationale: classic thresholds reward in-sample backtest fitting; walk-forward
+    consistency measures OOS edge stability. A system that passes in-sample but
+    has 48% fold consistency (FOREX as of 2026-05-10) is regime-lucky, not Tier-1.
+
+    Returns (passed, reason). Fail-open if wf_by_class missing or asset_classes
+    empty — never block a promotion on missing data.
+    """
+    if not wf_by_class or not asset_classes:
+        return (True, "wf_data_missing_or_no_class_tags_fail_open")
+    fails = []
+    checked = []
+    for cls in asset_classes:
+        cls_u = str(cls or "").upper()
+        if not cls_u:
+            continue
+        block = wf_by_class.get(cls_u) or {}
+        if not block:
+            continue
+        checked.append(cls_u)
+        consistency = _float(block.get("consistency"))
+        oos_sharpe = _float(block.get("oos_sharpe"))
+        if consistency < min_consistency:
+            fails.append(f"{cls_u}: consistency={consistency:.1f}%<{min_consistency:.0f}%")
+            continue
+        if require_positive_sharpe and oos_sharpe <= 0:
+            fails.append(f"{cls_u}: oos_sharpe={oos_sharpe:.2f}<=0")
+            continue
+    if not checked:
+        return (True, "no_classes_with_wf_data_fail_open")
+    if fails:
+        return (False, "; ".join(fails))
+    return (True, f"wf_pass: {','.join(checked)}")
+
+
 def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
     """Surface buried Tier-2 candidates as hero-card data for /audit.
 
@@ -13520,6 +13569,43 @@ def generate():
             log.info("  Walk-forward by_class: %d asset classes", len(_wf_by_class))
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
+
+    # ── Opt B: Tier-1 walk-forward promotion gate ──
+    # Per reports/tradingview_backtest_benchmark_2026-05-11.md. Re-tier any
+    # tier2_proven_strategies card that earned "Tier 1" from classic thresholds
+    # but fails walk-forward consistency >=60% AND oos_sharpe>0. Downgrade
+    # to "Tier 2" with an explicit walkforward_gate_failed reason.
+    try:
+        if _wf_by_class and tier2_proven_strategies and tier2_proven_strategies.get("cards"):
+            _gate_demotions = []
+            for _card in tier2_proven_strategies["cards"]:
+                if (_card.get("tier") or "") != "Tier 1":
+                    continue
+                _passed, _reason = _walkforward_promotion_gate(
+                    asset_classes=_card.get("asset_classes") or [],
+                    wf_by_class=_wf_by_class,
+                )
+                _card["walkforward_gate"] = {"passed": _passed, "reason": _reason}
+                if not _passed:
+                    _gate_demotions.append({
+                        "name": _card.get("name"),
+                        "from_tier": "Tier 1",
+                        "to_tier": "Tier 2",
+                        "reason": _reason,
+                    })
+                    _card["tier"] = "Tier 2"
+                    _card["tier_reason"] = (
+                        f"Tier-1 classical pass, walk-forward gate fail: {_reason}"
+                    )
+                    _card["is_strict_tier2"] = True
+            if _gate_demotions:
+                tier2_proven_strategies["walkforward_gate_demotions"] = _gate_demotions
+                log.info(
+                    "  Opt-B walk-forward gate demoted %d Tier-1 cards to Tier 2",
+                    len(_gate_demotions),
+                )
+    except Exception as _wfg_exc:
+        log.warning("  Opt-B walk-forward promotion gate failed (non-fatal): %s", _wfg_exc)
 
     # ── Enrich active picks with strategy leaderboard stats ──
     # Collision-safe dual lookup (Agent F, follow-up to PR #160):
