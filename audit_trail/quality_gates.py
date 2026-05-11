@@ -4059,6 +4059,87 @@ PROVEN_SYMBOL_BOOSTS: Dict[str, int] = {
 }
 
 
+def _live_regime() -> dict:
+    """
+    Pull cached live market regime tags (VIX/DXY/BTC.D) for advisory + filter use.
+
+    Source: tools/live_market_fetcher.py (1h TTL cache at
+    audit_dashboard/data/live_market_regime.json). Refresh via:
+       python tools/live_market_fetcher.py --force-refresh
+
+    Returns empty dict if cache missing or stale beyond 24h (fail-open).
+    """
+    try:
+        from pathlib import Path as _Path
+        import json as _json
+        import time as _time
+        cache = _Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "live_market_regime.json"
+        if not cache.exists():
+            return {}
+        age_h = (_time.time() - cache.stat().st_mtime) / 3600
+        if age_h > 24:  # fail-open if cache too old
+            return {}
+        with open(cache, encoding="utf-8") as _fh:
+            return _json.load(_fh) or {}
+    except Exception:
+        return {}
+
+
+def _btc_dominance_penalty(pick: Dict[str, Any], regime: dict) -> int:
+    """
+    BTC-Dominance regime gate (CRYPTO|alt-coin penalty).
+
+    When BTC.D rising STRONG (BTC +>5pp ahead of ETH over 30d), penalize
+    LONG alt-coin picks. Advisory penalty only — does NOT hard-reject.
+    Per reports/financial_datasets_edge_recommendations_2026-05-10T07Z.md.
+
+    Returns score penalty (negative integer).
+    """
+    if str(pick.get("asset_class", "")).upper() != "CRYPTO":
+        return 0
+    btc_d = (regime.get("regime") or {}).get("btc_dominance_30d")
+    if btc_d != "RISING_STRONG":
+        return 0
+    sym = str(pick.get("symbol", "") or "").upper()
+    is_btc = any(t in sym for t in ("BTCUSDT", "BTC-USD", "BTCUSD"))
+    direction = str(pick.get("direction", "") or "").upper()
+    if not is_btc and direction == "LONG":
+        return -8  # alt-coin LONG penalty during BTC dominance regime
+    return 0
+
+
+def _vix_regime_tag(pick: Dict[str, Any], regime: dict) -> str:
+    """
+    VIX regime tag (advisory). Annotates pick with COMPLACENCY/NORMAL/ELEVATED/PANIC.
+    Does NOT affect gate outcome — just exposes regime context for downstream
+    strategy-by-vol-regime analytics.
+    """
+    return (regime.get("regime") or {}).get("vix_regime", "UNKNOWN")
+
+
+def _dxy_warning(pick: Dict[str, Any], regime: dict) -> str:
+    """
+    DXY trend filter (FOREX only, advisory).
+
+    USD weakening + SHORT base/USD position = direction mismatch warning.
+    USD strengthening + LONG base/USD position = direction mismatch warning.
+    Does NOT hard-reject. Tags pick for later analytics.
+    """
+    if str(pick.get("asset_class", "")).upper() != "FOREX":
+        return ""
+    dxy = (regime.get("regime") or {}).get("dxy_trend_30d")
+    sym = str(pick.get("symbol", "") or "").upper().replace("=X", "")
+    direction = str(pick.get("direction", "") or "").upper()
+    if len(sym) != 6:
+        return ""
+    base, quote = sym[:3], sym[3:6]
+    if dxy == "USD_WEAK" and quote == "USD" and direction == "SHORT":
+        return "DXY_REGIME_MISMATCH_USD_WEAK_SHORT_VS_USD"
+    if dxy == "USD_STRONG" and quote == "USD" and direction == "LONG":
+        return "DXY_REGIME_MISMATCH_USD_STRONG_LONG_VS_USD"
+    return ""
+
+
 def _drift_pause_active() -> tuple[bool, str]:
     """
     Drift auto-pause check. Reads dashboard_data.json::hf_stats.concept_drift.
@@ -4107,6 +4188,26 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Drift auto-pause: when DRIFT_AUTO_PAUSE_ENABLED=1 + KS_D > DRIFT_PAUSE_THRESHOLD,
     blocks ALL picks regardless of class. Default OFF (advisory log only).
     """
+    # Live-market regime tags (advisory — annotate pick, do not reject)
+    # Per reports/financial_datasets_edge_recommendations_2026-05-10T07Z.md.
+    # Foundation: tools/live_market_fetcher.py (1h cache, 24h fail-open).
+    if os.environ.get("LIVE_REGIME_TAGS_ENABLED", "1") == "1":
+        try:
+            _regime = _live_regime()
+            if _regime:
+                _vix = _vix_regime_tag(pick, _regime)
+                if _vix and _vix != "UNKNOWN":
+                    pick["_vix_regime"] = _vix
+                _btc_pen = _btc_dominance_penalty(pick, _regime)
+                if _btc_pen:
+                    pick["_btc_dominance_penalty"] = _btc_pen
+                    pick["_btc_dominance_reason"] = "alt_coin_long_during_BTC.D_rising_strong"
+                _dxy_warn = _dxy_warning(pick, _regime)
+                if _dxy_warn:
+                    pick["_dxy_warning"] = _dxy_warn
+        except Exception:
+            pass  # advisory annotations must never break the gate
+
     # Drift auto-pause check (env-gated)
     _drift_paused, _drift_reason = _drift_pause_active()
     if _drift_paused:
