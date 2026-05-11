@@ -1,103 +1,21 @@
 {
   "metadata": {
-    "timestamp": "2026-05-11T04:52:14.478065+00:00",
+    "timestamp": "2026-05-11T07:30:17.968971+00:00",
     "total_mutations": 5,
-    "total_picks": 3,
-    "mutations_triggered": 3,
-    "mutations_silent": 2,
+    "total_picks": 0,
+    "mutations_triggered": 0,
+    "mutations_silent": 5,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_rapid_fire_mutations"
   },
-  "picks": [
-    {
-      "strategy": "rapid_momentum_filter_mut",
-      "symbol": "DOGEUSDT",
-      "signal_type": "SELL",
-      "direction": "SELL",
-      "entry_price": 0.1095,
-      "take_profit": 0.106601,
-      "stop_loss": 0.111674,
-      "confidence": 0.7648,
-      "risk_reward": 1.33,
-      "reason": "RapidFire MACD-confirmed: SELL, histogram=-0.000060 (accelerating) \u2014 momentum confirmed",
-      "timestamp": "2026-05-11T04:52:14.458776+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "momentum_filter",
-      "macd_histogram": -6.018e-05,
-      "histogram_accelerating": true,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_rsi_filter_mut",
-      "symbol": "DOGEUSDT",
-      "signal_type": "SELL",
-      "direction": "SELL",
-      "entry_price": 0.1095,
-      "take_profit": 0.106601,
-      "stop_loss": 0.111674,
-      "confidence": 0.5025,
-      "risk_reward": 1.33,
-      "reason": "RapidFire RSI-filtered: SELL, RSI=49.4 (>40 room to fall) \u2014 not chasing extremes",
-      "timestamp": "2026-05-11T04:52:14.477024+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "rsi_filter",
-      "rsi_14": 49.4,
-      "timeframe": "1h"
-    },
-    {
-      "strategy": "rapid_top10_only_mut",
-      "symbol": "DOGEUSDT",
-      "signal_type": "SELL",
-      "direction": "SELL",
-      "entry_price": 0.1095,
-      "take_profit": 0.106601,
-      "stop_loss": 0.111674,
-      "confidence": 0.4631,
-      "risk_reward": 1.33,
-      "reason": "RapidFire top-10: SELL on DOGEUSDT (top-10 mktcap), RSI=49.4 \u2014 liquid large-cap only",
-      "timestamp": "2026-05-11T04:52:14.470028+00:00",
-      "category": "crypto",
-      "source_system": "genome",
-      "trust_tier": "SANDBOX",
-      "trust_weight": 0.3,
-      "parent_system": "rapid_fire",
-      "mutation_type": "top10_filter",
-      "rsi_14": 49.4,
-      "is_top10": true,
-      "timeframe": "1h"
-    }
-  ],
-  "mutations_triggered": [
-    {
-      "strategy": "rapid_momentum_filter_mut",
-      "parent": "rapid_fire",
-      "mutation": "momentum_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_top10_only_mut",
-      "parent": "rapid_fire",
-      "mutation": "top10_filter",
-      "picks": 1
-    },
-    {
-      "strategy": "rapid_rsi_filter_mut",
-      "parent": "rapid_fire",
-      "mutation": "rsi_filter",
-      "picks": 1
-    }
-  ],
+  "picks": [],
+  "mutations_triggered": [],
   "mutations_silent": [
     "rapid_trend_only_mut",
-    "rapid_volume_gate_mut"
+    "rapid_momentum_filter_mut",
+    "rapid_volume_gate_mut",
+    "rapid_top10_only_mut",
+    "rapid_rsi_filter_mut"
   ]
 }
