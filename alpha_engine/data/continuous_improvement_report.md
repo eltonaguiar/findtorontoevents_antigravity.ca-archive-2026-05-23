@@ -1,26 +1,26 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-11T15:51:15.011179+00:00
+Generated: 2026-05-11T17:34:48.921000+00:00
 
 ## Topline
-- Open positions: 150
-- Price coverage: 95.33%
-- Open average PnL: 68.6542%
-- Directional correctness: 60.14%
+- Open positions: 179
+- Price coverage: 84.36%
+- Open average PnL: 71.6125%
+- Directional correctness: 60.93%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (66457.2m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (46.4m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (94750.3m old)
-- [HIGH] STRATEGY_DECAY: futures_momentum is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
+- [HIGH] PEER_STALE: alpha_engine data is stale (66560.8m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (75.4m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (94853.9m old)
+- [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'LONG': 6, 'SHORT': 4})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
-- route_futures_momentum_to_mutation_or_inverse: futures_momentum is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - route_ml_enhanced_TRXUSDT_to_mutation_or_inverse: ml_enhanced_TRXUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - route_ml_enhanced_JTOUSDT_to_mutation_or_inverse: ml_enhanced_JTOUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_futures_momentum_to_mutation_or_inverse: futures_momentum is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
