@@ -559,8 +559,78 @@
     <p><strong>Net: Kimi's verdict is harsher than master plan but doesn't invalidate the COMMODITY/EQUITY STABLE_EDGE finding for the FILTERED sleeve. It does add 3 new P0 actions (calibration verify, EQUITY filter-criteria audit, PR #876 dependency surfaced) + 1 P1 (anti_overfit_validator wire-up) + a stricter real-money gate (10-step / DSR / PBO / WFE).</strong></p>
 </div>
 
+<div class="section" style="border:2px solid #fbbf24;background:rgba(251,191,36,0.06)">
+    <h2 style="color:#fbbf24;border-left-color:#fbbf24">▶ DB Health red-tier — remediation status as of 2026-05-12 00:00Z</h2>
+    <p>Per-metric progress on the 6 red-tier items in the <code>DB Health — 2026-05-08T15:00Z</code> panel. <strong>"Action required"</strong> commentary added inline.</p>
+    <table>
+        <thead><tr><th>Metric</th><th>Original value</th><th>Action shipped this session</th><th>Expected post-fix</th><th>Status</th></tr></thead>
+        <tbody>
+            <tr>
+                <td><strong>Forward Validator Freshness</strong></td>
+                <td class="v-bad">840h since last WON/LOST (2026-04-02)</td>
+                <td>Wave 1 commit <code>81bd0b86388</code> &mdash; rm <code>alpha_engine/data/circuit_breaker_state.json</code> (HALT max_picks=0 from 2026-03-24)</td>
+                <td>VERIFIED: <code>bt_backtest_trades.MAX(imported_at) = 2026-05-11 20:00:59</code> (n=1.8M)</td>
+                <td><span class="pill p-stable">RESOLVED</span></td>
+            </tr>
+            <tr>
+                <td><strong>WON-vs-PnL contradiction</strong></td>
+                <td class="v-bad">YES (avg pnl per status &mdash; writer bug)</td>
+                <td>P0 #9 ML calibration inversion confirmed (conf&ge;0.9 bucket WR 14.4% vs &lt;0.5 bucket 60.3%); <code>_normalize_confidence</code> helper shipped (<code>e1981c571d7</code>) at <code>calculate_smart_score:5503</code>; confidence schema audit tool finds 2,022 0-10 scale leakage rows</td>
+                <td>1 of 9 callsites migrated; 8 callsites remaining for follow-up</td>
+                <td><span class="pill p-thin">PARTIAL</span></td>
+            </tr>
+            <tr>
+                <td><strong>PnL Integrity (sampled)</strong></td>
+                <td class="v-bad">42.0% (58k/100k mismatch &gt;1pp)</td>
+                <td>PR #876 merged <code>818ff966222</code> &mdash; writer-side clamp [-100, 200]% in <code>mysql_trading_sync.py</code> (kills USDCHF=X -106,700% outlier); P0 #7 <code>1c535a19105</code> read-side clamp at <code>dashboard_generator.py:9309</code> max_dd cumulation</td>
+                <td>Future rows clamped; legacy poisoned rows still in DB until backfill</td>
+                <td><span class="pill p-thin">PARTIAL (FORWARD-FIXED)</span></td>
+            </tr>
+            <tr>
+                <td><strong>Phantom EXPIRED rows</strong></td>
+                <td class="v-bad">100.0% (1 class, worst-case)</td>
+                <td>Wave 1 unfreeze + PR #891 merged <code>486f7bf2989</code> &mdash; mysql_sync entry_time/exit_time fallback (repairs 87% NULL closed_at orphans on future syncs)</td>
+                <td>Resolver lag still present; expected reduction over next 3-7 cron cycles; Wave 1.5a/b/c (lm_signals + signal_tier + at_consensus_picks) still queued</td>
+                <td><span class="pill p-thin">PARTIAL</span></td>
+            </tr>
+            <tr>
+                <td><strong>Raw-Pick Outcome Coverage</strong></td>
+                <td class="v-bad">0.09% (121/136,374 resolved)</td>
+                <td>Direct consequence of Forward Validator freeze. Post-Wave-1, coverage will rebuild as outcome_resolver processes the backlog. PR #884 <code>4a30cfdc759</code> mysql_sync category inference repairs prospective writes; PR #891 <code>486f7bf2989</code> repairs closed_at NULL on future writes.</td>
+                <td>Expected to climb 0.09% &rarr; ~5-15% over next 24h as resolver chews through backlog; 50%+ within 7d if Wave 1.5 ships</td>
+                <td><span class="pill p-thin">RECOVERY IN PROGRESS</span></td>
+            </tr>
+            <tr>
+                <td><strong>Ghost Rows (constant pnl_pct)</strong></td>
+                <td class="v-bad">655,000 (18 cohorts, n&gt;1000, distinct&lt;5)</td>
+                <td>NOT directly addressed this session. PR #884 category inference helps prevent NEW ghost-row creation but does NOT remove existing cohort. Investigation needed: which writer emits constant pnl_pct? Likely <code>meta_strategy</code> aggregator per <code>reports/db_evidence_graded_final_2026-05-08.md</code> F2/F4 finding.</td>
+                <td>Requires either: (a) writer fix + bulk DELETE of ghost cohorts, OR (b) read-time filter in dashboard_generator to skip rows with cohort signature. Queue as P1.</td>
+                <td><span class="pill p-decay">UNRESOLVED</span></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3 style="margin-top:14px">Action required (master-plan commentary)</h3>
+    <ul>
+        <li><strong>Resolved (1):</strong> Forward Validator Freshness — full fix via Wave 1.</li>
+        <li><strong>Partial / recovering (4):</strong> WON-vs-PnL, PnL Integrity, Phantom EXPIRED, Raw-Pick Coverage — fixes shipped for forward writes; legacy DB rows need either passive recovery (resolver chewing through backlog) or active backfill (separate P1 cleanup PR).</li>
+        <li><strong>Unresolved (1):</strong> Ghost Rows 655k — biggest remaining truth-layer gap. Master plan promotes to <strong>P1 #1</strong>: identify writer + ship either (a) bulk DELETE with ghost-cohort signature filter OR (b) read-time skip in dashboard_generator. Without this fix, dashboard verdicts on CRYPTO + EQUITY still incorporate 18 cohorts of constant-pnl noise.</li>
+    </ul>
+
+    <h3>Recommended next checkpoint (post-fix re-snapshot)</h3>
+    <p>Re-pull <code>db_health.json</code> at 2026-05-12 06:00Z after 6 hourly cron cycles. Expected deltas if fixes hold:</p>
+    <ul>
+        <li>Forward Validator Freshness: 840h → &lt;6h (RESOLVED)</li>
+        <li>Raw-Pick Outcome Coverage: 0.09% → 5-15%</li>
+        <li>Phantom EXPIRED: 100% → &lt;80% (still high until Wave 1.5)</li>
+        <li>PnL Integrity: 42% → 45-50% (forward writes only; legacy unchanged)</li>
+        <li>Ghost Rows: 655k → 655k (unchanged until P1 #1 ships)</li>
+        <li>WON-vs-PnL: YES → YES (1-of-9 fix, 8 callsites remaining)</li>
+    </ul>
+</div>
+
 <div class="section" style="border:2px solid #ef4444;background:rgba(239,68,68,0.06)">
-    <h2 style="color:#ef4444;border-left-color:#ef4444">⚠ DB Health red-tier crisis — P0 remediation (Wave 0.5 → 4)</h2>
+    <h2 style="color:#ef4444;border-left-color:#ef4444">⚠ DB Health red-tier crisis — original P0 remediation plan (Wave 0.5 → 4)</h2>
     <p>Live /audit DB Health panel (snapshot 2026-05-08T15Z but values persisted) shows 6/6 red metrics. <strong>This is the truth layer Codex says must be fixed first.</strong> Remediation already documented at <code>reports/db_evidence_graded_final_2026-05-08.md</code> (222 lines).</p>
     <table>
         <thead><tr><th>Metric</th><th>Value</th><th>Severity</th><th>Root cause</th></tr></thead>
