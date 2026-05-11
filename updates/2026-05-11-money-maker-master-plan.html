@@ -559,6 +559,103 @@
     <p><strong>Net: Kimi's verdict is harsher than master plan but doesn't invalidate the COMMODITY/EQUITY STABLE_EDGE finding for the FILTERED sleeve. It does add 3 new P0 actions (calibration verify, EQUITY filter-criteria audit, PR #876 dependency surfaced) + 1 P1 (anti_overfit_validator wire-up) + a stricter real-money gate (10-step / DSR / PBO / WFE).</strong></p>
 </div>
 
+<div class="section" style="border:2px solid #ef4444;background:rgba(239,68,68,0.06)">
+    <h2 style="color:#ef4444;border-left-color:#ef4444">▶ /audit Decay Alerts — Action Required (2026-05-12)</h2>
+    <p>14 HIGH rolling-7d WR drop alerts (&gt;20pp baseline decay) + 3 MEDIUM staleness alerts surfaced on /audit. Per CLAUDE.md MUTATION_THREE_AXIS_PROTOCOL: mutation-before-kill applies; REDUCE-not-BLOCK is the soft action.</p>
+    <table>
+        <thead><tr><th>Sev</th><th>Strategy</th><th>7d WR vs baseline</th><th>Status this session</th><th>Master-plan action</th></tr></thead>
+        <tbody>
+            <tr><td>HIGH</td><td><code>myfxbook_retail_contrarian</code></td><td>19% vs 46% (-27pp)</td><td><span class="pill p-stable">BLOCKED</span> commit a64e80e70d1</td><td>Done</td></tr>
+            <tr><td>HIGH</td><td><code>forex_rsi2_mean_reversion</code></td><td>10% vs 44% (-34pp)</td><td><span class="pill p-stable">BLOCKED</span> via fx_kill_switch (commit a64e80e70d1)</td><td>Done</td></tr>
+            <tr><td>HIGH</td><td><code>cta_cross_asset_tsmom</code></td><td>28% vs 46% (-18pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> Add to BLOCKED_ASSET_STRATEGY_PAIRS (FUTURES) — alert is class-level drag</td></tr>
+            <tr><td>HIGH</td><td><code>ig_contrarian_sentiment</code></td><td>20% vs 45% (-25pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> CRYPTO sentiment-contrarian; quarantine pending mutation-axis analysis</td></tr>
+            <tr><td>HIGH</td><td><code>futures_momentum</code></td><td>4% vs 42% (-38pp)</td><td>Open</td><td><span class="pill p-p0">P0</span> Largest drop. FUTURES is BLOCKED per master plan — add to BLOCKED_ASSET_STRATEGY_PAIRS (FUTURES) outright</td></tr>
+            <tr><td>HIGH</td><td><code>st_multi_day_momentum</code></td><td>47% vs 68% (-21pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> Soft-demote — still positive Sharpe likely; reduce sizing 50%</td></tr>
+            <tr><td>HIGH</td><td><code>macd_rsi_m048</code></td><td>53% vs 73% (-20pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> Boundary; monitor 7d before action</td></tr>
+            <tr><td>HIGH</td><td><code>ema_momentum_m006</code></td><td>36% vs 56% (-20pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> Below 50% sub-floor; quarantine</td></tr>
+            <tr><td>HIGH</td><td><code>hs_lb_None</code></td><td>0% vs 34% (-34pp)</td><td>Open</td><td><span class="pill p-p0">P0</span> 0% recent WR = total decay. <code>hs_lb_None</code> = head-shoulders + None-leverage suffix = likely a parsing bug emitting null variants. Investigate before block.</td></tr>
+            <tr><td>HIGH</td><td><code>crypto_rsi_whaleconfirmed_v1</code></td><td>18% vs 55% (-37pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> CRYPTO momentum-with-whale-confirm; large drop suggests whale signal degraded</td></tr>
+            <tr><td>HIGH</td><td><code>keltner_compression_expansion_eth_v1</code></td><td>29% vs 51% (-22pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> ETH-specific Keltner; consider symbol-axis mutation per MUTATION_THREE_AXIS_PROTOCOL</td></tr>
+            <tr><td>HIGH</td><td><code>vwap_deviation_reversion_sol_v1</code></td><td>27% vs 47% (-20pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> SOL-specific VWAP; similar mutation analysis</td></tr>
+            <tr><td>HIGH</td><td><code>MeanReversionBB</code></td><td>25% vs 60% (-35pp)</td><td>Open</td><td><span class="pill p-p0">P0</span> Large baseline-to-recent drop; BB mean-reversion likely regime-broken (drift_alert TRUE confirms)</td></tr>
+            <tr><td>HIGH</td><td><code>claude_ml_moderate_mut</code></td><td>42% vs 68% (-26pp)</td><td>Open</td><td><span class="pill p-p1">P1</span> Mutation-axis name suggests genetic-evolved variant; check anti_overfit_audit.json for DSR before action</td></tr>
+            <tr><td>MED</td><td><code>copy_trader_clones</code></td><td>silent 93h</td><td>Open</td><td><span class="pill p-p2">P2</span> Likely Wave 1 will unblock — monitor 24h post-Wave-1 then escalate</td></tr>
+            <tr><td>MED</td><td><code>stocksunify2</code></td><td>silent 96h</td><td>Open</td><td><span class="pill p-p2">P2</span> Same — monitor</td></tr>
+            <tr><td>MED</td><td><code>kimi_live_signals</code></td><td>silent 98h</td><td>Open</td><td><span class="pill p-p2">P2</span> Distinct from blacklisted <code>kimi_signal_tracking</code>; verify if intentionally stopped (peer chatlog signal_tier writer pause) or accidental</td></tr>
+        </tbody>
+    </table>
+    <h3>Recommended next-session work</h3>
+    <ul>
+        <li><strong>2 P0 hard-blocks:</strong> <code>futures_momentum</code> (FUTURES) + <code>MeanReversionBB</code> (regime-driven decay) into BLOCKED_ASSET_STRATEGY_PAIRS. <code>hs_lb_None</code> investigation precedes block.</li>
+        <li><strong>1 P1 soft-demote framework:</strong> add <code>DECAY_ALERT_REDUCE</code> set to <code>audit_trail/quality_gates.py</code>; deduct 8 pts from <code>calculate_smart_score</code> for any strategy in the set. Cleaner than hard-block since these may rehab once drift clears.</li>
+        <li><strong>3 MED monitor:</strong> revisit at 2026-05-13 12:00Z (24h post-Wave-1) — silence likely resolves via outcome_resolver backlog flush.</li>
+    </ul>
+</div>
+
+<div class="section" style="border:2px solid #06b6d4;background:rgba(6,182,212,0.06)">
+    <h2 style="color:#06b6d4;border-left-color:#06b6d4">▶ HIGH CONVICTION filter audit — 2026-05-12 vs session data</h2>
+    <p>Current <code>/audit</code> HC panel shows per-class thresholds from <strong>2026-04-15</strong> data. Re-verified against session work (Kimi RAW DB read, anti-overfit DSR sidecar, P0 #10 EQUITY filter trace).</p>
+    <table>
+        <thead><tr><th>Class</th><th>Current HC verdict</th><th>Session data check</th><th>Action required</th></tr></thead>
+        <tbody>
+            <tr>
+                <td><strong>CRYPTO</strong></td>
+                <td>EDGE — FWD WR≥60% + Score≥55 + Trust≥4 → "WR 60.3% on N=562 (+9.7pp)"</td>
+                <td>Anti-overfit DSR sidecar (post-Wave-1): 4 EDGE_LIKELY_REAL ml_enhanced sleeves (INJUSDT/FETUSDT/DYDXUSDT/RENDERUSDT 1d+1h variants). 33 OVERFIT_LIKELY in same family (mostly _15m_*).</td>
+                <td><span class="pill p-p1">P1</span> Add anti-overfit gate: HC pass requires strategy IN <code>anti_overfit_audit.json::strategies WHERE verdict='EDGE_LIKELY_REAL'</code>. Auto-rejects the 33 OVERFIT_LIKELY sleeves even if FWD WR ≥ 60% passes.</td>
+            </tr>
+            <tr>
+                <td><strong>EQUITY</strong></td>
+                <td>EDGE — FWD WR≥55% + Score≥50 + Trust≥5 → "WR 68.1% on N=72 (+29pp)"</td>
+                <td>P0 #10 verify: dashboard 54% WR is honest for tagged-EQUITY subset. <code>stocks_rsi2_pullback</code> (n=70, WR 62.9%, avg +0.78%) is the real EQUITY edge sleeve. n=72 HC cohort likely overlaps this. Note: n=72 still below master-plan n≥100 charter floor.</td>
+                <td><span class="pill p-p2">P2</span> Verify HC cohort overlap with <code>stocks_rsi2_pullback</code>. Either rename verdict to "EDGE (thin n=72)" or widen FWD WR floor to admit more samples.</td>
+            </tr>
+            <tr>
+                <td><strong>FOREX</strong></td>
+                <td class="v-bad">EDGE — FWD WR≥45% + Score≥50 + Trust≥5 → "WR 65.8% on N=73"</td>
+                <td><strong>RED FLAG</strong>. Anti-overfit DSR sidecar has <strong>ZERO</strong> FOREX EDGE_LIKELY_REAL. Kimi RAW FOREX WR 9.9% n=605, PF 0.28 (stat-significantly LOSING). Master plan FOREX state = <code>BLOCKED</code> per Codex state machine + elite_score floor raised to 70 (commit 4a2d337a5dc) + 3 toxic strategies re-blocked (commit a64e80e70d1). Showing "EDGE" with N=73 sample is small-sample artifact masking systematic decay.</td>
+                <td><span class="pill p-p0">P0</span> Downgrade FOREX HC verdict from EDGE to <strong>BLOCKED</strong> or <strong>DEAD</strong>. The "WR 65.8% on N=73" is statistically vulnerable; bootstrap CI almost certainly straddles 0.50. Cite master plan FOREX BLOCKED state. <strong>This is the most dangerous current verdict on the /audit page.</strong></td>
+            </tr>
+            <tr>
+                <td><strong>COMMODITY</strong></td>
+                <td>WEAK — Trust≥5 → "PF 1.28 on n=273"</td>
+                <td>DSR sidecar: <code>cot_positioning</code> n=104, WR 86.5%, Sharpe +1.377, DSR=1.0000 (highest of any strategy). Antigravity audit confirmed <code>cot_positioning_CT_locked</code> LONG = 89.8% WR / PF 13.1 (n=49). COMMODITY aggregate is mediocre because it includes non-COT strategies dragging the average; the COT sleeve specifically has REAL edge.</td>
+                <td><span class="pill p-p1">P1</span> Add COMMODITY HC carve-out: strategy IN (<code>cot_positioning</code>, <code>cftc_cot_commercial_signal</code>, <code>cot_positioning_CT_locked</code>) AND elite_score ≥ 65. Mark as <strong>EDGE</strong> via that filter. Class aggregate stays WEAK without the carve-out — that's correct.</td>
+            </tr>
+            <tr>
+                <td><strong>BOND</strong></td>
+                <td>NO DATA — n=8</td>
+                <td>Kimi BOND: n=18 PF 1.72 WR 55.6%. Sub-floor (n<100 master plan charter).</td>
+                <td><span class="pill p-p2">P2</span> Update n from 8 → 18 (live count) + note "needs n≥100 multi-month accumulation per Wave 1 unfreeze." No filter change.</td>
+            </tr>
+            <tr>
+                <td><strong>ETF</strong></td>
+                <td>DEAD — PF 0.28 n=19</td>
+                <td>Kimi ETF: n=88-100 / WR 53.4% / PF 1.20. Master plan ETF state = REHAB (not DEAD). Class is at sample floor, not dead. Cleanest OOS profile per Codex.</td>
+                <td><span class="pill p-p1">P1</span> Reclassify ETF from DEAD → <strong>THIN_REHAB</strong>. Update text "PF 0.28 n=19" → "PF 1.20 n=88-100, needs n≥150 for OOS_READY promotion (Codex state machine)". The DEAD verdict is stale + miscalibrated.</td>
+            </tr>
+            <tr>
+                <td><strong>FUTURES</strong></td>
+                <td>DEAD — WR 5.9% n=17</td>
+                <td>Per memory <code>project_futures_kill_without_replacement</code>: silent-dead, 5.9% WR / -96% PnL post-2-kills. Master plan FUTURES state = BLOCKED. Verdict accurate.</td>
+                <td><span class="pill p-p3">P3</span> Keep DEAD verdict; flag for re-emission plan or formal retire from /audit per master plan FUTURES section.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>Summary — required HC filter updates</h3>
+    <ol>
+        <li><strong>P0 most urgent:</strong> FOREX downgrade from "EDGE" to BLOCKED/DEAD. The current EDGE claim is the single most misleading verdict on /audit and could lead a user to size into a sub-floor (PF 0.28) class.</li>
+        <li><strong>P1:</strong> ETF reclassify DEAD → THIN_REHAB (verdict was based on stale n=19 data).</li>
+        <li><strong>P1:</strong> COMMODITY carve-out — admit <code>cot_positioning</code> family as EDGE while keeping class aggregate WEAK.</li>
+        <li><strong>P1:</strong> CRYPTO + EQUITY + COMMODITY add anti-overfit DSR gate (require DSR ≥ 0.95 per <code>anti_overfit_audit.json</code>).</li>
+        <li><strong>P2:</strong> Bump "2026-04-15" refresh date to "2026-05-12" once gates rewired.</li>
+        <li><strong>P2:</strong> Refresh BOND n=8 → 18 (live).</li>
+        <li><strong>P2:</strong> Display DSR verdict-counts inline (e.g. "CRYPTO: 4 EDGE_LIKELY_REAL / 33 OVERFIT_LIKELY") sourced from <code>anti_overfit_audit.json::verdict_counts</code>.</li>
+    </ol>
+    <p><strong>Implementation surface:</strong> <code>audit_dashboard/hc_filter.js</code> (per-asset-class HC gates per CLAUDE.md) + <code>audit_dashboard/template.html:~1203-1300</code> (HC overlay text). Each verdict update is a small JSON-config tweak per <code>config/hc_thresholds.json</code> if it exists.</p>
+</div>
+
 <div class="section" style="border:2px solid #fbbf24;background:rgba(251,191,36,0.06)">
     <h2 style="color:#fbbf24;border-left-color:#fbbf24">▶ DB Health red-tier — remediation status as of 2026-05-12 00:00Z</h2>
     <p>Per-metric progress on the 6 red-tier items in the <code>DB Health — 2026-05-08T15:00Z</code> panel. <strong>"Action required"</strong> commentary added inline.</p>
