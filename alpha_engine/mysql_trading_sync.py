@@ -11,6 +11,7 @@ Usage:
 """
 
 import json
+import logging
 import os
 import sys
 import time
@@ -18,6 +19,8 @@ import math
 import argparse
 from pathlib import Path
 from datetime import datetime, timezone
+
+logger = logging.getLogger("mysql_trading_sync")
 
 # ── Ensure pymysql is available ──────────────────────────────────────────────
 try:
@@ -195,11 +198,19 @@ def pick_to_row(pick):
     else:
         status = raw_status
 
-    # Determine closed_at: use exit_date if present
+    # Determine closed_at: use exit_date if present.
+    # 2026-05-10: + exit_time fallback. battleground/data/closed_picks.json and
+    # alpha_engine/data/active_picks.json emit `exit_time` (not exit_date /
+    # closed_at). Without this fallback, all 115 battleground closed picks
+    # land in MySQL with closed_at=NULL — driving 57,710 of 66,058 NULL
+    # closed_at rows (87%) per dry-run preview at
+    # reports/battleground_timestamp_gap_2026-05-10/preview.csv.
     closed_at = None
     if status not in ("ACTIVE", "OPEN"):
-        closed_at = parse_datetime(pick.get("exit_date")) or parse_datetime(
-            pick.get("closed_at")
+        closed_at = (
+            parse_datetime(pick.get("exit_date"))
+            or parse_datetime(pick.get("closed_at"))
+            or parse_datetime(pick.get("exit_time"))
         )
 
     # Persist explicit exit price for closed picks when available.
@@ -217,6 +228,46 @@ def pick_to_row(pick):
     pnl = _safe_float(pnl)
     if pnl is not None:
         pnl = round(pnl, 4)
+        # 2026-05-09 — Anomaly clamp.
+        # `reports/db_query_bank_2026-05-07/FINDINGS.md` Critical Finding #0:
+        # `category='forex'` rows had `pnl_pct` range -106,700.679 to +95.58
+        # (avg -57.47, stddev 2,346) — single outlier swamped system-wide PF
+        # to 0.063 vs sane crypto ~0. Root cause is upstream: raw price-diff
+        # or pip count being passed in as % for some forex resolver paths.
+        # While that's tracked separately for fix, this writer-level guard
+        # rejects any pnl_pct outside the [-100, 200]% sanity envelope —
+        # logs the anomaly so the upstream source can be identified.
+        if not (-100.0 <= pnl <= 200.0):
+            logger.warning(
+                "pnl_pct anomaly clamp: pick %s symbol=%s category=%s "
+                "raw=%s — dropping to None (out of [-100, 200] range)",
+                (pick.get("id") or "?")[:60],
+                (pick.get("symbol") or "?")[:20],
+                (pick.get("category") or "?")[:20],
+                pnl,
+            )
+            pnl = None
+
+    # 2026-05-09 — Category inference for NULL/empty rows.
+    # swarm_runs/next_steps_perf_2026-05-09 (4/4 vote) showed 7 of top 10
+    # 30d winners are tagged category='' or NULL — invisible to filters even
+    # though they're plainly crypto symbols. Backfill from symbol shape:
+    #   *USDT / *USD / *USDC / *PERP / -USD → crypto
+    #   has-equals-F (e.g., CL=F) → futures
+    #   has-equals-X (e.g., EURUSD=X) → forex
+    # Only applied when the source pick gives empty/None — never overrides.
+    raw_cat = str(pick.get("category") or "").strip().lower()
+    if not raw_cat:
+        sym = str(pick.get("symbol") or "").upper()
+        if sym.endswith(("USDT", "USDC", "BUSD", "DAI", "PERP")):
+            raw_cat = "crypto"
+        elif sym.endswith("-USD"):
+            raw_cat = "crypto"
+        elif sym.endswith("=F"):
+            raw_cat = "futures"
+        elif sym.endswith("=X"):
+            raw_cat = "forex"
+        # else: leave empty — caller knows their pick is unclassifiable
 
     return {
         "id": pick.get("id", "")[:100],
@@ -229,15 +280,19 @@ def pick_to_row(pick):
         "confidence": _safe_float(pick.get("confidence")),
         "elite_score": _safe_float(pick.get("elite_score")),
         "trust_score": _safe_float(pick.get("trust_score")),
-        "category": (pick.get("category") or "")[:20],
+        "category": raw_cat[:20],
         "source_system": (pick.get("source_system") or "alpha_engine")[:50],
         "status": status[:20],
         "pnl_pct": pnl,
         "exit_price": exit_price,
+        # 2026-05-10: + entry_time fallback. battleground + alpha_engine emit
+        # `entry_time` (not created_at / detected_at / timestamp). See
+        # reports/battleground_timestamp_gap_2026-05-10/preview.csv.
         "created_at": parse_datetime(
             pick.get("created_at")
             or pick.get("detected_at")
             or pick.get("timestamp")
+            or pick.get("entry_time")
         ),
         "closed_at": closed_at,
         "exit_reason": (pick.get("exit_reason") or "")[:30] or None,
