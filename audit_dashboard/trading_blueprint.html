@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>10h (0.4 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>8h (0.4 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 19 of 78 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 20 of 79 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,7 +138,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 19/78 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 20/79 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
@@ -157,7 +157,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
       </div>
       <div class="verdict-box bad">
         <b>Honest Assessment:</b> The overall crypto portfolio is <b>unprofitable</b> with a 47.5% win rate and 1.39 profit factor.
-        Expectancy is +0.41% per trade — meaning every trade loses on average.
+        Expectancy is +0.42% per trade — meaning every trade loses on average.
         The system generates too many low-quality signals from unproven strategies. However, a subset of proven strategies shows strong positive results (see Section 4).
         <br><br><b>Key Problem:</b> Avg loss (2.00%) exceeds avg win (3.07%), AND win rate is below 50%.
         A profitable system needs EITHER a high WR with reasonable R:R, OR a low WR with high R:R. We have neither in aggregate.
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (78 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (79 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -205,7 +205,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+520.42%</td>
           <td class="num" style="color:#22c55e">1.44</td>
           <td class="num" style="color:#22c55e">+0.78%</td>
-          <td class="num">+4.9%</td>
+          <td class="num">+5.0%</td>
           <td class="num">-3.9%</td>
         </tr><tr>
           <td><b>baby strats forward</b><br><span class="dim" style="font-size:11px">Baby Strategies Forward Test. Large collection (~2,700 trades) of simple strategy variants being forward-tested. WARNING</span></td>
@@ -231,6 +231,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+2.48%</td>
           <td class="num">+7.1%</td>
           <td class="num">-2.5%</td>
+        </tr><tr>
+          <td><b>baby strats forward</b><br><span class="dim" style="font-size:11px">Baby Strategies Forward Test. Large collection (~2,700 trades) of simple strategy variants being forward-tested. WARNING</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">0</td>
+          <td class="num">6073</td>
+          <td class="num">941</td><td class="num">968</td>
+          <td class="num" style="color:#ef4444">46.4%</td>
+          <td class="num" style="color:#22c55e">+326.00%</td>
+          <td class="num" style="color:#22c55e">1.40</td>
+          <td class="num" style="color:#22c55e">+0.16%</td>
+          <td class="num">+1.2%</td>
+          <td class="num">-0.8%</td>
         </tr><tr>
           <td><b>mega mutation</b><br><span class="dim" style="font-size:11px">Mega Mutation Tournament. 1,000 DNA mutations - 33 crypto symbols with walk-forward validation. Top strategies: MACD+RSI</span></td>
           <td style="text-align:center;color:#22c55e;font-weight:700;font-size:18px">A</td>
@@ -414,7 +426,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>battleground</b><br><span class="dim" style="font-size:11px">Forward-testing arena. Runs proven winners (VWAP Deviation +332%, RSI ETH +291%) against live market. Gold standard for </span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">1</td>
+          <td class="num">4</td>
           <td class="num">146</td>
           <td class="num">69</td><td class="num">77</td>
           <td class="num" style="color:#ef4444">47.3%</td>
@@ -594,7 +606,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>fc crypto pro</b><br><span class="dim" style="font-size:11px">FC Crypto Pro. Professional crypto signal feed with curated picks.</span></td>
           <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
-          <td class="num">4</td>
+          <td class="num">1</td>
           <td class="num">0</td>
           <td class="num">0</td><td class="num">0</td>
           <td class="num" style="color:#ef4444">0.0%</td>
@@ -1146,6 +1158,32 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">-0.36%</td>
           <td class="num">None:4</td>
         </tr><tr>
+          <td><b>kalshi_mtf_consensus</b></td>
+          <td class="num">2</td>
+          <td class="num">LONG:2</td>
+          <td class="num" style="font-size:11px">BNB, BTC</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num">0</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.85</td>
+          <td class="num">0.0</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">None:2</td>
+        </tr><tr>
+          <td><b>super signal (super) via claude_gainer_s</b></td>
+          <td class="num">2</td>
+          <td class="num">LONG:2</td>
+          <td class="num" style="font-size:11px">ATOM, SOL</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#ef4444">46.6%</td>
+          <td class="num">133</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.99</td>
+          <td class="num">1.7</td>
+          <td class="num" style="color:#ef4444">-0.19%</td>
+          <td class="num">None:2</td>
+        </tr><tr>
           <td><b>ema-ribbon-momentum-scout</b></td>
           <td class="num">2</td>
           <td class="num">LONG:2</td>
@@ -1607,7 +1645,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td>2026-05-10</td><td class="num">4</td>
           <td class="dim">LONG:4</td>
-          <td style="font-size:11px">BNB-USD(1), BTC-USD(1), ADA-USD(1), XRP-USD(1)</td>
+          <td style="font-size:11px">BTC-USD(1), BNB-USD(1), ADA-USD(1), XRP-USD(1)</td>
           <td style="font-size:11px">riseoftheclaw(4)</td>
         </tr><tr>
           <td>2026-05-08</td><td class="num">2</td>
@@ -1616,7 +1654,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td style="font-size:11px">signal_validation(1), riseoftheclaw(1)</td>
         </tr></tbody></table>
       <div class="verdict-box neutral">
-        <b>Volume Analysis:</b> The system generates 34 crypto picks over 7 days
+        <b>Volume Analysis:</b> The system generates 35 crypto picks over 7 days
         (avg 11/day).
         Volume is manageable but may miss opportunities if too conservative.
       </div>
@@ -2146,7 +2184,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">67%</td>
               <td class="num">6</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
-              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+              <td class="dim" style="font-size:11px">battleground</td>
             </tr><tr>
               <td>BTC-USD</td>
               <td style="color:#22c55e">LONG</td>
@@ -2225,7 +2263,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">skyrocket-breakout-scalpe</td>
               <td class="dim" style="font-size:11px">riseoftheclaw</td>
             </tr><tr>
-              <td>BTC</td>
+              <td>SOL</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">81822.0</td><td class="num">85094.88</td><td class="num">80185.56</td>
               <td class="num" style="color:#ef4444">-0.21%</td>
@@ -2288,8 +2326,19 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">0.81</td><td class="num">2.0</td>
               <td class="num" style="color:#ef4444">0%</td>
               <td class="num">3</td>
-              <td class="dim" style="font-size:11px">tsmom_volscaled</td>
-              <td class="dim" style="font-size:11px">tsmom_strategy</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>APT</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.1345</td><td class="num">1.168535</td><td class="num">1.11181</td>
+              <td class="num" style="color:#ef4444">-0.22%</td>
+              <td class="num">2h</td>
+              <td class="num">0.88</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">46%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
               <td>BNB</td>
               <td style="color:#22c55e">LONG</td>
@@ -2299,6 +2348,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">0.90</td><td class="num">0.0</td>
               <td class="num" style="color:#ef4444">0%</td>
               <td class="num">4</td>
+              <td class="dim" style="font-size:11px">kalshi_mtf_consensus</td>
+              <td class="dim" style="font-size:11px">pm_kalshi_signals</td>
+            </tr><tr>
+              <td>BTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">81691.38</td><td class="num">83691.1849824</td><td class="num">80493.89198659</td>
+              <td class="num" style="color:#888">+0.00%</td>
+              <td class="num">0h</td>
+              <td class="num">0.81</td><td class="num">0.0</td>
+              <td class="num" style="color:#ef4444">0%</td>
+              <td class="num">14</td>
               <td class="dim" style="font-size:11px">kalshi_mtf_consensus</td>
               <td class="dim" style="font-size:11px">pm_kalshi_signals</td>
             </tr></tbody></table>
@@ -3151,7 +3211,7 @@ Key changes:
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">cta_cross_asset_tsmom</td>
-          <td class="dim" style="font-size:11px">Cross-Asset TSMOM: own 1m=-1.2% (signal=-1), cross=Risk sentiment SPY 1m=+8.8%. </td>
+          <td class="dim" style="font-size:11px">Cross-Asset TSMOM: own 1m=-1.3% (signal=-1), cross=Risk sentiment SPY 1m=+8.8%. </td>
         </tr><tr>
           <td>NZDUSD=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
@@ -3191,7 +3251,7 @@ Key changes:
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">ig_contrarian_sentiment</td>
-          <td class="dim" style="font-size:11px">IG/DailyFX contrarian: RSI(14)=36&lt;40 + price below 50 SMA; Retail likely SHORT =</td>
+          <td class="dim" style="font-size:11px">IG/DailyFX contrarian: RSI(14)=35&lt;40 + price below 50 SMA; Retail likely SHORT =</td>
         </tr><tr>
           <td>AUDUSD=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
