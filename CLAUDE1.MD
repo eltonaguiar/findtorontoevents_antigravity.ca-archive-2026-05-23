@@ -73,7 +73,14 @@
 ### E-7-day rollout (Agent E)
 - [x] **E-D1:** Layer 1 unit test + `blocklist_history.jsonl` schema — DONE `7333b41e278` (92/92 pass, 0.43s)
 - [x] **E-D2:** structured `blocklist_skip` logging + dry_run gap doc — DONE `26a34ef2f88`. quality_gates.py + strategy_blocklist.py both emit 7-key schema record on block. 2 tests added pinning the contract (94/94 pass). `audit_trail/GENERATOR_DRY_RUN_GAP.md` documents the E-D3 prereq (generators need `dry_run` kwarg before Layer 2 generation tests can run).
-- [x] **Research orchestrator PR 1 SHIPPED**: `tools/research/` package (schemas, p3_backtest_runner, p4_cross_test, render_html, build_research_index, orchestrator, verify_citations) + BOND pilot run + `audit_dashboard/research_index.html` + nav link from `template.html`. v1 uses textbook seed strategies (Cochrane-Piazzesi/Fleckenstein-Longstaff-Lustig/Frazzini-Pedersen citations) + STUB backtest numbers (deterministic from spec_id hash, clearly marked). PR 2 wires real `BacktestEngine` + live swarm passes. Design + roadmap in `updates/2026-05-11-research-orchestrator-design.md`. Run: `python -m tools.research.orchestrator --class bond` → 3 candidates, INDEPENDENT, MIXED verdict, $0.
+- [x] **Research orchestrator PR 1 + 2a-c + 3 SHIPPED** — full 7-class coverage:
+  - PR 1 (`8d1b3344e12`): skeleton + BOND pilot with textbook seeds + STUB backtest
+  - PR 2a (`7241f1135bd`): live BOND P1 swarm + verify_citations (3 engines, 20 raw → 8 verified, hallucination guard fires)
+  - PR 2b (`e6c148a181b`): live BOND P2 swarm + p2_loader (14 candidates from cerebras/deepseek/xai consensus)
+  - PR 2c (`e23824a53e0`): REAL backtest math (yfinance + SMA crossover proxy, BacktestResult metrics). `bond_inflation_rotation_v1` (TIP) PF 1.99 / Sharpe 0.40 / n=11.
+  - PR 3 (`3b04fdd4eb2`): mass-fired remaining 5 classes (EQUITY + CRYPTO + ETF + FUTURES + COMMODITY) + FOREX. 10 runs across 7 classes on `/audit/research/`. `forex_momentum_uup_v1` PF 1.61 / Sharpe 0.46 / n=30. Total session cost ~$1 across 14 swarm passes.
+  - All numbers SMA-proxy (not faithful to spec.entry text). n<100 for all candidates — v3 spec-faithful translator queued.
+  - Live: `audit_dashboard/research_index.html` linked from main `/audit/` nav, lists all 10 runs grouped by class with verdict badges + cost.
 - [ ] **E-D2:** generator skip-logging + dry_run entries — unblocks L2
 - [ ] **E-D3:** Layer 2 generation test + `quarantine-verify.yml` workflow (hourly)
 - [ ] **E-D4:** MySQL env stub + Layer 3 storage script
