@@ -17,6 +17,7 @@ import sys
 import time
 from pathlib import Path
 
+from .p1_loader import load_p1_citations
 from .p3_backtest_runner import run_all as run_backtests
 from .p4_cross_test import cross_test_all
 from .render_html import write_run
@@ -26,6 +27,7 @@ from .schemas import (
     SynthesisRow,
 )
 from .textbook_bond_strategies import get_textbook_specs
+from .verify_citations import verify_citations
 
 ASSET_CLASSES = {"bond", "equity", "forex", "crypto", "etf", "futures", "commodity"}
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -159,8 +161,16 @@ def main():
     ap.add_argument(
         "--enable-swarm",
         action="store_true",
-        help="Fire live swarm passes (P1/P2/P5). Default OFF for v1 — uses "
-        "textbook seeds + deterministic synthesis.",
+        help="Load latest P1 swarm output from swarm_runs/research_<class>_p1_*/ "
+        "and use real citations + HEAD-check verification. Falls back to "
+        "textbook placeholders if no swarm dir exists. Does NOT fire P1 "
+        "itself — run `python tools/swarm/swarm_run.py --config "
+        "tools/swarm/examples/research_<class>_p1.yaml` first.",
+    )
+    ap.add_argument(
+        "--skip-verify",
+        action="store_true",
+        help="Skip HEAD-check of citation URLs (faster; default off).",
     )
     ap.add_argument(
         "--out-root",
@@ -182,15 +192,35 @@ def main():
     )
 
     # ── P1: citations ────────────────────────────────────────────────
+    engine_attribution: dict[str, list[str]] = {}
+    engine_weights: dict[str, float] = {}
+    p1_themes: list[str] = []
     if args.enable_swarm:
+        loaded = load_p1_citations(asset_class)
+        if loaded["citations"]:
+            citations = loaded["citations"]
+            engine_attribution = loaded["engine_attribution"]
+            p1_themes = loaded["themes_observed"]
+            print(
+                f"P1: loaded {len(citations)} citations from "
+                f"{loaded['p1_dir'].name if loaded['p1_dir'] else '(unknown)'} "
+                f"(engines: {', '.join(loaded['engines_seen'])})"
+            )
+        else:
+            print("P1: --enable-swarm set but no swarm dir found; using placeholders.")
+            citations = _placeholder_citations(asset_class)
+    else:
+        citations = _placeholder_citations(asset_class)
+
+    if not args.skip_verify and citations:
+        v = verify_citations(citations, engine_attribution=engine_attribution or None)
+        citations = v["citations"]
+        engine_weights = v["engine_weights"]
         print(
-            "::warning::--enable-swarm not implemented in v1 — falling back to "
-            "placeholder citations + textbook strategy seeds. Live P1 swarm "
-            "wiring lands in orchestrator PR 2."
+            f"P1 verify: {v['n_verified']}/{v['n_total']} URLs reachable "
+            f"({v['n_hallucinated']} hallucinated). "
+            f"Engine weights: {engine_weights}"
         )
-    citations = _placeholder_citations(asset_class)
-    # Citation HEAD-checks omitted in v1 (no live swarm yet); verifier helper
-    # exists at tools/research/verify_citations.py and will be wired in PR 2.
 
     # ── P2: candidates ───────────────────────────────────────────────
     specs = _seed_textbook(asset_class)
