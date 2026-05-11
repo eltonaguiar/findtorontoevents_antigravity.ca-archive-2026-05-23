@@ -184,14 +184,14 @@ deltas before writing code.
 | 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (2026-05-02) |
 | 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ soak complete (10d elapsed since B4 merge 2026-05-01); blocked by §2.3: B6 PR still open (one Bucket-C in-flight rule). Unblocks when B6 merges or is closed. |
 | 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — awaiting human merge |
-| 18 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
-| 19 | B14 | Liquidity/slippage stress test | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
-| 20 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
+| 18 | B12 | Source-liveness watchdog | LOW | none | ✅ 2026-05-11 — `tools/source_liveness_watchdog.py` + 15 tests in `tests/test_source_liveness_watchdog.py` + `updates/2026-05-01-source-liveness-watchdog.md` all on main. Unlocks B13/B16. |
+| 19 | B14 | Liquidity/slippage stress test | LOW | none | ✅ 2026-05-11 — `tools/slippage_stress_test.py` + `tests/test_slippage_stress_test.py` (53 passing) on main. |
+| 20 | B15 | Cross-asset correlation monitor | LOW | none | ✅ 2026-05-11 — `audit_trail/cross_asset_correlation.py` + 27+2 tests on main. Fixed: single-class identity path now works without numpy; multi-class tests skip cleanly when numpy absent. |
 | 21 | B11 | ETF source diversification | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
-| 22 | B13 | Per-class HMM regime detection | HIGH | B12 ✅ | ⏳ blocked on B12 |
-| 23 | B16 | Forward-only edge audit | LOW | B12 ✅ | ⏳ blocked on B12 |
-| 24 | B17 | HC button after-cost gating | MED | B16 ✅ | ⏳ blocked on B16 |
-| 25 | B18 | Shadow-mode auto-promotion | MED | B16 ✅ | ⏳ blocked on B16 |
+| 22 | B13 | Per-class HMM regime detection | HIGH | B12 ✅ | 🟢 ready (B12 ✅) — HIGH risk; shadow flag mandatory |
+| 23 | B16 | Forward-only edge audit | LOW | B12 ✅ | ✅ 2026-05-11 — `tools/forward_edge_audit.py` + `tests/test_forward_edge_audit.py` on main. Unlocks B17/B18. |
+| 24 | B17 | HC button after-cost gating | MED | B16 ✅ | 🟢 ready (B16 ✅) |
+| 25 | B18 | Shadow-mode auto-promotion | MED | B16 ✅ | 🟢 ready (B16 ✅) |
 
 The loop walks rows 1-7 (verification) every iteration first, marks ✅
 where applicable, then picks the highest-`Order` row whose status is

@@ -10066,11 +10066,6 @@ def _compute_cross_asset_correlation(closed_picks: list, lookback_days: int = 30
     if not closed_picks:
         return empty_payload
 
-    try:
-        import numpy as np
-    except ImportError:
-        return empty_payload
-
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=lookback_days)
 
@@ -10121,15 +10116,22 @@ def _compute_cross_asset_correlation(closed_picks: list, lookback_days: int = 30
     all_dates = sorted({d for series in buckets.values() for d in series})
     n_days = len(all_dates)
 
-    if n_days == 0:
+    # Single-class or n_days==0: identity matrix — no numpy needed.
+    if len(asset_classes) <= 1 or n_days == 0:
         return {
             "matrix": {ac: {ac: 1.0} for ac in asset_classes},
-            "n_days": 0,
+            "n_days": n_days,
             "asset_classes": asset_classes,
             "lookback_days": lookback_days,
             "generated_at": generated_at,
             "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
         }
+
+    # Multi-class path requires numpy for Pearson correlation.
+    try:
+        import numpy as np
+    except ImportError:
+        return empty_payload
 
     # Build aligned per-class vectors over the union of dates (0.0 for missing).
     vectors = {
