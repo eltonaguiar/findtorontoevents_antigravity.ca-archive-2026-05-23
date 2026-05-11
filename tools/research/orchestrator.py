@@ -21,6 +21,7 @@ from .p1_loader import load_p1_citations
 from .p2_loader import load_p2_specs
 from .p3_backtest_runner import run_all as run_backtests
 from .p4_cross_test import cross_test_all
+from .p5_loader import load_p5_synthesis
 from .render_html import write_run
 from .schemas import (
     Citation,
@@ -245,21 +246,37 @@ def main():
     # ── P4: cross-test ───────────────────────────────────────────────
     cross_tests = cross_test_all(specs)
 
-    # ── P5: synthesis (deterministic, will be swarm-based in PR 2) ───
-    synthesis = _seed_synthesis(specs, backtests, cross_tests)
-
-    # ── Verdict roll-up ──────────────────────────────────────────────
-    verdicts = {s.verdict for s in synthesis}
+    # ── P5: synthesis ────────────────────────────────────────────────
+    synthesis: list[SynthesisRow] = []
+    p5_run_verdict: str | None = None
+    if args.enable_swarm:
+        p5 = load_p5_synthesis(asset_class, engine_weights=engine_weights or None)
+        if p5["rows"]:
+            synthesis = p5["rows"]
+            p5_run_verdict = p5["run_verdict"]
+            print(
+                f"P5: loaded {len(synthesis)} synthesis rows from "
+                f"{p5['p5_dir'].name if p5['p5_dir'] else '(unknown)'} "
+                f"(engines: {', '.join(p5['engines_seen'])}, run_verdict={p5_run_verdict})"
+            )
     if not synthesis:
-        summary.verdict = "ABORTED"
-        summary.abort_reason = f"No textbook seed strategies for {asset_class}"
-        summary.aborted = True
-    elif "GO" in verdicts and "NO_EDGE" not in verdicts and "MIXED" not in verdicts:
-        summary.verdict = "GO"
-    elif verdicts == {"NO_EDGE"}:
-        summary.verdict = "NO_EDGE"
+        synthesis = _seed_synthesis(specs, backtests, cross_tests)
+
+    # ── Verdict roll-up (P5 swarm verdict wins if available) ─────────
+    if p5_run_verdict in ("GO", "MIXED", "NO_EDGE"):
+        summary.verdict = p5_run_verdict
     else:
-        summary.verdict = "MIXED"
+        verdicts = {s.verdict for s in synthesis}
+        if not synthesis:
+            summary.verdict = "ABORTED"
+            summary.abort_reason = f"No textbook seed strategies for {asset_class}"
+            summary.aborted = True
+        elif "GO" in verdicts and "NO_EDGE" not in verdicts and "MIXED" not in verdicts:
+            summary.verdict = "GO"
+        elif verdicts == {"NO_EDGE"}:
+            summary.verdict = "NO_EDGE"
+        else:
+            summary.verdict = "MIXED"
 
     summary.n_citations_verified = sum(1 for c in citations if c.verified)
     summary.n_citations_hallucinated = sum(1 for c in citations if not c.verified)
