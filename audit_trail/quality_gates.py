@@ -4074,6 +4074,48 @@ PROVEN_SYMBOL_BOOSTS: Dict[str, int] = {
 }
 
 
+_DOW_GATE_ENABLED = os.environ.get("AUDIT_DOW_GATE", "0") == "1"
+
+# 2026-05-11 SUPREME EDGE — day-of-week worst-day kill list per Kimi audit
+# (reports/kimi_edge_audit_2026-05-11/day_of_week_performance.csv).
+# CRYPTO: Monday avg -16.9% / Wednesday avg -13.9% (worst 2 days).
+# MEMECOIN: Saturday avg -15.5%. Other classes: insufficient sample.
+# Gate behavior: when AUDIT_DOW_GATE=1 env set + pick falls on worst day for
+# its asset_class, require confidence>=0.70 normalized to pass. Default OFF.
+_DOW_KILL = {
+    "CRYPTO": {"Monday", "Wednesday"},
+    "MEMECOIN": {"Saturday"},
+}
+
+
+def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
+    """SUPREME EDGE day-of-week gate (default OFF via AUDIT_DOW_GATE env)."""
+    if not _DOW_GATE_ENABLED:
+        return True
+    asset_class = str(pick.get("asset_class", "") or "").upper().strip()
+    kill_days = _DOW_KILL.get(asset_class)
+    if not kill_days:
+        return True
+    # Derive day-of-week from created_at / timestamp
+    try:
+        from datetime import datetime
+        ts = pick.get("created_at") or pick.get("timestamp") or ""
+        if not ts:
+            return True
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00").split("+")[0])
+        dow = dt.strftime("%A")
+    except Exception:
+        return True
+    if dow not in kill_days:
+        return True
+    # Worst-day pick — override only if confidence >= 0.70 normalized
+    conf = _normalize_confidence(pick.get("confidence", 0))
+    if conf < 0.70:
+        logger.debug(f"DOW gate reject: {asset_class} {dow} conf={conf:.2f}")
+        return False
+    return True
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -4084,6 +4126,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
+    if not _passes_dow_gate(pick):
+        return False
     # Auto-generate ID if missing
     pick_id = str(pick.get("id", "") or "").strip()
     if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
