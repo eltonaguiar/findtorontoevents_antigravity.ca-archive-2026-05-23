@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Research index · findtorontoevents.ca/audit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; max-width: 1200px; margin: 24px auto; padding: 0 16px; background: #0a0a0f; color: #e6e6f0; line-height: 1.5; }
+  h1 { margin-bottom: 4px; }
+  h2 { font-size: 14px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); color: #a0a0b0; }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-table th, table.data-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  table.data-table th { background: rgba(255,255,255,0.03); }
+  table.data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+  section { margin: 24px 0; }
+  a { color: #60a5fa; }
+  header { padding: 16px; background: rgba(255,255,255,0.03); border-radius: 8px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Asset-Class Research Index</h1>
+  <div style="color:#a0a0b0;font-size:13px;margin-top:6px">
+    Multi-AI consensus research runs producing sourced + backtested + cross-tested strategy candidates per asset class.
+    See <code>tools/research/orchestrator.py</code> + <code>updates/2026-05-11-research-orchestrator-design.md</code> for the 5-pass protocol.
+  </div>
+</header>
+<section>
+  <h2 style="text-transform:uppercase">bond</h2>
+  <table class="data-table">
+    <thead><tr><th>Run</th><th>Verdict</th><th>Candidates</th><th>Backtested</th><th>Independent</th><th>Citations verified/total</th><th>Cost</th><th>Page</th></tr></thead>
+    <tbody><tr>
+  <td><code>run_2026-05-11T17-46-50Z</code></td>
+  <td><span style="background:#fbbf24;color:#0a0a0f;padding:2px 8px;border-radius:10px;font-weight:700">MIXED</span></td>
+  <td class="num">3</td>
+  <td class="num">3</td>
+  <td class="num">3</td>
+  <td class="num">0 / 3</td>
+  <td class="num">$0.00</td>
+  <td><a href="../research/asset_class/bond/run_2026-05-11T17-46-50Z/index.html">view →</a></td>
+</tr></tbody>
+  </table>
+</section>
+<footer style="margin-top:32px;color:#a0a0b0;font-size:12px">
+  Goal #1 (CLAUDE.md): phenomenal performance across ALL asset classes on /audit (Tier-2 floor PF≥1.5, WR≥50, MDD&lt;20, n≥100).
+  This index updates whenever <code>python -m tools.research.build_research_index</code> runs (manually for now; CI cron in PR 3).
+</footer>
+</body>
+</html>

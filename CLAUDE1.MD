@@ -72,6 +72,8 @@
 
 ### E-7-day rollout (Agent E)
 - [x] **E-D1:** Layer 1 unit test + `blocklist_history.jsonl` schema — DONE `7333b41e278` (92/92 pass, 0.43s)
+- [x] **E-D2:** structured `blocklist_skip` logging + dry_run gap doc — DONE `26a34ef2f88`. quality_gates.py + strategy_blocklist.py both emit 7-key schema record on block. 2 tests added pinning the contract (94/94 pass). `audit_trail/GENERATOR_DRY_RUN_GAP.md` documents the E-D3 prereq (generators need `dry_run` kwarg before Layer 2 generation tests can run).
+- [x] **Research orchestrator PR 1 SHIPPED**: `tools/research/` package (schemas, p3_backtest_runner, p4_cross_test, render_html, build_research_index, orchestrator, verify_citations) + BOND pilot run + `audit_dashboard/research_index.html` + nav link from `template.html`. v1 uses textbook seed strategies (Cochrane-Piazzesi/Fleckenstein-Longstaff-Lustig/Frazzini-Pedersen citations) + STUB backtest numbers (deterministic from spec_id hash, clearly marked). PR 2 wires real `BacktestEngine` + live swarm passes. Design + roadmap in `updates/2026-05-11-research-orchestrator-design.md`. Run: `python -m tools.research.orchestrator --class bond` → 3 candidates, INDEPENDENT, MIXED verdict, $0.
 - [ ] **E-D2:** generator skip-logging + dry_run entries — unblocks L2
 - [ ] **E-D3:** Layer 2 generation test + `quarantine-verify.yml` workflow (hourly)
 - [ ] **E-D4:** MySQL env stub + Layer 3 storage script
