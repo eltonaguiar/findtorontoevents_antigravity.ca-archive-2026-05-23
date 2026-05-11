@@ -148,3 +148,64 @@ def test_non_dict_pick_does_not_crash():
     assert strategy_blocklist.is_blocked_pick(None) is False
     assert strategy_blocklist.is_blocked_pick("string") is False
     assert strategy_blocklist.is_blocked_pick(42) is False
+
+
+# ── Layer 1f: structured skip-logging schema (E-D2 contract) ───────────────
+#
+# Verifier (tools/verify_quarantine.py — E-D6) depends on these record keys
+# staying stable. Any rename here breaks downstream audit; if you must rename,
+# update the verifier + the BLOCKLIST_HISTORY_SCHEMA.md reader contract.
+
+_REQUIRED_SKIP_KEYS = {
+    "skip_reason",
+    "source_system",
+    "strategy",
+    "symbol",
+    "asset_class",
+    "pick_id",
+    "gate",
+}
+
+
+def test_strategy_blocklist_emits_blocklist_skip_log(caplog):
+    """is_blocked_pick must emit a `blocklist_skip` record with the stable
+    schema when it rejects a pick."""
+    retired = next(iter(sorted(strategy_blocklist._RETIRED_STRATEGIES)))
+    pick = {
+        "strategy": retired,
+        "source_system": "test_system",
+        "symbol": "BTCUSDT",
+        "asset_class": "CRYPTO",
+        "id": "test-pick-1",
+    }
+    with caplog.at_level("INFO", logger="alpha_engine.strategy_blocklist"):
+        assert strategy_blocklist.is_blocked_pick(pick) is True
+    records = [r for r in caplog.records if r.message == "blocklist_skip"]
+    assert records, "expected a blocklist_skip log record on block"
+    rec = records[-1]
+    for key in _REQUIRED_SKIP_KEYS:
+        assert hasattr(rec, key), f"blocklist_skip record missing {key!r}"
+    assert rec.gate == "is_blocked_pick"
+    assert rec.strategy == retired
+    assert rec.symbol == "BTCUSDT"
+    assert rec.asset_class == "CRYPTO"
+    assert rec.pick_id == "test-pick-1"
+
+
+def test_quality_gates_emits_blocklist_skip_log(caplog):
+    """passes_active_gate must emit `blocklist_skip` when rejecting a pick
+    via BLOCKED_SOURCE_SYSTEMS."""
+    blocked_src = next(iter(sorted(quality_gates.BLOCKED_SOURCE_SYSTEMS)))
+    pick = _baseline_pick(blocked_src)
+    pick["id"] = "test-pick-2"
+    with caplog.at_level("INFO", logger="audit_trail.quality_gates"):
+        assert quality_gates.passes_active_gate(pick) is False
+    records = [r for r in caplog.records if r.message == "blocklist_skip"]
+    assert records, "expected a blocklist_skip log record from passes_active_gate"
+    rec = records[-1]
+    for key in _REQUIRED_SKIP_KEYS:
+        assert hasattr(rec, key), f"blocklist_skip record missing {key!r}"
+    assert rec.gate == "passes_active_gate"
+    assert rec.skip_reason == "blocked_source_system"
+    assert rec.source_system == blocked_src.lower().strip()
+    assert rec.pick_id == "test-pick-2"

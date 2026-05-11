@@ -4962,7 +4962,21 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # 1. Blocked source systems (proven losers)
     source_lower = str(pick.get("source_system", "") or "").lower().strip()
     if source_lower in BLOCKED_SOURCE_SYSTEMS:
-        logger.debug(f"Pick rejected: blocked source system {source_lower}")
+        # Structured skip-logging for E-D2: enables Layer 2-3 verification
+        # (tools/verify_quarantine.py) to distinguish "tried to emit + blocked"
+        # from "never tried". keys must stay stable — verifier parses them.
+        logger.info(
+            "blocklist_skip",
+            extra={
+                "skip_reason": "blocked_source_system",
+                "source_system": source_lower,
+                "strategy": str(pick.get("strategy") or "").strip(),
+                "symbol": str(pick.get("symbol") or "").strip(),
+                "asset_class": str(pick.get("asset_class") or "").strip(),
+                "pick_id": pick.get("id") or pick.get("pick_id"),
+                "gate": "passes_active_gate",
+            },
+        )
         return False
 
     # 2. Rapid_fire noise filter (score < 10)

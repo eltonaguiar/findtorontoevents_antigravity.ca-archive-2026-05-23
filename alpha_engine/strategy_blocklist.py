@@ -26,7 +26,10 @@ Rollback flags:
     on EQUITY. Default off (kill active). Added 2026-04-29.
 """
 
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 # -----------------------------------------------------------------------
 # FX Kill Switch — Dynamic FOREX strategy kill enforcement
@@ -453,14 +456,42 @@ def is_blocked_pick(pick) -> bool:
     """Return True if the pick should be blocked, checking both strategy name
     and system-strategy composite pairs.
 
-    Accepts a pick dict with optional 'strategy' and 'source_system' fields."""
+    Accepts a pick dict with optional 'strategy' and 'source_system' fields.
+    Emits a structured `blocklist_skip` log on block so the quarantine
+    verifier (tools/verify_quarantine.py — E-D6) can audit "intent to emit,
+    blocked" vs "never tried". Keys must stay stable.
+    """
     if not isinstance(pick, dict):
         return False
     strat = str(pick.get("strategy") or "").strip()
     sys_name = str(pick.get("source_system") or "").strip()
     if is_blocked_strategy(strat):
+        logger.info(
+            "blocklist_skip",
+            extra={
+                "skip_reason": block_reason(strat) or "blocked_strategy",
+                "source_system": sys_name,
+                "strategy": strat,
+                "symbol": str(pick.get("symbol") or "").strip(),
+                "asset_class": str(pick.get("asset_class") or "").strip(),
+                "pick_id": pick.get("id") or pick.get("pick_id"),
+                "gate": "is_blocked_pick",
+            },
+        )
         return True
     if _pair_is_blocked(sys_name, strat):
+        logger.info(
+            "blocklist_skip",
+            extra={
+                "skip_reason": "retired_composite",
+                "source_system": sys_name,
+                "strategy": strat,
+                "symbol": str(pick.get("symbol") or "").strip(),
+                "asset_class": str(pick.get("asset_class") or "").strip(),
+                "pick_id": pick.get("id") or pick.get("pick_id"),
+                "gate": "is_blocked_pick",
+            },
+        )
         return True
     return False
 
