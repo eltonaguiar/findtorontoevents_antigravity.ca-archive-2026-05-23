@@ -102,6 +102,8 @@ Tests: 93/94 pass. 1 fail = pre-existing `test_smart_gate_uses_strategy_score_ov
 | A2 | Coordinate with peers via claude-peers + cross-PC | ongoing |
 | A3 | Red-team peer's outputs when committed | on standby |
 | A4 | swarm-meta-questioning v0.2 next-steps run | DONE — terminated round 2 (false-positive drift); rounds 1+2 valid: deepseek=verify-quarantine-first, xai=define-Tier1-lift-criteria |
+| A5 | tools/live_market_fetcher.py foundation | DONE 82a34bc0fdb — yfinance pull of VIX/DXY/BTC/ETH/SPY/QQQ/GLD/TLT/oil + regime classifier + benchmark_return() API. Cache 1h TTL. Standalone, no callers yet. Foundation for 4 of 5 edge filters from reports/financial_datasets_edge_recommendations_2026-05-10T07Z.md |
+| A6 | financial-datasets MCP added | DONE config — needs user OAuth via /mcp slash command in interactive Claude Code. Currently "Failed to connect". |
 
 ### Future (post-current-cycle)
 
