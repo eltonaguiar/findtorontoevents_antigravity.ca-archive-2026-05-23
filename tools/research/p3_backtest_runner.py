@@ -19,6 +19,7 @@ import pandas as pd
 
 from .data_fetcher import fetch_universe
 from .schemas import BacktestResult, StrategySpec
+from .signal_handlers import positions_for_spec
 
 # Sane defaults for the simplified signal translation
 FAST_SMA = 50
@@ -39,28 +40,23 @@ def _stub_metrics(spec_id: str) -> dict:
     }
 
 
-def _sma_crossover_returns(prices: pd.Series) -> pd.DataFrame:
-    """Long-only SMA(50)/SMA(200) on a single price series.
+def _backtest_returns(prices: pd.Series, spec_entry_text: str) -> tuple[pd.DataFrame, str]:
+    """Long-only backtest, signal type chosen by keyword routing.
 
-    Returns DataFrame with columns: position, gross_return, net_return,
-    pnl_per_trade (NaN when not exiting), trade_id.
+    Returns (DataFrame, signal_type_used).
     """
-    df = pd.DataFrame({"price": prices.dropna()})
-    if len(df) < SLOW_SMA + 5:
-        return pd.DataFrame()
-    df["sma_fast"] = df["price"].rolling(FAST_SMA).mean()
-    df["sma_slow"] = df["price"].rolling(SLOW_SMA).mean()
-    df["raw_pos"] = np.where(df["sma_fast"] > df["sma_slow"], 1.0, 0.0)
-    df["position"] = df["raw_pos"].shift(1).fillna(0)  # no lookahead
+    prices = prices.dropna()
+    if len(prices) < SLOW_SMA + 5:
+        return pd.DataFrame(), "insufficient_bars"
+    pos, sig_type = positions_for_spec(spec_entry_text, prices)
+    df = pd.DataFrame({"price": prices, "position": pos.reindex(prices.index).fillna(0)})
     df["price_ret"] = df["price"].pct_change().fillna(0)
     df["gross_return"] = df["position"] * df["price_ret"]
-    # Apply cost on position-state change
     df["pos_change"] = df["position"].diff().abs().fillna(0)
     df["cost"] = df["pos_change"] * (COST_BPS_ROUND_TRIP / 2.0 / 1e4)
     df["net_return"] = df["gross_return"] - df["cost"]
-    # Trade segmentation
     df["trade_id"] = (df["position"].diff().abs() > 0).cumsum() * (df["position"] > 0)
-    return df
+    return df, sig_type
 
 
 def _compute_metrics_from_returns(rets: pd.Series, prices: pd.Series) -> dict:
@@ -166,7 +162,7 @@ def run_candidate(spec: StrategySpec, walk_forward: bool = True) -> BacktestResu
         )
 
     prices = prices_df[primary].dropna()
-    bt_df = _sma_crossover_returns(prices)
+    bt_df, sig_type = _backtest_returns(prices, spec.entry)
     if bt_df.empty:
         m = _stub_metrics(spec.spec_id)
         return BacktestResult(
@@ -175,7 +171,7 @@ def run_candidate(spec: StrategySpec, walk_forward: bool = True) -> BacktestResu
             data_window_start="",
             data_window_end="",
             cost_assumption="N/A (insufficient bars → stub fallback)",
-            notes=f"STUB — only {len(prices)} bars for {primary}, need {SLOW_SMA + 5}+.",
+            notes=f"STUB — only {len(prices)} bars for {primary}, need {SLOW_SMA + 5}+. signal_type={sig_type}",
         )
 
     rets = bt_df["net_return"]
@@ -194,10 +190,9 @@ def run_candidate(spec: StrategySpec, walk_forward: bool = True) -> BacktestResu
         data_window_end=str(prices.index[-1])[:10],
         cost_assumption=f"{COST_BPS_ROUND_TRIP:.1f}bp round-trip per leg",
         notes=(
-            f"v2 REAL — yfinance prices for {primary} ({len(prices)} bars). "
-            f"Signal: SMA({FAST_SMA})/SMA({SLOW_SMA}) crossover, long-only. "
-            f"Simplified spec translation — spec.entry text not yet parsed. "
-            f"Faithful spec→signal translator queued for v3."
+            f"v3a REAL — yfinance prices for {primary} ({len(prices)} bars). "
+            f"Signal: {sig_type} (keyword-routed from spec.entry). "
+            f"LLM-driven signal translation queued for v3b."
         ),
     )
 
