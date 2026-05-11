@@ -1,11 +1,15 @@
 """Tests for audit_trail/cross_asset_correlation.py (B15)."""
 from __future__ import annotations
 
+import importlib
 import json
 import math
 from datetime import datetime, timezone
 
 import pytest
+
+_numpy_available = importlib.util.find_spec("numpy") is not None
+_requires_numpy = pytest.mark.skipif(not _numpy_available, reason="numpy not installed")
 
 from audit_trail.cross_asset_correlation import (
     pearson_correlation,
@@ -268,6 +272,7 @@ class TestDashboardCorrelationSingleClass:
         assert result["matrix"]["EQUITY"]["EQUITY"] == 1.0
 
 
+@_requires_numpy
 class TestDashboardCorrelationPerfectlyCorrelated:
     def test_two_classes_perfectly_correlated_rho_near_one(self):
         picks = []
@@ -285,6 +290,7 @@ class TestDashboardCorrelationPerfectlyCorrelated:
         assert result["matrix"]["EQUITY"]["EQUITY"] == 1.0
 
 
+@_requires_numpy
 class TestDashboardCorrelationPerfectlyAntiCorrelated:
     def test_two_classes_perfectly_anti_correlated_rho_near_neg_one(self):
         picks = []
