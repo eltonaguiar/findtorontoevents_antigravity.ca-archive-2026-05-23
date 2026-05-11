@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-03T08:49:22.042150+00:00",
+  "generated_at": "2026-05-10T08:50:56.557060+00:00",
   "input_files": {
     "strategy_results": "alpha_engine/data/walk_forward_results.json",
     "pair_results": "backtest_results/walk_forward_results.json",
@@ -19,13 +19,11 @@
     "fisher_combined_p_value": 0.0,
     "significant_after_bh": [
       "ema_crossover",
-      "rsi_reversal",
       "bollinger_bounce",
       "macd_divergence"
     ],
     "significant_after_bonferroni": [
       "ema_crossover",
-      "rsi_reversal",
       "bollinger_bounce",
       "macd_divergence"
     ],
@@ -40,11 +38,11 @@
       },
       {
         "strategy": "rsi_reversal",
-        "raw_p_value": 0.007667,
-        "bh_q_value": 0.007667,
-        "bonferroni_p": 0.030667,
-        "significant_5pct_bh": true,
-        "significant_5pct_bonf": true
+        "raw_p_value": 0.531724,
+        "bh_q_value": 0.531724,
+        "bonferroni_p": 1.0,
+        "significant_5pct_bh": false,
+        "significant_5pct_bonf": false
       },
       {
         "strategy": "bollinger_bounce",
@@ -65,138 +63,128 @@
     ]
   },
   "robust_edge_candidates": [
-    "rsi_reversal",
     "bollinger_bounce"
   ],
   "portfolio_risk": {
     "portfolio": {
-      "n_trades": 933,
-      "win_rate": 0.5348,
-      "probability_of_loss": 0.4652,
+      "n_trades": 1063,
+      "win_rate": 0.5259,
+      "probability_of_loss": 0.4741,
       "avg_r_multiple": 2.0,
-      "max_drawdown": 0.991696,
-      "sharpe": 6.2693,
-      "sortino": 4.053397665521359e+16,
-      "calmar": 8.2042,
+      "max_drawdown": 0.994751,
+      "sharpe": 5.9781,
+      "sortino": 1.934835058375965e+16,
+      "calmar": 7.2975,
       "var_95": -0.015,
       "cvar_95": -0.015,
-      "deflated_sharpe": 53.0843,
+      "deflated_sharpe": 54.9528,
       "prob_sharpe": 1.0
     },
     "pairs": {
       "ALGO/USDT": {
-        "trades": 2,
+        "trades": 5,
         "pnl_sum": -0.03,
-        "probability_of_loss": 1.0,
-        "stop_loss_hit_frequency": 1.0,
-        "r_multiple": 0.0,
-        "var_95": -0.015,
-        "cvar_95": -0.015
-      },
-      "APE/USDT": {
-        "trades": 13,
-        "pnl_sum": -0.195,
-        "probability_of_loss": 1.0,
-        "stop_loss_hit_frequency": 1.0,
-        "r_multiple": 0.0,
-        "var_95": -0.015,
-        "cvar_95": -0.015
-      },
-      "ARB/USDT": {
-        "trades": 1,
-        "pnl_sum": -0.015,
-        "probability_of_loss": 1.0,
-        "stop_loss_hit_frequency": 1.0,
-        "r_multiple": 0.0,
-        "var_95": -0.015,
-        "cvar_95": -0.015
-      },
-      "BTC/USDT": {
-        "trades": 11,
-        "pnl_sum": 0.195,
-        "probability_of_loss": 0.2727,
-        "stop_loss_hit_frequency": 0.2727,
-        "r_multiple": 2.0,
-        "var_95": -0.015,
-        "cvar_95": -0.015
-      },
-      "DOGE/USDT": {
-        "trades": 10,
-        "pnl_sum": -0.06,
         "probability_of_loss": 0.8,
         "stop_loss_hit_frequency": 0.8,
         "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
-      "DOT/USDT": {
-        "trades": 37,
-        "pnl_sum": -0.06,
-        "probability_of_loss": 0.7027,
-        "stop_loss_hit_frequency": 0.7027,
+      "ARB/USDT": {
+        "trades": 20,
+        "pnl_sum": -0.21,
+        "probability_of_loss": 0.9,
+        "stop_loss_hit_frequency": 0.9,
         "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
+      "BTC/USDT": {
+        "trades": 63,
+        "pnl_sum": 0.405,
+        "probability_of_loss": 0.5238,
+        "stop_loss_hit_frequency": 0.5238,
+        "r_multiple": 2.0,
+        "var_95": -0.015,
+        "cvar_95": -0.015
+      },
+      "DOGE/USDT": {
+        "trades": 21,
+        "pnl_sum": -0.315,
+        "probability_of_loss": 1.0,
+        "stop_loss_hit_frequency": 1.0,
+        "r_multiple": 0.0,
+        "var_95": -0.015,
+        "cvar_95": -0.015
+      },
+      "DOT/USDT": {
+        "trades": 17,
+        "pnl_sum": 0.06,
+        "probability_of_loss": 0.5882,
+        "stop_loss_hit_frequency": 0.5882,
+        "r_multiple": 2.0,
+        "var_95": -0.015,
+        "cvar_95": -0.015
+      },
+      "DYDX/USDT": {
+        "trades": 5,
+        "pnl_sum": -0.075,
+        "probability_of_loss": 1.0,
+        "stop_loss_hit_frequency": 1.0,
+        "r_multiple": 0.0,
+        "var_95": -0.015,
+        "cvar_95": -0.015
+      },
       "ETH/USDT": {
-        "trades": 20,
-        "pnl_sum": -0.03,
-        "probability_of_loss": 0.7,
-        "stop_loss_hit_frequency": 0.7,
+        "trades": 5,
+        "pnl_sum": 0.015,
+        "probability_of_loss": 0.6,
+        "stop_loss_hit_frequency": 0.6,
         "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
       "FET/USDT": {
-        "trades": 1,
-        "pnl_sum": -0.015,
-        "probability_of_loss": 1.0,
-        "stop_loss_hit_frequency": 1.0,
-        "r_multiple": 0.0,
+        "trades": 9,
+        "pnl_sum": 0.045,
+        "probability_of_loss": 0.5556,
+        "stop_loss_hit_frequency": 0.5556,
+        "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
-      "INJ/USDT": {
-        "trades": 5,
-        "pnl_sum": 0.15,
-        "probability_of_loss": 0.0,
-        "stop_loss_hit_frequency": 1.0,
-        "r_multiple": 0.0,
-        "var_95": 0.03,
-        "cvar_95": 0.03
-      },
       "SHIB/USDT": {
-        "trades": 39,
-        "pnl_sum": -0.225,
-        "probability_of_loss": 0.7949,
-        "stop_loss_hit_frequency": 0.7949,
+        "trades": 31,
+        "pnl_sum": -0.06,
+        "probability_of_loss": 0.7097,
+        "stop_loss_hit_frequency": 0.7097,
         "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
       "SOL/USDT": {
-        "trades": 11,
-        "pnl_sum": -0.165,
-        "probability_of_loss": 1.0,
-        "stop_loss_hit_frequency": 1.0,
-        "r_multiple": 0.0,
+        "trades": 21,
+        "pnl_sum": -0.27,
+        "probability_of_loss": 0.9524,
+        "stop_loss_hit_frequency": 0.9524,
+        "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
       "TRX/USDT": {
-        "trades": 771,
-        "pnl_sum": 8.865,
-        "probability_of_loss": 0.4112,
-        "stop_loss_hit_frequency": 0.4112,
+        "trades": 830,
+        "pnl_sum": 9.825,
+        "probability_of_loss": 0.4036,
+        "stop_loss_hit_frequency": 0.4036,
         "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
       },
       "XRP/USDT": {
-        "trades": 12,
-        "pnl_sum": 0.045,
-        "probability_of_loss": 0.5833,
-        "stop_loss_hit_frequency": 0.5833,
+        "trades": 36,
+        "pnl_sum": -0.18,
+        "probability_of_loss": 0.7778,
+        "stop_loss_hit_frequency": 0.7778,
         "r_multiple": 2.0,
         "var_95": -0.015,
         "cvar_95": -0.015
@@ -205,34 +193,34 @@
   },
   "bootstrap": {
     "sharpe": {
-      "mean": 6.586747437618884,
-      "median": 6.448120194410963,
-      "std": 3.069232045034447,
-      "ci_5": 1.780730130258073,
-      "ci_95": 11.732221909760835,
-      "pct_positive": 0.9883333333333333
+      "mean": 6.300906390912006,
+      "median": 6.121054053275194,
+      "std": 2.867266119600808,
+      "ci_5": 1.886913268677098,
+      "ci_95": 11.439710074389309,
+      "pct_positive": 0.9906666666666667
     },
     "total_return": {
-      "mean": 1871929.4758616684,
-      "median": 3770.3788226246315,
-      "ci_5": 6.927987512409982,
-      "ci_95": 1438212.29654736
+      "mean": 3439463.802154748,
+      "median": 7375.813112525362,
+      "ci_5": 11.402996161868845,
+      "ci_95": 7516466.691901515
     },
     "max_drawdown": {
-      "mean": 0.7832892321579076,
-      "median": 0.7954477776438833,
-      "ci_5": 0.564495469410301,
-      "ci_95": 0.95799360060802
+      "mean": 0.8011111653577706,
+      "median": 0.8131671304464261,
+      "ci_5": 0.5961930123822361,
+      "ci_95": 0.9648335093195788
     },
     "sortino": {
-      "mean": 4.422217404723086e+16,
-      "ci_5": 1.3976654678053306e+16,
-      "ci_95": 1.2932083644219853e+17
+      "mean": 4.229335627939365e+16,
+      "ci_5": 1.3300416278717086e+16,
+      "ci_95": 7.528293874264139e+16
     },
     "bootstrap_type": "stationary_politis_romano",
     "avg_block_size": 20,
     "n_simulations": 3000,
-    "n_returns": 933
+    "n_returns": 1063
   },
   "cross_asset_holdout": {
     "crypto": {
@@ -267,13 +255,13 @@
     },
     "other": {
       "n_strategies": 5,
-      "avg_test_win_rate_pct": 60.98,
+      "avg_test_win_rate_pct": 56.92,
       "pass_55pct_edge": true
     }
   },
   "forex_walk_forward": {
     "source_report_type": "forex_walk_forward_backtest",
-    "source_generated_at": "2026-04-26T08:43:43.504407+00:00",
+    "source_generated_at": "2026-05-03T08:52:32.620154+00:00",
     "data_source": "yfinance",
     "input_path": "alpha_engine/data/forex_walk_forward_results.json",
     "symbols": [
@@ -294,9 +282,9 @@
       },
       {
         "strategy": "rsi_reversal",
-        "raw_p_value": 0.008323,
-        "bh_q_value": 0.008323,
-        "bonferroni_p": 0.033293,
+        "raw_p_value": 0.00088,
+        "bh_q_value": 0.00088,
+        "bonferroni_p": 0.00352,
         "significant_5pct_bh": true,
         "significant_5pct_bonf": true
       },
@@ -330,26 +318,27 @@
       "macd_divergence"
     ],
     "robust_edge_candidates": [
+      "rsi_reversal",
       "bollinger_bounce"
     ],
     "crypto_vs_forex_oos": [
       {
         "strategy": "bollinger_bounce",
-        "crypto_oos_win_rate": 75.97,
-        "crypto_oos_trades": 129,
+        "crypto_oos_win_rate": 80.16,
+        "crypto_oos_trades": 121,
         "crypto_oos_pf": 999.0,
-        "forex_oos_win_rate": 64.36,
-        "forex_oos_trades": 505,
-        "forex_oos_pf": 15.75
+        "forex_oos_win_rate": 69.22,
+        "forex_oos_trades": 497,
+        "forex_oos_pf": 999.0
       },
       {
         "strategy": "ema_crossover",
-        "crypto_oos_win_rate": 25.5,
-        "crypto_oos_trades": 149,
-        "crypto_oos_pf": 0.0,
-        "forex_oos_win_rate": 35.21,
-        "forex_oos_trades": 585,
-        "forex_oos_pf": 4.042
+        "crypto_oos_win_rate": 22.79,
+        "crypto_oos_trades": 158,
+        "crypto_oos_pf": 0.058,
+        "forex_oos_win_rate": 35.96,
+        "forex_oos_trades": 584,
+        "forex_oos_pf": 999.0
       },
       {
         "strategy": "funding_rate_contrarian",
@@ -362,21 +351,21 @@
       },
       {
         "strategy": "macd_divergence",
-        "crypto_oos_win_rate": 31.2,
-        "crypto_oos_trades": 234,
-        "crypto_oos_pf": 0.057,
-        "forex_oos_win_rate": 39.26,
-        "forex_oos_trades": 922,
+        "crypto_oos_win_rate": 25.11,
+        "crypto_oos_trades": 231,
+        "crypto_oos_pf": 0.0,
+        "forex_oos_win_rate": 39.03,
+        "forex_oos_trades": 925,
         "forex_oos_pf": 999.0
       },
       {
         "strategy": "rsi_reversal",
-        "crypto_oos_win_rate": 72.22,
-        "crypto_oos_trades": 36,
-        "crypto_oos_pf": 999.0,
-        "forex_oos_win_rate": 60.24,
-        "forex_oos_trades": 166,
-        "forex_oos_pf": 9.336
+        "crypto_oos_win_rate": 56.52,
+        "crypto_oos_trades": 23,
+        "crypto_oos_pf": 6.803,
+        "forex_oos_win_rate": 62.87,
+        "forex_oos_trades": 167,
+        "forex_oos_pf": 999.0
       }
     ]
   }

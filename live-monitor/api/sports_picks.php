@@ -1645,5 +1645,64 @@ if ($action === 'grade_manual') {
     exit;
 }
 
+if ($action === 'ungraded_audit') {
+    // Read-only diagnostic: count picks past commence_time with no result.
+    // Ref: reports/SPORTSBET_DB_AUDIT_2026_04_25.md §A1.
+    // Returns {ungraded_count, oldest_commence_time, sample:[...]} — no writes.
+    $lookbackDays = isset($_GET['lookback_days']) ? intval($_GET['lookback_days']) : 90;
+    if ($lookbackDays < 1) { $lookbackDays = 1; }
+    if ($lookbackDays > 365) { $lookbackDays = 365; }
+    $sampleLimit = isset($_GET['sample']) ? min(20, max(1, intval($_GET['sample']))) : 10;
+
+    $pendingWhere = "(result IS NULL OR result = '' OR LOWER(result) = 'pending')"
+        . " AND commence_time < NOW() - INTERVAL 1 DAY"
+        . " AND commence_time >= DATE_SUB(NOW(), INTERVAL " . intval($lookbackDays) . " DAY)";
+
+    $ungraded_count = 0;
+    $oldest = null;
+    $cq = $sports_mysqli->query(
+        "SELECT COUNT(*) AS n, MIN(commence_time) AS oldest FROM lm_sports_daily_picks WHERE " . $pendingWhere
+    );
+    if ($cq && ($crow = $cq->fetch_assoc())) {
+        $ungraded_count = intval($crow['n']);
+        $oldest = $crow['oldest'];
+    }
+
+    $sample = array();
+    $sq = $sports_mysqli->query(
+        "SELECT id, pick_date, sport, event_id, home_team, away_team,"
+        . " commence_time, market, outcome_name, best_book_key"
+        . " FROM lm_sports_daily_picks WHERE " . $pendingWhere
+        . " ORDER BY commence_time ASC LIMIT " . intval($sampleLimit)
+    );
+    if ($sq) {
+        while ($srow = $sq->fetch_assoc()) {
+            $sample[] = array(
+                'id' => intval($srow['id']),
+                'pick_date' => $srow['pick_date'],
+                'sport' => $srow['sport'],
+                'event_id' => $srow['event_id'],
+                'matchup' => $srow['away_team'] . ' @ ' . $srow['home_team'],
+                'commence_time' => $srow['commence_time'],
+                'market' => $srow['market'],
+                'outcome_name' => $srow['outcome_name'],
+                'best_book_key' => $srow['best_book_key'],
+            );
+        }
+    }
+
+    echo json_encode(array(
+        'ok' => true,
+        'lookback_days' => $lookbackDays,
+        'ungraded_count' => $ungraded_count,
+        'oldest_commence_time' => $oldest,
+        'sample' => $sample,
+        'note' => 'Picks with result IS NULL/empty where commence_time > 1 day ago. Use settle_picks?lookback_days=N or grade_manual to resolve.',
+        'generated_at' => date('c'),
+    ));
+    $sports_mysqli->close();
+    exit;
+}
+
 echo json_encode(array('ok' => false, 'error' => 'unknown action'));
 $sports_mysqli->close();
