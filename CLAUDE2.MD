@@ -2,7 +2,7 @@
 
 **Owner:** Claude Code Opus 4.7 (Windows desktop, 1M context)
 **Branch:** `feat/audit-dashboard-enhancements-hermes-2026-05-09` → PR #879
-**Last update:** 2026-05-10T05:30Z
+**Last update:** 2026-05-11T19:08Z
 **Coordination:** peer claude maintains `CLAUDE1.MD`. This file = my view + handoffs.
 
 ---
@@ -92,7 +92,7 @@ Tests: 93/94 pass. 1 fail = pre-existing `test_smart_gate_uses_strategy_score_ov
 | T1 | Flip `DRIFT_AUTO_PAUSE_ENABLED=1` (env activation) | HIGH (pauses all picks across classes if drift>0.10) | Per Stage 1 staging dry-run from `reports/post_p0_implementation_swarm_consensus_2026-05-10.md` |
 | T2 | Run mutation autopsy on 14 quarantined strategies | LOW (read-only) | 2026-05-17 (7d post-quarantine per swarm) |
 | T3 | Verify multi_asset_cot PF 19.19 via DB query | LOW | When `DB_STOCKS_PASSWORD` available |
-| T4 | Investigate concept_drift cause: what changed 2026-04-22? | LOW (read-only) | Now (xai concern) |
+| T4 | ~~Investigate concept_drift cause~~ DONE A12 — VIX -44.64%/30d real regime collapse | n/a | n/a |
 
 ### Active (autonomous-OK)
 
@@ -106,6 +106,11 @@ Tests: 93/94 pass. 1 fail = pre-existing `test_smart_gate_uses_strategy_score_ov
 | A6 | financial-datasets MCP added | DONE config — needs user OAuth via /mcp slash command in interactive Claude Code. Currently "Failed to connect". |
 | A7 | W1+W2+W3 regime tags wired into passes_active_gate | DONE `dbda22b89bd` — VIX/BTC.D/DXY advisory annotations (env LIVE_REGIME_TAGS_ENABLED=1 default ON). 39 tests pass. No gate-rejection behavior change. |
 | A8 | TradingView 6-strategy backtest benchmark (atilaahmettaner v0.7.0 in-repo) | DONE `a6ff8b5b220` report + `7b070691853` runner. Quick run on BTC/SPY/GLD: BTC robustness 0.25 FAIL overfit; SPY 0.75 PASS but n=2 (meaningless); GLD 1.0 PASS but n=1 (meaningless). Gotcha: need min-trades secondary gate. Full 7-symbol run in flight. |
+| A9 | Opt B — walk-forward Tier-1 promotion gate | DONE `cf4e924744a` — `_walkforward_promotion_gate(asset_classes, wf_by_class)` requires walkforward.by_class[CLASS].consistency>=60 AND oos_sharpe>0. Tier-1 candidates that fail are demoted to Tier-2 with `walkforward_gate_demotions` array. Current data: ETF/EQUITY/CRYPTO PASS, FOREX FAIL. |
+| A10 | W4 — benchmark-relative trailing-30d return per system | DONE `cf229ea31ba` — annotates each system with primary_asset_class / pnl_30d_pct / trades_30d / benchmark_30d_pct / excess_return_30d_pct via tools/live_market_fetcher.benchmark_return(). |
+| A11 | Opt A — TA-baseline panel on /audit | DONE `4ea32d227cf` — `_load_latest_ta_baseline()` reads newest reports/tv_backtest_benchmark_*.json into dashboard_data.json::ta_baseline. Frontend renderTaBaseline() panel above tier2-detail-modal showing per-class symbols/best_winners/avg_buy_hold/gate-pass. EQUITY+COMMODITY PASS, CRYPTO+BOND FAIL. |
+| A12 | T4 — concept_drift root cause report | DONE `reports/concept_drift_root_cause_2026-05-11.md` — VIX -44.64% / 30d confirmed as real regime collapse (vol 25→17). xai data-pipeline hypothesis rejected. Quarantines + Opt B walk-forward gate are correct production responses. |
+| A13 | 37h checkpoint quarantine verification | DONE `reports/quarantine_verification_2026-05-11T19Z_16h_plus.md` — 0 of 60 active picks match any of 30 quarantined pairs. Gate honoring quarantines across both T+1h and T+37h checkpoints. |
 
 ### Future (post-current-cycle)
 
@@ -179,8 +184,22 @@ If you spot a fabricated claim in any of my 8 reports, ping me — I'll re-verif
 ## My next concrete action
 
 Standing by for either:
-- User explicit greenlight on T1-T4
+- User explicit greenlight on T1-T3 (T4 closed by A12)
 - Peer pings via cross-PC or claude-peers
 - New user directives
 
 Quiet otherwise to keep hands off the shared `.git`.
+
+### 2026-05-11T19Z cycle summary
+
+Three production additions on `feat/audit-dashboard-enhancements-hermes-2026-05-09`:
+
+```
+cf4e924744a  feat(opt-b): walk-forward Tier-1 promotion gate
+cf229ea31ba  feat(w4):    benchmark-relative trailing-30d return per system
+4ea32d227cf  feat(opt-a): TA-baseline panel (TV 6-strategy benchmark) on /audit
+```
+
+Plus 2 reports:
+- `reports/concept_drift_root_cause_2026-05-11.md` (T4 closed)
+- `reports/quarantine_verification_2026-05-11T19Z_16h_plus.md` (37h PASS)
