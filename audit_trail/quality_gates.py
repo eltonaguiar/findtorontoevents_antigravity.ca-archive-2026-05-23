@@ -1550,6 +1550,22 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # is the highest-leverage variant of the same broken signal source.
     # Cross-AI consensus (Kimi #689 + Claude subagent verification).
     ("EQUITY", "goldmine_6x_consensus"),
+    # ── 2026-05-11 SUPREME EDGE P0 #3: baby_strats:crypto_soc_* overfit quarantine ──
+    # fwd_vs_bt_divergence flagged ~12 strategies in this family; Antigravity audit
+    # (Gemini WIP, 2026-05-11) named 3 worst by forward-decay severity:
+    #   crypto_soc_proxy_decoupling_a03_v1     decay -32.2% (severity 5.73)
+    #   crypto_soc_delta_divergence_a07_v1     decay -21.6% (severity 4.93)
+    #   crypto_soc_orderflow_absorption_a07_v1 decay -14.8% (severity 4.76)
+    # Family signature: 66% backtest WR vs 32% live WR (Kimi audit). Surgical
+    # per-strategy quarantine per docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md.
+    # Remaining 23 baby_strats:crypto_soc_* variants queued for follow-up PR;
+    # MIN_ELITE_SCORE_BY_CLASS["CRYPTO"]=70 floor cuts most low-quality emissions
+    # while explicit enumeration is in progress.
+    # Refs: reports/baby_strats_overfit_quarantine_proposal_2026_05_10.md,
+    # updates/2026-05-11-money-maker-master-plan.html
+    ("CRYPTO", "crypto_soc_proxy_decoupling_a03_v1"),
+    ("CRYPTO", "crypto_soc_delta_divergence_a07_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a07_v1"),
 }
 
 

@@ -118,6 +118,251 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 11, 2026 ~22:45 UTC — Kimi 4-agent swarm RAW-DB audit + Wave 1 unfreeze + P0 #2/#3/#4 shipped -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="kimi-swarm,raw-db-audit,4-agent,calibration-inverted,anti-overfit-validator,pbo,cpcv,dsr,wfe,backtest-overfitting,reality-check,55510-picks,wr-11pct,wave-1-shipped,circuit-breaker-removed,kimi_signal_tracking-blacklisted,crypto_soc-quarantined,elite-score-raised,forex-70,commodity-65,equity-60,supreme-edge,execution,audit,goal-1,documentation,fix" data-category="trading" data-types="documentation,fix">
+      <div class="update-date" style="line-height:1.5">May 11, 2026 &mdash; 22:45 UTC &mdash; <strong style="color:#ef4444;">⚠ Kimi 4-agent swarm RAW-DB audit (32 files archived) + Wave 1 SHIPPED + P0 cluster #2/#3/#4 SHIPPED</strong>
+      <br><br>
+      <strong>Kimi reality check:</strong> RAW <code>at_raw_picks</code> read across all 55,510 closed picks shows WR <strong>11.13%</strong> vs dashboard claims 34-43% (4x inflation); ML calibration <strong>system-wide inverted</strong> (96% conf → 0.9% actual WR); Sharpe -2.34; PF 0.46. Reconciliation: BOTH reads valid — dashboard uses <code>asset_class_health</code> post-resolver-v2 filter (n=7,875 CRYPTO); Kimi reads RAW unfiltered (n=51,049). The gap is what gets filtered. <strong>Master plan adjustment:</strong> Codex <code>readiness.by_class</code> payload (P1) must surface BOTH reads side-by-side; current /audit only shows post-filter.
+      <br><br>
+      <strong>3 NEW P0 from Kimi:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong>P0 #9</strong> &mdash; ML calibration inversion verify (system-wide, not just ETF/CRYPTO per memory project_performance_reality)</li>
+        <li><strong>P0 #10</strong> &mdash; EQUITY filter-criteria audit (RAW WR 1.84% / 15-wins / 814-picks; the dashboard 54% WR comes from a small sliver — what's the filter?)</li>
+        <li><strong>P0 dependency</strong> &mdash; merge PR #876 (FOREX pnl_pct clamp) before any FOREX verdict; Kimi shows USDCHF=X = 215% of total PnL impact (unit corruption)</li>
+      </ul>
+      <strong>1 NEW P1 from Kimi:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong>Wire <code>alpha_engine/anti_overfit_validator.py</code></strong> (orphan since 2026-05-02, 13.8KB, CPCV/PBO/DSR code) into production via <code>passes_smart_gate</code> / <code>calculate_smart_score</code> — most critical defense against the 26-baby_strats-overfit pattern</li>
+      </ul></div>
+
+      <div class="update-badges">
+        <span class="badge badge-fix">✓ Wave 1 SHIPPED &mdash; commit <code>81bd0b86388</code> on main 21:30Z. <code>alpha_engine/data/circuit_breaker_state.json</code> removed (HALT 48d stale). VERIFIED: <code>bt_backtest_trades.MAX(imported_at)=2026-05-11 20:00:59</code>, 1.8M rows. Forward validator unfrozen within 1h.</span>
+        <span class="badge badge-fix">✓ P0 #2 + #3 + #4 SHIPPED &mdash; commit <code>4a2d337a5dc</code>. Blacklisted <code>kimi_signal_tracking</code>; quarantined 3 named <code>crypto_soc_*</code> draggers (proxy_decoupling -32.2%, delta_divergence -21.6%, orderflow_absorption -14.8% — Antigravity Gemini-named); raised elite-score floors FOREX 50→70 / COMMODITY 50→65 / EQUITY 50→60</span>
+        <span class="badge badge-documentation">Kimi corpus archived at <code>reports/kimi_edge_audit_2026-05-11/</code> (32 files): comprehensive_analysis_report.md, edge_audit_report.html, industry_standards_research.md, 7 rolling PNGs per asset class, 7 CSVs (metrics_by_asset_class, backtest_vs_live, edge_detection, ml_performance, day_of_week, algorithm_performance, raw_picks_clean), audit_dashboard_FINAL_report.md, schema_documentation.json, db_analysis.py</span>
+        <span class="badge badge-documentation">DSR/PBO/WFE framework adopted as real-money gate: DSR&gt;0.95, PBO&lt;0.05, WFE&gt;60%, live-Sharpe&gt;0.5, MDD&lt;20%, WR&gt;50%. 10-step Lopez de Prado AFML validation pipeline before LIVE_ELIGIBLE (pre-register → in-sample → WFA → CPCV → DSR → break-tests → sensitivity → transaction-cost → 3-6mo paper → graduated 5%→25%→100%)</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Updated plan:</strong> <a href="/updates/2026-05-11-money-maker-master-plan.html">SUPREME EDGE ENHANCEMENT</a> (Kimi section + Wave 1 ✓ + P0 #2/#3/#4 ✓) &middot; <strong>Branch:</strong> main &middot; <strong>20-min cadence:</strong> next checkpoint Wave 1.5 + remaining P0 #5/#6/#7/#8 + Kimi P0 #9/#10 + anti_overfit_validator wire-up &middot; <strong>NFA:</strong> Kimi RAW-DB read makes "real-money-ready" verdict MORE conservative; no live capital without DSR/PBO/WFE gate</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~22:00 UTC — SUPREME EDGE ENHANCEMENT: combined master plan covering 5 agents + peer chatlog + buffy + DB Health red-tier crisis -->
+    <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="supreme-edge-enhancement,master-plan,money-maker-ready,multi-agent,synthesis,peer-claude,buffy,db-health,red-tier,truth-layer,plan-v2,swarm-revised,edge-stability,drift-clearance,phase-1-5,advisory-only,index-stock,state-machine,per-asset-class,projected-benefits,p0-cluster,pr-triage,pr-904,pr-876,pr-902,pr-891,pr-892,circuit-breaker,real-money-gate,audit,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 11, 2026 &mdash; 22:00 UTC &mdash; <strong style="color:#fbbf24;font-size:1.15em;">🏆 SUPREME EDGE ENHANCEMENT &mdash; combined master plan for findtorontoevents.ca/audit real-money readiness</strong>
+      <br><br>
+      Authoritative synthesis of: 5 multi-agent plans (Claude Code / Cursor / Copilot / Kimi / Codex) + peer Claude Opus 4.7 9-phase session chatlog + peer plan-v2 swarm-revisions (Phase 4↔2 reorder, NEW Phase 1.5 drift-clearance gate, walk-forward downgraded to ADVISORY while drift hot, 3 red-team baseline corrections, 3 risks added) + buffy 4-enhancement queue (E1 FOREX-DXY benchmark / E2 drift-pause cache / E4 excess-return alert / E5 DRIFT_STAGING_MODE) + DB Health red-tier crisis P0 remediation (Wave 0.5 verify → Wave 1 rm circuit_breaker_state.json → Wave 1.5 lm_signals + signal_tier + at_consensus_picks independent fixes → Wave 2-4 schema + route fixes).
+      <br><br>
+      <strong style="color:#fbbf24">📋 Plan page: <a href="/updates/2026-05-11-money-maker-master-plan.html" style="color:#fbbf24;text-decoration:underline">/updates/2026-05-11-money-maker-master-plan.html</a></strong></div>
+
+      <div style="background:rgba(167,139,250,0.06);border:1px solid rgba(167,139,250,0.3);padding:14px 18px;border-radius:10px;margin:12px 0">
+        <h3 style="color:#a78bfa;margin:0 0 8px;font-size:1em">📑 Phases / components</h3>
+        <ol style="margin:0;padding-left:22px;line-height:1.7;color:#d1d5db;font-size:0.92em">
+          <li><strong style="color:#ef4444">P0 #0 &mdash; DB Health red-tier remediation</strong> (Wave 0.5 verify, Wave 1 unfreeze, Wave 1.5 independent pipeline fixes, Wave 2-4 schema). Precedes every other action; the truth layer must be green first.</li>
+          <li><strong>P0 cluster (next 24h, 8 actions):</strong> merge PR #904, blacklist <code>kimi_signal_tracking</code>, ship baby_strats:crypto_soc_* quarantine, hard-cap FOREX sizing 0 until PF&ge;0.8, verify <code>multi_asset_cot</code> PF=19.19 DB query, reconcile <code>claude_gainer_st</code> winner-vs-blacklist contradiction, verify capped-MDD calc, cap <code>quan_engine</code> to 12% CRYPTO volume.</li>
+          <li><strong>P1 cluster (week 1, structural):</strong> readiness.by_class payload (Codex), walk-forward for COMMODITY+BOND+ETF, drift detector wiring (peer Phase 1.5.1), threshold reconciliation with PERFORMANCE_CHARTER, last_signal_date in systems payload, v3b LLM signal translator (peer), re-fire P5 swarms (~$0.35), draggers investigation. <strong>Buffy E1/E2/E4/E5 lands here.</strong></li>
+          <li><strong>P2 cluster (weeks 2-4, per-class rehab + measurement):</strong> Phase 5 Wave 1 rolling-window profiling + edge-decay heatmap; Wave 2 cross-symbol std-dev + regime-tag persistence; Wave 3 top-N portfolio Monte Carlo (settles concentration debate before any real-money sizing).</li>
+          <li><strong>P3/P4/P5 (longer horizon):</strong> decay-replacement pipeline; FRED macro filter; Kalshi pairwise consensus; Riskfolio-Lib (if Py-version path opens); pilot paper-trade real-time variance only after all 6 major classes reach SHADOW state.</li>
+          <li><strong>Real-money state machine</strong> (Codex governance scaffold): BLOCKED → REHAB → OOS_READY → SHADOW → LIVE_ELIGIBLE. No class trades live until ALL 6 major classes reach <code>SHADOW</code> simultaneously + 7-day clean truth-layer + user personal approval.</li>
+        </ol>
+      </div>
+
+      <h3 style="color:#34d399;margin:14px 0 6px;font-size:1em">📊 Current state &amp; projected benefits per asset class</h3>
+      <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;margin:6px 0;font-size:0.86em;background:#0f172a;border-radius:8px">
+        <thead><tr style="background:rgba(167,139,250,0.1)"><th style="padding:6px 8px;text-align:left;color:#a78bfa">Class</th><th style="padding:6px 8px;text-align:left;color:#a78bfa">Current state</th><th style="padding:6px 8px;text-align:left;color:#a78bfa">Edge-stability (peer Phase G)</th><th style="padding:6px 8px;text-align:left;color:#a78bfa">Master-plan state</th><th style="padding:6px 8px;text-align:left;color:#a78bfa">Projected benefit after fixes</th></tr></thead>
+        <tbody style="color:#d1d5db">
+          <tr><td style="padding:6px 8px"><strong style="color:#86efac">COMMODITY</strong></td><td style="padding:6px 8px">PF 3.61-3.92 / WR 55.7-67.4% / n=167-408</td><td style="padding:6px 8px"><span style="background:rgba(34,197,94,0.18);color:#86efac;padding:1px 6px;border-radius:10px;font-size:0.78em">STABLE_EDGE</span></td><td style="padding:6px 8px">REHAB</td><td style="padding:6px 8px">Unlock Tier-1 promotion path if <code>multi_asset_cot</code> DB-verified; ride <code>cot_positioning_CT_locked</code> 89.8% WR pocket; +walk-forward coverage closes Cursor's named gap</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#86efac">EQUITY</strong></td><td style="padding:6px 8px">PF 1.60-2.04 / WR 54.0-57.4% / n=272-443 / consistency <strong>87.5%</strong> (red-team corrected from 75)</td><td style="padding:6px 8px"><span style="background:rgba(34,197,94,0.18);color:#86efac;padding:1px 6px;border-radius:10px;font-size:0.78em">STABLE_EDGE</span></td><td style="padding:6px 8px">REHAB</td><td style="padding:6px 8px">Strongest broad candidate &mdash; first to reach SHADOW. <code>rs-breakout-scout</code> 77.8% WR + <code>aggregated_picks</code> 77.3% WR ride; <code>claude_gainer_st</code> contradiction resolved unlocks 3472-trade history</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#fca5a5">CRYPTO</strong></td><td style="padding:6px 8px">PF 1.26-1.39 / WR 44.8-47.4% / n=1521-8166 / consistency <strong>68%</strong> (red-team corrected from 84)</td><td style="padding:6px 8px"><span style="background:rgba(239,68,68,0.18);color:#fca5a5;padding:1px 6px;border-radius:10px;font-size:0.78em">DECAYING_EDGE</span></td><td style="padding:6px 8px">BLOCKED</td><td style="padding:6px 8px">Stop ~$1k/mo bleed from <code>kimi_signal_tracking</code> (-954% PnL); recover sleeve quality &mdash; <code>st_fear_greed_contrarian</code> 94% WR promoted to High-Conviction; cap <code>quan_engine</code> 18%&rarr;12% volume share</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#fca5a5">FOREX</strong></td><td style="padding:6px 8px">PF 0.27-0.57 / WR 40.7-45.6% / n=1249-1825</td><td style="padding:6px 8px"><span style="background:rgba(239,68,68,0.18);color:#fca5a5;padding:1px 6px;border-radius:10px;font-size:0.78em">DECAYING_EDGE</span></td><td style="padding:6px 8px">BLOCKED</td><td style="padding:6px 8px">PR #876 unit-clamp + resolver-bug fix unmasks real edge (memory says ~1700 picks mislabeled); buffy E1 wires DXY benchmark; mutate-before-kill rehab with COT/DXY/carry/news-blackout features</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#fcd34d">ETF</strong></td><td style="padding:6px 8px">PF 1.20-1.49 / WR 53.4-60.0% / n=88-100</td><td style="padding:6px 8px"><span style="background:rgba(251,191,36,0.18);color:#fcd34d;padding:1px 6px;border-radius:10px;font-size:0.78em">INSUFFICIENT_DATA</span></td><td style="padding:6px 8px">REHAB</td><td style="padding:6px 8px">Cleanest OOS profile per Codex &mdash; fastest to promote once n&ge;100 cleared. Universe expansion (XLF/XLE/XLK) → n=180 unlocks 3rd class for diversification</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#fcd34d">BOND</strong></td><td style="padding:6px 8px">PF 0.66-1.72 / WR 50.0-55.6% / n=11-18</td><td style="padding:6px 8px"><span style="background:rgba(251,191,36,0.18);color:#fcd34d;padding:1px 6px;border-radius:10px;font-size:0.78em">INSUFFICIENT_DATA</span></td><td style="padding:6px 8px">BLOCKED</td><td style="padding:6px 8px">Cannot reach REHAB until n&ge;100 (multi-month). Add walk-forward coverage + universe expansion with duration/risk filters &mdash; paper-only until then</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#fca5a5">FUTURES</strong></td><td style="padding:6px 8px">Silent-dead per memory (5.9% WR, -96% PnL post-2-kills, no replacements)</td><td style="padding:6px 8px"><span style="background:rgba(251,191,36,0.18);color:#fcd34d;padding:1px 6px;border-radius:10px;font-size:0.78em">INSUFFICIENT_DATA</span></td><td style="padding:6px 8px">BLOCKED</td><td style="padding:6px 8px">Document pipeline state &mdash; ship re-emission plan or formally retire from /audit. No projected benefit without restart</td></tr>
+          <tr><td style="padding:6px 8px"><strong style="color:#fcd34d">INDEX_STOCK</strong></td><td style="padding:6px 8px">n=0 (peer Block A renamed INDEX→INDEX_STOCK in commit <code>5e4bc1efe63</code>)</td><td style="padding:6px 8px"><span style="background:rgba(251,191,36,0.18);color:#fcd34d;padding:1px 6px;border-radius:10px;font-size:0.78em">INSUFFICIENT_DATA</span></td><td style="padding:6px 8px">REHAB</td><td style="padding:6px 8px">Scaffolding only &mdash; investigate whether any signal generator emits <code>asset_class="INDEX_STOCK"</code>; remove if zero generator path</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p style="font-size:0.85em;color:#94a3b8;margin:8px 0">Current LIVE_ELIGIBLE: <strong style="color:#fca5a5">0 / 6</strong> major classes. Earliest LIVE_ELIGIBLE target: <strong>not before week 8</strong> given REHAB → OOS_READY (2-4 weeks) + SHADOW (2-4 weeks) for the fastest class (EQUITY).</p>
+
+      <div class="update-badges" style="margin-top:14px">
+        <span class="badge badge-feature">DB Health crisis (truth layer): 6/6 red metrics &mdash; circuit_breaker_state.json HALT from 2026-03-24 froze forward_validator 35d; 655k ghost rows; WON-vs-PnL writer bug; 0.09% raw-pick coverage. Fix: Wave 1 <code>rm alpha_engine/data/circuit_breaker_state.json</code> + Wave 1.5 lm_signals/signal_tier/at_consensus_picks independent crons</span>
+        <span class="badge badge-documentation">Plan v2 production code already shipped (peer): <code>cf4e924744a</code> Opt B walk-forward Tier-1 gate (FOREX blocked T1), <code>cf229ea31ba</code> W4 benchmark-relative 30d, <code>4ea32d227cf</code> Opt A TA-baseline panel, <code>82a34bc0fdb</code> live_market_fetcher.py, <code>5e4bc1efe63</code> Block A INDEX→INDEX_STOCK + Phase 1.5.3 drift-advisory wire-in</span>
+        <span class="badge badge-documentation">24 open PRs triaged with master-plan priority. Recommended merge order: #904 (research orchestrator + edge stability sidecar) → #876 (FOREX pnl_pct clamp) → #891+#884 (mysql_sync truth-layer) → #887 (WIN_RATE_TRAP_BLACKLIST) → #902 (b13 regime filter, investigate 1 failed check) → #892 (safe_db_archive Hermes gate) → #893 (orphan_resolver_dryrun) → #846 (Shadow Probation panel) → #878 (short_engine BULL regime gate) → #885 (risk_policy v2 crypto caps)</span>
+      </div>
+
+      <div style="background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.3);padding:12px 16px;border-radius:8px;margin:12px 0">
+        <h3 style="color:#86efac;margin:0 0 6px;font-size:0.98em">🔮 Future enhancement ideas (P3-P5)</h3>
+        <ul style="margin:0;padding-left:22px;line-height:1.7;color:#d1d5db;font-size:0.88em">
+          <li><strong>v3b LLM signal translator</strong> (peer Phase H §A) &mdash; per-spec structured signal_spec JSON via cheap engine call (~$1/run); flips several NO_EDGE→MIXED/GO once spec-faithful signals replace SMA proxy.</li>
+          <li><strong>CPCV upgrade</strong> &mdash; swap walk-forward for CPCV in p3_backtest_runner.py. Closes <code>project_cpcv_gap_2026_04_28</code> overfitting risk for genetic_programmer evaluation.</li>
+          <li><strong>35 per-class deep-dive swarm questions</strong> (DAILY_IDEAS.MD §B) &mdash; targeted edge hypotheses fed into <code>fire_class_p1.py --question-set &lt;name&gt;</code>.</li>
+          <li><strong>Decay-replacement pipeline</strong> &mdash; when <code>edge_stability_&lt;CLASS&gt;.json::consistency_verdict == DECAYING_EDGE</code>, trigger P1 swarm targeting "what replaces strategy X?".</li>
+          <li><strong>Top-N portfolio Monte Carlo simulator</strong> (Phase 5 Wave 3) &mdash; settles concentration debate before any real-money sizing; directly mitigates <code>multi_asset_cot</code> PF 19.19 / n=130 outlier risk.</li>
+          <li><strong>FRED macro filter</strong> &mdash; yield curves / VIX / DXY as regime gate; <code>fred_data_fetcher.py</code> exists, needs <code>FRED_API_KEY</code> in secrets.</li>
+          <li><strong>Kalshi pairwise consensus</strong> with Polymarket via <code>pm_consensus_overlay.py</code> sidecar &mdash; cross-asset real-money predictive overlay.</li>
+          <li><strong>VectorBT</strong> for 50-100× faster vectorized backtests once research-orchestrator cycle proves stable.</li>
+          <li><strong>NO_EDGE knowledge base</strong> &mdash; <code>tools/research/no_edge_kb.py</code> aggregates negative-finding runs into queryable form (prevent re-investigation of dead-ends).</li>
+          <li><strong>Cross-link</strong> research_index.html ↔ edge_stability.html ("see edge stability of currently-shipped strategies" + reverse).</li>
+          <li><strong>Riskfolio-Lib CVaR / HRP</strong> &mdash; CURRENTLY KILLED by peer Phase D (Py 3.14 install fail + duplicates pypfopt). Reconsider only if Py-version path opens.</li>
+          <li><strong>Real-time variance shadow tracking</strong> &mdash; final pilot only after all 6 major classes reach SHADOW state per Codex governance.</li>
+        </ul>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Sources:</strong> <a href="/updates/2026-05-11-money-maker-multi-agent-comparison.html">5-agent comparison</a> &middot; <a href="/updates/2026-05-11-money-maker-claude-code.html">Claude Code</a> &middot; <a href="/updates/2026-05-11-money-maker-cursor.html">Cursor</a> &middot; <a href="/updates/2026-05-11-money-maker-copilot.html">Copilot</a> &middot; <a href="/updates/2026-05-11-money-maker-kimi.html">Kimi</a> &middot; <a href="/updates/2026-05-11-money-maker-codex.html">Codex</a> &middot; <a href="/updates/2026-05-11-session-chatlog-claude-opus-47.md">peer chatlog</a> &middot; <code>reports/session_summary_2026-05-11.md</code> &middot; <code>reports/db_evidence_graded_final_2026-05-08.md</code> &middot; <code>docs/chatlogs/chatlog_2026-05-11_buffy_review.md</code> + <code>progress_2026-05-11_buffy_enhancements.md</code> &middot; <code>docs/chatlog_verbatim_2026-05-11.md</code> &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> (commit target: main via cherry-pick) &middot; <strong>NFA:</strong> research surface only; no live-capital deployment without explicit user greenlight + state-machine SHADOW clearance</span>
+      </div>
+    </div>
+      <div class="update-date">May 11, 2026 &mdash; 21:30 UTC &mdash; <strong style="color:#22c55e;">Money-Maker MASTER PLAN &mdash; authoritative 5-agent + peer-chatlog + buffy-enhancement synthesis</strong>: merges Claude Code / Cursor / Copilot / Kimi / Codex plans with peer Claude Opus 4.7 session chatlog (9 phases A-I shipped, PR #904 ready to merge) + peer plan-v2 swarm-revisions (Phase 4↔Phase 2 reorder, NEW Phase 1.5 drift-clearance gate, walk-forward downgraded to ADVISORY while drift hot, 3 baseline numbers red-team corrected, 3 risks added) + buffy 4-enhancement queue (E1 FOREX-DXY benchmark, E2 drift-pause cache, E4 excess-return alert, E5 DRIFT_STAGING_MODE). <strong>8 per-asset-class action lists</strong> (COMMODITY/EQUITY/CRYPTO/FOREX/ETF/BOND/FUTURES/INDEX_STOCK) with named strategies + file:line + per-class promotion gate. <strong>24 open PRs triaged</strong> with master-plan priority + recommended merge order (#904 first, then #876 FOREX unit clamp, #891+#884 truth-layer, #887 win-rate-trap, #902 b13 regime filter). Current LIVE_ELIGIBLE: 0/6 classes. Earliest target not before week 8.</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">Master plan page: <a href="/updates/2026-05-11-money-maker-master-plan.html">/updates/2026-05-11-money-maker-master-plan.html</a></span>
+        <span class="badge badge-feature">Per-class verdicts (edge-stability sidecar, peer Phase G): COMMODITY/EQUITY STABLE_EDGE &middot; CRYPTO/FOREX DECAYING_EDGE &middot; BOND/ETF/FUTURES/INDEX_STOCK INSUFFICIENT_DATA</span>
+        <span class="badge badge-documentation">P0 cluster (next 24h): merge PR #904, blacklist <code>kimi_signal_tracking</code>, ship baby_strats:crypto_soc_* quarantine, hard-cap FOREX sizing 0 until PF&ge;0.8, verify <code>multi_asset_cot</code> PF=19.19 DB query, reconcile <code>claude_gainer_st</code> winner-vs-blacklist, verify capped-MDD calc, cap <code>quan_engine</code> to 12% CRYPTO volume</span>
+        <span class="badge badge-documentation">Real-money gate (master): Codex state machine BLOCKED&rarr;REHAB&rarr;OOS_READY&rarr;SHADOW&rarr;LIVE_ELIGIBLE + Kimi 7-check Go/No-Go + Cursor Tier-2 numerical floor + Copilot 2-consecutive-weekly persistence test. All 6 major classes must reach SHADOW simultaneously before any live capital.</span>
+        <span class="badge badge-documentation">Peer plan-v2 production code already shipped: <code>cf4e924744a</code> Opt B walk-forward Tier-1 gate (FOREX blocked T1), <code>cf229ea31ba</code> W4 benchmark-relative 30d, <code>4ea32d227cf</code> Opt A TA-baseline panel, <code>82a34bc0fdb</code> live_market_fetcher.py, <code>5e4bc1efe63</code> Block A INDEX&rarr;INDEX_STOCK fix + Phase 1.5.3 drift-advisory wire-in</span>
+        <span class="badge badge-documentation">Peer red-team baseline corrections: EQUITY consistency <strong>87.5%</strong> (not 75%, +12.5pp), CRYPTO <strong>68%</strong> (not 84%, -16pp), FOREX 48.1% (-1.8pp). Drift root cause T4: VIX -44.64%/30d real regime collapse confirmed (not pipeline noise, KS_D 0.31 vs 0.047 critical)</span>
+        <span class="badge badge-feature">Peer remaining backlog incorporated: v3b LLM signal translator (high), re-fire P5 swarms with v3a (high), E-D3 dry_run kwarg (med), CPCV upgrade (med), 35 per-class deep-dive swarm questions (med), decay-replacement pipeline (low), HEAD-check rate-limiter (low), Phase 5 Waves 1/2/3, T1-T3 contingent</span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Sources:</strong> 5 agent plans (<a href="/updates/2026-05-11-money-maker-claude-code.html">Claude Code</a> &middot; <a href="/updates/2026-05-11-money-maker-cursor.html">Cursor</a> &middot; <a href="/updates/2026-05-11-money-maker-copilot.html">Copilot</a> &middot; <a href="/updates/2026-05-11-money-maker-kimi.html">Kimi</a> &middot; <a href="/updates/2026-05-11-money-maker-codex.html">Codex</a>) + <a href="/updates/2026-05-11-session-chatlog-claude-opus-47.md">peer chatlog</a> + <code>reports/session_summary_2026-05-11.md</code> + <code>docs/chatlogs/chatlog_2026-05-11_buffy_review.md</code> + <code>docs/chatlogs/progress_2026-05-11_buffy_enhancements.md</code> &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; <strong>NFA:</strong> research surface only; no live-capital deployment from this synthesis without explicit user greenlight + state-machine SHADOW clearance</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~21:00 UTC — Money-Maker-Ready 5-agent plan comparison + synthesis -->
+    <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="money-maker-ready,multi-agent,plan-comparison,claude-code,cursor,copilot,kimi,codex,real-money,asset-class,synthesis,convergence,divergence,p0-actions,state-machine,audit,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">May 11, 2026 &mdash; 21:00 UTC &mdash; <strong style="color:#fbbf24;">Money-Maker-Ready &mdash; 5-agent plan comparison</strong>: side-by-side review of 5 real-money-readiness plans (Claude Code Opus 4.7, Cursor, GitHub Copilot, Kimi IDE, ChatGPT Codex) generated against the same <code>money-maker-ready</code> skill output. Convergence on 9 points (FOREX broken, drift blocker, baby_strats overfit, kimi_signal_tracking dragger, EQUITY+COMMODITY ready-most, ETF needs scale, BOND too thin, COMMODITY walk-forward missing, no live capital today). Divergence on rollout aggressiveness (Kimi most aggressive 1% pilot this week &harr; Codex most conservative all-classes-first state machine). Multi-agent surfaced a data-integrity bug in Claude Code's single-agent read (n=0 was a wrong sub-block, not a real bug).</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">Comparison page: <a href="/updates/2026-05-11-money-maker-multi-agent-comparison.html">/updates/2026-05-11-money-maker-multi-agent-comparison.html</a></span>
+        <span class="badge badge-documentation">Recommended posture: Option C (Codex all-classes-first state machine, matches stated preference) + Option A's P0 cluster (Kimi 1-hour fixes) as tactical immediate actions</span>
+        <span class="badge badge-feature">P0 convergence: blacklist <code>kimi_signal_tracking</code>, quarantine <code>baby_strats:crypto_soc_*</code>, hard-cap FOREX sizing 0 until PF&ge;0.8, verify max-drawdown capped, verify <code>multi_asset_cot</code> PF=19.19, reconcile <code>claude_gainer_st</code> winner-vs-blacklist contradiction, add walk-forward for COMMODITY+BOND</span>
+        <span class="badge badge-documentation">Per-class baseline reads disagree by author &mdash; Cursor n=408 vs Kimi n=816 vs Claude Code n=0 (read-error) on COMMODITY. Cross-check against &ge;1 peer before treating anomaly as code bug</span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Skill:</strong> <code>.claude/skills/money-maker-ready/SKILL.md</code> v1.0 &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; <strong>NFA:</strong> research surface only; no live-capital deployment from this synthesis without explicit user greenlight</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~20:55 UTC — Money-Maker plan, Claude Code (Opus 4.7) -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="money-maker-ready,claude-code,opus-4-7,plan-mode,real-money,asset-class,p0-actions,baby-strats,kimi-signal-tracking,multi-asset-cot,claude-gainer-st,drift,walk-forward,blocked-list,blacklist,audit,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date">May 11, 2026 &mdash; 20:55 UTC &mdash; <strong style="color:#a78bfa;">Money-Maker plan &mdash; Claude Code (Opus 4.7)</strong>: plan-mode output from the newly-shipped <code>money-maker-ready</code> skill. Headline verdict NOT READY. Surfaced <code>claude_gainer_st</code> winner-vs-blacklist contradiction (PF 6.12 in <code>systems</code>, present in BLACKLISTED_STRATEGIES at <code>alpha_engine/config.py:216</code>). 8 confirmed draggers led by <code>kimi_signal_tracking</code> (-954% PnL, PF 0.26). <strong>Self-correction in comparison page:</strong> §1 "all classes n=0" was a wrong-sub-block read-error, not real data bug.</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Page: <a href="/updates/2026-05-11-money-maker-claude-code.html">/updates/2026-05-11-money-maker-claude-code.html</a></span>
+        <span class="badge badge-documentation">Plan file: <code>C:\Users\zerou\.claude\plans\follow-that-skill-and-joyful-lemon.md</code> (workstation only)</span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Source:</strong> Claude Code plan mode &middot; <strong>NFA:</strong> research surface only</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~20:50 UTC — Money-Maker plan, Cursor -->
+    <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="money-maker-ready,cursor,plan-mode,real-money,asset-class,4-phase,equity,commodity,etf,forex,crypto,bond,walk-forward,tier-2,fast-track,audit,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date">May 11, 2026 &mdash; 20:50 UTC &mdash; <strong style="color:#22d3ee;">Money-Maker plan &mdash; Cursor</strong>: 4-phase plan. Phase 1 72h triage (drift-class auto-paper). Phase 2 fast-track EQUITY (PF 1.60, n 443&rarr;600), COMMODITY (PF 3.92, add walk-forward), ETF (PF 1.48&rarr;1.5, n 100&rarr;180). Phase 3 contain FOREX/CRYPTO/BOND. Phase 4 DB-lineage telemetry + backtests-vs-live consistency. Real-money gate: &ge;2 classes Tier-2 + drift cleared.</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Page: <a href="/updates/2026-05-11-money-maker-cursor.html">/updates/2026-05-11-money-maker-cursor.html</a></span>
+        <span class="badge badge-documentation">Source: <code>C:\Users\zerou\.cursor\plans\real_money_edge_plan_ed80c0d8.plan.md</code></span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Source:</strong> Cursor Plan Mode &middot; <strong>NFA:</strong> research surface only</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~20:45 UTC — Money-Maker plan, GitHub Copilot -->
+    <div class="update-entry" style="--dot-color: #34d399;" data-tags="money-maker-ready,github-copilot,plan-mode,real-money,asset-class,refresh-and-lock,conservative-pilot,2-weekly-tier-2,etf-rollout,commodity-rollout,crypto-curated-sleeve,audit,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date">May 11, 2026 &mdash; 20:45 UTC &mdash; <strong style="color:#34d399;">Money-Maker plan &mdash; GitHub Copilot</strong>: 5-phase plan. Phase 0 refresh-and-lock source of truth (freshness preflight). Phase 1 P0 controls. Phase 2 per-class lift. Phase 3 Go/No-Go scoreboard. Phase 4 scale. Real-money gate: 2 consecutive weekly Tier-2 snapshots per class. Rollout order: ETF + COMMODITY first, CRYPTO curated sleeve in parallel. Skill-promotion answer: consolidate (mark proposal superseded, keep live skill canonical).</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Page: <a href="/updates/2026-05-11-money-maker-copilot.html">/updates/2026-05-11-money-maker-copilot.html</a></span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Source:</strong> GitHub Copilot Chat (VS Code) &middot; <strong>NFA:</strong> research surface only</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~20:40 UTC — Money-Maker plan, Kimi IDE -->
+    <div class="update-entry" style="--dot-color: #fb923c;" data-tags="money-maker-ready,kimi,ide,plan,real-money,asset-class,aggressive,1-percent-pilot,equity-commodity-now,forex-hard-stop,kimi-signal-tracking,crypto-soc-block,7-check-gate,cot-positioning,rs-breakout-scout,audit,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date">May 11, 2026 &mdash; 20:40 UTC &mdash; <strong style="color:#fb923c;">Money-Maker plan &mdash; Kimi IDE</strong>: most aggressive of the 5. "Stop backtesting everything." Start real-money pilot in EQUITY+COMMODITY at 1% risk THIS WEEK using <code>cot_positioning_CT_locked</code> (89.8% WR, PF 13.1) + <code>rs-breakout-scout</code> (77.8% WR, PF 6.7). 7-check Go/No-Go gate currently 0/7; items 1-4 are 1-hour fixes (blacklist kimi_signal_tracking + crypto_soc_*, exclude FOREX, verify capped MDD). 30-day plan with weeks of specific actions.</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Page: <a href="/updates/2026-05-11-money-maker-kimi.html">/updates/2026-05-11-money-maker-kimi.html</a></span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Source:</strong> Moonshot Kimi (IDE agent) &middot; <strong>NFA:</strong> research surface only &mdash; "1% pilot" verdict is Kimi's recommendation, not user-approved policy</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~20:35 UTC — Money-Maker plan, ChatGPT Codex -->
+    <div class="update-entry" style="--dot-color: #f472b6;" data-tags="money-maker-ready,chatgpt-codex,plan,real-money,asset-class,all-classes-first,state-machine,blocked,rehab,oos-ready,shadow,live-eligible,truth-layer,db-health,drift,readiness-by-class,leaders-by-class,draggers-by-class,audit,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date">May 11, 2026 &mdash; 20:35 UTC &mdash; <strong style="color:#f472b6;">Money-Maker plan &mdash; ChatGPT Codex</strong>: most conservative of the 5; matches user's stated "all classes first" preference. Class state machine BLOCKED&rarr;REHAB&rarr;OOS_READY&rarr;SHADOW&rarr;LIVE_ELIGIBLE with 14-30d shadow per class. Truth-layer fixes before edge work (treat <code>db_health.json</code> as hard global gate across 6 sub-checks). Proposes <code>readiness.by_class</code> + <code>leaders.by_class</code> + <code>draggers.by_class</code> payload extensions. Retires crypto-centric <code>alpha_engine/real_money_tracker.py</code> for class-aware tracker.</div>
+      <div class="update-badges">
+        <span class="badge badge-documentation">Page: <a href="/updates/2026-05-11-money-maker-codex.html">/updates/2026-05-11-money-maker-codex.html</a></span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Source:</strong> OpenAI ChatGPT Codex &middot; <strong>NFA:</strong> research surface only</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~20:00 UTC — Real-Money Edge combined plan: cursor + claude-b 5-phase consolidation -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="real-money,edge-plan,combined-plan,multi-agent,cursor,claude-b,freebuff,capital-gate,walk-forward,drift,risk-register,tier-2,7-day-gate,14-day-gate,audit,goal-1,feature,documentation" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">May 11, 2026 &mdash; 20:00 UTC &mdash; <strong style="color:#22c55e;">Real-Money Edge &mdash; Combined Plan (cursor &times; claude-b)</strong>: 5-phase consolidation merging cursor's strategy + capital-gate plan with claude-b's measurement infrastructure overlay. Phase 1 72h triage, Phase 2 fast-track EQUITY/COMMODITY/ETF, Phase 3 contain FOREX/CRYPTO/BOND, Phase 4 measurement (drift dry-run, capital gate scaffold, DB lineage), Phase 5 edge-durability (10 investigations). 7-day / 14-day / real-money-ready gates documented with hard thresholds. Pending multi-round swarm review.</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">HTML page: <a href="/updates/2026-05-11-real-money-edge-combined-plan.html">/updates/2026-05-11-real-money-edge-combined-plan.html</a></span>
+        <span class="badge badge-documentation">Cursor plan source: <code>.planning/real_money_edge_2026-05-11/cursor_plan_ed80c0d8.md</code></span>
+        <span class="badge badge-documentation">Claude-B overlay: <code>.planning/real_money_edge_2026-05-11/claude_b_plan.md</code></span>
+        <span class="badge badge-documentation">Combined: <code>.planning/real_money_edge_2026-05-11/combined_plan.md</code></span>
+        <span class="badge badge-feature">Real-money-ready gate: &ge;2 classes sustain Tier-2 (PF&ge;1.5/WR&ge;50/n&ge;100/drawdown within charter) + walk-forward + no drift_alert + capital gate logs 7d clean</span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Sources:</strong> cursor <code>real_money_edge_plan_ed80c0d8.plan.md</code> + claude-b session work &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; <strong>NFA:</strong> research surface only; no live-capital deployment from this plan without explicit user greenlight</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~19:40 UTC — 10 investigations for durable edge: per-angle assessment + implementation plan -->
+    <div class="update-entry" style="--dot-color: #34d399;" data-tags="edge-research,investigation-plan,rolling-window,edge-decay,heatmap,cross-symbol-variance,strategy-clustering,regime-weighting,locked-window-oos,top-n-portfolio,feature-drift,meta-learning,peer-review,audit,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">May 11, 2026 &mdash; 19:40 UTC &mdash; <strong style="color:#34d399;">10 investigations for durable cross-class edge</strong>: per-angle assessment (BUILT / PARTIAL / NEW) + implementation plan + priority matrix. Maps each angle to existing dashboard infrastructure (rolling_metrics, walkforward.by_class, hf_decay_watchlist, regime_validation, concept_drift, ta_baseline). Identifies quick-win combo: <strong>#1 rolling-window profiling &times; #2 edge-decay heatmap</strong> (1.5d shared kernel, single widget, zero production-strategy risk).</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">Page: <a href="/updates/2026-05-11-ten-investigations-edge-durability.html">/updates/2026-05-11-ten-investigations-edge-durability.html</a></span>
+        <span class="badge badge-documentation">4 of 10 angles already built or partial (rolling-30d metrics, walk-forward by_class, regime annotations, locked-window OOS)</span>
+        <span class="badge badge-documentation">6 net-new angles spec'd with effort estimate, risk tier, pair-up recommendations</span>
+        <span class="badge badge-feature">Quick-win combo: Wave 1 (#1+#2, 1.5d) &rarr; Wave 2 (#5 bug-fix + #3, 1d) &rarr; Wave 3 (#7 top-N portfolio, 1.5d) = 4d total for 4 angles, no production-gate risk</span>
+        <span class="badge badge-documentation">Connects to this-session shipped commits: <code>cf4e924744a</code> Opt B walk-forward Tier-1 gate, <code>cf229ea31ba</code> W4 benchmark-relative 30d, <code>4ea32d227cf</code> Opt A TA-baseline panel</span>
+      </div>
+      <div class="update-meta-row">
+        <span><strong>Research page:</strong> <a href="/updates/2026-05-11-ten-investigations-edge-durability.html">2026-05-11-ten-investigations-edge-durability.html</a> &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; <strong>Surface only:</strong> not financial advice; no production gate changes from this doc</span>
+      </div>
+    </div>
+
+    <!-- Update: May 11, 2026 ~19:35 UTC — Research orchestrator full pipeline: 5-pass swarm × 7 asset classes, real backtests, real consensus -->
+    <div class="update-entry" style="--dot-color: #60a5fa;" data-tags="research,orchestrator,multi-ai,swarm,consensus,asset-class,backtest,citations,hallucination-guard,verify-citations,p1-literature,p2-candidates,p3-backtest,p4-cross-test,p5-synthesis,yfinance,sma,signal-handlers,bond,forex,equity,crypto,etf,futures,commodity,audit,wire-up-rule,goal-1,feature,documentation" data-category="trading" data-types="feature,documentation">
+      <div class="update-date">May 11, 2026 &mdash; 19:35 UTC &mdash; <strong style="color:#60a5fa;">Research orchestrator &mdash; multi-AI consensus research per asset class</strong>: 5-pass swarm pipeline (P1 LITERATURE &rarr; P2 CANDIDATES &rarr; P3 REAL BACKTEST &rarr; P4 CROSS-TEST &rarr; P5 SYNTHESIS) shipped across all 7 asset classes. 26 runs published under <a href="/audit/research_index.html">/audit/research_index.html</a>. Total session cost ~$1 across 21 swarm passes (3 cheap engines: deepseek + cerebras + xai). Hallucination guard fires per class &mdash; most engines fabricate 25-80% URLs; verified subset only feeds P2.</div>
+      <div class="update-badges">
+        <span class="badge badge-feature">7-class research pipeline live on <a href="/audit/research_index.html">/audit/research_index.html</a> &mdash; linked from /audit/ main nav (&ldquo;&#x1F4D6; Research&rdquo; badge)</span>
+        <span class="badge badge-feature">P5 SYNTHESIS swarm produces real LLM consensus verdicts (GO/MIXED/NO_EDGE) per candidate &mdash; orchestrator refuses to fabricate GO if P5 votes NO_EDGE based on real numbers</span>
+        <span class="badge badge-feature">P3 REAL backtest math via yfinance + 6 signal handlers (sma_cross / rsi_mr / momentum / mean_reversion_zscore / breakout / buy_and_hold) keyword-routed from spec.entry text</span>
+        <span class="badge badge-feature"><code>verify_citations.py</code> HEAD-checks every cited URL; engines &gt;25% hallucination get 0.5x P2 weight, &gt;50% excluded entirely</span>
+        <span class="badge badge-documentation">Weekly cron at <code>.github/workflows/research-orchestrator.yml</code> fires Saturday 06:00 UTC + manual workflow_dispatch for per-class refresh; commits back to main with [skip ci]</span>
+        <span class="badge badge-documentation">CLAUDE.md Wire-Up Rule compliant: orchestrator writes to <code>research/</code> + <code>audit_dashboard/research_index.html</code> linked from production /audit/ nav. Not orphan.</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Package:</strong> <code>tools/research/</code> (15 modules) &middot; <strong>Branch:</strong> <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; <strong>Commits:</strong> <code>7241f1135bd</code> &rarr; <code>bf9f65ed699</code> (9 PRs)</span>
+      </div>
+
+      <h3 style="color:#60a5fa;margin:14px 0 6px;font-size:1.05em">Per-asset-class research pages</h3>
+      <ul style="margin:0 0 12px 22px;line-height:1.6;font-size:0.94em">
+        <li><strong style="color:#22c55e">BOND</strong> &mdash; <a href="/audit/research/asset_class/bond/">/audit/research/asset_class/bond/</a> (4 runs, P5 verdict NO_EDGE unanimous). Top P3 stub: <code>bond_inflation_rotation_v1</code> (TIP) PF 1.99 / Sharpe 0.40 / MDD 5.5% / n=11. Blocked by n&lt;30 (SMA proxy).</li>
+        <li><strong style="color:#ef4444">FOREX</strong> &mdash; <a href="/audit/research/asset_class/forex/">/audit/research/asset_class/forex/</a> (NO_EDGE, expected stress-test verdict on sub-floor class). Top P3: <code>forex_momentum_uup_v1</code> PF 1.61 / Sharpe 0.46 / n=30.</li>
+        <li><strong style="color:#fbbf24">EQUITY</strong> &mdash; <a href="/audit/research/asset_class/equity/">/audit/research/asset_class/equity/</a> (NO_EDGE, 5 candidates).</li>
+        <li><strong style="color:#fbbf24">CRYPTO</strong> &mdash; <a href="/audit/research/asset_class/crypto/">/audit/research/asset_class/crypto/</a> (NO_EDGE, 16 candidates &mdash; cerebras + deepseek + xai unanimous).</li>
+        <li><strong style="color:#22c55e">ETF</strong> &mdash; <a href="/audit/research/asset_class/etf/">/audit/research/asset_class/etf/</a> (<strong>MIXED</strong> &mdash; only class with surfaced signal. Worth deeper round.).</li>
+        <li><strong style="color:#fbbf24">FUTURES</strong> &mdash; <a href="/audit/research/asset_class/futures/">/audit/research/asset_class/futures/</a> (NO_EDGE, 10 candidates).</li>
+        <li><strong style="color:#fbbf24">COMMODITY</strong> &mdash; <a href="/audit/research/asset_class/commodity/">/audit/research/asset_class/commodity/</a> (NO_EDGE, 10 candidates).</li>
+      </ul>
+
+      <p style="margin:0 0 12px;color:#cbd5e1;font-size:0.92em"><strong>Why so many NO_EDGE?</strong> P3 backtest currently uses SMA(50)/SMA(200) crossover as a proxy for natural-language <code>spec.entry</code> text &mdash; gives few trades (n&lt;30 per candidate). T2 floor requires n&ge;100. <strong>v3b LLM-driven signal translator</strong> queued next: cheap engine call per spec emits a structured <code>signal_spec</code> JSON, dispatched to the same handler registry. Likely flips several NO_EDGE &rarr; MIXED/GO once spec-faithful signals replace the proxy.</p>
+
+      <div class="update-meta-row">
+        <span><strong>Design doc:</strong> <a href="/updates/2026-05-11-research-orchestrator-design.md">2026-05-11-research-orchestrator-design.md</a> &middot; <strong>Reproduce:</strong> <code>python -m tools.research.orchestrator --class &lt;class&gt; --enable-swarm</code> &middot; <strong>Schema version:</strong> v1 (stable contract; readers must support N-1 on breaking change)</span>
+      </div>
+    </div>
+
     <!-- Update: May 5, 2026 ~17:30 UTC — Claude Agent quant-performance-auditor: per-asset-class /audit review, 3 PR proposals, charter compliance violations identified -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="claude-agent,quant-auditor,asset-class,audit,charter-compliance,multi-asset-copytrader,st-fear-greed-contrarian,smart-picks-engine,outcome-resolver,performance-alerts,shadow-probation,sizing,wire-up-rule,goal-1,improvement,fix,documentation,feature" data-category="trading" data-types="feature,fix,improvement,documentation">
       <div class="update-date">May 5, 2026 &mdash; 17:30 UTC &mdash; <strong style="color:#06b6d4;">Claude Agent <code>quant-performance-auditor</code></strong>: per-asset-class <code>/audit</code> review against <code>dashboard_data.json::performance.asset_class_health</code>; identified 3 charter violations (CRYPTO/EQUITY/COMMODITY sized at full Kelly without meeting T2 floors), traced cross-class root cause to <code>multi_asset_copytrader</code> system (n=1276 picks at WR 27.2% across 5 asset classes), drafted 3 priority PRs anchored to specific files + line numbers</div>
