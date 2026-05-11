@@ -491,6 +491,74 @@
     </ul>
 </div>
 
+<div class="section" style="border:2px solid #22c55e;background:rgba(34,197,94,0.06)">
+    <h2 style="color:#22c55e;border-left-color:#22c55e">✓ Wave 1 SHIPPED — circuit-breaker HALT state removed</h2>
+    <p>Commit <code>81bd0b86388</code> on main 2026-05-11 21:30Z. Removed <code>alpha_engine/data/circuit_breaker_state.json</code> (HALT, max_picks=0, 48d stale from 2026-03-24).</p>
+    <p><strong>Verification PASSED:</strong> direct query against <code>ejaguiar1_stocks::bt_backtest_trades</code> shows <code>MAX(imported_at) WHERE status IN ('WON','LOST') = 2026-05-11 20:00:59</code> with <code>n=1,819,839</code>. Forward validator unfrozen; WON/LOST writes resumed within 1 hour. Wave 1.5 independent fixes (lm_signals expire-cron, signal_tier writer, at_consensus_picks time-travel) still queued per kilo carveout.</p>
+    <h3>Subsequent shipped commits</h3>
+    <table>
+        <thead><tr><th>SHA</th><th>Change</th></tr></thead>
+        <tbody>
+            <tr><td><code>4a2d337a5dc</code></td><td>P0 #2 + #3 + #4 — blacklist <code>kimi_signal_tracking</code> + 3 named <code>crypto_soc_*</code> draggers to BLOCKED_ASSET_STRATEGY_PAIRS + raise elite-score floors (FOREX 50→70, COMMODITY 50→65, EQUITY 50→60)</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section" style="border:2px solid #ef4444;background:rgba(239,68,68,0.06)">
+    <h2 style="color:#ef4444;border-left-color:#ef4444">⚠ Kimi swarm audit (4-agent, 2026-05-11) — RAW-DB read contradicts dashboard verdicts</h2>
+    <p>Archive: <code>reports/kimi_edge_audit_2026-05-11/</code> (32 files — comprehensive_analysis_report.md, edge_audit_report.md, industry_standards_research.md, 7 rolling PNGs, 7 CSVs).</p>
+    <h3>Kimi top-line claim: "4x inflated dashboard vs RAW DB"</h3>
+    <table>
+        <thead><tr><th>Metric</th><th>Dashboard (post-filter)</th><th>Kimi RAW DB</th></tr></thead>
+        <tbody>
+            <tr><td>Win Rate (all classes)</td><td>34-43%</td><td class="v-bad">11.13% (6,178 / 55,510)</td></tr>
+            <tr><td>Total PnL</td><td>+949% claimed</td><td class="v-bad">-3.56% avg/trade × 55,510 = -197,487%</td></tr>
+            <tr><td>Sharpe Ratio</td><td>varies</td><td class="v-bad">-2.34 annualized</td></tr>
+            <tr><td>Profit Factor</td><td>1.49</td><td class="v-bad">0.46</td></tr>
+            <tr><td>ML accuracy</td><td>—</td><td class="v-bad">32.6% (worse than coin flip)</td></tr>
+            <tr><td>Calibration</td><td>—</td><td class="v-bad">96% conf → 0.9% actual WR (INVERTED)</td></tr>
+            <tr><td>Backtest vs Live (CRYPTO)</td><td>—</td><td class="v-bad">42.4% BT WR / 11.3% live → -31.3pp gap</td></tr>
+        </tbody>
+    </table>
+
+    <h3>Reconciliation: same DB, different filters</h3>
+    <p>The gap is real but BOTH reads are technically correct:</p>
+    <ul>
+        <li><strong>Kimi RAW reads</strong> include all 55,510 closed picks in <code>at_raw_picks</code> / <code>trading_picks</code> — including ghost rows, pre-resolver-v2 (Apr-27 fix) noise, dead-strategy artifacts, post-Wave-1 phantom EXPIRED rows. This is the pessimistic floor.</li>
+        <li><strong>Dashboard reads</strong> use <code>asset_class_health</code> (post-resolver-v2 filtered, CLAUDE.md verdict-grade) — Cursor reads n=7,875 CRYPTO vs Kimi n=51,049. The 7x difference is the resolver-v2 + ghost-quarantine filtering.</li>
+        <li><strong>Peer edge-stability sidecar</strong> reads further filtered (only currently-active sources, rolling window) — n=1,521 CRYPTO PF 1.39.</li>
+    </ul>
+    <p><strong>Master-plan adjustment:</strong> the dashboard "STABLE_EDGE" verdicts on COMMODITY + EQUITY still hold for the <strong>currently-active</strong> sleeve. But Kimi's WR 11.1% / Sharpe -2.34 RAW floor must be disclosed on <code>/audit</code> alongside the post-filter numbers — currently it isn't, which is the "4x inflation" Kimi flagged. Codex's <code>readiness.by_class</code> payload contract (P1) is the right place to surface both reads side-by-side.</p>
+
+    <h3>Kimi findings that ARE net-new (not in current plan)</h3>
+    <ol>
+        <li><strong>ML calibration system-wide inverted</strong> (not just ETF/CRYPTO per memory). 96% confidence → 0.9% actual WR. Promote calibration verification from P2 → <strong>P0 #9</strong>. Memory <code>project_performance_reality</code> confirmed it on ETF/CRYPTO subset — Kimi extends to all classes.</li>
+        <li><strong><code>alpha_engine/anti_overfit_validator.py</code> EXISTS but orphan</strong>. 13,886 bytes, last modified 2026-05-02. Contains CPCV / PBO / DSR code per Kimi inspection. <strong>P1 wire-up</strong> per CLAUDE.md Wire-Up Rule: production caller in <code>calculate_smart_score</code> / <code>passes_smart_gate</code> / <code>score_pick</code>. Once wired, automatically rejects strategies with PBO &gt; 0.05 — the most critical defense against the 26-baby_strats-overfit pattern.</li>
+        <li><strong>Empty model files</strong>: <code>random_forest.py</code>, <code>xgboost_model.py</code>, <code>lstm_model.py</code> are 14-byte placeholders per Kimi. <strong>P2 verification</strong> — confirm + remove or implement.</li>
+        <li><strong><code>paper_trades</code> table is EMPTY</strong>. Codex's SHADOW state requires 14-30d forward shadow tracking. Without paper_trades populated, SHADOW cannot be measured. <strong>P1 add</strong> — wire paper-trade variance recorder before any class can reach SHADOW.</li>
+        <li><strong>Concentration risk</strong>: USDCHF=X = 215% of total PnL impact; INJUSDT = 89% of <code>alpha_engine</code> PnL. USDCHF=X almost certainly the FOREX unit-corruption bug (PR #876 pnl_pct clamp [-100, 200]%). <strong>P0 dependency</strong> — merge #876 before any FOREX verdict.</li>
+        <li><strong>Day-of-week pattern</strong> (CRYPTO): Tuesday -3.37%, Friday -9.42%, Wednesday -13.85%, Monday -16.92%. Wednesday + Monday are worst. Future enhancement: time-of-day / day-of-week gate.</li>
+        <li><strong>EQUITY t-test p=0.115</strong> closest to significance (Sharpe +0.67) but RAW WR 1.84% (15 wins / 814 picks). Means the EQUITY POST-FILTER numbers (Cursor 54%, peer 57.4%) come from a small sliver of "good" strategies — the other 799 unfiltered picks are noise. Filter-criteria audit needed before EQUITY promotion. <strong>P0 #10</strong>.</li>
+    </ol>
+
+    <h3>Kimi DSR / PBO / WFE framework — adopt for real-money gate</h3>
+    <table>
+        <thead><tr><th>Metric</th><th>Minimum</th><th>Source</th></tr></thead>
+        <tbody>
+            <tr><td>Deflated Sharpe Ratio (DSR)</td><td>&gt; 0.95</td><td>Lopez de Prado AFML</td></tr>
+            <tr><td>Probability of Backtest Overfitting (PBO)</td><td>&lt; 0.05</td><td>Bailey + Lopez de Prado</td></tr>
+            <tr><td>Walk-Forward Efficiency (WFE)</td><td>&gt; 60%</td><td>Pardo</td></tr>
+            <tr><td>Min Track Record Length</td><td>&gt; 2 years</td><td>AFML</td></tr>
+            <tr><td>Live Sharpe Ratio</td><td>&gt; 0.5</td><td>Industry standard</td></tr>
+            <tr><td>Max Drawdown</td><td>&lt; 20%</td><td>Charter Tier 2</td></tr>
+            <tr><td>Win Rate</td><td>&gt; 50%</td><td>Codex T2 (or PF&gt;1.5 substitute)</td></tr>
+        </tbody>
+    </table>
+    <p><strong>Adopt</strong> Kimi's 10-step validation pipeline as the real-money gate before LIVE_ELIGIBLE: pre-register hypothesis → in-sample → WFA → CPCV → DSR → structural break tests → sensitivity analysis → transaction cost analysis → 3-6mo paper trading → graduated deployment (5% → 25% → 100%).</p>
+
+    <p><strong>Net: Kimi's verdict is harsher than master plan but doesn't invalidate the COMMODITY/EQUITY STABLE_EDGE finding for the FILTERED sleeve. It does add 3 new P0 actions (calibration verify, EQUITY filter-criteria audit, PR #876 dependency surfaced) + 1 P1 (anti_overfit_validator wire-up) + a stricter real-money gate (10-step / DSR / PBO / WFE).</strong></p>
+</div>
+
 <div class="section" style="border:2px solid #ef4444;background:rgba(239,68,68,0.06)">
     <h2 style="color:#ef4444;border-left-color:#ef4444">⚠ DB Health red-tier crisis — P0 remediation (Wave 0.5 → 4)</h2>
     <p>Live /audit DB Health panel (snapshot 2026-05-08T15Z but values persisted) shows 6/6 red metrics. <strong>This is the truth layer Codex says must be fixed first.</strong> Remediation already documented at <code>reports/db_evidence_graded_final_2026-05-08.md</code> (222 lines).</p>

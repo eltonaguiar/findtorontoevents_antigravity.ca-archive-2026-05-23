@@ -118,6 +118,35 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 11, 2026 ~22:45 UTC — Kimi 4-agent swarm RAW-DB audit + Wave 1 unfreeze + P0 #2/#3/#4 shipped -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="kimi-swarm,raw-db-audit,4-agent,calibration-inverted,anti-overfit-validator,pbo,cpcv,dsr,wfe,backtest-overfitting,reality-check,55510-picks,wr-11pct,wave-1-shipped,circuit-breaker-removed,kimi_signal_tracking-blacklisted,crypto_soc-quarantined,elite-score-raised,forex-70,commodity-65,equity-60,supreme-edge,execution,audit,goal-1,documentation,fix" data-category="trading" data-types="documentation,fix">
+      <div class="update-date" style="line-height:1.5">May 11, 2026 &mdash; 22:45 UTC &mdash; <strong style="color:#ef4444;">⚠ Kimi 4-agent swarm RAW-DB audit (32 files archived) + Wave 1 SHIPPED + P0 cluster #2/#3/#4 SHIPPED</strong>
+      <br><br>
+      <strong>Kimi reality check:</strong> RAW <code>at_raw_picks</code> read across all 55,510 closed picks shows WR <strong>11.13%</strong> vs dashboard claims 34-43% (4x inflation); ML calibration <strong>system-wide inverted</strong> (96% conf → 0.9% actual WR); Sharpe -2.34; PF 0.46. Reconciliation: BOTH reads valid — dashboard uses <code>asset_class_health</code> post-resolver-v2 filter (n=7,875 CRYPTO); Kimi reads RAW unfiltered (n=51,049). The gap is what gets filtered. <strong>Master plan adjustment:</strong> Codex <code>readiness.by_class</code> payload (P1) must surface BOTH reads side-by-side; current /audit only shows post-filter.
+      <br><br>
+      <strong>3 NEW P0 from Kimi:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong>P0 #9</strong> &mdash; ML calibration inversion verify (system-wide, not just ETF/CRYPTO per memory project_performance_reality)</li>
+        <li><strong>P0 #10</strong> &mdash; EQUITY filter-criteria audit (RAW WR 1.84% / 15-wins / 814-picks; the dashboard 54% WR comes from a small sliver — what's the filter?)</li>
+        <li><strong>P0 dependency</strong> &mdash; merge PR #876 (FOREX pnl_pct clamp) before any FOREX verdict; Kimi shows USDCHF=X = 215% of total PnL impact (unit corruption)</li>
+      </ul>
+      <strong>1 NEW P1 from Kimi:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong>Wire <code>alpha_engine/anti_overfit_validator.py</code></strong> (orphan since 2026-05-02, 13.8KB, CPCV/PBO/DSR code) into production via <code>passes_smart_gate</code> / <code>calculate_smart_score</code> — most critical defense against the 26-baby_strats-overfit pattern</li>
+      </ul></div>
+
+      <div class="update-badges">
+        <span class="badge badge-fix">✓ Wave 1 SHIPPED &mdash; commit <code>81bd0b86388</code> on main 21:30Z. <code>alpha_engine/data/circuit_breaker_state.json</code> removed (HALT 48d stale). VERIFIED: <code>bt_backtest_trades.MAX(imported_at)=2026-05-11 20:00:59</code>, 1.8M rows. Forward validator unfrozen within 1h.</span>
+        <span class="badge badge-fix">✓ P0 #2 + #3 + #4 SHIPPED &mdash; commit <code>4a2d337a5dc</code>. Blacklisted <code>kimi_signal_tracking</code>; quarantined 3 named <code>crypto_soc_*</code> draggers (proxy_decoupling -32.2%, delta_divergence -21.6%, orderflow_absorption -14.8% — Antigravity Gemini-named); raised elite-score floors FOREX 50→70 / COMMODITY 50→65 / EQUITY 50→60</span>
+        <span class="badge badge-documentation">Kimi corpus archived at <code>reports/kimi_edge_audit_2026-05-11/</code> (32 files): comprehensive_analysis_report.md, edge_audit_report.html, industry_standards_research.md, 7 rolling PNGs per asset class, 7 CSVs (metrics_by_asset_class, backtest_vs_live, edge_detection, ml_performance, day_of_week, algorithm_performance, raw_picks_clean), audit_dashboard_FINAL_report.md, schema_documentation.json, db_analysis.py</span>
+        <span class="badge badge-documentation">DSR/PBO/WFE framework adopted as real-money gate: DSR&gt;0.95, PBO&lt;0.05, WFE&gt;60%, live-Sharpe&gt;0.5, MDD&lt;20%, WR&gt;50%. 10-step Lopez de Prado AFML validation pipeline before LIVE_ELIGIBLE (pre-register → in-sample → WFA → CPCV → DSR → break-tests → sensitivity → transaction-cost → 3-6mo paper → graduated 5%→25%→100%)</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Updated plan:</strong> <a href="/updates/2026-05-11-money-maker-master-plan.html">SUPREME EDGE ENHANCEMENT</a> (Kimi section + Wave 1 ✓ + P0 #2/#3/#4 ✓) &middot; <strong>Branch:</strong> main &middot; <strong>20-min cadence:</strong> next checkpoint Wave 1.5 + remaining P0 #5/#6/#7/#8 + Kimi P0 #9/#10 + anti_overfit_validator wire-up &middot; <strong>NFA:</strong> Kimi RAW-DB read makes "real-money-ready" verdict MORE conservative; no live capital without DSR/PBO/WFE gate</span>
+      </div>
+    </div>
+
     <!-- Update: May 11, 2026 ~22:00 UTC — SUPREME EDGE ENHANCEMENT: combined master plan covering 5 agents + peer chatlog + buffy + DB Health red-tier crisis -->
     <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="supreme-edge-enhancement,master-plan,money-maker-ready,multi-agent,synthesis,peer-claude,buffy,db-health,red-tier,truth-layer,plan-v2,swarm-revised,edge-stability,drift-clearance,phase-1-5,advisory-only,index-stock,state-machine,per-asset-class,projected-benefits,p0-cluster,pr-triage,pr-904,pr-876,pr-902,pr-891,pr-892,circuit-breaker,real-money-gate,audit,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 11, 2026 &mdash; 22:00 UTC &mdash; <strong style="color:#fbbf24;font-size:1.15em;">🏆 SUPREME EDGE ENHANCEMENT &mdash; combined master plan for findtorontoevents.ca/audit real-money readiness</strong>
