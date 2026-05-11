@@ -104,6 +104,8 @@ Tests: 93/94 pass. 1 fail = pre-existing `test_smart_gate_uses_strategy_score_ov
 | A4 | swarm-meta-questioning v0.2 next-steps run | DONE — terminated round 2 (false-positive drift); rounds 1+2 valid: deepseek=verify-quarantine-first, xai=define-Tier1-lift-criteria |
 | A5 | tools/live_market_fetcher.py foundation | DONE 82a34bc0fdb — yfinance pull of VIX/DXY/BTC/ETH/SPY/QQQ/GLD/TLT/oil + regime classifier + benchmark_return() API. Cache 1h TTL. Standalone, no callers yet. Foundation for 4 of 5 edge filters from reports/financial_datasets_edge_recommendations_2026-05-10T07Z.md |
 | A6 | financial-datasets MCP added | DONE config — needs user OAuth via /mcp slash command in interactive Claude Code. Currently "Failed to connect". |
+| A7 | W1+W2+W3 regime tags wired into passes_active_gate | DONE `dbda22b89bd` — VIX/BTC.D/DXY advisory annotations (env LIVE_REGIME_TAGS_ENABLED=1 default ON). 39 tests pass. No gate-rejection behavior change. |
+| A8 | TradingView 6-strategy backtest benchmark (atilaahmettaner v0.7.0 in-repo) | DONE `a6ff8b5b220` report + `7b070691853` runner. Quick run on BTC/SPY/GLD: BTC robustness 0.25 FAIL overfit; SPY 0.75 PASS but n=2 (meaningless); GLD 1.0 PASS but n=1 (meaningless). Gotcha: need min-trades secondary gate. Full 7-symbol run in flight. |
 
 ### Future (post-current-cycle)
 
