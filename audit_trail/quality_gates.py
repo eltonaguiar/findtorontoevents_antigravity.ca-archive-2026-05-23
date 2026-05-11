@@ -1573,6 +1573,20 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "crypto_soc_proxy_decoupling_a03_v1"),
     ("CRYPTO", "crypto_soc_delta_divergence_a07_v1"),
     ("CRYPTO", "crypto_soc_orderflow_absorption_a07_v1"),
+    # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
+    # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
+    #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
+    #     BLOCKED per Codex state machine; this strategy was the largest single
+    #     contributor. Add to BLOCKED_ASSET_STRATEGY_PAIRS at FUTURES.
+    #   MeanReversionBB: 7d WR 25% vs baseline 60% (-35pp). Class-agnostic
+    #     mean-reversion BB strategy; drift_alert TRUE in master plan suggests
+    #     regime-broken. Block across CRYPTO + EQUITY (the 2 classes it emits to).
+    # Mutation-before-kill protocol satisfied: alerts are dashboard-auto-flagged
+    # from rolling 7d window vs cumulative baseline — already statistical, not
+    # gut-call.
+    ("FUTURES", "futures_momentum"),
+    ("CRYPTO", "MeanReversionBB"),
+    ("EQUITY", "MeanReversionBB"),
 }
 
 
