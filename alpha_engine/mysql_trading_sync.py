@@ -240,6 +240,27 @@ def pick_to_row(pick):
             )
             pnl = None
 
+    # 2026-05-09 — Category inference for NULL/empty rows.
+    # swarm_runs/next_steps_perf_2026-05-09 (4/4 vote) showed 7 of top 10
+    # 30d winners are tagged category='' or NULL — invisible to filters even
+    # though they're plainly crypto symbols. Backfill from symbol shape:
+    #   *USDT / *USD / *USDC / *PERP / -USD → crypto
+    #   has-equals-F (e.g., CL=F) → futures
+    #   has-equals-X (e.g., EURUSD=X) → forex
+    # Only applied when the source pick gives empty/None — never overrides.
+    raw_cat = str(pick.get("category") or "").strip().lower()
+    if not raw_cat:
+        sym = str(pick.get("symbol") or "").upper()
+        if sym.endswith(("USDT", "USDC", "BUSD", "DAI", "PERP")):
+            raw_cat = "crypto"
+        elif sym.endswith("-USD"):
+            raw_cat = "crypto"
+        elif sym.endswith("=F"):
+            raw_cat = "futures"
+        elif sym.endswith("=X"):
+            raw_cat = "forex"
+        # else: leave empty — caller knows their pick is unclassifiable
+
     return {
         "id": pick.get("id", "")[:100],
         "symbol": (pick.get("symbol") or "")[:20],
@@ -251,7 +272,7 @@ def pick_to_row(pick):
         "confidence": _safe_float(pick.get("confidence")),
         "elite_score": _safe_float(pick.get("elite_score")),
         "trust_score": _safe_float(pick.get("trust_score")),
-        "category": (pick.get("category") or "")[:20],
+        "category": raw_cat[:20],
         "source_system": (pick.get("source_system") or "alpha_engine")[:50],
         "status": status[:20],
         "pnl_pct": pnl,
