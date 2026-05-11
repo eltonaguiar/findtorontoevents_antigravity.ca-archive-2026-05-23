@@ -39,8 +39,54 @@ def _load_allowlist() -> set[str]:
     }
 
 
+def _is_safe_external_url(url: str) -> bool:
+    """SSRF guard — reject loopback / link-local (IMDS) / RFC-1918 / non-http(s).
+
+    Per pr-reviewer (PR #904, 2026-05-11): swarm output is untrusted.
+    On GHA runners IMDS (169.254.169.254) + localhost are reachable + the
+    GITHUB_TOKEN is in env. A hallucinating engine emitting an internal URL
+    would trigger a real outbound request without this guard.
+    """
+    try:
+        from urllib.parse import urlparse
+        import ipaddress
+        import socket
+        u = urlparse(url)
+        if u.scheme not in ("http", "https"):
+            return False
+        host = (u.hostname or "").lower()
+        if not host:
+            return False
+        # Resolve hostname to also check the literal IP. Best-effort DNS-rebinding
+        # mitigation: urlopen may resolve again differently, but most common
+        # leakers (internal hostnames, internal IPs as URLs) are caught here.
+        candidates: set = {host}
+        try:
+            for _fam, _t, _p, _c, sockaddr in socket.getaddrinfo(host, None):
+                candidates.add(sockaddr[0])
+        except (socket.gaierror, socket.error):
+            return False  # un-resolvable -> reject
+        for addr in candidates:
+            try:
+                ip = ipaddress.ip_address(addr)
+            except ValueError:
+                continue  # not an IP literal; bare hostname is fine
+            if (ip.is_loopback or ip.is_link_local or ip.is_private
+                    or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
+                return False
+        return True
+    except Exception:
+        return False
+
+
 def _head_check(url: str) -> bool:
-    """True if URL responds 200/301/302 within timeout. False otherwise."""
+    """True if URL responds 200/301/302 within timeout. False otherwise.
+
+    SSRF-guarded — rejects loopback / link-local / RFC-1918 / non-http(s)
+    BEFORE issuing the request.
+    """
+    if not _is_safe_external_url(url):
+        return False
     try:
         req = urllib.request.Request(url, method="HEAD", headers={
             "User-Agent": "graphify-research-orchestrator/1.0"
