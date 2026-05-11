@@ -1,27 +1,25 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-11T21:12:30.000354+00:00
+Generated: 2026-05-11T23:04:05.012982+00:00
 
 ## Topline
-- Open positions: 172
-- Price coverage: 87.79%
-- Open average PnL: -487129.8089%
-- Directional correctness: 67.55%
+- Open positions: 191
+- Price coverage: 81.68%
+- Open average PnL: -471525.3724%
+- Directional correctness: 64.74%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] CONFIDENCE_INVERSION: High-confidence picks are underperforming low-confidence picks (59.3% vs 73.8%)
-- [HIGH] PEER_STALE: alpha_engine data is stale (66778.5m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (208.9m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (95071.5m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (66890.0m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (320.5m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (95183.1m old)
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 5, 'LONG': 8})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 5, 'LONG': 7})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
-- audit_confidence_calibration: High-confidence picks are not earning their weight; calibration likely drifted. (`refresh_pick_quality`)
 - route_ml_enhanced_TRXUSDT_to_mutation_or_inverse: ml_enhanced_TRXUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - route_ml_enhanced_JTOUSDT_to_mutation_or_inverse: ml_enhanced_JTOUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - route_futures_momentum_to_mutation_or_inverse: futures_momentum is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
