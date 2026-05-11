@@ -1105,6 +1105,20 @@ a:hover { text-decoration: underline; }
   <div id="tier2-hero-flagged" style="margin-top:10px;font-size:0.78em;color:#fbbf24;display:none"></div>
 </div>
 
+<!-- Opt A: TA-baseline panel (TradingView 6-strategy benchmark vs our Tier-2 systems).
+     Data source: window.DASHBOARD_DATA.ta_baseline (computed in
+     audit_trail/dashboard_generator.py via _load_latest_ta_baseline).
+     Per reports/tradingview_backtest_benchmark_2026-05-11.md Option A. -->
+<div id="ta-baseline-section" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(34,197,94,0.08),rgba(59,130,246,0.06));border:1px solid rgba(34,197,94,0.35);border-radius:12px;color:#e0e7ff;display:none">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <span style="font-size:1.05em;font-weight:700;color:#22c55e;letter-spacing:0.4px">&#x1F4CA; TA BASELINE</span>
+    <span style="color:#cbd5e1;font-size:0.92em;font-weight:500">TradingView 6-strategy benchmark (ema_cross/macd/rsi/bollinger/donchian/supertrend) vs buy-hold. Promotion gate: walk-forward robustness &ge;0.60 AND trades &ge;5.</span>
+    <span id="ta-baseline-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="ta-baseline-class-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px"></div>
+  <div style="margin-top:8px;font-size:0.75em;color:#64748b">Source: <code style="color:#a5b4fc" id="ta-baseline-source">tradingview-mcp/src/tradingview_mcp/core/services/backtest_service.py</code>. Generator: <code>tools/run_tv_backtest_benchmark.py</code>.</div>
+</div>
+
 <!-- Tier-2 hero detail modal (per-strategy detail panel triggered by "View detail" link) -->
 <div id="tier2-detail-modal" style="display:none;position:fixed;inset:0;z-index:9990;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px)" onclick="if(event.target===this)this.style.display='none'">
   <div style="max-width:780px;width:94%;max-height:85vh;overflow-y:auto;background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));border-radius:16px;border:1px solid rgba(167,139,250,0.35);padding:24px 28px;color:#e2e8f0;box-shadow:0 25px 60px rgba(0,0,0,0.5)">
@@ -2968,6 +2982,59 @@ function renderTier2Heroes() {
       flagBox.style.display = 'none';
     }
   }
+}
+
+// Opt A: TA baseline panel renderer.
+// Consumes window.DASHBOARD_DATA.ta_baseline (computed in dashboard_generator.py
+// via _load_latest_ta_baseline). Per reports/tradingview_backtest_benchmark_2026-05-11.md.
+function renderTaBaseline() {
+  var sec = document.getElementById('ta-baseline-section');
+  if (!sec) return;
+  var D = window.DASHBOARD_DATA || {};
+  var data = D.ta_baseline || null;
+  if (!data || !data.by_class || !Object.keys(data.by_class).length) {
+    sec.style.display = 'none';
+    return;
+  }
+  sec.style.display = 'block';
+  var grid = document.getElementById('ta-baseline-class-grid');
+  var meta = document.getElementById('ta-baseline-meta');
+  var src = document.getElementById('ta-baseline-source');
+  if (src && data.source_file) {
+    src.textContent = 'reports/' + data.source_file;
+  }
+  if (meta) {
+    var period = data.period || '?';
+    var iv = data.interval || '?';
+    var gate = data.robustness_gate != null ? data.robustness_gate : 0.60;
+    var ga = (data.generated_at || '').slice(0,10);
+    meta.textContent = period + ' ' + iv + ' · gate ' + gate + ' · ' + ga;
+  }
+  if (!grid) return;
+  var classes = data.by_class;
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  var classOrder = ['EQUITY','CRYPTO','COMMODITY','BOND','FOREX','ETF'];
+  var keys = classOrder.filter(function(k){ return classes[k]; });
+  Object.keys(classes).forEach(function(k){ if (keys.indexOf(k) < 0) keys.push(k); });
+  grid.innerHTML = keys.map(function(cls){
+    var b = classes[cls] || {};
+    var passColor = b.any_passing_gate ? '#22c55e' : '#fbbf24';
+    var passLabel = b.any_passing_gate ? 'GATE PASS' : 'GATE FAIL';
+    var winners = (b.best_winners || []).filter(function(v,i,a){return a.indexOf(v)===i;}).join(', ') || '—';
+    var buyHold = (b.avg_buy_hold_pct != null && isFinite(b.avg_buy_hold_pct)) ? b.avg_buy_hold_pct.toFixed(1) + '%' : 'n/a';
+    var syms = (b.symbols || []).join(', ');
+    return '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(148,163,184,0.25);border-left:3px solid ' + passColor + ';border-radius:8px;padding:10px 12px">' +
+           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+             '<span style="font-size:12px;font-weight:700;color:#e0e7ff">' + esc(cls) + '</span>' +
+             '<span style="background:' + passColor + '22;color:' + passColor + ';border:1px solid ' + passColor + '55;border-radius:3px;padding:1px 6px;font-size:9px;font-weight:700">' + passLabel + '</span>' +
+           '</div>' +
+           '<div style="font-size:11px;color:#cbd5e1;line-height:1.5">' +
+             '<div><span style="color:#94a3b8">Symbols:</span> ' + esc(syms) + '</div>' +
+             '<div><span style="color:#94a3b8">Best TA:</span> ' + esc(winners) + '</div>' +
+             '<div><span style="color:#94a3b8">Buy-hold avg:</span> <span style="color:#86efac;font-weight:600">' + esc(buyHold) + '</span></div>' +
+           '</div>' +
+           '</div>';
+  }).join('');
 }
 
 function showTier2Detail(name) {
@@ -16746,6 +16813,8 @@ async function init() {
   renderMLHealth();
   // Tier-2 hero cards (above-the-fold promotion of buried high-edge strategies)
   try { renderTier2Heroes(); } catch(_t2err) { console.warn('[Audit] renderTier2Heroes failed:', _t2err); }
+  // Opt A: TA baseline panel (TradingView 6-strategy benchmark)
+  try { renderTaBaseline(); } catch(_tabErr) { console.warn('[Audit] renderTaBaseline failed:', _tabErr); }
 
   // Show data age and auto-refresh countdown
   const genAt = new Date(D.generated_at);

@@ -10255,6 +10255,40 @@ def _strategy_pnl_sparkline(
     return cum_series[::step][:max_points]
 
 
+def _load_latest_ta_baseline() -> dict:
+    """Opt A: load latest reports/tv_backtest_benchmark_*.json for /audit panel.
+
+    Per reports/tradingview_backtest_benchmark_2026-05-11.md. Surfaces 6-strategy
+    TradingView baseline (compare_strategies + walk_forward_backtest) for direct
+    apples-to-apples vs our Tier-2 systems. Picks the newest file by mtime.
+
+    Returns:
+      {
+        "generated_at": ISO timestamp,
+        "period": "2y", "interval": "1d", "robustness_gate": 0.60,
+        "by_class": { CRYPTO/EQUITY/COMMODITY/BOND: {symbols, best_winners, avg_buy_hold_pct, any_passing_gate} },
+        "results": [ per-symbol rows ],
+        "source_file": basename,
+      }
+    Empty dict if no benchmark file or load error (fail-open).
+    """
+    try:
+        import glob as _glob
+        import os as _os
+        pattern = str(ROOT / "reports" / "tv_backtest_benchmark_*.json")
+        files = _glob.glob(pattern)
+        if not files:
+            return {}
+        latest = max(files, key=_os.path.getmtime)
+        with open(latest, "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+        d["source_file"] = _os.path.basename(latest)
+        return d
+    except Exception as _e:
+        log.warning("  TA baseline load failed (non-fatal): %s", _e)
+        return {}
+
+
 def _walkforward_promotion_gate(
     asset_classes: list,
     wf_by_class: dict,
@@ -14549,6 +14583,12 @@ def generate():
         "macro_context": macro_context,
         "cross_asset_correlation": cross_asset_correlation,
         "tier2_proven_strategies": tier2_proven_strategies,
+
+        # ── Opt A: TA-baseline panel (TradingView 6-strategy benchmark) ──
+        # Per reports/tradingview_backtest_benchmark_2026-05-11.md.
+        # Latest reports/tv_backtest_benchmark_*.json loaded for /audit dashboard.
+        # Fail-open if no benchmark file present.
+        "ta_baseline": _load_latest_ta_baseline(),
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
         # Top-level payload key. Live consumers:
