@@ -12667,6 +12667,63 @@ def generate():
     # Use metric-grade closed trades for WR/PnL, but also pass the full shadow
     # closed bucket so auto-expired rows still show up as excluded transparency counts.
     systems = collect_system_stats(active, closed, all_closed_including_expired)
+
+    # ── W4: Benchmark-relative trailing-30d return per system ──
+    # Per reports/financial_datasets_edge_recommendations_2026-05-10T07Z.md.
+    # Annotates each system with:
+    #   primary_asset_class      (first entry of asset_classes)
+    #   pnl_30d_pct              (sum of pnl_pct for picks closed in last 30d)
+    #   benchmark_30d_pct        (BTC/SPY/GLD/TLT pct change over 30d via yfinance)
+    #   excess_return_30d_pct    (pnl_30d_pct - benchmark_30d_pct)
+    #   trades_30d               (n closed picks in last 30d)
+    # Fail-open: any error leaves field None; never blocks dashboard render.
+    try:
+        from tools.live_market_fetcher import benchmark_return as _bench_ret
+        _now_iso = datetime.now(timezone.utc).isoformat()
+        _cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        _sys_30d_pnl: dict = {}
+        _sys_30d_n: dict = {}
+        for _p in closed or []:
+            _sn = _p.get("source_system") or ""
+            if not _sn:
+                continue
+            _ts = _p.get("closed_at") or _p.get("timestamp") or _p.get("entry_time") or ""
+            if not _ts or _ts < _cutoff_iso:
+                continue
+            _pnl = _float(_p.get("pnl_pct"))
+            if _pnl == 0:
+                continue
+            _sys_30d_pnl[_sn] = _sys_30d_pnl.get(_sn, 0.0) + _pnl
+            _sys_30d_n[_sn] = _sys_30d_n.get(_sn, 0) + 1
+        _bench_cache: dict = {}
+        for _s in systems:
+            _name = _s.get("name") or ""
+            _classes = _s.get("asset_classes") or []
+            _primary = (_classes[0] if _classes else "").upper()
+            _s["primary_asset_class"] = _primary or None
+            _sys_30d = round(_sys_30d_pnl.get(_name, 0.0), 2)
+            _s["pnl_30d_pct"] = _sys_30d
+            _s["trades_30d"] = int(_sys_30d_n.get(_name, 0))
+            _bench = None
+            if _primary:
+                if _primary not in _bench_cache:
+                    try:
+                        _bench_cache[_primary] = _bench_ret(_primary, days=30)
+                    except Exception:
+                        _bench_cache[_primary] = None
+                _bench = _bench_cache.get(_primary)
+            _s["benchmark_30d_pct"] = round(_bench, 2) if _bench is not None else None
+            if _bench is not None:
+                _s["excess_return_30d_pct"] = round(_sys_30d - _bench, 2)
+            else:
+                _s["excess_return_30d_pct"] = None
+        log.info(
+            "  W4 benchmark-relative: annotated %d systems (benchmarks=%s)",
+            len(systems), {k: v for k, v in _bench_cache.items() if v is not None},
+        )
+    except Exception as _w4_exc:
+        log.warning("  W4 benchmark-relative annotation failed (non-fatal): %s", _w4_exc)
+
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)
