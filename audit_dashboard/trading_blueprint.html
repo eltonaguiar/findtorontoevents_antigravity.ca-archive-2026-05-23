@@ -157,7 +157,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
       </div>
       <div class="verdict-box bad">
         <b>Honest Assessment:</b> The overall crypto portfolio is <b>unprofitable</b> with a 47.5% win rate and 1.39 profit factor.
-        Expectancy is +0.41% per trade — meaning every trade loses on average.
+        Expectancy is +0.42% per trade — meaning every trade loses on average.
         The system generates too many low-quality signals from unproven strategies. However, a subset of proven strategies shows strong positive results (see Section 4).
         <br><br><b>Key Problem:</b> Avg loss (2.00%) exceeds avg win (3.07%), AND win rate is below 50%.
         A profitable system needs EITHER a high WR with reasonable R:R, OR a low WR with high R:R. We have neither in aggregate.
@@ -205,7 +205,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+520.42%</td>
           <td class="num" style="color:#22c55e">1.44</td>
           <td class="num" style="color:#22c55e">+0.78%</td>
-          <td class="num">+4.9%</td>
+          <td class="num">+5.0%</td>
           <td class="num">-3.9%</td>
         </tr><tr>
           <td><b>baby strats forward</b><br><span class="dim" style="font-size:11px">Baby Strategies Forward Test. Large collection (~2,700 trades) of simple strategy variants being forward-tested. WARNING</span></td>
@@ -231,6 +231,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+2.48%</td>
           <td class="num">+7.1%</td>
           <td class="num">-2.5%</td>
+        </tr><tr>
+          <td><b>baby strats forward</b><br><span class="dim" style="font-size:11px">Baby Strategies Forward Test. Large collection (~2,700 trades) of simple strategy variants being forward-tested. WARNING</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">0</td>
+          <td class="num">6073</td>
+          <td class="num">941</td><td class="num">968</td>
+          <td class="num" style="color:#ef4444">46.4%</td>
+          <td class="num" style="color:#22c55e">+326.00%</td>
+          <td class="num" style="color:#22c55e">1.40</td>
+          <td class="num" style="color:#22c55e">+0.16%</td>
+          <td class="num">+1.2%</td>
+          <td class="num">-0.8%</td>
         </tr><tr>
           <td><b>mega mutation</b><br><span class="dim" style="font-size:11px">Mega Mutation Tournament. 1,000 DNA mutations - 33 crypto symbols with walk-forward validation. Top strategies: MACD+RSI</span></td>
           <td style="text-align:center;color:#22c55e;font-weight:700;font-size:18px">A</td>
@@ -414,7 +426,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>battleground</b><br><span class="dim" style="font-size:11px">Forward-testing arena. Runs proven winners (VWAP Deviation +332%, RSI ETH +291%) against live market. Gold standard for </span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">1</td>
+          <td class="num">4</td>
           <td class="num">146</td>
           <td class="num">69</td><td class="num">77</td>
           <td class="num" style="color:#ef4444">47.3%</td>
@@ -594,7 +606,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>fc crypto pro</b><br><span class="dim" style="font-size:11px">FC Crypto Pro. Professional crypto signal feed with curated picks.</span></td>
           <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
-          <td class="num">4</td>
+          <td class="num">1</td>
           <td class="num">0</td>
           <td class="num">0</td><td class="num">0</td>
           <td class="num" style="color:#ef4444">0.0%</td>
@@ -1593,7 +1605,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td>2026-05-10</td><td class="num">4</td>
           <td class="dim">LONG:4</td>
-          <td style="font-size:11px">BNB-USD(1), BTC-USD(1), ADA-USD(1), XRP-USD(1)</td>
+          <td style="font-size:11px">BTC-USD(1), BNB-USD(1), ADA-USD(1), XRP-USD(1)</td>
           <td style="font-size:11px">riseoftheclaw(4)</td>
         </tr><tr>
           <td>2026-05-08</td><td class="num">2</td>
@@ -2121,7 +2133,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num" style="color:#22c55e">67%</td>
               <td class="num">6</td>
               <td class="dim" style="font-size:11px">drawdown_recovery_rsi_xrp</td>
-              <td class="dim" style="font-size:11px">fc_crypto_pro</td>
+              <td class="dim" style="font-size:11px">battleground</td>
             </tr><tr>
               <td>BTC-USD</td>
               <td style="color:#22c55e">LONG</td>
@@ -2252,8 +2264,19 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">0.81</td><td class="num">2.0</td>
               <td class="num" style="color:#ef4444">0%</td>
               <td class="num">3</td>
-              <td class="dim" style="font-size:11px">tsmom_volscaled</td>
-              <td class="dim" style="font-size:11px">tsmom_strategy</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>APT</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">1.1345</td><td class="num">1.168535</td><td class="num">1.11181</td>
+              <td class="num" style="color:#ef4444">-0.22%</td>
+              <td class="num">2h</td>
+              <td class="num">0.88</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">46%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
               <td>BNB</td>
               <td style="color:#22c55e">LONG</td>
@@ -2434,6 +2457,39 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">super signal (strong) via</td>
               <td class="dim" style="font-size:11px">super_signals</td>
             </tr><tr>
+              <td>ZK</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">0.01867</td><td class="num">0.01988355</td><td class="num">0.01814911</td>
+              <td class="num" style="color:#22c55e">+0.37%</td>
+              <td class="num">5h</td>
+              <td class="num">0.70</td><td class="num">2.3</td>
+              <td class="num" style="color:#22c55e">100%</td>
+              <td class="num">1</td>
+              <td class="dim" style="font-size:11px">ml_enhanced_ZKUSDT_4h_D_e</td>
+              <td class="dim" style="font-size:11px">alpha_engine</td>
+            </tr><tr>
+              <td>ETH</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2291.37</td><td class="num">2395.48071429</td><td class="num">2221.96285714</td>
+              <td class="num" style="color:#22c55e">+2.01%</td>
+              <td class="num">2h</td>
+              <td class="num">0.99</td><td class="num">1.5</td>
+              <td class="num" style="color:#ef4444">46%</td>
+              <td class="num">12</td>
+              <td class="dim" style="font-size:11px">super signal (super) via </td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
+              <td>ATOM</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">2.022</td><td class="num">2.08450147</td><td class="num">1.9845739729465064</td>
+              <td class="num" style="color:#22c55e">+0.05%</td>
+              <td class="num">2h</td>
+              <td class="num">0.99</td><td class="num">1.7</td>
+              <td class="num" style="color:#ef4444">46%</td>
+              <td class="num">3</td>
+              <td class="dim" style="font-size:11px">super signal (strong) via</td>
+              <td class="dim" style="font-size:11px">super_signals</td>
+            </tr><tr>
               <td>SOL-USD</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">96.427</td><td class="num">98.837675</td><td class="num">94.980595</td>
@@ -2519,8 +2575,8 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="num">0.93</td><td class="num">1.4</td>
               <td class="num" style="color:#ef4444">47%</td>
               <td class="num">1</td>
-              <td class="dim" style="font-size:11px">super signal (strong) via</td>
-              <td class="dim" style="font-size:11px">super_signals</td>
+              <td class="dim" style="font-size:11px">regime_terminal</td>
+              <td class="dim" style="font-size:11px">regime_terminal</td>
             </tr></tbody></table>
 
       <h3>F) Mercury Strict Filter (FWD Trades≥30, WR≥55%, PF≥1.2)</h3>
@@ -3126,7 +3182,7 @@ Key changes:
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">cta_cross_asset_tsmom</td>
-          <td class="dim" style="font-size:11px">Cross-Asset TSMOM: own 1m=-1.2% (signal=-1), cross=Risk sentiment SPY 1m=+8.8%. </td>
+          <td class="dim" style="font-size:11px">Cross-Asset TSMOM: own 1m=-1.3% (signal=-1), cross=Risk sentiment SPY 1m=+8.8%. </td>
         </tr><tr>
           <td>NZDUSD=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
@@ -3166,7 +3222,7 @@ Key changes:
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">ig_contrarian_sentiment</td>
-          <td class="dim" style="font-size:11px">IG/DailyFX contrarian: RSI(14)=36&lt;40 + price below 50 SMA; Retail likely SHORT =</td>
+          <td class="dim" style="font-size:11px">IG/DailyFX contrarian: RSI(14)=35&lt;40 + price below 50 SMA; Retail likely SHORT =</td>
         </tr><tr>
           <td>AUDUSD=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
