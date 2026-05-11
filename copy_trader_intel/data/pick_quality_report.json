@@ -1,25 +1,26 @@
 {
-  "generated_at": "2026-05-11T12:33:37.211141+00:00",
+  "generated_at": "2026-05-11T14:00:48.988676+00:00",
   "metrics": {
-    "total_non_crypto": 40,
-    "flagged_count": 1,
-    "pass_count": 39,
-    "pass_rate": 97.5,
-    "avg_confidence": 0.693,
-    "avg_risk_reward": 1.5,
+    "total_non_crypto": 36,
+    "flagged_count": 3,
+    "pass_count": 33,
+    "pass_rate": 91.7,
+    "avg_confidence": 0.679,
+    "avg_risk_reward": 1.48,
     "direction_balance": {
-      "long": 26,
-      "short": 14,
-      "ratio": "26L/14S",
-      "pct_long": 65.0
+      "long": 21,
+      "short": 15,
+      "ratio": "21L/15S",
+      "pct_long": 58.3
     },
     "freshness_hours": 0.0,
     "coverage": {
       "stocks": 5,
-      "futures": 2,
-      "commodity": 16,
-      "forex": 9,
-      "equity": 8
+      "futures": 1,
+      "commodity": 17,
+      "forex": 8,
+      "index": 1,
+      "equity": 4
     }
   },
   "flagged_picks": [
@@ -31,6 +32,27 @@
       "direction": "LONG",
       "issues": [
         "risk_reward 0.14 < 1.0 minimum"
+      ]
+    },
+    {
+      "id": "cta_commodity_momentum_term::CL=F::2026-05-11_1400",
+      "symbol": "CL=F",
+      "category": "commodity",
+      "strategy": "cta_commodity_momentum_term",
+      "direction": "LONG",
+      "issues": [
+        "TP distance 18.0% exceeds commodity max 15.0%",
+        "SL distance 14.4% exceeds commodity max 10.0%"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::NQ=F::2026-05-11_1400",
+      "symbol": "NQ=F",
+      "category": "index",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "SHORT",
+      "issues": [
+        "confidence 0.11 < 0.50 minimum"
       ]
     }
   ],
@@ -62,7 +84,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 33,
-    "commodity_class_count": 15
+    "total_picks": 29,
+    "commodity_class_count": 16
   }
 }
