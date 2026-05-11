@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Money Edge — Combined Plan (May 11, 2026) | findtorontoevents</title>
+    <meta name="description" content="Combined real-money readiness plan: cursor (strategy + capital gate) + claude-b (measurement infrastructure). 5 phases, 7/14d gates, real-money-ready gate. Research surface — NOT FINANCIAL ADVICE.">
+    <link rel="canonical" href="https://findtorontoevents.ca/updates/2026-05-11-real-money-edge-combined-plan.html">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#0a0e1a;color:#e0e6ed;line-height:1.65}
+        .container{max-width:1100px;margin:0 auto;padding:36px 20px 60px}
+        header{background:linear-gradient(135deg,#1a2540 0%,#0f1629 100%);padding:32px;border-radius:16px;margin-bottom:24px;border:1px solid #2a3f5f}
+        h1{font-size:1.8em;color:#a78bfa;margin-bottom:10px}
+        h2{color:#34d399;font-size:1.25em;margin:18px 0 10px;border-left:4px solid #34d399;padding-left:10px}
+        h3{color:#fbbf24;font-size:1.05em;margin:14px 0 6px}
+        h4{color:#7dd3fc;font-size:0.98em;margin:10px 0 4px}
+        .nfa-banner{background:rgba(239,68,68,0.20);border:2px solid #ef4444;color:#fecaca;padding:13px 16px;border-radius:12px;font-weight:700;text-align:center;margin-bottom:14px;font-size:1em}
+        .nfa-sub{font-weight:400;font-size:0.85em;margin-top:6px;color:#fca5a5;line-height:1.5}
+        .section{background:#111827;padding:22px;border-radius:12px;margin-bottom:14px;border:1px solid #1f2937}
+        p,li{color:#d1d5db;margin-bottom:7px}
+        ul,ol{padding-left:22px}
+        code{background:rgba(167,139,250,0.12);color:#c4b5fd;padding:1px 6px;border-radius:4px;font-size:0.9em;font-family:'Consolas','Menlo',monospace}
+        table{width:100%;border-collapse:collapse;margin:10px 0;font-size:0.91em}
+        th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #1f2937;vertical-align:top}
+        th{color:#a78bfa;background:rgba(167,139,250,0.06);font-weight:700}
+        td code{font-size:0.85em}
+        a{color:#60a5fa}
+        .meta-row{font-size:0.85em;color:#94a3b8;margin-bottom:14px}
+        .phase{border-left:4px solid #6366f1;padding-left:14px;margin:14px 0}
+        .phase-1{border-left-color:#22c55e}
+        .phase-2{border-left-color:#60a5fa}
+        .phase-3{border-left-color:#f59e0b}
+        .phase-4{border-left-color:#a78bfa}
+        .phase-5{border-left-color:#06b6d4}
+        .pill{display:inline-block;padding:2px 8px;border-radius:12px;font-size:0.75em;font-weight:700;margin-right:5px}
+        .p-done{background:rgba(34,197,94,0.18);color:#86efac;border:1px solid rgba(34,197,94,0.45)}
+        .p-pending{background:rgba(251,191,36,0.18);color:#fcd34d;border:1px solid rgba(251,191,36,0.45)}
+        .p-gate{background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.4)}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+        @media (max-width:720px){.grid2{grid-template-columns:1fr}}
+        .num{text-align:right;font-variant-numeric:tabular-nums}
+        .v-strong{color:#86efac;font-weight:700}
+        .v-warn{color:#fbbf24;font-weight:700}
+        .v-bad{color:#fca5a5;font-weight:700}
+    </style>
+</head>
+<body>
+<div class="container">
+
+<header>
+    <h1>Real-Money Edge — Combined Plan</h1>
+    <div class="nfa-banner">RESEARCH SURFACE &mdash; NOT FINANCIAL ADVICE
+        <div class="nfa-sub">Internal planning document. No live-capital deployment from this page. Real-money sizing requires the 14-day + real-money-ready gates documented below.</div>
+    </div>
+    <div class="meta-row">Generated 2026-05-11T20:00Z &middot; Branch <code>feat/audit-dashboard-enhancements-hermes-2026-05-09</code> &middot; Sources: <code>.planning/real_money_edge_2026-05-11/cursor_plan_ed80c0d8.md</code> + <code>.planning/real_money_edge_2026-05-11/claude_b_plan.md</code> merged in <code>combined_plan.md</code></div>
+</header>
+
+<div class="section">
+    <h2>Goal</h2>
+    <p>≥2 asset classes sustain Tier-2 (PF&ge;1.5 / WR&ge;50 / n&ge;100 / drawdown within charter) for consecutive monitoring windows AND pass drift + divergence checks AND have walk-forward by_class + by_strategy coverage. Real-money allocation only after that gate clears.</p>
+</div>
+
+<div class="section">
+    <h2>Current baseline (dashboard_data.json::performance.asset_class_health, 2026-05-11)</h2>
+    <table>
+        <thead><tr><th>Class</th><th class="num">n</th><th class="num">WR %</th><th class="num">PF</th><th>Verdict</th><th>Walk-forward</th></tr></thead>
+        <tbody>
+            <tr><td>COMMODITY</td><td class="num">408</td><td class="num">67.4</td><td class="num v-strong">3.92</td><td>strong (T2+)</td><td class="v-bad">MISSING</td></tr>
+            <tr><td>EQUITY</td><td class="num">443</td><td class="num">54.0</td><td class="num v-warn">1.60</td><td>T2 candidate</td><td>sharpe 6.43 / 75% consistency</td></tr>
+            <tr><td>ETF</td><td class="num">100</td><td class="num">60.0</td><td class="num v-warn">1.48</td><td>near-T2 (PF gap)</td><td class="v-strong">sharpe 11.41 / 100% consistency</td></tr>
+            <tr><td>CRYPTO</td><td class="num">7875</td><td class="num">47.4</td><td class="num">1.39</td><td>sub-T2 (drag)</td><td>sharpe 2.57 / 84% consistency</td></tr>
+            <tr><td>FOREX</td><td class="num">1825</td><td class="num">41.8</td><td class="num v-bad">0.28</td><td>stressed</td><td class="v-bad">sharpe -3.74 / 48.1%</td></tr>
+            <tr><td>BOND</td><td class="num">11</td><td class="num">54.5</td><td class="num">0.66</td><td>thin</td><td class="v-bad">MISSING</td></tr>
+        </tbody>
+    </table>
+    <p><strong>Additional state:</strong> <code>hf_stats.concept_drift.drift_alert=true</code> (KS_D 0.31 vs 0.047 critical) &mdash; real VIX -44.64% / 30d regime collapse since 2026-04-22 per <a href="/reports/concept_drift_root_cause_2026-05-11.md">root-cause report</a>. <code>fwd_vs_bt_divergence.rows=12</code> (mostly baby_strats, quarantined 2026-05-10). <code>BLOCKED_ASSET_STRATEGY_PAIRS=30</code> (37h post-quarantine: 0 active picks match).</p>
+</div>
+
+<div class="section phase phase-1">
+    <h2>Phase 1 &mdash; 72h Triage and Guardrails (no new capital)</h2>
+    <table>
+        <thead><tr><th>#</th><th>Block</th><th>Item</th><th>Owner</th><th>Effort</th></tr></thead>
+        <tbody>
+            <tr><td>1.1</td><td>A</td><td>Fix 2 HIGH bugs in freebuff <code>edge_stability</code> (INDEX collision + case-sensitive fetch). Per <a href="/reports/code_review_freebuff_edge_stability_2026-05-11.md">code review</a>.</td><td>freebuff or claude-b</td><td>30min</td></tr>
+            <tr><td>1.2</td><td>B</td><td>Deterministic money-maker baseline from current payload pinned to <code>reports/money_maker_baseline_&lt;UTC&gt;.md</code></td><td>claude-b</td><td>1h</td></tr>
+            <tr><td>1.3</td><td>cursor</td><td>Hard pre-capital gate: drift_alert OR missing walk-forward &rarr; auto <code>paper_only</code></td><td>cursor</td><td>2h</td></tr>
+            <tr><td>1.4</td><td>cursor</td><td>Ranked dragger quarantine candidates via mutate-before-kill per <code>docs/MUTATION_THREE_AXIS_PROTOCOL.md</code></td><td>cursor</td><td>4h</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section phase phase-2">
+    <h2>Phase 2 &mdash; Fast-track classes with measurable edge</h2>
+    <table>
+        <thead><tr><th>#</th><th>Block</th><th>Item</th><th>Owner</th><th>Effort</th></tr></thead>
+        <tbody>
+            <tr><td>2.1</td><td>C</td><td>Walk-forward extension: add COMMODITY + BOND + ETF to <code>alpha_engine/walkforward_validator.py</code> (4 classes &rarr; 7)</td><td>claude-b</td><td>2h</td></tr>
+            <tr><td>2.2</td><td>C</td><td>NEW <code>walk_forward_by_strategy()</code> + surface <code>walkforward.by_strategy[name]</code> on dashboard</td><td>claude-b</td><td>4h</td></tr>
+            <tr><td>2.3</td><td>cursor</td><td>EQUITY scale-up: hold PF&ge;1.5 / WR&ge;50, n 443&rarr;600+ via top validated strategies only</td><td>cursor</td><td>continuous</td></tr>
+            <tr><td>2.4</td><td>cursor</td><td>COMMODITY preserve PF&ge;2.0 / WR&ge;55 &mdash; requires 2.1 walk-forward verification first</td><td>cursor</td><td>continuous</td></tr>
+            <tr><td>2.5</td><td>cursor</td><td>ETF controlled expansion: PF 1.48&rarr;1.5, n 100&rarr;180+, consistency &ge;80%</td><td>cursor</td><td>continuous</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section phase phase-3">
+    <h2>Phase 3 &mdash; Contain weak classes</h2>
+    <table>
+        <thead><tr><th>#</th><th>Block</th><th>Item</th><th>Owner</th><th>Effort</th></tr></thead>
+        <tbody>
+            <tr><td>3.1</td><td>cursor</td><td>FOREX hold size=0 until PF&ge;1.2 + WR&ge;45 sustained rolling window</td><td>cursor</td><td><span class="pill p-gate">gate</span></td></tr>
+            <tr><td>3.2</td><td>cursor</td><td>FOREX deep-dive report: isolate worst strategy/symbol clusters</td><td>cursor</td><td>1d</td></tr>
+            <tr><td>3.3</td><td>cursor</td><td>CRYPTO: do NOT scale gross capital despite n=7875; require PF&ge;1.5 on post-quarantine forward window</td><td>cursor</td><td><span class="pill p-gate">gate</span></td></tr>
+            <tr><td>3.4</td><td>cursor</td><td>CRYPTO targeted quarantine for overfit baby_strats <span class="pill p-done">done</span> commit <code>d884694ace2</code></td><td>done</td><td>&mdash;</td></tr>
+            <tr><td>3.5</td><td>cursor</td><td>BOND: paper-only until n&ge;100; data generation quality first</td><td>cursor</td><td><span class="pill p-gate">gate</span></td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section phase phase-4">
+    <h2>Phase 4 &mdash; Measurement infrastructure</h2>
+    <table>
+        <thead><tr><th>#</th><th>Block</th><th>Item</th><th>Owner</th><th>Effort</th></tr></thead>
+        <tbody>
+            <tr><td>4.1</td><td>D</td><td>Drift auto-pause Stage 1 <strong>dry-run</strong>: <code>DRIFT_AUTO_PAUSE_DRY_RUN=1</code>, log "would-pause" 7d without acting; per-class KS not just system-wide</td><td>claude-b</td><td>4h</td></tr>
+            <tr><td>4.2</td><td>E</td><td>Capital gate scaffolding: <code>class_capital_gate(class)</code> returning <code>(allow_size, max_pct, reason)</code>; logs to <code>capital_gate_log.jsonl</code></td><td>claude-b</td><td>1d</td></tr>
+            <tr><td>4.3</td><td>G</td><td>DB lineage card on /audit: % per-class stats sourced <code>local_json</code> vs <code>mysql_trading_picks</code></td><td>claude-b + cursor</td><td>1d</td></tr>
+            <tr><td>4.4</td><td>G</td><td>Optional backtests-vs-live consistency check pulling <code>ejaguiar1_backtests</code> aggregates (read-only)</td><td>cursor</td><td>1d</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section phase phase-5">
+    <h2>Phase 5 &mdash; Edge-durability measurement (10 investigations)</h2>
+    <p>Per <a href="/updates/2026-05-11-ten-investigations-edge-durability.html">2026-05-11 ten investigations</a>:</p>
+    <table>
+        <thead><tr><th>#</th><th>Wave</th><th>Item</th><th>Owner</th><th>Effort</th></tr></thead>
+        <tbody>
+            <tr><td>5.1</td><td>Wave 1</td><td>Rolling-window profiling at 7/30/90/365/1095d + edge-decay heatmap (class &times; horizon &rarr; excess_return)</td><td>claude-b</td><td>1.5d</td></tr>
+            <tr><td>5.2</td><td>Wave 2</td><td>Regime tag persistence on closed picks + cross-symbol std-dev block (extends freebuff concentration)</td><td>claude-b + freebuff</td><td>1d</td></tr>
+            <tr><td>5.3</td><td>Wave 3</td><td>Top-N portfolio Monte Carlo simulator (settles concentration debate empirically)</td><td>claude-b</td><td>1.5d</td></tr>
+            <tr><td>5.4</td><td>F4</td><td>Strategy clustering (k-means on 8-feature binary matrix)</td><td>claude-b</td><td>2d</td></tr>
+            <tr><td>5.5</td><td>F8</td><td>Feature-importance drift per asset class (KS per feature)</td><td>claude-b</td><td>1.5d</td></tr>
+            <tr><td>5.6</td><td>F9</td><td>Meta-learning gate-pass estimator (logistic regression w/ purged-CV)</td><td>claude-b</td><td>3d</td></tr>
+            <tr><td>5.7</td><td>F10</td><td>Peer-review rubric (6-axis 1-5 scoring; 2-reviewer consensus)</td><td>claude-b</td><td>0.5d + ongoing</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h2>Success criteria</h2>
+
+    <h3>7-day gate</h3>
+    <ul>
+        <li>All 7 asset classes in <code>walkforward.by_class</code> OR explicitly tagged <code>UNVERIFIED</code> on /audit</li>
+        <li>Drift alert cleared OR per-class capital gates visibly active</li>
+        <li>Top 10 draggers have disposition: <code>quarantine</code> / <code>mutate</code> / <code>monitor</code> with rationale</li>
+        <li>Phase 1 done; Phase 2.1+2.2 done; Phase 4.1 done; Phase 5.1 done</li>
+    </ul>
+
+    <h3>14-day gate</h3>
+    <ul>
+        <li>EQUITY + COMMODITY sustain Tier-2 on rolling forward window</li>
+        <li>ETF crosses PF&ge;1.5 with n&ge;150</li>
+        <li>FOREX PF materially improves OR remains hard-capped (no silent re-enable)</li>
+        <li>Phase 4 done; Phase 5 Wave 1-2 done</li>
+    </ul>
+
+    <h3>Real-money-ready gate</h3>
+    <ul>
+        <li>&ge;2 asset classes sustain Tier-2 (PF&ge;1.5 / WR&ge;50 / n&ge;100 / drawdown within charter) consecutively</li>
+        <li>All eligible classes pass walk-forward (consistency&ge;60 + oos_sharpe&gt;0 per Opt B)</li>
+        <li>No drift_alert OR per-class drift gate proven (Phase 4.1 dry-run clean)</li>
+        <li>Capital gate scaffold (Phase 4.2) logging real decisions &mdash; no manual size overrides for 7d</li>
+        <li>Peer-review rubric (Phase 5.7) scores &ge;22/30 for top promoted candidates</li>
+    </ul>
+</div>
+
+<div class="section">
+    <h2>Risk register</h2>
+    <table>
+        <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+        <tbody>
+            <tr><td>Premature Tier-1 promotion on regime-lucky data</td><td>Phase 2.2 walk-forward by_strategy + Opt B gate already shipped <code>cf4e924744a</code></td></tr>
+            <tr><td>Drift auto-pause over-corrects during regime change</td><td>Phase 4.1 dry-run before flipping <code>DRIFT_AUTO_PAUSE_ENABLED=1</code></td></tr>
+            <tr><td>Capital gate logic bypasses exec path</td><td>Phase 4.2 logs at exec time (per <code>feedback_gate_at_execution_not_generation.md</code>)</td></tr>
+            <tr><td>Quarantine drift</td><td>24h verification per swarm plan (continue beyond T+37h)</td></tr>
+            <tr><td>Local-vs-prod state divergence</td><td>Phase 4.3 DB-lineage card surfaces provenance</td></tr>
+            <tr><td>Peer commit collisions on shared <code>.git</code></td><td>DM peer before any &gt;1-file edit; 4+ silent branch switches observed this session</td></tr>
+            <tr><td>Concentration error: scaling COMMODITY on <code>multi_asset_cot</code> PF 19.19 / n=130 outlier</td><td>Phase 5.3 top-N portfolio + walk-forward by_strategy gate</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h2>What's already shipped this session</h2>
+    <table>
+        <thead><tr><th>Commit</th><th>Item</th></tr></thead>
+        <tbody>
+            <tr><td><code>cf4e924744a</code></td><td>Opt B walk-forward Tier-1 promotion gate</td></tr>
+            <tr><td><code>cf229ea31ba</code></td><td>W4 benchmark-relative trailing-30d return per system</td></tr>
+            <tr><td><code>4ea32d227cf</code></td><td>Opt A TA-baseline panel on /audit</td></tr>
+            <tr><td><code>82a34bc0fdb</code></td><td><code>tools/live_market_fetcher.py</code> foundation (VIX/DXY/BTC/SPY/GLD/TLT)</td></tr>
+            <tr><td><code>762b935c0fa</code></td><td>(peer freebuff) edge_stability sidecar + <a href="/audit/edge_stability.html">/audit/edge_stability.html</a></td></tr>
+            <tr><td><code>301978d9e1c</code></td><td>Code review of edge_stability (2 HIGH bugs flagged)</td></tr>
+            <tr><td><code>f740ace5c34</code></td><td>CLAUDE2.MD A9-A13 + concept_drift root cause + 37h quarantine verify</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h2>References</h2>
+    <ul>
+        <li><a href="/.planning/real_money_edge_2026-05-11/cursor_plan_ed80c0d8.md">Cursor original plan</a></li>
+        <li><a href="/.planning/real_money_edge_2026-05-11/claude_b_plan.md">Claude-B overlay plan</a></li>
+        <li><a href="/.planning/real_money_edge_2026-05-11/combined_plan.md">Combined plan (markdown)</a></li>
+        <li><a href="/updates/2026-05-11-ten-investigations-edge-durability.html">10 investigations for durable edge</a></li>
+        <li><a href="/reports/concept_drift_root_cause_2026-05-11.md">Concept drift root cause (VIX collapse)</a></li>
+        <li><a href="/reports/code_review_freebuff_edge_stability_2026-05-11.md">Edge stability code review</a></li>
+        <li><a href="/docs/PERFORMANCE_CHARTER.md">Performance charter (tier thresholds)</a></li>
+        <li><a href="/docs/MUTATION_THREE_AXIS_PROTOCOL.md">Mutation-before-kill protocol</a></li>
+        <li><a href="/.claude/skills/money-maker-ready/SKILL.md">Money-maker-ready skill</a></li>
+    </ul>
+</div>
+
+<p style="text-align:center;color:#64748b;font-size:0.85em;margin-top:24px">Combined plan 2026-05-11. Research surface &mdash; not financial advice. Pending multi-round swarm review.</p>
+
+</div>
+</body>
+</html>
