@@ -1499,7 +1499,12 @@ BLOCKED_ASSET_SOURCE_PAIRS = {
 BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("FOREX", "MomentumEMA"),
     ("FOREX", "volume_spike_breakout"),
-    # ("FOREX", "myfxbook_retail_contrarian"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    # 2026-05-11 SUPREME EDGE re-block: TEMP UNBLOCK from 2026-05-08 was conditioned
+    # on phantom_expired < 10% which has NOT been achieved (still 100% per DB Health
+    # red-tier panel even post-Wave-1 unfreeze; outcome_resolver lag). Re-block
+    # restores test_fx_kill_switch.py + test_kill_2026_05_02_live_data.py expectations
+    # and aligns with master plan FOREX BLOCKED state machine + elite-score 70 floor.
+    ("FOREX", "myfxbook_retail_contrarian"),
     ("EQUITY", "ML Ranker"),
     # 2026-04: goldmine consensus on CRYPTO = 18-19% WR, -29 to -87% PnL.
     # Equity application retained (commented out of kill list 2026-04-05).
@@ -1542,7 +1547,9 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # subagents + Grok-4 review of #687): kill outright. Gate-level block
     # still allows historical attribution; mutations of the strategy can be
     # researched separately per docs/MUTATION_THREE_AXIS_PROTOCOL.md.
-    # ("FOREX", "forex_carry_momentum"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    # 2026-05-11 SUPREME EDGE re-block: same logic as myfxbook_retail_contrarian above.
+    # phantom_expired condition not met. Restores CI Tests green.
+    ("FOREX", "forex_carry_momentum"),
     # goldmine_6x_consensus EQUITY: extends the same goldmine consensus
     # destruction pattern blocked on 1x/2x/3x/4x above. Live data 2026-05-02:
     # n=16 closed picks over 30d, 0% WR, -55.41% sum PnL. The previous
