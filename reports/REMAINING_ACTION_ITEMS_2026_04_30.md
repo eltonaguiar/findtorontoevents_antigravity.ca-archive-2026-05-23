@@ -168,7 +168,7 @@ deltas before writing code.
 | Order | ID | Title | Risk | Prereqs (must be ✅) | Status |
 |------:|---|---|---|---|---|
 | 1 | V1 | UEPS picks reach active_picks | n/a | B28 ✓ merged #582 | ✅ 2026-05-05 ~04:30 UTC — dashboard_data.json rebuilt 02:51 UTC; 20/67 active picks carry source_system=ueps (id prefix ueps_*). Per B28 architectural note, criterion verified via dashboard_data.json (not active_picks.json). |
-| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION in dashboard_data.json active or closed (2026-05-02 re-verified) |
+| 2 | V2 | Equity reclassify to POSITION | n/a | dashboard rebuild | ⏳ pending — 0 EQUITY×POSITION in dashboard_data.json active or closed (2026-05-11 re-verified; 0 EQUITY closed picks total; active EQUITY picks have no timeframe field set — appears reclassification is not yet emitting picks through) |
 | 3 | V3 | TradingAgents dry-run dormant | n/a | merge of #544 ✓ | ✅ 2026-05-01 — "TRADINGAGENTS_EMITTER_ENABLED: OFF" + zero file writes |
 | 4 | V4 | Penny skyrocket cron wired | n/a | merge of #546 ✓ | ✅ 2026-05-01 — penny-skyrocket-runner.yml + penny-stock-picks.yml both present |
 | 5 | V5 | PEAD cache persists | n/a | merge of #545 ✓ + 2 cron cycles | ✅ 2026-05-02 — `git log -- data/earnings/` returned auto-commit "Auto: Market beating cycle - 2026-05-02 03:26 UTC"; criterion met |
@@ -179,11 +179,19 @@ deltas before writing code.
 | 10 | B3 | Freshness empty_lanes ext | LOW | B2 in flight | ✅ merged #579 — 2026-05-01 21:22 UTC |
 | 11 | B4 | Cursor Phase 2 concept registry | MED | #548 ✓ | ✅ merged #566 — 2026-05-01 21:23 UTC; unlocks B5 (after 48h soak) + B6 |
 | 12 | B8 | Kill-switch leak verify | UNK | none | ✅ merged #567 — 2026-05-01 21:22 UTC |
-| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ⏳ blocked on V1 (B28 merged; waiting dashboard rebuild) |
+| 13 | B9 | TradingAgents wire-in (shadow) | LOW | V1 ✓ | ✅ 2026-05-11 — wire-in landed in `tools/run_ueps_pickers.py:126` on main (b78b8049); 5 integration tests in `tests/test_ueps_adversarial_shadow.py` incl. call-site mock (`test_run_screeners_calls_apply_to_picks`). V1 confirmed ✅. |
 | 14 | B10 | UEPS KPI panel | LOW | V1 ✓ + n≥10 closes | ⏳ blocked on accrual |
 | 15 | B7 | CFTC COT live-wire | MED | V7 ✓ | 🔵 PR open — fix/b7-cot-schema-audit-2026-05-02 (2026-05-02) |
-| 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ blocked on B4 + 48h soak (B4 merged 2026-05-01 21:23 UTC; earliest: 2026-05-03 21:23) |
+| 16 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ⏳ soak complete (10d elapsed since B4 merge 2026-05-01); blocked by §2.3: B6 PR still open (one Bucket-C in-flight rule). Unblocks when B6 merges or is closed. |
 | 17 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | 🔵 PR open — awaiting human merge |
+| 18 | B12 | Source-liveness watchdog | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
+| 19 | B14 | Liquidity/slippage stress test | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
+| 20 | B15 | Cross-asset correlation monitor | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
+| 21 | B11 | ETF source diversification | LOW | none | 🟢 ready — added 2026-05-11 from §6.5 Grok backlog |
+| 22 | B13 | Per-class HMM regime detection | HIGH | B12 ✅ | ⏳ blocked on B12 |
+| 23 | B16 | Forward-only edge audit | LOW | B12 ✅ | ⏳ blocked on B12 |
+| 24 | B17 | HC button after-cost gating | MED | B16 ✅ | ⏳ blocked on B16 |
+| 25 | B18 | Shadow-mode auto-promotion | MED | B16 ✅ | ⏳ blocked on B16 |
 
 The loop walks rows 1-7 (verification) every iteration first, marks ✅
 where applicable, then picks the highest-`Order` row whose status is
