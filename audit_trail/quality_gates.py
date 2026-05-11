@@ -1741,6 +1741,27 @@ def _ratio(value: Any) -> float:
     return val
 
 
+def _normalize_confidence(value: Any) -> float:
+    """Normalize confidence to a 0-1 ratio, defending against 0-10 scale leakage.
+
+    SUPREME EDGE 2026-05-11 P0 #9 BONUS finding: prod DB has mixed-scale
+    confidence values — 984 rows in trading_picks + 1,038 in at_local_picks
+    (~2k total) carry values up to 9.9999 (0-10 scale) alongside the canonical
+    0-1 scale rows from named-strategy writers. Un-named-strategy writers leak.
+
+    This helper clamps to [0, 1] and divides by 10 when value > 1 (treats >1 as
+    0-10 scale). Safe no-op on already-normalized 0-1 values. Caps at 1.0 so
+    legitimate ceiling values (e.g. 0.99 or 1.0) survive unchanged.
+    """
+    val = _float(value)
+    if val < 0:
+        return 0.0
+    if val > 1.0:
+        # 0-10 scale leakage — divide and clamp
+        val = val / 10.0
+    return min(val, 1.0)
+
+
 def _int(value: Any) -> int:
     """Safely convert to int."""
     return int(round(_float(value)))
@@ -5480,7 +5501,12 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
         score -= 5
 
     # 5. Confidence sweet spot (0-10 pts) — 0.7-0.8 = 61.8% WR
-    conf = _float(pick.get("confidence", 0))
+    # 2026-05-11 SUPREME EDGE P0 #9: use _normalize_confidence (not _float) to
+    # defend against the 0-10 scale leakage in trading_picks (~2k mixed-scale
+    # rows per tools/audit_confidence_schema.py). Without normalization, a
+    # legacy 10.000 confidence inflates this component to 10 pts despite the
+    # underlying signal being calibration-inverted per P0 #9 verify.
+    conf = _normalize_confidence(pick.get("confidence", 0))
     if 0.70 <= conf <= 0.80:
         score += 10  # Empirical sweet spot
     elif 0.55 <= conf < 0.70:
