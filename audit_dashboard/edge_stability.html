@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edge Stability · findtorontoevents.ca/audit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; max-width: 1280px; margin: 24px auto; padding: 0 16px; background: #0a0a0f; color: #e6e6f0; line-height: 1.5; --dim:#a0a0b0; }
+  h1 { margin-bottom: 4px; }
+  h2 { font-size: 14px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); color: #a0a0b0; }
+  header { padding: 16px; background: rgba(255,255,255,0.03); border-radius: 8px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 12px; }
+  .card { padding: 14px; background: rgba(255,255,255,0.04); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); cursor: pointer; transition: transform .15s, border-color .15s; }
+  .card:hover { transform: translateY(-2px); border-color: rgba(96,165,250,0.4); }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-weight: 700; font-size: 11px; }
+  .v-STABLE_EDGE { background:#22c55e; color:#0a0a0f; }
+  .v-RECENT_LIFT { background:#60a5fa; color:#0a0a0f; }
+  .v-DECAYING_EDGE { background:#ef4444; color:#fff; }
+  .v-NO_EDGE { background:#888; color:#0a0a0f; }
+  .v-INSUFFICIENT_DATA { background:#fbbf24; color:#0a0a0f; }
+  .v-MIXED { background:#a78bfa; color:#0a0a0f; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+  table.data th, table.data td { padding: 5px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+  table.data th { background: rgba(255,255,255,0.04); font-weight: 700; }
+  code { background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
+  .pnl-pos { color: #22c55e; }
+  .pnl-neg { color: #ef4444; }
+  .pnl-neu { color: #a0a0b0; }
+  details { margin: 16px 0; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 6px; }
+  details summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+  a { color: #60a5fa; }
+  .small { font-size: 11px; color: #a0a0b0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Edge Stability — per-asset-class consistency check</h1>
+  <div style="color:#a0a0b0;font-size:13px;margin-top:6px">
+    Backward-looking complement to <a href="research_index.html">Research</a>:
+    does shipped strategy edge hold across 7d / 30d / 90d / all-time windows? Click a class card to drill in.
+    See <code>tools/edge/edge_stability.py</code> + design at <a href="/updates/index.html">2026-05-11 updates entry</a>.
+  </div>
+  <div id="meta" class="small" style="margin-top:8px"></div>
+</header>
+
+<div id="cards" class="grid"></div>
+
+<div id="drill" style="margin-top:24px"></div>
+
+<footer style="margin-top:32px;color:#a0a0b0;font-size:12px">
+  Goal #1 (CLAUDE.md): Tier-2 floor PF≥1.5, WR≥50, MDD&lt;20, n≥100. Verdicts above are based on closed-pick history only (no live MTM).
+  Latest pick decay/lift thresholds: ±10pp WR delta between 7d and 90d windows.
+</footer>
+
+<script>
+const COLORS = {
+  STABLE_EDGE:'#22c55e', RECENT_LIFT:'#60a5fa', DECAYING_EDGE:'#ef4444',
+  NO_EDGE:'#888', INSUFFICIENT_DATA:'#fbbf24', MIXED:'#a78bfa'
+};
+const fmt = (v, d=1) => v == null ? '—' : Number(v).toFixed(d);
+
+fetch('data/edge_stability/edge_stability_index.json?cb=' + Date.now())
+  .then(r => r.json())
+  .then(idx => {
+    document.getElementById('meta').textContent = `As of: ${idx.as_of} · schema ${idx.schema_version}`;
+    const grid = document.getElementById('cards');
+    Object.entries(idx.classes).sort().forEach(([cls, c]) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.class = cls;
+      const v = c.consistency_verdict || 'INSUFFICIENT_DATA';
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:15px">${cls}</strong>
+          <span class="badge v-${v}">${v}</span>
+        </div>
+        <div class="small" style="margin-top:8px">n=${c.n_total} · all-time PF ${fmt(c.all_time_pf, 2)} · WR ${fmt(c.all_time_wr)}% · Sharpe ${fmt(c.all_time_sharpe, 2)}</div>
+        <div class="small" style="margin-top:4px">7d WR ${fmt(c.wr_7d)}% · 30d ${fmt(c.wr_30d)}% · 90d ${fmt(c.wr_90d)}%</div>
+        <div class="small" style="margin-top:4px;color:${c.pareto_flag === 'DISTRIBUTED' ? '#22c55e' : '#fbbf24'}">${c.pareto_flag}</div>
+      `;
+      card.addEventListener('click', () => loadDrill(cls));
+      grid.appendChild(card);
+    });
+  });
+
+function loadDrill(cls) {
+  fetch(`data/edge_stability/edge_stability_${cls}.json?cb=` + Date.now())
+    .then(r => r.json())
+    .then(d => {
+      const w = d.per_window_aggregate;
+      const strats = (d.per_strategy || []).slice(0, 20);
+      const latest = d.latest_picks || [];
+      document.getElementById('drill').innerHTML = `
+        <h2>${cls} — drill-in</h2>
+        <div class="small" style="margin-bottom:8px"><strong>${d.consistency_verdict}</strong>: ${d.consistency_rationale}</div>
+        <table class="data">
+          <thead><tr><th>Window</th><th class="num">n</th><th class="num">WR%</th><th class="num">PF</th><th class="num">Avg PnL%</th><th class="num">Sharpe</th><th>Wilson CI</th></tr></thead>
+          <tbody>${Object.entries(w).map(([k, m]) => `
+            <tr><td><code>${k}</code></td><td class="num">${m.n}</td><td class="num">${fmt(m.wr)}</td><td class="num">${fmt(m.pf, 2)}</td><td class="num">${fmt(m.avg_pnl, 3)}</td><td class="num">${fmt(m.sharpe, 2)}</td><td>[${m.wilson_ci ? m.wilson_ci.join(', ') : '—'}]</td></tr>
+          `).join('')}</tbody>
+        </table>
+
+        <details open>
+          <summary>Top ${strats.length} strategies by stability score</summary>
+          <table class="data">
+            <thead><tr><th>Strategy</th><th>Source</th><th class="num">n</th><th class="num">Score</th><th>Verdict</th><th class="num">all PF</th><th class="num">all WR</th><th class="num">7d→90d Δ</th></tr></thead>
+            <tbody>${strats.map(s => {
+              const delta = ((s.per_window['7d']||{}).wr || 0) - ((s.per_window['90d']||{}).wr || 0);
+              const flag = s.is_recent_lift ? '↑' : (s.is_recent_decay ? '↓' : '–');
+              return `<tr>
+                <td><code>${s.strategy}</code></td>
+                <td>${s.source_system}</td>
+                <td class="num">${s.n_total}</td>
+                <td class="num">${s.stability_score}</td>
+                <td><span class="badge v-${s.verdict}">${s.verdict}</span></td>
+                <td class="num">${fmt((s.per_window['all']||{}).pf, 2)}</td>
+                <td class="num">${fmt((s.per_window['all']||{}).wr)}</td>
+                <td class="num">${flag} ${fmt(delta)}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>
+        </details>
+
+        <details>
+          <summary>Latest ${latest.length} closed picks</summary>
+          <table class="data">
+            <thead><tr><th>Closed</th><th>Strategy</th><th>Source</th><th>Symbol</th><th>Dir</th><th class="num">PnL%</th><th>Won</th></tr></thead>
+            <tbody>${latest.map(p => `
+              <tr>
+                <td><code>${p.closed_at.slice(0, 16)}</code></td>
+                <td>${p.strategy}</td>
+                <td>${p.source_system}</td>
+                <td>${p.symbol}</td>
+                <td>${p.direction || '—'}</td>
+                <td class="num ${p.pnl_pct > 0 ? 'pnl-pos' : (p.pnl_pct < 0 ? 'pnl-neg' : 'pnl-neu')}">${fmt(p.pnl_pct, 3)}</td>
+                <td>${p.won ? '✓' : '✗'}</td>
+              </tr>
+            `).join('')}</tbody>
+          </table>
+        </details>
+
+        <details>
+          <summary>Concentration (Pareto)</summary>
+          <div class="small">
+            top-3 strategies: ${(((d.concentration||{}).top3_strategy_pnl_share||0) * 100).toFixed(1)}% of |PnL|<br>
+            top-3 symbols: ${(((d.concentration||{}).top3_symbol_pnl_share||0) * 100).toFixed(1)}% of |PnL|<br>
+            flag: <code>${(d.concentration||{}).pareto_flag}</code>
+          </div>
+        </details>
+      `;
+      document.getElementById('drill').scrollIntoView({behavior: 'smooth'});
+    });
+}
+</script>
+</body>
+</html>
