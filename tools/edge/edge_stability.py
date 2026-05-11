@@ -108,7 +108,11 @@ def _exit_dt(p: dict) -> datetime | None:
 
 def _normalize(p: dict) -> dict | None:
     """Return a flat dict with only the fields edge_stability cares about,
-    or None if the pick is unusable (no asset_class, no exit_time, no pnl)."""
+    or None if the pick is unusable (no asset_class, no exit_time, no pnl).
+    Safe to call with None / non-dict — returns None.
+    """
+    if not isinstance(p, dict):
+        return None
     ac = (p.get("asset_class") or "").upper().strip()
     if not ac:
         return None
