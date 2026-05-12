@@ -9109,6 +9109,40 @@ def collect_portfolios():
     return portfolios
 
 
+DEAD_SYSTEM_DAYS = 30
+
+
+def _compute_system_status(s: dict, total: int) -> str:
+    """Classify system status with DEAD-via-staleness override.
+
+    Per money-maker-ready skill rule: a system whose last_signal_at is
+    >30 days old is DEAD regardless of whether it has resolved trades.
+    Example: ml_crypto_pred_v12 has 123 resolved trades but last signal
+    was 2026-02-22 (80 days ago) — it must not be advertised as 'monitoring'.
+    """
+    if s.get("active", 0) > 0:
+        return "active"
+    last_ts = s.get("last_ts")
+    if last_ts:
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            ts_str = str(last_ts).replace("Z", "+00:00")
+            last_dt = _dt.fromisoformat(ts_str) if "T" in ts_str else None
+            if last_dt is not None:
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=_tz.utc)
+                age_days = (_dt.now(_tz.utc) - last_dt).total_seconds() / 86400
+                if age_days > DEAD_SYSTEM_DAYS:
+                    return "dead"
+        except (ValueError, TypeError):
+            pass
+    if total > 0:
+        return "monitoring"
+    if s.get("closed", 0) > 0:
+        return "stale"
+    return "empty"
+
+
 def collect_system_stats(active, closed, all_closed=None):
     """Compute per-system stats from active picks, resolved closed picks, and shadow closed rows."""
     systems = {}
@@ -9483,15 +9517,7 @@ def collect_system_stats(active, closed, all_closed=None):
                 "sell_f1": sell_f1,
                 "asset_classes": sorted(s["asset_classes"]),
                 "last_signal_at": s["last_ts"],
-                "status": (
-                    "active"
-                    if s["active"] > 0
-                    else "monitoring"
-                    if total > 0  # has real resolved trades
-                    else "stale"
-                    if s["closed"] > 0  # has picks but all auto-expired / zero PnL
-                    else "empty"
-                ),
+                "status": _compute_system_status(s, total),
                 "audited_wr_pct": (
                     round(
                         system_audits[name]["weighted_sum"]
