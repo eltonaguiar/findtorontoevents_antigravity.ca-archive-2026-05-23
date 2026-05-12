@@ -54,12 +54,12 @@
     </div>
 
     <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">2</div></div>
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">0</div></div>
         <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">40611</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">33.1%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">1144</div></div>
         <div class="stat-card"><div class="stat-label">Losses</div><div class="stat-value red">2316</div></div>
-        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">11</div></div>
+        <div class="stat-card"><div class="stat-label">Last Resolved</div><div class="stat-value blue">0</div></div>
     </div>
 
     <div class="tabs">
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: May 12, 2026 04:46 AM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: May 12, 2026 05:44 AM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -78,27 +78,7 @@
                 <th>#</th><th>Symbol</th><th>Dir</th><th>Strategy</th><th>Entry</th>
                 <th>TP/SL (1.5:1)</th><th>TP/SL (2:1)</th><th>Confidence</th><th>Reason</th>
             </tr></thead>
-            <tbody><tr>
-            <td>1</td>
-            <td><span class="symbol">DOGEUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>macd_rsi_confluence</td>
-            <td>$0.1096</td>
-            <td><span style="color:#22c55e">+3.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
-            <td><span style="color:#22c55e">+4.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
-            <td><span class="badge badge-high">70%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">MACD+RSI confluence. RSI: 42.7 recovering. MACD histogram: 0.000003 turned positive.</td>
-        </tr><tr>
-            <td>2</td>
-            <td><span class="symbol">ADAUSDT</span></td>
-            <td><span class="badge badge-active">LONG</span></td>
-            <td>macd_rsi_confluence</td>
-            <td>$0.2754</td>
-            <td><span style="color:#22c55e">+3.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
-            <td><span style="color:#22c55e">+4.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
-            <td><span class="badge badge-medium">65%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">MACD+RSI confluence. RSI: 44.6 recovering. MACD histogram: 0.000010 turned positive.</td>
-        </tr></tbody>
+            <tbody><tr><td colspan="9" style="text-align:center;color:#888;padding:30px;">No signals this scan. 8 strategies scanning 50 pairs every 15 min.</td></tr></tbody>
         </table>
     </div>
 
@@ -695,8 +675,8 @@
     </div>
 
     <div class="last-updated">
-        Scan: May 12, 2026 04:46 AM EST | Run ID: 4fd71e5a | Resolved: 11 picks |
-        TP hit: 1 (1.5:1) / 1 (2:1)
+        Scan: May 12, 2026 05:44 AM EST | Run ID: 8e63bf6b | Resolved: 0 picks |
+        TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
 <script>
@@ -710,7 +690,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-05-12T09:46:44Z');
+    var scanUTC = new Date('2026-05-12T10:44:03Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
