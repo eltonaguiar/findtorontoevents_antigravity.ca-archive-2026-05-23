@@ -269,6 +269,79 @@ def fetch_live_prices(symbols: list[str], asset_class: str) -> dict[str, float]:
     return prices
 
 
+def apply_transition(cur, transition: dict) -> dict:
+    """PR-#2 live writer: persist one transition to MySQL at_raw_picks.
+
+    Atomic per-row UPDATE on the pick id. Idempotent: only UPDATEs rows
+    that are still status='OPEN' or NULL (won't double-close). Returns
+    a result dict with rowcount + error if any.
+    """
+    pid = transition.get("id")
+    if pid is None:
+        return {"ok": False, "id": None, "error": "missing_id"}
+    try:
+        sql = (
+            "UPDATE at_raw_picks SET "
+            "status=%s, exit_reason=%s, exit_price=%s, "
+            "pnl_pct=%s, closed_at=NOW() "
+            "WHERE id=%s AND (status='OPEN' OR status IS NULL)"
+        )
+        cur.execute(sql, (
+            transition.get("new_status"),
+            transition.get("exit_reason"),
+            transition.get("exit_price"),
+            transition.get("pnl_pct"),
+            pid,
+        ))
+        return {"ok": True, "id": pid, "rowcount": cur.rowcount}
+    except Exception as exc:
+        return {"ok": False, "id": pid, "error": str(exc)[:200]}
+
+
+def append_to_closed_picks_json(transitions: list[dict]) -> dict:
+    """PR-#2 live writer: append closed entries to alpha_engine/data/closed_picks.json.
+
+    Dedup by id against existing entries. Atomic write via temp + rename.
+    """
+    path = ROOT / "alpha_engine" / "data" / "closed_picks.json"
+    existing = []
+    if path.exists():
+        try:
+            existing = json.loads(path.read_text(encoding="utf-8")) or []
+            if not isinstance(existing, list):
+                existing = []
+        except Exception:
+            existing = []
+    seen = {str(p.get("id")) for p in existing if isinstance(p, dict) and p.get("id") is not None}
+    appended = 0
+    for t in transitions:
+        tid = str(t.get("id"))
+        if tid in seen:
+            continue
+        entry = {
+            "id": t.get("id"),
+            "symbol": t.get("symbol"),
+            "direction": t.get("direction"),
+            "asset_class": t.get("asset_class"),
+            "strategy": t.get("strategy"),
+            "entry_price": t.get("entry_price"),
+            "exit_price": t.get("exit_price"),
+            "pnl_pct": t.get("pnl_pct"),
+            "status": t.get("new_status"),
+            "exit_reason": t.get("exit_reason"),
+            "closed_at": datetime.now(timezone.utc).isoformat(),
+            "_writer": "active_picks_sync_live",
+        }
+        existing.append(entry)
+        seen.add(tid)
+        appended += 1
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps(existing, indent=2, default=str), encoding="utf-8")
+    tmp.replace(path)
+    return {"appended": appended, "total_after": len(existing)}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--asset-class", default="CRYPTO",
@@ -281,7 +354,16 @@ def main():
                    help="Override per-class max-hold-hours (default per DEFAULT_MAX_HOLD_HOURS)")
     p.add_argument("--out", default=None,
                    help="Output JSON path (default reports/active_picks_sync_dryrun_<UTC>.json)")
+    # PR-#2: live-writer flip. Default OFF; explicit --apply opt-in.
+    # Also gated on env ACTIVE_PICKS_SYNC_APPLY=1 to prevent accidental
+    # CLI runs in unintended environments.
+    p.add_argument("--apply", action="store_true",
+                   help="Persist transitions: MySQL UPDATE at_raw_picks + "
+                        "append alpha_engine/data/closed_picks.json. "
+                        "Default OFF (dry-run). Also requires env "
+                        "ACTIVE_PICKS_SYNC_APPLY=1.")
     args = p.parse_args()
+    apply_writes = bool(args.apply) and os.environ.get("ACTIVE_PICKS_SYNC_APPLY") == "1"
 
     ac = args.asset_class.upper().strip()
     win_threshold = PNL_WIN_THRESHOLD_BY_CLASS.get(ac, 0.0005)
@@ -299,8 +381,10 @@ def main():
 
     cur = conn.cursor(pymysql.cursors.DictCursor)
     rows = fetch_active_picks(cur, ac, max_rows=args.max_rows)
-    cur.close()
-    conn.close()
+    # Keep cursor + connection open if we will apply writes after verdicts
+    if not apply_writes:
+        cur.close()
+        conn.close()
     print(f"# active_rows_fetched={len(rows)}", file=sys.stderr)
 
     if not rows:
@@ -333,10 +417,54 @@ def main():
             transitions.append(verdict)
             by_reason[verdict["exit_reason"]] += 1
 
+    # PR-#2 live-writer execution path
+    apply_results = None
+    if apply_writes and transitions:
+        print(f"# APPLY MODE: persisting {len(transitions)} transitions",
+              file=sys.stderr)
+        try:
+            n_ok = 0
+            n_err = 0
+            err_samples: list[dict] = []
+            for t in transitions:
+                r = apply_transition(cur, t)
+                if r.get("ok") and r.get("rowcount", 0) >= 1:
+                    n_ok += 1
+                else:
+                    n_err += 1
+                    if len(err_samples) < 10:
+                        err_samples.append(r)
+            conn.commit()
+            json_result = append_to_closed_picks_json(transitions)
+            apply_results = {
+                "db_updates_attempted": len(transitions),
+                "db_updates_ok": n_ok,
+                "db_updates_skipped_or_failed": n_err,
+                "db_err_samples": err_samples,
+                "closed_picks_appended": json_result["appended"],
+                "closed_picks_total_after": json_result["total_after"],
+            }
+            print(f"# applied: db_ok={n_ok} db_skipped={n_err} "
+                  f"json_appended={json_result['appended']}",
+                  file=sys.stderr)
+        except Exception as exc:
+            apply_results = {"fatal_error": str(exc)[:300]}
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        finally:
+            try:
+                cur.close()
+                conn.close()
+            except Exception:
+                pass
+
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "asset_class": ac,
-        "mode": "DRY_RUN (no writes)",
+        "mode": "APPLY (writes persisted)" if apply_writes else "DRY_RUN (no writes)",
+        "apply_results": apply_results,
         "config": {
             "win_threshold": win_threshold,
             "max_hold_hours": max_hold,

@@ -121,9 +121,10 @@ def test_revenue_growth_pct_none_when_missing_row():
     assert revenue_growth_pct(tk) is None
 
 
-def test_revenue_growth_threshold_constant_is_25():
-    # Lock in the upstream verbatim threshold so a drift trips the test.
-    assert MIN_REVENUE_GROWTH_PCT == 25.0
+def test_revenue_growth_threshold_default_matches_user_config():
+    # Default = 15.0 (user 2026-05-12 screenshot); upstream verbatim = 25.0.
+    # Override via env GSS_MIN_REV_GROWTH_PCT.
+    assert MIN_REVENUE_GROWTH_PCT == 15.0
     assert RS_RATING_MIN == 90
 
 

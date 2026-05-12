@@ -1797,7 +1797,26 @@ def _hf_stats_summary() -> dict:
     if not _HF_STATS_AVAILABLE:
         return {}
     hf_cache = ROOT / "tools" / "data" / "hf_stats_summary.json"
+    # 2026-05-12 V2 fix: prior code returned cached data WITHOUT checking
+    # mtime — the snapshot from 2026-04-22 was being served for 20 days
+    # because hf_cache.exists() always returned True. Add 24h staleness gate.
+    HF_CACHE_MAX_AGE_HOURS = 24
+    cache_fresh = False
     if hf_cache.exists():
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            mtime = _dt.fromtimestamp(hf_cache.stat().st_mtime, tz=_tz.utc)
+            age_hours = (_dt.now(_tz.utc) - mtime).total_seconds() / 3600
+            cache_fresh = age_hours <= HF_CACHE_MAX_AGE_HOURS
+            if not cache_fresh:
+                log.info(
+                    "HF stats cache %.1fh stale (>%dh); recomputing",
+                    age_hours, HF_CACHE_MAX_AGE_HOURS,
+                )
+        except (OSError, ValueError) as exc:
+            log.warning("HF stats cache mtime check failed: %s", exc)
+            cache_fresh = False
+    if cache_fresh:
         data = _safe_json(hf_cache)
         if data:
             return data
@@ -9169,6 +9188,14 @@ def collect_system_stats(active, closed, all_closed=None):
                 "zero_pnl": 0,
                 "excluded_closed": 0,
                 "total_pnl": 0.0,
+                # 2026-05-12 P0-#3: capped_vs_raw_pnl_gap payload.
+                # raw_total_pnl mirrors total_pnl but accumulates the
+                # PRE-Layer-2 pnl (only pre-Layer-2; legacy ingest clamp
+                # at +-500%/+-200% per pnl_ingest_sanity already applied).
+                # Pre-MDD clamp pnl too.
+                "raw_total_pnl": 0.0,
+                "raw_pnl_series": [],
+                "n_picks_clamped_l2": 0,
                 "unrealized_pnl": 0.0,
                 "win_pnl": 0.0,
                 "loss_pnl": 0.0,
@@ -9302,6 +9329,11 @@ def collect_system_stats(active, closed, all_closed=None):
         # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
         # Log and clamp rather than discard so the trade still counts in W/L.
         MAX_PNL = 500.0
+        # 2026-05-12 P0-#3: record the pre-Layer-2 value for raw aggregation
+        # so the dashboard can surface capped_vs_raw_pnl_gap.
+        raw_pnl_pre_l2 = float(pnl or 0)
+        s["raw_total_pnl"] += raw_pnl_pre_l2
+        s["raw_pnl_series"].append(raw_pnl_pre_l2)
         if abs(pnl) > MAX_PNL:
             log.warning(
                 f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
@@ -9309,6 +9341,7 @@ def collect_system_stats(active, closed, all_closed=None):
                 f"(entry={pick.get('entry_price')}, system={sys_name})"
             )
             pnl = MAX_PNL if pnl > 0 else -MAX_PNL
+            s["n_picks_clamped_l2"] += 1
         s["total_pnl"] += pnl
         s["pnl_series"].append(pnl)
         strat["total_pnl"] += pnl
@@ -9494,12 +9527,32 @@ def collect_system_stats(active, closed, all_closed=None):
                         _toxic_symbol = _top_sym
                         _toxic_share_pct = round(_share * 100, 1)
 
+        # 2026-05-12 P0-#3 disclosure: capped_vs_raw_pnl_gap surfaces the
+        # delta between pre-Layer-2 and post-Layer-2 aggregates. >0 means
+        # the cap is doing real work on this system; reviewers should pull
+        # the underlying picks to confirm the cap is legitimate (data
+        # corruption) and not silently clipping real edge.
+        _raw_pnl = float(s.get("raw_total_pnl", 0.0))
+        _capped_pnl = float(s["total_pnl"])
+        _cap_gap_pct = round(_raw_pnl - _capped_pnl, 2)
+        _cap_gap_share = round(
+            abs(_cap_gap_pct) / abs(_capped_pnl) * 100 if abs(_capped_pnl) > 0.01 else 0, 2
+        )
+        _capped_vs_raw_pnl_gap = {
+            "raw_total_pnl_pct": round(_raw_pnl, 2),
+            "capped_total_pnl_pct": round(_capped_pnl, 2),
+            "gap_pct": _cap_gap_pct,
+            "gap_share_pct": _cap_gap_share,
+            "n_picks_clamped_l2": int(s.get("n_picks_clamped_l2", 0)),
+            "cap_value_pct": 500.0,  # Layer-2 constant — see pnl_cap_thresholds_audit
+        }
         result.append(
             {
                 "name": name,
                 "active_picks": s["active"],
                 "closed_picks": s["closed"],
                 "resolved_picks": total,
+                "capped_vs_raw_pnl_gap": _capped_vs_raw_pnl_gap,
                 "zero_pnl": s["zero_pnl"],
                 "flat_picks": s["zero_pnl"],
                 "excluded_closed": s["excluded_closed"],
@@ -10473,6 +10526,104 @@ def _load_latest_ta_baseline() -> dict:
     except Exception as _e:
         log.warning("  TA baseline load failed (non-fatal): %s", _e)
         return {}
+
+
+def _load_swarm_picks_data(data_dir: Path) -> dict:
+    """Load Swarm Pick Tracking artifacts for the audit dashboard panel.
+
+    Reads three JSON files from ``data_dir`` (typically
+    ``audit_dashboard/data``):
+      * ``swarm_picks.json``        — raw pick records (list[dict])
+      * ``swarm_leaderboard.json``  — per-tier / per-class / per-persona / per-underlying-model rollup
+      * ``swarm_pattern_tags.json`` — winning/losing/sparse pattern cells
+
+    All three are graceful — missing or unreadable files yield empty defaults.
+
+    Returns a dict with the canonical keys consumed by the template panel
+    (see ``audit_dashboard/template.html`` Swarm Pick Tracking section):
+        {
+          "picks":       [ ... ],          # raw pick records
+          "leaderboard": { ... },          # passthrough of swarm_leaderboard.json
+          "patterns":    { ... },          # passthrough of swarm_pattern_tags.json
+          "summary":     {                 # computed from picks
+              "n_total": int,
+              "n_resolved": int,
+              "n_open": int,
+              "win_rate_pct": float,
+              "profit_factor": float | None,
+          },
+        }
+    """
+    out: dict = {"picks": [], "leaderboard": {}, "patterns": {}, "summary": {}}
+    try:
+        picks_path = Path(data_dir) / "swarm_picks.json"
+        if picks_path.exists():
+            with open(picks_path, "r", encoding="utf-8") as fh:
+                _picks = json.load(fh)
+                if isinstance(_picks, list):
+                    out["picks"] = _picks
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm_picks.json load failed (non-fatal): %s", _e)
+    try:
+        lb_path = Path(data_dir) / "swarm_leaderboard.json"
+        if lb_path.exists():
+            with open(lb_path, "r", encoding="utf-8") as fh:
+                _lb = json.load(fh)
+                if isinstance(_lb, dict):
+                    out["leaderboard"] = _lb
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm_leaderboard.json load failed (non-fatal): %s", _e)
+    try:
+        pt_path = Path(data_dir) / "swarm_pattern_tags.json"
+        if pt_path.exists():
+            with open(pt_path, "r", encoding="utf-8") as fh:
+                _pt = json.load(fh)
+                if isinstance(_pt, dict):
+                    out["patterns"] = _pt
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm_pattern_tags.json load failed (non-fatal): %s", _e)
+
+    # Compute summary stats from picks
+    n_total = len(out["picks"])
+    n_resolved = 0
+    wins = 0
+    losses = 0
+    gross_win_pct = 0.0
+    gross_loss_pct = 0.0
+    for p in out["picks"]:
+        outcome = p.get("outcome") if isinstance(p, dict) else None
+        if not outcome:
+            continue
+        n_resolved += 1
+        try:
+            pnl_pct = float(outcome.get("pnl_pct") or 0.0)
+        except (TypeError, ValueError):
+            pnl_pct = 0.0
+        if pnl_pct > 0:
+            wins += 1
+            gross_win_pct += pnl_pct
+        elif pnl_pct < 0:
+            losses += 1
+            gross_loss_pct += abs(pnl_pct)
+    win_rate_pct = round((wins / n_resolved) * 100.0, 1) if n_resolved else 0.0
+    if gross_loss_pct > 0:
+        profit_factor = round(gross_win_pct / gross_loss_pct, 2)
+    elif gross_win_pct > 0:
+        profit_factor = None  # division-by-zero edge (no losses) — keep None
+    else:
+        profit_factor = 0.0
+    out["summary"] = {
+        "n_total": n_total,
+        "n_resolved": n_resolved,
+        "n_open": n_total - n_resolved,
+        "wins": wins,
+        "losses": losses,
+        "win_rate_pct": win_rate_pct,
+        "profit_factor": profit_factor,
+        "gross_win_pct": round(gross_win_pct, 2),
+        "gross_loss_pct": round(gross_loss_pct, 2),
+    }
+    return out
 
 
 def _walkforward_promotion_gate(
@@ -13648,6 +13799,11 @@ def generate():
 
     # Asset class breakdown
     ac_breakdown = {}
+    # 2026-05-12 P0-#2: per-class symbol concentration accumulator.
+    # Tracks abs(pnl_pct) mass per symbol within each class so we can
+    # flag classes where a single ticker drives the headline edge.
+    # WARN default; BLOCK opt-in via ASSET_CLASS_CONCENTRATION_BLOCK env.
+    ac_sym_pnl: dict = {}
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
@@ -13662,6 +13818,7 @@ def generate():
                 "win_pnl": 0.0,
                 "loss_pnl": 0.0,
             }
+            ac_sym_pnl[ac] = {}
         b = ac_breakdown[ac]
         if p["status"] == "OPEN":
             b["active"] += 1
@@ -13671,6 +13828,9 @@ def generate():
                 continue  # Skip stale/snapshot closures from asset class stats
             pnl = float(p.get("pnl_pct", 0) or 0)
             b["pnl"] += pnl
+            sym = str(p.get("symbol") or "")
+            if sym:
+                ac_sym_pnl[ac][sym] = ac_sym_pnl[ac].get(sym, 0.0) + abs(pnl)
             if pnl > 0:
                 b["wins"] += 1
                 b["win_pnl"] += pnl
@@ -13700,6 +13860,51 @@ def generate():
         del b["loss_pnl"]
 
     asset_class_health = compute_asset_class_health(ac_breakdown)
+
+    # 2026-05-12 P0-#2: per-class symbol concentration disclosure.
+    # WARN default at share>=0.70; BLOCK opt-in via env at share>=0.85.
+    # Surfaces "CT=F drives 89% of COMMODITY PnL" so a phantom-class
+    # edge can be spotted without a system-level autopsy.
+    _ASSET_CLASS_CONCENTRATION_WARN = 0.70
+    _ASSET_CLASS_CONCENTRATION_BLOCK = float(
+        os.environ.get("ASSET_CLASS_CONCENTRATION_BLOCK_THRESHOLD", "0.85")
+    )
+    _ASSET_CLASS_CONCENTRATION_ENFORCE = (
+        os.environ.get("ASSET_CLASS_CONCENTRATION_ENFORCE", "0") == "1"
+    )
+    asset_class_concentration: dict = {}
+    for ac_key, sym_pnl_map in (ac_sym_pnl or {}).items():
+        if not sym_pnl_map:
+            asset_class_concentration[str(ac_key).upper()] = {
+                "top_symbol": None,
+                "top_share_pct": 0.0,
+                "is_concentrated_warn": False,
+                "is_concentrated_block": False,
+                "tier": "OK",
+            }
+            continue
+        _top_sym, _top_pnl_mass = max(sym_pnl_map.items(), key=lambda kv: kv[1])
+        _denom = sum(sym_pnl_map.values())
+        _share = (_top_pnl_mass / _denom) if _denom > 0 else 0.0
+        if _share >= _ASSET_CLASS_CONCENTRATION_BLOCK:
+            _tier = "BLOCK"
+        elif _share >= _ASSET_CLASS_CONCENTRATION_WARN:
+            _tier = "WARN"
+        else:
+            _tier = "OK"
+        asset_class_concentration[str(ac_key).upper()] = {
+            "top_symbol": _top_sym,
+            "top_share_pct": round(_share * 100, 2),
+            "top_symbol_pnl_mass_pct": round(_top_pnl_mass, 2),
+            "total_pnl_mass_pct": round(_denom, 2),
+            "is_concentrated_warn": _share >= _ASSET_CLASS_CONCENTRATION_WARN,
+            "is_concentrated_block": _share >= _ASSET_CLASS_CONCENTRATION_BLOCK,
+            "tier": _tier,
+            "sizing_block_applied": (
+                _share >= _ASSET_CLASS_CONCENTRATION_BLOCK
+                and _ASSET_CLASS_CONCENTRATION_ENFORCE
+            ),
+        }
 
     # =========================================================================
     # Hourly Performance by Asset Class (last 24 hours)
@@ -14991,6 +15196,7 @@ def generate():
             "by_asset_class": ac_breakdown,
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
+            "asset_class_concentration": asset_class_concentration,
             "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
             "smart_gate_failure_histogram": _build_smart_gate_failure_histogram(active),
         },
@@ -15007,6 +15213,14 @@ def generate():
         # Latest reports/tv_backtest_benchmark_*.json loaded for /audit dashboard.
         # Fail-open if no benchmark file present.
         "ta_baseline": _load_latest_ta_baseline(),
+
+        # ── Swarm Pick Tracking — consensus-driven multi-persona picks ──
+        # Reads audit_dashboard/data/swarm_{picks,leaderboard,pattern_tags}.json.
+        # Consumed by the "Swarm Pick Tracking" panel in template.html.
+        # Contract keys (template reads): swarm_picks_data.summary.*,
+        # .leaderboard.by_tier, .leaderboard.by_asset_class,
+        # .leaderboard.by_underlying_model, .picks[].
+        "swarm_picks_data": _load_swarm_picks_data(ROOT / "audit_dashboard" / "data"),
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
         # Top-level payload key. Live consumers:

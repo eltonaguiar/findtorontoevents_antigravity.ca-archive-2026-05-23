@@ -21,6 +21,7 @@ on:
       - 'audit_trail/zero_pnl_detector.py'
       - 'tools/cot_step7_friction_adjusted_mc.py'
       - 'tools/correlation_regime_sidecar.py'
+      - 'tools/verify_system_pf.py'
       - '.github/workflows/ab_analysis.yml'
   workflow_dispatch:
 
@@ -69,6 +70,16 @@ jobs:
         run: python -m tools.research.commodity_carry_momo || echo "commodity_carry_momo non-fatal"
         continue-on-error: true
 
+      - name: Verify all Tier-2 winners DB vs dashboard PF/WR/n
+        env:
+          DB_STOCKS_HOST: mysql.50webs.com
+          DB_STOCKS_USER: ejaguiar1_stocks
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_STOCKS_NAME: ejaguiar1_stocks
+          PYTHONUTF8: '1'
+        run: python tools/verify_system_pf.py --all-winners --pf-min 1.5 --wr-min 50 --mdd-max 20 --n-min 100 || echo "verify_system_pf non-fatal"
+        continue-on-error: true
+
       - name: Run CT=F friction-adjusted ROR MC + DSR gate
         env:
           DB_STOCKS_HOST: mysql.50webs.com
@@ -83,7 +94,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json audit_dashboard/data/commodity_carry_momo.json; do
+          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json audit_dashboard/data/commodity_carry_momo.json audit_dashboard/data/system_pf_verification.json; do
             [ -f "$f" ] && git add "$f" || true
           done
           if git diff --cached --quiet; then
