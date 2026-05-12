@@ -886,6 +886,11 @@ a:hover { text-decoration: underline; }
     }
     var d = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.performance &&
              window.DASHBOARD_DATA.performance.asset_class_health) || null;
+    // 2026-05-12 A5: per-class concentration disclosure (P0-#2 + A3 shipped).
+    // Surfaces single-symbol-class risk when class headline PF is driven
+    // primarily by one ticker (e.g. COMMODITY PF 3.89 is 75.6% CT=F).
+    var conc = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.performance &&
+                window.DASHBOARD_DATA.performance.asset_class_concentration) || null;
     if (!d) return;  // graceful: keep static text
     Object.keys(d).forEach(function(cls){
       var key = String(cls).toUpperCase();
@@ -898,8 +903,19 @@ a:hover { text-decoration: underline; }
       if (pf == null && wr == null && n == null) return;
       var t = tier(pf, wr, n);
       var labelColor = t.color;
-      span.innerHTML = '<strong style="color:' + labelColor + '">' + key + '</strong> &mdash; ' +
+      var html = '<strong style="color:' + labelColor + '">' + key + '</strong> &mdash; ' +
         t.label + ' (PF ' + fmt(pf, 2) + ', WR ' + fmt(wr, 1) + '%, n=' + (n != null ? n : '—') + ').';
+      var cRow = (conc && conc[key]) || null;
+      if (cRow && (cRow.tier === 'WARN' || cRow.tier === 'BLOCK')) {
+        var badgeColor = cRow.tier === 'BLOCK' ? '#ef4444' : '#f59e0b';
+        var label = cRow.honest_label || (
+          'WARN: ' + (cRow.top_symbol || '?') + ' drives ' + Math.round(cRow.top_share_pct || 0) + '% of class PnL'
+        );
+        html += ' <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:0.85em;font-weight:700;background:rgba(239,68,68,0.18);color:' +
+                badgeColor + ';border:1px solid ' + badgeColor + ';cursor:help" title="' +
+                String(label).replace(/"/g, '&quot;') + '">' + cRow.tier + ' single-symbol</span>';
+      }
+      span.innerHTML = html;
     });
     var asof = document.getElementById('major-goal-asof');
     var ts = window.DASHBOARD_DATA && (window.DASHBOARD_DATA.generated_at || (window.DASHBOARD_DATA.meta && window.DASHBOARD_DATA.meta.generated_at));
