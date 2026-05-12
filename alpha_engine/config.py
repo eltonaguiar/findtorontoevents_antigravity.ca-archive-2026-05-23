@@ -1623,6 +1623,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "carry_trade_momentum":             "sentiment",
     "inverse_carry_contrarian":         "carry",  # FOREX Rescue bonus edge (contrarian to carry-trade-momentum)
     "etf_economic_momentum":            "macro",  # PR-J 2026-05-12: FRED ISM+GDP+M2 momentum
+    "growth_stock_screener":            "momentum",  # PR-X 2026-05-12: starboi-63 5-stage RS+revenue growth screener
     "forex_mean_reversion_200d":        "trend",
     "jpy_risk_off":                     "sentiment",
     "dxy_correlation_regime":           "trend",
