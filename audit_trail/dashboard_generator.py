@@ -9306,12 +9306,20 @@ def collect_system_stats(active, closed, all_closed=None):
         if total >= 5 and s["wins"] > 0 and s["losses"] > 0 and avg_loss > 0:
             csr = round((wr / 100 * avg_win) / ((1 - wr / 100) * avg_loss), 2)
         # Max drawdown from cumulative PnL series
+        # 2026-05-11 SUPREME EDGE P0 #7: clamp each pnl element to [-100, 200]%
+        # on READ before cumulating. PR #876 added the writer-side clamp in
+        # mysql_sync 2026-05-09 but legacy rows pre-clamp can still emit
+        # -106,700% (FOREX unit corruption) which compounds into a 680% MDD
+        # per Kimi audit. Read-side clamp defends downstream metrics
+        # (Calmar, Recovery Factor) from any remaining poisoned rows.
         max_dd = 0.0
         if s["pnl_series"]:
             cum = 0.0
             peak = 0.0
             for p in s["pnl_series"]:
-                cum += p
+                # Clamp matches PR #876 [-100, 200] writer-side bounds
+                p_clamped = max(-100.0, min(200.0, float(p))) if p is not None else 0.0
+                cum += p_clamped
                 if cum > peak:
                     peak = cum
                 dd = peak - cum

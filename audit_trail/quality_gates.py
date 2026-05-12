@@ -1499,7 +1499,12 @@ BLOCKED_ASSET_SOURCE_PAIRS = {
 BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("FOREX", "MomentumEMA"),
     ("FOREX", "volume_spike_breakout"),
-    # ("FOREX", "myfxbook_retail_contrarian"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    # 2026-05-11 SUPREME EDGE re-block: TEMP UNBLOCK from 2026-05-08 was conditioned
+    # on phantom_expired < 10% which has NOT been achieved (still 100% per DB Health
+    # red-tier panel even post-Wave-1 unfreeze; outcome_resolver lag). Re-block
+    # restores test_fx_kill_switch.py + test_kill_2026_05_02_live_data.py expectations
+    # and aligns with master plan FOREX BLOCKED state machine + elite-score 70 floor.
+    ("FOREX", "myfxbook_retail_contrarian"),
     ("EQUITY", "ML Ranker"),
     # 2026-04: goldmine consensus on CRYPTO = 18-19% WR, -29 to -87% PnL.
     # Equity application retained (commented out of kill list 2026-04-05).
@@ -1542,7 +1547,9 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # subagents + Grok-4 review of #687): kill outright. Gate-level block
     # still allows historical attribution; mutations of the strategy can be
     # researched separately per docs/MUTATION_THREE_AXIS_PROTOCOL.md.
-    # ("FOREX", "forex_carry_momentum"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    # 2026-05-11 SUPREME EDGE re-block: same logic as myfxbook_retail_contrarian above.
+    # phantom_expired condition not met. Restores CI Tests green.
+    ("FOREX", "forex_carry_momentum"),
     # goldmine_6x_consensus EQUITY: extends the same goldmine consensus
     # destruction pattern blocked on 1x/2x/3x/4x above. Live data 2026-05-02:
     # n=16 closed picks over 30d, 0% WR, -55.41% sum PnL. The previous
@@ -1550,6 +1557,79 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # is the highest-leverage variant of the same broken signal source.
     # Cross-AI consensus (Kimi #689 + Claude subagent verification).
     ("EQUITY", "goldmine_6x_consensus"),
+    # ── 2026-05-11 SUPREME EDGE P0 #3: baby_strats:crypto_soc_* overfit quarantine ──
+    # fwd_vs_bt_divergence flagged ~12 strategies in this family; Antigravity audit
+    # (Gemini WIP, 2026-05-11) named 3 worst by forward-decay severity:
+    #   crypto_soc_proxy_decoupling_a03_v1     decay -32.2% (severity 5.73)
+    #   crypto_soc_delta_divergence_a07_v1     decay -21.6% (severity 4.93)
+    #   crypto_soc_orderflow_absorption_a07_v1 decay -14.8% (severity 4.76)
+    # Family signature: 66% backtest WR vs 32% live WR (Kimi audit). Surgical
+    # per-strategy quarantine per docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md.
+    # Remaining 23 baby_strats:crypto_soc_* variants queued for follow-up PR;
+    # MIN_ELITE_SCORE_BY_CLASS["CRYPTO"]=70 floor cuts most low-quality emissions
+    # while explicit enumeration is in progress.
+    # Refs: reports/baby_strats_overfit_quarantine_proposal_2026_05_10.md,
+    # updates/2026-05-11-money-maker-master-plan.html
+    ("CRYPTO", "crypto_soc_proxy_decoupling_a03_v1"),
+    ("CRYPTO", "crypto_soc_delta_divergence_a07_v1"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a07_v1"),
+    # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
+    # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
+    #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
+    #     BLOCKED per Codex state machine; this strategy was the largest single
+    #     contributor. Add to BLOCKED_ASSET_STRATEGY_PAIRS at FUTURES.
+    #   MeanReversionBB: 7d WR 25% vs baseline 60% (-35pp). Class-agnostic
+    #     mean-reversion BB strategy; drift_alert TRUE in master plan suggests
+    #     regime-broken. Block across CRYPTO + EQUITY (the 2 classes it emits to).
+    # Mutation-before-kill protocol satisfied: alerts are dashboard-auto-flagged
+    # from rolling 7d window vs cumulative baseline — already statistical, not
+    # gut-call.
+    ("FUTURES", "futures_momentum"),
+    ("CRYPTO", "MeanReversionBB"),
+    ("EQUITY", "MeanReversionBB"),
+    # ── 2026-05-12 MEMECOIN class-wide quarantine (Kimi F13/F14 + 5-agent synthesis) ──
+    # Kimi edge audit 2026-05-11 (`reports/kimi_edge_audit_2026-05-11/metrics_by_asset_class.csv`):
+    #   MEMECOIN class: n=1869, WR 15.7%, avg_return -3.58%, Sharpe -2.79, PF 0.50.
+    # Production raw_picks_clean confirms PF 0.58 / WR 31.6% at n=123,648 emission
+    # volume — no edge anywhere in the class. F13 separately flagged `meme_signals`
+    # as a synthetic PEPE/PEPE2 training fixture leaking into live picks
+    # (`tools/ghost_sweep_2026_05_08.py:36`, `tools/recon_uncharted_tables.py:141`).
+    # Both Agent B and Agent D from the 2026-05-12 5-subagent swarm flagged MEMECOIN
+    # as MISSING from the master plan blocked list. Block enumerates every distinct
+    # `strategy` value observed emitting MEMECOIN picks in the Kimi raw audit CSV
+    # (the gate at line 2814 / 4745 does exact-tuple match, no wildcard support).
+    # Mutate-before-kill exempt: class-level PF 0.50 over 1869 trades + synthetic
+    # fixture root cause = structurally broken, not regime drift.
+    # Refs: reports/kimi_edge_audit_2026-05-11/, updates/2026-05-12-5-agent-synthesis.md
+    ("MEMECOIN", "meme_signals"),
+    ("MEMECOIN", "incubator_gainer"),
+    ("MEMECOIN", "quan_engine"),
+    ("MEMECOIN", "meta_strategy"),
+    ("MEMECOIN", "goldmine_meme"),
+    ("MEMECOIN", "sandbox_opposite"),
+    ("MEMECOIN", "opposite_day"),
+    ("MEMECOIN", "ema_stack"),
+    ("MEMECOIN", "macd_rsi_confluence"),
+    ("MEMECOIN", "predictions"),
+    ("MEMECOIN", "FearGreedReversal"),
+    ("MEMECOIN", "AltseasonRotation"),
+    ("MEMECOIN", "hurst_mean_reversion"),
+    ("MEMECOIN", "fractal_sr_bounce"),
+    ("MEMECOIN", "volume_spike_breakout"),
+    ("MEMECOIN", "winner_pattern_precursor"),
+    ("MEMECOIN", "inverse_winner_pattern_precursor"),
+    ("MEMECOIN", "st_obv_support_divergence"),
+    ("MEMECOIN", "coinglass_funding_confluence"),
+    ("MEMECOIN", "coinglass_leverage_squeeze"),
+    ("MEMECOIN", "kimi_tracker"),
+    ("MEMECOIN", "Kimi LGBM Feature Proxy"),
+    ("MEMECOIN", "Correlation - KAMA Adaptive"),
+    ("MEMECOIN", "SCALP"),
+    ("MEMECOIN", "justin_rsi_divergence_v2"),
+    ("MEMECOIN", "justin_ema9_pullback_v2"),
+    ("MEMECOIN", "justin_breakout_volume_v2"),
+    ("MEMECOIN", "justin_trend_follow_v2"),
+    ("MEMECOIN", "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack"),
 }
 
 
@@ -1723,6 +1803,27 @@ def _ratio(value: Any) -> float:
     if val > 1:
         return val / 100.0
     return val
+
+
+def _normalize_confidence(value: Any) -> float:
+    """Normalize confidence to a 0-1 ratio, defending against 0-10 scale leakage.
+
+    SUPREME EDGE 2026-05-11 P0 #9 BONUS finding: prod DB has mixed-scale
+    confidence values — 984 rows in trading_picks + 1,038 in at_local_picks
+    (~2k total) carry values up to 9.9999 (0-10 scale) alongside the canonical
+    0-1 scale rows from named-strategy writers. Un-named-strategy writers leak.
+
+    This helper clamps to [0, 1] and divides by 10 when value > 1 (treats >1 as
+    0-10 scale). Safe no-op on already-normalized 0-1 values. Caps at 1.0 so
+    legitimate ceiling values (e.g. 0.99 or 1.0) survive unchanged.
+    """
+    val = _float(value)
+    if val < 0:
+        return 0.0
+    if val > 1.0:
+        # 0-10 scale leakage — divide and clamp
+        val = val / 10.0
+    return min(val, 1.0)
 
 
 def _int(value: Any) -> int:
@@ -2356,7 +2457,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Forex-specific confidence calibration guard:
     # high confidence with weak sample should not rank as premium by default.
     if _asset_class == "FOREX":
-        _fx_conf = _float(pick.get("confidence", 0))
+        _fx_conf = _normalize_confidence(pick.get("confidence", 0))
         if _fx_conf >= 0.75 and (_edge_trades < 10 or _edge_wr < 0.52):
             score -= 8
             penalties.append(
@@ -2368,7 +2469,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   These are high-confidence picks from low-quality strategies — deadly combo
     #   RECALIBRATED 2026-04-05: Reduced from -25 to -18 for 0.90-0.95 bucket
     _elite = _float(pick.get("elite_score", 0))
-    _conf_raw = _float(pick.get("confidence", 0))
+    _conf_raw = _normalize_confidence(pick.get("confidence", 0))
     if _conf_raw >= 0.65 and 0 < _elite < 40:
         # Tiered penalty based on confidence level
         if _conf_raw >= 0.90:
@@ -2543,7 +2644,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     #   0.95-1.00 = 43.6% WR (n=78, -1.25% avgPnL).
     # Previous 2026-04-03 claim (87.4% sweet spot, 22.2% overconf) was from n=1000
     # older sample — revised down but pattern holds: 0.75-0.84 is best, 0.90+ worst.
-    conf = _float(pick.get("confidence", 0))
+    conf = _normalize_confidence(pick.get("confidence", 0))
     if conf >= 0.95:
         # 43.6% WR but -1.25% avgPnL = still losing money
         score -= 12
@@ -3233,7 +3334,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     # Data: confidence 70-80% = 64% WR (only profitable band)
     # Data: R:R 1.2-1.5 = 67% WR (best bracket)
     # Combined: if both in optimal range, big boost
-    _conf = _float(pick.get("confidence", 0))
+    _conf = _normalize_confidence(pick.get("confidence", 0))
     if _conf > 1:
         _conf = _conf / 100  # normalize
     _rr = _float(pick.get("rr", pick.get("rr_ratio", pick.get("risk_reward", 0))))
@@ -4030,6 +4131,48 @@ PROVEN_SYMBOL_BOOSTS: Dict[str, int] = {
 }
 
 
+_DOW_GATE_ENABLED = os.environ.get("AUDIT_DOW_GATE", "0") == "1"
+
+# 2026-05-11 SUPREME EDGE — day-of-week worst-day kill list per Kimi audit
+# (reports/kimi_edge_audit_2026-05-11/day_of_week_performance.csv).
+# CRYPTO: Monday avg -16.9% / Wednesday avg -13.9% (worst 2 days).
+# MEMECOIN: Saturday avg -15.5%. Other classes: insufficient sample.
+# Gate behavior: when AUDIT_DOW_GATE=1 env set + pick falls on worst day for
+# its asset_class, require confidence>=0.70 normalized to pass. Default OFF.
+_DOW_KILL = {
+    "CRYPTO": {"Monday", "Wednesday"},
+    "MEMECOIN": {"Saturday"},
+}
+
+
+def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
+    """SUPREME EDGE day-of-week gate (default OFF via AUDIT_DOW_GATE env)."""
+    if not _DOW_GATE_ENABLED:
+        return True
+    asset_class = str(pick.get("asset_class", "") or "").upper().strip()
+    kill_days = _DOW_KILL.get(asset_class)
+    if not kill_days:
+        return True
+    # Derive day-of-week from created_at / timestamp
+    try:
+        from datetime import datetime
+        ts = pick.get("created_at") or pick.get("timestamp") or ""
+        if not ts:
+            return True
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00").split("+")[0])
+        dow = dt.strftime("%A")
+    except Exception:
+        return True
+    if dow not in kill_days:
+        return True
+    # Worst-day pick — override only if confidence >= 0.70 normalized
+    conf = _normalize_confidence(pick.get("confidence", 0))
+    if conf < 0.70:
+        logger.debug(f"DOW gate reject: {asset_class} {dow} conf={conf:.2f}")
+        return False
+    return True
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -4040,6 +4183,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
+    if not _passes_dow_gate(pick):
+        return False
     # Auto-generate ID if missing
     pick_id = str(pick.get("id", "") or "").strip()
     if not pick_id or pick_id.lower() in ("", "none", "null", "nan"):
@@ -5086,7 +5231,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         logger.debug(f"Smart gate: R:R {rr} exceeds ceiling {SMART_PICKS_MAX_RR}")
         return False
 
-    conf = _float(pick.get("confidence", 0))
+    conf = _normalize_confidence(pick.get("confidence", 0))
     _raw_trust_score = pick.get("trust_score")
     trust_score = _float(_raw_trust_score) if _raw_trust_score is not None else None
     trust_label = str(pick.get("trust_label", "") or "").upper()
@@ -5464,7 +5609,12 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
         score -= 5
 
     # 5. Confidence sweet spot (0-10 pts) — 0.7-0.8 = 61.8% WR
-    conf = _float(pick.get("confidence", 0))
+    # 2026-05-11 SUPREME EDGE P0 #9: use _normalize_confidence (not _float) to
+    # defend against the 0-10 scale leakage in trading_picks (~2k mixed-scale
+    # rows per tools/audit_confidence_schema.py). Without normalization, a
+    # legacy 10.000 confidence inflates this component to 10 pts despite the
+    # underlying signal being calibration-inverted per P0 #9 verify.
+    conf = _normalize_confidence(pick.get("confidence", 0))
     if 0.70 <= conf <= 0.80:
         score += 10  # Empirical sweet spot
     elif 0.55 <= conf < 0.70:
@@ -5651,7 +5801,7 @@ def get_pick_rationale(pick: Dict[str, Any]) -> Dict[str, Any]:
     # Smart gate checks (if applicable)
     if all(checks.values()):
         score = _smart_floor_score(pick)
-        conf = _float(pick.get("confidence", 0))
+        conf = _normalize_confidence(pick.get("confidence", 0))
         ml = _float(pick.get("ml_score", 0))
 
         smart_checks = {

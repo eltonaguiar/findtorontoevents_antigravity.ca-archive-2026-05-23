@@ -213,7 +213,7 @@ TRAIL_ACTIVATE_PCT = 0.04
 # ---------------------------------------------------------------------------
 # binance_smart_money: 45.8% WR, -0.21% PnL — net loser
 # hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
-BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade', 'quan_engine_scalp', 'claude_gainer_st']  # claude_gainer_st: 26.5% WR, -355% total PnL, 778/790 PROVEN picks (2026-05-01 fix)
+BLACKLISTED_STRATEGIES = ['binance_smart_money', 'hl_funding_fade', 'quan_engine_scalp', 'claude_gainer_st', 'kimi_signal_tracking']  # kimi_signal_tracking: -954% PnL / PF 0.26 (SUPREME EDGE P0 #2, 2026-05-11); claude_gainer_st: 26.5% WR / -355% total PnL / 778/790 PROVEN picks (2026-05-01 fix)
 BLACKLISTED_EXCHANGES = ['bitget']
 
 # ---------------------------------------------------------------------------
@@ -234,10 +234,10 @@ BLACKLISTED_EXCHANGES = ['bitget']
 MIN_ELITE_SCORE_FOR_PICKS = 70  # fallback / legacy callers (CRYPTO default)
 MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     "CRYPTO":    70,  # preserves original intent; CRYPTO pool bleeds at <70
-    "EQUITY":    50,  # top ~22% of closed EQUITY picks; still strict
+    "EQUITY":    60,  # 2026-05-11: raised 50→60 per Antigravity audit (T2-Ready PF 1.43; tighten admission)
     "ETF":       50,  # matches EQUITY calibration (small sample n=75)
-    "FOREX":     50,  # conservative given small recent sample
-    "COMMODITY": 50,
+    "FOREX":     70,  # 2026-05-11: raised 50→70 per SUPREME EDGE P0 #4 — FOREX PF 0.28 sub-floor; hard-cap admission until PF≥0.8
+    "COMMODITY": 65,  # 2026-05-11: raised 50→65 per Antigravity audit (recent PF 1.09 deteriorating from 1.78)
     "BOND":      40,  # smallest sample (n=17); widest floor
 }
 
