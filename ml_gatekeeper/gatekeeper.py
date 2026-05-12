@@ -21,6 +21,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections import defaultdict
 
+try:
+    from ml_gatekeeper.ab_router import ABRouter
+except Exception:
+    ABRouter = None
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -608,8 +613,30 @@ def score_active_picks(model_bundle, strategy_router):
     strat_router = strategy_router.get("strategies", {})
     source_router = strategy_router.get("sources", {})
 
+    # Phase B A/B router wire-up (env-flag gated; default OFF = zero behavior change)
+    ab_router = None
+    if os.environ.get("ML_GATE_AB_ENABLED", "0") == "1" and ABRouter is not None:
+        old_path = MODEL_DIR / "gatekeeper_old.joblib"
+        new_path = MODEL_DIR / "gatekeeper_new.joblib"
+        if old_path.exists() and new_path.exists():
+            try:
+                ab_router = ABRouter(old_model_path=str(old_path), new_model_path=str(new_path))
+            except Exception as e:
+                print(f"[gatekeeper] ABRouter init failed: {e}")
+                ab_router = None
+        else:
+            print("[gatekeeper] ML_GATE_AB_ENABLED=1 but gatekeeper_old/new.joblib missing; skipping A/B")
+
     scored_picks = []
     for pick in active:
+        if ab_router is not None:
+            pid = str(pick.get("pick_id") or pick.get("id") or pick.get("symbol", ""))
+            try:
+                ab_res = ab_router.score(pid, {}, strategy_id=str(pick.get("strategy") or ""))
+                pick["_ab_arm"] = ab_res.arm
+                pick["_ab_model_version"] = ab_res.model_version
+            except Exception as e:
+                print(f"[gatekeeper] ABRouter.score failed for {pid}: {e}")
         features = extract_features(pick)
         X = np.array([features], dtype=np.float64)
         X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
