@@ -63,8 +63,36 @@ WEAK_SOURCES = {"ml_crypto_pred", "goldmine_stocks", "fast_stocks_competition", 
 ASSET_CLASS_MAP = {"CRYPTO": 0, "FOREX": 1, "EQUITY": 2, "COMMODITY": 3, "ETF": 4, "BOND": 5, "FUTURES": 6}
 
 
+# ── Target-leakage feature indices (2026-05-12 swarm master plan THE ONE THING)
+#
+# The 3-round quant swarm (reports/quant_rescue_master_plan_2026-05-12.md)
+# identified `forward_wr` (idx 5), `strat_fwd_wr` (idx 6), `eb_forward_wr`
+# (idx 19), `age_hours` (idx 30) as TARGET-leakage features. Each is a
+# downstream proxy of the very outcome the model predicts (per Renaissance
+# + Two Sigma + AQR + Bridgewater R3 reviews). The +9.21pp CV lift is partly
+# illusory — model is rolling its own outcome forward.
+#
+# When env var `ML_GATE_DROP_LEAKAGE=1` is set, the values at these indices
+# are masked to 0 in BOTH training and scoring. Model trained with the flag
+# learns to ignore them; scoring with the flag sees zeros for consistency.
+# Bundle field `dropped_leakage_features` records the masked set so the
+# scoring path can verify train/score parity.
+#
+# A/B sleeve design captured at reports/ml_gatekeeper_ab_sleeve_design_2026-05-12.md.
+_LEAKAGE_FEATURE_INDICES = (5, 6, 19, 30)  # forward_wr, strat_fwd_wr, eb_forward_wr, age_hours
+
+
+def _drop_leakage_enabled() -> bool:
+    """Return True if env flag ML_GATE_DROP_LEAKAGE is set."""
+    return os.environ.get("ML_GATE_DROP_LEAKAGE", "").strip().lower() in ("1", "true", "yes")
+
+
 def extract_features(pick):
-    """Extract features from a single pick dict. All from REAL fields."""
+    """Extract features from a single pick dict. All from REAL fields.
+
+    When `ML_GATE_DROP_LEAKAGE=1`, target-leakage feature values are masked
+    to 0 (see _LEAKAGE_FEATURE_INDICES + module docstring).
+    """
     eb = pick.get("elite_breakdown") or pick.get("_scoreBreakdown") or {}
 
     # Top-level scores (all real, computed by quality_gates from actual data)
@@ -129,7 +157,7 @@ def extract_features(pick):
     tf_map = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440, "1w": 10080}
     timeframe_min = tf_map.get(tf_raw, 60)
 
-    return [
+    features = [
         elite, method_a, ml_comp, confidence, trust,
         fwd_wr, strat_fwd_wr, strat_fwd_pf, strat_fwd_trades, fwd_trades,
         rr_capped, tp_dist, sl_dist,
@@ -141,6 +169,11 @@ def extract_features(pick):
         wf_pass, wf_pval,
         age_capped, timeframe_min,
     ]
+    # Target-leakage masking (per swarm master plan THE ONE THING)
+    if _drop_leakage_enabled():
+        for idx in _LEAKAGE_FEATURE_INDICES:
+            features[idx] = 0.0
+    return features
 
 
 FEATURE_NAMES = [
@@ -376,7 +409,11 @@ def train_model(X, y, meta):
     # fixed weights that normalize by a stale base rate (0.43)
     score_weights = _fit_score_weights(oof_probs, y_arr, meta, iso_cal)
 
-    # Save models
+    # Save models — stamp leakage-masking state so scoring can verify parity
+    _leakage_dropped = _drop_leakage_enabled()
+    dropped_feature_names = (
+        [FEATURE_NAMES[i] for i in _LEAKAGE_FEATURE_INDICES] if _leakage_dropped else []
+    )
     model_bundle = {
         "gb": final_gb,
         "rf": final_rf,
@@ -385,6 +422,11 @@ def train_model(X, y, meta):
         "score_weights": score_weights,
         "feature_names": FEATURE_NAMES,
         "n_features": len(FEATURE_NAMES),
+        # 2026-05-12: leakage-purge stamping
+        "leakage_dropped": _leakage_dropped,
+        "dropped_feature_names": dropped_feature_names,
+        "dropped_feature_indices": list(_LEAKAGE_FEATURE_INDICES) if _leakage_dropped else [],
+        "trained_at_iso": datetime.utcnow().isoformat() + "Z",
     }
     model_path = MODEL_DIR / "gatekeeper_model.joblib"
     joblib.dump(model_bundle, model_path)
