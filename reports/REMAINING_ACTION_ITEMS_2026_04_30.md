@@ -1315,6 +1315,24 @@ note.
 | 2 | V2 | ⏳ still pending — 0/3500 EQUITY×POSITION closed; self-resolves |
 | 22 | B10 | ⏳ blocked on n≥10 UEPS closes; earliest ~2026-05-15 |
 
+**2026-05-12 loop iteration findings (~this run, post-B13-merge run):**
+- **V1**: ✅ re-confirmed — 0/44 active picks carry ueps (5/198 active_raw carry source_system=ueps; UEPS bypass flag OFF until 2026-05-15 by design; criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0/3500 EQUITY×POSITION closed picks. Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes (flag output observed in --dry-run).
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows "Portfolio tracker update 2026-05-12 03:30 UTC [skip ci]".
+- **V6**: ✅ re-confirmed — 44/44 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B10**: ⏳ blocked — 0 UEPS closed picks; n≥10 closes required; UEPS bypass flag enables ~2026-05-15 (3 days away); B10 KPI panel realistically unblocks ~2026-05-22 (after bypass enables + some picks close).
+- **B22**: 🛑 ESCALATED — operator decision has been pending since 2026-04-30 (12 days). Options: (1) status-quo — recommended, meme picks already flow via existing scanners + concept_family=meme_coin tag; (2) dedicated meme producer — new substantial scope; (3) retire meme_coin concept. No autonomous loop action possible without operator choice. Marking 🛑 per §7 stop criteria.
+- **7-day expiry**: Loop started 2026-04-30; 7-day expiry was 2026-05-07 (5 days ago). Loop continued past expiry due to active B13 work. B13 is now ✅ merged. Per protocol, writing `reports/LOOP_CONTINUATION_2026-05-12.md` since items remain at expiry.
+- **Consecutive no-progress count: 1** (prior run reset to 0 on B13 merge discovery; this run: no V flips, no 🟢 row consumed). No escalation yet (3 required).
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 22 | B10 | ⏳ blocked — UEPS bypass enables ~2026-05-15; n≥10 UEPS closes needed; realistically ~2026-05-22 |
+| 35 | B22 | 🛑 ESCALATED — operator decision pending 12 days; see `reports/LOOP_CONTINUATION_2026-05-12.md` |
+
 ## 7. When to stop
 
 The loop completes when:
