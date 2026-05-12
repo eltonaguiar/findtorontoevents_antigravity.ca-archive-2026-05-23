@@ -1,114 +1,64 @@
 {
-  "generated_at": "2026-05-08T15:00:00+00:00",
+  "generated_at": "2026-05-12T05:59:24.413441+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
   "checks": {
-    "pnl_integrity": {
-      "name": "pnl_integrity",
-      "ok": true,
-      "elapsed_s": 5.2,
-      "attempts": 1,
-      "tier_label": "Tier 1",
-      "data": {
-        "sampled": 100000,
-        "gt1pct_mismatch": 58000,
-        "gt001pct_mismatch": 79900,
-        "mismatch_pct": 58.0,
-        "tier": "red",
-        "threshold_pass": false
-      }
-    },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 45.0,
+      "elapsed_s": 0.0,
       "attempts": 1,
-      "tier_label": "Tier 1",
       "data": {
-        "total_ghost_rows": 655000,
-        "cohort_count": 18,
+        "total_ghost_rows": 0,
+        "cohort_count": 0,
         "top_cohorts": [],
-        "tier": "red",
-        "threshold_pass": false
-      }
+        "per_class_errors": {
+          "CRYPTO": "ModuleNotFoundError: No module named 'pymysql'",
+          "MEMECOIN": "ModuleNotFoundError: No module named 'pymysql'",
+          "FOREX": "ModuleNotFoundError: No module named 'pymysql'",
+          "EQUITY": "ModuleNotFoundError: No module named 'pymysql'",
+          "FUTURES": "ModuleNotFoundError: No module named 'pymysql'",
+          "ETF": "ModuleNotFoundError: No module named 'pymysql'",
+          "PENNY_STOCK": "ModuleNotFoundError: No module named 'pymysql'",
+          "COMMODITY": "ModuleNotFoundError: No module named 'pymysql'",
+          "UNKNOWN": "ModuleNotFoundError: No module named 'pymysql'"
+        },
+        "tier": "green",
+        "threshold_pass": true
+      },
+      "tier_label": "Tier 1"
+    },
+    "pnl_integrity": {
+      "name": "pnl_integrity",
+      "ok": false,
+      "elapsed_s": 6.0,
+      "attempts": 3,
+      "error": "ModuleNotFoundError: No module named 'pymysql'",
+      "tier_label": "Tier 1"
     },
     "open_bloat": {
       "name": "open_bloat",
-      "ok": true,
-      "elapsed_s": 3.0,
-      "attempts": 1,
-      "tier_label": "Tier 1",
-      "data": {
-        "open_count": 26963524,
-        "last_terminal_write": "2026-04-02 12:00:00",
-        "hours_since_last_close": 840,
-        "validator_frozen": true,
-        "tier": "red",
-        "threshold_pass": false
-      }
-    },
-    "phantom_expired": {
-      "name": "phantom_expired",
-      "ok": true,
-      "elapsed_s": 2.5,
-      "attempts": 1,
-      "tier_label": "Tier 2",
-      "data": {
-        "by_class": [
-          {
-            "asset_class": "EQUITY",
-            "phantom_pct": 100.0
-          }
-        ],
-        "worst_phantom_pct": 100.0,
-        "tier": "red",
-        "threshold_pass": false
-      }
-    },
-    "outcome_coverage": {
-      "name": "outcome_coverage",
-      "ok": true,
-      "elapsed_s": 2.0,
-      "attempts": 1,
-      "tier_label": "Tier 2",
-      "data": {
-        "raw_picks_total": 136374,
-        "raw_picks_resolved": 121,
-        "raw_resolved_pct": 0.0887,
-        "trading_picks_total": 64208,
-        "trading_picks_resolved": 7093,
-        "trading_resolved_pct": 11.05,
-        "tier": "red",
-        "threshold_pass": false
-      }
+      "ok": false,
+      "elapsed_s": 6.0,
+      "attempts": 3,
+      "error": "ModuleNotFoundError: No module named 'pymysql'",
+      "tier_label": "Tier 1"
     },
     "won_pnl_contradiction": {
       "name": "won_pnl_contradiction",
-      "ok": true,
-      "elapsed_s": 0.15,
-      "attempts": 1,
-      "tier_label": "Tier 3",
-      "data": {
-        "by_status": [
-          {
-            "status": "WON",
-            "n": 2555,
-            "avg_pnl": -40.72,
-            "negative_pnl_count": 1
-          }
-        ],
-        "contradiction_detected": true,
-        "tier": "red",
-        "threshold_pass": false
-      }
+      "ok": false,
+      "elapsed_s": 6.0,
+      "attempts": 3,
+      "error": "ModuleNotFoundError: No module named 'pymysql'",
+      "tier_label": "Tier 3"
     }
   },
   "overall": {
-    "elapsed_s": 57.85,
-    "checks_run": 6,
-    "checks_passed": 0,
-    "checks_failed": 6,
-    "any_red": true
+    "elapsed_s": 18.0,
+    "checks_run": 4,
+    "checks_passed": 1,
+    "checks_failed": 3,
+    "any_red": false
   }
 }
