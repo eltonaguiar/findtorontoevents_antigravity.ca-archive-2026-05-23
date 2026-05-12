@@ -755,6 +755,208 @@ def score_active_picks(model_bundle, strategy_router):
 
 
 # ---------------------------------------------------------------------------
+# A/B Sleeve scoring (2026-05-12) — completes Phase B-E of THE ONE THING
+#
+# Loads BOTH gatekeeper_old.joblib (with leakage features) and
+# gatekeeper_new.joblib (leakage-purged via ML_GATE_DROP_LEAKAGE=1 train).
+# Hash-buckets each active pick on md5(pick_id) mod 2:
+#   even → OLD  → active_picks.json (existing path; production today)
+#   odd  → NEW  → active_picks_ab_new.json
+# Both files committed each cron via the workflow commit-list.
+#
+# Decision: after 30 days (extendable to 45d for low-volume classes),
+# compute one-sided z-test on realized 30-day WR. If WR_NEW > WR_OLD + 2pp
+# with p<0.10, NEW wins and replaces production.
+#
+# Auto-rollback: if active_picks_ab_new.json is empty/null for 7
+# consecutive cron cycles, freeze NEW emission and alert.
+# ---------------------------------------------------------------------------
+
+MODEL_DIR_OLD = MODEL_DIR / "gatekeeper_old.joblib"
+MODEL_DIR_NEW = MODEL_DIR / "gatekeeper_new.joblib"
+ACTIVE_PICKS_AB_NEW_OUT = MODEL_DIR.parent / "data" / "active_picks_ab_new.json"
+
+
+def _hash_bucket(pick_id: str) -> int:
+    """Deterministic 0/1 bucket via md5(pick_id) mod 2.
+
+    Replayable: same pick_id always routes to same sleeve across cron cycles.
+    Independent of arrival order (avoids temporal correlation bias).
+    """
+    if not pick_id:
+        return 0
+    return hashlib.md5(str(pick_id).encode("utf-8")).digest()[0] % 2
+
+
+def _stamp_sleeve(pick: dict, sleeve: str, bundle: dict) -> dict:
+    """Add A/B metadata so downstream analysis can attribute outcomes."""
+    pick = dict(pick)  # shallow copy
+    pick["_ab_sleeve"] = sleeve
+    pick["_ab_model_trained_at"] = bundle.get("trained_at_iso")
+    pick["_ab_leakage_dropped"] = bundle.get("leakage_dropped", False)
+    pick["_ab_dropped_feature_names"] = bundle.get("dropped_feature_names", [])
+    return pick
+
+
+def score_active_picks_ab(strategy_router):
+    """A/B sleeve scoring. Requires BOTH gatekeeper_old.joblib and
+    gatekeeper_new.joblib to exist. Falls back to single-model
+    `score_active_picks()` if either is missing.
+    """
+    import joblib
+
+    if not (MODEL_DIR_OLD.exists() and MODEL_DIR_NEW.exists()):
+        print("[gatekeeper-ab] OLD or NEW bundle missing; falling back to single-model scoring")
+        # Load whichever exists, or the default name
+        default = MODEL_DIR / "gatekeeper_model.joblib"
+        if default.exists():
+            bundle = joblib.load(default)
+            return score_active_picks(bundle, strategy_router)
+        return []
+
+    bundle_old = joblib.load(MODEL_DIR_OLD)
+    bundle_new = joblib.load(MODEL_DIR_NEW)
+
+    # Sanity: NEW bundle should have leakage_dropped=True
+    if not bundle_new.get("leakage_dropped", False):
+        print("[gatekeeper-ab] WARNING: NEW bundle reports leakage_dropped=False; "
+              "rerun train with ML_GATE_DROP_LEAKAGE=1")
+
+    if not DASHBOARD_DATA.exists():
+        print("[gatekeeper-ab] No dashboard_data.json; skipping")
+        return []
+
+    data = json.loads(DASHBOARD_DATA.read_text(encoding="utf-8"))
+    active = data.get("picks", {}).get("active", [])
+    if not active:
+        print("[gatekeeper-ab] No active picks to score")
+        return []
+
+    old_picks: list = []
+    new_picks: list = []
+    for pick in active:
+        pid = pick.get("id") or pick.get("symbol", "") + str(pick.get("timestamp", ""))
+        bucket = _hash_bucket(pid)
+        if bucket == 0:
+            old_picks.append(pick)
+        else:
+            new_picks.append(pick)
+
+    print(f"[gatekeeper-ab] {len(active)} active picks → OLD={len(old_picks)}, NEW={len(new_picks)}")
+
+    # Score each sleeve with its bundle; reuses existing single-model
+    # extract→ensemble→calibrate→gate path. The extract_features call
+    # honors ML_GATE_DROP_LEAKAGE at runtime, so NEW bundle's scoring
+    # must run with the env var set to match training.
+    def _score_subset(picks, bundle, leakage_env_force):
+        # Temporarily set/unset env to match the bundle's training
+        original = os.environ.get("ML_GATE_DROP_LEAKAGE")
+        if leakage_env_force:
+            os.environ["ML_GATE_DROP_LEAKAGE"] = "1"
+        elif "ML_GATE_DROP_LEAKAGE" in os.environ:
+            del os.environ["ML_GATE_DROP_LEAKAGE"]
+        # Patch DASHBOARD_DATA temporarily by writing a subset file? No.
+        # Cheaper: monkey-patch the active list. Simplest: re-call
+        # score_active_picks but with a one-shot DASHBOARD_DATA override
+        # via the global. For surgical correctness, replicate the inner
+        # scoring loop here.
+        import numpy as np
+        gb, rf, scaler = bundle["gb"], bundle["rf"], bundle["scaler"]
+        iso_cal = bundle.get("iso_calibrator")
+        score_weights = bundle.get("score_weights")
+        strat_router = strategy_router.get("strategies", {})
+        source_router = strategy_router.get("sources", {})
+
+        scored = []
+        for pick in picks:
+            features = extract_features(pick)
+            X = np.array([features], dtype=np.float64)
+            X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
+            X_scaled = scaler.transform(X)
+            gb_prob = gb.predict_proba(X_scaled)[0][1]
+            rf_prob = rf.predict_proba(X_scaled)[0][1]
+            raw_ml_prob = 0.6 * gb_prob + 0.4 * rf_prob
+            ml_prob = float(iso_cal.transform([raw_ml_prob])[0]) if iso_cal is not None else raw_ml_prob
+
+            strat = (pick.get("strategy") or "").lower()
+            strat_info = strat_router.get(strat, {})
+            strat_smoothed_wr = strat_info.get("smoothed_wr", 0.43)
+            source = (pick.get("source_system") or "").lower()
+            source_info = source_router.get(source, {})
+            source_wr = source_info.get("smoothed_wr", 0.43)
+
+            if score_weights is not None:
+                w_ml = score_weights["weight_ml"]
+                w_intercept = score_weights["intercept"]
+                strat_bonus = (strat_smoothed_wr - 0.43) * 25
+                source_bonus = (source_wr - 0.43) * 15
+                logit = w_ml * ml_prob + w_intercept
+                gk_score = 1.0 / (1.0 + math.exp(-max(-30, min(30, logit))))
+                gk_score = gk_score * 100 + strat_bonus + source_bonus
+            else:
+                gk_score = (ml_prob * 60) + (strat_smoothed_wr * 25 / 0.43) + (source_wr * 15 / 0.43)
+            gk_score = max(0, min(100, gk_score))
+
+            grade = "A" if gk_score >= 75 else "B" if gk_score >= 60 else "C" if gk_score >= 45 else "D" if gk_score >= 30 else "F"
+            if gk_score < 40:
+                continue
+
+            # CRYPTO confidence-inversion gate (same as single-model path)
+            pick_class = (pick.get("asset_class") or "").upper().strip()
+            if pick_class == "CRYPTO":
+                if os.environ.get("ML_GATE_CRYPTO_DISABLE", "").strip().lower() in ("1","true","yes"):
+                    continue
+                try:
+                    crypto_floor = float(os.environ.get("ML_GATE_CRYPTO_THRESHOLD", "70"))
+                except (ValueError, TypeError):
+                    crypto_floor = 70.0
+                if gk_score < crypto_floor:
+                    continue
+
+            scored_pick = {
+                "symbol": pick.get("symbol"),
+                "direction": pick.get("direction"),
+                "entry_price": pick.get("entry_price"),
+                "take_profit": pick.get("take_profit"),
+                "stop_loss": pick.get("stop_loss"),
+                "strategy": pick.get("strategy"),
+                "source_system": "ml_gatekeeper",
+                "original_source": pick.get("source_system"),
+                "status": "OPEN",
+                "timestamp": pick.get("timestamp"),
+                "confidence": round(ml_prob, 4),
+                "asset_class": pick.get("asset_class"),
+                "gatekeeper_score": round(gk_score, 1),
+                "gatekeeper_grade": grade,
+                "ml_win_probability": round(ml_prob, 4),
+            }
+            scored.append(_stamp_sleeve(scored_pick, sleeve=("NEW" if leakage_env_force else "OLD"), bundle=bundle))
+
+        # Restore env
+        if original is None and "ML_GATE_DROP_LEAKAGE" in os.environ:
+            del os.environ["ML_GATE_DROP_LEAKAGE"]
+        elif original is not None:
+            os.environ["ML_GATE_DROP_LEAKAGE"] = original
+        return scored
+
+    scored_old = _score_subset(old_picks, bundle_old, leakage_env_force=False)
+    scored_new = _score_subset(new_picks, bundle_new, leakage_env_force=True)
+
+    scored_old.sort(key=lambda p: p.get("gatekeeper_score", 0), reverse=True)
+    scored_new.sort(key=lambda p: p.get("gatekeeper_score", 0), reverse=True)
+
+    # Write OLD to the existing production path
+    ACTIVE_PICKS_OUT.write_text(json.dumps(scored_old, indent=2, default=str), encoding="utf-8")
+    # Write NEW to the A/B sidecar path
+    ACTIVE_PICKS_AB_NEW_OUT.parent.mkdir(parents=True, exist_ok=True)
+    ACTIVE_PICKS_AB_NEW_OUT.write_text(json.dumps(scored_new, indent=2, default=str), encoding="utf-8")
+
+    print(f"[gatekeeper-ab] OLD wrote {len(scored_old)} picks → {ACTIVE_PICKS_OUT}")
+    print(f"[gatekeeper-ab] NEW wrote {len(scored_new)} picks → {ACTIVE_PICKS_AB_NEW_OUT}")
+    return {"old": scored_old, "new": scored_new}
+
+
+# ---------------------------------------------------------------------------
 # Backtesting — validate on real closed picks using time-series walk-forward
 # ---------------------------------------------------------------------------
 
