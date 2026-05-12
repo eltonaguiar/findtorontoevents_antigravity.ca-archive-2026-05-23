@@ -29,14 +29,17 @@ STRATEGY_NAME = "growth_stock_screener"
 ASSET_CLASS = "EQUITY"
 SOURCE_SYSTEM = "growth_stock_screener"
 
-# --- Verbatim thresholds (upstream settings.py) ---
-RS_RATING_MIN = 90
-RS_RATING_REVENUE_BYPASS = 97
-MIN_MARKET_CAP = 1_000_000_000
-MIN_PRICE = 10.0
-MIN_AVG_VOLUME_50D = 100_000
-MIN_REVENUE_GROWTH_PCT = 25.0
-MAX_DRAWDOWN_FROM_52W_HIGH = 0.50  # within 50%
+# --- Thresholds (env-configurable; defaults match user 2026-05-12 config) ---
+# Per upstream `growth_stock_screener/screen/settings.py` AND user screenshot:
+#   MIN_MARKET_CAP: upstream=$1B, user=$2B (override via GSS_MIN_MARKET_CAP)
+#   MIN_REVENUE_GROWTH_PCT: upstream=25%, user=15% (override via GSS_MIN_REV_GROWTH_PCT)
+RS_RATING_MIN = int(os.environ.get("GSS_MIN_RS", "90"))
+RS_RATING_REVENUE_BYPASS = int(os.environ.get("GSS_RS_REV_BYPASS", "97"))
+MIN_MARKET_CAP = int(os.environ.get("GSS_MIN_MARKET_CAP", "2000000000"))  # $2B (user)
+MIN_PRICE = float(os.environ.get("GSS_MIN_PRICE", "10.0"))
+MIN_AVG_VOLUME_50D = int(os.environ.get("GSS_MIN_VOLUME", "100000"))
+MIN_REVENUE_GROWTH_PCT = float(os.environ.get("GSS_MIN_REV_GROWTH_PCT", "15.0"))  # 15% (user)
+MAX_DRAWDOWN_FROM_52W_HIGH = float(os.environ.get("GSS_MAX_DD_52W", "0.50"))  # within 50%
 
 # --- Pick shape ---
 TAKE_PROFIT_PCT = 0.20  # +20%
