@@ -1858,6 +1858,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # Blends copy-trader edge + prediction market probability
     # -----------------------------------------------------------------------
     "combined_confidence":                   "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Commodity seasonal (commodity_seasonal.py)
+    # Top-1 edge research candidate 2026-05-12 (USDA planting/harvest cycles)
+    # -----------------------------------------------------------------------
+    "commodity_seasonal_planting_harvest":   "commodity_seasonal",
 }
 
 # ---------------------------------------------------------------------------
