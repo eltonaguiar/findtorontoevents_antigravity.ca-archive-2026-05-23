@@ -1,5 +1,54 @@
 # DAILY IDEAS LOG
 
+## 2026-05-12 — Hedge-fund-rescue swarm brief (post-Round-14)
+
+User directive at end of Round 14 (Week 1 rescue complete):
+
+> Add this to daily_ideas.MD and ask our agent swarm over 10 rounds to
+> build a document together. Make them build individual documents, I
+> review and merge, then have them each give final feedback on the merged
+> document.
+>
+> **How to get this to a hedge fund level performance.** Let's say I was
+> hired as a Quant to save this company and fix their performance by asset
+> class — give a plan, can be high-level to start, but what would you do?
+>
+> Come up with new strategies? Look for hidden insights like picks with
+> low score but high PnL, or picks with high-score and low PnL, or top
+> strategies that haven't had picks in a while, DNA mutation of
+> strategies, machine learning?
+>
+> What exactly would you do to basically guarantee success — you know,
+> like how REAL successful companies do it?
+
+**Swarm plan (compressed from 10 → 3 rounds for feasibility):**
+
+- **Round 1 (parallel, ~6 personas):** each writes a focused 400-600-word
+  doc to `reports/quant_swarm_round1_<persona>_2026-05-12.md`:
+  - Renaissance (stat-arb + mean-reversion)
+  - Two Sigma (ML-heavy)
+  - DE Shaw (event-driven + alt data)
+  - Citadel (multi-asset systematic)
+  - AQR (factor investing — Carry/Momentum/Value/Defensive)
+  - Bridgewater (All Weather macro)
+- **Round 2 (synthesis):** I merge into
+  `reports/quant_swarm_merged_round2_2026-05-12.md`
+- **Round 3 (cross-review):** each persona reviews the merged doc; flags
+  drift/disagreement; saves to
+  `reports/quant_swarm_round3_<persona>_review_2026-05-12.md`
+- **Final merge:** I incorporate review notes into a final
+  `reports/quant_rescue_master_plan_2026-05-12.md`
+
+Hidden-insight queries explicitly mentioned by user:
+1. Picks with **low score but high PnL** → score is missing some signal
+2. Picks with **high score but low PnL** → score over-fits noise
+3. **Top strategies dormant** (no picks in a while) → emission decay flag
+4. **DNA mutation of strategies** — three-axis mutation protocol per
+   `docs/MUTATION_THREE_AXIS_PROTOCOL.md`
+5. **ML reality check** — per `reports/ml_staleness_audit_2026-05-12.md`
+
+---
+
 ## 2026-05-12 — User brief (queued post-Round-9 deep-dive sequence)
 
 User directive at end of Round 9 ROR-MC build:
