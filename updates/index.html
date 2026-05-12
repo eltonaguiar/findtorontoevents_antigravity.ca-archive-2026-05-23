@@ -119,6 +119,36 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 ~21:45 UTC — First Growth-Screener picks LIVE on /audit -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="growth-stock-screener,first-picks,MU,AMD,EQUITY,live,daily-cron,audit,goal-1,feature" data-category="stocks" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 21:45 UTC &mdash; <strong style="color:#22c55e;">&#x1F4C8; Growth Stock Screener: First Picks LIVE</strong>
+      <br><br>
+      Manual workflow_dispatch of <code>.github/workflows/growth-stock-screener-daily.yml</code> produced first pick list. Wrote <code>audit_dashboard/data/growth_stock_picks.json</code> committed by GHA bot. /audit auto-ingests via JSON_PICK_SOURCES registration.
+      <br><br>
+      <strong>Picks (2 stocks pass all 5 stages):</strong>
+      <table style="border-collapse:collapse;margin:8px 0;font-size:0.9em;color:#e0e0e0">
+        <tr style="border-bottom:1px solid #444"><th style="padding:4px 8px;text-align:left">Symbol</th><th style="padding:4px 8px">Side</th><th style="padding:4px 8px">RS</th><th style="padding:4px 8px">Rev Growth</th><th style="padding:4px 8px">Entry</th><th style="padding:4px 8px">TP</th><th style="padding:4px 8px">SL</th></tr>
+        <tr><td style="padding:4px 8px"><strong>MU</strong> (Micron)</td><td style="padding:4px 8px;color:#22c55e">LONG</td><td style="padding:4px 8px">100.0</td><td style="padding:4px 8px">+156.5%</td><td style="padding:4px 8px">$766.58</td><td style="padding:4px 8px">$919.90 (+20%)</td><td style="padding:4px 8px">$712.92 (-7%)</td></tr>
+        <tr><td style="padding:4px 8px"><strong>AMD</strong></td><td style="padding:4px 8px;color:#22c55e">LONG</td><td style="padding:4px 8px">97.78</td><td style="padding:4px 8px">+38.1%</td><td style="padding:4px 8px">$448.29</td><td style="padding:4px 8px">$537.95 (+20%)</td><td style="padding:4px 8px">$416.91 (-7%)</td></tr>
+      </table>
+      <strong>Thresholds active (user 2026-05-12 config):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.92em">
+        <li>RS Rating &gt;= 90 (revenue bypass at &gt;= 97)</li>
+        <li>Market cap &gt;= $2B (override: <code>GSS_MIN_MARKET_CAP</code>)</li>
+        <li>Price &gt;= $10, 50d avg volume &gt;= 100k</li>
+        <li>Stage-2 uptrend: price &gt;= SMA50 &gt;= SMA200, 10/20/50 SMA alignment, within 50% of 52w high</li>
+        <li>Revenue growth YoY &gt;= 15% (override: <code>GSS_MIN_REV_GROWTH_PCT</code>); MU/AMD both blew past</li>
+        <li>Institutional accumulation: FLAG (not filter)</li>
+      </ul>
+      <br>
+      <strong>Workflow:</strong> daily 14:00 UTC cron auto-refreshes. Manual: <code>gh workflow run growth-stock-screener-daily.yml</code>.
+      <br><br>
+      <strong>Source:</strong> <a href="https://github.com/starboi-63/growth-stock-screener" target="_blank" rel="noopener">starboi-63/growth-stock-screener</a> methodology (O'Neil / Minervini / Kell time-tested growth super-performance criteria).</div>
+      <div class="update-meta-row">
+        <span><strong>PR #935 live</strong> &middot; <strong>PR #937 added env-config + Cerebras UA fix</strong> &middot; <strong>JSON path:</strong> <code>audit_dashboard/data/growth_stock_picks.json</code> &middot; <strong>Next:</strong> tomorrow 14:00 UTC auto-run refreshes pick list</span>
+      </div>
+    </div>
+
     <!-- Update: May 12, 2026 ~06:50 UTC — Growth Stock Screener strategy live (starboi-63 methodology) -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="growth-stock-screener,equity,rs-rating,minervini,oneil,kell,5-stage-filter,starboi-63,daily-cron,supreme-edge,audit,goal-1,feature" data-category="stocks" data-types="feature">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 06:50 UTC &mdash; <strong style="color:#06b6d4;">&#x1F4C8; Growth Stock Screener Strategy Live (PR-X)</strong>
