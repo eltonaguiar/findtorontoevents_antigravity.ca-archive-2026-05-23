@@ -3895,6 +3895,14 @@ JSON_PICK_SOURCES = [
     # Opt-in sidecar (B11, 2026-05-01): 14-day shadow run before any gate promotion.
     # Emitter: tools/etf_sector_emitter.py. Workflow: alpha-engine-etf.yml.
     ("etf_sector_rotation", "alpha_engine/data/etf_sector_picks.json", None),
+    # BOND scanner — 3 strategies (yield_momentum, duration_rotation, mean_reversion)
+    # over 14 BOND symbols (TLT, IEF, SHY, LQD, HYG, AGG, BND, EMB, MUB, etc.).
+    # Emitter: alpha_engine/bond_scanner.py:run_bond_scanner(). Workflow:
+    # .github/workflows/alpha-engine-bond.yml writes the JSON; this registry
+    # entry lets dashboard_generator ingest it. Added 2026-05-12 per
+    # reports/asset_class_expansion_2026-05-12.md (BOND n=18 sub-floor; wiring
+    # gap was blocking volume ramp).
+    ("bond_scanner", "alpha_engine/data/active_picks_bond.json", None),
     # Walk-forward builtins (4h Binance OHLCV; weekly refresh with walk-forward job)
     ("wf_audit_signals", "alpha_engine/data/wf_audit_picks.json", None),
     ("top_gainer_predictor", "alpha_engine/data/top_gainer_predictions.json", None),
