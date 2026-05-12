@@ -5653,9 +5653,6 @@
 <!-- OTHER STUFF POPUP MENU - Dynamic creation (immune to React hydration) -->
 <script>
 (function() {
-  // #region agent log
-  fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H1',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4350',message:'OtherStuff script init',data:{readyState:document.readyState},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
   var POPUP_HTML = '<div class="otherstuff-popup-header">'
     + '<div class="otherstuff-header-left">'
     + '<h3>\u{1F324}\uFE0F Other Stuff</h3>'
@@ -5924,9 +5921,6 @@
     pp.className = 'otherstuff-popup';
     pp.innerHTML = POPUP_HTML;
     document.body.appendChild(pp);
-    // #region agent log
-    fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H2',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4619',message:'ensurePopup created nodes',data:{overlayExists:!!document.getElementById('otherstuff-overlay'),popupExists:!!document.getElementById('otherstuff-popup')},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
   }
 
   window.openOtherStuffMenu = function() {
@@ -5936,9 +5930,6 @@
       var pp = document.getElementById('otherstuff-popup');
       if (ov) ov.classList.add('open');
       if (pp) pp.classList.add('open');
-      // #region agent log
-      fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H3',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4630',message:'openOtherStuffMenu invoked',data:{overlayOpen:!!(ov&&ov.classList.contains('open')),popupOpen:!!(pp&&pp.classList.contains('open')),popupChildCount:pp?pp.querySelectorAll('.otherstuff-item').length:0},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
     } catch (err) {
       console.warn('[OtherStuff] openOtherStuffMenu error:', err);
     }
@@ -5993,9 +5984,6 @@
     if (promoCard) {
       e.preventDefault();
       e.stopPropagation();
-      // #region agent log
-      fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H4',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4685',message:'promo card click captured',data:{hasPromoCard:true,targetTag:target&&target.tagName?target.tagName:null},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
       openOtherStuffMenu();
       return;
     }
@@ -6074,9 +6062,6 @@
   // Create popup immediately and also on delays to survive React hydration
   ensurePopup(); restoreSectionStates();
   [500, 2000, 5000, 8000].forEach(function(d) { setTimeout(function(){ ensurePopup(); restoreSectionStates(); }, d); });
-  // #region agent log
-  fetch('http://127.0.0.1:7838/ingest/cbcf5ebc-6da5-4c41-9395-1ff7608baae2',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'38211e'},body:JSON.stringify({sessionId:'38211e',runId:'pre-fix-1',hypothesisId:'H5',location:'TORONTOEVENTS_ANTIGRAVITY/index.html:4762',message:'post-init menu snapshot',data:{promoCards:document.querySelectorAll('.otherstuff-promo .promo-banner').length,quickNavButtons:document.querySelectorAll('[title="Quick Navigation"]').length},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
 })();
 </script>
 

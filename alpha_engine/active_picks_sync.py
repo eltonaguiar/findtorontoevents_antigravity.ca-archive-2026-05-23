@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""active_picks_sync — bridges at_raw_picks (MySQL, ACTIVE rows) → closed_picks.json
+when live price crosses TP/SL or signal_timestamp + MAX_HOLD_HOURS expires.
+
+PR #1 — DRY-RUN ONLY. No writes. Logs proposed verdicts to
+`reports/active_picks_sync_dryrun_<UTC>.json` so we can inspect the
+proposed transitions before flipping the writer on.
+
+Why this exists
+---------------
+The /audit DB Health panel reports Raw-Pick Outcome Coverage = 0.09%
+(121 / 136,374 raw picks resolved). Per Investigator B 2026-05-12, the
+hourly `audit_trail/universal_pick_resolver.py` correctly returns
+"resolved 0 picks" because every entry already in
+`alpha_engine/data/closed_picks.json` has terminal status. The MISSING
+piece is whatever should be reading ACTIVE `at_raw_picks` rows from MySQL,
+detecting TP/SL/time-exit, and writing terminal entries back so the
+resolver has a non-empty input queue.
+
+This module is the first PR of that fix. PR #2 will wire the writer
+(MySQL UPDATE + JSON append per row, per Cerebras consult 2026-05-12).
+PR #3 will integrate into audit-dashboard.yml as a new step BEFORE the
+resolver.
+
+Design refs
+-----------
+- Cerebras consult (agent aad788a0785b6a601, 2026-05-12) — recommended
+  dry-run-first, new workflow step (not inline), per-row atomic UPDATE
+  then JSON append, dedup by id, idempotent on restart.
+- Investigator A (a2ad1dd7d9f7dc23a) — existing TP/SL detection at
+  forward_validator.py:1182-1213 (logic reused here), price fetchers at
+  api_failover.fetch_price and audit_trail/fetch_stock_prices.fetch_prices.
+- Cerebras Q3 EQUITY max-hold was too short; revised to 24*5=120h (5d)
+  matching CLAUDE.md "5-30 days" floor.
+- PNL_WIN_THRESHOLD_BY_CLASS from outcome_resolver.py:115-126.
+
+Usage
+-----
+    python -m alpha_engine.active_picks_sync                  # dry-run, CRYPTO
+    python -m alpha_engine.active_picks_sync --asset-class EQUITY
+    python -m alpha_engine.active_picks_sync --max-symbols 200
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from collections import defaultdict
+
+try:
+    import pymysql
+except ImportError:
+    print("ERROR: pymysql not installed", file=sys.stderr)
+    sys.exit(2)
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Per-class WIN threshold (must mirror outcome_resolver.py:115-126).
+PNL_WIN_THRESHOLD_BY_CLASS = {
+    "CRYPTO": 0.001,    # 0.1bp
+    "EQUITY": 0.0005,   # 5bp
+    "FOREX":  0.0005,
+    "COMMODITY": 0.0005,
+    "FUTURES":   0.0005,
+    "ETF":       0.0005,
+    "BOND":      0.0005,
+    "MEMECOIN":  0.001,
+}
+
+# Per-class max-hold-hours before EXPIRED. Cerebras suggested
+# 'EQUITY': 24*7 but CLAUDE.md per-class horizons span 5-30 days; using
+# 120h (5d) as floor matches the conservative end. Overridable via kwarg.
+DEFAULT_MAX_HOLD_HOURS = {
+    "CRYPTO":    48,     # 2 days
+    "EQUITY":    120,    # 5 days (floor of 5-30d window)
+    "FOREX":     120,    # 5 days
+    "COMMODITY": 14 * 24,  # 14 days
+    "FUTURES":   14 * 24,
+    "ETF":       7 * 24,
+    "BOND":      30 * 24,  # bonds slow-moving
+    "MEMECOIN":  24,
+}
+
+TERMINAL_STATUSES = ("WON", "LOST", "WIN", "LOSS", "TP_HIT", "SL_HIT", "EXPIRED",
+                     "closed_win", "closed_loss")
+
+
+def connect():
+    return pymysql.connect(
+        host=os.environ.get("DB_STOCKS_HOST", "mysql.50webs.com"),
+        user=os.environ.get("DB_STOCKS_USER", "ejaguiar1_stocks"),
+        password=os.environ.get("DB_STOCKS_PASSWORD", "stocks"),
+        database=os.environ.get("DB_STOCKS_NAME", "ejaguiar1_stocks"),
+        port=int(os.environ.get("DB_STOCKS_PORT", "3306")),
+        connect_timeout=30,
+        read_timeout=120,
+    )
+
+
+def fetch_active_picks(cur, asset_class: str, max_rows: int = 5000):
+    """SELECT OPEN/ACTIVE rows for one asset class, oldest first per Cerebras Q4."""
+    cur.execute("""
+        SELECT id, source_system, symbol, asset_class, direction,
+               entry_price, take_profit, stop_loss, status,
+               signal_timestamp, recorded_at, strategy
+        FROM at_raw_picks
+        WHERE asset_class = %s
+          AND status IN ('OPEN', 'ACTIVE')
+          AND entry_price IS NOT NULL
+          AND entry_price > 0
+        ORDER BY signal_timestamp ASC
+        LIMIT %s
+    """, (asset_class, max_rows))
+    return cur.fetchall()
+
+
+def compute_verdict(pick: dict, live_price: float | None, max_hold_hours: int,
+                    win_threshold: float) -> dict | None:
+    """For a single ACTIVE pick + current price, decide whether it has
+    transitioned to a terminal state.
+
+    Returns None if pick stays OPEN; otherwise dict with verdict details.
+    """
+    if live_price is None or live_price <= 0:
+        return None
+
+    try:
+        entry = float(pick.get("entry_price") or 0)
+        tp = float(pick.get("take_profit") or 0) or None
+        sl = float(pick.get("stop_loss") or 0) or None
+    except (ValueError, TypeError):
+        return None
+    if entry <= 0:
+        return None
+
+    direction = str(pick.get("direction", "") or "").upper().strip()
+    if direction in ("BUY",):
+        direction = "LONG"
+    elif direction in ("SELL",):
+        direction = "SHORT"
+
+    # TP/SL hit detection — same logic shape as forward_validator.py:1182-1213
+    tp_hit = sl_hit = False
+    if direction == "LONG":
+        if tp and live_price >= tp:
+            tp_hit = True
+        elif sl and live_price <= sl:
+            sl_hit = True
+    elif direction == "SHORT":
+        if tp and live_price <= tp:
+            tp_hit = True
+        elif sl and live_price >= sl:
+            sl_hit = True
+
+    # Time-exit detection
+    time_exit = False
+    sig_ts = pick.get("signal_timestamp")
+    if isinstance(sig_ts, datetime):
+        age_hours = (datetime.now(timezone.utc) - sig_ts.replace(tzinfo=timezone.utc) if sig_ts.tzinfo is None else sig_ts).total_seconds() / 3600.0
+        if isinstance(age_hours, float) and age_hours > max_hold_hours:
+            time_exit = True
+
+    if not (tp_hit or sl_hit or time_exit):
+        return None
+
+    # Compute realized pnl_pct from entry+live_price for the close.
+    if direction == "LONG":
+        pnl_pct = (live_price - entry) / entry
+    elif direction == "SHORT":
+        pnl_pct = (entry - live_price) / entry
+    else:
+        pnl_pct = 0.0
+
+    # Status by sign-coherence (mirrors the guard at outcome_resolver.py:1670).
+    if tp_hit:
+        if pnl_pct < -win_threshold:
+            # contradiction — trust pnl sign, log it
+            new_status = "LOST"
+            new_reason = "TP_HIT_CONTRADICTION"
+        else:
+            new_status = "WON"
+            new_reason = "TP_HIT"
+    elif sl_hit:
+        if pnl_pct > win_threshold:
+            new_status = "WON"
+            new_reason = "SL_HIT_CONTRADICTION"
+        else:
+            new_status = "LOST"
+            new_reason = "SL_HIT"
+    else:  # time_exit
+        if pnl_pct > win_threshold:
+            new_status = "WON"
+            new_reason = "TIME_EXIT"
+        elif pnl_pct < -win_threshold:
+            new_status = "LOST"
+            new_reason = "TIME_EXIT"
+        else:
+            new_status = "EXPIRED"
+            new_reason = "TIME_EXIT"
+
+    return {
+        "id": pick.get("id"),
+        "symbol": pick.get("symbol"),
+        "direction": direction,
+        "asset_class": pick.get("asset_class"),
+        "strategy": pick.get("strategy"),
+        "entry_price": entry,
+        "exit_price": live_price,
+        "tp": tp,
+        "sl": sl,
+        "pnl_pct": round(pnl_pct * 100, 4),  # report as percent
+        "new_status": new_status,
+        "exit_reason": new_reason,
+        "tp_hit": tp_hit,
+        "sl_hit": sl_hit,
+        "time_exit": time_exit,
+        "closed_at_proposed": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def fetch_live_prices(symbols: list[str], asset_class: str) -> dict[str, float]:
+    """Per-class live-price fetcher with dedup. Reuses existing failover
+    chains — alpha_engine/api_failover for CRYPTO, audit_trail/fetch_stock_prices
+    for everything else. DRY-RUN mode tolerates failures (returns partial dict).
+    """
+    symbols = list(set(symbols))[:1000]  # Cerebras Q4 cap
+    prices: dict[str, float] = {}
+    if not symbols:
+        return prices
+
+    if asset_class == "CRYPTO":
+        try:
+            from alpha_engine.api_failover import fetch_price
+        except Exception as e:
+            print(f"# api_failover import failed: {e}", file=sys.stderr)
+            return prices
+        for sym in symbols:
+            try:
+                p = fetch_price(sym)
+                if p and p > 0:
+                    prices[sym] = float(p)
+            except Exception:
+                continue
+    else:
+        # yfinance batch
+        try:
+            import yfinance as yf
+        except ImportError:
+            print("# yfinance not installed; cannot fetch prices for "
+                  f"{asset_class}", file=sys.stderr)
+            return prices
+        try:
+            t = yf.Tickers(" ".join(symbols))
+            data = t.history(period="1d", interval="1m")
+            if hasattr(data, "columns") and "Close" in getattr(data, "columns", []):
+                for sym in symbols:
+                    try:
+                        closes = data["Close"][sym].dropna()
+                        if len(closes):
+                            prices[sym] = float(closes.iloc[-1])
+                    except Exception:
+                        continue
+        except Exception as e:
+            print(f"# yfinance batch fetch failed: {e}", file=sys.stderr)
+
+    return prices
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--asset-class", default="CRYPTO",
+                   help="Which asset class to dry-run (default CRYPTO)")
+    p.add_argument("--max-symbols", type=int, default=1000,
+                   help="Max unique symbols to fetch live prices for (default 1000 per Cerebras Q4)")
+    p.add_argument("--max-rows", type=int, default=5000,
+                   help="Max OPEN rows to read from at_raw_picks (default 5000)")
+    p.add_argument("--max-hold-hours", type=int, default=None,
+                   help="Override per-class max-hold-hours (default per DEFAULT_MAX_HOLD_HOURS)")
+    p.add_argument("--out", default=None,
+                   help="Output JSON path (default reports/active_picks_sync_dryrun_<UTC>.json)")
+    args = p.parse_args()
+
+    ac = args.asset_class.upper().strip()
+    win_threshold = PNL_WIN_THRESHOLD_BY_CLASS.get(ac, 0.0005)
+    max_hold = args.max_hold_hours or DEFAULT_MAX_HOLD_HOURS.get(ac, 168)
+
+    print(f"# active_picks_sync DRY-RUN — asset_class={ac} "
+          f"win_threshold={win_threshold} max_hold_hours={max_hold}",
+          file=sys.stderr)
+
+    try:
+        conn = connect()
+    except Exception as e:
+        print(f"DB connect failed: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    cur = conn.cursor(pymysql.cursors.DictCursor)
+    rows = fetch_active_picks(cur, ac, max_rows=args.max_rows)
+    cur.close()
+    conn.close()
+    print(f"# active_rows_fetched={len(rows)}", file=sys.stderr)
+
+    if not rows:
+        print(f"# nothing to evaluate; bailing", file=sys.stderr)
+        return
+
+    # Dedupe symbols for price fetch
+    symbols = sorted({r["symbol"] for r in rows if r.get("symbol")})
+    symbols = symbols[: args.max_symbols]
+    print(f"# unique_symbols={len(symbols)} (capped at {args.max_symbols})",
+          file=sys.stderr)
+
+    prices = fetch_live_prices(symbols, ac)
+    print(f"# prices_fetched={len(prices)} of {len(symbols)}", file=sys.stderr)
+
+    # Compute per-row verdicts
+    transitions = []
+    stay_open = 0
+    no_price = 0
+    by_reason = defaultdict(int)
+    for r in rows:
+        sym = r.get("symbol")
+        if sym not in prices:
+            no_price += 1
+            continue
+        verdict = compute_verdict(r, prices[sym], max_hold, win_threshold)
+        if verdict is None:
+            stay_open += 1
+        else:
+            transitions.append(verdict)
+            by_reason[verdict["exit_reason"]] += 1
+
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "asset_class": ac,
+        "mode": "DRY_RUN (no writes)",
+        "config": {
+            "win_threshold": win_threshold,
+            "max_hold_hours": max_hold,
+            "max_symbols": args.max_symbols,
+            "max_rows": args.max_rows,
+        },
+        "summary": {
+            "active_rows_fetched": len(rows),
+            "unique_symbols": len(symbols),
+            "prices_fetched": len(prices),
+            "would_close_total": len(transitions),
+            "by_reason": dict(by_reason),
+            "would_stay_open": stay_open,
+            "no_price_available": no_price,
+        },
+        "transitions": transitions[:500],   # cap detail payload
+        "transitions_truncated_at": 500 if len(transitions) > 500 else None,
+        "nfa": "DRY-RUN ONLY — no MySQL UPDATE, no JSON append. "
+               "Wire writes in PR #2 after this output looks sane.",
+    }
+
+    if args.out:
+        out_path = ROOT / args.out
+    else:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_path = ROOT / f"reports/active_picks_sync_dryrun_{ac}_{stamp}.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    print(f"# wrote {out_path} ({out_path.stat().st_size:,} bytes)",
+          file=sys.stderr)
+    print(f"# would_close={len(transitions)} would_stay_open={stay_open} "
+          f"no_price={no_price}", file=sys.stderr)
+    for reason, n in by_reason.items():
+        print(f"#   {reason}: {n}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

@@ -1640,6 +1640,19 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("MEMECOIN", "incubator_gainer"),
     ("MEMECOIN", "quan_engine"),
     ("MEMECOIN", "meta_strategy"),
+    # ── 2026-05-12 meta_strategy CRYPTO blanket block ──
+    # Per Investigator a207fe2023ae4fdf4 (2026-05-12), meta_strategy's
+    # permutation_engine._simulate_portfolio() (meta_strategy/permutation_engine.py:147-168)
+    # generates synthetic test trades at constant pnl_pct. Live picks JSON
+    # (meta_strategy/data/active_picks.json) does not exist; meta_strategy
+    # is listed in dashboard_generator.py:4171 _GHOST_SYSTEMS as "FILE MISSING".
+    # 1.6M backtest rows in bt_backtest_trades across ~140 symbol/dir pairs
+    # are all template artifacts, not live outcomes. Safe to blanket-block at
+    # the (CRYPTO, meta_strategy) level since the strategy has never emitted
+    # live picks to the production pipeline.
+    # Refs: reports/db_evidence_graded_final_2026-05-08.md F2,
+    #       reports/session_summary_2026-05-12.md
+    ("CRYPTO", "meta_strategy"),
     ("MEMECOIN", "goldmine_meme"),
     ("MEMECOIN", "sandbox_opposite"),
     ("MEMECOIN", "opposite_day"),

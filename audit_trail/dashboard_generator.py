@@ -3895,6 +3895,14 @@ JSON_PICK_SOURCES = [
     # Opt-in sidecar (B11, 2026-05-01): 14-day shadow run before any gate promotion.
     # Emitter: tools/etf_sector_emitter.py. Workflow: alpha-engine-etf.yml.
     ("etf_sector_rotation", "alpha_engine/data/etf_sector_picks.json", None),
+    # BOND scanner — 3 strategies (yield_momentum, duration_rotation, mean_reversion)
+    # over 14 BOND symbols (TLT, IEF, SHY, LQD, HYG, AGG, BND, EMB, MUB, etc.).
+    # Emitter: alpha_engine/bond_scanner.py:run_bond_scanner(). Workflow:
+    # .github/workflows/alpha-engine-bond.yml writes the JSON; this registry
+    # entry lets dashboard_generator ingest it. Added 2026-05-12 per
+    # reports/asset_class_expansion_2026-05-12.md (BOND n=18 sub-floor; wiring
+    # gap was blocking volume ramp).
+    ("bond_scanner", "alpha_engine/data/active_picks_bond.json", None),
     # Walk-forward builtins (4h Binance OHLCV; weekly refresh with walk-forward job)
     ("wf_audit_signals", "alpha_engine/data/wf_audit_picks.json", None),
     ("top_gainer_predictor", "alpha_engine/data/top_gainer_predictions.json", None),
@@ -10087,11 +10095,6 @@ def _compute_cross_asset_correlation(closed_picks: list, lookback_days: int = 30
     if not closed_picks:
         return empty_payload
 
-    try:
-        import numpy as np
-    except ImportError:
-        return empty_payload
-
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=lookback_days)
 
@@ -10142,15 +10145,22 @@ def _compute_cross_asset_correlation(closed_picks: list, lookback_days: int = 30
     all_dates = sorted({d for series in buckets.values() for d in series})
     n_days = len(all_dates)
 
-    if n_days == 0:
+    # Single-class or n_days==0: identity matrix — no numpy needed.
+    if len(asset_classes) <= 1 or n_days == 0:
         return {
             "matrix": {ac: {ac: 1.0} for ac in asset_classes},
-            "n_days": 0,
+            "n_days": n_days,
             "asset_classes": asset_classes,
             "lookback_days": lookback_days,
             "generated_at": generated_at,
             "disclaimer": "NOT FINANCIAL ADVICE — research/ops visibility only.",
         }
+
+    # Multi-class path requires numpy for Pearson correlation.
+    try:
+        import numpy as np
+    except ImportError:
+        return empty_payload
 
     # Build aligned per-class vectors over the union of dates (0.0 for missing).
     vectors = {
@@ -10354,6 +10364,89 @@ def _strategy_pnl_sparkline(
         return cum_series
     step = max(1, len(cum_series) // max_points)
     return cum_series[::step][:max_points]
+
+
+def _load_latest_ta_baseline() -> dict:
+    """Opt A: load latest reports/tv_backtest_benchmark_*.json for /audit panel.
+
+    Per reports/tradingview_backtest_benchmark_2026-05-11.md. Surfaces 6-strategy
+    TradingView baseline (compare_strategies + walk_forward_backtest) for direct
+    apples-to-apples vs our Tier-2 systems. Picks the newest file by mtime.
+
+    Returns:
+      {
+        "generated_at": ISO timestamp,
+        "period": "2y", "interval": "1d", "robustness_gate": 0.60,
+        "by_class": { CRYPTO/EQUITY/COMMODITY/BOND: {symbols, best_winners, avg_buy_hold_pct, any_passing_gate} },
+        "results": [ per-symbol rows ],
+        "source_file": basename,
+      }
+    Empty dict if no benchmark file or load error (fail-open).
+    """
+    try:
+        import glob as _glob
+        import os as _os
+        pattern = str(ROOT / "reports" / "tv_backtest_benchmark_*.json")
+        files = _glob.glob(pattern)
+        if not files:
+            return {}
+        latest = max(files, key=_os.path.getmtime)
+        with open(latest, "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+        d["source_file"] = _os.path.basename(latest)
+        return d
+    except Exception as _e:
+        log.warning("  TA baseline load failed (non-fatal): %s", _e)
+        return {}
+
+
+def _walkforward_promotion_gate(
+    asset_classes: list,
+    wf_by_class: dict,
+    min_consistency: float = 60.0,
+    require_positive_sharpe: bool = True,
+) -> tuple[bool, str]:
+    """Tier-1 promotion gate (Opt B per reports/tradingview_backtest_benchmark_2026-05-11.md).
+
+    A system claiming PF>=2.0 / WR>=55 / MDD<=10 (classic Tier-1 thresholds)
+    only earns the Renaissance-grade label if its PRIMARY asset class also
+    passes walk-forward robustness:
+
+      walkforward.by_class[CLASS].consistency >= min_consistency  (default 60)
+      walkforward.by_class[CLASS].oos_sharpe  > 0                 (default ON)
+
+    Rationale: classic thresholds reward in-sample backtest fitting; walk-forward
+    consistency measures OOS edge stability. A system that passes in-sample but
+    has 48% fold consistency (FOREX as of 2026-05-10) is regime-lucky, not Tier-1.
+
+    Returns (passed, reason). Fail-open if wf_by_class missing or asset_classes
+    empty — never block a promotion on missing data.
+    """
+    if not wf_by_class or not asset_classes:
+        return (True, "wf_data_missing_or_no_class_tags_fail_open")
+    fails = []
+    checked = []
+    for cls in asset_classes:
+        cls_u = str(cls or "").upper()
+        if not cls_u:
+            continue
+        block = wf_by_class.get(cls_u) or {}
+        if not block:
+            continue
+        checked.append(cls_u)
+        consistency = _float(block.get("consistency"))
+        oos_sharpe = _float(block.get("oos_sharpe"))
+        if consistency < min_consistency:
+            fails.append(f"{cls_u}: consistency={consistency:.1f}%<{min_consistency:.0f}%")
+            continue
+        if require_positive_sharpe and oos_sharpe <= 0:
+            fails.append(f"{cls_u}: oos_sharpe={oos_sharpe:.2f}<=0")
+            continue
+    if not checked:
+        return (True, "no_classes_with_wf_data_fail_open")
+    if fails:
+        return (False, "; ".join(fails))
+    return (True, f"wf_pass: {','.join(checked)}")
 
 
 def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
@@ -13845,6 +13938,79 @@ def generate():
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
+    # ── Opt B: Tier-1 walk-forward promotion gate ──
+    # Per reports/tradingview_backtest_benchmark_2026-05-11.md. Re-tier any
+    # tier2_proven_strategies card that earned "Tier 1" from classic thresholds
+    # but fails walk-forward consistency >=60% AND oos_sharpe>0. Downgrade
+    # to "Tier 2" with an explicit walkforward_gate_failed reason.
+    # Phase 1.5.3 (real-money-edge plan v2): walk-forward by_class is ADVISORY ONLY
+    # while concept_drift.drift_alert==TRUE. 3-engine swarm unanimous (deepseek+xai
+    # +cerebras) consensus: OOS distribution non-stationary during regime collapse;
+    # PF>1.5 can be regime artefact not edge. Demote nothing while drift is hot;
+    # tag Tier-1 cards as ADVISORY pending drift clearance.
+    try:
+        _drift_alert_hot = False
+        try:
+            import json as _json2
+            from pathlib import Path as _Path2
+            _dd_path = ROOT / "audit_dashboard" / "data" / "dashboard_data.json"
+            if _dd_path.exists():
+                with open(_dd_path, "r", encoding="utf-8") as _fh:
+                    _drift_alert_hot = bool(
+                        (
+                            (_json2.load(_fh).get("hf_stats") or {}).get("concept_drift") or {}
+                        ).get("drift_alert")
+                    )
+        except Exception:
+            _drift_alert_hot = False
+
+        if _wf_by_class and tier2_proven_strategies and tier2_proven_strategies.get("cards"):
+            _gate_demotions = []
+            for _card in tier2_proven_strategies["cards"]:
+                if (_card.get("tier") or "") != "Tier 1":
+                    continue
+                _passed, _reason = _walkforward_promotion_gate(
+                    asset_classes=_card.get("asset_classes") or [],
+                    wf_by_class=_wf_by_class,
+                )
+                _card["walkforward_gate"] = {
+                    "passed": _passed,
+                    "reason": _reason,
+                    "drift_alert_hot": _drift_alert_hot,
+                    "advisory_only": _drift_alert_hot,
+                }
+                if not _passed:
+                    if _drift_alert_hot:
+                        # Phase 1.5.3: do NOT demote during drift — advisory tag only
+                        _card["tier_reason"] = (
+                            f"Tier-1 classical pass, walk-forward gate fail "
+                            f"(ADVISORY ONLY — drift_alert TRUE; demotion deferred): {_reason}"
+                        )
+                    else:
+                        _gate_demotions.append({
+                            "name": _card.get("name"),
+                            "from_tier": "Tier 1",
+                            "to_tier": "Tier 2",
+                            "reason": _reason,
+                        })
+                        _card["tier"] = "Tier 2"
+                        _card["tier_reason"] = (
+                            f"Tier-1 classical pass, walk-forward gate fail: {_reason}"
+                        )
+                        _card["is_strict_tier2"] = True
+            if _gate_demotions:
+                tier2_proven_strategies["walkforward_gate_demotions"] = _gate_demotions
+                log.info(
+                    "  Opt-B walk-forward gate demoted %d Tier-1 cards to Tier 2",
+                    len(_gate_demotions),
+                )
+            elif _drift_alert_hot:
+                log.info(
+                    "  Opt-B walk-forward gate ADVISORY-ONLY (drift_alert=TRUE); demotions deferred"
+                )
+    except Exception as _wfg_exc:
+        log.warning("  Opt-B walk-forward promotion gate failed (non-fatal): %s", _wfg_exc)
+
     # ── Enrich active picks with strategy leaderboard stats ──
     # Collision-safe dual lookup (Agent F, follow-up to PR #160):
     #   * ``strat_lookup`` — legacy name-keyed (for backward compat with any
@@ -14743,6 +14909,12 @@ def generate():
         "cross_asset_correlation": cross_asset_correlation,
         "sidecar_promotion_status": sidecar_promotion_status,
         "tier2_proven_strategies": tier2_proven_strategies,
+
+        # ── Opt A: TA-baseline panel (TradingView 6-strategy benchmark) ──
+        # Per reports/tradingview_backtest_benchmark_2026-05-11.md.
+        # Latest reports/tv_backtest_benchmark_*.json loaded for /audit dashboard.
+        # Fail-open if no benchmark file present.
+        "ta_baseline": _load_latest_ta_baseline(),
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
         # Top-level payload key. Live consumers:

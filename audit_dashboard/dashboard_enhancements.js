@@ -556,6 +556,250 @@
     host.insertBefore(node, host.firstChild);
   }
 
+  // ── Top-N Rank Backtest card ─────────────────────────────────
+  // Reads audit_dashboard/data/top_n_rank_backtest.json (hindsight replay:
+  // rank each day's EQUITY closed picks by score, take top-10, measure
+  // realized pnl_pct). Answers user's question: "if I bought the top-10
+  // ranked scores today / yesterday / 1 month ago, would I have been
+  // profitable?" Cron emits via tools/top_n_rank_backtest.py.
+  async function renderTopNRankBacktest() {
+    let payload;
+    try {
+      const resp = await fetch('data/top_n_rank_backtest.json', {cache: 'no-cache'});
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      payload = await resp.json();
+    } catch (e) {
+      console.warn('[Enhancements] top_n_rank_backtest.json fetch failed:', e);
+      return;
+    }
+    const windows = payload.windows || {};
+    const detail = payload.per_day_detail || {};
+    function pnlColor(v) {
+      if (v == null || isNaN(v)) return '#888';
+      if (v > 0) return '#22c55e';
+      if (v < 0) return '#ef4444';
+      return '#888';
+    }
+    function fmtPnl(v) {
+      if (v == null || isNaN(v)) return '—';
+      const sign = v > 0 ? '+' : '';
+      return sign + v.toFixed(2) + '%';
+    }
+    function fmtCount(v) { return v == null ? '—' : String(v); }
+    const order = [
+      ['today', 'Today'],
+      ['yesterday', 'Yesterday'],
+      ['day_before_yesterday', '2 Days Ago'],
+      ['last_7d', 'Last 7 Days'],
+      ['last_30d', 'Last 30 Days'],
+      ['all_lookback', 'All ' + (payload.lookback_days || 90) + 'd'],
+    ];
+
+    let html = '<div class="enh-section" id="enh-top-n-rank-backtest">';
+    html += '<h3>Top-' + (payload.top_n || 10) + ' Rank Backtest — ' + htmlEscape(payload.asset_class || 'EQUITY') +
+            ' <span class="enh-badge enh-badge-neutral">HINDSIGHT REPLAY</span></h3>';
+    html += '<div style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5;">' +
+            'If you had bought the top-' + (payload.top_n || 10) + ' ranked ' +
+            htmlEscape(payload.asset_class || 'EQUITY') + ' picks by score on each day, ' +
+            'this is the realized P&amp;L per window. <strong style="color:#f39c12">Hindsight only — validates the score ranker, does NOT prove forward edge.</strong> ' +
+            (payload.generated_at ? '<span style="color:#94a3b8">Generated ' + htmlEscape(payload.generated_at.slice(0,16).replace('T',' ')) + 'Z.</span>' : '') +
+            '</div>';
+    html += '<div class="enh-grid">';
+    for (const [key, label] of order) {
+      const w = windows[key] || {};
+      const days = w.days != null ? w.days : 0;
+      const picks = w.n_total_picks != null ? w.n_total_picks : 0;
+      const mean = w.mean_daily_pnl_pct;
+      const cum = w.cum_pnl_pct_if_held_daily_topn;
+      const wr = w.wr_pct_across_topn_picks;
+      html += '<div class="enh-card">';
+      html += '<div class="enh-card-title">' + htmlEscape(label) + '</div>';
+      if (picks === 0) {
+        html += '<div class="enh-card-value" style="color:#666">—</div>';
+        html += '<div class="enh-card-sub">no picks created in window</div>';
+      } else {
+        html += '<div class="enh-card-value" style="color:' + pnlColor(cum) + '">' + fmtPnl(cum) + '</div>';
+        html += '<div class="enh-card-sub">' +
+                fmtCount(days) + ' days · ' + fmtCount(picks) + ' picks · WR ' +
+                (wr != null ? wr.toFixed(1) : '—') + '% · mean ' + fmtPnl(mean) + '/day</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+
+    // Per-day detail (today / yesterday / day_before): show which symbols
+    const detailOrder = ['today', 'yesterday', 'day_before_yesterday'];
+    const detailLabels = {today: 'Today', yesterday: 'Yesterday', day_before_yesterday: '2 Days Ago'};
+    let hasDetail = false;
+    for (const k of detailOrder) {
+      if ((detail[k] || {}).picks && detail[k].picks.length) { hasDetail = true; break; }
+    }
+    if (hasDetail) {
+      html += '<details style="margin-top:14px"><summary style="cursor:pointer;color:#06b6d4;font-size:12px;padding:6px 0">' +
+              'Show top-' + (payload.top_n || 10) + ' picks per recent day</summary>';
+      for (const k of detailOrder) {
+        const d = detail[k] || {};
+        if (!d.picks || !d.picks.length) continue;
+        html += '<div style="margin-top:10px"><strong style="color:#cbd5e1;font-size:12px">' +
+                htmlEscape(detailLabels[k]) + ' (' + htmlEscape(d.date || '') + ')</strong> ' +
+                '<span style="color:#94a3b8;font-size:11px">WR ' + (d.wr_pct != null ? d.wr_pct.toFixed(1) : '—') +
+                '% · mean ' + fmtPnl(d.mean_pnl_pct) + ' · cum ' + fmtPnl(d.cum_pnl_pct) + '</span></div>';
+        html += '<table style="width:100%;font-size:11px;margin-top:4px;border-collapse:collapse">' +
+                '<thead><tr><th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">symbol</th>' +
+                '<th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">strategy</th>' +
+                '<th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">dir</th>' +
+                '<th style="text-align:right;padding:4px 6px;color:#94a3b8;font-weight:500">score</th>' +
+                '<th style="text-align:right;padding:4px 6px;color:#94a3b8;font-weight:500">pnl_pct</th>' +
+                '<th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">status</th></tr></thead><tbody>';
+        for (const p of d.picks) {
+          html += '<tr style="border-top:1px solid rgba(42,42,74,0.4)">' +
+                  '<td style="padding:3px 6px;color:#c4b5fd">' + htmlEscape(p.symbol || '') + '</td>' +
+                  '<td style="padding:3px 6px;color:#cbd5e1">' + htmlEscape(p.strategy || '') + '</td>' +
+                  '<td style="padding:3px 6px">' + htmlEscape(p.direction || '') + '</td>' +
+                  '<td style="padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums">' + (p.score != null ? p.score.toFixed(2) : '—') + '</td>' +
+                  '<td style="padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums;color:' + pnlColor(p.pnl_pct) + '">' + fmtPnl(p.pnl_pct) + '</td>' +
+                  '<td style="padding:3px 6px;color:#94a3b8">' + htmlEscape(p.status || '') + '</td></tr>';
+        }
+        html += '</tbody></table>';
+      }
+      html += '</details>';
+    }
+    html += '<div style="margin-top:10px;font-size:11px;color:#94a3b8">' +
+            'Method: queries <code style="color:#c4b5fd">trading_picks</code> for closed ' +
+            htmlEscape(payload.asset_class || 'EQUITY') + ' rows from the last ' +
+            (payload.lookback_days || 90) + ' days, buckets by created_at day, ranks by score DESC, ' +
+            'takes top-' + (payload.top_n || 10) + ', computes realized pnl_pct. ' +
+            '<strong style="color:#f59e0b">NFA</strong> — validates the score field as a ranker; ' +
+            'does NOT prove forward edge. Pair with <a href="anti_overfit.html" style="color:#06b6d4">DSR audit</a> + walk-forward.' +
+            '</div>';
+    html += '</div>';
+
+    const host = el('enhancements-host') || document.querySelector('.tab-content[data-tab="overview"]') || document.body;
+    const existing = el('enh-top-n-rank-backtest');
+    if (existing) existing.remove();
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+    const node = wrapper.firstElementChild;
+    host.insertBefore(node, host.firstChild);
+  }
+
+  // ── Commodity / Futures friendly-name tooltips ───────────────
+  // User feedback 2026-05-12: commodity symbols like CT=F, KC=F, GC=F are
+  // opaque without context. Add hover tooltips with friendly names + a
+  // one-liner of the contract spec. Decorates ANY text node containing one
+  // of the known tickers; runs on init + after data refresh.
+  //
+  // Map: yfinance ticker → friendly name + contract hint.
+  const COMMODITY_FRIENDLY = {
+    // Softs / agricultural
+    'CT=F':  { name: 'Cotton Futures',      hint: '50,000 lbs · ICE · $5/tick' },
+    'KC=F':  { name: 'Coffee Futures',      hint: '37,500 lbs · ICE · $3.75/tick' },
+    'SB=F':  { name: 'Sugar #11 Futures',   hint: '112,000 lbs · ICE · $11.20/tick' },
+    'CC=F':  { name: 'Cocoa Futures',       hint: '10 metric tons · ICE · $10/tick' },
+    'OJ=F':  { name: 'Orange Juice Futures', hint: '15,000 lbs · ICE · $1.50/tick' },
+    'ZC=F':  { name: 'Corn Futures',        hint: '5,000 bu · CBOT · $12.50/tick' },
+    'ZS=F':  { name: 'Soybean Futures',     hint: '5,000 bu · CBOT · $12.50/tick' },
+    'ZW=F':  { name: 'Wheat Futures',       hint: '5,000 bu · CBOT · $12.50/tick' },
+    'ZM=F':  { name: 'Soybean Meal Futures', hint: '100 tons · CBOT · $10/tick' },
+    'ZL=F':  { name: 'Soybean Oil Futures',  hint: '60,000 lbs · CBOT · $6/tick' },
+    'ZO=F':  { name: 'Oats Futures',        hint: '5,000 bu · CBOT' },
+    'ZR=F':  { name: 'Rice Futures',        hint: '2,000 cwt · CBOT' },
+    // Metals
+    'GC=F':  { name: 'Gold Futures',        hint: '100 troy oz · COMEX · $10/tick' },
+    'SI=F':  { name: 'Silver Futures',      hint: '5,000 troy oz · COMEX · $25/tick' },
+    'HG=F':  { name: 'Copper Futures',      hint: '25,000 lbs · COMEX · $12.50/tick' },
+    'PL=F':  { name: 'Platinum Futures',    hint: '50 troy oz · NYMEX · $5/tick' },
+    'PA=F':  { name: 'Palladium Futures',   hint: '100 troy oz · NYMEX · $5/tick' },
+    // Energy
+    'CL=F':  { name: 'WTI Crude Oil Futures',    hint: '1,000 bbl · NYMEX · $10/tick' },
+    'BZ=F':  { name: 'Brent Crude Futures',      hint: '1,000 bbl · ICE · $10/tick' },
+    'NG=F':  { name: 'Natural Gas Futures',      hint: '10,000 MMBtu · NYMEX · $10/tick' },
+    'RB=F':  { name: 'RBOB Gasoline Futures',    hint: '42,000 gal · NYMEX · $4.20/tick' },
+    'HO=F':  { name: 'Heating Oil Futures',      hint: '42,000 gal · NYMEX · $4.20/tick' },
+    // Livestock
+    'LE=F':  { name: 'Live Cattle Futures',      hint: '40,000 lbs · CME · $10/tick' },
+    'GF=F':  { name: 'Feeder Cattle Futures',    hint: '50,000 lbs · CME · $12.50/tick' },
+    'HE=F':  { name: 'Lean Hogs Futures',        hint: '40,000 lbs · CME · $10/tick' },
+    // Equity-index futures (sometimes tagged COMMODITY or FUTURES)
+    'ES=F':  { name: 'S&P 500 E-mini',       hint: '$50 × index · CME · $12.50/tick' },
+    'NQ=F':  { name: 'NASDAQ 100 E-mini',    hint: '$20 × index · CME · $5/tick' },
+    'RTY=F': { name: 'Russell 2000 E-mini',  hint: '$50 × index · CME · $5/tick' },
+    'YM=F':  { name: 'Dow E-mini',           hint: '$5 × index · CBOT · $5/tick' },
+    'MES=F': { name: 'Micro S&P 500',        hint: '$5 × index · CME · $1.25/tick' },
+    'MNQ=F': { name: 'Micro NASDAQ 100',     hint: '$2 × index · CME · $0.50/tick' },
+    'M2K=F': { name: 'Micro Russell 2000',   hint: '$5 × index · CME · $0.50/tick' },
+    'MYM=F': { name: 'Micro Dow',            hint: '$0.50 × index · CBOT · $0.50/tick' },
+    // Rates / bonds
+    'ZB=F':  { name: '30-Year T-Bond Futures', hint: '$100k face · CBOT · $31.25/tick' },
+    'ZN=F':  { name: '10-Year T-Note Futures', hint: '$100k face · CBOT · $15.625/tick' },
+    'ZF=F':  { name: '5-Year T-Note Futures',  hint: '$100k face · CBOT · $7.8125/tick' },
+    'ZT=F':  { name: '2-Year T-Note Futures',  hint: '$200k face · CBOT · $7.8125/tick' },
+    // Currencies (FX futures, distinct from yfinance =X pairs)
+    '6E=F':  { name: 'Euro FX Futures',         hint: '€125k · CME · $12.50/tick' },
+    '6J=F':  { name: 'Japanese Yen Futures',    hint: '¥12.5M · CME · $12.50/tick' },
+    '6B=F':  { name: 'British Pound Futures',   hint: '£62.5k · CME · $6.25/tick' },
+    '6A=F':  { name: 'Australian Dollar Futures', hint: 'A$100k · CME · $10/tick' },
+    '6C=F':  { name: 'Canadian Dollar Futures', hint: 'C$100k · CME · $10/tick' },
+    '6S=F':  { name: 'Swiss Franc Futures',     hint: 'CHF 125k · CME · $12.50/tick' },
+    // Crypto futures
+    'BTC=F': { name: 'Bitcoin Futures',         hint: '5 BTC · CME · $25/tick' },
+    'MBT=F': { name: 'Micro Bitcoin Futures',   hint: '0.1 BTC · CME · $0.50/tick' },
+    'ETH=F': { name: 'Ether Futures',           hint: '50 ETH · CME · $2.50/tick' },
+    'MET=F': { name: 'Micro Ether Futures',     hint: '0.1 ETH · CME · $0.05/tick' },
+  };
+
+  function attachCommodityTooltips(root) {
+    root = root || document;
+    // Build a regex from the map keys, with word-ish boundaries that respect '=' / '_'.
+    // Match `XX=F` or `XXX=F` (uppercase letters/digits before =F).
+    const re = /\b([A-Z0-9]{1,4}=F)\b/g;
+    // Walk text nodes; for each match, wrap the symbol in a <span title="...">.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+        // Skip nodes inside <script>, <style>, or already-decorated tooltip spans.
+        const p = n.parentNode;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        const tag = (p.tagName || '').toUpperCase();
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+        if (p.classList && p.classList.contains('commodity-friendly')) return NodeFilter.FILTER_REJECT;
+        // Cheap pre-filter — only walk into text that contains the '=F' suffix
+        return n.nodeValue.indexOf('=F') >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const candidates = [];
+    let node;
+    while ((node = walker.nextNode())) candidates.push(node);
+    candidates.forEach(function (tn) {
+      const text = tn.nodeValue;
+      let lastIdx = 0, m;
+      re.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let touched = false;
+      while ((m = re.exec(text)) !== null) {
+        const sym = m[1];
+        const entry = COMMODITY_FRIENDLY[sym];
+        if (!entry) continue;
+        touched = true;
+        if (m.index > lastIdx) frag.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+        const span = document.createElement('span');
+        span.className = 'commodity-friendly';
+        span.style.cssText = 'border-bottom:1px dotted rgba(167,139,250,0.5);cursor:help;';
+        span.title = entry.name + ' — ' + entry.hint;
+        span.textContent = sym;
+        frag.appendChild(span);
+        lastIdx = m.index + sym.length;
+      }
+      if (touched) {
+        if (lastIdx < text.length) frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+        tn.parentNode.replaceChild(frag, tn);
+      }
+    });
+  }
+
+  // Expose so other scripts / template.html can trigger after dynamic renders.
+  window.attachCommodityTooltips = attachCommodityTooltips;
+
   // ── Main initialization ──────────────────────────────────────
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
@@ -575,8 +819,14 @@
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
     // DB health cards — async; isolated try/catch so a fetch error never breaks other sections
     renderDbHealth().catch(e => console.warn('[Enhancements] DB Health error:', e));
+    // Top-N rank backtest — async; reads data/top_n_rank_backtest.json
+    renderTopNRankBacktest().catch(e => console.warn('[Enhancements] Top-N Rank Backtest error:', e));
+    // Commodity / futures friendly-name tooltips — decorate the whole page once
+    // after enhancements rendered. Cheap idempotent walk; safe to re-run on
+    // dashboard-data-loaded.
+    try { attachCommodityTooltips(document.body); } catch (e) { console.warn('[Enhancements] Commodity tooltips error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health, Top-N Backtest, Commodity Tooltips');
   }
 
   // Start on DOM ready or immediately
@@ -590,7 +840,7 @@
   document.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health', 'enh-top-n-rank-backtest'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
