@@ -119,6 +119,74 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 ~05:45 UTC — Cross-AI performance-by-class audit + leakage-purge data + Mimo 0-WR strategy hit-list -->
+    <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="cross-ai-audit,grok,mimo,inception,performance-by-asset-class,ml-leakage-purge,49pct-importance-leak,quarantine-extensions,strong-keepers,short-axis-forex,commodity-cot,real-money-readiness,audit,goal-1,documentation,feature,fix" data-category="trading" data-types="documentation,feature,fix">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 05:45 UTC &mdash; <strong style="color:#fbbf24;">&#x1F50D; Cross-AI Performance-By-Class Audit + ML Leakage 49.7% Confirmed</strong>
+      <br><br>
+
+      <strong>Triangulated audit</strong> across 4 external AI reviewers (Grok, Xiaomi Mimo, Inception Labs, Cerebras-via-prior-consult) cross-referenced against the in-repo Kimi corpus (`reports/kimi_edge_audit_2026-05-11/`). Red-team-verified per <code>reports/grok_audit_red_team_synthesis_2026-05-12.md</code>.
+
+      <strong style="color:#fbbf24">Most-accurate per-class performance view today:</strong>
+
+      <table style="width:100%;font-size:0.9em;margin:6px 0;border-collapse:collapse">
+        <thead><tr style="text-align:left;color:#a78bfa"><th style="padding:4px">Class</th><th style="padding:4px">Raw DB read (55,510 closed)</th><th style="padding:4px">Filtered view (post-resolver-v2)</th><th style="padding:4px">Verdict</th></tr></thead>
+        <tbody>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">COMMODITY (CT=F)</td><td style="padding:4px">DSR 1.0 / n=100 / 90% WR</td><td style="padding:4px;color:#22c55e">PF 1.78-2.08, T2 lock</td><td style="padding:4px">Highest leverage; double down</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">EQUITY</td><td style="padding:4px">n=814 / WR 1.84% raw / Sharpe +0.667 / PF 2.18</td><td style="padding:4px">PF 1.41 / WR 52.7% / n=421</td><td style="padding:4px">T2 candidate; PEAD strategy next</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">CRYPTO</td><td style="padding:4px;color:#ef4444">n=51,049 / WR 11.3% / Sharpe -2.89</td><td style="padding:4px">PF 1.36 / WR 47.1% / n=7860</td><td style="padding:4px">ML inverted on this class (-16.67pp); confidence threshold raised to 70</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">FOREX</td><td style="padding:4px;color:#ef4444">n=605 / WR 9.92% / PF 0.63</td><td style="padding:4px">PF 0.27-0.29</td><td style="padding:4px">SHORT-axis 57% WR vs LONG 21% on multiple strategies; hard-capped until SHORT-only rehab</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">BOND</td><td style="padding:4px">n=18 / WR 55.6% / PF 1.72</td><td style="padding:4px">Meets quality, fails n charter</td><td style="padding:4px">FRED fix shipped; ramping to n=100</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">ETF</td><td style="padding:4px;color:#ef4444">n=39 / WR 0% / PF 0</td><td style="padding:4px">n=87 / PF 1.24</td><td style="padding:4px">Emission audit; sector-momentum rotation queued</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">FUTURES</td><td style="padding:4px;color:#ef4444">n=172 / WR 17.4% / Sharpe -3.73</td><td style="padding:4px">5.9% WR</td><td style="padding:4px">Silent-dead except CT=F anchor; GC=F mutation queued</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">MEMECOIN</td><td style="padding:4px;color:#ef4444">n=1869 / WR 15.7% / PF 0.499</td><td style="padding:4px">Class quarantined</td><td style="padding:4px">29 strategies blocked</td></tr>
+        </tbody>
+      </table>
+
+      <strong style="color:#ef4444">CRITICAL ML FINDING (Mimo data-backed audit):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.95em">
+        <li><strong>49.7%</strong> of top-20 ml_gatekeeper feature importance is in 7 target-leakage features: <code>strat_fwd_wr</code> (13.4%), <code>forward_wr</code> (8.7%), <code>age_hours</code> (8.4%), <code>eb_forward_wr</code> (5.8%), <code>strat_fwd_pf</code> (5.3%), <code>strat_fwd_trades</code> (2.8%), <code>forward_trades</code> (2.6%)</li>
+        <li>Fold 4 shows <strong>+24.1% lift</strong> (suspiciously good — leakage signal available); Fold 1 shows <strong>-9.7% lift</strong> (no leakage available, worse than random)</li>
+        <li>Confirmed: model isn&rsquo;t learning predictive patterns &mdash; it&rsquo;s reading the answer key</li>
+      </ul>
+
+      <strong style="color:#22c55e">Hidden-edge factors (extremely high probability per cross-AI consensus):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.95em">
+        <li>COT + roll yield in COMMODITY &mdash; tangible physical drivers, free data, persistent premium</li>
+        <li>SHORT-only FOREX direction bias &mdash; 36pp WR spread across multiple strategies</li>
+        <li>ML leakage removal (shipped Phase A+B+C+D) &mdash; biggest single WR gain in flight</li>
+        <li>Regime + explainability gates &mdash; prevents decay in live trading</li>
+      </ul>
+
+      <strong>Quarantine additions (Mimo verdict-backed):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.95em">
+        <li>Hard-quarantine (0% WR with n &gt;= 4): <code>drawdown_recovery_rsi_sol</code>, <code>drawdown_recovery_rsi_eth</code>, <code>b_flip_pricerocmeanreversion</code>, <code>crypto_vwap_volprofile_reversion_v1</code>, <code>macd_divergence</code></li>
+        <li>AVOID verdict: <code>rapid_momentum_filter_mut</code> (25% WR), <code>meanreversionbb</code> (24.4% on n=41 = structural fail), <code>macd_rsi_confluence</code>, <code>betting-against-beta</code>, <code>dxy-reversal-scout</code>, <code>ema_stack_momentum</code></li>
+        <li>Dead sources: <code>mutation_lab</code>, <code>ml_crypto_pred</code>, <code>stocksunify2</code>, <code>multi_asset_scanner</code></li>
+      </ul>
+
+      <strong>Strong keepers (high WR + meaningful n):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.95em">
+        <li><code>cftc_cot_commercial_signal</code> 79.3% WR n=58 (COMMODITY)</li>
+        <li><code>rs-breakout-scout</code> 81.3% WR n=32 (EQUITY)</li>
+        <li><code>donchian-stock-breakout</code> 78.6% WR n=14 (EQUITY) &middot; <code>macd_rsi_m048</code> 70.8% n=24 (CRYPTO)</li>
+        <li><code>vwap_deviation_reversion_eth_v1</code> 72% n=25, <code>crypto_kalman_trend_residual_reversion_v1</code> 71.1% n=38</li>
+      </ul>
+      </div>
+
+      <div class="update-badges">
+        <span class="badge badge-fix">&check; Phase A+B+C+D of THE ONE THING shipped (commits 08caefd35df, f35cc2b0526, 735d75203ad)</span>
+        <span class="badge badge-fix">&check; tools/retrain_gatekeeper_clean.py emits the retrain config; 49.7% leakage importance documented</span>
+        <span class="badge badge-feature">&check; quarantine_manifest.json extended with Mimo&rsquo;s verdict-backed AVOID + 0% WR + dead-source lists + strong-keepers</span>
+        <span class="badge badge-documentation">Cross-AI consensus path: COMMODITY (CT=F) &rarr; LIVE_ELIGIBLE post-paper-pilot. EQUITY &rarr; T2 strengthens via ml_gatekeeper-NEW + PEAD. CRYPTO &rarr; -3.73% drag reduces via leakage purge + confidence-inversion gate. FOREX &rarr; SHORT-only rehab + COT reversal. BOND/FUTURES &rarr; ramp anchored on FRED fix + CT=F+GC=F.</span>
+        <span class="badge badge-documentation">&#x26A0; SECURITY: DB credentials appeared in conversation context. Rotate passwords; switch to env-only / .env files. Never share creds again.</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Cross-AI:</strong> Grok + Mimo + Inception + Cerebras &middot; <strong>Master plan:</strong> <a href="/audit/real_money.html">/audit/real_money.html</a> + <a href="/reports/quant_rescue_master_plan_2026-05-12.md">quant_rescue_master_plan_2026-05-12.md</a> &middot; <strong>NFA:</strong> no real-money sizing without 10-step Lopez de Prado AFML readiness gate clear</span>
+      </div>
+    </div>
+
+
     <!-- Update: May 12, 2026 ~05:00 UTC — 9 P0 PRs ALL MERGED + per-class research + paper_pilot fix (mb2v7tau session 2) -->
     <div class="update-entry" style="--dot-color: #10b981;" data-tags="p0-cluster-complete,9-prs-merged,grok-research,asset-class-edge-hunt,commodity-seasonal-strategy,paper-pilot-fix,ftp-whitelist,anti-overfit-wireup,supreme-edge,audit,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 05:00 UTC &mdash; <strong style="color:#10b981;">&#x2705; ALL 9 P0 PRs MERGED + Per-Class Research + Paper-Pilot Fix</strong>

@@ -85,6 +85,38 @@
     {"asset_class": "CRYPTO", "strategy": "irb_hoffman", "symbol": "ADAUSDT", "commit": "597819d79c7"},
     {"asset_class": "CRYPTO", "strategy": "funding_rate_carry", "symbol": "ROBOUSDT", "commit": "597819d79c7", "rationale": "566 rows constant -99.26%; ROBO delisting artifact"}
   ],
+  "mimo_avoid_verdict_strategies": [
+    {"strategy": "rapid_momentum_filter_mut", "wr_pct": 25.0, "n": 16, "avg_pnl": -0.45, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "meanreversionbb", "wr_pct": 24.4, "n": 41, "avg_pnl": 0.24, "source": "Mimo audit 2026-05-12", "note": "WR<30% on n=41 = structural failure"},
+    {"strategy": "macd_rsi_confluence", "wr_pct": 32.4, "n": 34, "avg_pnl": -0.38, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "betting-against-beta", "wr_pct": 23.1, "n": 13, "avg_pnl": -1.08, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "dxy-reversal-scout", "wr_pct": 20.0, "n": 10, "avg_pnl": -0.19, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "ema_stack_momentum", "wr_pct": 18.2, "n": 11, "avg_pnl": 0.31, "source": "Mimo audit 2026-05-12", "note": "WR catastrophically low"}
+  ],
+  "mimo_zero_wr_hard_quarantine": [
+    {"strategy": "drawdown_recovery_rsi_sol", "wr_pct": 0, "n": 4, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "drawdown_recovery_rsi_eth", "wr_pct": 0, "n": 6, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "b_flip_pricerocmeanreversion", "wr_pct": 0, "n": 5, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "crypto_vwap_volprofile_reversion_v1", "wr_pct": 0, "n": 9, "source": "Mimo audit 2026-05-12"},
+    {"strategy": "macd_divergence", "wr_pct": 0, "n": 6, "source": "Mimo audit 2026-05-12"}
+  ],
+  "mimo_dead_sources": [
+    {"source": "mutation_lab", "wr_pct": 0, "n": 9, "avg_pnl": -1.43},
+    {"source": "ml_crypto_pred", "wr_pct": 0, "n": 6, "avg_pnl": -1.50},
+    {"source": "stocksunify2", "wr_pct": 0, "n": 11, "avg_pnl": 0},
+    {"source": "multi_asset_scanner", "wr_pct": 12.9, "n": 31, "avg_pnl": -0.11}
+  ],
+  "mimo_strong_keepers": [
+    {"strategy": "cftc_cot_commercial_signal", "wr_pct": 79.3, "n": 58, "avg_pnl": 1.22, "asset_class": "COMMODITY"},
+    {"strategy": "rs-breakout-scout", "wr_pct": 81.3, "n": 32, "avg_pnl": 2.91, "asset_class": "EQUITY"},
+    {"strategy": "claude_ml_moderate_mut", "wr_pct": 62.0, "n": 71, "avg_pnl": 0.97, "asset_class": "CRYPTO"},
+    {"strategy": "st_fear_greed_contrarian", "wr_pct": 65.9, "n": 82, "avg_pnl": 0.44, "asset_class": "CRYPTO"},
+    {"strategy": "donchian-stock-breakout", "wr_pct": 78.6, "n": 14, "avg_pnl": 6.25, "asset_class": "EQUITY"},
+    {"strategy": "macd_rsi_m048", "wr_pct": 70.8, "n": 24, "avg_pnl": 3.28, "asset_class": "CRYPTO"},
+    {"strategy": "crypto_kalman_trend_residual_reversion_v1", "wr_pct": 71.1, "n": 38, "avg_pnl": 0.32, "asset_class": "CRYPTO"},
+    {"strategy": "vwap_deviation_reversion_eth_v1", "wr_pct": 72.0, "n": 25, "avg_pnl": 0.48, "asset_class": "CRYPTO"},
+    {"strategy": "adx-trend-scout", "wr_pct": 71.4, "n": 14, "avg_pnl": 0.85, "asset_class": "EQUITY"}
+  ],
   "ml_class_gates": [
     {"model": "ml_gatekeeper", "class": "CRYPTO", "threshold_floor": 70, "commit": "c778f8f1696", "rationale": "Confidence inversion -16.67pp on holdout; raised threshold from 40 to 70 until per-class calibrator retrains"}
   ],
