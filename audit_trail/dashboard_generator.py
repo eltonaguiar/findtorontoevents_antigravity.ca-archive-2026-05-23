@@ -9169,6 +9169,14 @@ def collect_system_stats(active, closed, all_closed=None):
                 "zero_pnl": 0,
                 "excluded_closed": 0,
                 "total_pnl": 0.0,
+                # 2026-05-12 P0-#3: capped_vs_raw_pnl_gap payload.
+                # raw_total_pnl mirrors total_pnl but accumulates the
+                # PRE-Layer-2 pnl (only pre-Layer-2; legacy ingest clamp
+                # at +-500%/+-200% per pnl_ingest_sanity already applied).
+                # Pre-MDD clamp pnl too.
+                "raw_total_pnl": 0.0,
+                "raw_pnl_series": [],
+                "n_picks_clamped_l2": 0,
                 "unrealized_pnl": 0.0,
                 "win_pnl": 0.0,
                 "loss_pnl": 0.0,
@@ -9302,6 +9310,11 @@ def collect_system_stats(active, closed, all_closed=None):
         # certainly a bad entry price (e.g. APT at $0.000131 instead of $9.58).
         # Log and clamp rather than discard so the trade still counts in W/L.
         MAX_PNL = 500.0
+        # 2026-05-12 P0-#3: record the pre-Layer-2 value for raw aggregation
+        # so the dashboard can surface capped_vs_raw_pnl_gap.
+        raw_pnl_pre_l2 = float(pnl or 0)
+        s["raw_total_pnl"] += raw_pnl_pre_l2
+        s["raw_pnl_series"].append(raw_pnl_pre_l2)
         if abs(pnl) > MAX_PNL:
             log.warning(
                 f"Outlier PnL capped: {pick.get('symbol')} {pnl:.1f}% -> "
@@ -9309,6 +9322,7 @@ def collect_system_stats(active, closed, all_closed=None):
                 f"(entry={pick.get('entry_price')}, system={sys_name})"
             )
             pnl = MAX_PNL if pnl > 0 else -MAX_PNL
+            s["n_picks_clamped_l2"] += 1
         s["total_pnl"] += pnl
         s["pnl_series"].append(pnl)
         strat["total_pnl"] += pnl
@@ -9494,12 +9508,32 @@ def collect_system_stats(active, closed, all_closed=None):
                         _toxic_symbol = _top_sym
                         _toxic_share_pct = round(_share * 100, 1)
 
+        # 2026-05-12 P0-#3 disclosure: capped_vs_raw_pnl_gap surfaces the
+        # delta between pre-Layer-2 and post-Layer-2 aggregates. >0 means
+        # the cap is doing real work on this system; reviewers should pull
+        # the underlying picks to confirm the cap is legitimate (data
+        # corruption) and not silently clipping real edge.
+        _raw_pnl = float(s.get("raw_total_pnl", 0.0))
+        _capped_pnl = float(s["total_pnl"])
+        _cap_gap_pct = round(_raw_pnl - _capped_pnl, 2)
+        _cap_gap_share = round(
+            abs(_cap_gap_pct) / abs(_capped_pnl) * 100 if abs(_capped_pnl) > 0.01 else 0, 2
+        )
+        _capped_vs_raw_pnl_gap = {
+            "raw_total_pnl_pct": round(_raw_pnl, 2),
+            "capped_total_pnl_pct": round(_capped_pnl, 2),
+            "gap_pct": _cap_gap_pct,
+            "gap_share_pct": _cap_gap_share,
+            "n_picks_clamped_l2": int(s.get("n_picks_clamped_l2", 0)),
+            "cap_value_pct": 500.0,  # Layer-2 constant — see pnl_cap_thresholds_audit
+        }
         result.append(
             {
                 "name": name,
                 "active_picks": s["active"],
                 "closed_picks": s["closed"],
                 "resolved_picks": total,
+                "capped_vs_raw_pnl_gap": _capped_vs_raw_pnl_gap,
                 "zero_pnl": s["zero_pnl"],
                 "flat_picks": s["zero_pnl"],
                 "excluded_closed": s["excluded_closed"],
