@@ -10528,6 +10528,104 @@ def _load_latest_ta_baseline() -> dict:
         return {}
 
 
+def _load_swarm_picks_data(data_dir: Path) -> dict:
+    """Load Swarm Pick Tracking artifacts for the audit dashboard panel.
+
+    Reads three JSON files from ``data_dir`` (typically
+    ``audit_dashboard/data``):
+      * ``swarm_picks.json``        — raw pick records (list[dict])
+      * ``swarm_leaderboard.json``  — per-tier / per-class / per-persona / per-underlying-model rollup
+      * ``swarm_pattern_tags.json`` — winning/losing/sparse pattern cells
+
+    All three are graceful — missing or unreadable files yield empty defaults.
+
+    Returns a dict with the canonical keys consumed by the template panel
+    (see ``audit_dashboard/template.html`` Swarm Pick Tracking section):
+        {
+          "picks":       [ ... ],          # raw pick records
+          "leaderboard": { ... },          # passthrough of swarm_leaderboard.json
+          "patterns":    { ... },          # passthrough of swarm_pattern_tags.json
+          "summary":     {                 # computed from picks
+              "n_total": int,
+              "n_resolved": int,
+              "n_open": int,
+              "win_rate_pct": float,
+              "profit_factor": float | None,
+          },
+        }
+    """
+    out: dict = {"picks": [], "leaderboard": {}, "patterns": {}, "summary": {}}
+    try:
+        picks_path = Path(data_dir) / "swarm_picks.json"
+        if picks_path.exists():
+            with open(picks_path, "r", encoding="utf-8") as fh:
+                _picks = json.load(fh)
+                if isinstance(_picks, list):
+                    out["picks"] = _picks
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm_picks.json load failed (non-fatal): %s", _e)
+    try:
+        lb_path = Path(data_dir) / "swarm_leaderboard.json"
+        if lb_path.exists():
+            with open(lb_path, "r", encoding="utf-8") as fh:
+                _lb = json.load(fh)
+                if isinstance(_lb, dict):
+                    out["leaderboard"] = _lb
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm_leaderboard.json load failed (non-fatal): %s", _e)
+    try:
+        pt_path = Path(data_dir) / "swarm_pattern_tags.json"
+        if pt_path.exists():
+            with open(pt_path, "r", encoding="utf-8") as fh:
+                _pt = json.load(fh)
+                if isinstance(_pt, dict):
+                    out["patterns"] = _pt
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm_pattern_tags.json load failed (non-fatal): %s", _e)
+
+    # Compute summary stats from picks
+    n_total = len(out["picks"])
+    n_resolved = 0
+    wins = 0
+    losses = 0
+    gross_win_pct = 0.0
+    gross_loss_pct = 0.0
+    for p in out["picks"]:
+        outcome = p.get("outcome") if isinstance(p, dict) else None
+        if not outcome:
+            continue
+        n_resolved += 1
+        try:
+            pnl_pct = float(outcome.get("pnl_pct") or 0.0)
+        except (TypeError, ValueError):
+            pnl_pct = 0.0
+        if pnl_pct > 0:
+            wins += 1
+            gross_win_pct += pnl_pct
+        elif pnl_pct < 0:
+            losses += 1
+            gross_loss_pct += abs(pnl_pct)
+    win_rate_pct = round((wins / n_resolved) * 100.0, 1) if n_resolved else 0.0
+    if gross_loss_pct > 0:
+        profit_factor = round(gross_win_pct / gross_loss_pct, 2)
+    elif gross_win_pct > 0:
+        profit_factor = None  # division-by-zero edge (no losses) — keep None
+    else:
+        profit_factor = 0.0
+    out["summary"] = {
+        "n_total": n_total,
+        "n_resolved": n_resolved,
+        "n_open": n_total - n_resolved,
+        "wins": wins,
+        "losses": losses,
+        "win_rate_pct": win_rate_pct,
+        "profit_factor": profit_factor,
+        "gross_win_pct": round(gross_win_pct, 2),
+        "gross_loss_pct": round(gross_loss_pct, 2),
+    }
+    return out
+
+
 def _walkforward_promotion_gate(
     asset_classes: list,
     wf_by_class: dict,
@@ -15115,6 +15213,14 @@ def generate():
         # Latest reports/tv_backtest_benchmark_*.json loaded for /audit dashboard.
         # Fail-open if no benchmark file present.
         "ta_baseline": _load_latest_ta_baseline(),
+
+        # ── Swarm Pick Tracking — consensus-driven multi-persona picks ──
+        # Reads audit_dashboard/data/swarm_{picks,leaderboard,pattern_tags}.json.
+        # Consumed by the "Swarm Pick Tracking" panel in template.html.
+        # Contract keys (template reads): swarm_picks_data.summary.*,
+        # .leaderboard.by_tier, .leaderboard.by_asset_class,
+        # .leaderboard.by_underlying_model, .picks[].
+        "swarm_picks_data": _load_swarm_picks_data(ROOT / "audit_dashboard" / "data"),
 
         # ── Walk-forward per-asset-class (PR #654; restored after #665 removal) ──
         # Top-level payload key. Live consumers:

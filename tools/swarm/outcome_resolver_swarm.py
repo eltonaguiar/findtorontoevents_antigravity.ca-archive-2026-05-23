@@ -71,24 +71,68 @@ def _resolve_yf_ticker(symbol: str) -> str | None:
     return None
 
 
-def fetch_high_low(symbol: str, since: datetime) -> tuple[float, float] | None:
-    """Fetch (high, low) since `since` via yfinance. Returns None on failure."""
-    ticker = _resolve_yf_ticker(symbol)
-    if ticker is None:
-        return None
+# Fallback: CoinGecko free API for crypto tickers delisted on yfinance (APT/POL etc.).
+# Map TV-style symbol -> CoinGecko coin id (https://api.coingecko.com/api/v3/coins/list).
+COINGECKO_MAP = {
+    "BINANCE:APTUSDT": "aptos",
+    "BINANCE:POLUSDT": "polygon-ecosystem-token",
+    "BINANCE:MATICUSDT": "matic-network",
+    "BINANCE:TIAUSDT": "celestia",
+    "BINANCE:INJUSDT": "injective-protocol",
+    "BINANCE:RUNEUSDT": "thorchain",
+    "BINANCE:ONDOUSDT": "ondo-finance",
+}
+
+
+def _fetch_yf(ticker: str, since: datetime) -> tuple[float, float] | None:
     try:
         import yfinance as yf
     except ImportError:
         return None
     try:
-        start = since.date().isoformat()
-        # add 1 day buffer for inclusive end
-        df = yf.Ticker(ticker).history(start=start, interval="1d", auto_adjust=False)
+        df = yf.Ticker(ticker).history(start=since.date().isoformat(),
+                                        interval="1d", auto_adjust=False)
         if df.empty:
             return None
         return float(df["High"].max()), float(df["Low"].min())
     except Exception:
         return None
+
+
+def _fetch_coingecko(coin_id: str, since: datetime) -> tuple[float, float] | None:
+    import urllib.request
+    import time
+    end = int(time.time())
+    start = int(since.timestamp())
+    url = (f"https://api.coingecko.com/api/v3/coins/{coin_id}/market_chart/range"
+           f"?vs_currency=usd&from={start}&to={end}")
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "findtorontoevents-swarm-resolver/1.0",
+        "Accept": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read())
+        prices = data.get("prices", [])
+        if not prices:
+            return None
+        highs = [p[1] for p in prices]
+        return max(highs), min(highs)  # CG free tier: hourly granularity, no OHLC
+    except Exception:
+        return None
+
+
+def fetch_high_low(symbol: str, since: datetime) -> tuple[float, float] | None:
+    """Fetch (high, low) since `since`. yfinance primary, CoinGecko fallback."""
+    ticker = _resolve_yf_ticker(symbol)
+    if ticker is not None:
+        result = _fetch_yf(ticker, since)
+        if result is not None:
+            return result
+    cg_id = COINGECKO_MAP.get(symbol)
+    if cg_id is not None:
+        return _fetch_coingecko(cg_id, since)
+    return None
 
 
 def resolve_pick(p: dict, now: datetime) -> dict | None:
