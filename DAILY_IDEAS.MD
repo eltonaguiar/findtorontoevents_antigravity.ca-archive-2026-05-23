@@ -385,3 +385,33 @@ To make ERNIE-thinking actually usable in this pipeline:
 ### Pending followups carried in from prior session
 
 - The asset-class-health snapshot the other agent fed ERNIE shows: COMMODITY PF 3.77 + EQUITY PF 1.59 + CRYPTO PF 1.39 ALL pass T2 PF floor, but **EQUITY** and **CRYPTO** both meet WR>50 + PF>1.5 (cleanest T2 candidates). FOREX PF 0.28 with -1032% cumulative PnL → already sizing-off (correct per `[Mutate Before Kill]`). BOND n=11 too thin to score. Asset-class allocation in `theswarm` paper should weight COMMODITY/EQUITY first.
+
+---
+
+## 2026-05-12 17:25 EST — Swarm-pick tracking infra shipped (Q3 = YES decision)
+
+Implements `docs/SWARM_PICK_TRACKING_DESIGN.md` design tasks 1-6 in two commits (`7ee3b5ca8f3` schema/backfill/resolver-skeleton + `4d688ed0cd9` resolver-wired/weekly-review/pattern-miner).
+
+**Q3 decision (locked):** `models_consulted[].underlying_model` is REQUIRED on every vote — without it, the multi-model bake-off can't distinguish "MOMENTUM_TECH persona is good" from "Opus-4.7 backing that persona is good." 1 extra string field per vote.
+
+**Files shipped:**
+- `tools/swarm/swarm_pick_schema.py` — validator + tier-derivation. Enforces side-sanity on write (LONG: tp>entry>sl, SHORT: sl>entry>tp). Atomic write via tmp-then-rename.
+- `tools/swarm/backfill_sessions.py` — hand-mapped 38-pick backfill from the two committed session .MD files. Refuses overwrite.
+- `audit_dashboard/data/swarm_picks.json` — 38 records (22 round-1 + 16 round-2). 5 already resolved by first resolver run.
+- `tools/swarm/outcome_resolver_swarm.py` — yfinance-backed `fetch_high_low()` with SYMBOL_MAP for crypto/forex/futures + exchange-prefix strip for stocks. APT-USD + POL-USD delisted on yfinance — return None (pick stays open). TODO: TV MCP `data_get_ohlcv` fallback for delisted crypto.
+- `tools/swarm/weekly_review.py` — per-tier + per-class + per-persona + per-underlying-model WR/PF report + `swarm_leaderboard.json` (consumable by future fanouts to weight votes by historical accuracy).
+- `tools/swarm/pattern_miner.py` — winning vs losing `(tier × class × regime)` cells. Lowered n threshold to 5 (from design's 10) since store is still seeded — bump back when resolved-pick count crosses 100.
+
+**Live numbers as of 2026-05-12 17:22 EST:**
+- 38 picks tracked, 5 resolved, 33 open.
+- Overall WR 40%, PF 0.8 (n=5 — not statistically significant yet; need 100+ resolved for any conclusion).
+- Per-class so far: ETF 100% WR (n=1 — GLD), FUTURES 100% WR (n=1 — MCL), CRYPTO 0% WR (n=2 — ADA shorts didn't hit TP in 1d window), FOREX 0% (n=1 — USDJPY stopped out).
+- Per-persona top so far: NEWS_FLOW agreed on 7 picks 1 resolved 100% WR (single sample). All others n=0 resolved.
+
+**Remaining design tasks (not yet shipped):**
+- Task 4-extension: TV MCP `data_get_ohlcv` fallback for delisted yfinance tickers (APT/POL today)
+- Task 7-10: dashboard panel on `/audit` (subagent dispatched 2026-05-12 17:25, awaiting result)
+- Cron-style schedule: wire `outcome_resolver_swarm.py` + `weekly_review.py` + `pattern_miner.py` as a Sunday-23:00-EST routine via `/schedule` skill so the pipeline auto-refreshes.
+- Backfill round-3+ as new sessions land — extend `backfill_sessions.py` with one function per session or write a generic `.MD` parser.
+
+**Bake-off precondition met:** with `underlying_model` field stamped on every vote, the data pipeline can now answer "is Opus-4.7 better than Qwen3-coder-480B at FOREX picks?" once enough resolved picks accumulate across both models. The DAILY_IDEAS.MD 2026-05-11 22:55 EST proposal can now plug into `swarm_picks.json` as its persistence layer.
