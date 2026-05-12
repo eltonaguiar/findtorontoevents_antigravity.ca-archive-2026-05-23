@@ -1,0 +1,75 @@
+name: A/B Analysis + Zero-PnL Audit
+
+# Per Grok PR #917 spec 2026-05-12. Runs the cleaned-up ml_gatekeeper
+# A/B summary + zero-PnL resolver-bug detector daily after the main
+# audit-dashboard cron has refreshed closed_picks.json + trading_picks
+# resolutions.
+#
+# Separate from audit-dashboard.yml because:
+# - Schedule is offset (5:30 ET vs hourly main)
+# - Failure isolation: if these audits fail, main dashboard continues
+# - Easier to disable/re-enable independently
+
+on:
+  schedule:
+    # Daily 05:30 UTC — after the 04:10 + 05:10 hourly main crons run
+    - cron: '30 5 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'ml_gatekeeper/ab_analysis.py'
+      - 'audit_trail/zero_pnl_detector.py'
+      - '.github/workflows/ab_analysis.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ab-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pymysql
+
+      - name: Run Zero-PnL Detector
+        env:
+          DB_STOCKS_HOST: mysql.50webs.com
+          DB_STOCKS_USER: ejaguiar1_stocks
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_STOCKS_NAME: ejaguiar1_stocks
+          PYTHONUTF8: '1'
+        run: python audit_trail/zero_pnl_detector.py --limit 500 || echo "zero_pnl_detector non-fatal"
+        continue-on-error: true
+
+      - name: Run A/B Analysis
+        run: python -m ml_gatekeeper.ab_analysis || echo "ab_analysis non-fatal"
+        continue-on-error: true
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in ml_gatekeeper/data/ab_summary.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html; do
+            [ -f "$f" ] && git add "$f" || true
+          done
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: A/B analysis + zero-PnL audit refresh [skip ci]"
+            git pull --rebase origin main || true
+            git push || echo "push failed (non-fatal)"
+          fi
