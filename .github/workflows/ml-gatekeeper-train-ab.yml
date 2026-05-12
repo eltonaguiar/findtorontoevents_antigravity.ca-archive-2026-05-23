@@ -30,13 +30,13 @@ permissions:
 jobs:
   train:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60  # 2026-05-12: prev 30min hit timeout during commit-step git-fetch-unshallow
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0  # full clone avoids `git fetch --unshallow` (16+ min on this repo) in commit step
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
@@ -107,7 +107,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No bundle changes to commit"
           else
-            git fetch --unshallow origin main || git fetch --depth 50 origin main
+            # Full clone (fetch-depth: 0 above) means no --unshallow needed.
             git commit -m "feat(ml-gate-ab): refresh ${BUNDLE_NAME} via Phase D train workflow [skip ci]"
             git pull --rebase origin main || true
             git push || echo "push failed (non-fatal; artifact uploaded)"
