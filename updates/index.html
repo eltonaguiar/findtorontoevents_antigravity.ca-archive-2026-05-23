@@ -119,6 +119,31 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 ~06:50 UTC — Growth Stock Screener strategy live (starboi-63 methodology) -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="growth-stock-screener,equity,rs-rating,minervini,oneil,kell,5-stage-filter,starboi-63,daily-cron,supreme-edge,audit,goal-1,feature" data-category="stocks" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 06:50 UTC &mdash; <strong style="color:#06b6d4;">&#x1F4C8; Growth Stock Screener Strategy Live (PR-X)</strong>
+      <br><br>
+      New <strong>EQUITY strategy</strong> implementing the William O'Neil / Minervini / Kell time-tested growth super-performance methodology, adapted from <a href="https://github.com/starboi-63/growth-stock-screener" target="_blank" rel="noopener">starboi-63/growth-stock-screener</a>.
+      <br><br>
+      <strong>5-stage filter (verbatim upstream thresholds):</strong>
+      <ol style="margin:6px 0 0 22px;padding:0">
+        <li><strong>RS Rating &gt;= 90</strong> &mdash; weighted 12mo price change percentile (40% recent qtr, 20% each prior qtr)</li>
+        <li><strong>Liquidity</strong> &mdash; market cap &gt;= $1B, price &gt;= $10, 50d avg volume &gt;= 100k</li>
+        <li><strong>Stage-2 uptrend</strong> &mdash; price &gt;= 50d SMA AND &gt;= 200d SMA AND 10d &gt;= 20d &gt;= 50d SMA alignment AND price within 50% of 52-week high</li>
+        <li><strong>Revenue growth</strong> &mdash; most recent quarterly revenue YoY &gt;= 25%. Exception: RS &gt;= 97 bypass</li>
+        <li><strong>Institutional accumulation</strong> &mdash; net inst inflows minus outflows (flag-only, no filter)</li>
+      </ol>
+      <br>
+      <strong>Automation:</strong> <code>.github/workflows/growth-stock-screener-daily.yml</code> runs daily at 14:00 UTC, writes top 30 picks to <code>audit_dashboard/data/growth_stock_picks.json</code>. Auto-ingested into /audit via <code>JSON_PICK_SOURCES</code> registration (PR-X).
+      <br><br>
+      <strong>Pick shape:</strong> LONG with entry_price (live), take_profit (entry &times; 1.20), stop_loss (entry &times; 0.93), confidence 0.60-0.75 calibrated on RS rating. Family registered as <code>"momentum"</code> in <code>STRATEGY_FAMILIES</code>.
+      <br><br>
+      <strong>DEFAULT-OFF</strong> gated on <code>GROWTH_STOCK_SCREENER_ENABLED=1</code> (the daily workflow sets the env). 14/14 tests pass. Files: <code>alpha_engine/growth_stock_screener.py</code> + workflow + tests.</div>
+      <div class="update-meta-row">
+        <span><strong>PR #935 MERGED</strong> &middot; <strong>26 PRs this session</strong> &middot; <strong>Next:</strong> first cron run at 14:00 UTC will produce initial pick list visible on /audit</span>
+      </div>
+    </div>
+
     <!-- Update: May 12, 2026 ~05:45 UTC — Cross-AI performance-by-class audit + leakage-purge data + Mimo 0-WR strategy hit-list -->
     <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="cross-ai-audit,grok,mimo,inception,performance-by-asset-class,ml-leakage-purge,49pct-importance-leak,quarantine-extensions,strong-keepers,short-axis-forex,commodity-cot,real-money-readiness,audit,goal-1,documentation,feature,fix" data-category="trading" data-types="documentation,feature,fix">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 05:45 UTC &mdash; <strong style="color:#fbbf24;">&#x1F50D; Cross-AI Performance-By-Class Audit + ML Leakage 49.7% Confirmed</strong>
