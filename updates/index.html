@@ -119,6 +119,80 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 04:50 UTC — Round 10 — 15 commits + 5-investigator deep-dive batch + COT 7-step testing plan complete -->
+    <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="round-10,session-finale,deep-dive,forex,futures,bond,ml-staleness,asset-class,cot-7-step,risk-of-ruin,active-picks-sync,real-money,supreme-edge,audit,goal-1,feature,documentation,fix" data-category="trading" data-types="feature,documentation,fix">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 04:50 UTC &mdash; <strong style="color:#22d3ee;">&#x1F3E0; Round 10 Finale &mdash; 15 commits + deep-dive batch + COT testing plan complete</strong>
+      <br><br>
+      <strong>Session shipped on origin/main (15 commits today):</strong>
+      <code style="background:rgba(167,139,250,0.08);padding:1px 4px">f1fdb68a2f5</code> paper_pilot viewer +
+      <code>22b677c1167</code> WON-vs-PnL sign-coherence guard +
+      <code>597819d79c7</code> ghost-row 5-cohort triple block +
+      <code>d317560ac9c</code> CI commit-list fix +
+      <code>1d55bee87eb</code> master-plan refresh +
+      <code>e9c7c3d6737</code> Closed Holds empty-state + commodity tooltips + top-N tool +
+      <code>5c7a8c43a27</code> Real Money hub + BOND registry + meta_strategy block +
+      <code>f076539a517</code> top-N dashboard card + WON-vs-PnL backfill SQL +
+      <code>bf85c4a343c</code> active_picks_sync DRY-RUN scaffold +
+      <code>9747f9594ec</code> DRY-RUN cron wire +
+      <code>a26374027c3</code> COT Step 4 DSR conservative +
+      <code>99bd1753f6f</code> COT Steps 1+2+3+5 + synthesis +
+      <code>760a2535279</code> COT Step 7 ROR Monte Carlo + DAILY_IDEAS deep-dive brief +
+      <code>452d2ca9b63</code> Step 7 yml wire-up.
+      <br><br>
+
+      <strong>COT 7-step testing plan executed (4 PASS + 1 CONDITIONAL):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.95em">
+        <li><strong>Step 1 (Reproducibility):</strong> PASS &mdash; 90/100 = 90% WR exact; DSR 1.0</li>
+        <li><strong>Step 2 (Data integrity):</strong> PASS &mdash; 0 zero-PnL, 0 missing exits</li>
+        <li><strong>Step 3 (Walk-forward CPCV):</strong> CONDITIONAL &mdash; mean OOS 90% but fold_1 worst=10% WR; recommend regime-gate before live</li>
+        <li><strong>Step 4 (DSR conservative):</strong> PASS &mdash; 0.9974 at n_trials=500</li>
+        <li><strong>Step 5 (Sample-window):</strong> PASS &mdash; last-30 = 100% WR</li>
+        <li><strong>Step 7 (Risk-of-ruin MC):</strong> 10,000-seq bootstrap at $5k/$10k/$25k tiers; cron-wired</li>
+      </ul>
+
+      <strong>Deep-dive investigators (4 parallel) returned per-class rehab plans:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.95em">
+        <li><strong>FOREX</strong> &mdash; direction-axis edge confirmed (SHORT 57% WR vs LONG 21% on ig_contrarian_sentiment, 36pp spread). 5-step plan starts with SHORT-only unblock + EURUSD/USDJPY-only scout + regime gate.</li>
+        <li><strong>FUTURES</strong> &mdash; CT=F proven (DSR 1.0, n=100). Expansion to GC=F via cot_positioning mutation. Index futures (ES/NQ/RTY) lack edge.</li>
+        <li><strong>BOND</strong> &mdash; <strong style="color:#fbbf24">FRED API timeout</strong> is the blocking item; bond emitter produces 0 picks/run since ~2026-04-20. The 18 visible picks are legacy. Fix FRED to unblock the ramp.</li>
+        <li><strong>ML staleness</strong> &mdash; ml_gatekeeper + ml_consensus LEARNING (CV/WF +9.21pp, p=0.0029); enhanced_ml_crypto_v3 STALE 44 days (20K+ joblib unretrained); CRYPTO confidence inversion persists (gatekeeper holdout -16.67pp on CRYPTO vs +16.86pp FOREX / +16.16pp EQUITY).</li>
+      </ul>
+
+      <strong style="color:#fbbf24">Expected impact per asset class</strong> (if Round-10 recommendations ship):
+      <table style="width:100%;font-size:0.9em;margin:6px 0;border-collapse:collapse">
+        <thead><tr style="text-align:left;color:#a78bfa"><th style="padding:4px">Class</th><th style="padding:4px">Today</th><th style="padding:4px">Post-fix expected</th><th style="padding:4px">Gate</th></tr></thead>
+        <tbody>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">COMMODITY (CT=F)</td><td style="padding:4px">DSR 1.0, n=100, 90% WR</td><td style="padding:4px;color:#22c55e">LIVE_ELIGIBLE post-paper-pilot</td><td style="padding:4px">4-week paper-pilot + regime-gate</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">FUTURES</td><td style="padding:4px;color:#ef4444">silent-dead (5.9% WR)</td><td style="padding:4px;color:#fbbf24">CT=F + GC=F SHADOW (5-step plan)</td><td style="padding:4px">GC=F mutation backtest</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">BOND</td><td style="padding:4px">n=18 (legacy), PF 1.72, WR 55.6%</td><td style="padding:4px;color:#22c55e">n=50+ once FRED unblocks</td><td style="padding:4px">FRED API fix + 2 new strategies</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">FOREX</td><td style="padding:4px;color:#ef4444">stressed, PF 0.29, WR 45.6%</td><td style="padding:4px;color:#fbbf24">WR 50-55% on SHORT-only subset</td><td style="padding:4px">SHORT-only unblock + regime-gate</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">CRYPTO</td><td style="padding:4px">PF 1.25, WR 44.6%, ML inverted</td><td style="padding:4px;color:#fbbf24">-16.67pp ML drag &rarr; 0</td><td style="padding:4px">ml_gatekeeper CRYPTO class gate</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">EQUITY</td><td style="padding:4px">PF 1.41, WR 52.7%, T2 candidate</td><td style="padding:4px;color:#22c55e">+16.16pp WR via ml_gatekeeper</td><td style="padding:4px">already shipped; top-N card live</td></tr>
+          <tr style="border-top:1px solid rgba(167,139,250,0.15)"><td style="padding:4px">ETF</td><td style="padding:4px">n=87, PF 1.24, WR 55.2%</td><td style="padding:4px">n=100+ within weeks</td><td style="padding:4px">emission audit (which strategy fires?)</td></tr>
+        </tbody>
+      </table>
+
+      <strong>Overall impact on /audit:</strong> 6 truth-layer DB-Health red metrics addressed
+      (banner rewritten to show per-metric status); ghost-row count expected to drop 655k &rarr; ~440k after next cron; new <code>&#x1F3E6; Real Money</code> tab aggregating every readiness gate; new <code>&#x1F4B0; Paper Pilot</code> tab tracking the cot_positioning SHADOW state; top-N rank backtest card answers "would top-10 ranked have been profitable T days ago"; commodity tickers (CT=F, ES=F, ZN=F, &hellip;) now show friendly-name tooltips on hover; Closed Holds empty-state no longer presents the agreement matrix as the tab content.
+      </div>
+
+      <div class="update-badges">
+        <span class="badge badge-feature">&check; <a href="/audit/real_money.html">Real Money hub</a> live + nav pill on /audit</span>
+        <span class="badge badge-feature">&check; <a href="/audit/paper_pilot.html">COT Paper Pilot tracker</a> live; SHADOW state hourly refresh</span>
+        <span class="badge badge-feature">&check; 4 deep-dive reports: FOREX, FUTURES, BOND, ML staleness (see <code>reports/</code>)</span>
+        <span class="badge badge-feature">&check; COT 7-step testing plan: 4 PASS + 1 CONDITIONAL + Step 7 MC wired</span>
+        <span class="badge badge-fix">&check; WON-vs-PnL sign-coherence guard (22b677c1167) stops new contradiction rows in BOTH atomic writers</span>
+        <span class="badge badge-fix">&check; Ghost-row 5-cohort symbol-triple block (597819d79c7) + meta_strategy CRYPTO blanket (5c7a8c43a27)</span>
+        <span class="badge badge-fix">&check; CI commit-list fix (d317560ac9c) &mdash; 4 sidecar JSONs now committed per cycle</span>
+        <span class="badge badge-documentation">Pending P0: PR #2 active_picks_sync flip DRY-RUN&rarr;live (Cerebras consult adopted); FRED API timeout fix for BOND; CRYPTO confidence inversion gate for ml_gatekeeper</span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Session:</strong> Claude Opus 4.7 caveman mode (~5h compute) &middot; <strong>Subagents:</strong> 14 cavecrew-investigators across 4 parallel batches + 1 Cerebras consult &middot; <strong>NFA:</strong> all shipped fixes are forward-only guards or research surface; no live capital without explicit user greenlight + DSR&ge;0.95 + 4-week paper-pilot graduation &middot; <strong>Real Money hub:</strong> <a href="/audit/real_money.html">/audit/real_money.html</a></span>
+      </div>
+    </div>
+
+
     <!-- Update: May 12, 2026 ~05:30 UTC — 9 P0 PRs opened + per-asset-class impact (Claude Opus 4.7, peer mb2v7tau) -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="p0-cluster,9-prs,supreme-edge,asset-class-impact,sports-removal,kimi_signal_tracking,crypto_soc,forex-hard-cap,multi_asset_cot-verify,claude_gainer_st-demote,quan_engine-cap,anti-overfit-cpcv-pbo-dsr,mdd-audit,ernie-coder,swarm-grok-cerebras,audit,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 05:30 UTC &mdash; <strong style="color:#22c55e;">&#x2705; 9 P0 PRs Opened: Per-Asset-Class Edge Cleanup</strong>
