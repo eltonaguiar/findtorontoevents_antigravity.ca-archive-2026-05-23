@@ -100,8 +100,11 @@ def evaluate_strategy(name: str, stats: dict) -> str | None:
         return f"PF {pf:.2f} < {PF_FLOOR} after {n} trades"
     if wr > 0 and wr < WR_FLOOR:
         return f"WR {wr:.1%} < {WR_FLOOR:.0%} after {n} trades"
-    if max_dd < MAX_DRAWDOWN_PCT:
-        return f"Max DD {max_dd:.1f}% > {abs(MAX_DRAWDOWN_PCT)}%"
+    # dashboard_data.json stores max_drawdown as POSITIVE magnitude; the prior
+    # `max_dd < MAX_DRAWDOWN_PCT` (where MAX_DRAWDOWN_PCT=-20) never fired
+    # because no entry is negative. Compare absolute magnitudes instead.
+    if abs(max_dd) > abs(MAX_DRAWDOWN_PCT):
+        return f"Max DD {abs(max_dd):.1f}% > {abs(MAX_DRAWDOWN_PCT)}%"
     if fwd_wr_raw is not None and bt_wr_raw is not None and fwd_n >= 20:
         fwd_wr = float(fwd_wr_raw) / 100.0 if float(fwd_wr_raw) > 1 else float(fwd_wr_raw)
         bt_wr = float(bt_wr_raw) / 100.0 if float(bt_wr_raw) > 1 else float(bt_wr_raw)
@@ -125,6 +128,21 @@ def check_auto_retire() -> list[str]:
             continue
         reason = evaluate_strategy(name, stats)
         if reason:
+            # CLAUDE.md Goal #1: FOREX requires mutate-before-kill protocol
+            # per docs/MUTATION_THREE_AXIS_PROTOCOL.md; do NOT silently quarantine
+            # multi-class strategies that touch FOREX without investigation gate.
+            asset_classes = stats.get("asset_classes") or []
+            if isinstance(asset_classes, str):
+                asset_classes = [asset_classes]
+            touches_forex = any(
+                str(ac).upper() == "FOREX" for ac in asset_classes
+            )
+            if touches_forex:
+                actions.append(
+                    f"SKIP {name}: {reason} -- TOUCHES FOREX; "
+                    f"run docs/MUTATION_THREE_AXIS_PROTOCOL.md first"
+                )
+                continue
             entry = {
                 "name": name,
                 "reason": f"AUTO-RETIRE: {reason}",
