@@ -20,6 +20,7 @@ on:
       - 'ml_gatekeeper/ab_analysis.py'
       - 'audit_trail/zero_pnl_detector.py'
       - 'tools/cot_step7_friction_adjusted_mc.py'
+      - 'tools/correlation_regime_sidecar.py'
       - '.github/workflows/ab_analysis.yml'
   workflow_dispatch:
 
@@ -44,7 +45,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install pymysql
+        run: pip install pymysql yfinance numpy
 
       - name: Run Zero-PnL Detector
         env:
@@ -58,6 +59,14 @@ jobs:
 
       - name: Run A/B Analysis
         run: python -m ml_gatekeeper.ab_analysis || echo "ab_analysis non-fatal"
+        continue-on-error: true
+
+      - name: Run correlation-regime-shift sidecar
+        run: python tools/correlation_regime_sidecar.py || echo "correlation_regime non-fatal"
+        continue-on-error: true
+
+      - name: Run commodity carry-momentum factor sidecar
+        run: python -m tools.research.commodity_carry_momo || echo "commodity_carry_momo non-fatal"
         continue-on-error: true
 
       - name: Run CT=F friction-adjusted ROR MC + DSR gate
@@ -74,7 +83,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json; do
+          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json audit_dashboard/data/commodity_carry_momo.json; do
             [ -f "$f" ] && git add "$f" || true
           done
           if git diff --cached --quiet; then

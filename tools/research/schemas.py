@@ -85,6 +85,8 @@ class RunSummary:
     n_candidates: int = 0
     n_backtested: int = 0
     n_independent_after_cross_test: int = 0
+    n_v3b_validated: int = 0
+    n_v3b_rejected: int = 0
     cost_usd: float = 0.0
     wall_time_sec: float = 0.0
     aborted: bool = False
