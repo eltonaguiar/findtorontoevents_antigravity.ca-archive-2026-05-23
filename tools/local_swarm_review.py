@@ -24,11 +24,19 @@ OUT_DIR = REPO / ".planning" / "prs_2026_05_12" / "swarm_reviews"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 PANEL = [
-    {"name": "qwen2.5-coder:14b",  "role": "code-specialist (Alibaba)",   "num_gpu": -1, "num_ctx": 8192},
-    {"name": "deepseek-r1:14b",    "role": "reasoning (DeepSeek)",        "num_gpu": -1, "num_ctx": 8192},
-    {"name": "devstral-small-2",   "role": "code-patches (Mistral)",      "num_gpu": -1, "num_ctx": 8192},
-    {"name": "ernie:latest",       "role": "thinking (Baidu)",            "num_gpu": 0,  "num_ctx": 6144},
-    {"name": "glm-4.7-flash",      "role": "alt-lineage (Zhipu)",         "num_gpu": -1, "num_ctx": 8192},
+    {"name": "qwen2.5-coder:14b",  "role": "code-specialist (Alibaba)",   "kind": "ollama", "num_gpu": -1, "num_ctx": 8192},
+    {"name": "deepseek-r1:14b",    "role": "reasoning (DeepSeek)",        "kind": "ollama", "num_gpu": -1, "num_ctx": 8192},
+    {"name": "devstral-small-2",   "role": "code-patches (Mistral)",      "kind": "ollama", "num_gpu": -1, "num_ctx": 8192},
+    {"name": "ernie-coder",        "role": "thinking (Baidu)",            "kind": "ollama", "num_gpu": 0,  "num_ctx": 6144},
+    {"name": "glm-4.7-flash",      "role": "alt-lineage (Zhipu)",         "kind": "ollama", "num_gpu": -1, "num_ctx": 8192},
+]
+
+# Cloud-API tier — appended when --cloud flag passed. Requires env vars.
+CLOUD_PANEL = [
+    {"name": "grok-4-latest",                       "role": "frontier (X_AI/Grok)",       "kind": "xai",      "env": "X_AI_KEY"},
+    {"name": "llama3.1-8b",                         "role": "fast-Llama (Cerebras)",      "kind": "cerebras", "env": "CEREBRAS_API"},
+    {"name": "gpt-oss-120b",                        "role": "OpenAI-OSS (Cerebras)",      "kind": "cerebras", "env": "CEREBRAS_API"},
+    {"name": "qwen-3-235b-a22b-instruct-2507",      "role": "frontier-Qwen (Cerebras)",   "kind": "cerebras", "env": "CEREBRAS_API"},
 ]
 
 REVIEW_PROMPT = """You are reviewing a software-engineering PR spec for a multi-asset trading dashboard. Be terse, blunt, evidence-based.
@@ -67,12 +75,14 @@ def load_specs() -> dict[str, str]:
     return out
 
 
-def unload(model: str) -> None:
+def unload(model_cfg: dict) -> None:
+    if model_cfg.get("kind", "ollama") != "ollama":
+        return
     try:
         urllib.request.urlopen(
             urllib.request.Request(
                 "http://localhost:11434/api/generate",
-                data=json.dumps({"model": model, "keep_alive": 0}).encode(),
+                data=json.dumps({"model": model_cfg["name"], "keep_alive": 0}).encode(),
                 headers={"Content-Type": "application/json"},
             ),
             timeout=30,
@@ -82,34 +92,74 @@ def unload(model: str) -> None:
 
 
 def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
+    import os
+    kind = model_cfg.get("kind", "ollama")
+    if kind == "ollama":
+        payload = {
+            "model": model_cfg["name"],
+            "prompt": prompt,
+            "stream": False,
+            "options": {
+                "temperature": 0.2,
+                "num_ctx": model_cfg["num_ctx"],
+                "num_predict": 1536,
+                "num_gpu": model_cfg["num_gpu"],
+            },
+        }
+        req = urllib.request.Request(
+            "http://localhost:11434/api/generate",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        return json.loads(urllib.request.urlopen(req, timeout=timeout).read())["response"]
+    key = os.environ.get(model_cfg["env"], "")
+    if not key:
+        raise RuntimeError(f"missing env {model_cfg['env']}")
+    urls = {
+        "xai":      "https://api.x.ai/v1/chat/completions",
+        "cerebras": "https://api.cerebras.ai/v1/chat/completions",
+    }
     payload = {
         "model": model_cfg["name"],
-        "prompt": prompt,
-        "stream": False,
-        "options": {
-            "temperature": 0.2,
-            "num_ctx": model_cfg["num_ctx"],
-            "num_predict": 1536,
-            "num_gpu": model_cfg["num_gpu"],
-        },
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+        "max_tokens": 1024,
     }
     req = urllib.request.Request(
-        "http://localhost:11434/api/generate",
+        urls[kind],
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
     )
-    return json.loads(urllib.request.urlopen(req, timeout=timeout).read())["response"]
+    r = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    return r["choices"][0]["message"]["content"]
 
 
 def extract_json(text: str) -> dict | None:
     if "</think>" in text:
         text = text.split("</think>", 1)[1]
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.MULTILINE)
+    if "</thought_process>" in text:
+        text = text.split("</thought_process>", 1)[1]
+    m = re.search(r"<response>\s*(.+?)\s*</response>", text, flags=re.DOTALL)
+    if m:
+        text = m.group(1)
+    text = re.sub(r"```(?:json)?\s*|\s*```", "", text.strip(), flags=re.MULTILINE)
     start = text.find("{")
     if start < 0:
         return None
-    depth, end = 0, -1
-    for i, ch in enumerate(text[start:], start):
+    depth, in_str, esc, end = 0, False, False, -1
+    for i in range(start, len(text)):
+        ch = text[i]
+        if esc:
+            esc = False
+            continue
+        if ch == "\\":
+            esc = True
+            continue
+        if ch == '"':
+            in_str = not in_str
+            continue
+        if in_str:
+            continue
         if ch == "{":
             depth += 1
         elif ch == "}":
@@ -122,12 +172,16 @@ def extract_json(text: str) -> dict | None:
     try:
         return json.loads(text[start:end])
     except json.JSONDecodeError:
-        return None
+        cleaned = re.sub(r",\s*([}\]])", r"\1", text[start:end])
+        try:
+            return json.loads(cleaned)
+        except json.JSONDecodeError:
+            return None
 
 
-def review_one(pr_id: str, spec: str) -> dict:
+def review_one(pr_id: str, spec: str, panel: list[dict] | None = None) -> dict:
     results = {"pr_id": pr_id, "reviews": {}}
-    for cfg in PANEL:
+    for cfg in (panel if panel is not None else PANEL):
         model = cfg["name"]
         t0 = time.time()
         print(f"  [{model}] reviewing {pr_id}...", flush=True)
@@ -148,7 +202,7 @@ def review_one(pr_id: str, spec: str) -> dict:
         except Exception as e:
             results["reviews"][model] = {"role": cfg["role"], "error": str(e)}
             print(f"    -> ERROR {e}", flush=True)
-        unload(model)
+        unload(cfg)
         time.sleep(2)
     return results
 
