@@ -1,13 +1,80 @@
 {
-  "updated_at": "2026-05-12T14:16:07.483774+00:00",
+  "updated_at": "2026-05-12T15:30:38.227704+00:00",
   "source": "prediction_market_consensus",
-  "wallet_input": 0,
-  "polymarket_input": 11,
-  "kalshi_input": 8,
-  "pick_count": 2,
+  "wallet_input": 2,
+  "polymarket_input": 10,
+  "kalshi_input": 7,
+  "pick_count": 4,
   "picks": [
     {
-      "id": "pmconsensus_TSLA_S_202605121415",
+      "id": "pmconsensus_XAUUSD_L_202605121530",
+      "strategy": "prediction_market_consensus",
+      "symbol": "XAUUSD",
+      "category": "commodity",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": null,
+      "entry_date": "2026-05-12",
+      "take_profit": null,
+      "stop_loss": null,
+      "confidence": 0.918,
+      "ml_score": null,
+      "status": "SIGNAL",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-05-12T15:30:32.372376+00:00",
+      "has_conflict": false,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": null,
+      "cross_source_agreement": true,
+      "sources": [
+        "kalshi",
+        "polymarket_reverse"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "kalshi",
+        "polymarket"
+      ],
+      "strategies": [
+        "kalshi_mtf_consensus",
+        "polymarket_momentum"
+      ],
+      "consensus_count": 2,
+      "history_wr_bayes": null,
+      "history_trades": null,
+      "forward_wr": null,
+      "forward_trades": null,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 1.3083,
+        "loser_score": 0,
+        "long_score": 1.3083,
+        "short_score": 0,
+        "source_category_count": 2,
+        "wallet_copy_present": false,
+        "source_details": [
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.862,
+            "contributors": 1,
+            "strategy": "polymarket_momentum",
+            "reason": ""
+          },
+          {
+            "source_category": "kalshi",
+            "confidence": 0.88,
+            "contributors": 1,
+            "strategy": "kalshi_mtf_consensus",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree LONG XAUUSD"
+    },
+    {
+      "id": "pmconsensus_TSLA_S_202605121530",
       "strategy": "prediction_market_consensus",
       "symbol": "TSLA",
       "category": "equity",
@@ -17,11 +84,11 @@
       "entry_date": "2026-05-12",
       "take_profit": null,
       "stop_loss": null,
-      "confidence": 0.909,
+      "confidence": 0.912,
       "ml_score": null,
       "status": "SIGNAL",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-05-12T14:15:49.139769+00:00",
+      "created_at": "2026-05-12T15:30:32.372376+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": null,
@@ -48,16 +115,16 @@
         "\ud83d\udd2e PM"
       ],
       "consensus_data": {
-        "winner_score": 1.2696,
+        "winner_score": 1.282,
         "loser_score": 0,
         "long_score": 0,
-        "short_score": 1.2696,
+        "short_score": 1.282,
         "source_category_count": 2,
         "wallet_copy_present": false,
         "source_details": [
           {
             "source_category": "polymarket_reverse",
-            "confidence": 0.881,
+            "confidence": 0.9,
             "contributors": 1,
             "strategy": "polymarket_prediction",
             "reason": ""
@@ -74,21 +141,88 @@
       "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree SHORT TSLA"
     },
     {
-      "id": "pmconsensus_SOLUSDT_L_202605121415",
+      "id": "pmconsensus_BTCUSDT_S_202605121530",
+      "strategy": "prediction_market_consensus",
+      "symbol": "BTCUSDT",
+      "category": "crypto",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 80200.01,
+      "entry_date": "2026-05-12",
+      "take_profit": 69485.288664,
+      "stop_loss": 86616.0108,
+      "confidence": 0.876,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-05-12T15:30:32.372376+00:00",
+      "has_conflict": true,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": "justdance",
+      "cross_source_agreement": true,
+      "sources": [
+        "polymarket_reverse",
+        "wallet_copy"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "copy_trader_polymarket",
+        "polymarket"
+      ],
+      "strategies": [
+        "copy_pm_justdance",
+        "polymarket_prediction"
+      ],
+      "consensus_count": 2,
+      "history_wr_bayes": 0.9289,
+      "history_trades": 37,
+      "forward_wr": 1.0,
+      "forward_trades": 37,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 1.481,
+        "loser_score": 0.5227,
+        "long_score": 0.5227,
+        "short_score": 1.481,
+        "source_category_count": 2,
+        "wallet_copy_present": true,
+        "source_details": [
+          {
+            "source_category": "wallet_copy",
+            "confidence": 0.896,
+            "contributors": 1,
+            "strategy": "copy_pm_justdance",
+            "reason": "Polymarket wallet justdance rank #4 is net SHORT BTCUSDT across 13 open markets; 37 closed crypto decisions, adj WR 92.9% (raw 100.0%), PnL $1,387,986, archetyp"
+          },
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.9,
+            "contributors": 1,
+            "strategy": "polymarket_prediction",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: polymarket_reverse, wallet_copy agree SHORT BTCUSDT; lead wallet source=justdance"
+    },
+    {
+      "id": "pmconsensus_SOLUSDT_L_202605121530",
       "strategy": "prediction_market_consensus",
       "symbol": "SOLUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 95.03,
+      "entry_price": 93.79,
       "entry_date": "2026-05-12",
-      "take_profit": 107.726008,
-      "stop_loss": 87.4276,
+      "take_profit": 106.320344,
+      "stop_loss": 86.2868,
       "confidence": 0.874,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-05-12T14:15:49.139769+00:00",
+      "created_at": "2026-05-12T15:30:32.372376+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": null,
