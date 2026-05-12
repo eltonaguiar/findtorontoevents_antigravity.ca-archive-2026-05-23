@@ -119,6 +119,40 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 — Real Money hub + DB Health remediation round 3 (Claude Opus 4.7 session) -->
+    <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="real-money,hub,paper-pilot,cot-positioning,db-health,remediation,ghost-rows,symbol-triple-axis,won-vs-pnl,sign-coherence,commodity-tooltips,top-n-rank-backtest,closed-holds,empty-state,bond-scanner,meta-strategy,blanket-block,sync-active-picks,supreme-edge,audit,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 04:00 UTC &mdash; <strong style="color:#fbbf24;">&#x1F3E6; Real Money Hub + DB Health Remediation Round 3</strong>
+      <br><br>
+      <strong>New <a href="/audit/real_money.html">Real Money tab on /audit</a></strong> &mdash; pre-real-money readiness hub aggregating every tool, gate, viewer, and audit ledger that must clear before any live capital is sized. 10-step Lopez de Prado AFML readiness pipeline + per-tool status cards + active hard-blocks + queued P0/P1 items.
+      <br><br>
+      <strong>Tools shipped this session:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong><a href="/audit/paper_pilot.html">COT Paper Pilot Tracker</a></strong> &mdash; SHADOW-state ledger for the DSR=1.0000 <code>cot_positioning</code> + <code>CT=F</code> edge (n=100, WR 90%). 1-contract paper sizing, 4-week graduation gate, hourly refresh.</li>
+        <li><strong><code>tools/top_n_rank_backtest.py</code></strong> &mdash; hindsight replay answering "if I bought top-10 EQUITY picks by score T days ago, would I have been profitable?" Windows: today / yesterday / day_before / 7d / 30d / 90d.</li>
+        <li><strong>Commodity friendly-name tooltips</strong> &mdash; 40+ <code>=F</code> tickers (CT=F &rarr; Cotton, ES=F &rarr; S&amp;P E-mini, ZN=F &rarr; 10Y T-Note, GC=F &rarr; Gold) with contract spec hints on hover. Auto-attached via <code>attachCommodityTooltips()</code>.</li>
+        <li><strong>Closed Holds empty-state fix</strong> &mdash; user reported tab "glitched" because empty UEPS mount + sibling Cross-System Agreement Matrix visually merged. Now renders explicit in-mount placeholder per subtab.</li>
+        <li><strong>WON-vs-PnL sign-coherence guard</strong> &mdash; canonical-status mapping in both atomic writers (<code>outcome_resolver.py:1670</code>, <code>mysql_client.py:628</code>) now trusts pnl sign when exit_reason contradicts; logs <code>won_pnl_contradiction:</code> WARNING. Stops new contradiction rows.</li>
+        <li><strong>Ghost-row symbol-triple block</strong> &mdash; new <code>BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES</code> axis with 5 cohorts (quan_engine MATIC 215k rows, KIMI ETH/BTC, irb_hoffman ADA, funding_rate_carry ROBO). Enforced at active gate + historical filter.</li>
+        <li><strong>meta_strategy CRYPTO blanket block</strong> &mdash; 1.6M synthetic backtest rows quarantined; investigator confirmed strategy emits zero live picks (file missing, <code>_GHOST_SYSTEMS</code> marked).</li>
+        <li><strong>BOND scanner registry wire-up</strong> &mdash; <code>alpha_engine/bond_scanner.py</code> output now ingested by <code>dashboard_generator.JSON_PICK_SOURCES</code>. Should lift BOND n from 18 &rarr; 50+ within 2 weeks.</li>
+        <li><strong>CI commit-list fix</strong> &mdash; <code>db_health.json</code> + <code>cot_paper_pilot_status.json</code> + <code>top_n_rank_backtest.json</code> were being FTP-deployed but never committed to git; origin/main file was 4 days stale. Now committed every cron cycle.</li>
+        <li><strong>DB Health remediation banner rewrite</strong> &mdash; per-metric status (&check; done / &deg; partial / &times; pending) instead of generic "Action required" link.</li>
+      </ul>
+      <strong>Queued (next session):</strong> P0 <code>sync_active_mysql_picks_to_json</code> upstream writer (root cause of 0.09% raw-pick coverage); P0 WON-vs-PnL backfill SQL (needs sign-off); P1 baby_strats batch backtest (206 dormant files); P2 COT 7-step testing plan Steps 1-5.
+      </div>
+
+      <div class="update-badges">
+        <span class="badge badge-feature">&check; Real Money hub live at <a href="/audit/real_money.html">/audit/real_money.html</a> &middot; nav pill 🏦 on /audit</span>
+        <span class="badge badge-fix">&check; 6 commits on main: <code>f1fdb68a2f5</code>, <code>22b677c1167</code>, <code>597819d79c7</code>, <code>d317560ac9c</code>, <code>1d55bee87eb</code>, <code>e9c7c3d6737</code></span>
+        <span class="badge badge-documentation">Full session summary: <code>reports/session_summary_2026-05-12.md</code> &middot; Asset-class expansion: <code>reports/asset_class_expansion_2026-05-12.md</code></span>
+      </div>
+
+      <div class="update-meta-row">
+        <span><strong>Session:</strong> Claude Opus 4.7 caveman mode &middot; <strong>Subagents:</strong> 6 cavecrew-investigators (WON-vs-PnL writer, resolver dead-cycle, ghost rows, Closed Holds bug, top-N backtest scope, asset-class expansion, sync writer design, BOND wiring, meta_strategy cohort prep) &middot; <strong>NFA:</strong> all shipped fixes are forward-only guards; legacy DB rows need separate backfill SQL with user sign-off</span>
+      </div>
+    </div>
+
+
     <!-- Update: May 11, 2026 ~22:45 UTC — Kimi 4-agent swarm RAW-DB audit + Wave 1 unfreeze + P0 #2/#3/#4 shipped -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="kimi-swarm,raw-db-audit,4-agent,calibration-inverted,anti-overfit-validator,pbo,cpcv,dsr,wfe,backtest-overfitting,reality-check,55510-picks,wr-11pct,wave-1-shipped,circuit-breaker-removed,kimi_signal_tracking-blacklisted,crypto_soc-quarantined,elite-score-raised,forex-70,commodity-65,equity-60,supreme-edge,execution,audit,goal-1,documentation,fix" data-category="trading" data-types="documentation,fix">
       <div class="update-date" style="line-height:1.5">May 11, 2026 &mdash; 22:45 UTC &mdash; <strong style="color:#ef4444;">⚠ Kimi 4-agent swarm RAW-DB audit (32 files archived) + Wave 1 SHIPPED + P0 cluster #2/#3/#4 SHIPPED</strong>

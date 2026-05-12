@@ -214,3 +214,72 @@ please proceed autonomously without asking questions, if unclear deploy a code s
 - EW compound cap hardened 10→2 + ceiling 9999%
 - Coverage validation: 5000 audit-rounds = 24 distinct names = 2.4% of 1008 production strategies (`docs/strategy-audit-rounds/COVERAGE_VALIDATION_2026-05-09.md`)
 - Pending: FRED_API_KEY secret; Sharpe annualization redesign; rolling-window EW compound replacement
+
+---
+
+## 2026-05-11 22:55 EST — Multi-model trial-and-error: prove best model per asset class
+
+**Source:** task carried over from another agent's session troubleshooting the Ollama ernie:latest setup. Bartowski's template for `hf.co/bartowski/baidu_ERNIE-4.5-21B-A3B-Thinking-GGUF:Q4_K_M` is buggy (missing user block + truncated `tart|>assistant` literal) so `ernie:latest` returns off-topic creative writing. Custom `ernie-coder.Modelfile` built (temp 0.2 / num_ctx 32k / proper chat template) but model still crashes with CUDA OOM unless `num_gpu=0` (CPU only). Forking it forward as an experiment idea, not a bug-fix.
+
+### Core idea
+
+Move from *theoretical* "which model is best at trading picks?" to **trial-and-error** with a measurable scoreboard. We already have:
+- 40+ Ollama models installed locally: ERNIE 4.5 variants, Qwen3-coder 480B cloud, Qwen2.5-coder family, Kimi K2 / K2.5 / K2-thinking cloud, GLM 4.6 / 4.7 / 5 cloud, MiniMax M2 / M2.5 cloud, DeepSeek V3.1 / V3.2 / R1, GPT-OSS 20B / 120B cloud, Cogito 2.1 671B cloud, Llama 4 Scout, Mixtral 8x7B, Mistral / Mistral-Nemo, Phi-3.5, Gemma 3 / 4 cloud, Llama 3 / 3.1, plus existing `gpu-forced-qwen`, `claude-100-gpu`, `qwen3-vl 235B cloud`, etc.
+- A persona-divergent fanout pattern (just used 10 different lenses → consensus aggregation for theswarm paper picks — see `TV_PICKS_WHY_2026-05-11_2229EST.MD` once committed).
+
+### Experiment proposal
+
+1. **Per-asset-class model bake-off:**
+   - For each class (CRYPTO, EQUITY, FOREX, COMMODITY, ETF, FUTURES, BOND), ask every available model the SAME prompt: "Pick LONG/SHORT/SKIP for these 10 symbols + reasoning + timeframe + data sources you used."
+   - Score over time: every pick gets a forward-validation outcome (WR + PF + R-multiple).
+   - Build a leaderboard: `model × asset_class → live WR / PF`. Refresh weekly.
+
+2. **"What's in the brain?" probe round:**
+   - Ask each model to **list the data points it weighted** when making each pick. Capture as JSON: `{model, symbol, pick, data_points_cited: [..], confidence}`.
+   - Compare cited data points across models — does ERNIE actually lean on COT positioning while DeepSeek leans on price-action? Or does every model just hallucinate the same Wikipedia-y rationales?
+   - This is the diagnostic that separates "smart model" from "well-trained-to-sound-smart model."
+
+3. **Debate round (10-20 turns):**
+   - Pair up models cross-family (e.g., Qwen3-coder 480B vs Kimi K2.5 vs GLM 4.6 vs Llama4 Scout).
+   - Topic: "What are the BEST criteria + FREE data sources for picking edge in CRYPTO?" (then same for each class)
+   - Let them debate 10-20 turns with a moderator agent forcing concrete proposals (no hand-waving).
+   - At the end, the moderator emits a `criteria_v1.md` per asset class (what to look at, where to scrape it from — Scrapling-compatible sources preferred so we can automate ingest).
+
+4. **Backtest the criteria:**
+   - Translate `criteria_v1.md` into a signal generator (this is where the v3b LLM signal-spec translator from idea A above starts paying compounding returns).
+   - Backtest against the same 7,000-trade ledger we already have (`audit_dashboard/data/dashboard_data.json::performance`).
+   - Promote criteria that beat T2 floors (PF>1.5 / WR>50). Reject the rest.
+
+5. **Cycle:** if no criterion clears T2 in a class, swap in a fresh roster of models the next cycle. Specifically rotate the families: large MoE (Kimi K2 / Qwen 480B) ↔ dense (Llama 4 Scout / Llama 3.1) ↔ thinking-token (DeepSeek R1 32B / ERNIE Thinking / Kimi K2-thinking) ↔ small fast (Phi 3.5 / Qwen 3 4B). Cross-family disagreement = the signal worth chasing.
+
+### Infra to build (not now, but on the runway)
+
+- `tools/swarm/model_bakeoff.py` — single command: `python model_bakeoff.py --class CRYPTO --models all-local,all-cloud --symbols 10 --round-id 2026_05_11`. Writes `tools/swarm/bakeoff_runs/<round_id>/<model>/<class>.json` with picks + cited data points.
+- `tools/swarm/data_point_diff.py` — compares which data points each model claims to use; flags hallucinated sources (e.g., a model citing a Bloomberg terminal it can't access).
+- `tools/swarm/debate_orchestrator.py` — 10-20 round debate runner with a moderator critic that rejects vague hand-waving and forces concrete `data_source: <url>` + `signal: <formula>` proposals.
+- `tools/swarm/criteria_backtester.py` — wire `criteria_v1.md` → signal generator → backtest harness → leaderboard update.
+
+### Local-vs-cloud blend (cost vs latency tradeoff)
+
+- **Local large (Llama4 Scout 67GB, Mixtral 26GB, ERNIE 13GB, Qwen2.5-coder 32B):** good for the high-volume bakeoff loop — free per query but slow.
+- **Cloud large (Kimi K2 1T, Qwen3-coder 480B, Cogito 2.1 671B, GLM 4.6, DeepSeek V3.2):** good for the debate round where reasoning quality matters more than QPS.
+- **Local small (Phi 3.5, Qwen 3 4B, Gemma 3 4B):** good for the "data-point extraction" probe — cheap, fast, and we don't need 200B params to ask "what did you weight?"
+- **Thinking-token models specifically (DeepSeek R1, ERNIE Thinking, Kimi K2-thinking):** these are the ones we want for the debate round — visible reasoning chains are easier to fact-check.
+
+### Suspicious tells to watch for (overfitting diagnostics)
+
+- Every model converging on the same pick → could be real consensus OR shared training-data anchor. Cross-check the cited data points (are they all citing the same 2023 article?).
+- A model with high local WR but low debate-round contribution = sample-mining without underlying methodology. Demote.
+- Models that refuse to specify timeframe → vague signal, demote.
+- Models that cite paid/inaccessible sources (Bloomberg, Refinitiv) → likely hallucinating, demote.
+
+### Pre-existing ernie:latest crash fix (separate ticket)
+
+To make ERNIE-thinking actually usable in this pipeline:
+- The bartowski template is unfixable as-is. Use `ollama show <model> --modelfile` then rewrite TEMPLATE block.
+- VRAM OOM on 13GB ERNIE: requires `keep_alive=0` on whatever model is currently loaded before requesting ERNIE, OR `num_gpu=0` (CPU offload, slow but works).
+- Custom `ernie-coder.Modelfile` already at `tools/ernie-coder.Modelfile` — keep it; just don't reuse the broken bartowski TEMPLATE.
+
+### Pending followups carried in from prior session
+
+- The asset-class-health snapshot the other agent fed ERNIE shows: COMMODITY PF 3.77 + EQUITY PF 1.59 + CRYPTO PF 1.39 ALL pass T2 PF floor, but **EQUITY** and **CRYPTO** both meet WR>50 + PF>1.5 (cleanest T2 candidates). FOREX PF 0.28 with -1032% cumulative PnL → already sizing-off (correct per `[Mutate Before Kill]`). BOND n=11 too thin to score. Asset-class allocation in `theswarm` paper should weight COMMODITY/EQUITY first.

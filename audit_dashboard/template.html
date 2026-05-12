@@ -994,6 +994,20 @@ a:hover { text-decoration: underline; }
   <div id="tier2-hero-flagged" style="margin-top:10px;font-size:0.78em;color:#fbbf24;display:none"></div>
 </div>
 
+<!-- Opt A: TA-baseline panel (TradingView 6-strategy benchmark vs our Tier-2 systems).
+     Data source: window.DASHBOARD_DATA.ta_baseline (computed in
+     audit_trail/dashboard_generator.py via _load_latest_ta_baseline).
+     Per reports/tradingview_backtest_benchmark_2026-05-11.md Option A. -->
+<div id="ta-baseline-section" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(34,197,94,0.08),rgba(59,130,246,0.06));border:1px solid rgba(34,197,94,0.35);border-radius:12px;color:#e0e7ff;display:none">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <span style="font-size:1.05em;font-weight:700;color:#22c55e;letter-spacing:0.4px">&#x1F4CA; TA BASELINE</span>
+    <span style="color:#cbd5e1;font-size:0.92em;font-weight:500">TradingView 6-strategy benchmark (ema_cross/macd/rsi/bollinger/donchian/supertrend) vs buy-hold. Promotion gate: walk-forward robustness &ge;0.60 AND trades &ge;5.</span>
+    <span id="ta-baseline-meta" style="margin-left:auto;font-size:0.78em;color:#94a3b8"></span>
+  </div>
+  <div id="ta-baseline-class-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px"></div>
+  <div style="margin-top:8px;font-size:0.75em;color:#64748b">Source: <code style="color:#a5b4fc" id="ta-baseline-source">tradingview-mcp/src/tradingview_mcp/core/services/backtest_service.py</code>. Generator: <code>tools/run_tv_backtest_benchmark.py</code>.</div>
+</div>
+
 <!-- Tier-2 hero detail modal (per-strategy detail panel triggered by "View detail" link) -->
 <div id="tier2-detail-modal" style="display:none;position:fixed;inset:0;z-index:9990;align-items:center;justify-content:center;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px)" onclick="if(event.target===this)this.style.display='none'">
   <div style="max-width:780px;width:94%;max-height:85vh;overflow-y:auto;background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));border-radius:16px;border:1px solid rgba(167,139,250,0.35);padding:24px 28px;color:#e2e8f0;box-shadow:0 25px 60px rgba(0,0,0,0.5)">
@@ -1244,6 +1258,7 @@ a:hover { text-decoration: underline; }
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
   <a href="anti_overfit.html" class="tab-btn" style="text-decoration:none;color:#06b6d4;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(6,182,212,0.08));border:1px solid rgba(6,182,212,0.3);border-radius:6px;" title="Anti-Overfit Audit (DSR per strategy via Lopez de Prado AFML eq 14.5). Surfaces statistically-validated edge candidates + overfit_likely rejections. Auto-refreshes hourly. Advisory only — not a production gate yet.">&#x1F9EA; Anti-Overfit (DSR)</a>
   <a href="paper_pilot.html" class="tab-btn" style="text-decoration:none;color:#facc15;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(250,204,21,0.15),rgba(167,139,250,0.10));border:1px solid rgba(250,204,21,0.4);border-radius:6px;" title="COT Paper Pilot — SHADOW state tracker for cot_positioning + CT=F (DSR=1.0000 verified). 1-contract paper sizing, 4-week graduation gate. NFA.">&#x1F4B0; Paper Pilot (COT)</a>
+  <a href="real_money.html" class="tab-btn" style="text-decoration:none;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(251,191,36,0.18),rgba(239,68,68,0.10));border:1px solid rgba(251,191,36,0.5);border-radius:6px;font-weight:600;" title="Real Money — pre-real-money readiness hub. Lists every tool, gate, viewer, and audit ledger that must clear before live capital is sized. 10-step Lopez de Prado AFML readiness gate. NFA.">&#x1F3E6; Real Money</a>
   <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <!-- Systems tab removed - strategies > systems for analysis. Cross-system matrix refactored to cross-strategy in Permutations tab -->
   <button class="tab-btn" data-tab="leaderboard">Strat. Leaderboard</button>
@@ -1943,13 +1958,38 @@ a:hover { text-decoration: underline; }
         const mount = document.getElementById('ueps-section-mount');
         if (mount) {
           const cards = mount.querySelectorAll('[data-pick-type]');
+          let visibleCount = 0;
           cards.forEach(c => {
             const pt = c.getAttribute('data-pick-type');
-            if (subtab === 'longterm' && pt === 'long_term_value') c.style.display = '';
-            else if (subtab === 'swing' && pt === 'swing') c.style.display = '';
-            else if (subtab === 'closed' && pt === 'closed') c.style.display = '';
-            else c.style.display = 'none';
+            const show = (subtab === 'longterm' && pt === 'long_term_value')
+                       || (subtab === 'swing' && pt === 'swing')
+                       || (subtab === 'closed' && pt === 'closed');
+            c.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
           });
+          // Empty-state placeholder: when filter yields 0 cards, render an
+          // in-mount message so the user doesn't think the Cross-System
+          // Agreement Matrix below is the Closed Holds content. Fixed
+          // 2026-05-12 — user reported Closed Holds tab "glitched" because
+          // empty mount + sibling matrix visually merged.
+          let emptyEl = document.getElementById('ueps-subtab-empty-state');
+          if (visibleCount === 0) {
+            if (!emptyEl) {
+              emptyEl = document.createElement('div');
+              emptyEl.id = 'ueps-subtab-empty-state';
+              emptyEl.style.cssText = 'padding:24px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border:1px dashed rgba(148,163,184,0.3);border-radius:8px;margin:8px 0;font-size:13px;line-height:1.6;';
+              mount.appendChild(emptyEl);
+            }
+            const messages = {
+              'longterm': '<strong style="color:#cbd5e1">No long-term value holds open right now.</strong><br>UEPS picks long-term holds via Magic Formula \xD7 Piotroski F \xD7 Acquirer M \xD7 SafetyGate composite scoring. Refresh cron runs every 4h; if this stays empty for &gt;1 day, check <code>.github/workflows/ueps-pick-runner.yml</code> + <code>audit_dashboard/data/ueps_picks.json</code>.',
+              'swing': '<strong style="color:#cbd5e1">No swing plays open right now.</strong><br>Swing plays use the same UEPS composite but exit on TP/SL/time-stop within 1–30 days. If this stays empty, swing emitter may be paused or the universe scan yielded no qualifying setups today.',
+              'closed': '<strong style="color:#cbd5e1">No closed UEPS holds yet.</strong><br>Long-term holds rarely exit (thesis-break / IV-attainment / horizon-expiry only). Swing plays close in 1–30 days, so closed picks accumulate gradually. This panel will populate as positions exit. The Cross-System Agreement Matrix shown below is a separate widget covering all asset classes — it is NOT the closed-holds content.'
+            };
+            emptyEl.innerHTML = messages[subtab] || 'No picks in this subtab.';
+            emptyEl.style.display = '';
+          } else if (emptyEl) {
+            emptyEl.style.display = 'none';
+          }
         }
       });
     });
@@ -2873,6 +2913,59 @@ function renderTier2Heroes() {
       flagBox.style.display = 'none';
     }
   }
+}
+
+// Opt A: TA baseline panel renderer.
+// Consumes window.DASHBOARD_DATA.ta_baseline (computed in dashboard_generator.py
+// via _load_latest_ta_baseline). Per reports/tradingview_backtest_benchmark_2026-05-11.md.
+function renderTaBaseline() {
+  var sec = document.getElementById('ta-baseline-section');
+  if (!sec) return;
+  var D = window.DASHBOARD_DATA || {};
+  var data = D.ta_baseline || null;
+  if (!data || !data.by_class || !Object.keys(data.by_class).length) {
+    sec.style.display = 'none';
+    return;
+  }
+  sec.style.display = 'block';
+  var grid = document.getElementById('ta-baseline-class-grid');
+  var meta = document.getElementById('ta-baseline-meta');
+  var src = document.getElementById('ta-baseline-source');
+  if (src && data.source_file) {
+    src.textContent = 'reports/' + data.source_file;
+  }
+  if (meta) {
+    var period = data.period || '?';
+    var iv = data.interval || '?';
+    var gate = data.robustness_gate != null ? data.robustness_gate : 0.60;
+    var ga = (data.generated_at || '').slice(0,10);
+    meta.textContent = period + ' ' + iv + ' · gate ' + gate + ' · ' + ga;
+  }
+  if (!grid) return;
+  var classes = data.by_class;
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  var classOrder = ['EQUITY','CRYPTO','COMMODITY','BOND','FOREX','ETF'];
+  var keys = classOrder.filter(function(k){ return classes[k]; });
+  Object.keys(classes).forEach(function(k){ if (keys.indexOf(k) < 0) keys.push(k); });
+  grid.innerHTML = keys.map(function(cls){
+    var b = classes[cls] || {};
+    var passColor = b.any_passing_gate ? '#22c55e' : '#fbbf24';
+    var passLabel = b.any_passing_gate ? 'GATE PASS' : 'GATE FAIL';
+    var winners = (b.best_winners || []).filter(function(v,i,a){return a.indexOf(v)===i;}).join(', ') || '—';
+    var buyHold = (b.avg_buy_hold_pct != null && isFinite(b.avg_buy_hold_pct)) ? b.avg_buy_hold_pct.toFixed(1) + '%' : 'n/a';
+    var syms = (b.symbols || []).join(', ');
+    return '<div style="background:rgba(15,23,42,0.6);border:1px solid rgba(148,163,184,0.25);border-left:3px solid ' + passColor + ';border-radius:8px;padding:10px 12px">' +
+           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+             '<span style="font-size:12px;font-weight:700;color:#e0e7ff">' + esc(cls) + '</span>' +
+             '<span style="background:' + passColor + '22;color:' + passColor + ';border:1px solid ' + passColor + '55;border-radius:3px;padding:1px 6px;font-size:9px;font-weight:700">' + passLabel + '</span>' +
+           '</div>' +
+           '<div style="font-size:11px;color:#cbd5e1;line-height:1.5">' +
+             '<div><span style="color:#94a3b8">Symbols:</span> ' + esc(syms) + '</div>' +
+             '<div><span style="color:#94a3b8">Best TA:</span> ' + esc(winners) + '</div>' +
+             '<div><span style="color:#94a3b8">Buy-hold avg:</span> <span style="color:#86efac;font-weight:600">' + esc(buyHold) + '</span></div>' +
+           '</div>' +
+           '</div>';
+  }).join('');
 }
 
 function showTier2Detail(name) {
@@ -10566,6 +10659,45 @@ function renderOverview() {
     </div>
 
     ${(function() {
+      // B18: Shadow Probation panel \u2014 shows zero-history strategies queued for shadow-mode promotion
+      const sp = D.shadow_probation;
+      if (!sp) return '';
+      const candidates = sp.candidate_strategies || [];
+      const shadowPicks = sp.shadow_picks || [];
+      const enabled = sp.enabled === true;
+      const badge = enabled
+        ? '<span style="background:#7c3aed;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-left:6px">ON \u00B7 ' + shadowPicks.length + ' promoted</span>'
+        : '<span style="background:rgba(255,255,255,0.08);color:var(--text-dim);font-size:10px;padding:2px 6px;border-radius:10px;margin-left:6px">FLAG OFF</span>';
+      let rows = '';
+      if (candidates.length === 0 && enabled) {
+        rows = '<tr><td colspan="3" style="color:var(--text-dim);font-size:12px;padding:8px">No strategies qualify yet (\u226510 raw emits, 0 closed history).</td></tr>';
+      }
+      candidates.forEach(function(c) {
+        const promoted = shadowPicks.some(function(s) { return s.strategy === c.strategy; });
+        rows += '<tr><td style="padding:3px 8px;font-size:12px;font-family:monospace">' + (c.strategy||'unknown') + '</td>' +
+          '<td class="num" style="font-size:12px">' + (c.raw_emit_count||0) + '</td>' +
+          '<td class="num" style="font-size:12px">' + (promoted ? '<span style="color:#7c3aed;font-weight:600">\u2713\u00A0promoted (10% size)</span>' : '\u23F3\u00A0queued') + '</td></tr>';
+      });
+      const tableHdr = '<thead><tr>' +
+        '<th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text-dim)">Strategy</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim)">Raw Emits</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim)">Status</th>' +
+        '</tr></thead>';
+      const bodyContent = !enabled && candidates.length === 0
+        ? '<p style="color:var(--text-dim);font-size:12px;font-style:italic;margin:0">Flag off, no candidates. Set <code>SHADOW_MODE_AUTO_PROMOTE_ENABLED=1</code> to activate.</p>'
+        : '<div style="overflow-x:auto"><table class="data-table">' + (candidates.length > 0 ? tableHdr : '') + '<tbody>' + rows + '</tbody></table></div>';
+      return '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById(\'ov-shadow-probation-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">' +
+        '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25B6</span>' +
+        '<h2 style="margin:0">Shadow Probation</h2>' + badge +
+        '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:auto">' + candidates.length + ' candidate' + (candidates.length!==1?'s':'') + '</span>' +
+        '</div>' +
+        '<div id="ov-shadow-probation-body" style="display:none">' +
+        '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Zero-closed-history strategies with \u226510 raw emits. Cap: 5 concurrent at 10% normal size. HC-excluded. (B18 \u2014 <code>REMAINING_ACTION_ITEMS_2026_04_30.md \u00A7B18</code>)</p>' +
+        bodyContent +
+        '</div>';
+    })()}
+
+    ${(function() {
       // B2: Asset-Class \u00D7 Timeframe coverage lane grid
       const grid = D.performance?.asset_class_timeframe_grid;
       // Fallback: compute client-side from active picks if payload key absent
@@ -16741,6 +16873,8 @@ async function init() {
   renderMLHealth();
   // Tier-2 hero cards (above-the-fold promotion of buried high-edge strategies)
   try { renderTier2Heroes(); } catch(_t2err) { console.warn('[Audit] renderTier2Heroes failed:', _t2err); }
+  // Opt A: TA baseline panel (TradingView 6-strategy benchmark)
+  try { renderTaBaseline(); } catch(_tabErr) { console.warn('[Audit] renderTaBaseline failed:', _tabErr); }
 
   // Show data age and auto-refresh countdown
   const genAt = new Date(D.generated_at);
