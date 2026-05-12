@@ -20,6 +20,16 @@ Expected (research): PF 2.2, COMMODITY already PF 3.77 above T2 — lock the lea
 
 DEFAULT-OFF. Set env COMMODITY_SEASONAL_ENABLED=1 to emit picks. Soak first.
 Read-only data ingest; no live trading wired here.
+
+Per-crop allowlist (post-backtest tightening):
+  Ref: reports/backtest_commodity_seasonal_2026_05_12_0542Z.md (5y backtest)
+    ZW Wheat:    PASS PF 1.76
+    CT Cotton:   PASS PF 1.59
+    ZS Soybeans: WARN PF 1.06
+    ZC Corn:     FAIL PF 0.78
+  Env COMMODITY_SEASONAL_CROPS (comma-separated crop keys) gates which
+  crops emit picks. Default "WHEAT,COTTON" (PASS only). "ALL" enables all
+  four. E.g. "WHEAT" enables only wheat.
 """
 
 from __future__ import annotations
@@ -64,6 +74,24 @@ PRE_PEAK_WINDOW_WEEKS = 2  # "in 2 weeks before peak"
 
 def _enabled() -> bool:
     return os.environ.get("COMMODITY_SEASONAL_ENABLED", "0") == "1"
+
+
+def _get_enabled_crops() -> set[str]:
+    """Per-crop allowlist from env COMMODITY_SEASONAL_CROPS.
+
+    Default: {"WHEAT", "COTTON"} (only PASS crops per
+    reports/backtest_commodity_seasonal_2026_05_12_0542Z.md).
+    "ALL": every key in CROP_TO_SYMBOL.
+    Otherwise: comma-separated crop keys (case-insensitive), filtered to
+    those present in CROP_TO_SYMBOL.
+    """
+    raw = os.environ.get("COMMODITY_SEASONAL_CROPS", "WHEAT,COTTON").strip()
+    if not raw:
+        return {"WHEAT", "COTTON"}
+    if raw.upper() == "ALL":
+        return set(CROP_TO_SYMBOL.keys())
+    parts = {p.strip().upper() for p in raw.split(",") if p.strip()}
+    return {c for c in parts if c in CROP_TO_SYMBOL}
 
 
 def _iso_week(dt: datetime) -> int:
@@ -172,8 +200,11 @@ def generate_picks(now: datetime | None = None) -> list[dict[str, Any]]:
         LOG.info("commodity_seasonal disabled (set COMMODITY_SEASONAL_ENABLED=1)")
         return []
     now = now or datetime.now(timezone.utc)
+    enabled_crops = _get_enabled_crops()
     picks: list[dict[str, Any]] = []
     for crop in CROP_TO_SYMBOL:
+        if crop not in enabled_crops:
+            continue
         direction = detect_window(crop, now)
         if direction is None:
             continue
