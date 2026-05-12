@@ -5341,9 +5341,16 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
     min_display_n = 10
     min_candidate_n = 50
     min_stable_n = 100  # CLAUDE.md charter T2 floor
+    # PR-A (2026-05-12): exclude sports betting classes from /audit
+    # asset_class_health. Sports lives at /live-monitor/sports-betting.html
+    # with separate KPIs (CLV, vig, sport-tier matrices). Mixing inflates the
+    # asset-class dropdown and pollutes alpha-trading verdicts.
+    _SPORTS_EXCLUDED = {"SPORTS", "BETTING", "SPORT", "BET"}
     out: dict[str, dict] = {}
     for ac_raw, b in (ac_breakdown or {}).items():
         ac = str(ac_raw).upper()
+        if ac in _SPORTS_EXCLUDED:
+            continue
         wins = int(b.get("wins") or 0)
         losses = int(b.get("losses") or 0)
         n = wins + losses
