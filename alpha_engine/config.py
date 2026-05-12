@@ -1325,6 +1325,7 @@ INDICATOR_FAMILIES = {
     "mean_reversion",   # Stat-arb, pairs, ratio mean-reversion strategies
     "community",        # Community overlay signals (Myfxbook, LuxAlgo, COT)
     "earnings",         # Earnings post-earnings-announcement drift (PEAD)
+    "macro",            # Macro overlays (yield curve, FRED-driven regime)
 }
 
 STRATEGY_FAMILIES: dict[str, str] = {
@@ -1380,6 +1381,8 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "community_forex_zscore_mean_reversion":    "volatility",
     "community_orb_equity":                     "volatility",
     "community_penny_volume_surge":             "volume",
+    # FOREX COT positioning reversal (Grok-4 edge-research #5, default-OFF).
+    "forex_cot_positioning_reversal":           "community",
 
     # -----------------------------------------------------------------------
     # Spike predictor (spike_predictor.py)
@@ -1414,6 +1417,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "nupl_zone_signal":                 "on_chain",     # NUPL zone (profit/loss)
     "difficulty_ribbon_signal":         "on_chain",     # Difficulty ribbon compression
     "active_address_momentum":          "on_chain",     # Active address 30d/90d MA
+    "crypto_onchain_momentum":          "structure",    # Glassnode MVRV-Z + active addr / exch balance (default-OFF)
 
     # -----------------------------------------------------------------------
     # Crypto strategies — extended (crypto_strategies.py)
@@ -1618,6 +1622,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # -----------------------------------------------------------------------
     "carry_trade_momentum":             "sentiment",
     "inverse_carry_contrarian":         "carry",  # FOREX Rescue bonus edge (contrarian to carry-trade-momentum)
+    "etf_economic_momentum":            "macro",  # PR-J 2026-05-12: FRED ISM+GDP+M2 momentum
     "forex_mean_reversion_200d":        "trend",
     "jpy_risk_off":                     "sentiment",
     "dxy_correlation_regime":           "trend",
@@ -1753,6 +1758,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "bond_yield_momentum":                  "trend",
     "bond_duration_rotation":               "regime",
     "bond_mean_reversion":                  "mean_reversion",
+    "bond_yield_curve_inversion":           "macro",
 
     # -----------------------------------------------------------------------
     # Commodity strategies (commodities_strategies.py)
@@ -1858,6 +1864,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # Blends copy-trader edge + prediction market probability
     # -----------------------------------------------------------------------
     "combined_confidence":                   "sentiment",
+
+    # -----------------------------------------------------------------------
+    # Commodity seasonal (commodity_seasonal.py)
+    # Top-1 edge research candidate 2026-05-12 (USDA planting/harvest cycles)
+    # -----------------------------------------------------------------------
+    "commodity_seasonal_planting_harvest":   "commodity_seasonal",
 }
 
 # ---------------------------------------------------------------------------

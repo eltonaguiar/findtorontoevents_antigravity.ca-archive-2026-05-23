@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 
 import pytest
 
+pytest.importorskip("pydantic")  # signal_spec requires pydantic; skip if missing in CI env
+
 from tools.research.signal_spec import (
     Feature, RegimeGate, SignalSpec, SCHEMA_VERSION, validate,
 )

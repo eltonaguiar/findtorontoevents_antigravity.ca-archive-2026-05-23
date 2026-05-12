@@ -431,6 +431,121 @@
     document.querySelectorAll('[id^="enh-tw-panel-"]').forEach(p => p.style.display = p.id === 'enh-tw-panel-' + key ? 'block' : 'none');
   };
 
+  // ── ml_gatekeeper A/B Sleeve Panel (2026-05-12 Phase C) ──────
+  // Reads BOTH ml_gatekeeper/data/active_picks.json (OLD sleeve, with
+  // leakage features) and ml_gatekeeper/data/active_picks_ab_new.json
+  // (NEW sleeve, leakage-purged). Per design at
+  // reports/ml_gatekeeper_ab_sleeve_design_2026-05-12.md.
+  //
+  // Note paths are project-relative to /audit. If 50/50 split holds and
+  // either file is empty for >7 cron cycles, the Phase E auto-rollback
+  // path expects an alert; this panel surfaces the warning.
+  async function renderMLGatekeeperAB() {
+    async function fetchJson(path) {
+      try {
+        const r = await fetch(path, {cache: 'no-cache'});
+        if (!r.ok) return null;
+        return await r.json();
+      } catch (e) { return null; }
+    }
+    const oldData = await fetchJson('../ml_gatekeeper/data/active_picks.json');
+    const newData = await fetchJson('../ml_gatekeeper/data/active_picks_ab_new.json');
+    if (!Array.isArray(oldData) && !Array.isArray(newData)) {
+      return; // No A/B data shipped yet
+    }
+    const oldCount = Array.isArray(oldData) ? oldData.length : 0;
+    const newCount = Array.isArray(newData) ? newData.length : 0;
+    function avgScore(arr) {
+      if (!Array.isArray(arr) || !arr.length) return null;
+      const sum = arr.reduce((s, p) => s + (Number(p.gatekeeper_score) || 0), 0);
+      return sum / arr.length;
+    }
+    function gradeBreakdown(arr) {
+      if (!Array.isArray(arr)) return {};
+      const b = {A: 0, B: 0, C: 0, D: 0};
+      arr.forEach(p => {
+        const g = p.gatekeeper_grade || '';
+        if (b.hasOwnProperty(g)) b[g]++;
+      });
+      return b;
+    }
+    function classDist(arr) {
+      if (!Array.isArray(arr)) return {};
+      const d = {};
+      arr.forEach(p => {
+        const c = (p.asset_class || 'UNKNOWN').toUpperCase();
+        d[c] = (d[c] || 0) + 1;
+      });
+      return d;
+    }
+    const oldGrades = gradeBreakdown(oldData);
+    const newGrades = gradeBreakdown(newData);
+    const oldAvg = avgScore(oldData);
+    const newAvg = avgScore(newData);
+    const oldClassDist = classDist(oldData);
+    const newClassDist = classDist(newData);
+
+    // Rollback armed if NEW emits 0 picks for one cycle. Real auto-rollback
+    // requires 7 consecutive cycles tracked server-side; this panel just
+    // surfaces the current cycle warning.
+    const rollbackWarning = newCount === 0 && Array.isArray(newData);
+
+    let html = '<div class="enh-section" id="enh-ml-gatekeeper-ab">';
+    html += '<h3>&#x1F9EA; ML Gatekeeper A/B Sleeve <span class="enh-badge enh-badge-neutral">LEAKAGE PURGE TEST</span></h3>';
+    html += '<div style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5;">' +
+            'OLD: trained WITH <code>forward_wr</code>+<code>strat_fwd_wr</code>+<code>eb_forward_wr</code>+<code>age_hours</code> features. ' +
+            'NEW: leakage-purged via <code>ML_GATE_DROP_LEAKAGE=1</code>. ' +
+            'Hash-bucket split (md5 mod 2). Decision rule at 30d: one-sided z-test, p&lt;0.10, WR delta &ge;2pp. ' +
+            'Plan: <a href="/reports/ml_gatekeeper_ab_sleeve_design_2026-05-12.md" style="color:#06b6d4">design doc</a>.' +
+            '</div>';
+    html += '<div class="enh-grid">';
+    html += '<div class="enh-card">' +
+            '<div class="enh-card-title">OLD sleeve (current production)</div>' +
+            '<div class="enh-card-value" style="color:#a78bfa">' + oldCount + '</div>' +
+            '<div class="enh-card-sub">avg score ' + (oldAvg != null ? oldAvg.toFixed(1) : '—') +
+            ' &middot; A/B/C/D: ' + oldGrades.A + '/' + oldGrades.B + '/' + oldGrades.C + '/' + oldGrades.D +
+            '</div></div>';
+    html += '<div class="enh-card">' +
+            '<div class="enh-card-title">NEW sleeve (leakage-purged)</div>' +
+            '<div class="enh-card-value" style="color:' + (rollbackWarning ? '#ef4444' : '#22c55e') + '">' + newCount + '</div>' +
+            '<div class="enh-card-sub">avg score ' + (newAvg != null ? newAvg.toFixed(1) : '—') +
+            ' &middot; A/B/C/D: ' + newGrades.A + '/' + newGrades.B + '/' + newGrades.C + '/' + newGrades.D +
+            (rollbackWarning ? ' &middot; <strong style="color:#ef4444">ROLLBACK WARNING — 0 emissions this cycle</strong>' : '') +
+            '</div></div>';
+    // Score delta diagnostic
+    if (oldAvg != null && newAvg != null) {
+      const delta = newAvg - oldAvg;
+      html += '<div class="enh-card">' +
+              '<div class="enh-card-title">NEW vs OLD score delta</div>' +
+              '<div class="enh-card-value" style="color:' + (delta > 0 ? '#22c55e' : '#ef4444') + '">' +
+              (delta > 0 ? '+' : '') + delta.toFixed(1) + '</div>' +
+              '<div class="enh-card-sub">Pre-30d decision. Need realized WR delta &ge;2pp to declare NEW winner.</div></div>';
+    }
+    html += '</div>';
+    // Class distribution side-by-side
+    const allClasses = new Set([...Object.keys(oldClassDist), ...Object.keys(newClassDist)]);
+    if (allClasses.size) {
+      html += '<details style="margin-top:12px"><summary style="cursor:pointer;color:#06b6d4;font-size:12px">' +
+              'Show per-class emission split</summary>';
+      html += '<table style="width:100%;font-size:11px;margin-top:6px;border-collapse:collapse">';
+      html += '<thead><tr><th style="text-align:left;padding:4px;color:#94a3b8">class</th><th style="text-align:right;padding:4px;color:#94a3b8">OLD</th><th style="text-align:right;padding:4px;color:#94a3b8">NEW</th></tr></thead><tbody>';
+      Array.from(allClasses).sort().forEach(c => {
+        html += '<tr style="border-top:1px solid rgba(42,42,74,0.4)"><td style="padding:3px 4px;color:#cbd5e1">' + htmlEscape(c) + '</td>' +
+                '<td style="padding:3px 4px;text-align:right;font-variant-numeric:tabular-nums">' + (oldClassDist[c] || 0) + '</td>' +
+                '<td style="padding:3px 4px;text-align:right;font-variant-numeric:tabular-nums">' + (newClassDist[c] || 0) + '</td></tr>';
+      });
+      html += '</tbody></table></details>';
+    }
+    html += '</div>';
+
+    const host = el('enhancements-host') || document.body;
+    const existing = el('enh-ml-gatekeeper-ab');
+    if (existing) existing.remove();
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+    host.insertBefore(wrapper.firstElementChild, host.firstChild);
+  }
+
   // ── DB Health Cards (async; reads audit_dashboard/data/db_health.json) ──
   // Surfaces PnL integrity %, ghost-row count, OPEN bloat warning. Generated
   // hourly by tools/db_health_check.py. Fully isolated — section is its own
@@ -821,6 +936,8 @@
     renderDbHealth().catch(e => console.warn('[Enhancements] DB Health error:', e));
     // Top-N rank backtest — async; reads data/top_n_rank_backtest.json
     renderTopNRankBacktest().catch(e => console.warn('[Enhancements] Top-N Rank Backtest error:', e));
+    // ML Gatekeeper A/B sleeve panel — async; reads both ml_gatekeeper/data/* JSONs
+    renderMLGatekeeperAB().catch(e => console.warn('[Enhancements] ML Gatekeeper A/B error:', e));
     // Commodity / futures friendly-name tooltips — decorate the whole page once
     // after enhancements rendered. Cheap idempotent walk; safe to re-run on
     // dashboard-data-loaded.
@@ -840,7 +957,7 @@
   document.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health', 'enh-top-n-rank-backtest'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health', 'enh-top-n-rank-backtest', 'enh-ml-gatekeeper-ab'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
