@@ -13804,6 +13804,10 @@ def generate():
     # flag classes where a single ticker drives the headline edge.
     # WARN default; BLOCK opt-in via ASSET_CLASS_CONCENTRATION_BLOCK env.
     ac_sym_pnl: dict = {}
+    # 2026-05-12 A3 (post-concentration plan, 4-engine unanimous SHIP_NOW):
+    # also accumulate per-strategy share so we can answer
+    # "WHICH strategy within COMMODITY drives the 75% CT=F dominance?"
+    ac_strat_pnl: dict = {}
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
@@ -13819,6 +13823,7 @@ def generate():
                 "loss_pnl": 0.0,
             }
             ac_sym_pnl[ac] = {}
+            ac_strat_pnl[ac] = {}
         b = ac_breakdown[ac]
         if p["status"] == "OPEN":
             b["active"] += 1
@@ -13831,6 +13836,9 @@ def generate():
             sym = str(p.get("symbol") or "")
             if sym:
                 ac_sym_pnl[ac][sym] = ac_sym_pnl[ac].get(sym, 0.0) + abs(pnl)
+            strat = str(p.get("strategy") or "")
+            if strat:
+                ac_strat_pnl[ac][strat] = ac_strat_pnl[ac].get(strat, 0.0) + abs(pnl)
             if pnl > 0:
                 b["wins"] += 1
                 b["win_pnl"] += pnl
@@ -13874,10 +13882,14 @@ def generate():
     )
     asset_class_concentration: dict = {}
     for ac_key, sym_pnl_map in (ac_sym_pnl or {}).items():
+        ac_upper = str(ac_key).upper()
+        strat_pnl_map = ac_strat_pnl.get(ac_key, {}) or {}
         if not sym_pnl_map:
-            asset_class_concentration[str(ac_key).upper()] = {
+            asset_class_concentration[ac_upper] = {
                 "top_symbol": None,
                 "top_share_pct": 0.0,
+                "top_strategy": None,
+                "top_strategy_share_pct": 0.0,
                 "is_concentrated_warn": False,
                 "is_concentrated_block": False,
                 "tier": "OK",
@@ -13886,20 +13898,37 @@ def generate():
         _top_sym, _top_pnl_mass = max(sym_pnl_map.items(), key=lambda kv: kv[1])
         _denom = sum(sym_pnl_map.values())
         _share = (_top_pnl_mass / _denom) if _denom > 0 else 0.0
+        # A3 extension: per-strategy top-share within the same class
+        _top_strat = None
+        _top_strat_mass = 0.0
+        _strat_share = 0.0
+        if strat_pnl_map:
+            _top_strat, _top_strat_mass = max(strat_pnl_map.items(), key=lambda kv: kv[1])
+            _strat_denom = sum(strat_pnl_map.values())
+            _strat_share = (_top_strat_mass / _strat_denom) if _strat_denom > 0 else 0.0
         if _share >= _ASSET_CLASS_CONCENTRATION_BLOCK:
             _tier = "BLOCK"
         elif _share >= _ASSET_CLASS_CONCENTRATION_WARN:
             _tier = "WARN"
         else:
             _tier = "OK"
-        asset_class_concentration[str(ac_key).upper()] = {
+        # Compose a one-sentence honest description for the dashboard banner.
+        # Example: "COMMODITY edge = multi_asset_cot on CT=F (75% of class PnL)"
+        _label = None
+        if _top_sym and _top_strat:
+            _label = f"{ac_upper} edge = {_top_strat} on {_top_sym} ({round(_share*100)}% of class PnL)"
+        asset_class_concentration[ac_upper] = {
             "top_symbol": _top_sym,
             "top_share_pct": round(_share * 100, 2),
             "top_symbol_pnl_mass_pct": round(_top_pnl_mass, 2),
             "total_pnl_mass_pct": round(_denom, 2),
+            "top_strategy": _top_strat,
+            "top_strategy_share_pct": round(_strat_share * 100, 2),
+            "top_strategy_pnl_mass_pct": round(_top_strat_mass, 2),
             "is_concentrated_warn": _share >= _ASSET_CLASS_CONCENTRATION_WARN,
             "is_concentrated_block": _share >= _ASSET_CLASS_CONCENTRATION_BLOCK,
             "tier": _tier,
+            "honest_label": _label,
             "sizing_block_applied": (
                 _share >= _ASSET_CLASS_CONCENTRATION_BLOCK
                 and _ASSET_CLASS_CONCENTRATION_ENFORCE
