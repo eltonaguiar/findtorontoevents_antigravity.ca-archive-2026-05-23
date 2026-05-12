@@ -11408,10 +11408,26 @@ def collect_strategy_leaderboard(active, closed):
             sum(g.get("ml_child_count", 0) for g in _ml_group_agg.values()),
         )
 
-    # Sort by: strategies with forward data first (by fwd_wr desc), then bt_wr desc
+    # PR-F (2026-05-12): mark + demote blacklisted strategies in leaderboard.
+    # Memory ref `feedback_gate_at_execution_not_generation` — gate-at-intake
+    # alone doesn't prevent the dashboard from crowning a blacklisted strategy
+    # via historical leaderboard data. We preserve the row (data integrity) but
+    # set `is_blacklisted=True` + push to the bottom of the sort.
+    try:
+        from alpha_engine.config import BLACKLISTED_STRATEGIES as _BLACKLISTED_STRATEGIES
+    except Exception:
+        _BLACKLISTED_STRATEGIES = ()
+    _BLACKLIST_SET = {s.lower() for s in _BLACKLISTED_STRATEGIES}
+    for row in result:
+        name = (row.get("strategy") or "").lower()
+        if name in _BLACKLIST_SET:
+            row["is_blacklisted"] = True
+
+    # Sort by: not-blacklisted first, then forward-tested first, then fwd_wr desc, then bt_wr desc
     result.sort(
         key=lambda x: (
-            x["fwd_trades"] > 0,  # forward-tested first
+            not x.get("is_blacklisted"),  # blacklisted -> False -> bottom
+            x["fwd_trades"] > 0,
             x["fwd_wr"] or 0,
             x["bt_wr"] or 0,
         ),
@@ -11419,9 +11435,10 @@ def collect_strategy_leaderboard(active, closed):
     )
 
     log.info(
-        "Strategy leaderboard: %d strategies (%d with forward data)",
+        "Strategy leaderboard: %d strategies (%d with forward data, %d blacklisted demoted)",
         len(result),
         sum(1 for r in result if r["fwd_trades"] > 0),
+        sum(1 for r in result if r.get("is_blacklisted")),
     )
     return result
 
