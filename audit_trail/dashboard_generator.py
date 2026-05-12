@@ -13682,6 +13682,11 @@ def generate():
 
     # Asset class breakdown
     ac_breakdown = {}
+    # 2026-05-12 P0-#2: per-class symbol concentration accumulator.
+    # Tracks abs(pnl_pct) mass per symbol within each class so we can
+    # flag classes where a single ticker drives the headline edge.
+    # WARN default; BLOCK opt-in via ASSET_CLASS_CONCENTRATION_BLOCK env.
+    ac_sym_pnl: dict = {}
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
@@ -13696,6 +13701,7 @@ def generate():
                 "win_pnl": 0.0,
                 "loss_pnl": 0.0,
             }
+            ac_sym_pnl[ac] = {}
         b = ac_breakdown[ac]
         if p["status"] == "OPEN":
             b["active"] += 1
@@ -13705,6 +13711,9 @@ def generate():
                 continue  # Skip stale/snapshot closures from asset class stats
             pnl = float(p.get("pnl_pct", 0) or 0)
             b["pnl"] += pnl
+            sym = str(p.get("symbol") or "")
+            if sym:
+                ac_sym_pnl[ac][sym] = ac_sym_pnl[ac].get(sym, 0.0) + abs(pnl)
             if pnl > 0:
                 b["wins"] += 1
                 b["win_pnl"] += pnl
@@ -13734,6 +13743,51 @@ def generate():
         del b["loss_pnl"]
 
     asset_class_health = compute_asset_class_health(ac_breakdown)
+
+    # 2026-05-12 P0-#2: per-class symbol concentration disclosure.
+    # WARN default at share>=0.70; BLOCK opt-in via env at share>=0.85.
+    # Surfaces "CT=F drives 89% of COMMODITY PnL" so a phantom-class
+    # edge can be spotted without a system-level autopsy.
+    _ASSET_CLASS_CONCENTRATION_WARN = 0.70
+    _ASSET_CLASS_CONCENTRATION_BLOCK = float(
+        os.environ.get("ASSET_CLASS_CONCENTRATION_BLOCK_THRESHOLD", "0.85")
+    )
+    _ASSET_CLASS_CONCENTRATION_ENFORCE = (
+        os.environ.get("ASSET_CLASS_CONCENTRATION_ENFORCE", "0") == "1"
+    )
+    asset_class_concentration: dict = {}
+    for ac_key, sym_pnl_map in (ac_sym_pnl or {}).items():
+        if not sym_pnl_map:
+            asset_class_concentration[str(ac_key).upper()] = {
+                "top_symbol": None,
+                "top_share_pct": 0.0,
+                "is_concentrated_warn": False,
+                "is_concentrated_block": False,
+                "tier": "OK",
+            }
+            continue
+        _top_sym, _top_pnl_mass = max(sym_pnl_map.items(), key=lambda kv: kv[1])
+        _denom = sum(sym_pnl_map.values())
+        _share = (_top_pnl_mass / _denom) if _denom > 0 else 0.0
+        if _share >= _ASSET_CLASS_CONCENTRATION_BLOCK:
+            _tier = "BLOCK"
+        elif _share >= _ASSET_CLASS_CONCENTRATION_WARN:
+            _tier = "WARN"
+        else:
+            _tier = "OK"
+        asset_class_concentration[str(ac_key).upper()] = {
+            "top_symbol": _top_sym,
+            "top_share_pct": round(_share * 100, 2),
+            "top_symbol_pnl_mass_pct": round(_top_pnl_mass, 2),
+            "total_pnl_mass_pct": round(_denom, 2),
+            "is_concentrated_warn": _share >= _ASSET_CLASS_CONCENTRATION_WARN,
+            "is_concentrated_block": _share >= _ASSET_CLASS_CONCENTRATION_BLOCK,
+            "tier": _tier,
+            "sizing_block_applied": (
+                _share >= _ASSET_CLASS_CONCENTRATION_BLOCK
+                and _ASSET_CLASS_CONCENTRATION_ENFORCE
+            ),
+        }
 
     # =========================================================================
     # Hourly Performance by Asset Class (last 24 hours)
@@ -15025,6 +15079,7 @@ def generate():
             "by_asset_class": ac_breakdown,
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
+            "asset_class_concentration": asset_class_concentration,
             "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
             "smart_gate_failure_histogram": _build_smart_gate_failure_histogram(active),
         },
