@@ -2134,6 +2134,20 @@ def run():
              len(crypto_tiers["POSITION"]) + len(nc_tiers["POSITION"]),
              len(top_scalp), len(top_swing), len(top_position))
 
+    # PR-H (2026-05-12): cap per-source CRYPTO volume share (quan_engine 12%).
+    try:
+        from alpha_engine.per_source_volume_cap import enforce_cap as _enforce_volume_cap
+    except ImportError:
+        try:
+            from per_source_volume_cap import enforce_cap as _enforce_volume_cap
+        except ImportError:
+            _enforce_volume_cap = None
+    if _enforce_volume_cap is not None:
+        _pre_n = len(top)
+        top = _enforce_volume_cap(top)
+        if len(top) != _pre_n:
+            log.info("per_source_volume_cap: %d -> %d picks", _pre_n, len(top))
+
     nc_in_portfolio = sum(1 for p in top if p.get("quarantine") == "non_crypto_pool")
     output = {
         "generated_at": now.isoformat(), "regime": agg_regime.upper(),
