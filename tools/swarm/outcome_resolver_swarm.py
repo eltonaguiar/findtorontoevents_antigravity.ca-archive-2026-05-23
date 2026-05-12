@@ -37,16 +37,58 @@ TIMEFRAME_CAP_DAYS = {
 }
 
 
-def fetch_high_low(symbol: str, since: datetime) -> tuple[float, float] | None:
-    """Fetch (high, low) since `since`. Returns None if symbol not resolvable.
+SYMBOL_MAP = {
+    # crypto perps -> spot proxies on yfinance
+    "BINANCE:BTCUSDT": "BTC-USD", "BINANCE:ETHUSDT": "ETH-USD",
+    "BINANCE:SOLUSDT": "SOL-USD", "BINANCE:BNBUSDT": "BNB-USD",
+    "BINANCE:XRPUSDT": "XRP-USD", "BINANCE:ADAUSDT": "ADA-USD",
+    "BINANCE:DOGEUSDT": "DOGE-USD", "BINANCE:LINKUSDT": "LINK-USD",
+    "BINANCE:AVAXUSDT": "AVAX-USD", "BINANCE:ARBUSDT": "ARB-USD",
+    "BINANCE:DOTUSDT": "DOT-USD", "BINANCE:INJUSDT": "INJ-USD",
+    "BINANCE:TIAUSDT": "TIA-USD", "BINANCE:POLUSDT": "POL-USD",
+    "BINANCE:RUNEUSDT": "RUNE-USD", "BINANCE:APTUSDT": "APT-USD",
+    "BINANCE:ONDOUSDT": "ONDO-USD",
+    "COINBASE:BTCUSDC.P": "BTC-USD", "COINBASE:ETHUSDC.P": "ETH-USD",
+    "COINBASE:SOLUSDC.P": "SOL-USD", "COINBASE:DOGEUSDC.P": "DOGE-USD",
+    "COINBASE:XRPUSDC.P": "XRP-USD",
+    # forex
+    "FX:USDJPY": "USDJPY=X", "FX:EURUSD": "EURUSD=X", "FX:GBPUSD": "GBPUSD=X",
+    "FX:AUDUSD": "AUDUSD=X", "FX:USDCAD": "USDCAD=X", "FX:AUDJPY": "AUDJPY=X",
+    # futures (micros not on yfinance — use full-size proxy)
+    "NYMEX:MCL1!": "CL=F", "CME_MINI:MES1!": "ES=F", "CME_MINI:MNQ1!": "NQ=F",
+    "COMEX:GC1!": "GC=F", "NYMEX:NG1!": "NG=F",
+}
 
-    STUB: real impl needs yfinance for `NYSE:F`-style stocks (drop exchange
-    prefix) and TV MCP for `BINANCE:LINKUSDT`-style perps. For now returns None
-    so caller skips — outcome stays null until real fetcher wired.
-    """
-    # TODO: split exchange prefix, route stocks/ETFs/forex to yfinance,
-    # crypto to TV MCP `data_get_ohlcv`. For now bail.
+
+def _resolve_yf_ticker(symbol: str) -> str | None:
+    if symbol in SYMBOL_MAP:
+        return SYMBOL_MAP[symbol]
+    # strip exchange prefix for stocks/ETFs (NYSE:F -> F, NASDAQ:NVDA -> NVDA)
+    if ":" in symbol:
+        prefix, tail = symbol.split(":", 1)
+        if prefix in {"NYSE", "NASDAQ", "AMEX"}:
+            return tail
     return None
+
+
+def fetch_high_low(symbol: str, since: datetime) -> tuple[float, float] | None:
+    """Fetch (high, low) since `since` via yfinance. Returns None on failure."""
+    ticker = _resolve_yf_ticker(symbol)
+    if ticker is None:
+        return None
+    try:
+        import yfinance as yf
+    except ImportError:
+        return None
+    try:
+        start = since.date().isoformat()
+        # add 1 day buffer for inclusive end
+        df = yf.Ticker(ticker).history(start=start, interval="1d", auto_adjust=False)
+        if df.empty:
+            return None
+        return float(df["High"].max()), float(df["Low"].min())
+    except Exception:
+        return None
 
 
 def resolve_pick(p: dict, now: datetime) -> dict | None:
