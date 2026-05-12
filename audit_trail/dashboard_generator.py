@@ -4498,6 +4498,39 @@ def _is_historical_blocked_pick(pick: dict) -> bool:
     # the artifacts flagged at db_health.json::ghost_rows.
     if sym and (asset_class, str(strategy), sym) in blocked['symbol_triples']:
         return True
+    # Zero-PnL noise filter (2026-05-12) — per user audit 2026-05-12, ~69% of
+    # resolved trades have pnl_pct = 0. These are likely (a) writer dropped
+    # pnl computation, (b) auto-expired rows where exit_price was filled at
+    # entry_price (no actual move), (c) lm_signals expire-cron skipping the
+    # resolver. Until the upstream zero-PnL backfill SQL ships (draft at
+    # reports/zero_pnl_backfill_sql_2026-05-12.md Option A), the read-side
+    # filter excludes terminal-status rows with pnl_pct = 0 *AND* either
+    # (i) no exit_price OR (ii) exit_price == entry_price. Genuine
+    # exit-price=entry break-even closes are very rare; the bulk of zero-pnl
+    # rows under this signature are book-keeping artifacts. WON/LOST rows
+    # with non-zero exit_price differences are NEVER filtered (those are
+    # genuine outcomes; if pnl_pct=0 there it's an Option-A backfill
+    # candidate, not a filter target).
+    try:
+        pnl_pct_val = float(pick.get("pnl_pct", 0) or 0)
+    except (ValueError, TypeError):
+        pnl_pct_val = 0.0
+    if pnl_pct_val == 0.0:
+        status_upper = str(pick.get("status", "")).upper().strip()
+        terminal_set = ("WON", "LOST", "WIN", "LOSS", "TP_HIT", "SL_HIT",
+                        "EXPIRED", "CLOSED_WIN", "CLOSED_LOSS")
+        if status_upper in terminal_set:
+            try:
+                entry_p = float(pick.get("entry_price", 0) or 0)
+                exit_p = float(pick.get("exit_price", 0) or 0)
+            except (ValueError, TypeError):
+                entry_p = exit_p = 0.0
+            zero_pnl_artifact = (
+                exit_p <= 0 or
+                (entry_p > 0 and abs(exit_p - entry_p) < 1e-9)
+            )
+            if zero_pnl_artifact:
+                return True
     # Permanently killed strategies — case-insensitive match. Active-pick
     # gating already drops these but the historical filter needs this
     # explicitly (OpenClaw-MiMo 2026-04-17). Includes yahoo_analyst_consensus

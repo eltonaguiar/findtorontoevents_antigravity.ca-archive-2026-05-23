@@ -831,6 +831,27 @@ a:hover { text-decoration: underline; }
   <a href="edge_stability.html" id="edge-link" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;margin-left:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(34,197,94,0.2),rgba(16,185,129,0.1));border:1px solid rgba(34,197,94,0.4);border-radius:20px;color:#22c55e;font-weight:700;font-size:13px;text-decoration:none;letter-spacing:0.5px" title="Per-asset-class edge stability across 7d/30d/90d/all-time windows">&#x1F4CA; Edge Stability</a>
 </div>
 
+<!-- Truth-Layer Reality banner (2026-05-12): cite the dashboard-vs-DB gap so users
+     don't read the per-class tiles below as the canonical performance picture.
+     Per Kimi 4-agent RAW-DB audit (commit 4a2d337a5dc context) + 2026-05-12
+     user audit: dashboard claims +949% PnL / 34-43% WR; raw at_raw_picks read
+     across 55,510 closed picks shows 11.13% WR / -3.56% avg / Sharpe -2.34.
+     Reconciliation: dashboard uses asset_class_health post-resolver-v2 filter
+     (n≈7,875 CRYPTO); RAW DB read shows the unfiltered universe. Both reads
+     are valid; the gap is what the filter excludes. -->
+<div id="truth-layer-reality-banner" style="max-width:1180px;margin:8px auto 0;padding:10px 16px;background:linear-gradient(135deg,rgba(239,68,68,0.10),rgba(250,204,21,0.08));border:1px solid rgba(239,68,68,0.45);border-radius:10px;color:#fecaca;font-size:0.82em;line-height:1.5">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <span style="font-weight:700;color:#ef4444;letter-spacing:0.4px;font-size:0.95em">&#x26A0; TRUTH LAYER</span>
+    <span style="color:#fde68a;font-weight:600">Dashboard vs DB-reality gap</span>
+    <span style="color:#94a3b8">&middot;</span>
+    <span style="color:#cbd5e1">Per-class tiles below show <strong style="color:#86efac">post-resolver-v2 filtered</strong> performance.</span>
+    <span style="color:#94a3b8">RAW at_raw_picks across 55,510 closed picks (Kimi audit + 2026-05-12 user audit): <strong style="color:#fca5a5">11.13% WR / &minus;3.56% avg / Sharpe &minus;2.34 / PF 0.46</strong>.</span>
+  </div>
+  <div style="margin-top:6px;color:#94a3b8;font-size:0.92em">
+    <strong style="color:#fde68a">No asset class</strong> currently passes industry-standard real-money thresholds (DSR&gt;0.95, PBO&lt;0.05, WFE&gt;60%, live-Sharpe&gt;0.5, n&ge;100). The one DSR=1.0 candidate (<code>cot_positioning + CT=F</code>) is in 4-week paper-pilot SHADOW per <a href="/audit/paper_pilot.html" style="color:#06b6d4">paper_pilot.html</a>; see also <a href="/audit/real_money.html" style="color:#06b6d4">real_money.html</a> for the 10-step Lopez de Prado readiness gate. <strong>NFA</strong> &mdash; no real-money sizing without explicit greenlight + all gates clear.
+  </div>
+</div>
+
 <!-- MAJOR GOAL banner: north-star reminder for every agent + human reviewer touching /audit -->
 <div id="major-goal-banner" style="max-width:1180px;margin:8px auto 12px;padding:14px 20px;background:linear-gradient(135deg,rgba(34,197,94,0.10),rgba(6,182,212,0.08));border:1px solid rgba(34,197,94,0.4);border-radius:12px;color:#e0f2fe">
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
