@@ -630,6 +630,33 @@ def score_active_picks(model_bundle, strategy_router):
         # Gate decision
         gate_pass = gk_score >= 40  # Only pass picks above this threshold
 
+        # ── CRYPTO confidence-inversion gate (2026-05-12) ────────────────
+        # ML staleness audit (reports/ml_staleness_audit_2026-05-12.md) found
+        # the gatekeeper holdout shows CRYPTO at −16.67pp WR while FOREX
+        # +16.86pp and EQUITY +16.16pp. The model is class-wide anti-edge
+        # on CRYPTO right now. Until the inversion is resolved (either via a
+        # CRYPTO-specific re-calibration or training a separate CRYPTO model),
+        # the safest forward-only fix is to raise the gate threshold for
+        # CRYPTO picks substantially or reject them entirely.
+        #
+        # Defaults to "raise threshold to 70" (more conservative than the
+        # general 40 floor; effectively rejects most CRYPTO picks until the
+        # underlying signal is strong enough to overcome class-level drag).
+        # Override via env vars when debugging:
+        #   ML_GATE_CRYPTO_DISABLE=1  → reject ALL CRYPTO picks
+        #   ML_GATE_CRYPTO_THRESHOLD=N → override the 70 floor with N
+        pick_class = (pick.get("asset_class") or "").upper().strip()
+        if pick_class == "CRYPTO":
+            crypto_disable = os.environ.get("ML_GATE_CRYPTO_DISABLE", "").strip().lower() in ("1", "true", "yes")
+            if crypto_disable:
+                continue
+            try:
+                crypto_floor = float(os.environ.get("ML_GATE_CRYPTO_THRESHOLD", "70"))
+            except (ValueError, TypeError):
+                crypto_floor = 70.0
+            if gk_score < crypto_floor:
+                continue
+
         if not gate_pass:
             continue  # Filter out low-quality picks
 
