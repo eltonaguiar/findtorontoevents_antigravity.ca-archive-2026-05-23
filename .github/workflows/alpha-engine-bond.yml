@@ -39,6 +39,12 @@ jobs:
       - name: Run Bond emitter
         env:
           PYTHONPATH: ${{ github.workspace }}
+          # 2026-05-12: FRED API has been timing out on every series (10 min
+          # wasted per run, see reports/asset_class_deep_dive_BOND_2026-05-12.md).
+          # Skip FRED entirely until reachability is restored — the ETF-aware
+          # bond strategies (yield_momentum, duration_rotation, mean_reversion)
+          # work fine on yfinance OHLC for TLT/IEF/SHY/LQD/HYG/AGG/BND/etc.
+          SKIP_FRED: '1'
         run: |
           python tools/bond_emitter_spike.py
           # Move draft to final location

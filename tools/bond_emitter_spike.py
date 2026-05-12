@@ -24,6 +24,7 @@ Run:
 from __future__ import annotations
 
 import json
+import os
 import sys
 import traceback
 from datetime import datetime, timezone
@@ -94,7 +95,31 @@ def run() -> dict:
     symbols = _load_symbols()
     print(f"[bond_spike] strategies={len(strategies)} symbols={len(symbols)}", file=sys.stderr)
 
-    data = _try_fetch_fred()
+    # 2026-05-12: FRED is currently timing out on every series (10 min wasted
+    # per run, all empty arrays). The previous detection `if not data` was
+    # truthy for the post-timeout dict {DGS2:[], DGS10:[], ...} so the
+    # yfinance fallback never fired and the 3 ETF-aware strategies received
+    # empty data → emitted 0 picks. Two-part fix:
+    #
+    # 1. SKIP_FRED env var lets the workflow bypass the 10-min FRED retry
+    #    loop entirely. Set in alpha-engine-bond.yml to recover the daily
+    #    cron from its dead state until FRED reachability is restored.
+    # 2. Empty-values detection treats {key: []} dicts as no-data so the
+    #    yfinance fallback fires anyway when FRED returns no rows.
+    skip_fred = os.environ.get("SKIP_FRED", "").strip().lower() in ("1", "true", "yes")
+    if skip_fred:
+        print("[bond_spike] SKIP_FRED set; jumping directly to yfinance fallback", file=sys.stderr)
+        data = {}
+    else:
+        data = _try_fetch_fred()
+
+    # Empty-values detection: FRED bundle can be a dict with all-empty lists
+    # when every backend timed out. Treat that as no-data so yfinance fires.
+    if isinstance(data, dict) and data and not any(data.values()):
+        print(f"[bond_spike] FRED returned {len(data)} keys but all empty — "
+              f"treating as no-data and falling back to yfinance", file=sys.stderr)
+        data = {}
+
     if not data and symbols:
         data = _try_fetch_yf(symbols)
     if not data:
