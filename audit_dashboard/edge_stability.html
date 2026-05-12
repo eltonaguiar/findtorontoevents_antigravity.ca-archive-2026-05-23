@@ -82,7 +82,10 @@ const escVerdict = (v) => {
 };
 
 fetch('data/edge_stability/edge_stability_index.json?cb=' + Date.now())
-  .then(r => r.json())
+  .then(r => {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  })
   .then(idx => {
     document.getElementById('meta').textContent = `As of: ${idx.as_of} · schema ${idx.schema_version}`;
     const grid = document.getElementById('cards');
@@ -103,11 +106,21 @@ fetch('data/edge_stability/edge_stability_index.json?cb=' + Date.now())
       card.addEventListener('click', () => loadDrill(cls));
       grid.appendChild(card);
     });
+  })
+  .catch(err => {
+    const meta = document.getElementById('meta');
+    if (meta) meta.textContent = 'Edge stability index unavailable.';
+    const cards = document.getElementById('cards');
+    if (cards) cards.innerHTML = '<div class="small" style="padding:16px;color:#94a3b8">Edge stability data not yet generated. Run <code>python -m tools.edge.edge_stability --all</code> to populate.</div>';
+    console.error('edge_stability_index fetch failed:', err);
   });
 
 function loadDrill(cls) {
   fetch(`data/edge_stability/edge_stability_${cls}.json?cb=` + Date.now())
-    .then(r => r.json())
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
     .then(d => {
       const w = d.per_window_aggregate;
       const strats = (d.per_strategy || []).slice(0, 20);
@@ -172,6 +185,10 @@ function loadDrill(cls) {
         </details>
       `;
       document.getElementById('drill').scrollIntoView({behavior: 'smooth'});
+    })
+    .catch(err => {
+      document.getElementById('drill').innerHTML = `<div class="small" style="padding:16px;color:#94a3b8">Failed to load ${esc(cls)} drill-in data.</div>`;
+      console.error('edge_stability drill fetch failed:', err);
     });
 }
 </script>
