@@ -37,6 +37,7 @@ CLOUD_PANEL = [
     {"name": "llama3.1-8b",                         "role": "fast-Llama (Cerebras)",      "kind": "cerebras", "env": "CEREBRAS_API"},
     {"name": "gpt-oss-120b",                        "role": "OpenAI-OSS (Cerebras)",      "kind": "cerebras", "env": "CEREBRAS_API"},
     {"name": "qwen-3-235b-a22b-instruct-2507",      "role": "frontier-Qwen (Cerebras)",   "kind": "cerebras", "env": "CEREBRAS_API"},
+    {"name": "XiaomiMiMo/MiMo-V2-Flash:novita",     "role": "Xiaomi MiMo Flash (HF Router)", "kind": "hf",     "env": "HF_TOKEN"},
 ]
 
 REVIEW_PROMPT = """You are reviewing a software-engineering PR spec for a multi-asset trading dashboard. Be terse, blunt, evidence-based.
@@ -118,6 +119,7 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
     urls = {
         "xai":      "https://api.x.ai/v1/chat/completions",
         "cerebras": "https://api.cerebras.ai/v1/chat/completions",
+        "hf":       "https://router.huggingface.co/v1/chat/completions",
     }
     payload = {
         "model": model_cfg["name"],
