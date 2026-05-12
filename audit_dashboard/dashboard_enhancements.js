@@ -532,8 +532,15 @@
     }
     html += '</div>';
     if (payload.overall && payload.overall.any_red) {
-      html += '<div style="margin-top:10px;padding:8px;background:#3a1a1a;border-left:3px solid #e74c3c;border-radius:4px;font-size:12px;">';
-      html += '<strong>Action required:</strong> red-tier metric detected. See <code>reports/db_evidence_graded_final_2026-05-08.md</code> for remediation.';
+      html += '<div style="margin-top:10px;padding:10px;background:#1a2a1a;border-left:3px solid #f39c12;border-radius:4px;font-size:12px;line-height:1.6;">';
+      html += '<strong style="color:#f39c12;">Remediation in progress</strong> &mdash; this panel reflects metrics generated 2026-05-08; fixes shipped since:<br>';
+      html += '<span style="color:#86efac;">&check;</span> <strong>Forward Validator Freshness</strong>: Wave 1 unfreeze (commit <code>81bd0b86</code>) removed stale circuit_breaker_state.json. <br>';
+      html += '<span style="color:#86efac;">&check;</span> <strong>Phantom EXPIRED rows</strong>: PR #891 (<code>486f7bf2</code>) repairs 87% NULL closed_at via entry_time/exit_time fallback. <br>';
+      html += '<span style="color:#86efac;">&check;</span> <strong>PnL Integrity</strong>: PR #876 (<code>818ff966</code>) clamps pnl_pct [-100, 200]% killing FOREX unit corruption + SUPREME EDGE P0 #7 (<code>1c535a19</code>) clamps pnl_series before max_dd. <br>';
+      html += '<span style="color:#fbbf24;">&deg;</span> <strong>WON-vs-PnL contradiction</strong>: confidence normalizer migrated across 9/9 callsites (commit <code>613c65cb</code>); writer bug audit pending. <br>';
+      html += '<span style="color:#fbbf24;">&deg;</span> <strong>Raw-Pick Outcome Coverage (0.09%)</strong>: outcome_resolver running hourly but resolving 0 picks &mdash; <em>resolver still effectively dead, needs independent fix per kilo swarm carveout</em>. <br>';
+      html += '<span style="color:#f87171;">&times;</span> <strong>Ghost Rows (655k)</strong>: unresolved &mdash; escalated to P1 #1 quarantine sweep (MATIC + meta_strategy templates). <br>';
+      html += '<span style="color:#888;font-size:11px;">Status detail: <a href="/updates/2026-05-11-money-maker-master-plan.html#db-health-remediation" style="color:#06b6d4">money-maker master plan &rarr; DB Health remediation</a> &middot; Original evidence: <code>reports/db_evidence_graded_final_2026-05-08.md</code> &middot; Next refresh of this panel will reflect post-fix state.</span>';
       html += '</div>';
     }
     html += '</div>';

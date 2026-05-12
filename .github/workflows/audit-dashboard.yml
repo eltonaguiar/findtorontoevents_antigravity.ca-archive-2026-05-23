@@ -36,6 +36,7 @@ name: Unified Audit Dashboard
       - 'alpha_engine/walkforward_validator.py'
       - 'alpha_engine/regime_flip_detector.py'
       - 'alpha_engine/regime_position_sizer.py'
+      - 'alpha_engine/strategies/cot_paper_pilot.py'
       - 'baby_strategies/**'
       - 'tools/hyro_quan_bridge.py'
       - 'tools/hyro_pick_performance_validator.py'
@@ -286,6 +287,17 @@ jobs:
           python tools/research/sector_dual_momentum.py || echo "sector_dual_momentum failed (non-fatal)"
           python tools/research/ust_tsmom.py || echo "ust_tsmom failed (non-fatal)"
           python tools/research/overnight_intraday_reversal.py || echo "overnight_intraday_reversal failed (non-fatal)"
+        continue-on-error: true
+
+      - name: Run COT paper pilot (cot_positioning + CT=F SHADOW state tracker)
+        id: cot_paper_pilot
+        env:
+          DB_STOCKS_HOST: mysql.50webs.com
+          DB_STOCKS_USER: ejaguiar1_stocks
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_STOCKS_NAME: ejaguiar1_stocks
+          PYTHONUTF8: '1'
+        run: python alpha_engine/strategies/cot_paper_pilot.py --window-days 90 || echo "cot_paper_pilot failed (non-fatal)"
         continue-on-error: true
 
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)

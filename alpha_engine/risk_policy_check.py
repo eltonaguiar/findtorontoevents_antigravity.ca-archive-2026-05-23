@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any, Iterable
 
-_FALLBACK_PER_SYMBOL_PCT = 10.0
+_FALLBACK_PER_SYMBOL_PCT = 5.0   # 2026-05-09 v2: tightened 10 → 5 per swarm 4/4
 _FALLBACK_PER_DIRECTION_PCT = 40.0
 
 
