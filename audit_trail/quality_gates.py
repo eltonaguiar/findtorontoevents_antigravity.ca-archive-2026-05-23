@@ -1587,6 +1587,49 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("FUTURES", "futures_momentum"),
     ("CRYPTO", "MeanReversionBB"),
     ("EQUITY", "MeanReversionBB"),
+    # ── 2026-05-12 MEMECOIN class-wide quarantine (Kimi F13/F14 + 5-agent synthesis) ──
+    # Kimi edge audit 2026-05-11 (`reports/kimi_edge_audit_2026-05-11/metrics_by_asset_class.csv`):
+    #   MEMECOIN class: n=1869, WR 15.7%, avg_return -3.58%, Sharpe -2.79, PF 0.50.
+    # Production raw_picks_clean confirms PF 0.58 / WR 31.6% at n=123,648 emission
+    # volume — no edge anywhere in the class. F13 separately flagged `meme_signals`
+    # as a synthetic PEPE/PEPE2 training fixture leaking into live picks
+    # (`tools/ghost_sweep_2026_05_08.py:36`, `tools/recon_uncharted_tables.py:141`).
+    # Both Agent B and Agent D from the 2026-05-12 5-subagent swarm flagged MEMECOIN
+    # as MISSING from the master plan blocked list. Block enumerates every distinct
+    # `strategy` value observed emitting MEMECOIN picks in the Kimi raw audit CSV
+    # (the gate at line 2814 / 4745 does exact-tuple match, no wildcard support).
+    # Mutate-before-kill exempt: class-level PF 0.50 over 1869 trades + synthetic
+    # fixture root cause = structurally broken, not regime drift.
+    # Refs: reports/kimi_edge_audit_2026-05-11/, updates/2026-05-12-5-agent-synthesis.md
+    ("MEMECOIN", "meme_signals"),
+    ("MEMECOIN", "incubator_gainer"),
+    ("MEMECOIN", "quan_engine"),
+    ("MEMECOIN", "meta_strategy"),
+    ("MEMECOIN", "goldmine_meme"),
+    ("MEMECOIN", "sandbox_opposite"),
+    ("MEMECOIN", "opposite_day"),
+    ("MEMECOIN", "ema_stack"),
+    ("MEMECOIN", "macd_rsi_confluence"),
+    ("MEMECOIN", "predictions"),
+    ("MEMECOIN", "FearGreedReversal"),
+    ("MEMECOIN", "AltseasonRotation"),
+    ("MEMECOIN", "hurst_mean_reversion"),
+    ("MEMECOIN", "fractal_sr_bounce"),
+    ("MEMECOIN", "volume_spike_breakout"),
+    ("MEMECOIN", "winner_pattern_precursor"),
+    ("MEMECOIN", "inverse_winner_pattern_precursor"),
+    ("MEMECOIN", "st_obv_support_divergence"),
+    ("MEMECOIN", "coinglass_funding_confluence"),
+    ("MEMECOIN", "coinglass_leverage_squeeze"),
+    ("MEMECOIN", "kimi_tracker"),
+    ("MEMECOIN", "Kimi LGBM Feature Proxy"),
+    ("MEMECOIN", "Correlation - KAMA Adaptive"),
+    ("MEMECOIN", "SCALP"),
+    ("MEMECOIN", "justin_rsi_divergence_v2"),
+    ("MEMECOIN", "justin_ema9_pullback_v2"),
+    ("MEMECOIN", "justin_breakout_volume_v2"),
+    ("MEMECOIN", "justin_trend_follow_v2"),
+    ("MEMECOIN", "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack"),
 }
 
 
