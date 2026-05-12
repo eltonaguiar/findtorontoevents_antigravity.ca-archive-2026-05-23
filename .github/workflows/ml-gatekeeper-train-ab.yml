@@ -61,9 +61,10 @@ jobs:
       - name: Train bundle (${{ steps.arm.outputs.label }})
         env:
           PYTHONUTF8: "1"
+          PYTHONPATH: ${{ github.workspace }}
           ML_GATE_DROP_LEAKAGE: ${{ inputs.drop_leakage == 'true' && '1' || '' }}
         run: |
-          python ml_gatekeeper/train_gatekeeper.py
+          python -m ml_gatekeeper.train_gatekeeper
           ls -la ml_gatekeeper/models/
 
       - name: Verify bundle stamping
