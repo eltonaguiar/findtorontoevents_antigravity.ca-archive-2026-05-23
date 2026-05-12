@@ -60,6 +60,15 @@ from alpha_engine.anti_overfit_validator import (  # noqa: E402
     reality_check_pvalue,
 )
 
+# Effective-N reporter (master-plan Action #2 — autocorrelation correction)
+try:
+    sys.path.insert(0, str(ROOT / "tools"))
+    from effective_n_reporter import compute_n_eff as _compute_n_eff  # noqa: E402
+    _N_EFF_AVAILABLE = True
+except Exception:
+    _compute_n_eff = None  # type: ignore
+    _N_EFF_AVAILABLE = False
+
 
 def connect():
     return pymysql.connect(
@@ -115,6 +124,21 @@ def audit_strategy(name: str, returns: list[float], n_trials: int) -> dict:
         "std_pnl_pct": round(sd, 4),
         "sharpe": round(sharpe, 4),
     }
+
+    if _N_EFF_AVAILABLE and n >= 2:
+        try:
+            n_eff_result = _compute_n_eff(list(returns))
+            out["n_eff"] = n_eff_result["n_eff"]
+            out["deflation_pct"] = n_eff_result["deflation_pct"]
+            if n_eff_result["deflation_pct"] > 30:
+                out["autocorr_flag"] = "HIGH_AUTOCORR"
+            elif n_eff_result["deflation_pct"] > 15:
+                out["autocorr_flag"] = "MODERATE_AUTOCORR"
+            else:
+                out["autocorr_flag"] = "OK"
+        except Exception as exc:
+            out["n_eff"] = None
+            out["autocorr_flag"] = f"N_EFF_ERR:{str(exc)[:60]}"
 
     try:
         dsr = deflated_sharpe(sharpe, n_trials=n_trials, returns_array=arr)
