@@ -19,6 +19,50 @@ from typing import Any, Iterable
 _FALLBACK_PER_SYMBOL_PCT = 5.0   # 2026-05-09 v2: tightened 10 → 5 per swarm 4/4
 _FALLBACK_PER_DIRECTION_PCT = 40.0
 
+# PR-D (2026-05-12): explicit FOREX hard-cap sizing gate.
+# Per CLAUDE.md FOREX directive + docs/MUTATION_THREE_AXIS_PROTOCOL.md:
+# FOREX is genuinely sub-floor (PF 0.27 / WR 46.4% / n=1169 post-noise filter).
+# Apply explicit per-class block (NOT BLOCKED_SOURCE_SYSTEMS extension) until
+# the class earns its way back via mutate-before-kill protocol.
+# Floor: PF >= 0.8 (mid-point between current ~0.28 and Tier-2 PF=1.5).
+FOREX_SIZING_PF_FLOOR = 0.8
+
+
+def is_forex_sizing_allowed(asset_class_health: dict) -> tuple[bool, str]:
+    """Explicit FOREX sizing gate (PR-D, 2026-05-12).
+
+    Returns (allowed, reason_str). ``reason_str`` is auditable on /audit when
+    sizing is blocked. Empty string when allowed.
+
+    Per CLAUDE.md: do NOT silently kill FOREX. Surface the block reason so
+    the FOREX tile + downstream audit trail show *why* sizing is off.
+
+    Decision tree:
+      - asset_class_health missing FOREX entry        -> allowed (no data, no gate)
+      - FOREX profit_factor is None / missing         -> allowed (no signal)
+      - FOREX profit_factor < FOREX_SIZING_PF_FLOOR   -> BLOCKED with reason
+      - FOREX profit_factor >= FOREX_SIZING_PF_FLOOR  -> allowed (recovered)
+    """
+    if not isinstance(asset_class_health, dict):
+        return True, ""
+    forex = asset_class_health.get("FOREX")
+    if not isinstance(forex, dict):
+        return True, ""
+    pf_raw = forex.get("profit_factor")
+    if pf_raw is None:
+        return True, ""
+    try:
+        pf = float(pf_raw)
+    except (TypeError, ValueError):
+        return True, ""
+    if pf < FOREX_SIZING_PF_FLOOR:
+        reason = (
+            f"FOREX hard-cap: PF {pf:.2f} < {FOREX_SIZING_PF_FLOOR} floor "
+            "(PR-D mutate-before-kill)"
+        )
+        return False, reason
+    return True, ""
+
 
 def _norm_direction(raw: Any) -> str:
     s = str(raw or "").strip().upper()
