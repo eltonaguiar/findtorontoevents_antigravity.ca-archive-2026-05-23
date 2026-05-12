@@ -1,19 +1,19 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-12T13:23:54.958510+00:00
+Generated: 2026-05-12T15:41:32.939957+00:00
 
 ## Topline
-- Open positions: 165
-- Price coverage: 90.3%
-- Open average PnL: -487398.6626%
-- Directional correctness: 59.06%
+- Open positions: 162
+- Price coverage: 90.12%
+- Open average PnL: -495371.998%
+- Directional correctness: 59.59%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (67749.9m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (151.7m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (96043.0m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (67887.5m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (289.4m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (96180.6m old)
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 6, 'LONG': 6})
 
