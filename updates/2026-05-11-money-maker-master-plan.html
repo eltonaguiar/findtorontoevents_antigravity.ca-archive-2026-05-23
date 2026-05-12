@@ -656,9 +656,9 @@
     <p><strong>Implementation surface:</strong> <code>audit_dashboard/hc_filter.js</code> (per-asset-class HC gates per CLAUDE.md) + <code>audit_dashboard/template.html:~1203-1300</code> (HC overlay text). Each verdict update is a small JSON-config tweak per <code>config/hc_thresholds.json</code> if it exists.</p>
 </div>
 
-<div class="section" style="border:2px solid #fbbf24;background:rgba(251,191,36,0.06)">
-    <h2 style="color:#fbbf24;border-left-color:#fbbf24">▶ DB Health red-tier — remediation status as of 2026-05-12 00:00Z</h2>
-    <p>Per-metric progress on the 6 red-tier items in the <code>DB Health — 2026-05-08T15:00Z</code> panel. <strong>"Action required"</strong> commentary added inline.</p>
+<div class="section" id="db-health-remediation" style="border:2px solid #fbbf24;background:rgba(251,191,36,0.06)">
+    <h2 style="color:#fbbf24;border-left-color:#fbbf24">▶ DB Health red-tier — remediation status (refreshed 2026-05-12 03:30Z)</h2>
+    <p>Per-metric progress on the 6 red-tier items in the <code>DB Health — 2026-05-08T15:00Z</code> panel. <strong>"Action required"</strong> commentary added inline. Updated 2026-05-12 03:30Z with sign-coherence guard, ghost-row triple-axis block, and CI commit-list fix.</p>
     <table>
         <thead><tr><th>Metric</th><th>Original value</th><th>Action shipped this session</th><th>Expected post-fix</th><th>Status</th></tr></thead>
         <tbody>
@@ -672,9 +672,9 @@
             <tr>
                 <td><strong>WON-vs-PnL contradiction</strong></td>
                 <td class="v-bad">YES (avg pnl per status &mdash; writer bug)</td>
-                <td>P0 #9 ML calibration inversion confirmed (conf&ge;0.9 bucket WR 14.4% vs &lt;0.5 bucket 60.3%); <code>_normalize_confidence</code> helper shipped (<code>e1981c571d7</code>) at <code>calculate_smart_score:5503</code>; confidence schema audit tool finds 2,022 0-10 scale leakage rows</td>
-                <td>1 of 9 callsites migrated; 8 callsites remaining for follow-up</td>
-                <td><span class="pill p-thin">PARTIAL</span></td>
+                <td><strong>2026-05-12 03:00Z — direct writer fix:</strong> commit <code>22b677c1167</code> adds sign-coherence guard to both atomic status+pnl writers — <code>alpha_engine/outcome_resolver.py:1670</code> (resolver path) and <code>audit_trail/mysql_client.py:628</code> (<code>mysql_close_trade</code> canonical write). When source supplies <code>exit_reason=TP</code> + <code>pnl_pct &lt; 0</code> (or SL + pnl &gt; 0) the guard now trusts the pnl sign and logs <code>won_pnl_contradiction:</code> WARNING. Plus earlier confidence-normalizer migration (<code>613c65cb</code>, all 9/9 callsites).</td>
+                <td>Stops new contradiction rows; existing contradicted rows still in DB until backfill SQL pass.</td>
+                <td><span class="pill p-thin">PARTIAL (forward-fixed)</span></td>
             </tr>
             <tr>
                 <td><strong>PnL Integrity (sampled)</strong></td>
@@ -693,36 +693,38 @@
             <tr>
                 <td><strong>Raw-Pick Outcome Coverage</strong></td>
                 <td class="v-bad">0.09% (121/136,374 resolved)</td>
-                <td>Direct consequence of Forward Validator freeze. Post-Wave-1, coverage will rebuild as outcome_resolver processes the backlog. PR #884 <code>4a30cfdc759</code> mysql_sync category inference repairs prospective writes; PR #891 <code>486f7bf2989</code> repairs closed_at NULL on future writes.</td>
-                <td>Expected to climb 0.09% &rarr; ~5-15% over next 24h as resolver chews through backlog; 50%+ within 7d if Wave 1.5 ships</td>
-                <td><span class="pill p-thin">RECOVERY IN PROGRESS</span></td>
+                <td><strong>2026-05-12 03:00Z root cause confirmed:</strong> Resolver itself is correct — it correctly returns 0 because all 8,151 entries in <code>closed_picks.json</code> already have terminal status (per Investigator B). The real bug is <strong>upstream: NO writer reads ACTIVE rows from <code>at_raw_picks</code>, detects TP/SL/time-exit, and feeds new entries into <code>closed_picks.json</code></strong>. Existing references in <code>alpha_engine/outcome_resolver.py:1931</code>, <code>:2317</code>, <code>crypto_risk_gates.py:179</code>, <code>scanner.py:4781</code> all RE-write the same 8,151 entries. <code>mysql_client.py:601 mysql_close_trade()</code> exists but has no caller from TP/SL detection. Independent of Wave 1 unfreeze.</td>
+                <td>Needs a new <code>sync_active_mysql_picks_to_json()</code> that reads ACTIVE at_raw_picks, computes per-class TP/SL hit logic, writes terminal entries to closed_picks.json + back to at_raw_picks. Queued as P0 follow-up.</td>
+                <td><span class="pill p-decay">DIAGNOSED — IMPLEMENTATION QUEUED</span></td>
             </tr>
             <tr>
                 <td><strong>Ghost Rows (constant pnl_pct)</strong></td>
                 <td class="v-bad">655,000 (18 cohorts, n&gt;1000, distinct&lt;5)</td>
-                <td>NOT directly addressed this session. PR #884 category inference helps prevent NEW ghost-row creation but does NOT remove existing cohort. Investigation needed: which writer emits constant pnl_pct? Likely <code>meta_strategy</code> aggregator per <code>reports/db_evidence_graded_final_2026-05-08.md</code> F2/F4 finding.</td>
-                <td>Requires either: (a) writer fix + bulk DELETE of ghost cohorts, OR (b) read-time filter in dashboard_generator to skip rows with cohort signature. Queue as P1.</td>
-                <td><span class="pill p-decay">UNRESOLVED</span></td>
+                <td><strong>2026-05-12 03:15Z — symbol-axis quarantine shipped:</strong> commit <code>597819d79c7</code> introduces <code>BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES</code> in <code>audit_trail/quality_gates.py</code> with 5 documented cohorts: (CRYPTO, quan_engine, MATICUSDT) 215k rows, (CRYPTO, KIMI_signal_tracker, ETHUSDT/BTCUSDT) multi-bucket, (CRYPTO, irb_hoffman, ADAUSDT), (CRYPTO, funding_rate_carry, ROBOUSDT). Enforced at <code>passes_active_gate</code> (kills new emissions) AND <code>dashboard_generator.py::_is_historical_blocked_pick</code> (excludes from historical aggregates). meta_strategy 1.6M-row template family deferred until <code>db_health.json::ghost_rows.top_cohorts</code> repopulates (currently <code>[]</code> on the 2026-05-08 snapshot).</td>
+                <td>Expected ~220k+ rows excluded from CRYPTO aggregates on next generator run; total 655k &rarr; ~440k. Remaining ~430k = meta_strategy family + small long-tail.</td>
+                <td><span class="pill p-thin">PARTIAL (5 of ~18 cohorts blocked)</span></td>
             </tr>
         </tbody>
     </table>
 
-    <h3 style="margin-top:14px">Action required (master-plan commentary)</h3>
+    <h3 style="margin-top:14px">Action required (master-plan commentary — refreshed 2026-05-12 03:30Z)</h3>
     <ul>
-        <li><strong>Resolved (1):</strong> Forward Validator Freshness — full fix via Wave 1.</li>
-        <li><strong>Partial / recovering (4):</strong> WON-vs-PnL, PnL Integrity, Phantom EXPIRED, Raw-Pick Coverage — fixes shipped for forward writes; legacy DB rows need either passive recovery (resolver chewing through backlog) or active backfill (separate P1 cleanup PR).</li>
-        <li><strong>Unresolved (1):</strong> Ghost Rows 655k — biggest remaining truth-layer gap. Master plan promotes to <strong>P1 #1</strong>: identify writer + ship either (a) bulk DELETE with ghost-cohort signature filter OR (b) read-time skip in dashboard_generator. Without this fix, dashboard verdicts on CRYPTO + EQUITY still incorporate 18 cohorts of constant-pnl noise.</li>
+        <li><strong>Resolved (1):</strong> Forward Validator Freshness — full fix via Wave 1 unfreeze.</li>
+        <li><strong>Partial / forward-fixed (4):</strong> WON-vs-PnL (sign-coherence guard <code>22b677c1167</code>), PnL Integrity (PR #876 + P0 #7), Phantom EXPIRED (PR #891), Ghost Rows (triple-axis quarantine <code>597819d79c7</code>, 5 cohorts ~220k rows). Forward writes guarded; legacy rows still in DB until a backfill SQL pass.</li>
+        <li><strong>Diagnosed / implementation queued (1):</strong> Raw-Pick Outcome Coverage — root cause confirmed (missing upstream <code>sync_active_mysql_picks_to_json()</code>). Needs a new bridge that reads ACTIVE <code>at_raw_picks</code>, detects TP/SL/time-exit per asset class, and writes terminal entries into <code>closed_picks.json</code> + back into <code>at_raw_picks</code>. <strong>Promoted to P0 follow-up</strong> — the resolver itself works; it just has an empty queue forever.</li>
+        <li><strong>CI plumbing fix (also 2026-05-12 03:30Z):</strong> commit <code>d317560ac9c</code> adds <code>audit_dashboard/data/db_health.json</code> + <code>audit_dashboard/data/cot_paper_pilot_status.json</code> to the workflow commit-list (<code>.github/workflows/audit-dashboard.yml:600</code>). Both files were being FTP-deployed each cycle but never committed to git, so origin/main stayed 2026-05-08T15:00Z for 4 days. Next hourly cron will commit refreshed metrics — this DB Health panel will finally reflect post-fix state instead of the stale snapshot.</li>
     </ul>
 
     <h3>Recommended next checkpoint (post-fix re-snapshot)</h3>
-    <p>Re-pull <code>db_health.json</code> at 2026-05-12 06:00Z after 6 hourly cron cycles. Expected deltas if fixes hold:</p>
+    <p>Re-pull <code>db_health.json</code> at 2026-05-12 06:00Z after 2-3 hourly cron cycles. Expected deltas if fixes hold:</p>
     <ul>
+        <li>Generated_at timestamp: 2026-05-08T15:00:00Z → current hour (CI commit-list fix landed)</li>
         <li>Forward Validator Freshness: 840h → &lt;6h (RESOLVED)</li>
-        <li>Raw-Pick Outcome Coverage: 0.09% → 5-15%</li>
+        <li>WON-vs-PnL contradiction: YES → likely still YES on first snapshot (legacy rows) but new resolver logs will show <code>won_pnl_contradiction:</code> WARNING count = 0 after one cycle if guard is hot</li>
         <li>Phantom EXPIRED: 100% → &lt;80% (still high until Wave 1.5)</li>
         <li>PnL Integrity: 42% → 45-50% (forward writes only; legacy unchanged)</li>
-        <li>Ghost Rows: 655k → 655k (unchanged until P1 #1 ships)</li>
-        <li>WON-vs-PnL: YES → YES (1-of-9 fix, 8 callsites remaining)</li>
+        <li>Ghost Rows: 655k → ~440k (5 cohorts ~220k filtered from CRYPTO bucket)</li>
+        <li>Raw-Pick Outcome Coverage: 0.09% → 0.09% (UNCHANGED until sync_active_mysql_picks_to_json ships)</li>
     </ul>
 </div>
 
