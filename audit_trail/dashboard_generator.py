@@ -4042,6 +4042,15 @@ JSON_PICK_SOURCES.append((
     None,  # closed-pick outcomes settle via universal resolver
 ))
 
+# Growth Stock Screener (PR-X 2026-05-12, methodology from starboi-63/growth-stock-screener).
+# Daily cron at 14:00 UTC writes EQUITY picks meeting 5-stage filter:
+# RS rating >= 90, market cap >= $1B, price >= $10, stage-2 uptrend, revenue growth >= 25% YoY.
+JSON_PICK_SOURCES.append((
+    "growth_stock_screener",
+    "audit_dashboard/data/growth_stock_picks.json",
+    None,  # outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
