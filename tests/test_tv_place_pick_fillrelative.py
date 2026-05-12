@@ -62,6 +62,8 @@ def test_short_sell_pct_inverted_correctly():
 def test_argparse_requires_tp_xor_tp_pct():
     """CLI: must provide --tp OR --tp-pct, not neither."""
     import argparse
+    import pytest
+    pytest.importorskip("websocket")  # tv_place_pick imports tv_cdp_runner which needs websocket-client
     import tv_place_pick as m
     # Smoke: imports cleanly, main() exists
     assert hasattr(m, "main")
