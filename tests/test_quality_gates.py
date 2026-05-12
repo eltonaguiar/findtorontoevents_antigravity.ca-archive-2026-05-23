@@ -1003,11 +1003,17 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
     from audit_trail.quality_gates import get_effective_min_score
     import audit_trail.quality_gates as qg
 
-    # Confirm registry override is honored in the helper itself
-    assert get_effective_min_score("forex_rsi2_mean_reversion", "FOREX") == 30
+    # Confirm registry override is honored in the helper itself.
+    # NOTE: forex_rsi2_mean_reversion override was REMOVED 2026-05-06 (KILLED,
+    # 43.3% WR / PF 0.37 large-n bleeder). Using myfxbook_retail_contrarian
+    # which retains the override at 30.
+    assert get_effective_min_score("myfxbook_retail_contrarian", "FOREX") == 30
     assert get_effective_min_score("bond_yield_momentum", "BOND") == 28
     # Non-registered strategies still get the class default (FOREX=40)
     assert get_effective_min_score("unknown_forex_strategy", "FOREX") == 40
+    # forex_rsi2_mean_reversion was killed; its override is commented out, so
+    # it falls back to the class default.
+    assert get_effective_min_score("forex_rsi2_mean_reversion", "FOREX") == 40
 
     # Verify passes_smart_gate sources its FOREX floor from get_effective_min_score
     # by spying on the helper. We bypass passes_active_gate so the spy is reached
