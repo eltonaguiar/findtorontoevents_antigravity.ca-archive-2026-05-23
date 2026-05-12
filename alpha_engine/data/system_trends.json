@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-05-12T07:08:41.187891+00:00",
+  "generated_at": "2026-05-12T08:01:35.857311+00:00",
   "total_systems_analyzed": 34,
-  "alert_count": 2,
+  "alert_count": 3,
   "systems": {
     "aggregated_picks": {
       "4h": {
@@ -10,22 +10,22 @@
         "pnl": -2.36
       },
       "8h": {
-        "trades": 1,
+        "trades": 2,
         "wr": 0.0,
-        "pnl": -2.36
+        "pnl": -4.78
       },
       "24h": {
-        "trades": 2,
-        "wr": 50.0,
-        "pnl": 1.04
+        "trades": 3,
+        "wr": 33.3,
+        "pnl": -1.38
       },
       "all": {
-        "trades": 30,
-        "wr": 56.7,
-        "pnl": 31.89
+        "trades": 32,
+        "wr": 53.1,
+        "pnl": 28.53
       },
-      "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 56.7% all-time — no significant trend"
+      "trend": "NEWLY_BROKEN",
+      "trend_detail": "Was 53.1% all-time but only 33.3% in last 24h (3 trades). Something changed!"
     },
     "alpha_engine": {
       "4h": {
@@ -428,12 +428,12 @@
         "pnl": 10.95
       },
       "all": {
-        "trades": 385,
-        "wr": 44.7,
-        "pnl": -17.68
+        "trades": 383,
+        "wr": 44.4,
+        "pnl": -22.29
       },
       "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 44.7% all-time — no significant trend"
+      "trend_detail": "0.0% (4h) vs 44.4% all-time — no significant trend"
     },
     "mega_mutation": {
       "4h": {
@@ -447,9 +447,9 @@
         "pnl": -4.4
       },
       "24h": {
-        "trades": 3,
+        "trades": 2,
         "wr": 0.0,
-        "pnl": -6.5
+        "pnl": -4.4
       },
       "all": {
         "trades": 61,
@@ -620,12 +620,12 @@
         "pnl": 0.0
       },
       "all": {
-        "trades": 9,
-        "wr": 11.1,
-        "pnl": -8.31
+        "trades": 8,
+        "wr": 0.0,
+        "pnl": -10.89
       },
       "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 11.1% all-time — no significant trend"
+      "trend_detail": "0.0% (4h) vs 0.0% all-time — no significant trend"
     },
     "non_crypto_consensus": {
       "4h": {
@@ -658,9 +658,9 @@
         "pnl": 0.0
       },
       "8h": {
-        "trades": 1,
-        "wr": 100.0,
-        "pnl": 0.03
+        "trades": 0,
+        "wr": 0.0,
+        "pnl": 0.0
       },
       "24h": {
         "trades": 1,
@@ -677,27 +677,27 @@
     },
     "quan_engine": {
       "4h": {
-        "trades": 0,
+        "trades": 1,
         "wr": 0.0,
-        "pnl": 0.0
+        "pnl": -1.85
       },
       "8h": {
         "trades": 3,
-        "wr": 66.7,
-        "pnl": 4.76
+        "wr": 0.0,
+        "pnl": -4.81
       },
       "24h": {
-        "trades": 19,
-        "wr": 68.4,
-        "pnl": 31.65
+        "trades": 21,
+        "wr": 61.9,
+        "pnl": 27.84
       },
       "all": {
-        "trades": 252,
-        "wr": 36.1,
-        "pnl": 86.8
+        "trades": 254,
+        "wr": 35.8,
+        "pnl": 82.99
       },
       "trend": "NEWLY_FIXED",
-      "trend_detail": "Was only 36.1% all-time but 68.4% in last 24h (19 trades). Improvement detected!"
+      "trend_detail": "Was only 35.8% all-time but 61.9% in last 24h (21 trades). Improvement detected!"
     },
     "regime_terminal": {
       "4h": {
@@ -711,9 +711,9 @@
         "pnl": -1.5
       },
       "24h": {
-        "trades": 3,
+        "trades": 2,
         "wr": 0.0,
-        "pnl": -4.5
+        "pnl": -3.0
       },
       "all": {
         "trades": 48,
@@ -812,15 +812,20 @@
         "pnl": -1.33
       },
       "all": {
-        "trades": 11,
-        "wr": 54.5,
-        "pnl": 91.55
+        "trades": 10,
+        "wr": 60.0,
+        "pnl": 93.76
       },
       "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 54.5% all-time — no significant trend"
+      "trend_detail": "0.0% (4h) vs 60.0% all-time — no significant trend"
     }
   },
   "alerts": [
+    {
+      "system": "aggregated_picks",
+      "type": "NEWLY_BROKEN",
+      "msg": "Was 53.1% all-time but only 33.3% in last 24h (3 trades). Something changed!"
+    },
     {
       "system": "mega_mutation",
       "type": "COLD_STREAK",
@@ -829,7 +834,7 @@
     {
       "system": "quan_engine",
       "type": "NEWLY_FIXED",
-      "msg": "Was only 36.1% all-time but 68.4% in last 24h (19 trades). Improvement detected!"
+      "msg": "Was only 35.8% all-time but 61.9% in last 24h (21 trades). Improvement detected!"
     }
   ]
 }
