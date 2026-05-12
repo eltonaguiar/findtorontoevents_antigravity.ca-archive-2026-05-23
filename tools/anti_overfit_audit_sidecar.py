@@ -54,7 +54,11 @@ except ImportError:
 # Validator under audit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from alpha_engine.anti_overfit_validator import deflated_sharpe  # noqa: E402
+from alpha_engine.anti_overfit_validator import (  # noqa: E402
+    cpcv_pbo,
+    deflated_sharpe,
+    reality_check_pvalue,
+)
 
 
 def connect():
@@ -174,6 +178,60 @@ def main():
     for r in rows:
         by_verdict[r["verdict"]] = by_verdict.get(r["verdict"], 0) + 1
 
+    # Portfolio-level PBO + Reality Check (selection-process diagnostics —
+    # one number for the whole strategy universe, NOT per-strategy).
+    portfolio_diagnostics: dict = {}
+    audited_strats = sorted(strat_returns.keys())
+    if len(audited_strats) >= 2:
+        # Align returns: pad each strategy's series to common length M (the
+        # min across all strategies). PBO requires equal-length columns.
+        min_len = min(len(strat_returns[s]) for s in audited_strats)
+        if min_len >= 8:
+            # Use trailing min_len entries per strategy. This is a coarse
+            # alignment — chronological ordering is best-effort given that
+            # closed_picks rows lack a guaranteed per-strategy index.
+            cols = []
+            for s in audited_strats:
+                cols.append(np.asarray(strat_returns[s][-min_len:],
+                                       dtype=np.float64))
+            M = np.column_stack(cols)
+            n_folds = min(10, max(2, min_len // 4))
+            try:
+                pbo = cpcv_pbo(M, n_folds=n_folds, n_test_groups=2)
+                portfolio_diagnostics["pbo"] = {
+                    "value": round(float(pbo), 4),
+                    "n_candidates": int(M.shape[1]),
+                    "n_observations": int(M.shape[0]),
+                    "n_folds": n_folds,
+                    "threshold_overfit": 0.5,
+                    "verdict": "OVERFIT_LIKELY" if pbo >= 0.5 else "SELECTION_EDGE_SURVIVES",
+                    "interpretation": (
+                        "Probability the IS-best strategy underperforms OOS median. "
+                        ">= 0.5 means selection is indistinguishable from chance."
+                    ),
+                }
+            except Exception as e:
+                portfolio_diagnostics["pbo"] = {"error": str(e)[:200]}
+            # White's Reality Check on the IS-best strategy: H0 = no
+            # outperformance vs zero-return benchmark.
+            try:
+                best_idx = int(np.argmax(M.mean(axis=0) / np.where(M.std(axis=0, ddof=1) < 1e-12, 1e-12, M.std(axis=0, ddof=1))))
+                rc_p = reality_check_pvalue(M[:, best_idx], benchmark=0.0,
+                                             B=1000, block_size=10)
+                portfolio_diagnostics["reality_check"] = {
+                    "p_value": round(float(rc_p), 4),
+                    "best_strategy": audited_strats[best_idx],
+                    "B_bootstraps": 1000,
+                    "block_size": 10,
+                    "interpretation": "H0: best-strategy mean return <= 0. p<0.05 rejects H0.",
+                }
+            except Exception as e:
+                portfolio_diagnostics["reality_check"] = {"error": str(e)[:200]}
+        else:
+            portfolio_diagnostics["note"] = (
+                f"min_strategy_n={min_len} below floor 8; PBO/RC skipped"
+            )
+
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "n_strategies_audited": n_trials,
@@ -182,7 +240,8 @@ def main():
         "dsr_threshold_real_edge": 0.95,
         "dsr_threshold_undetermined": 0.50,
         "source": "ejaguiar1_stocks::trading_picks closed picks",
-        "validator": "alpha_engine.anti_overfit_validator.deflated_sharpe (Lopez de Prado AFML eq 14.5)",
+        "validator": "alpha_engine.anti_overfit_validator (DSR Lopez de Prado AFML 14.5; PBO Bailey-Borwein-Lopez de Prado-Zhu 2017; Reality Check White 2000)",
+        "portfolio_diagnostics": portfolio_diagnostics,
         "strategies": rows,
     }
 
@@ -191,6 +250,16 @@ def main():
     summary_lines.append(f"# n_trials = {n_trials} strategies (n>={args.min_n} closed picks each)")
     for v, c in sorted(by_verdict.items()):
         summary_lines.append(f"#   {v:18} {c}")
+    if "pbo" in portfolio_diagnostics and "value" in portfolio_diagnostics["pbo"]:
+        summary_lines.append(
+            f"# PBO = {portfolio_diagnostics['pbo']['value']:.4f}  "
+            f"({portfolio_diagnostics['pbo']['verdict']})"
+        )
+    if "reality_check" in portfolio_diagnostics and "p_value" in portfolio_diagnostics["reality_check"]:
+        rc = portfolio_diagnostics["reality_check"]
+        summary_lines.append(
+            f"# Reality Check p={rc['p_value']:.4f}  best={rc['best_strategy'][:30]}"
+        )
     print("\n".join(summary_lines), file=sys.stderr)
 
     # Top-5 real-edge candidates
