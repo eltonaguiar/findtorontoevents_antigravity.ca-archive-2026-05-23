@@ -277,6 +277,17 @@ jobs:
         run: python tools/anti_overfit_audit_sidecar.py --min-n 20 || echo "anti_overfit sidecar failed (non-fatal)"
         continue-on-error: true
 
+      - name: Run research sidecars (Agent C external-research — 4 academically-backed)
+        id: research_sidecars
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python tools/research/commodity_carry_momo.py || echo "commodity_carry_momo failed (non-fatal)"
+          python tools/research/sector_dual_momentum.py || echo "sector_dual_momentum failed (non-fatal)"
+          python tools/research/ust_tsmom.py || echo "ust_tsmom failed (non-fatal)"
+          python tools/research/overnight_intraday_reversal.py || echo "overnight_intraday_reversal failed (non-fatal)"
+        continue-on-error: true
+
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)
         id: hyro_quan_bridge
         run: python tools/hyro_quan_bridge.py --symbols BTCUSDT ETHUSDT SOLUSDT AVAXUSDT XRPUSDT BNBUSDT DOGEUSDT LINKUSDT ADAUSDT DOTUSDT NEARUSDT SUIUSDT ARBUSDT APTUSDT PEPEUSDT --save --verbose || echo "Hyro QuanBridge failed (non-fatal)"
