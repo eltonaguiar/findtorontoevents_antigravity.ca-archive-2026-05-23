@@ -82,6 +82,7 @@ def test_build_pick_shape_and_asset_class():
 
 def test_generate_picks_enabled_emits_when_in_window(monkeypatch):
     monkeypatch.setenv("COMMODITY_SEASONAL_ENABLED", "1")
+    monkeypatch.setenv("COMMODITY_SEASONAL_CROPS", "ALL")
     fake_now = datetime.fromisocalendar(2026, 18, 3).replace(tzinfo=timezone.utc)
     monkeypatch.setattr(cs, "_fetch_price_atr", lambda _s: (450.0, 5.0))
     picks = cs.generate_picks(now=fake_now)
@@ -92,3 +93,20 @@ def test_generate_picks_enabled_emits_when_in_window(monkeypatch):
         assert p["direction"] in ("LONG", "SHORT")
         assert p["take_profit"] != p["entry_price"]
         assert p["stop_loss"] != p["entry_price"]
+
+
+# ---------- Per-crop allowlist (env COMMODITY_SEASONAL_CROPS) ----------
+
+def test_enabled_crops_default_is_wheat_cotton(monkeypatch):
+    monkeypatch.delenv("COMMODITY_SEASONAL_CROPS", raising=False)
+    assert cs._get_enabled_crops() == {"WHEAT", "COTTON"}
+
+
+def test_enabled_crops_all_is_full_set(monkeypatch):
+    monkeypatch.setenv("COMMODITY_SEASONAL_CROPS", "ALL")
+    assert cs._get_enabled_crops() == set(cs.CROP_TO_SYMBOL.keys())
+
+
+def test_enabled_crops_singleton_wheat(monkeypatch):
+    monkeypatch.setenv("COMMODITY_SEASONAL_CROPS", "WHEAT")
+    assert cs._get_enabled_crops() == {"WHEAT"}
