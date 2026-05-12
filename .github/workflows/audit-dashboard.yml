@@ -352,6 +352,11 @@ jobs:
         # NOT committed back to git (timestamped per-run reports would
         # bloat the repo); use workflow logs for verification.
         run: |
+          # 2026-05-12 fix: install pymysql before running. Prior runs emitted
+          # "ERROR: pymysql not installed" + immediate exit, so DRY-RUN never
+          # actually executed — every audit-dashboard cycle silently no-op'd
+          # this step. Blocking PR #2 live-flip.
+          pip install pymysql -q 2>/dev/null || true
           python -m alpha_engine.active_picks_sync --asset-class CRYPTO --max-symbols 200 || echo "active_picks_sync CRYPTO dry-run failed (non-fatal)"
           python -m alpha_engine.active_picks_sync --asset-class EQUITY --max-symbols 200 || echo "active_picks_sync EQUITY dry-run failed (non-fatal)"
         continue-on-error: true
