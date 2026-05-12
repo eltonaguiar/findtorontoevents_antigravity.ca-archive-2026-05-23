@@ -65,6 +65,10 @@ jobs:
         run: python tools/correlation_regime_sidecar.py || echo "correlation_regime non-fatal"
         continue-on-error: true
 
+      - name: Run commodity carry-momentum factor sidecar
+        run: python -m tools.research.commodity_carry_momo || echo "commodity_carry_momo non-fatal"
+        continue-on-error: true
+
       - name: Run CT=F friction-adjusted ROR MC + DSR gate
         env:
           DB_STOCKS_HOST: mysql.50webs.com
@@ -79,7 +83,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json; do
+          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json audit_dashboard/data/commodity_carry_momo.json; do
             [ -f "$f" ] && git add "$f" || true
           done
           if git diff --cached --quiet; then

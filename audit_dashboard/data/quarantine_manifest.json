@@ -163,5 +163,22 @@
     "4ea7d1e6b41 7-persona Round 1 + Round 2 merge",
     "2fbc31bc077 master plan + 6 Round-3 reviews + Week 1 checklist"
   ],
+  "factor_exposures": {
+    "description": "Master-plan Action #4 + AQR R3 prescription: certain signals are FACTOR exposures (well-documented market betas), not proprietary alpha. Production sizing must cap them at the CTA-crowding-adjusted ceiling, and realized return must be decomposed into factor-beta + residual-alpha. Only residual-alpha counts toward LIVE_ELIGIBLE Sharpe.",
+    "registry": [
+      {
+        "factor_id": "commodity_carry_momo",
+        "source_path": "tools/research/commodity_carry_momo.py",
+        "output_path": "audit_dashboard/data/commodity_carry_momo.json",
+        "reference": "Fuertes, Miffre, Rallis 2010 SSRN 1127213; Jiang & Liu 2024 EFMA replicated",
+        "asset_class": "COMMODITY",
+        "max_pct_of_class_sleeve": 25,
+        "cap_rationale": "AQR R3: CTA-crowding ceiling; not alpha, well-publicized beta",
+        "consumer_rule": "Any production pick whose symbol appears in the commodity_carry_momo basket.longs/shorts inherits factor_label='commodity_carry_momo'. Sleeve sizing layer must enforce 25% cap on combined factor-labeled allocation.",
+        "sharpe_attribution": "Realized COMMODITY-sleeve Sharpe decomposed as factor_beta_sharpe + residual_alpha_sharpe. LIVE_ELIGIBLE threshold (1.5) applies to residual_alpha_sharpe ONLY.",
+        "wired_into_workflow": "Pending — sidecar produces JSON daily via ab_analysis.yml. Production-consumer wire (sleeve sizing enforcement) is the next-PR follow-up."
+      }
+    ]
+  },
   "nfa": "Research surface only. This manifest aggregates the current quarantine state. No real-money sizing until 10-step Lopez de Prado AFML readiness pipeline clears AND post-leakage-purge gatekeeper retrain verifies edge survives."
 }
