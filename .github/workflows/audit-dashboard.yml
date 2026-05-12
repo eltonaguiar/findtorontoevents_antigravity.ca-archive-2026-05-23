@@ -39,6 +39,7 @@ name: Unified Audit Dashboard
       - 'alpha_engine/strategies/cot_paper_pilot.py'
       - 'alpha_engine/active_picks_sync.py'
       - 'tools/top_n_rank_backtest.py'
+      - 'tools/cot_step7_risk_of_ruin_mc.py'
       - 'baby_strategies/**'
       - 'tools/hyro_quan_bridge.py'
       - 'tools/hyro_pick_performance_validator.py'
@@ -311,6 +312,17 @@ jobs:
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
         run: python tools/top_n_rank_backtest.py --n 10 --asset-class EQUITY --lookback-days 90 || echo "top_n_rank_backtest failed (non-fatal)"
+        continue-on-error: true
+
+      - name: Run COT Step 7 risk-of-ruin Monte Carlo (cot_positioning + CT=F at $5k/$10k/$25k tiers)
+        id: cot_step7_ror_mc
+        env:
+          DB_STOCKS_HOST: mysql.50webs.com
+          DB_STOCKS_USER: ejaguiar1_stocks
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_STOCKS_NAME: ejaguiar1_stocks
+          PYTHONUTF8: '1'
+        run: python tools/cot_step7_risk_of_ruin_mc.py --sims 10000 --seq-trades 50 || echo "cot_step7_ror_mc failed (non-fatal)"
         continue-on-error: true
 
       - name: Active picks sync (DRY-RUN — reads at_raw_picks, proposes TP/SL/time-exit transitions, NO WRITES)
@@ -629,7 +641,7 @@ jobs:
           # ml_gatekeeper/models/* + ml_consensus/models/* added 2026-04-28: trainer runs hourly
           # via this workflow but no commit step staged the artifacts, so models last refreshed
           # main on 2026-04-15 and were 12+ days stale despite per-cycle retraining.
-          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_trail/data/feed_health_report.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/data/db_health.json audit_dashboard/data/cot_paper_pilot_status.json audit_dashboard/data/top_n_rank_backtest.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/contrarian_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json ml_gatekeeper/models/*.joblib ml_gatekeeper/models/*.json ml_gatekeeper/models/*.npy ml_consensus/models/*.json; do
+          for f in audit_trail/data/dashboard_payload.json audit_trail/data/non_crypto_pick_audit.json audit_trail/data/universal_resolved_picks.json audit_trail/data/stock_prices.json audit_trail/data/pipeline_health.json audit_trail/data/feed_health_report.json audit_dashboard/index.html audit_dashboard/data/dashboard_data.json audit_dashboard/data/db_health.json audit_dashboard/data/cot_paper_pilot_status.json audit_dashboard/data/top_n_rank_backtest.json audit_dashboard/data/cot_step7_ror_mc.json audit_dashboard/trading_blueprint.html audit_dashboard/data/ai_challenge_*.json audit_dashboard/data/hyro_quan_bridge.json audit_dashboard/data/hyrotrader_picks.json audit_dashboard/data/hyrotrader_enhanced_picks.json audit_dashboard/data/hyrotrader_short_term_entries.json audit_dashboard/data/hyro_live_strategies.json audit_dashboard/data/hyrotrader_journal.json audit_dashboard/data/hyro_backtest_results.json audit_dashboard/data/hyro_pick_performance.json audit_dashboard/data/hyro_ml_pick_rankings.json alpha_engine/data/active_picks.json alpha_engine/data/contrarian_picks.json alpha_engine/data/polymarket_signals.json alpha_engine/data/kalshi_signals.json alpha_engine/data/prediction_market_picks.json alpha_engine/data/system_trends.json alpha_engine/data/funding_rate_picks.json alpha_engine/data/btc_breakout_picks.json alpha_engine/data/regime_report.json alpha_engine/data/regime_flip_alert.json copy_trader_intel/data/technical_analysis.json copy_trader_intel/data/polymarket_trader_profiles.json copy_trader_intel/data/polymarket_picks.json copy_trader_intel/data/non_crypto_consensus_picks.json copy_trader_intel/data/non_crypto_enhanced_picks.json prediction_market_agents/data/*.json ml_gatekeeper/models/*.joblib ml_gatekeeper/models/*.json ml_gatekeeper/models/*.npy ml_consensus/models/*.json; do
             # Guard: skip files that don't exist to avoid noisy pathspec errors
             # (e.g. funding_rate_picks.json may not be generated every run)
             [ -f "$f" ] || continue
