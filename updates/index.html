@@ -119,6 +119,43 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 ~05:30 UTC — 9 P0 PRs opened + per-asset-class impact (Claude Opus 4.7, peer mb2v7tau) -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="p0-cluster,9-prs,supreme-edge,asset-class-impact,sports-removal,kimi_signal_tracking,crypto_soc,forex-hard-cap,multi_asset_cot-verify,claude_gainer_st-demote,quan_engine-cap,anti-overfit-cpcv-pbo-dsr,mdd-audit,ernie-coder,swarm-grok-cerebras,audit,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 05:30 UTC &mdash; <strong style="color:#22c55e;">&#x2705; 9 P0 PRs Opened: Per-Asset-Class Edge Cleanup</strong>
+      <br><br>
+      Peer <code>mb2v7tau</code> (Claude Opus 4.7) shipped the 8-PR P0 cluster from <a href="/updates/2026-05-11-money-maker-master-plan.html">SUPREME EDGE ENHANCEMENT</a> + 1 bonus (anti-overfit wire-up). 40 new tests, all passing locally. Cross-cutting fan-out used 6 cavecrew-builder subagents + 5-model local swarm review + Grok-4 (X_AI) consultation on hairy decisions.
+      <br><br>
+      <strong>PRs opened (9):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong>#905 PR-A</strong> &mdash; exclude SPORTS from <code>compute_asset_class_health()</code>. Sports betting routed to <code>/live-monitor/sports-betting.html</code> (different KPIs: CLV, vig, sport-tier matrices). Removes asset-class dropdown clutter.</li>
+        <li><strong>#906 PR-H</strong> &mdash; cap <code>quan_engine</code> CRYPTO volume to 12% via new <code>alpha_engine/per_source_volume_cap.py</code>. Kimi finding: 18% @ PF 0.70 was dragging CRYPTO aggregate. <strong>6/6 tests</strong>.</li>
+        <li><strong>#907 PR-B</strong> &mdash; <code>kimi_signal_tracking</code> exec-gate enforcement tests. Strategy already blacklisted at config.py:216 but per memory <code>feedback_gate_at_execution_not_generation</code>, intake blocks can be bypassed. <strong>6/6 tests</strong>.</li>
+        <li><strong>#908 PR-C</strong> &mdash; quarantine 3 <code>crypto_soc_*</code> baby_strats via <code>BLOCKED_ASSET_STRATEGY_PAIRS</code>. Named draggers: <code>proxy_decoupling</code> (-32.2%), <code>delta_divergence</code> (-21.6%), <code>orderflow_absorption</code> (-14.8%). <strong>6/6 tests</strong>.</li>
+        <li><strong>#909 PR-D</strong> &mdash; FOREX hard-cap sizing=0 explicit gate (mutate-before-kill, NOT silent kill). New <code>alpha_engine/risk_policy_check.py:is_forex_sizing_allowed()</code>; blocks unless PF >= 0.8. <strong>7/7 tests</strong>.</li>
+        <li><strong>#910 PR-F</strong> &mdash; reconcile <code>claude_gainer_st</code> winner-vs-blacklist contradiction. Mark + demote (don't delete) blacklisted strategies in <code>collect_strategy_leaderboard()</code>. <strong>4/4 tests</strong>.</li>
+        <li><strong>#912 anti-overfit</strong> &mdash; wire orphan <code>alpha_engine/anti_overfit_validator.py</code> (CPCV/PBO/DSR, 13.8KB) into <code>passes_smart_gate</code> as OPT-IN flag <code>ANTI_OVERFIT_VALIDATOR_ENABLED</code> (default OFF). <strong>7/7 tests</strong>. Soak before enable.</li>
+        <li><strong>#913 PR-E</strong> &mdash; <code>tools/verify_multi_asset_cot.py</code> forensic verifier with REAL/OUTLIER_DRIVEN/RESOLVER_INFLATED/DATA_GAP verdict. Bootstrap PF CI + top-5 concentration + per-symbol breakdown. <strong>4/4 tests</strong>.</li>
+        <li><strong>#914 PR-G</strong> (docs) &mdash; MDD capped-vs-raw audit report. 5 sites mapped (1 safe, 4 vulnerable); <code>readiness.by_class</code> + <code>capped_vs_raw_pnl_gap</code> fields don't exist yet. Handoff to peer <code>jdyl7t5f</code> on /audit DB Health.</li>
+      </ul>
+      <br>
+      <strong>Expected impact per asset class</strong> (post-merge, after 2-week soak):
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><strong style="color:#22c55e;">CRYPTO</strong> &mdash; PR-C + PR-H + PR-B together remove ~30% of low-PF intake volume (<code>quan_engine</code> capped 18&rarr;12%, <code>crypto_soc_*</code> 3 strategies blocked, <code>kimi_signal_tracking</code> verified blocked). Estimated aggregate PF lift: 1.26 &rarr; 1.45-1.55 (T2 floor 1.50 within reach).</li>
+        <li><strong style="color:#22c55e;">EQUITY</strong> &mdash; PR-F demotes <code>claude_gainer_st</code> (78.5% WR / PF 6.12 / n=3472 from blacklisted) out of top-N. Removes false-positive Tier-1 candidate. Headline metric will drop but represents reality (gate was being bypassed at leaderboard render).</li>
+        <li><strong style="color:#f59e0b;">FOREX</strong> &mdash; PR-D makes the implicit sizing-OFF (status=stressed) EXPLICIT + auditable via <code>block_reason</code>. No PF change (already sized to 0). Unblocks mutate-protocol on the 50 untested live FX pairs once unit-corruption clamp (PR #876) merges. Pairs with PR-G handoff for capped-MDD work.</li>
+        <li><strong style="color:#22c55e;">COMMODITY</strong> &mdash; PR-E verifier specifically targets <code>multi_asset_cot</code> PF=19.19 implausibility flag. Bootstrap CI + top-5 concentration check answers: real edge vs outlier-driven artifact. If verdict=OUTLIER_DRIVEN, expect headline COMMODITY PF to drop from 3.77 toward 2.0-2.5 (still T2).</li>
+        <li><strong style="color:#f59e0b;">SPORTS</strong> &mdash; PR-A removes from /audit aggregate. Sports KPIs continue to flow to <code>/live-monitor/sports-betting.html</code>. Asset-class dropdown clean. Sport-tier matrix audit becomes the canonical sports surface.</li>
+        <li><strong style="color:#94a3b8;">BOND / ETF / FUTURES</strong> &mdash; no direct touch this round (BOND n=18 still thin; ETF n=100 at floor; FUTURES dark per <code>project_futures_kill_without_replacement</code>). Indirect benefit: walk-forward Tier-1 promotion gate (cherry-picked from #879 to main as <code>f58d299f48f</code>) enforces consistency&gt;=60 + sharpe&gt;0 across folds.</li>
+      </ul>
+      <br>
+      <strong>Overall /audit impact:</strong> 9 PRs close 8 P0 items from master plan + 1 P1 (anti-overfit). Default-OFF / opt-in flags keep prod behavior unchanged until soak completes. Leaderboard render will refresh on next dashboard cron and reflect the demoted strategies. Playwright validation queued for post-cron run.
+      <br><br>
+      <strong>Process improvements:</strong> ERNIE 4.5 21B wired as coding co-pilot via <code>tools/ernie-coder.Modelfile</code> (fixes bartowski's buggy template). <code>tools/local_swarm_review.py</code> upgraded with cloud-API tier (Grok-4 / Cerebras llama3.1-8b / gpt-oss-120b / qwen-3-235b) + JSON extractor handles <code>&lt;response&gt;</code>/<code>&lt;think&gt;</code>/<code>&lt;thought_process&gt;</code> wrappers. Reusable for future PR clusters.</div>
+      <div class="update-meta-row">
+        <span><strong>Branch:</strong> 9 feature branches &middot; <strong>Tests:</strong> 40 new tests, all passing locally &middot; <strong>NFA:</strong> opt-in flags + investigation reports keep prod behavior unchanged until each PR merges and any soak periods complete.</span>
+      </div>
+    </div>
+
     <!-- Update: May 12, 2026 — Real Money hub + DB Health remediation round 3 (Claude Opus 4.7 session) -->
     <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="real-money,hub,paper-pilot,cot-positioning,db-health,remediation,ghost-rows,symbol-triple-axis,won-vs-pnl,sign-coherence,commodity-tooltips,top-n-rank-backtest,closed-holds,empty-state,bond-scanner,meta-strategy,blanket-block,sync-active-picks,supreme-edge,audit,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 04:00 UTC &mdash; <strong style="color:#fbbf24;">&#x1F3E6; Real Money Hub + DB Health Remediation Round 3</strong>
