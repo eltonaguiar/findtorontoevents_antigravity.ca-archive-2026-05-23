@@ -1797,7 +1797,26 @@ def _hf_stats_summary() -> dict:
     if not _HF_STATS_AVAILABLE:
         return {}
     hf_cache = ROOT / "tools" / "data" / "hf_stats_summary.json"
+    # 2026-05-12 V2 fix: prior code returned cached data WITHOUT checking
+    # mtime — the snapshot from 2026-04-22 was being served for 20 days
+    # because hf_cache.exists() always returned True. Add 24h staleness gate.
+    HF_CACHE_MAX_AGE_HOURS = 24
+    cache_fresh = False
     if hf_cache.exists():
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            mtime = _dt.fromtimestamp(hf_cache.stat().st_mtime, tz=_tz.utc)
+            age_hours = (_dt.now(_tz.utc) - mtime).total_seconds() / 3600
+            cache_fresh = age_hours <= HF_CACHE_MAX_AGE_HOURS
+            if not cache_fresh:
+                log.info(
+                    "HF stats cache %.1fh stale (>%dh); recomputing",
+                    age_hours, HF_CACHE_MAX_AGE_HOURS,
+                )
+        except (OSError, ValueError) as exc:
+            log.warning("HF stats cache mtime check failed: %s", exc)
+            cache_fresh = False
+    if cache_fresh:
         data = _safe_json(hf_cache)
         if data:
             return data
