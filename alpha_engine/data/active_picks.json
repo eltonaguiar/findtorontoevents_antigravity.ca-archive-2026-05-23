@@ -6771,7 +6771,7 @@
     "id": "multi_asset_cot_positioning::NG=F::2026-05-12_1316",
     "strategy": "cot_positioning",
     "symbol": "NG=F",
-    "category": "commodity",
+    "category": "forex",
     "signal_type": "BUY",
     "direction": "LONG",
     "entry_price": 0.59504,
@@ -6779,7 +6779,6 @@
     "stop_loss": 0.592065,
     "confidence": 0.584,
     "risk_reward": 1.6,
-    "category": "forex",
     "asset_class": "FOREX",
     "source_system": "alpha_engine",
     "status": "ACTIVE",
@@ -6844,7 +6843,8 @@
     "strategy_concentration_penalty": -15,
     "entry_time": "2026-05-12T13:16:59.213721+00:00",
     "hf_conviction_tier": "UNKNOWN",
-    "va_cohort_id": "none"
+    "va_cohort_id": "none",
+    "ml_score": 0.0
   },
   {
     "id": "multi_asset_cot_positioning::CT=F::2026-05-12_1316",
@@ -6938,7 +6938,7 @@
     "id": "multi_asset_futures_momentum::SI=F::2026-05-12_1316",
     "strategy": "futures_momentum",
     "symbol": "SI=F",
-    "category": "commodity",
+    "category": "forex",
     "signal_type": "BUY",
     "direction": "LONG",
     "entry_price": 213.229996,
@@ -6946,7 +6946,6 @@
     "stop_loss": 212.163846,
     "confidence": 0.6898,
     "risk_reward": 1.6,
-    "category": "forex",
     "asset_class": "FOREX",
     "source_system": "alpha_engine",
     "status": "ACTIVE",
@@ -7011,7 +7010,8 @@
     "strategy_concentration_penalty": -4,
     "entry_time": "2026-05-12T13:16:59.076112+00:00",
     "hf_conviction_tier": "UNKNOWN",
-    "va_cohort_id": "none"
+    "va_cohort_id": "none",
+    "ml_score": 0.0
   },
   {
     "id": "multi_asset_futures_momentum::HG=F::2026-05-12_1316",
@@ -7279,9 +7279,8 @@
   },
   {
     "id": "multi_asset_forex_carry_momentum::AUDJPY=X::2026-05-12_1316",
-    "strategy": "forex_carry_momentum",
-    "symbol": "AUDJPY=X",
     "strategy": "fx_smart_carry_trade_momentum",
+    "symbol": "AUDJPY=X",
     "signal_type": "BUY",
     "direction": "LONG",
     "entry_price": 113.473,
@@ -7359,7 +7358,8 @@
     "strategy_concentration_penalty": -3,
     "entry_time": "2026-05-12T13:16:57.704374+00:00",
     "hf_conviction_tier": "UNKNOWN",
-    "va_cohort_id": "none"
+    "va_cohort_id": "none",
+    "ml_score": 0.0
   },
   {
     "id": "multi_asset_stocks_rsi2_pullback::PEP::2026-05-12_1316",
@@ -8357,6 +8357,43 @@
     "timestamp": "2026-05-12T14:19:04.894144+00:00",
     "created_at": "2026-05-12T14:19:04.898752+00:00",
     "entry_time": "2026-05-12T14:19:04.894144+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none",
+    "asset_class": "CRYPTO"
+  },
+  {
+    "id": "pm_consensus_BNBUSDT_202605121517",
+    "strategy": "prediction_market_consensus",
+    "symbol": "BNBUSDT",
+    "category": "crypto",
+    "signal_type": "SELL",
+    "direction": "SHORT",
+    "entry_price": 654.43,
+    "entry_date": "2026-05-12",
+    "take_profit": 638.06925,
+    "stop_loss": 664.24645,
+    "confidence": 0.695,
+    "ml_score": 0.0,
+    "status": "OPEN",
+    "source_system": "prediction_market_agents",
+    "source": "prediction_market_agents",
+    "consensus_data": {
+      "score": 0.1808,
+      "num_sources": 1,
+      "sources": [
+        "kalshi_signal_agent"
+      ],
+      "high_conviction": false,
+      "long_score": 0,
+      "short_score": 0.1808
+    },
+    "whale_data": null,
+    "momentum_data": null,
+    "kalshi_data": null,
+    "reason": "Prediction market consensus: 1 sources agree SHORT BNBUSDT (score: 0.18, moderate). Sources: kalshi_signal_agent",
+    "timestamp": "2026-05-12T15:17:05.168754+00:00",
+    "created_at": "2026-05-12T15:17:05.172811+00:00",
+    "entry_time": "2026-05-12T15:17:05.168754+00:00",
     "hf_conviction_tier": "UNKNOWN",
     "va_cohort_id": "none",
     "asset_class": "CRYPTO"
