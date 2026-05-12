@@ -37,6 +37,7 @@ name: Unified Audit Dashboard
       - 'alpha_engine/regime_flip_detector.py'
       - 'alpha_engine/regime_position_sizer.py'
       - 'alpha_engine/strategies/cot_paper_pilot.py'
+      - 'alpha_engine/active_picks_sync.py'
       - 'tools/top_n_rank_backtest.py'
       - 'baby_strategies/**'
       - 'tools/hyro_quan_bridge.py'
@@ -310,6 +311,25 @@ jobs:
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
         run: python tools/top_n_rank_backtest.py --n 10 --asset-class EQUITY --lookback-days 90 || echo "top_n_rank_backtest failed (non-fatal)"
+        continue-on-error: true
+
+      - name: Active picks sync (DRY-RUN — reads at_raw_picks, proposes TP/SL/time-exit transitions, NO WRITES)
+        id: active_picks_sync_dryrun
+        env:
+          DB_STOCKS_HOST: mysql.50webs.com
+          DB_STOCKS_USER: ejaguiar1_stocks
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_STOCKS_NAME: ejaguiar1_stocks
+          PYTHONUTF8: '1'
+        # PR #1 of 3 for the sync writer (commit bf85c4a343c). Dry-run only;
+        # writes proposed verdicts to reports/active_picks_sync_dryrun_*.json
+        # in the runner workspace. Inspect via `gh run view --log` before
+        # PR #2 (flip to live writer) ships. Per Cerebras consult 2026-05-12.
+        # NOT committed back to git (timestamped per-run reports would
+        # bloat the repo); use workflow logs for verification.
+        run: |
+          python -m alpha_engine.active_picks_sync --asset-class CRYPTO --max-symbols 200 || echo "active_picks_sync CRYPTO dry-run failed (non-fatal)"
+          python -m alpha_engine.active_picks_sync --asset-class EQUITY --max-symbols 200 || echo "active_picks_sync EQUITY dry-run failed (non-fatal)"
         continue-on-error: true
 
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)
