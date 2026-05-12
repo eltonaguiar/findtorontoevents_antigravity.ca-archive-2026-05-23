@@ -14,12 +14,14 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_PATH = _REPO_ROOT / "config" / "risk_policy.json"
 
 _FALLBACK: dict[str, Any] = {
-    "version": 1,
+    "version": 2,
     "crypto": {
-        "max_equity_pct_per_symbol": 10,
+        # 2026-05-09 v2: tightened per swarm 4/4 + cycle-4 TON disaster.
+        # Was 10 / 5 — too permissive; allowed 7 open shorts on TON's 40% pump.
+        "max_equity_pct_per_symbol": 5,
         "max_equity_pct_per_direction": 20,
         "max_portfolios_same_symbol_direction": 2,
-        "per_trade_cap_pct": 5,
+        "per_trade_cap_pct": 3,
     },
     "asset_class_budget_pct": {
         "CRYPTO": 0.70,
