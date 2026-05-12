@@ -57,9 +57,15 @@ from shared import calculate_win_rate
 import numpy as np
 
 try:
-    from alpha_engine.feed_hygiene import sanitize_active_picks
+    from alpha_engine.feed_hygiene import (
+        sanitize_active_picks,
+        has_deterministic_loss_pattern,
+        _DEAD_SYMBOLS,
+    )
 except ImportError:
     sanitize_active_picks = lambda picks, label="": picks
+    has_deterministic_loss_pattern = lambda symbol, prices: False
+    _DEAD_SYMBOLS = set()
 
 # Polymarket Volume Spike Filter: invalidate session cache at scan start
 # so fresh signals are picked up each scan cycle.
@@ -3655,6 +3661,26 @@ def open_new_picks(signals: list[dict], db: SQLiteStore,
                     slippage_pct = round(
                         abs(entry_price - market_price_at_signal) / market_price_at_signal * 100, 4
                     )
+
+        # PR-V (xiao mi mimo Fix #3) — stale-price / dead-symbol gate.
+        # Prevents next-MATIC-style ghost trading on flat OHLCV streams.
+        # Memory ref: project_confidence_rho_matic_artifact (660 MATIC 0%-WR rows).
+        # Default-ON; set ALPHA_FEED_HYGIENE_DISABLED=1 to bypass.
+        if os.environ.get("ALPHA_FEED_HYGIENE_DISABLED", "0") != "1":
+            _sym = (signal.get("symbol") or "").upper()
+            if _sym in _DEAD_SYMBOLS:
+                log.info("[feed-hygiene] skip %s — dead symbol", _sym)
+                continue
+            if market_data and signal["symbol"] in market_data:
+                _mdf2 = market_data[signal["symbol"]]
+                if _mdf2 is not None and not _mdf2.empty and "Close" in _mdf2.columns:
+                    try:
+                        _recent = _mdf2["Close"].iloc[-10:].tolist()
+                        if has_deterministic_loss_pattern(_sym, _recent):
+                            log.info("[feed-hygiene] skip %s — stale/deterministic price pattern", _sym)
+                            continue
+                    except Exception:
+                        pass
 
         # Open pick with cost-adjusted TP and risk-based allocation
         pick_id = db.open_pick({

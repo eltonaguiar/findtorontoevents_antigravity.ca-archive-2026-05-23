@@ -38,15 +38,18 @@ APPLY_MODE = os.environ.get("AUTO_RETIRE_APPLY", "0") == "1"
 
 
 def load_strategy_performance() -> dict[str, dict[str, Any]]:
-    """Load per-strategy metrics from dashboard_data.json::performance.systems."""
+    """Load per-strategy metrics from dashboard_data.json::systems (top-level)."""
     if not DASHBOARD_DATA.exists():
         return {}
     try:
         data = json.loads(DASHBOARD_DATA.read_text(encoding="utf-8"))
     except Exception:
         return {}
-    perf = data.get("performance", {})
-    systems = perf.get("systems") or perf.get("strategies") or {}
+    # Schema: top-level "systems" is the canonical list; also try performance.systems/strategies.
+    systems = data.get("systems")
+    if not systems:
+        perf = data.get("performance", {})
+        systems = perf.get("systems") or perf.get("strategies") or {}
     # systems may be list or dict
     if isinstance(systems, list):
         out = {}
@@ -82,13 +85,13 @@ def save_quarantine_manifest(manifest: dict) -> None:
 
 def evaluate_strategy(name: str, stats: dict) -> str | None:
     """Return reason string if strategy should be quarantined, else None."""
-    n = int(stats.get("n_resolved") or stats.get("total_trades") or 0)
+    n = int(stats.get("n_resolved") or stats.get("resolved_picks") or stats.get("total_trades") or 0)
     if n < MIN_TRADES_FOR_EVAL:
         return None
     pf = float(stats.get("profit_factor") or stats.get("pf") or 0)
     wr_raw = stats.get("win_rate") or stats.get("wr") or 0
     wr = float(wr_raw) / 100.0 if float(wr_raw) > 1 else float(wr_raw)
-    max_dd = float(stats.get("max_drawdown_pct") or stats.get("mdd_pct") or 0)
+    max_dd = float(stats.get("max_drawdown_pct") or stats.get("max_drawdown") or stats.get("mdd_pct") or 0)
     fwd_wr_raw = stats.get("forward_win_rate") or stats.get("fwd_wr")
     bt_wr_raw = stats.get("backtest_win_rate") or stats.get("bt_wr")
     fwd_n = int(stats.get("forward_trades") or stats.get("fwd_trades") or 0)
