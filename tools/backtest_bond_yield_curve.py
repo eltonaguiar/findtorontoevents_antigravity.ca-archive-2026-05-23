@@ -70,7 +70,7 @@ def _atr(highs, lows, closes, period=14):
 
 def _fetch_spread_fred(years: int):
     """Return dict[iso_date] -> spread_pp via FRED API, or None."""
-    key = os.getenv("FRED_API_KEY")
+    key = (os.getenv("FRED_API_KEY") or "").strip()
     if not key:
         return None
     req = _try_requests()
