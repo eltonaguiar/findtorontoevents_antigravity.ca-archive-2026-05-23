@@ -76,6 +76,71 @@ except ImportError:
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
         return False
 
+# Anti-overfit validator (CPCV/PBO + DSR) — OPT-IN wire-in.
+# Flag default-OFF (Kimi P1 wire-up 2026-05-12). Flip
+# ``ANTI_OVERFIT_VALIDATOR_ENABLED=1`` to engage. When engaged, picks whose
+# strategy history returns DSR < 0.95 OR PBO > 0.50 are rejected from Smart.
+try:
+    from alpha_engine.anti_overfit_validator import (
+        evaluate_strategy as _anti_overfit_evaluate,
+    )
+    _ANTI_OVERFIT_AVAILABLE = True
+except Exception:  # pragma: no cover - missing optional deps
+    _ANTI_OVERFIT_AVAILABLE = False
+
+    def _anti_overfit_evaluate(_history, n_trials=1, n_candidates=2):  # type: ignore[misc]
+        return {"dsr": float("nan"), "pbo": float("nan")}
+
+
+def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
+    """Return True iff opt-in anti-overfit validator says reject.
+
+    Default-OFF: gated on ``ANTI_OVERFIT_VALIDATOR_ENABLED=1``. Reads the
+    strategy's per-period return history from ``pick`` keys
+    ``returns_history`` / ``strategy_returns`` / ``forward_returns``.
+    Missing/short history => no opinion (False, falls through to legacy gate).
+    """
+    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "0") != "1":
+        return False
+    if not _ANTI_OVERFIT_AVAILABLE:
+        return False
+    history = (
+        pick.get("returns_history")
+        or pick.get("strategy_returns")
+        or pick.get("forward_returns")
+        or []
+    )
+    try:
+        history_list = [float(x) for x in history]
+    except (TypeError, ValueError):
+        return False
+    if len(history_list) < 20:
+        return False
+    try:
+        result = _anti_overfit_evaluate(history_list)
+    except Exception:
+        return False
+    dsr = result.get("dsr")
+    pbo = result.get("pbo")
+    # NaN comparisons are False -- treated as "no evidence" => no reject.
+    try:
+        if dsr is not None and dsr == dsr and float(dsr) < 0.95:
+            logger.debug(
+                "Smart gate: anti_overfit DSR %.3f < 0.95 (n=%d)",
+                float(dsr), len(history_list),
+            )
+            return True
+        if pbo is not None and pbo == pbo and float(pbo) > 0.50:
+            logger.debug(
+                "Smart gate: anti_overfit PBO %.3f > 0.50 (n=%d)",
+                float(pbo), len(history_list),
+            )
+            return True
+    except (TypeError, ValueError):
+        return False
+    return False
+
+
 try:
     from audit_trail.pick_sanity import passes_pick_sanity as _PICK_SANITY_PASS
 except ImportError:
@@ -5199,6 +5264,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
       - Prefer SWING mode, HTF alignment, R:R 2.0-3.0
     """
     if not passes_active_gate(pick):
+        return False
+
+    # ── Anti-overfit validator (DSR/PBO) — OPT-IN, default-OFF ──
+    # Kimi P1 wire-up 2026-05-12. Engage with ANTI_OVERFIT_VALIDATOR_ENABLED=1.
+    # Rejects when DSR < 0.95 OR PBO > 0.50 given pick.returns_history.
+    if _anti_overfit_reject(pick):
         return False
 
     # ── Phase 2-A CRYPTO SHORT regime-gate / kill-switch (defense-in-depth) ──

@@ -321,4 +321,63 @@ def _norm_ppf(p: float) -> float:
             ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1.0)
 
 
-__all__ = ["cpcv_pbo", "reality_check_pvalue", "deflated_sharpe"]
+def evaluate_strategy(
+    history: Sequence[float],
+    n_trials: int = 1,
+    n_candidates: int = 2,
+) -> dict:
+    """Convenience wrapper returning DSR + PBO for a single strategy's
+    per-period return history.
+
+    Designed for the ``audit_trail.quality_gates`` opt-in wire-in. Never
+    raises on degenerate input -- returns ``nan`` so the caller can treat
+    "no evidence" as a fall-through.
+
+    Args:
+        history: 1-D iterable of per-period returns for the candidate.
+        n_trials: number of strategies considered during selection (for DSR
+            multiple-testing correction). Defaults to 1 (no correction).
+        n_candidates: number of synthetic peer columns used for the PBO
+            estimate. Defaults to 2 (CPCV minimum); callers with a real peer
+            matrix should call ``cpcv_pbo`` directly.
+
+    Returns:
+        ``{"dsr": float, "pbo": float, "sharpe": float, "n": int}``
+    """
+    r = np.asarray(list(history), dtype=np.float64)
+    out: dict = {"dsr": float("nan"), "pbo": float("nan"),
+                 "sharpe": float("nan"), "n": int(r.size)}
+    if r.size < 4:
+        return out
+    mu = r.mean()
+    sd = r.std(ddof=1)
+    if sd < 1e-12:
+        return out
+    sharpe = float(mu / sd)
+    out["sharpe"] = sharpe
+    try:
+        out["dsr"] = float(deflated_sharpe(sharpe, max(int(n_trials), 1), r))
+    except Exception:
+        out["dsr"] = float("nan")
+    # PBO needs >= 2 candidate columns; synthesize a zero-mean peer so the
+    # estimator has something to compare against. Degraded mode -- for real
+    # peer evaluation pass a proper matrix to cpcv_pbo() directly.
+    try:
+        peers = max(int(n_candidates), 2)
+        rng = np.random.default_rng(0)
+        synthetic = rng.normal(loc=0.0, scale=max(sd, 1e-6),
+                               size=(r.size, peers - 1))
+        M = np.column_stack([r, synthetic])
+        n_folds = min(10, max(2, r.size // 4))
+        out["pbo"] = float(cpcv_pbo(M, n_folds=n_folds, n_test_groups=2))
+    except Exception:
+        out["pbo"] = float("nan")
+    return out
+
+
+__all__ = [
+    "cpcv_pbo",
+    "reality_check_pvalue",
+    "deflated_sharpe",
+    "evaluate_strategy",
+]
