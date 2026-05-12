@@ -624,17 +624,31 @@ def mysql_close_trade(
     _pnl = _safe_float(pnl_pct)
     _reason = str(exit_reason or "").upper().strip()
 
-    # Canonical terminal status mapping.
+    # Canonical terminal status mapping with sign-coherence guard.
+    # If exit_reason claims TP but pnl is negative (or SL but pnl is positive),
+    # trust the pnl sign — source supplied contradictory reason+pnl, which
+    # produced the WON-vs-PnL contradiction flagged at db_health.json.
+    _pnl_signed = _pnl or 0
     if _reason in ("TP", "TP_HIT", "TP_HIT_RESOLVED", "TP1_HIT", "TP2_HIT"):
-        _status = "WON"
+        if _pnl_signed < 0:
+            logger.warning("mysql_close_trade won_pnl_contradiction: reason=%s but pnl=%s for %s/%s — trusting pnl sign",
+                        _reason, _pnl_signed, symbol, _dir)
+            _status = "LOST"
+        else:
+            _status = "WON"
     elif _reason in ("SL", "SL_HIT", "SL_HIT_RESOLVED", "STOP_LOSS", "ATR_TRAIL", "TRAIL", "TRAIL_SL"):
-        _status = "LOST"
+        if _pnl_signed > 0:
+            logger.warning("mysql_close_trade won_pnl_contradiction: reason=%s but pnl=%s for %s/%s — trusting pnl sign",
+                        _reason, _pnl_signed, symbol, _dir)
+            _status = "WON"
+        else:
+            _status = "LOST"
     elif _reason in ("TIME_EXIT", "MAX_HOLD", "EXPIRED", "FORCE_CLOSED_TOXIC"):
         _status = "EXPIRED"
     else:
-        if (_pnl or 0) > 0:
+        if _pnl_signed > 0:
             _status = "WON"
-        elif (_pnl or 0) < 0:
+        elif _pnl_signed < 0:
             _status = "LOST"
         else:
             _status = "EXPIRED"

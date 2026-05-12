@@ -1667,9 +1667,23 @@ def _sync_resolved_to_mysql_trading_picks(resolved_picks: list[dict]) -> int:
         except (ValueError, TypeError):
             pnl_val = 0.0
 
-        if exit_reason in ("TP", "TP_HIT", "TP_HIT_RESOLVED", "TP2_HIT", "TP1_HIT"):
+        # Sign-coherence guard: when exit_reason claims TP but pnl is negative
+        # (or SL but pnl is positive), trust the pnl sign — source supplied
+        # contradictory reason+pnl, which produced the WON-vs-PnL contradiction
+        # flagged at audit_dashboard/data/db_health.json::won_pnl_contradiction.
+        tp_reasons = ("TP", "TP_HIT", "TP_HIT_RESOLVED", "TP2_HIT", "TP1_HIT")
+        sl_reasons = ("SL", "SL_HIT", "SL_HIT_RESOLVED", "STOP_LOSS", "ATR_TRAIL", "TRAIL", "TRAIL_SL")
+        if exit_reason in tp_reasons:
+            if pnl_val < 0:
+                log.warning("won_pnl_contradiction: exit_reason=%s but pnl_pct=%s for pick id=%s — trusting pnl sign",
+                            exit_reason, pnl_val, pick.get("id"))
+                return "LOST"
             return "WON"
-        if exit_reason in ("SL", "SL_HIT", "SL_HIT_RESOLVED", "STOP_LOSS", "ATR_TRAIL", "TRAIL", "TRAIL_SL"):
+        if exit_reason in sl_reasons:
+            if pnl_val > 0:
+                log.warning("won_pnl_contradiction: exit_reason=%s but pnl_pct=%s for pick id=%s — trusting pnl sign",
+                            exit_reason, pnl_val, pick.get("id"))
+                return "WON"
             return "LOST"
         if exit_reason in ("TIME_EXIT", "MAX_HOLD", "EXPIRED", "FORCE_CLOSED_TOXIC"):
             return "EXPIRED"
