@@ -1943,13 +1943,38 @@ a:hover { text-decoration: underline; }
         const mount = document.getElementById('ueps-section-mount');
         if (mount) {
           const cards = mount.querySelectorAll('[data-pick-type]');
+          let visibleCount = 0;
           cards.forEach(c => {
             const pt = c.getAttribute('data-pick-type');
-            if (subtab === 'longterm' && pt === 'long_term_value') c.style.display = '';
-            else if (subtab === 'swing' && pt === 'swing') c.style.display = '';
-            else if (subtab === 'closed' && pt === 'closed') c.style.display = '';
-            else c.style.display = 'none';
+            const show = (subtab === 'longterm' && pt === 'long_term_value')
+                       || (subtab === 'swing' && pt === 'swing')
+                       || (subtab === 'closed' && pt === 'closed');
+            c.style.display = show ? '' : 'none';
+            if (show) visibleCount++;
           });
+          // Empty-state placeholder: when filter yields 0 cards, render an
+          // in-mount message so the user doesn't think the Cross-System
+          // Agreement Matrix below is the Closed Holds content. Fixed
+          // 2026-05-12 — user reported Closed Holds tab "glitched" because
+          // empty mount + sibling matrix visually merged.
+          let emptyEl = document.getElementById('ueps-subtab-empty-state');
+          if (visibleCount === 0) {
+            if (!emptyEl) {
+              emptyEl = document.createElement('div');
+              emptyEl.id = 'ueps-subtab-empty-state';
+              emptyEl.style.cssText = 'padding:24px;text-align:center;color:#94a3b8;background:rgba(15,23,42,0.4);border:1px dashed rgba(148,163,184,0.3);border-radius:8px;margin:8px 0;font-size:13px;line-height:1.6;';
+              mount.appendChild(emptyEl);
+            }
+            const messages = {
+              'longterm': '<strong style="color:#cbd5e1">No long-term value holds open right now.</strong><br>UEPS picks long-term holds via Magic Formula \xD7 Piotroski F \xD7 Acquirer M \xD7 SafetyGate composite scoring. Refresh cron runs every 4h; if this stays empty for &gt;1 day, check <code>.github/workflows/ueps-pick-runner.yml</code> + <code>audit_dashboard/data/ueps_picks.json</code>.',
+              'swing': '<strong style="color:#cbd5e1">No swing plays open right now.</strong><br>Swing plays use the same UEPS composite but exit on TP/SL/time-stop within 1–30 days. If this stays empty, swing emitter may be paused or the universe scan yielded no qualifying setups today.',
+              'closed': '<strong style="color:#cbd5e1">No closed UEPS holds yet.</strong><br>Long-term holds rarely exit (thesis-break / IV-attainment / horizon-expiry only). Swing plays close in 1–30 days, so closed picks accumulate gradually. This panel will populate as positions exit. The Cross-System Agreement Matrix shown below is a separate widget covering all asset classes — it is NOT the closed-holds content.'
+            };
+            emptyEl.innerHTML = messages[subtab] || 'No picks in this subtab.';
+            emptyEl.style.display = '';
+          } else if (emptyEl) {
+            emptyEl.style.display = 'none';
+          }
         }
       });
     });

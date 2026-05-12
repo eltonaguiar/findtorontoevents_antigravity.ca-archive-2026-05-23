@@ -556,6 +556,123 @@
     host.insertBefore(node, host.firstChild);
   }
 
+  // ── Commodity / Futures friendly-name tooltips ───────────────
+  // User feedback 2026-05-12: commodity symbols like CT=F, KC=F, GC=F are
+  // opaque without context. Add hover tooltips with friendly names + a
+  // one-liner of the contract spec. Decorates ANY text node containing one
+  // of the known tickers; runs on init + after data refresh.
+  //
+  // Map: yfinance ticker → friendly name + contract hint.
+  const COMMODITY_FRIENDLY = {
+    // Softs / agricultural
+    'CT=F':  { name: 'Cotton Futures',      hint: '50,000 lbs · ICE · $5/tick' },
+    'KC=F':  { name: 'Coffee Futures',      hint: '37,500 lbs · ICE · $3.75/tick' },
+    'SB=F':  { name: 'Sugar #11 Futures',   hint: '112,000 lbs · ICE · $11.20/tick' },
+    'CC=F':  { name: 'Cocoa Futures',       hint: '10 metric tons · ICE · $10/tick' },
+    'OJ=F':  { name: 'Orange Juice Futures', hint: '15,000 lbs · ICE · $1.50/tick' },
+    'ZC=F':  { name: 'Corn Futures',        hint: '5,000 bu · CBOT · $12.50/tick' },
+    'ZS=F':  { name: 'Soybean Futures',     hint: '5,000 bu · CBOT · $12.50/tick' },
+    'ZW=F':  { name: 'Wheat Futures',       hint: '5,000 bu · CBOT · $12.50/tick' },
+    'ZM=F':  { name: 'Soybean Meal Futures', hint: '100 tons · CBOT · $10/tick' },
+    'ZL=F':  { name: 'Soybean Oil Futures',  hint: '60,000 lbs · CBOT · $6/tick' },
+    'ZO=F':  { name: 'Oats Futures',        hint: '5,000 bu · CBOT' },
+    'ZR=F':  { name: 'Rice Futures',        hint: '2,000 cwt · CBOT' },
+    // Metals
+    'GC=F':  { name: 'Gold Futures',        hint: '100 troy oz · COMEX · $10/tick' },
+    'SI=F':  { name: 'Silver Futures',      hint: '5,000 troy oz · COMEX · $25/tick' },
+    'HG=F':  { name: 'Copper Futures',      hint: '25,000 lbs · COMEX · $12.50/tick' },
+    'PL=F':  { name: 'Platinum Futures',    hint: '50 troy oz · NYMEX · $5/tick' },
+    'PA=F':  { name: 'Palladium Futures',   hint: '100 troy oz · NYMEX · $5/tick' },
+    // Energy
+    'CL=F':  { name: 'WTI Crude Oil Futures',    hint: '1,000 bbl · NYMEX · $10/tick' },
+    'BZ=F':  { name: 'Brent Crude Futures',      hint: '1,000 bbl · ICE · $10/tick' },
+    'NG=F':  { name: 'Natural Gas Futures',      hint: '10,000 MMBtu · NYMEX · $10/tick' },
+    'RB=F':  { name: 'RBOB Gasoline Futures',    hint: '42,000 gal · NYMEX · $4.20/tick' },
+    'HO=F':  { name: 'Heating Oil Futures',      hint: '42,000 gal · NYMEX · $4.20/tick' },
+    // Livestock
+    'LE=F':  { name: 'Live Cattle Futures',      hint: '40,000 lbs · CME · $10/tick' },
+    'GF=F':  { name: 'Feeder Cattle Futures',    hint: '50,000 lbs · CME · $12.50/tick' },
+    'HE=F':  { name: 'Lean Hogs Futures',        hint: '40,000 lbs · CME · $10/tick' },
+    // Equity-index futures (sometimes tagged COMMODITY or FUTURES)
+    'ES=F':  { name: 'S&P 500 E-mini',       hint: '$50 × index · CME · $12.50/tick' },
+    'NQ=F':  { name: 'NASDAQ 100 E-mini',    hint: '$20 × index · CME · $5/tick' },
+    'RTY=F': { name: 'Russell 2000 E-mini',  hint: '$50 × index · CME · $5/tick' },
+    'YM=F':  { name: 'Dow E-mini',           hint: '$5 × index · CBOT · $5/tick' },
+    'MES=F': { name: 'Micro S&P 500',        hint: '$5 × index · CME · $1.25/tick' },
+    'MNQ=F': { name: 'Micro NASDAQ 100',     hint: '$2 × index · CME · $0.50/tick' },
+    'M2K=F': { name: 'Micro Russell 2000',   hint: '$5 × index · CME · $0.50/tick' },
+    'MYM=F': { name: 'Micro Dow',            hint: '$0.50 × index · CBOT · $0.50/tick' },
+    // Rates / bonds
+    'ZB=F':  { name: '30-Year T-Bond Futures', hint: '$100k face · CBOT · $31.25/tick' },
+    'ZN=F':  { name: '10-Year T-Note Futures', hint: '$100k face · CBOT · $15.625/tick' },
+    'ZF=F':  { name: '5-Year T-Note Futures',  hint: '$100k face · CBOT · $7.8125/tick' },
+    'ZT=F':  { name: '2-Year T-Note Futures',  hint: '$200k face · CBOT · $7.8125/tick' },
+    // Currencies (FX futures, distinct from yfinance =X pairs)
+    '6E=F':  { name: 'Euro FX Futures',         hint: '€125k · CME · $12.50/tick' },
+    '6J=F':  { name: 'Japanese Yen Futures',    hint: '¥12.5M · CME · $12.50/tick' },
+    '6B=F':  { name: 'British Pound Futures',   hint: '£62.5k · CME · $6.25/tick' },
+    '6A=F':  { name: 'Australian Dollar Futures', hint: 'A$100k · CME · $10/tick' },
+    '6C=F':  { name: 'Canadian Dollar Futures', hint: 'C$100k · CME · $10/tick' },
+    '6S=F':  { name: 'Swiss Franc Futures',     hint: 'CHF 125k · CME · $12.50/tick' },
+    // Crypto futures
+    'BTC=F': { name: 'Bitcoin Futures',         hint: '5 BTC · CME · $25/tick' },
+    'MBT=F': { name: 'Micro Bitcoin Futures',   hint: '0.1 BTC · CME · $0.50/tick' },
+    'ETH=F': { name: 'Ether Futures',           hint: '50 ETH · CME · $2.50/tick' },
+    'MET=F': { name: 'Micro Ether Futures',     hint: '0.1 ETH · CME · $0.05/tick' },
+  };
+
+  function attachCommodityTooltips(root) {
+    root = root || document;
+    // Build a regex from the map keys, with word-ish boundaries that respect '=' / '_'.
+    // Match `XX=F` or `XXX=F` (uppercase letters/digits before =F).
+    const re = /\b([A-Z0-9]{1,4}=F)\b/g;
+    // Walk text nodes; for each match, wrap the symbol in a <span title="...">.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+        // Skip nodes inside <script>, <style>, or already-decorated tooltip spans.
+        const p = n.parentNode;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        const tag = (p.tagName || '').toUpperCase();
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+        if (p.classList && p.classList.contains('commodity-friendly')) return NodeFilter.FILTER_REJECT;
+        // Cheap pre-filter — only walk into text that contains the '=F' suffix
+        return n.nodeValue.indexOf('=F') >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const candidates = [];
+    let node;
+    while ((node = walker.nextNode())) candidates.push(node);
+    candidates.forEach(function (tn) {
+      const text = tn.nodeValue;
+      let lastIdx = 0, m;
+      re.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let touched = false;
+      while ((m = re.exec(text)) !== null) {
+        const sym = m[1];
+        const entry = COMMODITY_FRIENDLY[sym];
+        if (!entry) continue;
+        touched = true;
+        if (m.index > lastIdx) frag.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+        const span = document.createElement('span');
+        span.className = 'commodity-friendly';
+        span.style.cssText = 'border-bottom:1px dotted rgba(167,139,250,0.5);cursor:help;';
+        span.title = entry.name + ' — ' + entry.hint;
+        span.textContent = sym;
+        frag.appendChild(span);
+        lastIdx = m.index + sym.length;
+      }
+      if (touched) {
+        if (lastIdx < text.length) frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+        tn.parentNode.replaceChild(frag, tn);
+      }
+    });
+  }
+
+  // Expose so other scripts / template.html can trigger after dynamic renders.
+  window.attachCommodityTooltips = attachCommodityTooltips;
+
   // ── Main initialization ──────────────────────────────────────
   function initEnhancements() {
     if (!window.DASHBOARD_DATA) {
@@ -575,8 +692,12 @@
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
     // DB health cards — async; isolated try/catch so a fetch error never breaks other sections
     renderDbHealth().catch(e => console.warn('[Enhancements] DB Health error:', e));
+    // Commodity / futures friendly-name tooltips — decorate the whole page once
+    // after enhancements rendered. Cheap idempotent walk; safe to re-run on
+    // dashboard-data-loaded.
+    try { attachCommodityTooltips(document.body); } catch (e) { console.warn('[Enhancements] Commodity tooltips error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health, Commodity Tooltips');
   }
 
   // Start on DOM ready or immediately
