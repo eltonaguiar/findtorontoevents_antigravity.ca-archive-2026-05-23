@@ -63,7 +63,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in ml_gatekeeper/data/ab_summary.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html; do
+          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html; do
             [ -f "$f" ] && git add "$f" || true
           done
           if git diff --cached --quiet; then

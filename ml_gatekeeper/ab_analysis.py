@@ -41,6 +41,8 @@ if not CLOSED_PICKS_PATH.exists():
 
 OUT_JSON = ROOT / "ml_gatekeeper" / "data" / "ab_summary.json"
 OUT_HTML = ROOT / "audit_dashboard" / "data" / "ab_panel.html"
+ROLLBACK_STATE = ROOT / "ml_gatekeeper" / "data" / "ab_rollback_state.json"
+EMPTY_STREAK_THRESHOLD = 7
 
 
 def _norm_cdf(x: float) -> float:
@@ -141,9 +143,28 @@ def main():
             "note": f"insufficient samples (OLD n={old['n']}, NEW n={new['n']}; need >30 each)"
         }
 
-    # Phase-E rollback placeholder (history-based check belongs in a
-    # separate sidecar tracker that persists across cron cycles)
+    # Phase-E rollback tracker: persist consecutive-empty-NEW streak
+    # across cron cycles. Trigger rollback flag at 7-streak.
     summary["rollback_alert_this_cycle"] = (new["n"] == 0 and old["n"] > 0)
+
+    state = {"consecutive_empty_new": 0, "last_updated": None, "rollback_triggered": False}
+    if ROLLBACK_STATE.exists():
+        try:
+            prior = json.loads(ROLLBACK_STATE.read_text(encoding="utf-8"))
+            if isinstance(prior, dict):
+                state.update({k: prior.get(k, state[k]) for k in state})
+        except (json.JSONDecodeError, OSError):
+            pass
+    if new["n"] == 0 and old["n"] > 0:
+        state["consecutive_empty_new"] += 1
+    else:
+        state["consecutive_empty_new"] = 0
+    state["last_updated"] = datetime.now(timezone.utc).isoformat()
+    state["rollback_triggered"] = state["consecutive_empty_new"] >= EMPTY_STREAK_THRESHOLD
+    state["threshold"] = EMPTY_STREAK_THRESHOLD
+    ROLLBACK_STATE.parent.mkdir(parents=True, exist_ok=True)
+    ROLLBACK_STATE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    summary["rollback_state"] = state
 
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(summary, indent=2), encoding="utf-8")
