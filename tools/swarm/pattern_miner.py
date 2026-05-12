@@ -24,7 +24,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from tools.swarm.swarm_pick_schema import load_store
+from tools.swarm.swarm_pick_schema import load_store, update_pattern_tags
 
 STORE_PATH = REPO_ROOT / "audit_dashboard" / "data" / "swarm_picks.json"
 PATTERNS_OUT = REPO_ROOT / "audit_dashboard" / "data" / "swarm_pattern_tags.json"
@@ -110,9 +110,12 @@ def main() -> None:
     label = datetime.now(timezone.utc).strftime("%Y_%m_%d")
     out_path = REPORTS_DIR / f"patterns_{label}.md"
     write_report(patterns, out_path)
+    # Backfill pattern_tags on every pick from the fresh miner output
+    tag_result = update_pattern_tags(STORE_PATH, PATTERNS_OUT)
     print(f"Patterns: {PATTERNS_OUT}")
     print(f"Report: {out_path}")
     print(f"Winning cells: {len(patterns['winning'])}, losing: {len(patterns['losing'])}, sparse: {len(patterns['sparse'])}")
+    print(f"Tagged {tag_result['tagged']} picks (winning={tag_result['winning']}, losing={tag_result['losing']}, sparse={tag_result['sparse']})")
 
 
 if __name__ == "__main__":
