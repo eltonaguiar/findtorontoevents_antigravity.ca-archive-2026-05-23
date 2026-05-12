@@ -1608,6 +1608,15 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "crypto_soc_proxy_decoupling_a03_v1"),
     ("CRYPTO", "crypto_soc_delta_divergence_a07_v1"),
     ("CRYPTO", "crypto_soc_orderflow_absorption_a07_v1"),
+    # 2026-05-12 PR-C: base-name aliases for the same 3 baby_strats:crypto_soc_*
+    # draggers above. The _a0X_v1 suffixed variants block currently-emitted picks;
+    # these base-name pairs cover any future emitter that drops the suffix and
+    # are also the canonical names cited in
+    # reports/baby_strats_overfit_quarantine_proposal_2026_05_10.md
+    # (decay -32.2% / -21.6% / -14.8% respectively).
+    ("CRYPTO", "crypto_soc_proxy_decoupling"),
+    ("CRYPTO", "crypto_soc_delta_divergence"),
+    ("CRYPTO", "crypto_soc_orderflow_absorption"),
     # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
     # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
     #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
