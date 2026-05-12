@@ -280,7 +280,9 @@ jobs:
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
-        run: python tools/anti_overfit_audit_sidecar.py --min-n 20 || echo "anti_overfit sidecar failed (non-fatal)"
+        run: |
+          pip install pymysql -q 2>/dev/null || true
+          python tools/anti_overfit_audit_sidecar.py --min-n 20 || echo "anti_overfit sidecar failed (non-fatal)"
         continue-on-error: true
 
       - name: Run research sidecars (Agent C external-research — 4 academically-backed)
@@ -302,7 +304,9 @@ jobs:
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
-        run: python alpha_engine/strategies/cot_paper_pilot.py --window-days 90 || echo "cot_paper_pilot failed (non-fatal)"
+        run: |
+          pip install pymysql -q 2>/dev/null || true
+          python alpha_engine/strategies/cot_paper_pilot.py --window-days 90 || echo "cot_paper_pilot failed (non-fatal)"
         continue-on-error: true
 
       - name: Run Top-N rank backtest (EQUITY hindsight replay — answers "would top-10 have been profitable")
@@ -313,7 +317,9 @@ jobs:
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
-        run: python tools/top_n_rank_backtest.py --n 10 --asset-class EQUITY --lookback-days 90 || echo "top_n_rank_backtest failed (non-fatal)"
+        run: |
+          pip install pymysql -q 2>/dev/null || true
+          python tools/top_n_rank_backtest.py --n 10 --asset-class EQUITY --lookback-days 90 || echo "top_n_rank_backtest failed (non-fatal)"
         continue-on-error: true
 
       - name: Run COT Step 7 risk-of-ruin Monte Carlo (cot_positioning + CT=F at $5k/$10k/$25k tiers)
@@ -324,7 +330,9 @@ jobs:
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
-        run: python tools/cot_step7_risk_of_ruin_mc.py --sims 10000 --seq-trades 50 || echo "cot_step7_ror_mc failed (non-fatal)"
+        run: |
+          pip install pymysql -q 2>/dev/null || true
+          python tools/cot_step7_risk_of_ruin_mc.py --sims 10000 --seq-trades 50 || echo "cot_step7_ror_mc failed (non-fatal)"
         continue-on-error: true
 
       - name: Effective-N reporter (Newey-West autocorrelation correction per Renaissance + Two Sigma R3 blind spots)
