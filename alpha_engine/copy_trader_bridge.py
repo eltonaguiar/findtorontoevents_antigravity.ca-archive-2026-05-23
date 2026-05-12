@@ -33,9 +33,21 @@ SHORT_MIN_CONFIDENCE = 0.75  # v100: lowered from 0.90 — was filtering ALL sho
 FINAL_SCORE_THRESHOLD = 55
 
 # Source hygiene
-# binance_smart_money: 45.8% WR, -0.21% PnL — net loser
-# hl_funding_fade: 0/11 = 0% WR — consistently wrong on funding rate reversals
-BLACKLISTED_STRATEGIES = {"binance_smart_money", "hl_funding_fade", "quan_engine_scalp"}  # quan_engine_scalp: 0% WR, -794% total PnL zombie
+# 2026-05-12 exec-gate fix: import canonical BLACKLISTED_STRATEGIES from
+# alpha_engine.config so kimi_signal_tracking / claude_gainer_st / etc are
+# enforced at copy-trade exec — not just at intake. Prior local set was
+# stale (3 entries vs 5 in config) so 2 banned strategies could copy-trade.
+# Memory: feedback_gate_at_execution_not_generation.
+try:
+    from alpha_engine.config import BLACKLISTED_STRATEGIES as _CANONICAL_BLACKLIST
+    BLACKLISTED_STRATEGIES = set(_CANONICAL_BLACKLIST) | {
+        "binance_smart_money",   # 45.8% WR / -0.21% PnL — local-only retain
+        "hl_funding_fade",       # 0/11 WR — consistently wrong on funding reversals
+        "quan_engine_scalp",     # 0% WR / -794% total PnL zombie
+    }
+except Exception:
+    # Defensive fallback if config import fails — preserve prior behavior
+    BLACKLISTED_STRATEGIES = {"binance_smart_money", "hl_funding_fade", "quan_engine_scalp"}
 BLOCKED_EXCHANGE_TAGS = ("bitget",)
 PROVEN_TRADERS = {
     "copy_hl_NMTD_25M",
