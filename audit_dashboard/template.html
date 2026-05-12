@@ -10591,6 +10591,45 @@ function renderOverview() {
     </div>
 
     ${(function() {
+      // B18: Shadow Probation panel \u2014 shows zero-history strategies queued for shadow-mode promotion
+      const sp = D.shadow_probation;
+      if (!sp) return '';
+      const candidates = sp.candidate_strategies || [];
+      const shadowPicks = sp.shadow_picks || [];
+      const enabled = sp.enabled === true;
+      const badge = enabled
+        ? '<span style="background:#7c3aed;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-left:6px">ON \u00B7 ' + shadowPicks.length + ' promoted</span>'
+        : '<span style="background:rgba(255,255,255,0.08);color:var(--text-dim);font-size:10px;padding:2px 6px;border-radius:10px;margin-left:6px">FLAG OFF</span>';
+      let rows = '';
+      if (candidates.length === 0 && enabled) {
+        rows = '<tr><td colspan="3" style="color:var(--text-dim);font-size:12px;padding:8px">No strategies qualify yet (\u226510 raw emits, 0 closed history).</td></tr>';
+      }
+      candidates.forEach(function(c) {
+        const promoted = shadowPicks.some(function(s) { return s.strategy === c.strategy; });
+        rows += '<tr><td style="padding:3px 8px;font-size:12px;font-family:monospace">' + (c.strategy||'unknown') + '</td>' +
+          '<td class="num" style="font-size:12px">' + (c.raw_emit_count||0) + '</td>' +
+          '<td class="num" style="font-size:12px">' + (promoted ? '<span style="color:#7c3aed;font-weight:600">\u2713\u00A0promoted (10% size)</span>' : '\u23F3\u00A0queued') + '</td></tr>';
+      });
+      const tableHdr = '<thead><tr>' +
+        '<th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text-dim)">Strategy</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim)">Raw Emits</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim)">Status</th>' +
+        '</tr></thead>';
+      const bodyContent = !enabled && candidates.length === 0
+        ? '<p style="color:var(--text-dim);font-size:12px;font-style:italic;margin:0">Flag off, no candidates. Set <code>SHADOW_MODE_AUTO_PROMOTE_ENABLED=1</code> to activate.</p>'
+        : '<div style="overflow-x:auto"><table class="data-table">' + (candidates.length > 0 ? tableHdr : '') + '<tbody>' + rows + '</tbody></table></div>';
+      return '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById(\'ov-shadow-probation-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">' +
+        '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25B6</span>' +
+        '<h2 style="margin:0">Shadow Probation</h2>' + badge +
+        '<span style="font-size:11px;color:var(--text-dim);font-weight:400;margin-left:auto">' + candidates.length + ' candidate' + (candidates.length!==1?'s':'') + '</span>' +
+        '</div>' +
+        '<div id="ov-shadow-probation-body" style="display:none">' +
+        '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Zero-closed-history strategies with \u226510 raw emits. Cap: 5 concurrent at 10% normal size. HC-excluded. (B18 \u2014 <code>REMAINING_ACTION_ITEMS_2026_04_30.md \u00A7B18</code>)</p>' +
+        bodyContent +
+        '</div>';
+    })()}
+
+    ${(function() {
       // B2: Asset-Class \u00D7 Timeframe coverage lane grid
       const grid = D.performance?.asset_class_timeframe_grid;
       // Fallback: compute client-side from active picks if payload key absent
