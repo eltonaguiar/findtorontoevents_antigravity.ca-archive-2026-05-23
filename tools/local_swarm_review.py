@@ -37,7 +37,10 @@ CLOUD_PANEL = [
     {"name": "llama3.1-8b",                         "role": "fast-Llama (Cerebras)",      "kind": "cerebras", "env": "CEREBRAS_API"},
     {"name": "gpt-oss-120b",                        "role": "OpenAI-OSS (Cerebras)",      "kind": "cerebras", "env": "CEREBRAS_API"},
     {"name": "qwen-3-235b-a22b-instruct-2507",      "role": "frontier-Qwen (Cerebras)",   "kind": "cerebras", "env": "CEREBRAS_API"},
-    {"name": "XiaomiMiMo/MiMo-V2-Flash:novita",     "role": "Xiaomi MiMo Flash (HF Router)", "kind": "hf",     "env": "HF_TOKEN"},
+    {"name": "mercury-2",                           "role": "Mercury 2 (Inception Labs)", "kind": "inception","env": "INCEPTION_AI_KEY"},
+    {"name": "moonshot-v1-32k",                     "role": "Kimi K2 (Moonshot)",         "kind": "moonshot", "env": "KIMI_MOONSHOT_APIKEY"},
+    # MiMo via HF Router removed — free tier depleted (HTTP 402). Re-enable
+    # if HF credits/PRO added.
 ]
 
 REVIEW_PROMPT = """You are reviewing a software-engineering PR spec for a multi-asset trading dashboard. Be terse, blunt, evidence-based.
@@ -113,17 +116,27 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
             headers={"Content-Type": "application/json"},
         )
         return json.loads(urllib.request.urlopen(req, timeout=timeout).read())["response"]
-    # HF token fallback: accept HF_TOKEN / HUGGING_FACE_TOKEN / HUGGINGFACE_TOKEN
+    # Env fallback chains (multiple names per provider)
     env_name = model_cfg["env"]
     key = (os.environ.get(env_name) or "").strip()
-    if not key and env_name == "HF_TOKEN":
-        key = (os.environ.get("HUGGING_FACE_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or "").strip()
+    if not key:
+        _ENV_FALLBACKS = {
+            "HF_TOKEN":             ["HUGGING_FACE_TOKEN", "HUGGINGFACE_TOKEN"],
+            "X_AI_KEY":             ["GROK_SUPER", "XAI_API_KEY"],
+            "KIMI_MOONSHOT_APIKEY": ["KIMI_API_KEY", "MOONSHOT_API_KEY"],
+        }
+        for alt in _ENV_FALLBACKS.get(env_name, []):
+            key = (os.environ.get(alt) or "").strip()
+            if key:
+                break
     if not key:
         raise RuntimeError(f"missing env {env_name}")
     urls = {
-        "xai":      "https://api.x.ai/v1/chat/completions",
-        "cerebras": "https://api.cerebras.ai/v1/chat/completions",
-        "hf":       "https://router.huggingface.co/v1/chat/completions",
+        "xai":       "https://api.x.ai/v1/chat/completions",
+        "cerebras":  "https://api.cerebras.ai/v1/chat/completions",
+        "hf":        "https://router.huggingface.co/v1/chat/completions",
+        "inception": "https://api.inceptionlabs.ai/v1/chat/completions",
+        "moonshot":  "https://api.moonshot.ai/v1/chat/completions",
     }
     payload = {
         "model": model_cfg["name"],
