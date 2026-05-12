@@ -1,0 +1,130 @@
+"""Resolve open swarm picks against live market data.
+
+Reads `audit_dashboard/data/swarm_picks.json`, finds picks where `outcome is
+None`, fetches current price for each symbol (yfinance for stocks/ETFs/forex,
+TV MCP for crypto perps), checks if TP or SL was hit since `created_at`.
+
+Idempotent — never overwrites resolved outcomes.
+
+Run: `python tools/swarm/outcome_resolver_swarm.py [--dry-run]`
+
+This is a SKELETON. Real implementation needs:
+- yfinance high-low fetch since created_at (intraday for short TFs)
+- TV MCP integration for crypto perps not on yfinance
+- Slippage assumption (per CLAUDE.md performance charter)
+- Time-cap exit per timeframe field (e.g., 4H pick = 30d cap, 1M pick = 180d cap)
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
+
+from tools.swarm.swarm_pick_schema import atomic_write_store, load_store
+
+STORE_PATH = REPO_ROOT / "audit_dashboard" / "data" / "swarm_picks.json"
+
+# Time-cap by timeframe — pick auto-expires if neither TP nor SL hit
+TIMEFRAME_CAP_DAYS = {
+    "5m": 1, "15m": 2, "30m": 3,
+    "1H": 5, "4H": 14, "1D": 30,
+    "1W": 90, "1M": 180, "3M": 270, "6M": 540, "1Y": 730,
+}
+
+
+def fetch_high_low(symbol: str, since: datetime) -> tuple[float, float] | None:
+    """Fetch (high, low) since `since`. Returns None if symbol not resolvable.
+
+    STUB: real impl needs yfinance for `NYSE:F`-style stocks (drop exchange
+    prefix) and TV MCP for `BINANCE:LINKUSDT`-style perps. For now returns None
+    so caller skips — outcome stays null until real fetcher wired.
+    """
+    # TODO: split exchange prefix, route stocks/ETFs/forex to yfinance,
+    # crypto to TV MCP `data_get_ohlcv`. For now bail.
+    return None
+
+
+def resolve_pick(p: dict, now: datetime) -> dict | None:
+    """Returns outcome dict if pick should now have one, else None."""
+    if p["outcome"] is not None:
+        return None  # already resolved, never overwrite
+
+    created = datetime.fromisoformat(p["created_at"])
+    cap_days = TIMEFRAME_CAP_DAYS.get(p["timeframe"], 30)
+    cap_time = created + timedelta(days=cap_days)
+
+    high_low = fetch_high_low(p["symbol"], created)
+    if high_low is None:
+        return None  # can't fetch, skip
+    high, low = high_low
+
+    direction = p["direction"]
+    entry, tp, sl = float(p["entry"]), float(p["tp"]), float(p["sl"])
+
+    if direction == "LONG":
+        if high >= tp:
+            return {"exit_reason": "TP_HIT", "exit_price": tp,
+                    "exit_time": now.isoformat(),
+                    "pnl_pct": (tp / entry - 1) * 100,
+                    "pnl_R": (tp - entry) / (entry - sl) if entry > sl else None}
+        if low <= sl:
+            return {"exit_reason": "SL_HIT", "exit_price": sl,
+                    "exit_time": now.isoformat(),
+                    "pnl_pct": (sl / entry - 1) * 100,
+                    "pnl_R": -1.0}
+    else:  # SHORT
+        if low <= tp:
+            return {"exit_reason": "TP_HIT", "exit_price": tp,
+                    "exit_time": now.isoformat(),
+                    "pnl_pct": (entry / tp - 1) * 100,
+                    "pnl_R": (entry - tp) / (sl - entry) if sl > entry else None}
+        if high >= sl:
+            return {"exit_reason": "SL_HIT", "exit_price": sl,
+                    "exit_time": now.isoformat(),
+                    "pnl_pct": (entry / sl - 1) * 100,
+                    "pnl_R": -1.0}
+
+    if now >= cap_time:
+        return {"exit_reason": "TIME_CAP", "exit_price": None,
+                "exit_time": now.isoformat(), "pnl_pct": None, "pnl_R": None}
+
+    return None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    picks = load_store(STORE_PATH)
+    if not picks:
+        print("No picks in store.")
+        return
+
+    now = datetime.now(timezone.utc)
+    open_count = sum(1 for p in picks if p["outcome"] is None)
+    resolved_now = 0
+    for p in picks:
+        out = resolve_pick(p, now)
+        if out is not None:
+            p["outcome"] = out
+            resolved_now += 1
+
+    if args.dry_run:
+        print(f"DRY-RUN: would resolve {resolved_now} of {open_count} open picks. No write.")
+        return
+
+    if resolved_now > 0:
+        atomic_write_store(STORE_PATH, picks)
+        print(f"Resolved {resolved_now} of {open_count} open picks.")
+    else:
+        print(f"No picks resolved. {open_count} still open.")
+
+
+if __name__ == "__main__":
+    main()
