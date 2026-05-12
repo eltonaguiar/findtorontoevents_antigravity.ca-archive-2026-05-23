@@ -30,7 +30,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # fetch-depth=1 (shallow) — bootstrap doesn't rebase against history;
+          # full clone was making the step take ~20+ min and risk 30min timeout
+          fetch-depth: 1
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
@@ -93,6 +95,8 @@ jobs:
           if git diff --cached --quiet; then
             echo "No bundle changes to commit"
           else
+            # Shallow clone: unshallow before rebase/push so history is complete
+            git fetch --unshallow origin main || git fetch --depth 50 origin main
             git commit -m "feat(ml-gate-ab): bootstrap gatekeeper_old + gatekeeper_new bundles [skip ci]" -m "Produces the two model bundles required by score_active_picks_ab(): gatekeeper_old.joblib (with leakage features; baseline arm) and gatekeeper_new.joblib (leakage-purged via ML_GATE_DROP_LEAKAGE=1). Without these, the entire A/B infrastructure (ab_analysis.py, Phase D z-test, Phase E rollback tracker) does nothing. From the next cron cycle onward, score_active_picks_ab() produces real OLD+NEW splits."
             git pull --rebase origin main || true
             git push || echo "push failed (non-fatal)"
