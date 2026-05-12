@@ -291,7 +291,7 @@
       "active_votes": 2,
       "total_votes": 18,
       "buy_votes": 1,
-      "sell_votes": 1,
+      "sell_votes": 2,
       "consensus_met": true,
       "vote_detail": [
         {
@@ -376,13 +376,13 @@
         },
         {
           "strategy": "proven_propfirm_cons_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
+          "direction": "SELL",
+          "confidence": 0.63
         },
         {
           "strategy": "ema_aggressive_prop",
-          "direction": "ABSTAIN",
-          "confidence": 0.0
+          "direction": "BUY",
+          "confidence": 0.508
         }
       ],
       "ensemble": {
@@ -390,7 +390,8 @@
         "consensus_pct": 0.5,
         "avg_confidence": 0.501,
         "strategies_agreed": [
-          "corr_hma_trend"
+          "proven_triple_ema_prop",
+          "proven_propfirm_cons_prop"
         ]
       },
       "trade_setup": {
@@ -418,7 +419,7 @@
       "hyro_max_risk_usdt_per_trade": 150.0,
       "bars": 1080
     },
-    "AVAXUSDT": {
+    "SOLUSDT": {
       "regime": "TRENDING",
       "hurst": 0.6716,
       "active_votes": 3,
@@ -540,10 +541,10 @@
         "sl_floor_applied": true
       },
       "risk_gate": {
-        "approved": true,
-        "position_size": 0.0225,
-        "reason": "",
-        "health": "caution"
+        "approved": false,
+        "position_size": 0.0,
+        "reason": "Confidence 0.440 < threshold 0.456",
+        "health": null
       },
       "current_price": 9.86,
       "atr_pct": 0.8548,

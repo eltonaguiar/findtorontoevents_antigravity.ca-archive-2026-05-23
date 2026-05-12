@@ -829,6 +829,7 @@ a:hover { text-decoration: underline; }
   <a href="#" id="jump-to-active" onclick="event.preventDefault(); document.querySelector('[data-tab=active]').click(); document.getElementById('tab-active').scrollIntoView({behavior:'smooth',block:'start'});" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1));border:1px solid rgba(251,191,36,0.4);border-radius:20px;color:#fbbf24;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px" onmouseover="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.35),rgba(245,158,11,0.1))';this.style.boxShadow='0 0 16px rgba(251,191,36,0.2)'" onmouseout="this.style.background='linear-gradient(135deg,rgba(251,191,36,0.2),rgba(245,158,11,0.1))';this.style.boxShadow='none'">&#x2728; Jump to Active Picks</a>
   <a href="research_index.html" id="research-link" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;margin-left:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(96,165,250,0.2),rgba(59,130,246,0.1));border:1px solid rgba(96,165,250,0.4);border-radius:20px;color:#60a5fa;font-weight:700;font-size:13px;text-decoration:none;letter-spacing:0.5px" title="Per-asset-class research runs (sourced + backtested + multi-AI consensus picks)">&#x1F4D6; Research</a>
   <a href="edge_stability.html" id="edge-link" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;margin-left:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(34,197,94,0.2),rgba(16,185,129,0.1));border:1px solid rgba(34,197,94,0.4);border-radius:20px;color:#22c55e;font-weight:700;font-size:13px;text-decoration:none;letter-spacing:0.5px" title="Per-asset-class edge stability across 7d/30d/90d/all-time windows">&#x1F4CA; Edge Stability</a>
+  <a href="#swarm-pick-tracking-section" id="swarm-pick-link" onclick="event.preventDefault(); document.getElementById('swarm-pick-tracking-section').scrollIntoView({behavior:'smooth',block:'start'});" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;margin-left:8px;padding:6px 18px;background:linear-gradient(135deg,rgba(236,72,153,0.2),rgba(99,102,241,0.1));border:1px solid rgba(236,72,153,0.4);border-radius:20px;color:#f472b6;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;letter-spacing:0.5px" title="Swarm-generated paper-trade picks across theswarm / Leap / V4 / zerounderscore with per-tier and per-model leaderboard">&#x1F41D; Swarm Paper Picks</a>
 </div>
 
 <!-- Truth-Layer Reality banner (2026-05-12): cite the dashboard-vs-DB gap so users
@@ -885,6 +886,11 @@ a:hover { text-decoration: underline; }
     }
     var d = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.performance &&
              window.DASHBOARD_DATA.performance.asset_class_health) || null;
+    // 2026-05-12 A5: per-class concentration disclosure (P0-#2 + A3 shipped).
+    // Surfaces single-symbol-class risk when class headline PF is driven
+    // primarily by one ticker (e.g. COMMODITY PF 3.89 is 75.6% CT=F).
+    var conc = (window.DASHBOARD_DATA && window.DASHBOARD_DATA.performance &&
+                window.DASHBOARD_DATA.performance.asset_class_concentration) || null;
     if (!d) return;  // graceful: keep static text
     Object.keys(d).forEach(function(cls){
       var key = String(cls).toUpperCase();
@@ -897,8 +903,19 @@ a:hover { text-decoration: underline; }
       if (pf == null && wr == null && n == null) return;
       var t = tier(pf, wr, n);
       var labelColor = t.color;
-      span.innerHTML = '<strong style="color:' + labelColor + '">' + key + '</strong> &mdash; ' +
+      var html = '<strong style="color:' + labelColor + '">' + key + '</strong> &mdash; ' +
         t.label + ' (PF ' + fmt(pf, 2) + ', WR ' + fmt(wr, 1) + '%, n=' + (n != null ? n : '—') + ').';
+      var cRow = (conc && conc[key]) || null;
+      if (cRow && (cRow.tier === 'WARN' || cRow.tier === 'BLOCK')) {
+        var badgeColor = cRow.tier === 'BLOCK' ? '#ef4444' : '#f59e0b';
+        var label = cRow.honest_label || (
+          'WARN: ' + (cRow.top_symbol || '?') + ' drives ' + Math.round(cRow.top_share_pct || 0) + '% of class PnL'
+        );
+        html += ' <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;font-size:0.85em;font-weight:700;background:rgba(239,68,68,0.18);color:' +
+                badgeColor + ';border:1px solid ' + badgeColor + ';cursor:help" title="' +
+                String(label).replace(/"/g, '&quot;') + '">' + cRow.tier + ' single-symbol</span>';
+      }
+      span.innerHTML = html;
     });
     var asof = document.getElementById('major-goal-asof');
     var ts = window.DASHBOARD_DATA && (window.DASHBOARD_DATA.generated_at || (window.DASHBOARD_DATA.meta && window.DASHBOARD_DATA.meta.generated_at));

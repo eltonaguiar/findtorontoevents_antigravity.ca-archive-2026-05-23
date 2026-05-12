@@ -10,8 +10,10 @@ import pytest
 
 from tools.swarm.swarm_pick_schema import (
     SchemaError,
+    append_picks,
     derive_consensus_tier,
     new_pick_id,
+    update_pattern_tags,
     validate_model_vote,
     validate_pick,
     validate_store,
@@ -138,3 +140,56 @@ def test_outcome_exit_reason_validated():
         validate_pick(p)
     p_ok = _good_pick(outcome={"exit_reason": "TP_HIT", "exit_price": 11.0})
     validate_pick(p_ok)
+
+
+def test_append_picks_idempotent(tmp_path):
+    store = tmp_path / "store.json"
+    p1 = _good_pick()
+    p2 = _good_pick()
+    r1 = append_picks(store, [p1, p2])
+    assert r1 == {"added": 2, "skipped": 0, "total": 2}
+    # re-append same picks → no-op
+    r2 = append_picks(store, [p1, p2])
+    assert r2 == {"added": 0, "skipped": 2, "total": 2}
+    # append new pick → adds
+    p3 = _good_pick()
+    r3 = append_picks(store, [p3])
+    assert r3 == {"added": 1, "skipped": 0, "total": 3}
+
+
+def test_append_picks_validates_on_add(tmp_path):
+    store = tmp_path / "store.json"
+    bad = _good_pick(direction="LONG", tp=9.0, sl=11.0)  # inverted
+    with pytest.raises(SchemaError, match="side-sanity"):
+        append_picks(store, [bad])
+    # store should not be created on failed validate
+    assert not store.exists()
+
+
+def test_update_pattern_tags(tmp_path):
+    import json as _json
+    store = tmp_path / "store.json"
+    p1 = _good_pick(asset_class="CRYPTO", consensus_tier="unanimous",
+                    regime_at_entry={"btc_regime": "RANGE", "vol_regime": "MID"})
+    p2 = _good_pick(asset_class="EQUITY", consensus_tier="strong",
+                    regime_at_entry={"btc_regime": "BULL", "vol_regime": "LOW"})
+    append_picks(store, [p1, p2])
+    patterns = tmp_path / "patterns.json"
+    patterns.write_text(_json.dumps({
+        "winning": [{"tier": "unanimous", "class": "CRYPTO", "regime": "RANGE"}],
+        "losing": [{"tier": "strong", "class": "EQUITY", "regime": "BULL"}],
+        "sparse": [],
+    }))
+    result = update_pattern_tags(store, patterns)
+    assert result["tagged"] == 2
+    assert result["winning"] == 1
+    assert result["losing"] == 1
+    # re-run is idempotent (no further changes)
+    result2 = update_pattern_tags(store, patterns)
+    assert result2["tagged"] == 0
+    # verify tags landed
+    loaded = _json.loads(store.read_text())
+    crypto = next(p for p in loaded if p["asset_class"] == "CRYPTO")
+    equity = next(p for p in loaded if p["asset_class"] == "EQUITY")
+    assert crypto["pattern_tags"] == ["winning_cell"]
+    assert equity["pattern_tags"] == ["losing_cell"]

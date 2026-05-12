@@ -146,6 +146,79 @@ def load_store(path: Path) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def append_picks(path: Path, new_picks: list[dict]) -> dict:
+    """Append picks to the store, preserving existing records + outcomes.
+
+    Idempotent on `pick_id` — re-appending a pick with the same id is a no-op
+    (returns it in `skipped` rather than overwriting). Caller must mint fresh
+    `pick_id` (via `new_pick_id()`) for genuinely-new picks.
+
+    Returns: {"added": int, "skipped": int, "total": int}
+    """
+    existing = load_store(path)
+    seen = {p["pick_id"] for p in existing}
+    added = 0
+    skipped = 0
+    for p in new_picks:
+        if p.get("pick_id") in seen:
+            skipped += 1
+            continue
+        validate_pick(p)
+        existing.append(p)
+        seen.add(p["pick_id"])
+        added += 1
+    if added > 0:
+        atomic_write_store(path, existing)
+    return {"added": added, "skipped": skipped, "total": len(existing)}
+
+
+def update_pattern_tags(path: Path, pattern_tags_path: Path) -> dict:
+    """Backfill `pattern_tags` on every pick from current miner output.
+
+    Each pick gets tags derived from `(consensus_tier, asset_class, regime)`
+    membership in winning/losing/sparse cells. Existing tags are REPLACED
+    (idempotent, miner is the source of truth).
+
+    Returns: {"tagged": int, "winning": int, "losing": int, "sparse": int}
+    """
+    picks = load_store(path)
+    if not picks:
+        return {"tagged": 0, "winning": 0, "losing": 0, "sparse": 0}
+    if not pattern_tags_path.exists():
+        return {"tagged": 0, "winning": 0, "losing": 0, "sparse": 0,
+                "error": "pattern_tags_path missing — run pattern_miner first"}
+    patterns = json.loads(pattern_tags_path.read_text(encoding="utf-8"))
+
+    def _cell_key(cell: dict) -> tuple[str, str, str]:
+        return (cell["tier"], cell["class"], cell["regime"])
+
+    winning_cells = {_cell_key(c) for c in patterns.get("winning", [])}
+    losing_cells = {_cell_key(c) for c in patterns.get("losing", [])}
+    sparse_cells = {_cell_key(c) for c in patterns.get("sparse", [])}
+
+    tagged = 0
+    w_count = l_count = s_count = 0
+    for p in picks:
+        regime = p.get("regime_at_entry", {}).get("btc_regime", "UNK")
+        key = (p["consensus_tier"], p["asset_class"], regime)
+        new_tags = []
+        if key in winning_cells:
+            new_tags.append("winning_cell")
+            w_count += 1
+        if key in losing_cells:
+            new_tags.append("losing_cell")
+            l_count += 1
+        if key in sparse_cells:
+            new_tags.append("sparse_cell")
+            s_count += 1
+        if p.get("pattern_tags") != new_tags:
+            p["pattern_tags"] = new_tags
+            tagged += 1
+    if tagged > 0:
+        atomic_write_store(path, picks)
+    return {"tagged": tagged, "winning": w_count, "losing": l_count, "sparse": s_count}
+
+
 if __name__ == "__main__":
     import sys
     store_path = Path(sys.argv[1] if len(sys.argv) > 1 else "audit_dashboard/data/swarm_picks.json")

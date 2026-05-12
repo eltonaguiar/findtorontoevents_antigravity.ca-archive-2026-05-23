@@ -119,6 +119,42 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 ~22:50 UTC — Multi-model picks research consolidated -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="multi-model,research,grok-4,mercury-2,kimi-k2,qwen3-coder-480b,deepseek-v3.1-671b,gpt-oss-120b,ollama-cloud,local-ollama,per-asset-class,supreme-edge,audit,goal-1,documentation,feature" data-category="trading" data-types="documentation,feature">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 22:50 UTC &mdash; <strong style="color:#a78bfa;">&#x1F9E0; Multi-Model Picks Research: 74 Verdicts Across 6 Asset Classes</strong>
+      <br><br>
+      Built <code>tools/model_picks_research.py</code> &mdash; queries each model (local Ollama + REST cloud + Ollama Cloud) with live <code>asset_class_health</code> snapshot, asks: top 3 picks, factors used, data points to fetch for entry, swing setup, short-term setup. Aggregated via <code>tools/consolidate_model_picks.py</code> into <code>reports/MODEL_PICKS_CONSOLIDATED.md</code> (764 lines).
+      <br><br>
+      <strong>Models surveyed (16 total):</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.92em">
+        <li><strong>REST cloud:</strong> grok-4-latest, mercury-2 (Inception), moonshot-v1-32k (Kimi K2)</li>
+        <li><strong>Ollama Cloud:</strong> qwen3-coder:480b, deepseek-v3.1:671b, gpt-oss:120b, glm-4.6, kimi-k2-thinking</li>
+        <li><strong>Local Ollama:</strong> qwen2.5-coder:14b, qwen3:14b, deepseek-r1:14b, devstral-small-2, ernie-coder, glm-4.7-flash, phi3.5, gemma3:4b</li>
+      </ul>
+      <br>
+      <strong>Coverage:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.92em">
+        <li>CRYPTO &mdash; 11 verdicts</li>
+        <li>EQUITY &mdash; 8</li>
+        <li>COMMODITY &mdash; 8</li>
+        <li>FOREX &mdash; 7</li>
+        <li>ETF &mdash; 6</li>
+        <li>BOND &mdash; 6</li>
+      </ul>
+      <br>
+      Each verdict structured JSON: top_picks (symbol + direction + timeframe + rationale), factors_used, data_points_to_fetch, swing_trade_setup, short_term_setup. Used for cross-model consensus + comparing model "smartness" via specificity of factors cited.
+      <br><br>
+      <strong>Process tooling commits this session:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.92em">
+        <li><strong>PR-Y #936</strong> &mdash; added Mercury-2 + Kimi K2 cloud-REST providers + multi-env fallback chains</li>
+        <li><strong>PR-Z #937</strong> &mdash; Cerebras UA fix (Mozilla/5.0 header bypasses Cloudflare default-Python-urllib block) + growth-screener env-configurable thresholds matching user 2026-05-12 config ($2B MCap, 15% rev growth) + this research tool</li>
+      </ul>
+      <strong>Source:</strong> <code>reports/MODEL_PICKS_CONSOLIDATED.md</code> on main.</div>
+      <div class="update-meta-row">
+        <span><strong>16 models &times; 6 classes = 96 calls</strong> &middot; <strong>74 OK / 22 parse-fail/error</strong> &middot; <strong>HF Router MiMo dropped</strong> (free tier 402-depleted) &middot; <strong>kimi-k2-thinking:cloud HTTP 500</strong> &middot; <strong>Next:</strong> wire model-consensus into pick scoring for verification</span>
+      </div>
+    </div>
+
     <!-- Update: May 12, 2026 ~21:45 UTC — First Growth-Screener picks LIVE on /audit -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="growth-stock-screener,first-picks,MU,AMD,EQUITY,live,daily-cron,audit,goal-1,feature" data-category="stocks" data-types="feature">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 21:45 UTC &mdash; <strong style="color:#22c55e;">&#x1F4C8; Growth Stock Screener: First Picks LIVE</strong>
