@@ -844,7 +844,10 @@ jobs:
               # HTML pages
               ftp.cwd(f"/{SITE_ROOT}/audit")
               for page in ["claudes_test.html", "trading_blueprint.html", "funds.html",
-                           "kimi_top_picks.html", "antigravity_picks.html", "portfolio_history.html"]:
+                           "kimi_top_picks.html", "antigravity_picks.html", "portfolio_history.html",
+                           "paper_pilot.html", "anti_overfit.html", "edge_stability.html",
+                           "real_money.html", "research_sidecars.html", "research_index.html",
+                           "hyrotrader/index.html"]:
                   try:
                       ftp_upload(ftp, f"audit_dashboard/{page}", f"/{SITE_ROOT}/audit", page, label)
                   except Exception:
@@ -920,7 +923,9 @@ jobs:
 
               # HTML pages
               ftp.cwd("/audit")
-              for page in ["claudes_test.html", "trading_blueprint.html", "funds.html"]:
+              for page in ["claudes_test.html", "trading_blueprint.html", "funds.html",
+                           "paper_pilot.html", "anti_overfit.html", "edge_stability.html",
+                           "real_money.html", "research_sidecars.html", "research_index.html"]:
                   try:
                       ftp_upload(ftp, f"audit_dashboard/{page}", "/audit", page, label)
                   except Exception:
@@ -954,7 +959,9 @@ jobs:
 
               # Main dashboard + HTML pages
               ftp_upload(ftp, "audit_dashboard/index.html", f"/{SITE_ROOT}/audit", "index.html", label)
-              for page in ["funds.html", "claudes_test.html", "trading_blueprint.html"]:
+              for page in ["funds.html", "claudes_test.html", "trading_blueprint.html",
+                           "paper_pilot.html", "anti_overfit.html", "edge_stability.html",
+                           "real_money.html", "research_sidecars.html", "research_index.html"]:
                   try:
                       ftp_upload(ftp, f"audit_dashboard/{page}", f"/{SITE_ROOT}/audit", page, label)
                   except Exception:
