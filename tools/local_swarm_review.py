@@ -147,7 +147,11 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
     req = urllib.request.Request(
         urls[kind],
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {key}",
+            "User-Agent": "Mozilla/5.0 (swarm-review)",
+        },
     )
     r = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
     return r["choices"][0]["message"]["content"]

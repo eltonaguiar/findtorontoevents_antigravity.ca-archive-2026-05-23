@@ -56,6 +56,7 @@ def call_hf_router(
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (hf-inference-client)",
         },
     )
     r = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
