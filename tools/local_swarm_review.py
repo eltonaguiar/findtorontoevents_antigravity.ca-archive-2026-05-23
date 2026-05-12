@@ -113,9 +113,13 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
             headers={"Content-Type": "application/json"},
         )
         return json.loads(urllib.request.urlopen(req, timeout=timeout).read())["response"]
-    key = os.environ.get(model_cfg["env"], "")
+    # HF token fallback: accept HF_TOKEN / HUGGING_FACE_TOKEN / HUGGINGFACE_TOKEN
+    env_name = model_cfg["env"]
+    key = (os.environ.get(env_name) or "").strip()
+    if not key and env_name == "HF_TOKEN":
+        key = (os.environ.get("HUGGING_FACE_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or "").strip()
     if not key:
-        raise RuntimeError(f"missing env {model_cfg['env']}")
+        raise RuntimeError(f"missing env {env_name}")
     urls = {
         "xai":      "https://api.x.ai/v1/chat/completions",
         "cerebras": "https://api.cerebras.ai/v1/chat/completions",

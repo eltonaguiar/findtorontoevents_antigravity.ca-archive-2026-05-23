@@ -35,9 +35,10 @@ def call_hf_router(
     token: str | None = None,
 ) -> str:
     """Call the HF Inference Router. Returns assistant message content."""
-    key = token or os.environ.get("HF_TOKEN", "")
+    key = token or os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or ""
+    key = key.strip()
     if not key:
-        raise RuntimeError("HF_TOKEN not set. Get one at https://huggingface.co/settings/tokens")
+        raise RuntimeError("HF token not set. Set HF_TOKEN or HUGGING_FACE_TOKEN env. Get one at https://huggingface.co/settings/tokens")
     msgs = []
     if system:
         msgs.append({"role": "system", "content": system})
