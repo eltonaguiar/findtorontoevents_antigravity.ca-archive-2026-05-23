@@ -1333,6 +1333,27 @@ note.
 | 22 | B10 | ⏳ blocked — UEPS bypass enables ~2026-05-15; n≥10 UEPS closes needed; realistically ~2026-05-22 |
 | 35 | B22 | 🛑 ESCALATED — operator decision pending 12 days; see `reports/LOOP_CONTINUATION_2026-05-12.md` |
 
+**2026-05-12 loop iteration findings (~this run, hourly post-continuation):**
+- **V1**: ✅ re-confirmed — 0/44 active (UEPS bypass OFF until 2026-05-15 by design; 5/198 active_raw carry source_system=ueps); criterion met per B28 architectural note.
+- **V2**: ⏳ still pending — 0/291 EQUITY closed picks have timeframe=POSITION (3500 total closed). Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes (`--dry-run` output confirms).
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` both present.
+- **V5**: ✅ re-confirmed — "data: incubator strategy picks 2026-05-12T05:31:35Z [skip ci]" auto-commit present on `data/earnings/`.
+- **V6**: ✅ re-confirmed — 44/44 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B10**: ⏳ still blocked — UEPS bypass flag enables ~2026-05-15 (3 days away); n≥10 closes needed before KPI panel is implementable (~2026-05-22).
+- **B22**: 🛑 ESCALATED — operator decision pending 13 days. Recommended: status-quo (meme picks already flow via existing scanners with concept_family=meme_coin tag; no code action needed). Loop cannot proceed without operator choice.
+- **LOOP_CONTINUATION_2026-05-12.md**: ✅ already written (prior run).
+- **No 🟢 row available to consume**: V2 self-resolves; B10 design-gated; B22 escalated.
+- **Consecutive no-progress count: 2** (prior run = 1; this run: no V row flips, no 🟢 row consumed). Escalation triggers at 3.
+- **Next run guidance**: If next run also finds no actionable items, write `reports/LOOP_ESCALATION_2026-05-12.md` per §7 and stop firing. B10 unblocks ~2026-05-15 for flag flip, ~2026-05-22 for KPI panel code.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 2 | V2 | ⏳ still pending — 0/291 EQUITY×POSITION closed (3500 total); self-resolves |
+| 22 | B10 | ⏳ blocked — UEPS bypass enables ~2026-05-15; n≥10 UEPS closes needed; realistically ~2026-05-22 |
+| 35 | B22 | 🛑 ESCALATED — operator decision pending 13 days |
+
 ## 7. When to stop
 
 The loop completes when:
