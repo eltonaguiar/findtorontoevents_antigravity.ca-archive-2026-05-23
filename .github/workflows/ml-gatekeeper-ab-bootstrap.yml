@@ -21,6 +21,13 @@ on:
 permissions:
   contents: write
 
+# Manual-only workflow; never cancel a running bootstrap mid-commit.
+# Prior run 25758017776 trained both bundles successfully then got cancelled
+# at the Commit step by concurrency preempt — 30 min of compute wasted.
+concurrency:
+  group: ml-gatekeeper-ab-bootstrap
+  cancel-in-progress: false
+
 jobs:
   bootstrap:
     runs-on: ubuntu-latest
