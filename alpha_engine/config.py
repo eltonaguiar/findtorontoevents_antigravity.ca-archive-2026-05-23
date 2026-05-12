@@ -1617,6 +1617,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     # FOREX_STRATEGIES -- core (forex_strategies.py)
     # -----------------------------------------------------------------------
     "carry_trade_momentum":             "sentiment",
+    "inverse_carry_contrarian":         "carry",  # FOREX Rescue bonus edge (contrarian to carry-trade-momentum)
     "forex_mean_reversion_200d":        "trend",
     "jpy_risk_off":                     "sentiment",
     "dxy_correlation_regime":           "trend",
