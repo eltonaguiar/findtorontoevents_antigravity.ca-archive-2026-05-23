@@ -79,12 +79,30 @@ jobs:
               sys.exit(0)
 
           try:
-              import joblib
+              import joblib, time
+              MAX_AGE_DAYS = 7   # ML staleness watchdog hard-fail flip (2026-05-12)
               m = joblib.load(lightgbm_models[0])
               n = getattr(m, "n_features_in_", None) or getattr(m, "n_features_", None)
-              if n is not None and n != EXPECTED_FEATURES:
-                  print(f"STALE MODELS: model has {n} features, expected {EXPECTED_FEATURES}.")
-                  print("Deleting all stale .joblib files so the pipeline retrains fresh.")
+              # Feature-count check (existing logic)
+              feat_stale = (n is not None and n != EXPECTED_FEATURES)
+              # Mtime check (new 2026-05-12) — per ml_staleness_audit_2026-05-12.md,
+              # the enhanced_ml_crypto family was 44 days stale despite this workflow
+              # firing daily; the feature-count gate alone misses the case where the
+              # feature schema is stable but models simply aren't being retrained.
+              # Now: any .joblib older than MAX_AGE_DAYS forces train-quick.
+              now = time.time()
+              max_age_sec = MAX_AGE_DAYS * 86400
+              oldest_mtime = min(os.path.getmtime(f) for f in lightgbm_models)
+              age_days = (now - oldest_mtime) / 86400.0
+              mtime_stale = (now - oldest_mtime) > max_age_sec
+              if feat_stale or mtime_stale:
+                  reason = []
+                  if feat_stale:
+                      reason.append(f"feature mismatch (model={n}, expected={EXPECTED_FEATURES})")
+                  if mtime_stale:
+                      reason.append(f"mtime stale ({age_days:.1f} days old; threshold={MAX_AGE_DAYS}d)")
+                  print(f"STALE MODELS: {', '.join(reason)}.")
+                  print("Deleting stale .joblib files so the pipeline retrains fresh.")
                   deleted = 0
                   for f in glob.glob(f"{MODELS_DIR}/*.joblib"):
                       os.remove(f)
@@ -94,7 +112,7 @@ jobs:
                       fh.write("mode=train-quick\n")
               else:
                   feat_str = str(n) if n is not None else "unknown"
-                  print(f"Models compatible ({feat_str} features). Running predict.")
+                  print(f"Models compatible ({feat_str} features, age={age_days:.1f}d). Running predict.")
                   with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
                       fh.write("mode=predict\n")
           except Exception as e:
