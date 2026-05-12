@@ -123,6 +123,7 @@ def main():
     # One-sided z-test: H1 = NEW > OLD on WR
     old = summary["overall"]["OLD"]
     new = summary["overall"]["NEW"]
+    recommendation = "INSUFFICIENT_DATA"
     if old["n"] > 30 and new["n"] > 30:
         p_old, p_new = old["wr"], new["wr"]
         n_old, n_new = old["n"], new["n"]
@@ -131,17 +132,34 @@ def main():
         if se > 0:
             z = (p_new - p_old) / se
             p_value = 1.0 - _norm_cdf(z)
+            wr_delta_pp = (p_new - p_old) * 100
+            if p_value < 0.05 and wr_delta_pp >= 2.0:
+                recommendation = "SWITCH_TO_NEW"
+            elif p_value < 0.10 and wr_delta_pp >= 1.0:
+                recommendation = "LEAN_NEW_CONTINUE_TESTING"
+            elif p_value > 0.5 and wr_delta_pp < 0:
+                recommendation = "OLD_AHEAD_INVESTIGATE_NEW"
+            else:
+                recommendation = "CONTINUE_TESTING"
             summary["z_test"] = {
                 "z": round(z, 4),
                 "p_value": round(p_value, 4),
+                "wr_delta_pp": round(wr_delta_pp, 2),
                 "significant_one_sided_p05": p_value < 0.05,
+                "recommendation": recommendation,
             }
         else:
-            summary["z_test"] = {"note": "zero variance — both arms identical"}
+            recommendation = "ZERO_VARIANCE"
+            summary["z_test"] = {
+                "note": "zero variance — both arms identical",
+                "recommendation": recommendation,
+            }
     else:
         summary["z_test"] = {
-            "note": f"insufficient samples (OLD n={old['n']}, NEW n={new['n']}; need >30 each)"
+            "note": f"insufficient samples (OLD n={old['n']}, NEW n={new['n']}; need >30 each)",
+            "recommendation": recommendation,
         }
+    summary["recommendation"] = recommendation
 
     # Phase-E rollback tracker: persist consecutive-empty-NEW streak
     # across cron cycles. Trigger rollback flag at 7-streak.
@@ -183,7 +201,7 @@ def main():
 <tr><td style="padding:6px">Cum PnL</td><td style="text-align:right;padding:6px">{old['cum_pnl']}</td><td style="text-align:right;padding:6px">{new['cum_pnl']}</td><td style="text-align:right;padding:6px">{new['cum_pnl']-old['cum_pnl']:+.0f}</td></tr>
 <tr><td style="padding:6px">Samples</td><td style="text-align:right;padding:6px">{old['n']}</td><td style="text-align:right;padding:6px">{new['n']}</td><td style="text-align:right;padding:6px">&mdash;</td></tr>
 </table>
-<div style="margin-top:10px;font-size:11px;color:#a78bfa">one-sided z-test p-value: <strong>{pv}</strong></div>
+<div style="margin-top:10px;font-size:11px;color:#a78bfa">one-sided z-test p-value: <strong>{pv}</strong> &middot; recommendation: <strong>{recommendation}</strong> &middot; rollback streak: {state['consecutive_empty_new']}/{EMPTY_STREAK_THRESHOLD}{' &#x26A0; TRIGGERED' if state['rollback_triggered'] else ''}</div>
 </div>"""
     OUT_HTML.write_text(html, encoding="utf-8")
 
