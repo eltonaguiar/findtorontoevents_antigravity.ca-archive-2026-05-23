@@ -860,7 +860,7 @@ items.
 | 23 | B7 | CFTC COT live-wire | MED | V7 ✓ | ✅ confirmed on main — `cot_positioning` entry in JSON_PICK_SOURCES at dashboard_generator.py:3967; freshness guard (14d) at :6888 |
 | 24 | B5 | Cursor Phase 3 scoring | HIGH | B4 ✓ + 48h soak | ✅ merged #843 — 2026-05-06T17:12 UTC |
 | 25 | B6 | Cursor Phase 5 UI filters | LOW | B4 ✓ | ✅ confirmed on main — `f-concept` dropdown at `template.html:1105`, filter at :6692 |
-| 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ⏳ blocked on B12 + 7d soak (earliest: 2026-05-08) |
+| 26 | B13 | Per-class HMM regime detection | HIGH | B12 ✓ + 7d soak | ✅ merged #902 — 2026-05-12T02:32 UTC |
 | 27 | B11 | ETF source diversification | LOW | none | 🔵 PR #674 open — fix/b11-complete-2026-05-02; awaiting human merge |
 | 28 | B14 | Liquidity / slippage stress test | LOW | none | 🔵 PR #673 open — feat/b14-slippage-stress-2026-05-02 (2026-05-02) |
 | 29 | B15 | Cross-asset correlation monitor | LOW | none | ✅ confirmed on main — `audit_trail/cross_asset_correlation.py` as opt-in sidecar |
@@ -1292,7 +1292,28 @@ note.
 
 | Order | ID | Updated status |
 |------:|---|---|
-| 26 | B13 | 🔵 PR #902 open `fix/b13-final-hook-2026-05-11` — COMPLETE: sidecar + quality_gates.py hook in one commit; 23/23 tests; supersedes #868 #872 #889 #895 #900; awaiting human merge |
+| 26 | B13 | ✅ merged #902 — 2026-05-12T02:32 UTC (by eltonaguiar) |
+
+**2026-05-12 loop iteration findings (~this run, hourly):**
+- **V1**: ✅ re-confirmed — 5/198 active_raw carry source_system=ueps (0/44 active; UEPS bypass flag OFF until 2026-05-15 by design; criterion met per B28 architectural note).
+- **V2**: ⏳ still pending — 0/3500 EQUITY×POSITION closed picks. Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes.
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — auto-commit touching `data/earnings/` ("audit(03Z 2026-05-11): EQUITY T1 PF 4.37").
+- **V6**: ✅ re-confirmed — 44/44 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B13**: ✅ MERGED #902 — 2026-05-12T02:32 UTC by eltonaguiar. `audit_trail/regime_filter.py` (sidecar) + hook in `quality_gates.py`. 23/23 tests. Default-OFF (`REGIME_FILTER_ENABLED=0`). **Queue row updated to ✅.**
+- **B10**: ⏳ still blocked — 0 UEPS closed picks; n≥10 closes required; earliest ~2026-05-15 when UEPS bypass flag can enable.
+- **B22**: ⏳ blocked on operator decision (meme producer vs retire vs status-quo).
+- **Open PRs in queue**: none remaining from our queue. (#905-#910 open from a separate planning session — not our queue, not touching them.)
+- **Queue completeness**: All rows in §6 are now ✅ except V2 (self-resolves), B10 (blocked on accrual ~2026-05-15), B22 (blocked on operator decision). No 🟢 ready rows to consume.
+- **Consecutive no-progress count: RESET TO 0** — B13 merge (#902) discovered this run; V row flip from 🔵 → ✅.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 26 | B13 | ✅ merged #902 — 2026-05-12T02:32 UTC |
+| 2 | V2 | ⏳ still pending — 0/3500 EQUITY×POSITION closed; self-resolves |
+| 22 | B10 | ⏳ blocked on n≥10 UEPS closes; earliest ~2026-05-15 |
 
 ## 7. When to stop
 
