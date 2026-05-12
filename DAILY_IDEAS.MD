@@ -1,5 +1,58 @@
 # DAILY IDEAS LOG
 
+## 2026-05-12 — User brief (queued post-Round-9 deep-dive sequence)
+
+User directive at end of Round 9 ROR-MC build:
+
+**1. Updates entry**
+> Once all todos complete, add entry under `findtorontoevents.ca/updates/index.html` indicating changes completed, **expected impact per asset class**, and overall impact on `findtorontoevents.ca/audit`.
+
+**2. Deep-dive worst asset classes**
+> Deep-dive into the database and/or strategies by asset class. Identify worst asset classes; how to get them to at least decent performance. Possibly pull in more data. Look at GitHubs with predictive models for those asset classes; evaluate.
+
+Concrete worst classes today (post-resolver-v2 snapshot per `dashboard_data.json::performance.asset_class_health`):
+- **FOREX** PF 0.27 / WR 46.4% / n=1169 — class-blocked (hedge_fund_sprint)
+- **FUTURES** 5.9% WR — silent-dead, no production scanner
+- **BOND** PF 1.72 / WR 55.6% / n=18 — meets PF+WR but n sub-floor (charter 100). BOND scanner registry wired this session (commit 5c7a8c43a27), should ramp.
+
+External-model candidates worth evaluating:
+- **FOREX**: stefan-jansen/machine-learning-for-trading (Ch. 12-18, deep RL on FX), polyrabbit/forex-quantitative-trading
+- **FUTURES**: backtrader/backtrader-contrib (rolling-cot futures strategies), AI4Finance-Foundation/FinRL (deep RL on commodity + futures rollovers)
+- **BOND**: pyportfolioopt (Black-Litterman over treasury duration), QuantConnect/Lean (treasury yield-curve strategies)
+- **ETF**: tradytics, polyrabbit/etf-rotation-strategies
+
+**3. Machine-learning audit**
+> Are our ML models actually learning? Actually predicting effectively? Getting us better picks per asset class? Any stale ML?
+
+Current ML inventory (from memory + repo grep):
+- `ml_gatekeeper/` — gatekeeper model, joblib + json artifacts (committed hourly per audit-dashboard.yml)
+- `ml_consensus/` — consensus learner
+- `enhanced_models/` — boosted variants
+- `ml_crypto_v3` (memory `ml_crypto_v3.md`)
+- `ml_enhanced_*` family (4 with DSR>=0.9995 per anti_overfit; 3 flagged "placeholder-stat suspect" by Agent E per `money_ready_filter.js`)
+- `kimi_signal_tracking` (blacklisted per supreme-edge P0 #2, commit 4a2d337a5dc)
+- `claude_gainer_st` (blacklisted, ML calibration inversion per Kimi audit)
+- `enhanced_ml_*`, `ml_crypto_predictor` (SHORT-blocked per BLOCKED_DIRECTION_TRIPLES)
+
+Audit questions to answer:
+1. Per-model: when last retrained? Compare model artifact mtime vs cron expected cadence.
+2. Per-model: live forward WR vs backtest WR — divergence > 15pp = decay (already in `fwd_vs_bt_divergence` payload).
+3. Per-model: confidence-vs-realized-WR correlation. Memory `project_performance_reality` notes confidence INVERTS on ETF/CRYPTO. If still true, ML is anti-edge on those classes.
+4. Stale detector: any model with no commit in 7d while its cron is active = silent-dead.
+5. Feature drift: `hf_stats.concept_drift.KS_D` was uncomputed last we checked (Master Plan §6). Recompute.
+
+### Execution sequence
+
+1. Ship Round 9 (Step 7 ROR MC + cron).
+2. Ship Round 10: updates/index.html entry with per-class expected impact.
+3. Deep-dive worst classes: write `reports/asset_class_deep_dive_<class>_2026-05-12.md` per FOREX/FUTURES/BOND. Use cavecrew-investigator agents in parallel.
+4. ML staleness audit: write `reports/ml_staleness_audit_2026-05-12.md` with model-by-model retraining age + decay flags + confidence-inversion check.
+5. External-model evaluation: cite the GitHubs, identify candidates worth replicating into baby_strategies/ via the harness (commit 9747f9594ec scope).
+
+NFA — all of this is research surface; no real-money sizing without the 10-step Lopez de Prado readiness gate clear.
+
+---
+
 ## 2026-05-11 — Top prompts worth revisiting / deep-dive (session synthesis)
 
 Drawn from the May-10/11 session that shipped the research orchestrator + edge stability suite. Each entry = a prompt or sub-thread that produced strong outcomes but still has slack to mine.
