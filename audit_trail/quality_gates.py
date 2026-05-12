@@ -1684,6 +1684,43 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 #     (do NOT extend block to LONG)
 #   - FETUSDT bonus claim ("100% WR" at line 2748) outdated:
 #     current data shows 53.4% WR, +4.3% PnL (still slightly profitable)
+# ── BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES (2026-05-12) ──
+# Per-symbol surgical quarantine for ghost-row cohorts in bt_backtest_trades —
+# (class, strategy, symbol) tuples where the cohort shows constant pnl_pct +
+# <5 distinct entry prices over >1000 rows. These are template/synthetic
+# emissions, not real trades; including them pollutes dashboard aggregates.
+#
+# Evidence: reports/db_evidence_graded_final_2026-05-08.md F2 + Investigator C
+# sweep 2026-05-12 against db_health.json::ghost_rows (total 655k rows / 18
+# cohorts). 5 confirmed patterns documented; 4 here are symbol-specific. The
+# 5th (meta_strategy 1.6M rows across 140 symbol/dir pairs) is deferred until
+# cohort detail re-populates and the full pair list is enumerated.
+#
+# Used by:
+#   - quality_gates.py::passes_active_gate (rejects new emissions)
+#   - dashboard_generator.py::_is_historical_blocked_pick (excludes from
+#     historical aggregates so the ghost rows stop polluting WR/PF/MDD)
+BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES = {
+    # quan_engine MATIC LONG — 215,248 rows, constant pnl_pct = -15.0000%,
+    # STDDEV=0, single entry price. Memory `project_quan_engine_matic_positive_artifact`
+    # confirms 755/1001 quan_engine picks are MATICUSDT LONG at a fixed 2.5% TP.
+    # quan_engine_scalp already blocked CRYPTO-wide at line 1572; this is the
+    # base quan_engine variant, blocked only on the MATIC artifact.
+    ("CRYPTO", "quan_engine", "MATICUSDT"),
+    # KIMI_signal_tracker ETH/BTC LONG — ~597 rows × 4 pnl buckets each on
+    # ETHUSDT, similar on BTCUSDT. Multi-TP template signature.
+    ("CRYPTO", "KIMI_signal_tracker", "ETHUSDT"),
+    ("CRYPTO", "KIMI_signal_tracker", "BTCUSDT"),
+    # irb_hoffman ADAUSDT SHORT — exact 50/50 split between -1.78% and +30.30%
+    # pnl buckets, 2 distinct entry prices. Backtest emitter artifact.
+    ("CRYPTO", "irb_hoffman", "ADAUSDT"),
+    # funding_rate_carry ROBOUSDT LONG — 566 rows constant -99.26% pnl. ROBO
+    # was delisted; the strategy auto-force-closed every entry against a stale
+    # exit price. Symbol-block until delisting handling lands.
+    ("CRYPTO", "funding_rate_carry", "ROBOUSDT"),
+}
+
+
 BLOCKED_DIRECTION_TRIPLES = {
     # 2026-05-06 FOREX mutation decisions: block LONG direction for strategies
     # that have proven edge SHORT only (anti-edge long confirmed on live data).
@@ -4872,6 +4909,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     if (asset_class, source_sys) in BLOCKED_ASSET_SOURCE_PAIRS:
         logger.debug("Pick rejected: blocked asset class + source system")
+        return False
+
+    # Ghost-row cohort surgical block — (asset_class, strategy, symbol) tuples
+    # for known constant-pnl template emissions (see BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES
+    # definition for evidence). Catches MATIC quan_engine, ROBO funding_rate_carry,
+    # etc. without blanket-blocking the whole strategy class.
+    _ghost_sym = str(pick.get("symbol", "") or "").upper().strip()
+    if _ghost_sym and (asset_class, strategy, _ghost_sym) in BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES:
+        logger.debug("Pick rejected: ghost-row cohort (class+strategy+symbol triple)")
         return False
 
     # Non-crypto: require moderate trust + minimum raw score (audited history can bypass)

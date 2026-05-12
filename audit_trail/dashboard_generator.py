@@ -4430,6 +4430,14 @@ def _get_blocked_sets() -> dict:
         _BLOCKED_SETS_CACHE['direction_triples'] = BLOCKED_DIRECTION_TRIPLES
     except Exception:
         _BLOCKED_SETS_CACHE['direction_triples'] = set()
+    # Symbol-aware triples (ghost-row cohorts: quan_engine MATIC, KIMI ETH/BTC,
+    # irb_hoffman ADA, funding_rate_carry ROBO). Separate try/except for the
+    # same forward-compat reason — older deployments may not ship the set yet.
+    try:
+        from audit_trail.quality_gates import BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES
+        _BLOCKED_SETS_CACHE['symbol_triples'] = BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES
+    except Exception:
+        _BLOCKED_SETS_CACHE['symbol_triples'] = set()
     # PERMANENTLY_KILLED_STRATEGIES — kept separate from BLOCKED_STRATEGIES.
     # Active-pick gating already drops new picks from these (via
     # _KILLED_STRATEGIES_LOWER), but the historical filter wasn't consulting
@@ -4476,6 +4484,11 @@ def _is_historical_blocked_pick(pick: dict) -> bool:
     # when a strategy has edge in only one direction.
     direction = str(pick.get("direction", "") or "").upper()
     if direction and (asset_class, str(strategy), direction) in blocked['direction_triples']:
+        return True
+    # Symbol-aware triples (ghost-row cohorts) — drops constant-pnl template
+    # rows from historical aggregates so dashboard WR/PF/MDD stop reflecting
+    # the artifacts flagged at db_health.json::ghost_rows.
+    if sym and (asset_class, str(strategy), sym) in blocked['symbol_triples']:
         return True
     # Permanently killed strategies — case-insensitive match. Active-pick
     # gating already drops these but the historical filter needs this
