@@ -556,6 +556,133 @@
     host.insertBefore(node, host.firstChild);
   }
 
+  // ── Top-N Rank Backtest card ─────────────────────────────────
+  // Reads audit_dashboard/data/top_n_rank_backtest.json (hindsight replay:
+  // rank each day's EQUITY closed picks by score, take top-10, measure
+  // realized pnl_pct). Answers user's question: "if I bought the top-10
+  // ranked scores today / yesterday / 1 month ago, would I have been
+  // profitable?" Cron emits via tools/top_n_rank_backtest.py.
+  async function renderTopNRankBacktest() {
+    let payload;
+    try {
+      const resp = await fetch('data/top_n_rank_backtest.json', {cache: 'no-cache'});
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      payload = await resp.json();
+    } catch (e) {
+      console.warn('[Enhancements] top_n_rank_backtest.json fetch failed:', e);
+      return;
+    }
+    const windows = payload.windows || {};
+    const detail = payload.per_day_detail || {};
+    function pnlColor(v) {
+      if (v == null || isNaN(v)) return '#888';
+      if (v > 0) return '#22c55e';
+      if (v < 0) return '#ef4444';
+      return '#888';
+    }
+    function fmtPnl(v) {
+      if (v == null || isNaN(v)) return '—';
+      const sign = v > 0 ? '+' : '';
+      return sign + v.toFixed(2) + '%';
+    }
+    function fmtCount(v) { return v == null ? '—' : String(v); }
+    const order = [
+      ['today', 'Today'],
+      ['yesterday', 'Yesterday'],
+      ['day_before_yesterday', '2 Days Ago'],
+      ['last_7d', 'Last 7 Days'],
+      ['last_30d', 'Last 30 Days'],
+      ['all_lookback', 'All ' + (payload.lookback_days || 90) + 'd'],
+    ];
+
+    let html = '<div class="enh-section" id="enh-top-n-rank-backtest">';
+    html += '<h3>Top-' + (payload.top_n || 10) + ' Rank Backtest — ' + htmlEscape(payload.asset_class || 'EQUITY') +
+            ' <span class="enh-badge enh-badge-neutral">HINDSIGHT REPLAY</span></h3>';
+    html += '<div style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5;">' +
+            'If you had bought the top-' + (payload.top_n || 10) + ' ranked ' +
+            htmlEscape(payload.asset_class || 'EQUITY') + ' picks by score on each day, ' +
+            'this is the realized P&amp;L per window. <strong style="color:#f39c12">Hindsight only — validates the score ranker, does NOT prove forward edge.</strong> ' +
+            (payload.generated_at ? '<span style="color:#94a3b8">Generated ' + htmlEscape(payload.generated_at.slice(0,16).replace('T',' ')) + 'Z.</span>' : '') +
+            '</div>';
+    html += '<div class="enh-grid">';
+    for (const [key, label] of order) {
+      const w = windows[key] || {};
+      const days = w.days != null ? w.days : 0;
+      const picks = w.n_total_picks != null ? w.n_total_picks : 0;
+      const mean = w.mean_daily_pnl_pct;
+      const cum = w.cum_pnl_pct_if_held_daily_topn;
+      const wr = w.wr_pct_across_topn_picks;
+      html += '<div class="enh-card">';
+      html += '<div class="enh-card-title">' + htmlEscape(label) + '</div>';
+      if (picks === 0) {
+        html += '<div class="enh-card-value" style="color:#666">—</div>';
+        html += '<div class="enh-card-sub">no picks created in window</div>';
+      } else {
+        html += '<div class="enh-card-value" style="color:' + pnlColor(cum) + '">' + fmtPnl(cum) + '</div>';
+        html += '<div class="enh-card-sub">' +
+                fmtCount(days) + ' days · ' + fmtCount(picks) + ' picks · WR ' +
+                (wr != null ? wr.toFixed(1) : '—') + '% · mean ' + fmtPnl(mean) + '/day</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+
+    // Per-day detail (today / yesterday / day_before): show which symbols
+    const detailOrder = ['today', 'yesterday', 'day_before_yesterday'];
+    const detailLabels = {today: 'Today', yesterday: 'Yesterday', day_before_yesterday: '2 Days Ago'};
+    let hasDetail = false;
+    for (const k of detailOrder) {
+      if ((detail[k] || {}).picks && detail[k].picks.length) { hasDetail = true; break; }
+    }
+    if (hasDetail) {
+      html += '<details style="margin-top:14px"><summary style="cursor:pointer;color:#06b6d4;font-size:12px;padding:6px 0">' +
+              'Show top-' + (payload.top_n || 10) + ' picks per recent day</summary>';
+      for (const k of detailOrder) {
+        const d = detail[k] || {};
+        if (!d.picks || !d.picks.length) continue;
+        html += '<div style="margin-top:10px"><strong style="color:#cbd5e1;font-size:12px">' +
+                htmlEscape(detailLabels[k]) + ' (' + htmlEscape(d.date || '') + ')</strong> ' +
+                '<span style="color:#94a3b8;font-size:11px">WR ' + (d.wr_pct != null ? d.wr_pct.toFixed(1) : '—') +
+                '% · mean ' + fmtPnl(d.mean_pnl_pct) + ' · cum ' + fmtPnl(d.cum_pnl_pct) + '</span></div>';
+        html += '<table style="width:100%;font-size:11px;margin-top:4px;border-collapse:collapse">' +
+                '<thead><tr><th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">symbol</th>' +
+                '<th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">strategy</th>' +
+                '<th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">dir</th>' +
+                '<th style="text-align:right;padding:4px 6px;color:#94a3b8;font-weight:500">score</th>' +
+                '<th style="text-align:right;padding:4px 6px;color:#94a3b8;font-weight:500">pnl_pct</th>' +
+                '<th style="text-align:left;padding:4px 6px;color:#94a3b8;font-weight:500">status</th></tr></thead><tbody>';
+        for (const p of d.picks) {
+          html += '<tr style="border-top:1px solid rgba(42,42,74,0.4)">' +
+                  '<td style="padding:3px 6px;color:#c4b5fd">' + htmlEscape(p.symbol || '') + '</td>' +
+                  '<td style="padding:3px 6px;color:#cbd5e1">' + htmlEscape(p.strategy || '') + '</td>' +
+                  '<td style="padding:3px 6px">' + htmlEscape(p.direction || '') + '</td>' +
+                  '<td style="padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums">' + (p.score != null ? p.score.toFixed(2) : '—') + '</td>' +
+                  '<td style="padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums;color:' + pnlColor(p.pnl_pct) + '">' + fmtPnl(p.pnl_pct) + '</td>' +
+                  '<td style="padding:3px 6px;color:#94a3b8">' + htmlEscape(p.status || '') + '</td></tr>';
+        }
+        html += '</tbody></table>';
+      }
+      html += '</details>';
+    }
+    html += '<div style="margin-top:10px;font-size:11px;color:#94a3b8">' +
+            'Method: queries <code style="color:#c4b5fd">trading_picks</code> for closed ' +
+            htmlEscape(payload.asset_class || 'EQUITY') + ' rows from the last ' +
+            (payload.lookback_days || 90) + ' days, buckets by created_at day, ranks by score DESC, ' +
+            'takes top-' + (payload.top_n || 10) + ', computes realized pnl_pct. ' +
+            '<strong style="color:#f59e0b">NFA</strong> — validates the score field as a ranker; ' +
+            'does NOT prove forward edge. Pair with <a href="anti_overfit.html" style="color:#06b6d4">DSR audit</a> + walk-forward.' +
+            '</div>';
+    html += '</div>';
+
+    const host = el('enhancements-host') || document.querySelector('.tab-content[data-tab="overview"]') || document.body;
+    const existing = el('enh-top-n-rank-backtest');
+    if (existing) existing.remove();
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+    const node = wrapper.firstElementChild;
+    host.insertBefore(node, host.firstChild);
+  }
+
   // ── Commodity / Futures friendly-name tooltips ───────────────
   // User feedback 2026-05-12: commodity symbols like CT=F, KC=F, GC=F are
   // opaque without context. Add hover tooltips with friendly names + a
@@ -692,12 +819,14 @@
     try { renderTimeWindowBreakdown(D); } catch (e) { console.warn('[Enhancements] Time-Window Leaderboard error:', e); }
     // DB health cards — async; isolated try/catch so a fetch error never breaks other sections
     renderDbHealth().catch(e => console.warn('[Enhancements] DB Health error:', e));
+    // Top-N rank backtest — async; reads data/top_n_rank_backtest.json
+    renderTopNRankBacktest().catch(e => console.warn('[Enhancements] Top-N Rank Backtest error:', e));
     // Commodity / futures friendly-name tooltips — decorate the whole page once
     // after enhancements rendered. Cheap idempotent walk; safe to re-run on
     // dashboard-data-loaded.
     try { attachCommodityTooltips(document.body); } catch (e) { console.warn('[Enhancements] Commodity tooltips error:', e); }
 
-    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health, Commodity Tooltips');
+    console.log('[Dashboard Enhancements] Loaded: System Trends, Strategy Consensus, Time-Window Leaderboard, DB Health, Top-N Backtest, Commodity Tooltips');
   }
 
   // Start on DOM ready or immediately
@@ -711,7 +840,7 @@
   document.addEventListener('dashboard-data-loaded', function () {
     window._enhInitDone = false;
     // Clean up old sections
-    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health'].forEach(id => {
+    ['enh-system-trends', 'enh-strategy-consensus', 'enh-time-window-leaderboard', 'enh-db-health', 'enh-top-n-rank-backtest'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.remove();
     });
