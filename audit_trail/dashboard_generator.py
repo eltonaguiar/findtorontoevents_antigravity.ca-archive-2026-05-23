@@ -5448,6 +5448,11 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "status": status,
             "sample_tier": sample_tier,
             "sizing_allowed": sizing_allowed,
+            # `n` is the canonical alias for resolved_n. Surfaced 2026-05-13
+            # because swarm round 2 (reports/swarm_round_2_etf_commodity_triage_)
+            # had to use closed_n as a proxy when the dashboard only exposed
+            # resolved_n; consumers shouldn't need to know that quirk.
+            "n": n,
             "resolved_n": n,
             "win_rate": wr,
             "total_pnl_pct": round(pnl, 2),
@@ -5457,6 +5462,80 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "min_stable_n": min_stable_n,
         }
     return out
+
+
+def enrich_health_with_recent_window(
+    asset_class_health: dict,
+    recent_closed: list,
+    *,
+    window_days: int = 60,
+    now=None,
+) -> None:
+    """Stamp `pf_60d`, `wr_60d`, `n_60d` onto each class in asset_class_health.
+
+    Detects baseline shifts (e.g., COMMODITY headline PF 4.03 vs historical
+    1.78 — see reports/swarm_round_2_etf_commodity_triage_2026-05-13.md).
+    Compares recent-window edge against full-history; a large divergence
+    flags the headline as either regime change or resolver-baseline shift.
+
+    Mutates `asset_class_health` in place. Fail-open: any per-class error
+    is swallowed so a single bad timestamp can't break the dashboard.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=window_days)
+
+    def _parse_ts(ts):
+        if not ts:
+            return None
+        if isinstance(ts, datetime):
+            return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+        try:
+            return datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            return None
+
+    by_class: dict[str, dict] = {}
+    for r in recent_closed or []:
+        if not isinstance(r, dict):
+            continue
+        ac = str(r.get("asset_class", "") or "").upper()
+        if not ac:
+            continue
+        outc = (r.get("_outcome") or r.get("status") or "").upper()
+        if outc not in ("WIN", "LOSS"):
+            continue
+        ts = _parse_ts(r.get("timestamp") or r.get("close_time"))
+        if ts is None or ts < cutoff:
+            continue
+        slot = by_class.setdefault(ac, {"wins": 0, "losses": 0,
+                                        "win_pnl": 0.0, "loss_pnl": 0.0})
+        try:
+            pnl = float(r.get("pnl_pct", 0) or 0)
+        except (TypeError, ValueError):
+            pnl = 0.0
+        if outc == "WIN":
+            slot["wins"] += 1
+            slot["win_pnl"] += abs(pnl)
+        else:
+            slot["losses"] += 1
+            slot["loss_pnl"] += abs(pnl)
+
+    for ac, agg in by_class.items():
+        if ac not in asset_class_health:
+            continue
+        try:
+            n = agg["wins"] + agg["losses"]
+            if n == 0:
+                continue
+            wr = 100.0 * agg["wins"] / n
+            pf = (agg["win_pnl"] / agg["loss_pnl"]) if agg["loss_pnl"] > 0 else None
+            asset_class_health[ac]["n_60d"] = n
+            asset_class_health[ac]["wr_60d"] = round(wr, 1)
+            asset_class_health[ac]["pf_60d"] = round(pf, 2) if pf is not None else None
+        except Exception:  # pragma: no cover
+            pass
 
 
 def _compute_closed_pnl_concentration_by_source(
@@ -14323,6 +14402,16 @@ def generate():
                  len(_cb_verdicts))
     except Exception as e:
         log.warning("  Drift circuit-breaker wire failed (non-fatal): %s", e)
+
+    # 60-day recent-window enrichment (swarm round 2 follow-up). Surfaces
+    # pf_60d/wr_60d/n_60d so consumers can detect baseline shifts (e.g.,
+    # COMMODITY headline PF 4.03 vs historical 1.78) without reading the
+    # raw closed list. Fail-open: any error is logged and skipped.
+    try:
+        enrich_health_with_recent_window(asset_class_health, recent_closed)
+        log.info("  asset_class_health 60d-window stamped")
+    except Exception as e:
+        log.warning("  60d-window enrichment failed (non-fatal): %s", e)
 
     # ── Opt B: Tier-1 walk-forward promotion gate ──
     # Per reports/tradingview_backtest_benchmark_2026-05-11.md. Re-tier any

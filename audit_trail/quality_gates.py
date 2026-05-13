@@ -5722,6 +5722,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if score < _min_score and not _forward_bypass and not _pair_exc_active:
         return False
 
+    # ETF elite_score floor enforcement (swarm round 3 finding 2026-05-13).
+    # Reports/swarm_round_2_etf_commodity_triage_2026-05-13.md identified
+    # that goldmine_stocks emitted an ETF pick with elite_score=20 (far
+    # below the documented ETF floor of 50). The floor was documented but
+    # never enforced. This is the admission-time root-cause fix, NOT a
+    # strategy blacklist — picks from any system are rejected for an ETF
+    # asset class if their elite_score is below ETF_ELITE_FLOOR.
+    if _ac == "ETF":
+        try:
+            _etf_elite = float(pick.get("elite_score", 0) or 0)
+        except (TypeError, ValueError):
+            _etf_elite = 0.0
+        _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "50") or 50)
+        if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
+            logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
+                         _etf_elite, _etf_floor)
+            return False
+
     # Golden criteria disqualifiers — picks that empirically lose
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()
     health = str(pick.get("health_at_entry", "") or "").lower()
