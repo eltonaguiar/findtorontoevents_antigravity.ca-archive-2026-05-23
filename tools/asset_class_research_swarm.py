@@ -142,8 +142,7 @@ def research_class(cls):
     prompt = PROMPT_TEMPLATE.format(cls=cls, **data)
     panel = [
         ("grok-4", lambda p: call_grok(p)),
-        ("cerebras-qwen-3-235b", lambda p: call_cerebras("qwen-3-235b-a22b-instruct-2507", p)),
-        ("cerebras-gpt-oss-120b", lambda p: call_cerebras("gpt-oss-120b", p)),
+        ("cerebras-llama3.1-8b", lambda p: call_cerebras("llama3.1-8b", p)),
     ]
     results = {}
     for name, fn in panel:
