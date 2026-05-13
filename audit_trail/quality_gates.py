@@ -5502,6 +5502,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── VIX regime gate (opt-in sidecar, EQUITY only) ──
+    # Per reports/equity_vix_regime_breakthrough_20260513.md: VIX<22 filter on
+    # top-5 momentum delivers PF 4.55 / Sharpe 1.98 / MDD 16.8% (vs baseline
+    # PF 2.82 / Sharpe 1.34 / MDD 24.18%). Default OFF — flip via
+    # VIX_REGIME_GATE_ENABLED=1. See audit_trail/vix_regime_gate.py for
+    # full Wiring Plan + shadow-mode operator runbook.
+    try:
+        from audit_trail.vix_regime_gate import should_reject_equity_pick as _vix_reject
+        if _vix_reject(pick):
+            pick["_hf_quality_gate_reason"] = "vix_regime_high_vol"
+            logger.debug(
+                "Smart gate: vix_regime_high_vol (EQUITY pick rejected; VIX > threshold)"
+            )
+            return False
+    except ImportError:
+        pass
+
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
         logger.debug("Smart gate: HF threshold A (BT/FWD decay)")
