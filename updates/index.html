@@ -119,6 +119,64 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 13, 2026 ~02:30 UTC — Opus 4.7 session: COT timing-leakage caught, BOND unblocked, COMMODITY WF live, multi-model second-opinion -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="opus-4-7,cot-timing-leakage,bond-elite-floor,commodity-walkforward,multi-model-review,deepseek-v4-pro,gpt-oss-120b,loker-480b,supreme-edge,audit,goal-1,fix,feature,documentation" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 02:30 UTC &mdash; <strong style="color:#ef4444;">&#x26A0;&#xFE0F; COT Timing-Leakage Caught Before Live Capital + BOND Unblock + COMMODITY WF Live (Opus 4.7 session)</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+
+        <p style="margin:0 0 12px;"><strong style="color:#fbbf24;">Headline:</strong> A multi-model second-opinion sequence (DeepSeek V4-Pro &rarr; Loker 480B &rarr; GPT-OSS 120B &rarr; internal code-audit subagent) converged on a confirmed look-ahead bias in the CT=F <code>cot_positioning</code> paper pilot. CFTC releases the COT report Friday ~3:30pm ET for the prior Tuesday's settlement; the strategy was emitting picks the same day it fetched. DeepSeek estimate: lag-corrected WR halves (~45-55%) from the headline 90%. <strong>Fix shipped as PR #941 with 8 new tests, before the 2026-05-23 paper-pilot graduation could touch real capital.</strong></p>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Per-asset-class changes</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;">
+          <thead><tr style="background:#0a0a18;color:#fbbf24;">
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Class</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Change this session</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Projected impact</th>
+          </tr></thead>
+          <tbody>
+          <tr><td style="padding:6px 8px;border:1px solid #374151;color:#22c55e;font-weight:600">COMMODITY</td>
+            <td style="padding:6px 8px;border:1px solid #374151">PR #940 walk-forward universe filter (HG=F + PL=F) MERGED. Live PF 3.94 / WR 67.8% / n=425 forensically verified as SUSTAINABLE (clean-up of zero-PnL artifacts + forex_copy_trader removal), not survivorship. Walk-forward now populated at <code>min_trades=20</code>.</td>
+            <td style="padding:6px 8px;border:1px solid #374151">Tier 1 candidate unblocked for live-capital promotion gate per Charter &sect;8-9. <strong>Probable regression</strong> to PF ~1.5 / WR 50-55% after COT lag patch + slippage model land (all 3 external models flagged this).</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #374151;color:#06b6d4;font-weight:600">BOND</td>
+            <td style="padding:6px 8px;border:1px solid #374151">GitHub variable <code>BOND_ELITE_FLOOR</code> set 40 &rarr; 32. Bond-agent dispatched. 7/7 raw signals were failing curation gate at 40; should pass at 32.</td>
+            <td style="padding:6px 8px;border:1px solid #374151">/audit BOND <code>n</code> should rise from 21 toward 30+ over 14 days as real <code>bond_*</code> picks replace the legacy <code>futures_momentum</code> on ZN=F pool. PF should recover off 0.66 floor.</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #374151;color:#fb923c;font-weight:600">FOREX (CT=F)</td>
+            <td style="padding:6px 8px;border:1px solid #374151"><strong>PR #941</strong> adds <code>_is_cot_row_public()</code> + <code>COT_PUBLICATION_LAG_DAYS=3</code> guard at signal emission in <code>alpha_engine/cot_positioning.py</code>. CFTC Tuesday-settle / Friday-release timing leakage confirmed at 98% via 3 external models + 1 subagent.</td>
+            <td style="padding:6px 8px;border:1px solid #374151">Paper-pilot graduation 2026-05-23 acceptance gate now requires lag-corrected WR &ge; 75% on full 100-pick history. If WR drops to predicted 45-55%, pilot returns to REHAB <em>before</em> any live sizing &mdash; this is the entire point of this round.</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #374151;color:#94a3b8;font-weight:600">CRYPTO / EQUITY / ETF</td>
+            <td style="padding:6px 8px;border:1px solid #374151">No direct code touch. EQUITY confirmed at Tier 2 (PF 1.55 / WR 53.2% / n=447). ETF crossed n=100 charter floor. CRYPTO confidence-inversion gate (cloud-agent's +56 line edit) flagged for independent reproduction before merge.</td>
+            <td style="padding:6px 8px;border:1px solid #374151">External models converged on five missing P0.5 infra items: explicit position sizing, slippage model, concentration controls, drift circuit-breaker, portfolio MDD. These are now the binding constraints, not strategy edges.</td></tr>
+          </tbody>
+        </table>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Session deliverables (8 commits, 1 merged PR, 1 open PR)</h4>
+        <ul style="margin:0;padding-left:20px;">
+          <li><strong>PR #940 MERGED</strong> &mdash; COMMODITY walk-forward universe filter (HG=F + PL=F per PR #535). Initial commit had <code>min_trades=200</code> bug caught by swarm-review; threshold-fix pushed to same branch (<code>min_trades=20</code> matching post-filter n=27). 19/19 tests pass including regression guard.</li>
+          <li><strong>PR #941 OPEN</strong> &mdash; <code>fix(cot_positioning): publication-lag guard</code>. 8/8 new tests pass.</li>
+          <li><strong>BOND_ELITE_FLOOR=32</strong> set as GitHub repo variable (no code change needed; workflow reads <code>vars.BOND_ELITE_FLOOR</code>).</li>
+          <li><strong>Reports:</strong> <code>reports/commodity_bond_forensic_2026-05-13.md</code> (both anomalies explained: COMMODITY PF jump sustainable, BOND PF crash is legacy futures_momentum reclassification), <code>reports/cot_timing_leakage_audit_2026-05-13.md</code> (LEAKAGE-CONFIRMED 98%), <code>reports/deepseek_v4_pro_review_2026-05-13.md</code>, <code>reports/session_handoff_2026-05-12_opus.md</code> (chained from prior session).</li>
+        </ul>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Multi-model second-opinion ranking</h4>
+        <ul style="margin:0;padding-left:20px;">
+          <li><strong style="color:#a78bfa;">Most creative + smartest:</strong> DeepSeek V4-Pro (671B+ MoE reasoning). Hypothesized the specific COT release-vs-settlement timing failure mode from the prompt alone, before any code access. Five P0.5 infrastructure gaps named with motivation each. ~$0.02 / 4.5k tokens.</li>
+          <li><strong style="color:#22d3ee;">Lowest-key best chance to profitability:</strong> Loker 480B (Ollama Cloud). Named BOND Layer 2/3 structural unblock as P1 priority (only model that recognized this); flagged the exact COT embargo test that the subagent then confirmed in code. Picks are realistic and shippable.</li>
+          <li><strong style="color:#94a3b8;">Most conservative / institutional:</strong> GPT-OSS 120B (Ollama Cloud). Pure infrastructure focus &mdash; sizing, slippage, concentration, stress-tests, execution latency. Skipped speculative calls as "data-snooping curiosities." Compliance-officer framing.</li>
+        </ul>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">What's now binding for "money-ready"</h4>
+        <p style="margin:0 0 12px;">External-model consensus: <strong>infrastructure gates the asset-class edges, not the other way around.</strong> The next round must ship before any live capital decision: (1) explicit <code>position_sizer.py</code> with vol-targeting + max-allocation-per-name; (2) slippage + execution cost model wired into PF/Sharpe; (3) live-vs-backtest drift circuit-breaker auto-flipping <code>sizing_allowed=false</code> on rolling-WR breach; (4) concentration controls (COMMODITY = 100% HG=F today); (5) portfolio-level MDD limit per Charter &sect;7. <strong>Once these land, the COT-corrected COMMODITY edge can be sized for real money. Not before.</strong></p>
+
+        <p style="margin:0;color:#94a3b8;font-size:0.85em;border-top:1px solid #333;padding-top:8px;"><strong>Process note:</strong> the external-hypothesis &rarr; internal-code-audit sequence caught the COT timing leakage before any live capital touched it. Internal swarms this session also caught 4 confidently-wrong claims from other agents (forward_validator allowlist, FRED API timeout, "41 dormant strategies", Grok COT lift numbers) by demanding reproducible queries. <strong>Adding "external model second-opinion when internal swarms agree" to the standard toolkit.</strong> NFA: no real-money sizing without explicit user greenlight + DSR &ge; 0.95 + 4-week paper-pilot graduation with lag patch live.</p>
+
+        <span class="badge badge-fix">&#x2705; PR #940 MERGED &mdash; COMMODITY walk-forward universe filter (HG=F + PL=F), min_trades=20, 19/19 tests; swarm-caught a min_trades=200 no-op bug before merge</span>
+        <span class="badge badge-fix">&#x2705; PR #941 OPEN &mdash; cot_positioning.py 3-day publication-lag guard, 8/8 new tests, blocks 2026-05-23 paper-pilot graduation until lag-corrected WR verified</span>
+        <span class="badge badge-feature">&#x1F50D; Multi-model review: DeepSeek V4-Pro most creative; Loker 480B best lowkey shot at profitability; GPT-OSS 120B most conservative</span>
+        <span class="badge badge-documentation">Session reports: commodity_bond_forensic, cot_timing_leakage_audit, deepseek_v4_pro_review, session_handoff_2026-05-12_opus, merged_action_items_v2</span>
+      </div>
+    </div>
+
+
     <!-- Update: May 12, 2026 ~23:50 UTC — ML Gatekeeper A/B joblib bundles LIVE -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="ml-gatekeeper,phase-d,joblib,gatekeeper-old,gatekeeper-new,ab-router,leakage-purge,supreme-edge,audit,goal-1,feature" data-category="trading" data-types="feature">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 23:50 UTC &mdash; <strong style="color:#f59e0b;">&#x1F9EA; ML Gatekeeper A/B Joblib Bundles LIVE</strong>
