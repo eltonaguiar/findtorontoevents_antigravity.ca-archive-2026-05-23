@@ -336,7 +336,14 @@ def forex_macd_rsi_divergence(data: dict[str, pd.DataFrame]) -> list[dict]:
         if float(close.iloc[-1]) < float(sma200.iloc[-1]):
             continue  # Regime gate: divergence only valid in established uptrend
 
-        macd_line, macd_signal, macd_hist = macd(close)
+        # `macd()` returns dict['macd','signal','histogram'] (see
+        # alpha_engine/indicators.py:119-127), NOT a 3-tuple. Tuple-unpacking
+        # would yield string keys and crash on .iloc[-1]. Reviewer caught
+        # this on 2026-05-13.
+        macd_data = macd(close)
+        macd_line = macd_data["macd"]
+        macd_signal = macd_data["signal"]
+        macd_hist = macd_data["histogram"]
         rsi14 = rsi(close, 14)
         if pd.isna(macd_hist.iloc[-1]) or pd.isna(rsi14.iloc[-1]):
             continue
@@ -589,7 +596,14 @@ def futures_bollinger_squeeze_break(
         if pd.isna(close.iloc[-1]) or float(close.iloc[-1]) <= 0:
             continue
 
-        upper, middle, lower = bollinger_bands(close, period=20, std_dev=2.0)
+        # `bollinger_bands()` signature is (close, period=20, num_std=2.0) and
+        # returns dict['upper','middle','lower'] (alpha_engine/indicators.py:163).
+        # Previous code used wrong kwarg `std_dev` + tuple-unpack — would
+        # crash with TypeError before any output. Reviewer caught 2026-05-13.
+        bb = bollinger_bands(close, period=20, num_std=2.0)
+        upper = bb["upper"]
+        middle = bb["middle"]
+        lower = bb["lower"]
         if pd.isna(upper.iloc[-1]) or pd.isna(lower.iloc[-1]):
             continue
 
