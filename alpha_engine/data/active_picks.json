@@ -473,7 +473,7 @@
     "current_price": 19.059999465942383,
     "unrealized_pnl_pct": 0.014369,
     "high_water_mark": 19.059999465942383,
-    "_market_mods": "BTC.D×0.95",
+    "_market_mods": "BTC.D\u00d70.95",
     "btc_24h_change": 0.866,
     "strategy_encoded": 0.76,
     "direction_market_alignment": 0.0866,
@@ -1056,7 +1056,7 @@
     "current_price": 19.059999465942383,
     "unrealized_pnl_pct": 0.014369,
     "high_water_mark": 19.059999465942383,
-    "_market_mods": "BTC.D×0.95",
+    "_market_mods": "BTC.D\u00d70.95",
     "btc_24h_change": 0.866,
     "strategy_encoded": 0.23,
     "direction_market_alignment": 0.0114,
@@ -1181,7 +1181,7 @@
     "current_price": 19.059999465942383,
     "unrealized_pnl_pct": 0.014369,
     "high_water_mark": 19.059999465942383,
-    "_market_mods": "BTC.D×0.95",
+    "_market_mods": "BTC.D\u00d70.95",
     "btc_24h_change": 0.866,
     "strategy_encoded": 0.23,
     "direction_market_alignment": 0.0114,
@@ -6437,7 +6437,10 @@
     "strategy_distinct_symbols": 0,
     "strategy_concentration_warning": "",
     "strategy_concentration_risk": "NONE",
-    "strategy_concentration_penalty": 0
+    "strategy_concentration_penalty": 0,
+    "entry_time": "2026-05-13T06:37:54.241058+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_futures_bb_mean_reversion::HG=F::2026-05-13_0637",
@@ -6522,7 +6525,10 @@
     "strategy_distinct_symbols": 0,
     "strategy_concentration_warning": "",
     "strategy_concentration_risk": "NONE",
-    "strategy_concentration_penalty": 0
+    "strategy_concentration_penalty": 0,
+    "entry_time": "2026-05-13T06:37:54.241622+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_futures_bb_mean_reversion::ZS=F::2026-05-13_0637",
@@ -6607,7 +6613,10 @@
     "strategy_distinct_symbols": 0,
     "strategy_concentration_warning": "",
     "strategy_concentration_risk": "NONE",
-    "strategy_concentration_penalty": 0
+    "strategy_concentration_penalty": 0,
+    "entry_time": "2026-05-13T06:37:54.242232+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_cot_positioning::CT=F::2026-05-13_0637",
@@ -6692,93 +6701,10 @@
     "strategy_distinct_symbols": 2,
     "strategy_concentration_warning": "WARNING: 104.8% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from +1.4% to -0.1%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -15
-  },
-  {
-    "id": "multi_asset_cftc_cot_commercial_signal::ZS=F::2026-05-13_0638",
-    "strategy": "cftc_cot_commercial_signal",
-    "symbol": "ZS=F",
-    "category": "commodity",
-    "signal_type": "SELL",
-    "direction": "SHORT",
-    "entry_price": 1224.0,
-    "entry_date": "2026-05-13",
-    "timestamp": "2026-05-13T06:38:20.332993+00:00",
-    "take_profit": 1193.857143,
-    "stop_loss": 1246.607143,
-    "confidence": 0.628,
-    "ml_score": 0.628,
-    "risk_reward": 1.33,
-    "reason": "CFTC COT proxy (API unavailable): Weekly RSI=85 extreme overbought (>75); Commercials likely distributing (proxy). Soybeans.",
-    "status": "OPEN",
-    "source_system": "multi_asset_copytrader",
-    "forward_test_only": true,
-    "exit_price": null,
-    "exit_date": null,
-    "closed_at": null,
-    "pnl_pct": null,
-    "hold_days": null,
-    "asset_class": "COMMODITY",
-    "forward_trades": 0,
-    "forward_wr": 0.0,
-    "forward_validated": false,
-    "source_strategy_type": "reverse_engineered_multi_asset",
-    "extra": {
-      "rsi_weekly": 84.9,
-      "sma_250": 1078.473,
-      "vol_ratio": 0.19,
-      "atr": 15.0714,
-      "data_source": "rsi_seasonal_proxy"
-    },
-    "pnl_dollar": null,
-    "elite_score": 26.200000000000003,
-    "elite_breakdown": {
-      "forward_wr": 8.2,
-      "_forward_wr_raw": 0.8387,
-      "_forward_wr_pre_concentration": 33,
-      "forward_pnl": 6,
-      "_forward_pnl_raw": 3.63,
-      "ml_score": 15,
-      "confidence": 9,
-      "regime_match": 0,
-      "technical_alignment": 3,
-      "sector_rotation": 0,
-      "strategy_concentration_penalty": -15,
-      "_strategy_top_symbol": "CT=F",
-      "_strategy_top_symbol_pnl_pct": 100.0,
-      "_strategy_distinct_symbols": 1,
-      "_strategy_concentration_risk": "HIGH",
-      "_strategy_concentration_multiplier": 0.25
-    },
-    "elite_grade": "D",
-    "ml_composite_score": 26.200000000000003,
-    "ml_composite_breakdown": {
-      "forward_wr": 8.2,
-      "_forward_wr_raw": 0.8387,
-      "_forward_wr_pre_concentration": 33,
-      "forward_pnl": 6,
-      "_forward_pnl_raw": 3.63,
-      "ml_score": 15,
-      "confidence": 9,
-      "regime_match": 0,
-      "technical_alignment": 3,
-      "sector_rotation": 0,
-      "strategy_concentration_penalty": -15,
-      "_strategy_top_symbol": "CT=F",
-      "_strategy_top_symbol_pnl_pct": 100.0,
-      "_strategy_distinct_symbols": 1,
-      "_strategy_concentration_risk": "HIGH",
-      "_strategy_concentration_multiplier": 0.25
-    },
-    "ml_composite_grade": "D",
-    "method_a_score": 49,
-    "method_a_grade": "C",
-    "strategy_top_symbol": "CT=F",
-    "strategy_top_symbol_pnl_pct": 100.0,
-    "strategy_distinct_symbols": 1,
-    "strategy_concentration_warning": "WARNING: 100.0% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from +1.1% to +0.0%.",
-    "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -15
+    "strategy_concentration_penalty": -15,
+    "entry_time": "2026-05-13T06:37:54.391428+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_futures_momentum::SI=F::2026-05-13_0637",
@@ -6863,7 +6789,10 @@
     "strategy_distinct_symbols": 4,
     "strategy_concentration_warning": "WARNING: 44.4% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from -0.9% to -0.5%.",
     "strategy_concentration_risk": "MODERATE",
-    "strategy_concentration_penalty": -4
+    "strategy_concentration_penalty": -4,
+    "entry_time": "2026-05-13T06:37:54.247434+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_futures_momentum::HG=F::2026-05-13_0637",
@@ -6948,7 +6877,10 @@
     "strategy_distinct_symbols": 4,
     "strategy_concentration_warning": "WARNING: 44.4% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from -0.9% to -0.5%.",
     "strategy_concentration_risk": "MODERATE",
-    "strategy_concentration_penalty": -4
+    "strategy_concentration_penalty": -4,
+    "entry_time": "2026-05-13T06:37:54.247623+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_futures_momentum::CT=F::2026-05-13_0637",
@@ -7033,7 +6965,10 @@
     "strategy_distinct_symbols": 4,
     "strategy_concentration_warning": "WARNING: 44.4% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from -0.9% to -0.5%.",
     "strategy_concentration_risk": "MODERATE",
-    "strategy_concentration_penalty": -4
+    "strategy_concentration_penalty": -4,
+    "entry_time": "2026-05-13T06:37:54.247811+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_forex_carry_momentum::AUDJPY=X::2026-05-13_0637",
@@ -7117,7 +7052,10 @@
     "strategy_distinct_symbols": 5,
     "strategy_concentration_warning": "WARNING: 34.8% of total PnL comes from AUDJPY=X. Removing AUDJPY=X changes strategy PnL from -0.4% to -0.2%.",
     "strategy_concentration_risk": "MODERATE",
-    "strategy_concentration_penalty": -3
+    "strategy_concentration_penalty": -3,
+    "entry_time": "2026-05-13T06:37:52.436071+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_stocks_rsi2_pullback::GOOGL::2026-05-13_0637",
@@ -7201,7 +7139,10 @@
     "strategy_distinct_symbols": 6,
     "strategy_concentration_warning": "WARNING: 307.4% of total PnL comes from AMD. Removing AMD changes strategy PnL from +0.1% to +0.4%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:37:54.393388+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_stocks_rsi2_pullback::AMZN::2026-05-13_0637",
@@ -7285,7 +7226,10 @@
     "strategy_distinct_symbols": 6,
     "strategy_concentration_warning": "WARNING: 307.4% of total PnL comes from AMD. Removing AMD changes strategy PnL from +0.1% to +0.4%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:37:54.393674+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_stocks_rsi2_pullback::AVGO::2026-05-13_0637",
@@ -7369,7 +7313,10 @@
     "strategy_distinct_symbols": 6,
     "strategy_concentration_warning": "WARNING: 307.4% of total PnL comes from AMD. Removing AMD changes strategy PnL from +0.1% to +0.4%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:37:54.398489+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_futures_momentum::PL=F::2026-05-13_0637",
@@ -7454,7 +7401,10 @@
     "strategy_distinct_symbols": 4,
     "strategy_concentration_warning": "WARNING: 44.4% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from -0.9% to -0.5%.",
     "strategy_concentration_risk": "MODERATE",
-    "strategy_concentration_penalty": -4
+    "strategy_concentration_penalty": -4,
+    "entry_time": "2026-05-13T06:37:54.248010+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "cta_cross_asset_tsmom::NG=F::2026-05-13_0638",
@@ -7545,7 +7495,10 @@
     "strategy_distinct_symbols": 3,
     "strategy_concentration_warning": "WARNING: 222.2% of total PnL comes from CL=F. Removing CL=F changes strategy PnL from -0.0% to +0.0%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:38:25.249015+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_cot_positioning::NG=F::2026-05-13_0637",
@@ -7630,7 +7583,10 @@
     "strategy_distinct_symbols": 2,
     "strategy_concentration_warning": "WARNING: 104.8% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from +1.4% to -0.1%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -15
+    "strategy_concentration_penalty": -15,
+    "entry_time": "2026-05-13T06:37:54.390060+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_cot_positioning::ZW=F::2026-05-13_0637",
@@ -7715,7 +7671,10 @@
     "strategy_distinct_symbols": 2,
     "strategy_concentration_warning": "WARNING: 104.8% of total PnL comes from CT=F. Removing CT=F changes strategy PnL from +1.4% to -0.1%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -15
+    "strategy_concentration_penalty": -15,
+    "entry_time": "2026-05-13T06:37:54.390475+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "cta_cross_asset_tsmom::USDJPY=X::2026-05-13_0638",
@@ -7806,7 +7765,10 @@
     "strategy_distinct_symbols": 3,
     "strategy_concentration_warning": "WARNING: 222.2% of total PnL comes from CL=F. Removing CL=F changes strategy PnL from -0.0% to +0.0%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:38:25.259069+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_ig_contrarian_sentiment::USDJPY=X::2026-05-13_0638",
@@ -7891,7 +7853,10 @@
     "strategy_distinct_symbols": 11,
     "strategy_concentration_warning": "WARNING: 177.1% of total PnL comes from EURJPY=X. Removing EURJPY=X changes strategy PnL from -0.1% to +0.1%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:38:04.351487+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_ig_contrarian_sentiment::CADJPY=X::2026-05-13_0638",
@@ -7976,7 +7941,10 @@
     "strategy_distinct_symbols": 11,
     "strategy_concentration_warning": "WARNING: 177.1% of total PnL comes from EURJPY=X. Removing EURJPY=X changes strategy PnL from -0.1% to +0.1%.",
     "strategy_concentration_risk": "HIGH",
-    "strategy_concentration_penalty": -12
+    "strategy_concentration_penalty": -12,
+    "entry_time": "2026-05-13T06:38:04.353285+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none"
   },
   {
     "id": "multi_asset_forex_carry_momentum::NZDUSD=X::2026-05-13_0637",
@@ -8186,112 +8154,149 @@
     "va_cohort_id": "none"
   },
   {
-    "id": "pm_consensus_BNBUSDT_202605130631",
+    "id": "pm_consensus_BNBUSDT_202605130742",
     "strategy": "prediction_market_consensus",
     "symbol": "BNBUSDT",
     "category": "crypto",
     "signal_type": "BUY",
     "direction": "LONG",
-    "entry_price": 677.49,
+    "entry_price": 678.67,
     "entry_date": "2026-05-13",
-    "take_profit": 694.42725,
-    "stop_loss": 667.32765,
-    "confidence": 0.692,
+    "take_profit": 695.63675,
+    "stop_loss": 668.48995,
+    "confidence": 0.702,
     "ml_score": 0.0,
     "status": "OPEN",
     "source_system": "prediction_market_agents",
     "source": "prediction_market_agents",
     "consensus_data": {
-      "score": 0.1772,
+      "score": 0.19,
       "num_sources": 1,
       "sources": [
         "kalshi_signal_agent"
       ],
       "high_conviction": false,
-      "long_score": 0.1772,
+      "long_score": 0.19,
       "short_score": 0
     },
     "whale_data": null,
     "momentum_data": null,
     "kalshi_data": null,
-    "reason": "Prediction market consensus: 1 sources agree LONG BNBUSDT (score: 0.18, moderate). Sources: kalshi_signal_agent",
-    "timestamp": "2026-05-13T06:31:25.623192+00:00",
-    "created_at": "2026-05-13T06:31:25.627280+00:00",
-    "entry_time": "2026-05-13T06:31:25.623192+00:00",
+    "reason": "Prediction market consensus: 1 sources agree LONG BNBUSDT (score: 0.19, moderate). Sources: kalshi_signal_agent",
+    "timestamp": "2026-05-13T07:42:39.576947+00:00",
+    "created_at": "2026-05-13T07:42:39.581187+00:00",
+    "entry_time": "2026-05-13T07:42:39.576947+00:00",
     "hf_conviction_tier": "UNKNOWN",
     "va_cohort_id": "none",
     "asset_class": "CRYPTO"
   },
   {
-    "id": "pm_consensus_XRPUSDT_202605130631",
+    "id": "pm_consensus_XRPUSDT_202605130742",
     "strategy": "prediction_market_consensus",
     "symbol": "XRPUSDT",
     "category": "crypto",
     "signal_type": "BUY",
     "direction": "LONG",
-    "entry_price": 1.4567,
+    "entry_price": 1.4621,
     "entry_date": "2026-05-13",
-    "take_profit": 1.4931175,
-    "stop_loss": 1.4348495,
-    "confidence": 0.677,
+    "take_profit": 1.4986525,
+    "stop_loss": 1.4401685,
+    "confidence": 0.678,
     "ml_score": 0.0,
     "status": "OPEN",
     "source_system": "prediction_market_agents",
     "source": "prediction_market_agents",
     "consensus_data": {
-      "score": 0.1588,
+      "score": 0.1604,
       "num_sources": 1,
       "sources": [
         "kalshi_signal_agent"
       ],
       "high_conviction": false,
-      "long_score": 0.1588,
+      "long_score": 0.1604,
       "short_score": 0
     },
     "whale_data": null,
     "momentum_data": null,
     "kalshi_data": null,
     "reason": "Prediction market consensus: 1 sources agree LONG XRPUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent",
-    "timestamp": "2026-05-13T06:31:25.623192+00:00",
-    "created_at": "2026-05-13T06:31:25.627280+00:00",
-    "entry_time": "2026-05-13T06:31:25.623192+00:00",
+    "timestamp": "2026-05-13T07:42:39.576947+00:00",
+    "created_at": "2026-05-13T07:42:39.581187+00:00",
+    "entry_time": "2026-05-13T07:42:39.576947+00:00",
     "hf_conviction_tier": "UNKNOWN",
     "va_cohort_id": "none",
     "asset_class": "CRYPTO"
   },
   {
-    "id": "pm_consensus_DOGEUSDT_202605130631",
+    "id": "pm_consensus_ETHUSDT_202605130742",
     "strategy": "prediction_market_consensus",
-    "symbol": "DOGEUSDT",
+    "symbol": "ETHUSDT",
     "category": "crypto",
     "signal_type": "SELL",
     "direction": "SHORT",
-    "entry_price": 0.11236,
+    "entry_price": 2300.65,
     "entry_date": "2026-05-13",
-    "take_profit": 0.109551,
-    "stop_loss": 0.1140454,
-    "confidence": 0.674,
+    "take_profit": 2243.13375,
+    "stop_loss": 2335.15975,
+    "confidence": 0.676,
     "ml_score": 0.0,
     "status": "OPEN",
     "source_system": "prediction_market_agents",
     "source": "prediction_market_agents",
     "consensus_data": {
-      "score": 0.1546,
+      "score": 0.1574,
       "num_sources": 1,
       "sources": [
         "kalshi_signal_agent"
       ],
       "high_conviction": false,
       "long_score": 0,
-      "short_score": 0.1546
+      "short_score": 0.1574
     },
     "whale_data": null,
     "momentum_data": null,
     "kalshi_data": null,
-    "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.15, moderate). Sources: kalshi_signal_agent",
-    "timestamp": "2026-05-13T06:31:25.623192+00:00",
-    "created_at": "2026-05-13T06:31:25.627280+00:00",
-    "entry_time": "2026-05-13T06:31:25.623192+00:00",
+    "reason": "Prediction market consensus: 1 sources agree SHORT ETHUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent",
+    "timestamp": "2026-05-13T07:42:39.576947+00:00",
+    "created_at": "2026-05-13T07:42:39.581187+00:00",
+    "entry_time": "2026-05-13T07:42:39.576947+00:00",
+    "hf_conviction_tier": "UNKNOWN",
+    "va_cohort_id": "none",
+    "asset_class": "CRYPTO"
+  },
+  {
+    "id": "pm_consensus_DOGEUSDT_202605130742",
+    "strategy": "prediction_market_consensus",
+    "symbol": "DOGEUSDT",
+    "category": "crypto",
+    "signal_type": "SELL",
+    "direction": "SHORT",
+    "entry_price": 0.11233,
+    "entry_date": "2026-05-13",
+    "take_profit": 0.10952175,
+    "stop_loss": 0.11401495,
+    "confidence": 0.674,
+    "ml_score": 0.0,
+    "status": "OPEN",
+    "source_system": "prediction_market_agents",
+    "source": "prediction_market_agents",
+    "consensus_data": {
+      "score": 0.1552,
+      "num_sources": 1,
+      "sources": [
+        "kalshi_signal_agent"
+      ],
+      "high_conviction": false,
+      "long_score": 0,
+      "short_score": 0.1552
+    },
+    "whale_data": null,
+    "momentum_data": null,
+    "kalshi_data": null,
+    "reason": "Prediction market consensus: 1 sources agree SHORT DOGEUSDT (score: 0.16, moderate). Sources: kalshi_signal_agent",
+    "timestamp": "2026-05-13T07:42:39.576947+00:00",
+    "created_at": "2026-05-13T07:42:39.581187+00:00",
+    "entry_time": "2026-05-13T07:42:39.576947+00:00",
     "hf_conviction_tier": "UNKNOWN",
     "va_cohort_id": "none",
     "asset_class": "CRYPTO"
