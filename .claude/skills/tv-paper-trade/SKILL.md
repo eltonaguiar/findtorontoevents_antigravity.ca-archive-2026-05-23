@@ -53,6 +53,27 @@ Returned string must match target. If not, repeat steps 1-2.
 mcp__tradingview-desktop__chart_set_symbol(symbol="BINANCE:BTCUSDT")
 ```
 
+### Step 1.5: PCG-5 PORTFOLIO-CONSTRUCTION GATE CHECK (NEW — 2026-05-12, shadow-mode default)
+
+Before any side-control click, run the pick through `audit_trail/portfolio_gates.py::evaluate_pick()`. Verdict actions:
+
+- `APPROVE` — proceed normally
+- `APPROVE_HALF` — Gate 5 demoted the class to `risk_on_beta`; halve the size (`pick.qty *= 0.5`) then proceed
+- `NET` — opposite-direction position on another account; close that first then re-evaluate
+- `REJECT` — STOP. Document the rejection rationale in the trade journal. Do not place the trade.
+
+Shadow mode (`PCG5_ENFORCE=0`, default): caller logs the verdict via `evaluate_pick` (auto-writes to `audit_dashboard/data/pcg5_log.json`) but is FREE to ignore. Phase 2 (after 7d shadow + acceptance gate clears): switch to `PCG5_ENFORCE=1` and respect REJECT.
+
+Required pick fields for evaluator: `pick_id, account, symbol, direction, asset_class, size_usd`. Optional but recommended: `thesis_catalyst` (Gate 1 catalyst override), `unrealized_pnl_pct` per-position (Gate 4), `sl_at_breakeven/partial_close_done/trailing_stop_armed` flags.
+
+```python
+from audit_trail.portfolio_gates import evaluate_pick
+v = evaluate_pick(my_pick, all_positions=cross_account_positions)
+# Honor v["action"]: APPROVE / APPROVE_HALF / NET / REJECT
+```
+
+5 gates run: REGIME_DIRECTIONAL (Gate 1), CROSS_ACCOUNT_NET_POSITION (Gate 2), CONCENTRATION_REJECT (Gate 3), PROFIT_LOCK_SCAN (Gate 4), CROSS_CLASS_CORRELATION_DEMOTE (Gate 5). Full spec: `DAILY_IDEAS.MD` 2026-05-12 PCG-5 entry.
+
 ### Step 2: Set Order Type to Market
 ```
 mcp__tradingview-desktop__ui_click(by="text", value="Market")
