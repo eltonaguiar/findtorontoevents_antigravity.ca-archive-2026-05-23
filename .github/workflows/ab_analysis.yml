@@ -22,8 +22,17 @@ on:
       - 'tools/cot_step7_friction_adjusted_mc.py'
       - 'tools/correlation_regime_sidecar.py'
       - 'tools/verify_system_pf.py'
+      - 'tools/cot_fetcher_socrata.py'
       - '.github/workflows/ab_analysis.yml'
   workflow_dispatch:
+
+# 2026-05-13 fix: prior manual dispatches (25771688329, 25773705562)
+# kept getting cancelled at Checkout because every push to main fired
+# the push-trigger above which superseded them via default concurrency.
+# Allow in-flight runs to complete; serialize new runs in same group.
+concurrency:
+  group: ab-analysis
+  cancel-in-progress: false
 
 permissions:
   contents: write

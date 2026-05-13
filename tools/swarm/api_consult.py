@@ -404,6 +404,21 @@ def call_openai_compat(provider: str, prompt: str, model_override: str | None,
               "presence_penalty", "frequency_penalty"):
         if k in s:
             body[k] = s[k]
+    # 2026-05-13: reasoning-effort support. Opt-in via env or sampling override.
+    # Whitelist engines known to honor the OpenAI-compat `reasoning_effort` field:
+    #   xai          (Grok-4 supports low|medium|high; Grok-3 ignores silently)
+    #   openrouter   (forwards to upstream — works for o1 / claude-3.7-sonnet routing)
+    #   opencode     (Grok-4.x backend per self-id)
+    # For other engines we DON'T inject — silent-ignore is fine but cleaner to skip.
+    _REASONING_SUPPORTED = {"xai", "openrouter", "opencode"}
+    _reasoning = s.get("reasoning_effort") or os.environ.get(
+        f"{provider.upper()}_REASONING_EFFORT"
+    ) or os.environ.get("SWARM_REASONING_EFFORT")
+    if _reasoning and provider in _REASONING_SUPPORTED:
+        _val = str(_reasoning).strip().lower()
+        if _val in ("low", "medium", "high", "minimal", "max"):
+            # Normalize alias: 'max' -> 'high' (xai's API tops at 'high')
+            body["reasoning_effort"] = "high" if _val == "max" else _val
     meta = _empty_meta()
     # Provider-specific extra headers. OpenRouter requires (well, strongly
     # encourages) HTTP-Referer + X-Title — used for per-app rate-limit

@@ -1,83 +1,64 @@
 {
-  "checked_at": "2026-05-12T06:08:39Z",
-  "active_picks_total": 44,
+  "checked_at": "2026-05-13T04:12:07Z",
+  "active_picks_total": 40,
   "edge_picks_found": [],
   "blocked_candidates": [
-    {
-      "symbol": "SOLUSDT",
-      "source_system": "super_signals",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "block_reason": "confidence >= 0.90"
-    },
-    {
-      "symbol": "ATOMUSDT",
-      "source_system": "super_signals",
-      "strategy": "super signal (super) via claude_gainer_st",
-      "direction": "LONG",
-      "confidence": 0.99,
-      "block_reason": "confidence >= 0.90"
-    },
-    {
-      "symbol": "UNIUSDT",
-      "source_system": "aggregated_picks",
-      "strategy": "strong consensus (rapid_fire, claude_gainer_st, incubator_gainer)",
-      "direction": "LONG",
-      "confidence": 0.665,
-      "block_reason": "source_system not exactly claude_gainer_st"
-    }
+    {"symbol": "BTCUSDT", "source_system": "prediction_market_consensus", "strategy": "prediction_market_consensus", "direction": "LONG", "confidence": 0.874, "block_reason": "blocked source: prediction_market_consensus"},
+    {"symbol": "SOLUSDT", "source_system": "prediction_market_consensus", "strategy": "prediction_market_consensus", "direction": "LONG", "confidence": 0.874, "block_reason": "blocked source: prediction_market_consensus"},
+    {"symbol": "SUIUSDT", "source_system": "super_signals", "strategy": "super signal (super) via ml_crypto_pred", "direction": "LONG", "confidence": 0.918, "block_reason": "confidence >= 0.90"},
+    {"symbol": "INJUSDT", "source_system": "super_signals", "strategy": "super signal (super) via kimi", "direction": "LONG", "confidence": 0.99, "block_reason": "confidence >= 0.90"},
+    {"symbol": "SPY", "source_system": "super_signals", "strategy": "super signal (strong) via kimi", "direction": "LONG", "confidence": 0.99, "block_reason": "confidence >= 0.90"},
+    {"symbol": "QQQ", "source_system": "super_signals", "strategy": "super signal (strong) via kimi", "direction": "LONG", "confidence": 0.99, "block_reason": "confidence >= 0.90"},
+    {"symbol": "ATOMUSDT", "source_system": "super_signals", "strategy": "super signal (strong) via claude_gainer_st", "direction": "LONG", "confidence": 0.99, "block_reason": "confidence >= 0.90"},
+    {"symbol": "NEARUSDT", "source_system": "super_signals", "strategy": "super signal (super) via claude_gainer_st", "direction": "LONG", "confidence": 0.99, "block_reason": "confidence >= 0.90"},
+    {"symbol": "AMD", "source_system": "regime_terminal", "strategy": "regime_terminal", "direction": "LONG", "confidence": 1.0, "block_reason": "confidence >= 0.90"},
+    {"symbol": "AAPL", "source_system": "regime_terminal", "strategy": "regime_terminal", "direction": "LONG", "confidence": 0.9858, "block_reason": "confidence >= 0.90"},
+    {"symbol": "NZDUSD=X", "source_system": "regime_terminal", "strategy": "regime_terminal", "direction": "LONG", "confidence": 0.9995, "block_reason": "confidence >= 0.90"},
+    {"symbol": "ZKUSDT", "source_system": "alpha_engine", "strategy": "ml_enhanced_ZKUSDT_4h_D_ensemble_stack", "direction": "LONG", "confidence": 0.705, "block_reason": "alpha_engine LONG blocked (37% WR)"}
   ],
   "data_freshness": {
     "okx_picks": {
       "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-05-12T06:08:07Z",
-      "age_seconds": 32,
+      "last_modified": "2026-05-13T04:11:37Z",
       "stale": false
     },
     "bybit_picks": {
       "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-05-12T06:08:07Z",
-      "age_seconds": 32,
+      "last_modified": "2026-05-13T04:11:37Z",
       "stale": false
     },
     "bitget_picks": {
       "path": "copy_trader_intel/data/bitget_picks.json",
       "last_modified": "2026-05-09T07:32:10Z",
-      "age_seconds": 256229,
-      "stale": true
+      "stale": true,
+      "note": "4+ days old — pipeline may be down"
     },
     "polymarket_picks": {
       "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-05-12T06:08:07Z",
-      "age_seconds": 32,
+      "last_modified": "2026-05-13T04:11:37Z",
       "stale": false
     },
     "highscore_active_picks": {
       "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-05-12T06:08:07Z",
-      "age_seconds": 32,
+      "last_modified": "2026-05-13T04:11:37Z",
       "stale": false
     },
     "polymarket_signals": {
       "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-05-12T06:08:06Z",
-      "age_seconds": 33,
+      "last_modified": "2026-05-13T04:11:36Z",
       "stale": false
     },
     "kalshi_signals": {
       "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-05-12T06:08:06Z",
-      "age_seconds": 33,
+      "last_modified": "2026-05-13T04:11:36Z",
       "stale": false
     },
     "prediction_market_whales": {
       "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-05-12T06:08:06Z",
-      "age_seconds": 33,
+      "last_modified": "2026-05-13T04:11:36Z",
       "stale": false
     }
   },
   "recommendation": "WAIT",
-  "recommendation_reason": "No qualifying Tier A/B picks found across 44 active picks. bitget_picks.json stale (71h, since 2026-05-09). claude_gainer_st candidates blocked by confidence>=0.90 danger-zone rule."
+  "recommendation_reason": "No qualifying Tier A/B picks found across 40 active picks. 12 blocked (9 confidence>=0.90 danger zone, 2 prediction_market_consensus, 1 alpha_engine LONG). bitget_picks.json stale 4+ days — check pipeline. All other feeds fresh (<1 min old)."
 }
