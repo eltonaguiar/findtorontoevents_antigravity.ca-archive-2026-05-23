@@ -660,6 +660,12 @@ jobs:
     timeout-minutes: 5
 
     steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        token: ${{ secrets.GH_PAT || github.token }}
+
     - name: Update custom sports picks (UFC/Tennis/Golf)
       continue-on-error: true
       run: |
@@ -672,4 +678,5 @@ jobs:
       with:
         commit_message: "[skip ci] Auto-update custom sports picks"
         file_pattern: backfill/sports_custom_picks.json
+        token: ${{ secrets.GH_PAT || github.token }}
 

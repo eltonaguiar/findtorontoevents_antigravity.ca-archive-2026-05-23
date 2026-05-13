@@ -11,6 +11,7 @@ Usage:
 """
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -31,7 +32,6 @@ PANEL = [
     {"name": "glm-4.7-flash",      "role": "alt-lineage (Zhipu)",         "kind": "ollama", "num_gpu": -1, "num_ctx": 8192},
 ]
 
-<<<<<<< Updated upstream
 # Cloud-API tier — appended when --cloud flag passed. Requires env vars.
 CLOUD_PANEL = [
     {"name": "grok-4-latest",                       "role": "frontier (X_AI/Grok)",       "kind": "xai",      "env": "X_AI_KEY"},
@@ -42,14 +42,6 @@ CLOUD_PANEL = [
     {"name": "moonshot-v1-32k",                     "role": "Kimi K2 (Moonshot)",         "kind": "moonshot", "env": "KIMI_MOONSHOT_APIKEY"},
     # MiMo via HF Router removed — free tier depleted (HTTP 402). Re-enable
     # if HF credits/PRO added.
-=======
-# Cloud tier — appended via --cloud flag. Requires env vars.
-CLOUD_PANEL = [
-    {"name": "grok-4-latest",                       "role": "frontier (X_AI/Grok)",            "kind": "xai",      "env": "X_AI_KEY"},
-    {"name": "llama3.1-8b",                         "role": "fast-Llama (Cerebras)",           "kind": "cerebras", "env": "CEREBRAS_API"},
-    {"name": "gpt-oss-120b",                        "role": "OpenAI-OSS (Cerebras)",           "kind": "cerebras", "env": "CEREBRAS_API"},
-    {"name": "qwen-3-235b-a22b-instruct-2507",      "role": "frontier-Qwen (Cerebras)",        "kind": "cerebras", "env": "CEREBRAS_API"},
->>>>>>> Stashed changes
 ]
 
 REVIEW_PROMPT = """You are reviewing a software-engineering PR spec for a multi-asset trading dashboard. Be terse, blunt, evidence-based.
@@ -90,11 +82,7 @@ def load_specs() -> dict[str, str]:
 
 def unload(model_cfg: dict) -> None:
     if model_cfg.get("kind", "ollama") != "ollama":
-<<<<<<< Updated upstream
-        return
-=======
         return  # cloud models stateless
->>>>>>> Stashed changes
     try:
         urllib.request.urlopen(
             urllib.request.Request(
@@ -109,10 +97,6 @@ def unload(model_cfg: dict) -> None:
 
 
 def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
-<<<<<<< Updated upstream
-    import os
-=======
->>>>>>> Stashed changes
     kind = model_cfg.get("kind", "ollama")
     if kind == "ollama":
         payload = {
@@ -132,7 +116,6 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
             headers={"Content-Type": "application/json"},
         )
         return json.loads(urllib.request.urlopen(req, timeout=timeout).read())["response"]
-<<<<<<< Updated upstream
     # Env fallback chains (multiple names per provider)
     env_name = model_cfg["env"]
     key = (os.environ.get(env_name) or "").strip()
@@ -154,16 +137,6 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
         "hf":        "https://router.huggingface.co/v1/chat/completions",
         "inception": "https://api.inceptionlabs.ai/v1/chat/completions",
         "moonshot":  "https://api.moonshot.ai/v1/chat/completions",
-=======
-    # Cloud-API path (OpenAI-compatible chat completions)
-    import os
-    key = os.environ.get(model_cfg["env"], "")
-    if not key:
-        raise RuntimeError(f"missing env {model_cfg['env']}")
-    urls = {
-        "xai":      "https://api.x.ai/v1/chat/completions",
-        "cerebras": "https://api.cerebras.ai/v1/chat/completions",
->>>>>>> Stashed changes
     }
     payload = {
         "model": model_cfg["name"],
@@ -174,15 +147,11 @@ def query(model_cfg: dict, prompt: str, timeout: int = 900) -> str:
     req = urllib.request.Request(
         urls[kind],
         data=json.dumps(payload).encode(),
-<<<<<<< Updated upstream
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {key}",
             "User-Agent": "Mozilla/5.0 (swarm-review)",
         },
-=======
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
->>>>>>> Stashed changes
     )
     r = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
     return r["choices"][0]["message"]["content"]
@@ -194,20 +163,12 @@ def extract_json(text: str) -> dict | None:
         text = text.split("</think>", 1)[1]
     if "</thought_process>" in text:
         text = text.split("</thought_process>", 1)[1]
-<<<<<<< Updated upstream
-    m = re.search(r"<response>\s*(.+?)\s*</response>", text, flags=re.DOTALL)
-    if m:
-        text = m.group(1)
-    text = re.sub(r"```(?:json)?\s*|\s*```", "", text.strip(), flags=re.MULTILINE)
-=======
     # ERNIE wraps final answer in <response>...</response>
     m = re.search(r"<response>\s*(.+?)\s*</response>", text, flags=re.DOTALL)
     if m:
         text = m.group(1)
-    # Strip code fences
+    # Strip code fences; brace-balanced scan below handles strings + nested braces
     text = re.sub(r"```(?:json)?\s*|\s*```", "", text.strip(), flags=re.MULTILINE)
-    # Brace-balanced extraction (handles strings + nested braces)
->>>>>>> Stashed changes
     start = text.find("{")
     if start < 0:
         return None
@@ -237,10 +198,7 @@ def extract_json(text: str) -> dict | None:
     try:
         return json.loads(text[start:end])
     except json.JSONDecodeError:
-<<<<<<< Updated upstream
-=======
-        # Last-ditch: try line-by-line clean
->>>>>>> Stashed changes
+        # Last-ditch: trailing-comma cleanup
         cleaned = re.sub(r",\s*([}\]])", r"\1", text[start:end])
         try:
             return json.loads(cleaned)
@@ -248,15 +206,9 @@ def extract_json(text: str) -> dict | None:
             return None
 
 
-<<<<<<< Updated upstream
 def review_one(pr_id: str, spec: str, panel: list[dict] | None = None) -> dict:
     results = {"pr_id": pr_id, "reviews": {}}
     for cfg in (panel if panel is not None else PANEL):
-=======
-def review_one(pr_id: str, spec: str, panel: list[dict]) -> dict:
-    results = {"pr_id": pr_id, "reviews": {}}
-    for cfg in panel:
->>>>>>> Stashed changes
         model = cfg["name"]
         t0 = time.time()
         print(f"  [{model}] reviewing {pr_id}...", flush=True)

@@ -48,13 +48,15 @@ jobs:
             exit 0
           fi
 
-          if [ -x .github/scripts/safe_commit_push.sh ]; then
+          # Script is tracked 100644 — always invoke via bash (do not require +x).
+          if [ -f .github/scripts/safe_commit_push.sh ]; then
             bash .github/scripts/safe_commit_push.sh \
               "chore(sidecar): refresh SIDECAR_STATUS.md $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]" \
               docs/SIDECAR_STATUS.md
           else
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
+            git pull --rebase --no-recurse-submodules origin main
             git add docs/SIDECAR_STATUS.md
             git commit -m "chore(sidecar): refresh SIDECAR_STATUS.md $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
             git push origin HEAD:main
