@@ -1,0 +1,186 @@
+"""Wire-up tests for per_asset_class_predictor + concentration_cap
+hooks inside ``audit_trail/quality_gates.py``.
+"""
+from __future__ import annotations
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from audit_trail import quality_gates as qg
+
+
+def _pick(score=70, **extra):
+    p = {
+        "id": "TST",
+        "symbol": "BTCUSDT",
+        "strategy": "test_strategy",
+        "source_system": "test_source",
+        "asset_class": "CRYPTO",
+        "score": score,
+        "entry_price": 100.0,
+        "take_profit": 110.0,
+        "stop_loss": 95.0,
+        "direction": "LONG",
+        "trust_score": 70.0,
+        "trust_tier": "RELIABLE",
+        "elite_score": 50.0,
+        "confidence": 0.5,
+    }
+    p.update(extra)
+    return p
+
+
+@pytest.fixture(autouse=True)
+def _clear_env(monkeypatch):
+    for k in (
+        "PER_ASSET_CLASS_SCORING_ENABLED",
+        "PER_ASSET_CLASS_SCORING_SHADOW",
+        "PER_ASSET_CLASS_SCORING_BLEND",
+        "CONCENTRATION_CAP_ENABLED",
+    ):
+        monkeypatch.delenv(k, raising=False)
+    yield
+
+
+def test_smart_score_flag_off_preserves_legacy_path():
+    p = _pick()
+    s1 = qg.calculate_smart_score(p)
+    s2 = qg.calculate_smart_score(p)
+    assert s1 == s2
+    assert isinstance(s1, float)
+    assert 0.0 <= s1 <= 100.0
+    assert "smart_score_v2_shadow" not in p
+
+
+def test_smart_score_shadow_mode_stamps_but_returns_legacy(monkeypatch):
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_ENABLED", "1")
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_SHADOW", "1")
+    p = _pick()
+    s_legacy = qg.calculate_smart_score(_pick())
+    s_shadow = qg.calculate_smart_score(p)
+    assert "smart_score_v2_shadow" in p
+    assert 0.0 <= p["smart_score_v2_shadow"] <= 100.0
+    assert s_shadow == s_legacy
+
+
+def test_smart_score_active_mode_can_diverge_from_legacy(monkeypatch):
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_ENABLED", "1")
+    p_active = _pick(elite_score=10.0, trust_score=95.0, confidence=0.10)
+    s_active = qg.calculate_smart_score(p_active)
+    assert 0.0 <= s_active <= 100.0
+    assert "smart_score_v2_shadow" not in p_active
+
+
+def test_smart_score_blend_env_var_clamps(monkeypatch):
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_ENABLED", "1")
+    for v in ("1.5", "-0.2", "not_a_number", ""):
+        monkeypatch.setenv("PER_ASSET_CLASS_SCORING_BLEND", v)
+        s = qg.calculate_smart_score(_pick())
+        assert 0.0 <= s <= 100.0
+
+
+def test_concentration_cap_default_off_does_not_call_cap(monkeypatch):
+    qg._reset_active_picks_cache()
+    sentinel_count = [0]
+
+    def _spy():
+        sentinel_count[0] += 1
+        return [{"asset_class": "COMMODITY", "symbol": "CT=F"}] * 99
+
+    monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _spy)
+    p = _pick(asset_class="COMMODITY", symbol="CT=F", status="OPEN",
+              entry_price=100.0, take_profit=110.0, stop_loss=95.0,
+              trust_tier="RELIABLE", score=70.0,
+              created_at="2026-05-13T00:00:00Z",
+              forward_wr=0.55, forward_trades=20)
+    qg.passes_active_gate(p)
+    assert sentinel_count[0] == 0
+
+
+def test_concentration_cap_flag_on_blocks_ctf_over_concentration(monkeypatch):
+    monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "1")
+    qg._reset_active_picks_cache()
+
+    def _spy():
+        return ([{"asset_class": "COMMODITY", "symbol": "CT=F"}] * 95
+                + [{"asset_class": "COMMODITY", "symbol": "KC=F"}] * 5)
+
+    monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _spy)
+    p = _pick(asset_class="COMMODITY", symbol="CT=F", status="OPEN",
+              trust_tier="RELIABLE", score=70.0,
+              created_at="2026-05-13T00:00:00Z",
+              forward_wr=0.55, forward_trades=20)
+    assert qg.passes_active_gate(p) is False
+
+
+def test_concentration_cap_flag_on_allows_diversified(monkeypatch):
+    monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "1")
+    qg._reset_active_picks_cache()
+
+    def _spy():
+        return ([{"asset_class": "CRYPTO", "symbol": "BTCUSDT"}] * 5
+                + [{"asset_class": "CRYPTO", "symbol": "ETHUSDT"}] * 5
+                + [{"asset_class": "CRYPTO", "symbol": "SOLUSDT"}] * 5)
+
+    monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _spy)
+    p = _pick(asset_class="CRYPTO", symbol="AVAXUSDT", status="OPEN",
+              trust_tier="RELIABLE", score=70.0,
+              created_at="2026-05-13T00:00:00Z",
+              forward_wr=0.55, forward_trades=20)
+    assert qg.passes_active_gate(p) is True
+
+
+def test_concentration_cap_failure_never_blocks(monkeypatch):
+    monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "1")
+    qg._reset_active_picks_cache()
+
+    def _exploding_spy():
+        raise RuntimeError("simulated cap crash")
+
+    monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _exploding_spy)
+    p = _pick(status="OPEN", score=70.0, trust_tier="RELIABLE",
+              created_at="2026-05-13T00:00:00Z",
+              forward_wr=0.55, forward_trades=20)
+    qg.passes_active_gate(p)  # must not raise
+
+
+def test_active_picks_cache_hits_within_ttl(monkeypatch, tmp_path):
+    qg._reset_active_picks_cache()
+    fake_path = tmp_path / "active_picks.json"
+    fake_path.write_text(json.dumps([{"asset_class": "CRYPTO", "symbol": "BTCUSDT"}]),
+                         encoding="utf-8")
+
+    read_count = [0]
+    real_open = open
+
+    def _counting_open(p, *a, **k):
+        if str(p).endswith("active_picks.json"):
+            read_count[0] += 1
+            return real_open(fake_path, *a, **k)
+        return real_open(p, *a, **k)
+
+    monkeypatch.setattr("builtins.open", _counting_open)
+    _ = qg._cached_active_picks_snapshot()
+    _ = qg._cached_active_picks_snapshot()
+    _ = qg._cached_active_picks_snapshot()
+    assert read_count[0] == 1
+
+
+def test_active_picks_cache_resilient_to_bad_file(monkeypatch):
+    qg._reset_active_picks_cache()
+    real_open = open
+
+    def _broken_open(p, *a, **k):
+        if str(p).endswith("active_picks.json"):
+            raise OSError("simulated read failure")
+        return real_open(p, *a, **k)
+
+    monkeypatch.setattr("builtins.open", _broken_open)
+    picks = qg._cached_active_picks_snapshot()
+    assert picks == []

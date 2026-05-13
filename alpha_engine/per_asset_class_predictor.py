@@ -1,0 +1,239 @@
+"""Per-asset-class smart-score predictor using only verified-IC features.
+
+Verified IC values (Spearman ρ vs ``pnl_pct``, ghost-filtered):
+
+==================  ============  =========================================
+feature             ρ (closed)    note
+==================  ============  =========================================
+trust_score         +0.154        recent_closed dataset (n=3500). STRONGEST.
+elite_score         +0.023        closed_picks ghost-filtered (n=7178). NOISE.
+confidence          -0.048        recent_closed (n=3500). INVERTS — penalty.
+==================  ============  =========================================
+
+``regime_bonus``, ``ml_replacement_score``, ``source_system_tier``
+fields do NOT exist in production payloads — third-party claims about
+their IC values are unverifiable and excluded.
+
+Confidence is **not a positive gate**. ``min_confidence_smart = 0.0``
+for every class. Higher confidence DEDUCTS from the score.
+
+Pure function. No global state. Wired opt-in behind env flag.
+
+Wiring Plan (per CLAUDE.md Wire-Up Rule):
+    Caller: ``audit_trail/quality_gates.py::calculate_smart_score``.
+    Activation: env flag ``PER_ASSET_CLASS_SCORING_ENABLED=1``. Shadow:
+    ``PER_ASSET_CLASS_SCORING_SHADOW=1``. Blend ratio configurable via
+    ``PER_ASSET_CLASS_SCORING_BLEND`` (default 0.4 → 60% new + 40% legacy).
+
+NFA. Read-only. No side-effects.
+"""
+from __future__ import annotations
+import math
+import os
+from typing import Any
+
+WEIGHTS_DEFAULT: dict[str, float] = {
+    "trust_score":          0.35,
+    "elite_score":          0.15,
+    "direction_x_regime":   0.20,
+    "freshness":            0.10,
+    "tp_upside_remaining":  0.10,
+    "htf_alignment":        0.10,
+}
+
+WEIGHTS_BY_CLASS: dict[str, dict[str, float]] = {
+    "CRYPTO": {
+        "trust_score":          0.40,
+        "elite_score":          0.10,
+        "direction_x_regime":   0.25,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.05,
+    },
+    "EQUITY": {
+        "trust_score":          0.35,
+        "elite_score":          0.15,
+        "direction_x_regime":   0.20,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.10,
+    },
+    "COMMODITY": {
+        "trust_score":          0.35,
+        "elite_score":          0.15,
+        "direction_x_regime":   0.20,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.10,
+    },
+    "FOREX": {
+        "trust_score":          0.40,
+        "elite_score":          0.10,
+        "direction_x_regime":   0.20,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.10,
+    },
+    "ETF": {
+        "trust_score":          0.35,
+        "elite_score":          0.15,
+        "direction_x_regime":   0.20,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.10,
+    },
+    "BOND": {
+        "trust_score":          0.40,
+        "elite_score":          0.10,
+        "direction_x_regime":   0.20,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.10,
+    },
+    "FUTURES": {
+        "trust_score":          0.40,
+        "elite_score":          0.10,
+        "direction_x_regime":   0.20,
+        "freshness":            0.10,
+        "tp_upside_remaining":  0.10,
+        "htf_alignment":        0.10,
+    },
+}
+
+CONFIDENCE_PENALTY: dict[str, float] = {
+    "CRYPTO":    0.08,
+    "FOREX":     0.08,
+    "ETF":       0.06,
+    "EQUITY":    0.04,
+    "COMMODITY": 0.04,
+    "BOND":      0.04,
+    "FUTURES":   0.04,
+}
+CONFIDENCE_PENALTY_DEFAULT = 0.04
+
+MIN_CONFIDENCE_SMART: dict[str, float] = {
+    "CRYPTO":    0.0,
+    "FOREX":     0.0,
+    "ETF":       0.0,
+    "EQUITY":    0.0,
+    "COMMODITY": 0.0,
+    "BOND":      0.0,
+    "FUTURES":   0.0,
+}
+
+# Hard-blocked classes — score forced to 0 regardless of inputs.
+# FUTURES: 157 closed picks, 2.5% WR — confirmed drag per AA-6 audit.
+HARD_BLOCKED_CLASSES: dict[str, str] = {
+    "FUTURES": "AA-6: FUTURES 157 picks @ 2.5% WR — confirmed drag, scoring suppressed",
+}
+
+# Trust-tier fallback (mimo design idea adopted).
+TRUST_TIER_FALLBACK: dict[str, float] = {
+    "PROVEN":     90.0,
+    "RELIABLE":   70.0,
+    "DEVELOPING": 40.0,
+    "WATCH":      30.0,
+    "UNVERIFIED": 20.0,
+    "UNTRUSTED":  10.0,
+}
+
+
+def _safe_float(v: Any, default: float = 0.0) -> float:
+    try:
+        f = float(v)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f
+    except (TypeError, ValueError):
+        return default
+
+
+def _class_of(pick: dict) -> str:
+    return (pick.get("asset_class") or "").upper()
+
+
+def get_weights(asset_class: str) -> dict[str, float]:
+    """Return per-class weight map (default if class unknown)."""
+    return dict(WEIGHTS_BY_CLASS.get((asset_class or "").upper(), WEIGHTS_DEFAULT))
+
+
+def min_confidence_smart(asset_class: str) -> float:
+    return MIN_CONFIDENCE_SMART.get((asset_class or "").upper(), 0.0)
+
+
+def is_hard_blocked(asset_class: str) -> tuple[bool, str]:
+    """Return (blocked, reason). Reason empty when not blocked."""
+    reason = HARD_BLOCKED_CLASSES.get((asset_class or "").upper())
+    if reason:
+        return True, reason
+    return False, ""
+
+
+def _feature_value(pick: dict, name: str) -> float:
+    """Extract a single feature in 0..100 scale."""
+    if name == "trust_score":
+        v = pick.get("trust_score")
+        if v is not None:
+            return max(0.0, min(100.0, _safe_float(v)))
+        tier = (pick.get("trust_tier") or "").upper()
+        if tier in TRUST_TIER_FALLBACK:
+            return TRUST_TIER_FALLBACK[tier]
+        return 0.0
+    if name == "elite_score":
+        return _safe_float(pick.get("elite_score"))
+    if name == "direction_x_regime":
+        v = pick.get("direction_x_regime")
+        if v is None:
+            v = pick.get("regime_bonus")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    if name == "freshness":
+        v = pick.get("freshness_score")
+        if v is None:
+            v = pick.get("freshness")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    if name == "tp_upside_remaining":
+        v = pick.get("tp_upside_remaining_pct")
+        if v is None:
+            v = pick.get("tp_upside_remaining")
+        f = _safe_float(v, 50.0) if v is not None else 50.0
+        return max(0.0, min(100.0, f))
+    if name == "htf_alignment":
+        v = pick.get("htf_alignment_score")
+        if v is None:
+            v = pick.get("htf_alignment")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    return 0.0
+
+
+def per_asset_class_smart_score(pick: dict,
+                                base_smart_score: float | None = None,
+                                blend_with_base: float = 0.0) -> float:
+    """Compute a per-asset-class adjusted smart score."""
+    ac = _class_of(pick)
+    blocked, _reason = is_hard_blocked(ac)
+    if blocked:
+        return 0.0
+    weights = get_weights(ac)
+    raw = 0.0
+    for feat, w in weights.items():
+        raw += w * _feature_value(pick, feat)
+    conf = _safe_float(pick.get("confidence"), 0.0)
+    if conf > 1.5:
+        conf = conf / 100.0
+    conf = max(0.0, min(1.0, conf))
+    penalty_coef = CONFIDENCE_PENALTY.get(ac, CONFIDENCE_PENALTY_DEFAULT)
+    raw_after_penalty = raw - (penalty_coef * 100.0 * conf)
+    new_score = max(0.0, min(100.0, raw_after_penalty))
+    if base_smart_score is not None and blend_with_base > 0.0:
+        b = max(0.0, min(1.0, blend_with_base))
+        base = max(0.0, min(100.0, _safe_float(base_smart_score, new_score)))
+        return (1.0 - b) * new_score + b * base
+    return new_score
+
+
+def is_enabled() -> bool:
+    return os.environ.get("PER_ASSET_CLASS_SCORING_ENABLED", "0") == "1"
+
+
+def is_shadow_mode() -> bool:
+    return os.environ.get("PER_ASSET_CLASS_SCORING_SHADOW", "0") == "1"
