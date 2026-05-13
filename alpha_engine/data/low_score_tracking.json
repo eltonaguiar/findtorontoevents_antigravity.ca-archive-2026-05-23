@@ -1,71 +1,6 @@
 {
   "snapshots": [
     {
-      "timestamp": "2026-05-02T08:43:16.322075+00:00",
-      "total_active": 26,
-      "total_low_score_winners": 4,
-      "total_missed_pnl_pct": 4.84,
-      "score_threshold": 50,
-      "by_strategy": {
-        "rapid_fire": {
-          "count": 3,
-          "pnl": 4.05,
-          "avg_score": 36.7
-        },
-        "copy_trader_highscore": {
-          "count": 1,
-          "pnl": 0.79,
-          "avg_score": 44.0
-        }
-      },
-      "top_picks": [
-        {
-          "symbol": "ORCAUSDT",
-          "pnl": 3.57,
-          "score": 46,
-          "strategy": "tsmom_volscaled",
-          "source_system": "tsmom_strategy",
-          "family": "rapid_fire",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        },
-        {
-          "symbol": "SUIUSDT",
-          "pnl": 0.79,
-          "score": 44,
-          "strategy": "luxalgo_confluence",
-          "source_system": "luxalgo_filters",
-          "family": "copy_trader_highscore",
-          "direction": "SHORT",
-          "boosted": false,
-          "original_score": 39.0
-        },
-        {
-          "symbol": "TAOUSDT",
-          "pnl": 0.37,
-          "score": 32,
-          "strategy": "moderate consensus (incubator_gainer, quan_engine)",
-          "source_system": "ml_gatekeeper",
-          "family": "rapid_fire",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        },
-        {
-          "symbol": "TAOUSDT",
-          "pnl": 0.11,
-          "score": 32,
-          "strategy": "moderate consensus (incubator_gainer, quan_engine)",
-          "source_system": "ml_gatekeeper",
-          "family": "rapid_fire",
-          "direction": "LONG",
-          "boosted": false,
-          "original_score": null
-        }
-      ]
-    },
-    {
       "timestamp": "2026-05-02T10:28:57.589394+00:00",
       "total_active": 23,
       "total_low_score_winners": 1,
@@ -33683,12 +33618,110 @@
           "original_score": null
         }
       ]
+    },
+    {
+      "timestamp": "2026-05-13T11:03:06.194525+00:00",
+      "total_active": 18,
+      "total_low_score_winners": 6,
+      "total_missed_pnl_pct": 9.95,
+      "score_threshold": 50,
+      "by_strategy": {
+        "alpha_engine": {
+          "count": 3,
+          "pnl": 5.6,
+          "avg_score": 34.0
+        },
+        "rapid_fire": {
+          "count": 2,
+          "pnl": 3.67,
+          "avg_score": 26.5
+        },
+        "ml_gatekeeper": {
+          "count": 1,
+          "pnl": 0.68,
+          "avg_score": 16.0
+        }
+      },
+      "top_picks": [
+        {
+          "symbol": "BNB-USD",
+          "pnl": 3.31,
+          "score": 42,
+          "strategy": "ema-ribbon-momentum-scout",
+          "source_system": "riseoftheclaw",
+          "family": "alpha_engine",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "NEAR-USD",
+          "pnl": 2.86,
+          "score": 10,
+          "strategy": "ema-ribbon-momentum-scout",
+          "source_system": "riseoftheclaw",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "AMZN",
+          "pnl": 1.17,
+          "score": 30,
+          "strategy": "moderate consensus (alpha_engine, smart_money)",
+          "source_system": "aggregated_picks",
+          "family": "alpha_engine",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "SLV",
+          "pnl": 1.12,
+          "score": 30,
+          "strategy": "rs-breakout-scout",
+          "source_system": "ml_gatekeeper",
+          "family": "alpha_engine",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        },
+        {
+          "symbol": "ETHUSDT",
+          "pnl": 0.81,
+          "score": 43,
+          "strategy": "drawdown_recovery_rsi_eth",
+          "source_system": "battleground",
+          "family": "rapid_fire",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": 38.0
+        },
+        {
+          "symbol": "SOXX",
+          "pnl": 0.68,
+          "score": 16,
+          "strategy": "rs-breakout-scout",
+          "source_system": "ml_gatekeeper",
+          "family": "ml_gatekeeper",
+          "direction": "LONG",
+          "boosted": false,
+          "original_score": null
+        }
+      ]
     }
   ],
-  "score_revision_recommendations": {},
+  "score_revision_recommendations": {
+    "alpha_engine": {
+      "current_avg_score": 34.0,
+      "recommended_boost": 21,
+      "reason": "3 winners, +5.6% PnL, avg score 34"
+    }
+  },
   "trend": {
-    "low_score_winners_delta": -1014,
-    "missed_pnl_delta": -2919.85,
+    "low_score_winners_delta": -2,
+    "missed_pnl_delta": -1.89,
     "improving": true
   }
 }
