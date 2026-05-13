@@ -1859,6 +1859,13 @@ BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES = {
     ("FOREX", "multi_asset_copytrader", "GBPJPY=X"),  # n=84  WR 7.1% PF 0.10
     ("FOREX", "multi_asset_copytrader", "AUDJPY=X"),  # n=77  WR 3.9% PF 0.06
     ("FOREX", "multi_asset_copytrader", "CADJPY=X"),  # n=37  WR 10.8% PF 0.14
+    # ── CRYPTO quan_engine HYPEUSDT block (drag-scan 2026-05-13) ──
+    # Audit on recent_closed (n=3500) found quan_engine emitting HYPEUSDT
+    # picks at 0% WR / -25% PnL on n=25. quan_engine_scalp already blocked
+    # CRYPTO-wide; base quan_engine survives but HYPE is consistently
+    # rejected by market — likely meme-pump-driven over-emission similar to
+    # the MATIC artifact at line 1890. Symbol-block until investigation.
+    ("CRYPTO", "quan_engine", "HYPEUSDT"),  # n=25 WR 0% PF 0.0 -25%
 }
 
 
