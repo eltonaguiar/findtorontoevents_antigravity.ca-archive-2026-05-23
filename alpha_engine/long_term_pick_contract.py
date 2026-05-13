@@ -1,16 +1,20 @@
 """Pick contract extensions for long-term value and swing pick types.
 
-Opt-in sidecar (per CLAUDE.md Wire-Up Rule). No production caller in this commit.
-Wiring plan: Phase 6 `value_screener.py` and Phase 7 `swing_screener.py` will
-construct picks via these factory functions. Existing pipelines are untouched —
-all new fields are additive and nullable.
-
 Project context: updates/long_term_value_project_2026-04-27/PROJECT.md
 Synthesis lock: updates/long_term_value_project_2026-04-27/findings/SYNTHESIS.md §4
 """
 from __future__ import annotations
 
+import logging
+import os
 from typing import Any, Literal, TypedDict
+
+logger = logging.getLogger(__name__)
+
+# B9 shadow env flag — enable to wire adversarial debate into the UEPS emitter
+# as a 14-day shadow run (logs only, no filtering). The debate module's own
+# UEPS_ADVERSARIAL_ENABLED flag still gates whether LLM calls fire.
+_SHADOW_FLAG = "UEPS_DEBATE_SHADOW"
 
 PickType = Literal["scalp", "intraday", "swing", "position", "long_term_value"]
 HoldingHorizon = Literal["1d", "1w", "1m", "3m", "1y", "3y+"]
@@ -236,6 +240,41 @@ def validate_long_term_pick(pick: dict[str, Any]) -> list[str]:
     if not isinstance(snapshot, dict):
         errors.append("fundamental_snapshot must be a dict")
     return errors
+
+
+def emit_long_term_picks(picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Shadow-mode adversarial debate hook for long-term value picks (B9).
+
+    When UEPS_DEBATE_SHADOW=1, calls adversarial_debate.apply_to_picks()
+    which stamps debate fields (bull_thesis, bear_thesis, adversarial_score,
+    adversarial_keep) on each pick. The debate module's own UEPS_ADVERSARIAL_ENABLED
+    flag controls whether LLM calls actually fire. This function NEVER removes
+    picks — it is logs-only, safe to call on the hot write path.
+    """
+    if os.environ.get(_SHADOW_FLAG, "0").strip().lower() not in ("1", "true", "yes", "on"):
+        return picks
+
+    try:
+        from alpha_engine import adversarial_debate  # noqa: PLC0415 — lazy import avoids circular dep
+
+        logger.info(
+            "[B9 shadow] running adversarial debate on %d long-term picks "
+            "(UEPS_ADVERSARIAL_ENABLED=%s)",
+            len(picks),
+            os.environ.get("UEPS_ADVERSARIAL_ENABLED", "0"),
+        )
+        result = adversarial_debate.apply_to_picks(picks)
+        keep_count = sum(1 for p in result if p.get("adversarial_keep"))
+        drop_count = sum(1 for p in result if "adversarial_keep" in p and not p["adversarial_keep"])
+        logger.info(
+            "[B9 shadow] debate complete: %d would-keep / %d would-drop (no picks removed)",
+            keep_count,
+            drop_count,
+        )
+        return result
+    except Exception:  # noqa: BLE001 — shadow must never break the host
+        logger.exception("[B9 shadow] adversarial_debate failed; picks unmodified")
+        return picks
 
 
 def evaluate_thesis_break(
