@@ -234,6 +234,65 @@
       </div>
     </div>
 
+    <!-- Update: May 13, 2026 ~23:35 UTC — Opus 4.7 wave-2: Charter §7 sizing stack complete + BOND 3-layer fix shipped -->
+    <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="opus-4-7,charter-section-7,sizing-stack,bond-three-layer-fix,drift-circuit-breaker,risk-budget-allocator,forward-gate-overrides,p0-c-bond,p0-5-3-drift-wire,p0-5-6-risk-budget,audit,goal-1" data-category="trading" data-types="documentation">
+      <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 23:35 UTC &mdash; <strong style="color:#fbbf24;">&#x1F3DB;&#xFE0F; Charter &sect;7 sizing stack 4-of-4 + BOND 3-layer unblock</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 12px;"><strong style="color:#22c55e;">5 PRs merged + 1 GH variable + 1 audit report.</strong> Picks up where the 03:30 UTC session-close entry stopped. Backup: <code>updates/index.html.bak-2026-05-13T2335Z</code>.</p>
+
+        <h4 style="color:#22c55e;margin:14px 0 6px;">&#x2705; Wave-2 shipped (committed to main)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;">
+          <thead><tr style="background:#0a0a18;color:#fbbf24;">
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">PR</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">What</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Why it matters</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>#975</strong> MERGED</td><td style="padding:6px 8px;border:1px solid #374151"><code>charter_slippage</code> wire into <code>outcome_resolver.stamp_pick_net_pnl</code> at two call sites</td><td style="padding:6px 8px;border:1px solid #374151">P0.5-2 cost discounting now live; multi_asset_cot 7bp gross / 12bp r/t edge confirmed dies net</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>#976</strong> MERGED</td><td style="padding:6px 8px;border:1px solid #374151"><code>charter_position_sizer</code> wire into <code>production_scanner</code> (stamps <code>_charter_notional_pct</code> + concentration warn)</td><td style="padding:6px 8px;border:1px solid #374151">P0.5-1 per-pick caps now live downstream of <code>passes_active_gate</code></td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>#977</strong> MERGED</td><td style="padding:6px 8px;border:1px solid #374151"><code>charter_drift_circuit_breaker</code> wire into <code>dashboard_generator</code> (stamps <code>circuit_breaker</code> + flips <code>sizing_allowed</code>)</td><td style="padding:6px 8px;border:1px solid #374151">P0.5-3 WR-collapse kill-switch now visible on /audit per class; CRYPTO −31.12pp gap auto-acted on</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>#978</strong> MERGED</td><td style="padding:6px 8px;border:1px solid #374151"><code>FORWARD_GATE_OVERRIDES[bond]=10</code> in <code>forward_validator</code></td><td style="padding:6px 8px;border:1px solid #374151">P0-C Layer 2 / BR-2: BOND graduates at n&ge;10 instead of n&ge;50 (bond ETF vol is structurally lower)</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>#981</strong> MERGED</td><td style="padding:6px 8px;border:1px solid #374151">bond-agent workflow merges <code>bond_picks.json</code> &rarr; <code>active_picks.json</code> with dedup</td><td style="padding:6px 8px;border:1px solid #374151">P0-C Layer 3 / BR-3: closes the integration gap that orphaned BOND from validator's view</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>#982</strong> MERGED (opt-in)</td><td style="padding:6px 8px;border:1px solid #374151"><code>charter_risk_budget.py</code> &mdash; cross-class allocator (greedy by confidence, per-class notional caps)</td><td style="padding:6px 8px;border:1px solid #374151">P0.5-6 NEW (GPT-OSS-120B find) &mdash; completes Charter &sect;7 sizing stack; wiring plan in PR body, 2-week dry-run window</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><code>vars.BOND_ELITE_FLOOR=35</code> (was 32 in wave-1, then 40 default; now 35)</td><td style="padding:6px 8px;border:1px solid #374151">GitHub repo variable</td><td style="padding:6px 8px;border:1px solid #374151">P0-C Layer 1 / BR-1: lowers curation floor so BOND signals actually pass</td></tr>
+          </tbody>
+        </table>
+
+        <h4 style="color:#22c55e;margin:14px 0 6px;">&#x1F3DB;&#xFE0F; Charter &sect;7 sizing stack status</h4>
+        <ul style="margin:0 0 10px;padding-left:22px;">
+          <li><strong>Per-pick caps</strong> &mdash; <code>charter_position_sizer.py</code> &rarr; production_scanner ✅ WIRED (#976)</li>
+          <li><strong>Cost discounting</strong> &mdash; <code>charter_slippage.py</code> &rarr; outcome_resolver ✅ WIRED (#975)</li>
+          <li><strong>Drift kill-switch</strong> &mdash; <code>charter_drift_circuit_breaker.py</code> &rarr; dashboard_generator ✅ WIRED (#977)</li>
+          <li><strong>Cross-class budget</strong> &mdash; <code>charter_risk_budget.py</code> &rarr; opt-in sidecar (#982); wire-up window: by 2026-05-27</li>
+        </ul>
+
+        <h4 style="color:#22c55e;margin:14px 0 6px;">&#x1F4B0; BOND 3-layer unblock complete</h4>
+        <p style="margin:0 0 8px;">Per <code>reports/bond_root_cause_2026-05-12.md</code> all three blockers now resolved in one cluster:</p>
+        <ol style="margin:0 0 8px;padding-left:22px;">
+          <li><strong>Layer 1 (curation):</strong> <code>BOND_ELITE_FLOOR=35</code> &mdash; signals now pass elite_score floor</li>
+          <li><strong>Layer 2 (forward gate):</strong> <code>FORWARD_GATE_OVERRIDES[bond]=10</code> &mdash; passes at n&ge;10 instead of n&ge;50</li>
+          <li><strong>Layer 3 (integration gap):</strong> bond-agent now merges quality picks into <code>active_picks.json</code></li>
+        </ol>
+        <p style="margin:0 0 8px;"><strong>Acceptance:</strong> within 14 days, BOND n advances 18 &rarr; 25+; within 90 days, n&ge;100 with PF &ge; 1.5 / WR &ge; 50%. Stop-loss: if PF &lt; 1.0 in first 30 picks, raise <code>BOND_ELITE_FLOOR</code> back to 40 and re-investigate signal quality.</p>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">&#x1F50D; P0-B confidence-inversion verdict</h4>
+        <p style="margin:0 0 8px;">Sub-agent reproduction confirms CRYPTO <strong>directionally real, magnitude smaller than claimed</strong>: bottom-band (0-25% confidence) WR <strong>53.7%</strong> vs top-band (85-100%) WR <strong>34.5%</strong> &mdash; 19.2pp inversion (not 24.9pp). Top-band n=58 is thin (bootstrap CI ~&plusmn;12pp). Recommend adding CRYPTO confidence-band guard in <code>quality_gates.py</code> rather than closing the gate PR. Full report: <code>reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md</code>.</p>
+
+        <h4 style="color:#9ca3af;margin:14px 0 6px;">&#x23ED;&#xFE0F; Remaining (next session)</h4>
+        <ul style="margin:0 0 10px;padding-left:22px;">
+          <li><strong>P0.5-4</strong> concentration controls in <code>quality_gates.py</code> &mdash; deferred (collision risk with active edits)</li>
+          <li><strong>Charter &sect;7 risk-budget wire-up</strong> (PR #982 follow-up) &mdash; dry-run mode first, enforce after 2-week observation</li>
+          <li><strong>P1 per-class queue</strong>: FOREX composite ranking, EQUITY sample expansion, ETF push to T2, COT z-score bootstrap, dormant-strategies audit v2, macro_regime, asymmetric risk</li>
+          <li><strong>Ernie/Mercury adds</strong>: P1-K Donchian FUTURES, P1-L term structure COMMODITY, P1-M carry-1-week FOREX</li>
+          <li><strong>IDEA-B</strong> penny-stock bucket analyzer (READY-TO-IMPLEMENT, ~3.5h)</li>
+        </ul>
+
+        <div style="margin-top:10px;padding:8px 12px;background:rgba(251,191,36,0.08);border-left:3px solid #fbbf24;font-size:0.85em;">
+          <strong>NFA / NHA:</strong> Wire-ups are infrastructure, not yet a verified WR uplift. Validate on next dashboard run that <code>circuit_breaker</code> stamps appear in <code>asset_class_health</code> and that BOND n starts advancing within 14 days.
+        </div>
+      </div>
+    </div>
+
     <!-- Update: May 13, 2026 ~03:30 UTC — Opus 4.7 close-of-session: accomplishments, remaining items, improvement areas cross-referenced against session-ses_1e0e.md -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="opus-4-7,session-close,accomplishments,remaining-action-items,p0-5-2-slippage,charter-slippage,multi-asset-cot-edge-dies-net,external-model-swarm,resolver-gap,supreme-plan-v2-status,p0-5-6-cross-class-risk-budget,audit,goal-1,documentation" data-category="trading" data-types="documentation">
       <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 03:30 UTC &mdash; <strong style="color:#06b6d4;">&#x1F4CB; Opus 4.7 session close: accomplishments + remaining + improvement areas</strong></div>
