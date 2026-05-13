@@ -267,6 +267,53 @@ def _load_streak_cache() -> Dict[str, int]:
 _STREAK_CACHE = _load_streak_cache()
 
 
+# Active-picks snapshot cache (30s TTL) used by the concentration_cap
+# wire-up in `passes_active_gate`. Per swarm round 2026-05-13: raw disk
+# reads per gate call would degrade dashboard build time (HIGH I/O). TTL
+# of 30s mirrors hourly dashboard refresh cadence while shielding hot
+# loops from repeated disk reads.
+_ACTIVE_PICKS_CACHE: Dict[str, Any] = {"ts": 0.0, "picks": []}
+_ACTIVE_PICKS_CACHE_TTL_SEC = 30.0
+
+
+def _cached_active_picks_snapshot() -> list:
+    """Return active picks list, refreshing once per TTL window."""
+    import time as _time
+    now = _time.time()
+    if (now - _ACTIVE_PICKS_CACHE["ts"]) < _ACTIVE_PICKS_CACHE_TTL_SEC:
+        cached = _ACTIVE_PICKS_CACHE.get("picks")
+        if isinstance(cached, list):
+            return cached
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "alpha_engine",
+        "data",
+        "active_picks.json",
+    )
+    picks: list = []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, list):
+            picks = [p for p in d if isinstance(p, dict)]
+        elif isinstance(d, dict):
+            cand = d.get("picks") or d.get("active") or []
+            if isinstance(cand, list):
+                picks = [p for p in cand if isinstance(p, dict)]
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        picks = []
+    _ACTIVE_PICKS_CACHE["ts"] = now
+    _ACTIVE_PICKS_CACHE["picks"] = picks
+    return picks
+
+
+def _reset_active_picks_cache() -> None:
+    """Force the next call to re-read disk. Test helper."""
+    _ACTIVE_PICKS_CACHE["ts"] = 0.0
+    _ACTIVE_PICKS_CACHE["picks"] = []
+
+
 # Quality thresholds
 ACTIVE_PICKS_MIN_SCORE = 0  # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
 SMART_PICKS_MIN_SCORE = 60  # RAISED 50->60 (2026-04-21): Hedge fund level - top 40% only
@@ -4450,6 +4497,26 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected: known corrupted outcome row")
         return False
 
+    # Concentration cap (opt-in, default OFF). Wire-Up Rule: caller is
+    # this function — `audit_trail/quality_gates.py::passes_active_gate`.
+    # Activation: env flag `CONCENTRATION_CAP_ENABLED=1`. Uses module-level
+    # 30s TTL cache (swarm round 2 verdict: APPROVE 4/4 with cache).
+    try:
+        import os as _os_cc
+        if _os_cc.environ.get("CONCENTRATION_CAP_ENABLED", "0") == "1":
+            _active_pc = _cached_active_picks_snapshot()
+            from alpha_engine.concentration_cap import passes_concentration_cap as _pcc
+            _cc_ok, _cc_why = _pcc(
+                pick.get("asset_class") or "",
+                pick.get("symbol") or "",
+                _active_pc,
+            )
+            if not _cc_ok:
+                logger.debug("Pick rejected: %s", _cc_why)
+                return False
+    except Exception:  # pragma: no cover - never let cap fail the gate
+        pass
+
     # Must not be closed/resolved
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
@@ -6152,9 +6219,39 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
     # See alpha_engine/drift_aware_scoring.py and reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md.
     try:
         from alpha_engine.drift_aware_scoring import apply_drift_aware_multiplier
-        return apply_drift_aware_multiplier(clamped, pick.get("source_system"))
+        clamped = apply_drift_aware_multiplier(clamped, pick.get("source_system"))
     except Exception:  # pragma: no cover - never let drift wiring break scoring
-        return clamped
+        pass
+
+    # Per-asset-class scoring overlay (opt-in, default OFF). Wire-Up Rule:
+    # caller is this function — `audit_trail/quality_gates.py::calculate_smart_score`.
+    # Activation env flag: `PER_ASSET_CLASS_SCORING_ENABLED=1`. Shadow:
+    # `PER_ASSET_CLASS_SCORING_SHADOW=1` stamps `smart_score_v2_shadow` on
+    # the pick dict but returns the legacy clamped. Blend ratio configurable
+    # via `PER_ASSET_CLASS_SCORING_BLEND` (default 0.4 = 60% new + 40% legacy).
+    try:
+        from alpha_engine.per_asset_class_predictor import (
+            is_enabled as _pacp_enabled,
+            is_shadow_mode as _pacp_shadow,
+            per_asset_class_smart_score as _pacp_score,
+        )
+        if _pacp_enabled():
+            import os as _os_p
+            try:
+                _blend = float(_os_p.environ.get("PER_ASSET_CLASS_SCORING_BLEND", "0.4"))
+            except (TypeError, ValueError):
+                _blend = 0.4
+            _blend = max(0.0, min(1.0, _blend))
+            adjusted = _pacp_score(pick, base_smart_score=clamped, blend_with_base=_blend)
+            adjusted = round(max(0.0, min(100.0, adjusted)), 1)
+            if _pacp_shadow():
+                pick["smart_score_v2_shadow"] = adjusted
+                return clamped
+            return adjusted
+    except Exception:  # pragma: no cover - never let overlay break scoring
+        pass
+
+    return clamped
 
 
 def classify_pick_quality(pick: Dict[str, Any]) -> str:
