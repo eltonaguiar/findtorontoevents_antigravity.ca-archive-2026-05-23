@@ -36,6 +36,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 _VIX_CACHE: tuple[int, Optional[float]] | None = None
+_YC_CACHE: tuple[int, Optional[float]] | None = None
 _CACHE_TTL_SEC = 4 * 3600
 
 
@@ -89,6 +90,85 @@ def is_vix_above_threshold(threshold: Optional[float] = None) -> bool:
     if vix is None:
         return False
     return vix > threshold
+
+
+def _fetch_yc_now() -> Optional[float]:
+    """Fetch latest 10y-5y yield-curve spread (^TNX - ^FVX). Returns None on failure."""
+    try:
+        import yfinance as yf
+        df = yf.download(["^TNX", "^FVX"], period="5d", interval="1d",
+                         progress=False, auto_adjust=True)
+        if df.empty:
+            return None
+        close = df["Close"] if "Close" in df.columns else df
+        tnx = close["^TNX"].dropna().iloc[-1] if "^TNX" in close.columns else None
+        fvx = close["^FVX"].dropna().iloc[-1] if "^FVX" in close.columns else None
+        if tnx is None or fvx is None:
+            return None
+        return float(tnx) - float(fvx)
+    except Exception as exc:  # noqa: BLE001 — fail-open by design
+        logger.debug("YC fetch failed (fail-open): %s", exc)
+        return None
+
+
+def get_cached_yc() -> Optional[float]:
+    """Get cached YC spread or fetch fresh."""
+    global _YC_CACHE
+    now = int(time.time())
+    if _YC_CACHE is not None:
+        cached_at, cached_val = _YC_CACHE
+        if now - cached_at < _CACHE_TTL_SEC:
+            return cached_val
+    fresh = _fetch_yc_now()
+    _YC_CACHE = (now, fresh)
+    return fresh
+
+
+def is_yc_below_threshold(threshold: Optional[float] = None) -> bool:
+    """True iff current YC spread < threshold. Returns False on fetch failure (fail-open)."""
+    if threshold is None:
+        try:
+            threshold = float(os.environ.get("YC_REGIME_GATE_MIN_SPREAD", "0.0"))
+        except (ValueError, TypeError):
+            threshold = 0.0
+    yc = get_cached_yc()
+    if yc is None:
+        return False
+    return yc < threshold
+
+
+def should_reject_combined(pick: dict) -> bool:
+    """Combined VIX + YC regime gate (2-of-2 filter).
+
+    Per reports/equity_vix_yc_combined_super_breakthrough_20260513.md:
+    EQUITY VIX<22 AND YC>0 backtest: PF 4.98 / Sharpe 2.08 / MDD 16.8% / n=79.
+    Better risk-adjusted than VIX-only or YC-only.
+
+    Returns True iff:
+      - env `YC_REGIME_GATE_ENABLED=1` (default 0)
+      - asset_class in (EQUITY, ETF)
+      - current YC < threshold OR current VIX > threshold (either bad)
+
+    Otherwise False (don't gate).
+    """
+    flag = os.environ.get("YC_REGIME_GATE_ENABLED", "0").strip().lower()
+    if flag not in ("1", "true", "yes", "on", "t", "y"):
+        return False
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+    if ac not in ("EQUITY", "ETF"):
+        return False
+    # Combined: reject if EITHER signal bad (AND-of-passes pattern)
+    if is_vix_above_threshold():
+        return True
+    if is_yc_below_threshold():
+        return True
+    return False
+
+
+def reset_yc_cache() -> None:
+    """Test helper — clear YC cache."""
+    global _YC_CACHE
+    _YC_CACHE = None
 
 
 def should_reject_equity_pick(pick: dict) -> bool:
