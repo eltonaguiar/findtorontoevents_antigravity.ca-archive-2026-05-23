@@ -415,3 +415,159 @@ Implements `docs/SWARM_PICK_TRACKING_DESIGN.md` design tasks 1-6 in two commits 
 - Backfill round-3+ as new sessions land — extend `backfill_sessions.py` with one function per session or write a generic `.MD` parser.
 
 **Bake-off precondition met:** with `underlying_model` field stamped on every vote, the data pipeline can now answer "is Opus-4.7 better than Qwen3-coder-480B at FOREX picks?" once enough resolved picks accumulate across both models. The DAILY_IDEAS.MD 2026-05-11 22:55 EST proposal can now plug into `swarm_picks.json` as its persistence layer.
+
+---
+
+## 2026-05-12 — Statistical Edge Per Asset Class: Data-Driven Analysis
+
+**Source:** `audit_dashboard/data/dashboard_data.json` (generated 2026-05-12T20:14Z), 134 systems, 32 with n>=20.
+
+### Class-Level Edge Ranking (sorted by PF × WR composite)
+
+| Rank | Class | PF | WR | Verdict |
+|------|-------|----|----|---------|
+| 1 | **COMMODITY** | **3.94** | **67.8%** | **STRONG EDGE** — class-level meets T2 on both axes |
+| 2 | EQUITY | 1.55 | 53.2% | DEFENSIVE — meets T2 PF, borderline WR |
+| 3 | ETF | 1.34 | 56.1% | BORDERLINE — WR passes T2, PF slightly below |
+| 4 | CRYPTO | 1.36 | 46.5% | **MASKED** — top systems are great but class dragged by high-volume losers |
+| 5 | UNKNOWN | 2.40 | 50.0% | SUSPECT — misclassified picks, audit needed |
+| 6 | BOND | 0.66 | 54.5% | INSUFFICIENT n, degraded from May 10 |
+| 7 | FOREX | 0.29 | 46.2% | **TOXIC** — pure FOREX is uninvestable |
+| 8 | FUTURES | 0.00 | 0.0% | **DEAD** — no signals |
+| 9 | SPORTS | 0.00 | 0.0% | **ELIMINATE** — confirmed dead weight |
+
+### Hidden Insight #1: Two Distinct Edge Regimes
+
+**Regime A — Trend-Following (low WR, high PF, fat-tailed):**
+- `multi_asset_copytrader` — PF 4.09, WR 36.1%, n=812, MDD 16.7%, avg win 1.83/avg loss 0.49
+- Wins 1-in-3 but pays 3.7x on winners vs losers.
+- Most robust risk-adjusted returns in the entire dataset.
+
+**Regime B — Pattern Recognition (high WR, medium PF, thin-tailed):**
+- `multi_asset_cot` — PF 21.33, WR 88.2%, n=144, MDD 17.8%
+- `aggregated_picks` — PF 5.47, WR 73.3%, n=363, MDD 49.2%
+- High hit rate but severe drawdowns.
+
+**Implication:** Blend Regime-A (60%, sizing overlay for tails) + Regime-B (40%, tight MDD stop) for lower combined MDD.
+
+### Hidden Insight #2: CRYPTO True Edge Masked by High-Volume Losers
+
+Top CRYPTO systems are elite: `aggregated_picks` (PF 5.47, WR 73.3%, n=363), `mega_mutation` (PF 2.32, WR 56.8%, n=148), `claude_gainer` (PF 2.23, WR 56.2%, n=32). Class-level PF 1.36 is dragged by `luxalgo_filters` (PF 1.08, n=1,329), `baby_strats_forward` (PF 1.40, n=2,042), and `kimi_signal_tracking` (PF 0.28, n=173, MDD 995%). Concentrated top-3 yields blended PF ~3.3.
+
+### Hidden Insight #3: multi_asset_copytrader Is Most Robust System
+
+PF 4.09 across 5 classes (BOND/COMMODITY/EQUITY/FOREX/FUTURES), n=812, MDD 16.67% (inside Tier-1 cap). Best candidate for go-live paper trading NOW. Needs walk-forward verification.
+
+### Hidden Insight #4: FOREX's Only Viable Entry Point
+
+`signal_validation` (CRYPTO+FOREX): PF 4.31, WR 51.0%, n=98, MDD 8.14%. Only system touching FOREX with positive PF. Isolate its FOREX-specific signals.
+
+### Hidden Insight #5: No System Achieves Full Tier 1
+
+Closest: `multi_asset_cot` (MDD 17.83% >10, n=144 <200), `aggregated_picks` (MDD 49.25% >10), `multi_asset_copytrader` (WR 36.1% <55), `signal_validation` (n=98 <200, WR 51% <55). COMMODITY closest to full Tier 1.
+
+### Hidden Insight #6: Emission Decay Is Natural Selection
+
+5 dead systems — ALL poor performers (PF 0.31-0.92). No good system went dark.
+
+### Actionable Next Steps
+
+1. **Papers trade `multi_asset_copytrader`** — best risk-adjusted system, multi-asset, n=812
+2. **Isolate `signal_validation` FOREX signals** — only known FOREX entry point
+3. **Combine `aggregated_picks` + `mega_mutation` as CRYPTO ensemble** — joint MDD stop at 30%
+4. **Remove SPORTS class** — PF None, WR 0%, confirmed dead weight
+5. **Walk-forward validate `multi_asset_cot`** — PF 21.33 is suspicious without rolling verification
+
+---
+
+## 2026-05-12 — TV Paper Trace Lessons (5 resolved + 13 open across 4 accts, 21:15 EST snapshot)
+
+Source: TV state captured at 2026-05-12 21:15 EST traced against `audit_dashboard/data/dashboard_data.json::systems` (gen 2026-05-12 23:23Z), `swarm_leaderboard.json::by_tier`, and `performance.asset_class_health`.
+
+### 2026-05-12 — Lesson: Single-persona swarm picks have no production validation
+
+**Pattern observed:** 22 of 38 swarm picks (`swarm_picks.json`) are `consensus_tier=single` (1/1 vote). Only the `single` tier has any resolved outcomes in `swarm_leaderboard.json::by_tier` (n=5, WR 40%, PF 0.80). `unanimous`/`strong`/`moderate` tiers have 0/16 resolved. Winning TV picks RUNE-L (single MOMENTUM_TECH conf 55) and BNB-L (single FUND_VALUE) come from underlying systems (`momentum_tech`, `fund_value`) that are NOT in the `systems` block at all. The closest live tracker `aggregated_picks` reports WR 73.2% / PF 5.42 (n=366) but excludes single-persona swarm output.
+**Hypothesis:** Single-persona picks are untracked alpha. We are flying blind on >55% of TV swarm volume. Either suppress them in TV deployment, or wire them through `aggregated_picks` ingestion so they accumulate audited stats.
+**Backtest required:** Backfill last 60 days of single-persona swarm picks via `alpha_engine/swarm_picks_resolver.py` (or build it if missing) — resolve TP/SL/timeout against historical OHLCV; compute per-persona WR/PF; compare to multi-persona resolved cohort.
+**Acceptance criteria:** Promote `single` tier to TV-eligible only if backfilled n>=100 yields PF >= 1.30 AND WR >= 50%. Otherwise gate behind tier>=`moderate` (2+ votes) at deploy time.
+**Effort:** 6h
+
+### 2026-05-12 — Lesson: SHORT-bias on EQUITY/CRYPTO is not yet supported by sample
+
+**Pattern observed:** Among 13 TV picks captured tonight, SHORTs net winning on EQUITY mega-caps (TSLA-S +$110, NVDA-S −$21 but tier-5/6) and on coins where ml_strategy_reviver_inverse fires (ADA-S +$61 zerounderscore, ADA-S +$49 theswarm). But SHORTs also dominate the loser column: DOT-S −$64 CLOSED, DOGE-S −$29 CLOSED, POL-S −$16. Resolved swarm-leaderboard CRYPTO cohort is 0/2 wins so far. `alpha_engine` (n=926, active) has PF 1.61 across mixed sides — no side breakdown is published; we cannot confirm SHORT-edge from production data.
+**Hypothesis:** SHORTs in mega-cap EQUITY during the current macro-bear regime (5/6 personas SHORT TSLA / NVDA in the swarm vote) have positive expectancy, but CRYPTO SHORTs lack edge. The pattern is asset-class-conditional, not universal.
+**Backtest required:** Run `tools/mutation_analysis.py` (or equivalent side-stratified scanner) on closed picks across last 120 days, grouped by `(asset_class, side)`. Confirm whether EQUITY-SHORT PF beats EQUITY-LONG PF, AND whether CRYPTO-SHORT PF is below 1.0.
+**Acceptance criteria:** Add an asset-class-conditional side gate to TV deployment only if EQUITY-SHORT PF>=1.40 with n>=80 AND CRYPTO-SHORT PF<=1.05 (current "no edge" zone). Otherwise treat side-bias as noise.
+**Effort:** 4h
+
+### 2026-05-12 — Lesson: Class health predicts winners better than persona-count
+
+**Pattern observed:** TV winners cluster on STABLE asset classes: GLD-L (COMMODITY: WR 70.7% / PF 4.08 / n=280), TSLA-S + LLY-L (EQUITY: WR 52% / PF 1.58 / n=410), ADA shorts (CRYPTO: WR 46.6% / PF 1.37 / n=7758). TV losers cluster on stressed/thin classes: TLT-L (BOND thin n=11 / PF 0.66), BAC-L (despite EQUITY-stable, tier=moderate 2 personas only), POL-S (CRYPTO but POL=MATIC rebrand — `quan_engine` MATIC artifact warning in MEMORY.md). Across resolved swarm cohort, `by_asset_class` shows COMMODITY/FUTURES winning singletons, while CRYPTO 0/2.
+**Hypothesis:** Class-health verdict (`asset_class_health[status]`) is a stronger ex-ante filter than swarm tier. A `strong` tier pick on a `stressed` class (TLT, FOREX) should be downgraded; a `single` pick on a `stable` high-PF class (COMMODITY) deserves promotion.
+**Backtest required:** Join `swarm_picks.json` with `performance.asset_class_health` at pick time; compute conditional WR/PF for (tier, class_status) cells. Compare to baseline (tier-only and class-only).
+**Acceptance criteria:** Class-status-conditioned gating must lift system PF >= +0.15 vs current tier-only gate on a 90-day walk-forward holdout. Reject if lift < +0.10.
+**Effort:** 5h
+
+### Notes on what did NOT make the lesson cut
+
+- "6+ persona agreement beats 3-5" — UNTESTABLE: only 5 of 38 picks resolved, all `single` tier. Zero data on `strong`/`unanimous`/`moderate` outcomes. Re-check in 7 days once outcomes accrue.
+- "`underlying_model=claude-opus-4-7` outperforms" — UNTESTABLE: `by_underlying_model` has only 1 key (only Opus tracked). Null hypothesis cannot be rejected.
+
+---
+
+## 2026-05-12 — PCG-5: Portfolio Construction Gate Stack v1 (NOVEL methodology)
+
+Source: portfolio-construction methodology agent (2026-05-12 21:50 EST) responding to honest swarm verdict "methodology generates *candidates*, not *portfolios*."
+
+**Verdict on novelty:** the *individual primitives* exist scattered in the repo (CRYPTO_SHORT_REGIME_GATE in `quality_gates.py:729-820`, `asset_class_concentration` WARN/BLOCK in `dashboard_generator.py:13888-13935`, partial-TP helpers in `combined_confidence_strategy.py`, correlation matrix in `correlation_regime.json`) — but **the packaged 5-gate exec-time REJECT stack across all accounts is NOVEL.** Existing gates are mostly *disclosure* (warn the user, write to dashboard), not *enforcement* (reject the pick).
+
+### Methodology — PCG-5
+
+Runs AFTER candidate generation, BEFORE order submission. Reads live state from `audit_dashboard/data/{dashboard_data.json, correlation_regime.json, edge_stability/*}` plus per-account position dumps. Returns: `APPROVE` / `NET` (close offsetting leg first) / `REJECT`.
+
+**Gate 1 — REGIME_DIRECTIONAL_GATE**
+- if regime ∈ {BULL,BULLISH} AND pick.asset_class=EQUITY AND pick.direction=SHORT → REJECT unless thesis.catalyst ∈ {earnings_miss, downgrade, fraud, dilution}. Mirror for BEAR + LONG. Extends existing CRYPTO_SHORT_REGIME_GATE to EQUITY/ETF/INDEX_STOCK.
+
+**Gate 2 — CROSS_ACCOUNT_NET_POSITION**
+- scan all accounts keyed by canonical_symbol. If opposite-direction position on another account: if size_new > size_existing → NET (close existing first), else REJECT. If same-direction same account → REJECT (duplicate). Correlation expansion: pairs (BTC/ETH ρ>0.85, EUR/GBP, ES/NQ) as same symbol.
+
+**Gate 3 — CONCENTRATION_REJECT**
+- if class.top_share_pct >= 50% AND pick.symbol = class.top_symbol → REJECT. Force rotation to class-cousin. WARN 50-70%, hard block ≥ 70%.
+
+**Gate 4 — PROFIT_LOCK_SCAN**
+- every cycle: if any open position unrealized_pnl_pct >= +3.0%, require one of {SL_at_breakeven, partial_close_50pct, trailing_stop_armed}. Else block new picks on same account.
+
+**Gate 5 — CROSS_CLASS_CORRELATION_DEMOTE**
+- if |corr(class_A, SPY)| >= 0.35 in current 30d window → class_A.sizing_role = `risk_on_beta`. Counts toward EQUITY exposure cap, not own bucket. Reverts when corr < 0.20 for 7 consecutive days.
+
+### Implementation plan
+
+Ship as `audit_trail/portfolio_gates.py` imported by every account's exec wrapper. Shadow-mode 7 days (log to `audit_dashboard/data/pcg5_log.json`), then enforce.
+
+### Tonight's PCG-5-approved picks (placed 2026-05-12 22:00-23:00 EST)
+
+- **zerounderscore:** AUDUSD-L 5000 (TP 0.7309 SL 0.7208) — Gate 5 demoted half-size (AUD risk-on); MCL-L 1ctr @ 101.07 (TP 104.10 SL 99.55) — Gate 3 rotation away from CT=F
+- **theswarm:** MHG-L 1ctr @ 6.6495 (TP 6.848 SL 6.5155) — copper, Gate 3 rotation; MGC would have failed Gate 5 (GLD-L already long gold)
+- **Leap:** SOL-S 15 @ 95.578 (TP 88.40 SL 100.35) — small per CRYPTO DECAYING_EDGE
+- **SL tightens (Gate 4):** TSLA-S→440, ADA-S theswarm→0.2775, LLY→970, BTC-S Leap→81,500
+
+### PCG-5 REJECTED tonight (gates fired)
+
+1. "Add another equity SHORT (SQ/RBLX/COIN-S)" → Gate 1 (BULL + EQUITY + SHORT, no catalyst)
+2. "Add more CT=F LONG" → Gate 3 (75% concentrated)
+3. "Add GLD-L as hedge" → Gate 5 (GLD↔SPY +0.7674, demoted to risk-on beta)
+4. "Open BTC-L on Leap/zerounderscore" → Gate 2 (theswarm has BTC-L, Leap has BTC-S)
+5. "Open ADA-L anywhere" → Gate 2 (ADA-S open on theswarm + zerounderscore)
+6. "MGC theswarm" → Gate 5 (GLD-L already on theswarm = doubling gold)
+
+### Memory candidate
+
+"**PCG-5 — disclosure ≠ enforcement.**" Repo publishes concentration/correlation/penalties as scoring inputs and dashboard banners, but none reject a pick at exec time. Crypto-short regime gate (2026-04-29) is the only true exec-time gate. Every PCG-5 sibling follows the same pattern: take an existing published metric and promote it from "FYI banner" to "exec-time REJECT."
+
+Suggested filename: `memory/feedback_disclosure_is_not_enforcement.md`. Tie-in: cleaner restatement of existing `feedback_gate_at_execution_not_generation.md` — generalized from "filter-named accounts" to "every published risk metric."
+
+### Effort + acceptance
+
+- Phase 1 (shadow log): 8h. Ship `portfolio_gates.py` + wire into `tv-paper-trade` skill pre-execute path.
+- Phase 2 (enforce): 4h after 7d shadow shows >50% picks would have been re-routed.
+- Acceptance: realized PF on next 100 PCG-5-approved picks must beat realized PF on prior 100 ungated picks by ≥ 0.15. If not, demote Gates 4+5 first (most aggressive), keep Gates 1-3.
