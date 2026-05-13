@@ -5502,12 +5502,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
-    # ── VIX regime gate (opt-in sidecar, EQUITY only) ──
-    # Per reports/equity_vix_regime_breakthrough_20260513.md: VIX<22 filter on
-    # top-5 momentum delivers PF 4.55 / Sharpe 1.98 / MDD 16.8% (vs baseline
-    # PF 2.82 / Sharpe 1.34 / MDD 24.18%). Default OFF — flip via
-    # VIX_REGIME_GATE_ENABLED=1. See audit_trail/vix_regime_gate.py for
-    # full Wiring Plan + shadow-mode operator runbook.
+    # ── VIX regime gate (opt-in sidecar, EQUITY + ETF) ──
+    # Per reports/equity_vix_regime_breakthrough_20260513.md + reports/
+    # etf_vix_regime_breakthrough_20260513.md: VIX<22 filter delivers TIER-1 PF
+    # on BOTH EQUITY top-5 momentum (PF 4.55 / Sharpe 1.98 / MDD 16.8%) AND ETF
+    # sector top-3 rotation (PF 3.32 / Sharpe 1.68 / MDD 11.8%). Pattern transfers
+    # across classes. Default OFF via VIX_REGIME_GATE_ENABLED=1. See
+    # audit_trail/vix_regime_gate.py for full Wiring Plan.
     try:
         from audit_trail.vix_regime_gate import should_reject_equity_pick as _vix_reject
         if _vix_reject(pick):
