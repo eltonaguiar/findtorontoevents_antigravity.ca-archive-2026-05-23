@@ -1,16 +1,45 @@
 {
   "metadata": {
-    "timestamp": "2026-05-13T07:23:09.434384+00:00",
+    "timestamp": "2026-05-13T10:17:38.408311+00:00",
     "total_mutations": 18,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 18,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 17,
     "symbols_scanned": 26,
     "interval": "1h",
     "system": "dna_winner_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "battleground_contrarian_sell_mut",
+      "symbol": "BNBUSDT",
+      "signal_type": "SELL",
+      "entry_price": 683.31,
+      "take_profit": 675.3364,
+      "stop_loss": 689.2902,
+      "confidence": 0.641,
+      "risk_reward": 1.33,
+      "reason": "Battleground contrarian SELL: RSI14=69.0 (>65, falling), RSI50=61.9 (>60), VWAP dev=+2.01% \u2014 overbought fade",
+      "timestamp": "2026-05-13T10:17:38.392289+00:00",
+      "category": "crypto",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "battleground",
+      "mutation_type": "contrarian",
+      "rsi_14": 69.0,
+      "rsi_50": 61.9,
+      "vwap_deviation": 0.0201,
+      "timeframe": "4h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "battleground_contrarian_sell_mut",
+      "parent": "battleground",
+      "mutation": "contrarian",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "claude_ml_conservative_mut",
     "claude_ml_moderate_mut",
@@ -25,7 +54,6 @@
     "battleground_ml_relaxed_mut",
     "battleground_rsi_no_regime_mut",
     "battleground_vwap_1h_mut",
-    "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
     "justin_moderate_mut",
     "justin_aggressive_mut",
