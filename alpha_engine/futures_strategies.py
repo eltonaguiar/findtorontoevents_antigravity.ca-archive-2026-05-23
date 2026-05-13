@@ -452,6 +452,247 @@ def futures_vol_regime_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 5: Donchian Breakout — Turtle Rules
+# ---------------------------------------------------------------------------
+# Reference: Dennis & Eckhardt (1983) original Turtle Trading System.
+# Breakout above 20-day high → LONG; breakout below 20-day low → SHORT.
+# Trailing exit: 10-day low for longs, 10-day high for shorts.
+# Filter: ADX > 20 (trend must be strong enough to sustain breakout).
+# Position sizing: ATR(20)-based; SL = 2 × ATR(20), TP = 4 × ATR(20).
+#
+# Targets: ES=F, NQ=F, ZN=F, GC=F, CL=F, SI=F
+# NOTE: CL=F was removed from FUTURES_SYMBOLS (26 trades, 3.8% WR, -29.82% PnL).
+#       It is listed above for documentation — will not produce signals unless
+#       re-added to FUTURES_SYMBOLS.
+# ---------------------------------------------------------------------------
+def donchian_breakout_turtle_futures(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Turtle-style Donchian breakout with ADX filter and ATR(20) sizing."""
+    signals: list[dict] = []
+
+    target_symbols = {k: v for k, v in FUTURES_SYMBOLS.items() if k in (
+        "ES=F", "NQ=F", "ZN=F", "GC=F", "CL=F", "SI=F"
+    )}
+
+    for symbol, meta in target_symbols.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 30:
+            continue
+
+        close = df["Close"]
+        high_ser = df["High"]
+        low_ser = df["Low"]
+
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+
+        # Donchian channel (20-day entry)
+        dc_20_high = high_ser.rolling(20).max()
+        dc_20_low = low_ser.rolling(20).min()
+        # Donchian channel (10-day) — for trailing exit reference
+        dc_10_high = high_ser.rolling(10).max()
+        dc_10_low = low_ser.rolling(10).min()
+
+        if pd.isna(dc_20_high.iloc[-1]) or pd.isna(dc_20_low.iloc[-1]):
+            continue
+
+        price = float(close.iloc[-1])
+        dc_h20 = float(dc_20_high.iloc[-1])
+        dc_l20 = float(dc_20_low.iloc[-1])
+
+        # Breakout detection: today closes above/below band, yesterday was inside
+        prev_high20 = float(dc_20_high.iloc[-2]) if len(dc_20_high) > 1 else dc_h20
+        prev_low20 = float(dc_20_low.iloc[-2]) if len(dc_20_low) > 1 else dc_l20
+
+        new_20d_high = price >= dc_h20 and float(close.iloc[-2]) < prev_high20
+        new_20d_low = price <= dc_l20 and float(close.iloc[-2]) > prev_low20
+
+        if not new_20d_high and not new_20d_low:
+            continue
+
+        # ADX filter: only trade confirmed trends (Turtle rule)
+        adx_val = float(adx(high_ser, low_ser, close, 14).iloc[-1])
+        if adx_val < 20:
+            continue
+
+        direction = "BUY" if new_20d_high else "SELL"
+
+        # ATR(20) position sizing per Turtle rules
+        atr20_val = float(atr(high_ser, low_ser, close, 20).iloc[-1])
+        if atr20_val <= 0:
+            continue
+
+        # SL = 2 × ATR(20), TP = 4 × ATR(20) — classic Turtle 2:1 R:R
+        sl_mult_val = 2.0
+        tp_mult_val = 4.0
+        # Apply same hard caps as _futures_tp_sl (8% TP, 5% SL)
+        tp_dist = min(tp_mult_val * atr20_val, price * 0.08)
+        sl_dist = min(sl_mult_val * atr20_val, price * 0.05)
+        rr = tp_dist / sl_dist if sl_dist > 0 else 0.0
+        if rr < 1.50:
+            continue
+
+        if direction == "BUY":
+            entry = price
+            tp = price + tp_dist
+            sl = price - sl_dist
+        else:
+            entry = price
+            tp = price - tp_dist
+            sl = price + sl_dist
+
+        # Confidence: base 0.60 + ADX bonus + channel width bonus
+        dc_width = (dc_h20 - dc_l20) / price if price > 0 else 0
+        adx_bonus = max(0.0, (adx_val - 20) / 10)
+        width_bonus = min(0.15, dc_width * 100 * 0.05)
+        confidence = round(min(0.80, 0.60 + 0.05 * adx_bonus + width_bonus), 2)
+
+        dc_h10 = float(dc_10_high.iloc[-1])
+        dc_l10 = float(dc_10_low.iloc[-1])
+
+        signals.append({
+            "strategy": "donchian_breakout_turtle_futures",
+            "symbol": symbol,
+            "category": "futures",
+            "signal_type": direction,
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Turtle Donchian {'20d-high' if direction == 'BUY' else '20d-low'} breakout: "
+                f"ADX={adx_val:.1f} > 20, ATR(20)={atr20_val:.2f}, "
+                f"SL={sl_dist:.2f} (2x ATR), TP={tp_dist:.2f} (4x ATR), "
+                f"{meta.get('name', symbol)}"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "adx": round(adx_val, 1),
+                "atr20": round(atr20_val, 4),
+                "dc_20_high": round(dc_h20, 4),
+                "dc_20_low": round(dc_l20, 4),
+                "dc_10_high": round(dc_h10, 4),
+                "dc_10_low": round(dc_l10, 4),
+                "channel_width_pct": round(dc_width, 4),
+                "exit_rule": "10-day low (long) / 10-day high (short)",
+                "exchange": meta.get("exchange", "CME"),
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
+# STRATEGY 6: Futures Term Structure / Roll Yield Proxy
+# ---------------------------------------------------------------------------
+# Reference: Erb & Harvey (2006) "Strategic and Tactical Allocation to
+# Commodity Futures", FAJ. Real term structure requires front-month vs
+# next-month futures prices. Since we use yfinance =F continuous contracts,
+# we approximate via SMA(20) spread:
+#   - Price > SMA(20) by 5%+ → backwardation signal → LONG (positive roll yield)
+#   - Price < SMA(20) by 5%+ → contango signal → SHORT (negative roll yield)
+#   - Confidence scales with spread magnitude
+#   - ATR-based TP/SL
+#
+# Targets: CL=F, NG=F, GC=F, SI=F, HG=F
+# NOTE: CL=F is banned (26 trades, 3.8% WR) — not in FUTURES_SYMBOLS, excluded.
+#       NG=F is in COMMODITY_SYMBOLS but not FUTURES_SYMBOLS — no data in this
+#       pipeline. Effective targets: GC=F, SI=F, HG=F.
+# ---------------------------------------------------------------------------
+def futures_term_structure_roll_yield(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Proxy term structure / roll yield signal via SMA(20) spread."""
+    signals: list[dict] = []
+
+    # CL=F banned — removed from FUTURES_SYMBOLS after 3.8% WR disaster
+    # NG=F lives in COMMODITY_SYMBOLS, not FUTURES_SYMBOLS — no data here
+    target_symbols = {k: v for k, v in FUTURES_SYMBOLS.items() if k in (
+        "GC=F", "SI=F", "HG=F",
+    )}
+
+    for symbol, meta in target_symbols.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 30:
+            continue
+
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+
+        # SMA(20) spread — proxy for term structure when forward curve unavailable
+        sma20_ser = sma(close, 20)
+        if pd.isna(sma20_ser.iloc[-1]):
+            continue
+
+        price = float(close.iloc[-1])
+        sma20_val = float(sma20_ser.iloc[-1])
+        if sma20_val <= 0:
+            continue
+
+        # Percentage deviation from SMA(20)
+        spread_pct = (price / sma20_val) - 1.0
+
+        # Minimum 5% threshold — weak term structures produce noise
+        if abs(spread_pct) < 0.05:
+            continue
+
+        # Backwardation (price > SMA) → LONG (positive roll yield)
+        # Contango (price < SMA) → SHORT (negative roll yield)
+        if spread_pct > 0:
+            direction = "BUY"
+            regime = "backwardation"
+        else:
+            direction = "SELL"
+            regime = "contango"
+
+        # Confidence scales with spread magnitude (5%→0.55, 15%→0.80)
+        spread_abs = abs(spread_pct)
+        confidence = round(min(0.80, 0.55 + (spread_abs - 0.05) * 2.5), 2)
+
+        entry, tp, sl = _futures_tp_sl(
+            close, high, low,
+            direction=direction,
+            tp_mult=2.5,
+            sl_mult=1.5,
+        )
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.20:
+            continue
+
+        signals.append({
+            "strategy": "futures_term_structure_roll_yield",
+            "symbol": symbol,
+            "category": "futures",
+            "signal_type": direction,
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Term structure proxy: {regime} signal, "
+                f"price={price} vs SMA(20)={sma20_val:.2f}, "
+                f"spread={spread_pct:+.1%}, "
+                f"{meta.get('name', symbol)}"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "spread_pct": round(spread_pct, 4),
+                "sma20": round(sma20_val, 4),
+                "regime": regime,
+                "roll_yield_proxy": f"{'+' if spread_pct > 0 else ''}{spread_pct:.2%}",
+                "exchange": meta.get("exchange", "COMEX"),
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 FUTURES_STRATEGIES: dict[str, callable] = {
@@ -459,4 +700,6 @@ FUTURES_STRATEGIES: dict[str, callable] = {
     "futures_connors_rsi2": futures_connors_rsi2,
     "futures_cross_asset_momentum": futures_cross_asset_momentum,
     "futures_vol_regime_breakout": futures_vol_regime_breakout,
+    "donchian_breakout_turtle_futures": donchian_breakout_turtle_futures,
+    "futures_term_structure_roll_yield": futures_term_structure_roll_yield,
 }
