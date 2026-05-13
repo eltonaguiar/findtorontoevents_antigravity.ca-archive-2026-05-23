@@ -13,7 +13,7 @@ This is the #1 gap identified in our forex strategy audit (0/8 wins).
 import json
 import os
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 
@@ -43,6 +43,75 @@ LOOKBACK_WEEKS = 52  # 1 year for percentile calculation
 # docs/STRATEGY_PROPOSALS_V1_2026_04_19.md:205 ("Friday close at earliest").
 # See reports/cot_timing_leakage_audit_2026-05-13.md.
 COT_PUBLICATION_LAG_DAYS = 3
+
+# Per-release emit ledger. Each CFTC weekly release should emit at most ONE pick
+# per (symbol). Without this guard, every scanner cycle that runs between
+# release-N (Friday) and release-N+1 (next Friday) re-emits the same pick from
+# release-N — the over-emission bug audited 2026-05-13. Falsified the COT
+# paper-pilot's TIER-1 status (WR 90.1% → 40%, PF 2.73 → 0.17, n=101 → 5 real
+# releases). Refs: cot_paper_pilot_overemission_falsified_20260513.md,
+# tools/verify_cot_post_patch.py.
+EMITTED_RELEASES_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data", "cot_emitted_releases.json"
+)
+
+
+def _load_emitted_releases() -> set:
+    """Return set of (symbol, latest_cot_date) tuples already emitted."""
+    if not os.path.exists(EMITTED_RELEASES_PATH):
+        return set()
+    try:
+        with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return set()
+    return {
+        (e.get("symbol", ""), e.get("latest_cot_date", ""))
+        for e in data.get("emitted", [])
+        if e.get("symbol") and e.get("latest_cot_date")
+    }
+
+
+def _normalize_direction(direction: str) -> str:
+    """Map BUY/SELL (scanner vocab) to LONG/SHORT (audit vocab) so the
+    ledger has a single direction vocabulary regardless of caller."""
+    d = (direction or "").upper().strip()
+    if d == "BUY":
+        return "LONG"
+    if d == "SELL":
+        return "SHORT"
+    return d
+
+
+def _record_emitted_release(symbol: str, direction: str,
+                            latest_cot_date: str, emitted_at: str) -> None:
+    """Append one (symbol, direction, latest_cot_date) row to the ledger.
+
+    Prunes rows older than LOOKBACK_WEEKS so the file stays bounded
+    (~7 pairs * 52 weeks = ~365 rows steady state).
+    """
+    os.makedirs(os.path.dirname(EMITTED_RELEASES_PATH), exist_ok=True)
+    try:
+        with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        data = {"emitted": []}
+    cutoff_dt = datetime.now(timezone.utc).date() - timedelta(weeks=LOOKBACK_WEEKS)
+    cutoff_iso = cutoff_dt.isoformat()
+    kept = []
+    for e in data.get("emitted", []):
+        rd = e.get("latest_cot_date", "")
+        if not rd or rd >= cutoff_iso:
+            kept.append(e)
+    kept.append({
+        "symbol": symbol,
+        "direction": _normalize_direction(direction),
+        "latest_cot_date": latest_cot_date,
+        "emitted_at": emitted_at,
+    })
+    data["emitted"] = kept
+    with open(EMITTED_RELEASES_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
 
 
 def fetch_cot_data_cftc(contract_code: str) -> Optional[list]:
@@ -170,6 +239,7 @@ def cot_positioning_strategy(data: dict, symbol: str = "") -> list:
     picks = []
     now_dt = datetime.now(timezone.utc)
     now = now_dt.isoformat()
+    emitted_keys = _load_emitted_releases()
 
     for pair, info in COT_CONTRACTS.items():
         # Skip if symbol filter doesn't match
@@ -190,11 +260,19 @@ def cot_positioning_strategy(data: dict, symbol: str = "") -> list:
         if not _is_cot_row_public(result.get("latest_date", ""), today=now_dt):
             continue
 
+        # Per-release dedup: one pick per (symbol, CFTC release date).
+        release_key = (pair, result.get("latest_date", ""))
+        if release_key in emitted_keys:
+            continue
+        emitted_keys.add(release_key)
+
         # Map pair to tradeable symbol
         tradeable = pair
         if "=X" not in pair:
             tradeable = pair + "=X"  # Yahoo format
 
+        _record_emitted_release(pair, result["signal"],
+                                result.get("latest_date", ""), now)
         picks.append({
             "symbol": tradeable.replace("=X", ""),
             "signal": result["signal"],
@@ -228,7 +306,9 @@ if __name__ == "__main__":
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC")
     print("=" * 60)
 
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    emitted_keys = _load_emitted_releases()
     all_picks = []
     for pair, info in COT_CONTRACTS.items():
         print(f"\n  Fetching COT for {pair} ({info['name']})...")
@@ -239,7 +319,17 @@ if __name__ == "__main__":
             print(f"    Signal: {result['signal']} | Confidence: {result['confidence']}%")
             print(f"    Reason: {result['reason']}")
             if result["signal"] != "NEUTRAL":
+                if not _is_cot_row_public(result.get("latest_date", ""), today=now_dt):
+                    print(f"    SKIP: report_date {result.get('latest_date')} not yet public (lag guard)")
+                    continue
+                release_key = (pair, result.get("latest_date", ""))
+                if release_key in emitted_keys:
+                    print(f"    SKIP: release {result.get('latest_date')} already emitted for {pair} (dedup)")
+                    continue
+                emitted_keys.add(release_key)
                 direction = "SHORT" if result["signal"] == "SELL" else "LONG"
+                _record_emitted_release(pair, direction,
+                                        result.get("latest_date", ""), now)
                 all_picks.append({
                     # Full pick schema compatible with dashboard_generator._extract_picks
                     "symbol": pair + "=X",

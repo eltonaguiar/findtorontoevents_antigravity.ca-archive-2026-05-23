@@ -6023,8 +6023,17 @@ def _build_recent_closed_picks(
         if len(recent_closed) >= max_picks:
             break
 
+    # Resolver-gap fix 2026-05-13: outcome_resolver.py:960 sets `status`,
+    # but walkforward_validator.py:59/231 and the new charter_drift_circuit_
+    # breaker.py both expect `_outcome`. Backfill `_outcome` from `status` so
+    # every consumer downstream sees the resolved verdict. Subagent
+    # investigation confirmed this field-name mismatch was the root cause
+    # of "0 of 3,500 picks have WIN/LOSS outcomes" in recent_closed.
     return sorted(
-        recent_closed[:max_picks],
+        [
+            {**p, "_outcome": (p.get("_outcome") or p.get("status") or "").upper()}
+            for p in recent_closed[:max_picks]
+        ],
         key=lambda x: x.get("timestamp", ""),
         reverse=True,
     )
@@ -10682,8 +10691,14 @@ def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
     tier classification, and packages each card with sparkline + recent picks.
     Returns a dict consumed by template.html `renderTier2Heroes()`.
 
+    Staleness: systems whose last_signal_at is > 30 days ago (or missing)
+    are marked ``is_stale`` so the dashboard can display a warning badge.
+    Stale systems may still have good historical metrics but are no longer
+    emitting active picks — they should NOT be treated as actionable.
+
     NOT FINANCIAL ADVICE — promotional surface for research-grade strategies.
     """
+    now_utc = datetime.now(timezone.utc)
     sys_by_name = {s.get("name"): s for s in (systems or [])}
     cards = []
     flagged = []
@@ -10704,6 +10719,19 @@ def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
         sparkline = _strategy_pnl_sparkline(closed_picks, target, days=90)
         # Asset class tags (set in collect_system_stats already, normalised to list)
         asset_classes = list(s.get("asset_classes") or [])
+        # Staleness: flag systems inactive > 30 days
+        last_signal = s.get("last_signal_at")
+        is_stale = True
+        stale_days = None
+        if last_signal:
+            try:
+                ts_str = str(last_signal)
+                last_dt = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+                delta = now_utc - last_dt
+                stale_days = round(delta.total_seconds() / 86400, 1)
+                is_stale = stale_days > 30
+            except (ValueError, TypeError, OverflowError):
+                pass
         if not is_strict_tier2:
             flagged.append({
                 "name": target,
@@ -10730,6 +10758,8 @@ def _compute_tier2_proven_strategies(systems: list, closed_picks: list) -> dict:
             "total_pnl_pct": round(_float(s.get("total_pnl_pct")), 2),
             "asset_classes": asset_classes,
             "last_signal_at": s.get("last_signal_at"),
+            "is_stale": is_stale,
+            "stale_days": stale_days,
             "status": s.get("status"),
             "recent_picks": recent,
             "pnl_sparkline_90d": sparkline,

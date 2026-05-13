@@ -8,7 +8,8 @@ on:
 jobs:
   send-status:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    # 2026-05-13: run 25824980622 — 5m ceiling too tight when runner queue stalls.
+    timeout-minutes: 12
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

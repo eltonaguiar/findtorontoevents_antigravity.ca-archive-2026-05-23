@@ -15,12 +15,14 @@ permissions:
 jobs:
   track-quality:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    # 2026-05-13: run 25821211511 cancelled at ~5m (pip + pandas + tracker on slow runner).
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          fetch-depth: 1
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python

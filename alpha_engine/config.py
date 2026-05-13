@@ -1326,6 +1326,7 @@ INDICATOR_FAMILIES = {
     "community",        # Community overlay signals (Myfxbook, LuxAlgo, COT)
     "earnings",         # Earnings post-earnings-announcement drift (PEAD)
     "macro",            # Macro overlays (yield curve, FRED-driven regime)
+    "commodity_seasonal",  # Planting/harvest calendars, seasonal commodity bias
 }
 
 STRATEGY_FAMILIES: dict[str, str] = {
