@@ -72,6 +72,18 @@ jobs:
         run: python -m tools.research.commodity_carry_momo || echo "commodity_carry_momo non-fatal"
         continue-on-error: true
 
+      - name: Fetch CFTC COT positioning (free Socrata feed)
+        # NS-B partial — ships free-tier feed (no paid keys needed).
+        # 11 symbols: CT GC SI CL NG ZW ZC ZS HG PL PA. Emits per-symbol
+        # COT signal (STRONG_BULL_COT etc) + z-scored net positioning.
+        # Outputs audit_dashboard/data/cot_<symbol>.json.
+        run: |
+          for sym in CT GC SI CL NG ZW ZC ZS HG PL PA; do
+            python tools/cot_fetcher_socrata.py --symbol "$sym" --weeks 26 || echo "cot $sym non-fatal"
+            sleep 2  # respect 1k/hr anonymous tier
+          done
+        continue-on-error: true
+
       - name: Verify all Tier-2 winners DB vs dashboard PF/WR/n
         env:
           DB_STOCKS_HOST: mysql.50webs.com
@@ -100,7 +112,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json audit_dashboard/data/commodity_carry_momo.json audit_dashboard/data/system_pf_verification.json; do
+          for f in ml_gatekeeper/data/ab_summary.json ml_gatekeeper/data/ab_rollback_state.json audit_trail/data/zero_pnl_report.json audit_dashboard/data/ab_panel.html audit_dashboard/data/cot_step7_friction_adjusted_mc.json audit_dashboard/data/correlation_regime.json audit_dashboard/data/commodity_carry_momo.json audit_dashboard/data/system_pf_verification.json audit_dashboard/data/cot_ct.json audit_dashboard/data/cot_gc.json audit_dashboard/data/cot_si.json audit_dashboard/data/cot_cl.json audit_dashboard/data/cot_ng.json audit_dashboard/data/cot_zw.json audit_dashboard/data/cot_zc.json audit_dashboard/data/cot_zs.json audit_dashboard/data/cot_hg.json audit_dashboard/data/cot_pl.json audit_dashboard/data/cot_pa.json; do
             [ -f "$f" ] && git add "$f" || true
           done
           if git diff --cached --quiet; then
