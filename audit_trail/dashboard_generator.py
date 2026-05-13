@@ -14301,6 +14301,29 @@ def generate():
     except Exception as e:
         log.warning("  Walk-forward results failed (non-fatal): %s", e)
 
+    # Charter §7 P0.5-3 wire-up 2026-05-13. Stamp drift-circuit-breaker
+    # verdicts onto asset_class_health using walk-forward baseline + 30-day
+    # realized WR from recent_closed. When realized WR drops more than
+    # 2-sigma below backtest, override sizing_allowed=False. See
+    # alpha_engine/charter_drift_circuit_breaker.py + tests.
+    try:
+        from alpha_engine.charter_drift_circuit_breaker import evaluate_all_classes
+        _cb_verdicts = evaluate_all_classes(recent_closed, _wf_by_class)
+        for _ac, _verdict in _cb_verdicts.items():
+            if _ac in asset_class_health:
+                asset_class_health[_ac]["circuit_breaker"] = {
+                    "breached": _verdict["breached"],
+                    "reason": _verdict["reason"],
+                    "realized_wr_30d": _verdict["realized_wr_30d"],
+                    "realized_n_30d": _verdict["realized_n_30d"],
+                }
+                if _verdict["breached"]:
+                    asset_class_health[_ac]["sizing_allowed"] = False
+        log.info("  Drift circuit-breaker verdicts stamped on %d classes",
+                 len(_cb_verdicts))
+    except Exception as e:
+        log.warning("  Drift circuit-breaker wire failed (non-fatal): %s", e)
+
     # ── Opt B: Tier-1 walk-forward promotion gate ──
     # Per reports/tradingview_backtest_benchmark_2026-05-11.md. Re-tier any
     # tier2_proven_strategies card that earned "Tier 1" from classic thresholds
