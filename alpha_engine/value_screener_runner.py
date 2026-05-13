@@ -37,6 +37,7 @@ from typing import Callable
 from alpha_engine.dividend_history_fetcher import DividendHistoryFetcher
 from alpha_engine.earnings_calendar_fetcher import EarningsCalendarFetcher
 from alpha_engine.fundamentals_fetcher import FundamentalsFetcher
+from alpha_engine.long_term_pick_contract import emit_long_term_picks
 from alpha_engine.short_side_screener import ShortSideScreener
 from alpha_engine.value_screener import ScreenerInput, ValueScreener
 
@@ -354,6 +355,10 @@ def run(
     short_screener = ShortSideScreener(fundamentals_fetcher=fundamentals_fetcher)
     short_records = [(inp.ticker, inp.fundamentals, None) for inp in inputs]
     short_picks = short_screener.screen_universe(short_records, top_n=top_n_short)
+
+    # B9 shadow: stamp adversarial debate fields on long-term picks before save.
+    # No-op when UEPS_DEBATE_SHADOW is unset; never removes picks.
+    long_picks = emit_long_term_picks(long_picks)
 
     if dry_run:
         logger.info("Dry run — not writing to %s", active_picks_path)
