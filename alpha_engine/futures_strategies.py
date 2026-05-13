@@ -544,7 +544,9 @@ def donchian_breakout_turtle_futures(data: dict[str, pd.DataFrame]) -> list[dict
         dc_width = (dc_h20 - dc_l20) / price if price > 0 else 0
         adx_bonus = max(0.0, (adx_val - 20) / 10)
         width_bonus = min(0.15, dc_width * 100 * 0.05)
-        confidence = round(min(0.80, 0.60 + 0.05 * adx_bonus + width_bonus), 2)
+        # Capped at 0.65 per CLAUDE.md n<50 new-strategy rule
+        # (feedback_confidence_is_not_edge.md). Raise once n>=50 live trades.
+        confidence = round(min(0.65, 0.60 + 0.05 * adx_bonus + width_bonus), 2)
 
         dc_h10 = float(dc_10_high.iloc[-1])
         dc_l10 = float(dc_10_low.iloc[-1])
@@ -648,9 +650,14 @@ def futures_term_structure_roll_yield(data: dict[str, pd.DataFrame]) -> list[dic
             direction = "SELL"
             regime = "contango"
 
-        # Confidence scales with spread magnitude (5%→0.55, 15%→0.80)
+        # Confidence scales with spread magnitude, capped at 0.55 because
+        # SMA(20) deviation is a momentum proxy, not a true roll-yield signal.
+        # PR-review noted that confidence rising to 0.80 at +15% spread fires
+        # strongest exactly when momentum (not backwardation) dominates — the
+        # opposite of the intended edge. Raise the cap once n>=50 live trades
+        # confirm the proxy is predictive of forward returns.
         spread_abs = abs(spread_pct)
-        confidence = round(min(0.80, 0.55 + (spread_abs - 0.05) * 2.5), 2)
+        confidence = round(min(0.55, 0.45 + (spread_abs - 0.05) * 1.0), 2)
 
         entry, tp, sl = _futures_tp_sl(
             close, high, low,

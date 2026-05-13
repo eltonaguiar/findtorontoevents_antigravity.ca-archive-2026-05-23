@@ -1780,6 +1780,8 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "futures_connors_rsi2": "momentum",
     "futures_cross_asset_momentum": "trend",
     "futures_vol_regime_breakout": "volatility",
+    "donchian_breakout_turtle_futures": "trend",
+    "futures_term_structure_roll_yield": "momentum",  # SMA(20) deviation proxy — caveat in strategy body
 
     # -----------------------------------------------------------------------
     # ETF strategies (etf_strategies.py)
