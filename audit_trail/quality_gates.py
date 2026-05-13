@@ -4517,6 +4517,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:  # pragma: no cover - never let cap fail the gate
         pass
 
+    # Charter §7 P0.5-4 sector + duplicate-symbol concentration check (opt-in,
+    # default OFF). Complementary to passes_concentration_cap above:
+    #   - passes_concentration_cap = per-symbol % share (hard cap)
+    #   - validate_concentration   = per-sector notional + duplicate symbol
+    # Activation: env flag `CHARTER_CONCENTRATION_ENFORCE=1`. When the flag is
+    # off, production_scanner still stamps `_charter_concentration_warn` per
+    # PR #976 (warn-only). When PR #982's risk-budget allocator is wired
+    # downstream, this flag flips on to promote warn → hard-reject.
+    # Spec: reports/swarm_verdict_round_2026-05-13T23Z.md P0.5-4.
+    try:
+        import os as _os_cc7
+        if _os_cc7.environ.get("CHARTER_CONCENTRATION_ENFORCE", "0") == "1":
+            from alpha_engine.charter_position_sizer import (
+                validate_concentration as _vc,
+            )
+            _active_for_charter = _cached_active_picks_snapshot()
+            _ok7, _reason7 = _vc(pick, _active_for_charter)
+            if not _ok7:
+                logger.debug("Pick rejected: charter concentration: %s", _reason7)
+                return False
+    except Exception:  # pragma: no cover - never let charter cap fail the gate
+        pass
+
     # Must not be closed/resolved
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
