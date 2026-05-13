@@ -10555,8 +10555,11 @@ def _load_swarm_picks_data(data_dir: Path) -> dict:
         }
     """
     out: dict = {"picks": [], "leaderboard": {}, "patterns": {}, "summary": {}}
+    # Hoist picks_path out of the try block — referenced later at the
+    # last_updated_utc resolution. Bare `except Exception` would otherwise
+    # swallow a NameError silently.
+    picks_path = Path(data_dir) / "swarm_picks.json"
     try:
-        picks_path = Path(data_dir) / "swarm_picks.json"
         if picks_path.exists():
             with open(picks_path, "r", encoding="utf-8") as fh:
                 _picks = json.load(fh)
@@ -10613,6 +10616,10 @@ def _load_swarm_picks_data(data_dir: Path) -> dict:
     else:
         profit_factor = 0.0
     # Resolve last_updated_utc — prefer leaderboard.generated_at, fallback to picks file mtime
+    # The caveat shown to users lives in the static template explainer (see
+    # audit_dashboard/template.html ~line 18053), NOT in this payload — the
+    # backend used to emit a duplicate `metric_caveat` string here but
+    # nothing consumed it.
     last_updated_utc = None
     try:
         lb_gen = (out.get("leaderboard") or {}).get("generated_at")
@@ -10623,7 +10630,8 @@ def _load_swarm_picks_data(data_dir: Path) -> dict:
             last_updated_utc = _dt.fromtimestamp(
                 picks_path.stat().st_mtime, tz=_tz.utc
             ).isoformat()
-    except Exception:
+    except Exception as _e:  # pragma: no cover
+        log.warning("  swarm last_updated_utc resolution failed (non-fatal): %s", _e)
         last_updated_utc = None
 
     out["summary"] = {
@@ -10638,13 +10646,6 @@ def _load_swarm_picks_data(data_dir: Path) -> dict:
         "gross_loss_pct": round(gross_loss_pct, 2),
         "last_updated_utc": last_updated_utc,
         "thin_sample": n_resolved < 20,
-        "metric_caveat": (
-            "Resolver only auto-resolves picks where daily yfinance H/L envelope "
-            "touched TP or SL. Manual closes on the TV paper account are NOT yet "
-            "captured, which biases the resolved set toward outright TP/SL hits. "
-            "Real account PnL can differ materially. See "
-            "reports/swarm_pick_metric_audit_2026-05-13.md."
-        ),
     }
     return out
 
