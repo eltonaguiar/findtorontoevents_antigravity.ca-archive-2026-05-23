@@ -21,8 +21,8 @@ unanimous SHORT is a real signal worth flagging.
 
 | Symbol | Asset | Swarm | Tier | /audit dir | Note |
 |---|---|---|---|---|---|
-| DOTUSDT | CRYPTO | SHORT | **UNANIMOUS** | LONG | All swarm models agree SHORT; /audit production scanner still long |
-| TIAUSDT | CRYPTO | SHORT | moderate | LONG | Lower conviction but still net opposite |
+| DOTUSDT | CRYPTO | SHORT | **UNANIMOUS** | LONG | 3/3 swarm models agree SHORT; /audit production scanner still long |
+| TIAUSDT | CRYPTO | SHORT | moderate | LONG | Fewer models consulted (2/2) but 100% agreed SHORT — still a real disagreement |
 
 **Recommended action:** before next sizing change, audit the /audit DOTUSDT
 and TIAUSDT long entries — confirm source-system, run mutate-before-kill (cf.
@@ -31,8 +31,12 @@ based on the unanimous-swarm SHORT signal.
 
 ## Coverage gaps — swarm picks /audit ignores (15)
 
-These are picks where the swarm sees an opportunity but /audit has nothing
-active or recently closed on the same symbol:
+These are picks where the swarm sees an opportunity but /audit has
+**neither** an `active` pick **nor** a `recent_closed` pick on the same
+symbol. A simpler 'active-only' filter gives 25 symbols — the additional
+10 (ADAUSDT, AMZN, BAC, DOGEUSDT, GLD, LINKUSDT, PFE, POLUSDT, RUNEUSDT,
+TLT) do exist in /audit's 3,500-row `recent_closed` log and are excluded
+from this list as 'seen recently':
 
 | Symbol | Asset | Swarm | Tier |
 |---|---|---|---|
@@ -52,10 +56,11 @@ active or recently closed on the same symbol:
 | ETHUSDC.P  | CRYPTO | SHORT | single |
 | DOGEUSDC.P | CRYPTO | LONG  | single |
 
-Two strong-tier EQUITY SHORTs (NVDA, TSLA) and one moderate-tier EQUITY SHORT
-(PLTR) stand out — production scanner clearly has no equity-short surface,
-which is consistent with the CLAUDE.md goal of advancing Goal #1 toward
-phenomenal EQUITY performance (currently T2-candidate PF 1.41 / WR 52.7%).
+Two **strong**-tier EQUITY SHORTs (NVDA 5/6 models, TSLA 5/6 models) and one
+**moderate**-tier EQUITY SHORT (PLTR 2/2 models — same direction, smaller
+sample) stand out — production scanner clearly has no equity-short surface,
+consistent with the CLAUDE.md goal of advancing Goal #1 toward phenomenal
+EQUITY performance (currently T2-candidate PF 1.41 / WR 52.7%).
 
 ## Coverage gaps — /audit picks the swarm hasn't evaluated (36)
 
@@ -90,9 +95,10 @@ so cross-validation can happen on every pick that /audit is currently long/short
 2. **Replay the swarm against the /audit-active universe.** Use the swarm
    orchestrator with `--symbols <audit-active-list>` so the next session
    produces consensus votes for every open pick, not a curated subset.
-3. **Promote the 3 strong-tier EQUITY shorts** (NVDA, TSLA, PLTR) to a
-   shadow account via `tv-paper-trade` and watch correlation with /audit's
-   blind spot for equity-short.
+3. **Promote the 2 strong-tier EQUITY shorts (NVDA, TSLA) and 1 moderate-
+   tier short (PLTR)** to a shadow paper account via `tv-paper-trade`
+   and watch correlation with /audit's blind spot for equity-short.
+   Sized smaller for PLTR until conviction widens beyond 2 models.
 
 ## Refs
 
