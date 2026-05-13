@@ -389,6 +389,16 @@ def run_white_reality_check(closed_picks_path: Path = None) -> dict[str, float]:
 FORWARD_GATE_MIN_TRADES = 50  # Raised per cross-AI consensus (Kimi: 4 trades is noise, need 50+)
 FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 -- 45% WR is still above random for crypto
 
+# Per-asset-class min-trade overrides. BOND ETFs have lower idiosyncratic
+# volatility, so 10 closed trades carry roughly the statistical weight of 50
+# crypto trades. Per reports/bond_root_cause_2026-05-12.md Layer 2 (BR-2).
+# Keys are lowercase asset_class names. Unlisted classes use the global
+# FORWARD_GATE_MIN_TRADES.
+FORWARD_GATE_OVERRIDES: dict[str, int] = {
+    "bond": 10,
+    "bonds": 10,
+}
+
 # ---------------------------------------------------------------------------
 # Winner Filter Gate -- based on research from 8,457 closed picks
 # ---------------------------------------------------------------------------
@@ -647,8 +657,11 @@ def annotate_picks_with_forward_gate(picks: list[dict],
         if not stats:
             stats = legacy_row
 
+        # Per-class min_trades override (BR-2): BOND uses lower floor.
+        ac = str(pick.get("asset_class", "") or "").lower()
+        _min_trades = FORWARD_GATE_OVERRIDES.get(ac, FORWARD_GATE_MIN_TRADES)
         gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
-            strategy, stats)
+            strategy, stats, min_trades=_min_trades)
 
         # Laplace Smoothing: (wins + 1) / (total + 2)
         # Prevents 100% WR for 1 trade (becomes 66%), 0% for 1 trade (becomes 33%)
