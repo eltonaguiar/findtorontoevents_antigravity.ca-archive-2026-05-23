@@ -1,0 +1,88 @@
+[
+  {
+    "pick_id": "smoke-1",
+    "symbol": "NASDAQ:NVDA",
+    "account": "theswarm",
+    "direction": "SHORT",
+    "action": "APPROVE",
+    "enforce_mode": false,
+    "gate_results": [
+      {
+        "gate": "1_regime",
+        "verdict": "APPROVE",
+        "reason": "regime=UNKNOWN dir=SHORT OK"
+      },
+      {
+        "gate": "2_cross_account",
+        "verdict": "APPROVE",
+        "reason": "no conflicts for NVDA"
+      },
+      {
+        "gate": "3_concentration",
+        "verdict": "APPROVE",
+        "reason": "not the top symbol in EQUITY (top=AMD share=11.28%)"
+      },
+      {
+        "gate": "4_profit_lock",
+        "verdict": "APPROVE",
+        "reason": "all account theswarm winners locked"
+      },
+      {
+        "gate": "5_correlation",
+        "verdict": "APPROVE",
+        "reason": "no corr data for class=EQUITY"
+      }
+    ],
+    "reasons": [
+      "regime=UNKNOWN dir=SHORT OK",
+      "no conflicts for NVDA",
+      "not the top symbol in EQUITY (top=AMD share=11.28%)",
+      "all account theswarm winners locked",
+      "no corr data for class=EQUITY"
+    ],
+    "evaluated_at": "2026-05-13T05:19:50.593962+00:00"
+  },
+  {
+    "pick_id": "t1",
+    "symbol": "BINANCE:LINKUSDT",
+    "account": "theswarm",
+    "direction": "LONG",
+    "action": "APPROVE",
+    "enforce_mode": false,
+    "gate_results": [
+      {
+        "gate": "1_regime",
+        "verdict": "APPROVE",
+        "reason": "class=CRYPTO not regime-gated"
+      },
+      {
+        "gate": "2_cross_account",
+        "verdict": "APPROVE",
+        "reason": "no conflicts for LINKUSDT"
+      },
+      {
+        "gate": "3_concentration",
+        "verdict": "APPROVE",
+        "reason": "not the top symbol in CRYPTO (top=BTC share=10.89%)"
+      },
+      {
+        "gate": "4_profit_lock",
+        "verdict": "APPROVE",
+        "reason": "all account theswarm winners locked"
+      },
+      {
+        "gate": "5_correlation",
+        "verdict": "APPROVE",
+        "reason": "CRYPTO corr-to-SPY = 0.20 < 0.35; diversifier intact"
+      }
+    ],
+    "reasons": [
+      "class=CRYPTO not regime-gated",
+      "no conflicts for LINKUSDT",
+      "not the top symbol in CRYPTO (top=BTC share=10.89%)",
+      "all account theswarm winners locked",
+      "CRYPTO corr-to-SPY = 0.20 < 0.35; diversifier intact"
+    ],
+    "evaluated_at": "2026-05-13T05:20:23.422078+00:00"
+  }
+]
