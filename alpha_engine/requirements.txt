@@ -25,7 +25,16 @@ shap>=0.42.0
 hmmlearn>=0.3.2
 
 # Database
+# 2026-05-12 fix (Q4 swarm consensus): both drivers used in repo.
+# mysql-connector-python — legacy callers (alpha_engine/audit_sync.py, etc).
+# pymysql — newer additions (active_picks_sync, anti_overfit_audit_sidecar,
+# cot_paper_pilot, top_n_rank_backtest, cot_step7_risk_of_ruin_mc,
+# zero_pnl_detector, verify_system_pf, cot_step7_friction_adjusted_mc).
+# Prior absence here caused 5 sidecars to silently no-op in audit-dashboard
+# workflow with "ERROR: pymysql not installed" until per-step pip-install
+# patches landed (62c323578b1, fd04540cda2).
 mysql-connector-python>=8.2.0
+pymysql>=1.1.0
 
 # Hurst Exponent
 hurst>=0.0.5
