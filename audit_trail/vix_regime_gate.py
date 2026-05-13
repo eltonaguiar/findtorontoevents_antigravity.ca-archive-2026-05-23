@@ -92,12 +92,18 @@ def is_vix_above_threshold(threshold: Optional[float] = None) -> bool:
 
 
 def should_reject_equity_pick(pick: dict) -> bool:
-    """Decide if an EQUITY pick should be rejected per VIX regime gate."""
+    """Decide if an EQUITY or ETF pick should be rejected per VIX regime gate.
+
+    Extended 2026-05-13 to cover ETF asset_class:
+    Per reports/etf_vix_regime_breakthrough_20260513.md, ETF sector-rotation
+    delivers TIER-1 PF (3.91) + Sharpe (1.93) + MDD (8.1%) under same VIX<20
+    filter that delivers EQUITY TIER-1. Pattern transfers.
+    """
     flag = os.environ.get("VIX_REGIME_GATE_ENABLED", "0").strip().lower()
     if flag not in ("1", "true", "yes", "on", "t", "y"):
         return False
     ac = str(pick.get("asset_class", "") or "").strip().upper()
-    if ac != "EQUITY":
+    if ac not in ("EQUITY", "ETF"):
         return False
     if is_vix_above_threshold():
         return True

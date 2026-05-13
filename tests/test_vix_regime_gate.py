@@ -59,12 +59,21 @@ def test_threshold_configurable(monkeypatch):
         assert should_reject_equity_pick(pick) is False
 
 
-def test_only_affects_equity(monkeypatch):
+def test_only_affects_equity_and_etf(monkeypatch):
+    """Extended 2026-05-13: VIX gate covers BOTH EQUITY and ETF per backtest.
+
+    EQUITY/ETF: rejected when VIX high.
+    CRYPTO/FOREX/BOND/COMMODITY/FUTURES: untouched.
+    """
     monkeypatch.setenv("VIX_REGIME_GATE_ENABLED", "1")
     with patch.object(vix_regime_gate, "_fetch_vix_now", return_value=99.0):
-        for ac in ("CRYPTO", "FOREX", "BOND", "ETF", "COMMODITY", "FUTURES"):
+        for ac in ("CRYPTO", "FOREX", "BOND", "COMMODITY", "FUTURES"):
             pick = {"asset_class": ac, "symbol": "X"}
             assert should_reject_equity_pick(pick) is False, f"VIX gate must NOT touch {ac}"
+        # EQUITY and ETF SHOULD be rejected when VIX high
+        for ac in ("EQUITY", "ETF"):
+            pick = {"asset_class": ac, "symbol": "X"}
+            assert should_reject_equity_pick(pick) is True, f"VIX gate MUST touch {ac}"
 
 
 def test_fail_open_on_fetch_error(monkeypatch):
