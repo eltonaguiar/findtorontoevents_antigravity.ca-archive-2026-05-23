@@ -5510,11 +5510,23 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # across classes. Default OFF via VIX_REGIME_GATE_ENABLED=1. See
     # audit_trail/vix_regime_gate.py for full Wiring Plan.
     try:
-        from audit_trail.vix_regime_gate import should_reject_equity_pick as _vix_reject
+        from audit_trail.vix_regime_gate import (
+            should_reject_equity_pick as _vix_reject,
+            should_reject_combined as _combined_reject,
+        )
+        # Combined VIX+YC takes precedence when YC_REGIME_GATE_ENABLED=1.
+        # Per reports/equity_vix_yc_combined_super_breakthrough_20260513.md:
+        # VIX<22 AND YC>0 = PF 4.98 / Sharpe 2.08 vs VIX<22-only PF 4.55.
+        if _combined_reject(pick):
+            pick["_hf_quality_gate_reason"] = "vix_yc_regime_combined"
+            logger.debug(
+                "Smart gate: vix_yc_regime_combined (EQUITY/ETF; VIX>thr OR YC<thr)"
+            )
+            return False
         if _vix_reject(pick):
             pick["_hf_quality_gate_reason"] = "vix_regime_high_vol"
             logger.debug(
-                "Smart gate: vix_regime_high_vol (EQUITY pick rejected; VIX > threshold)"
+                "Smart gate: vix_regime_high_vol (EQUITY/ETF pick rejected; VIX > threshold)"
             )
             return False
     except ImportError:
