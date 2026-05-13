@@ -16,20 +16,29 @@ from pathlib import Path
 try:
     from zoneinfo import ZoneInfo
     _EST_TZ = ZoneInfo("America/Toronto")
-except ImportError:  # Python < 3.9 fallback (we target 3.10+ but harmless)
+except (ImportError, KeyError):
+    # ImportError: Python < 3.9 — we target 3.10+ but harmless.
+    # KeyError: ZoneInfoNotFoundError subclasses KeyError; raised on
+    #   Windows when the `tzdata` PyPI package is absent. Falling back
+    #   to UTC keeps the generator import-clean; the rendered page says
+    #   'UTC' instead of 'EDT/EST' but the build does not crash.
     _EST_TZ = timezone.utc
 
 
+_MONTHS_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
 def _fmt_est(dt: datetime) -> str:
-    """Render a datetime in America/Toronto local time, no platform-specific
-    strftime directives. Example: 'May 11, 2026 3:34 PM EDT'.
+    """Render a datetime in America/Toronto local time, locale-independent
+    and Windows-portable. Example: 'May 11, 2026 3:34 PM EDT'.
     """
     est = dt.astimezone(_EST_TZ)
-    month = est.strftime("%b")
+    month = _MONTHS_ABBR[est.month - 1]  # locale-independent month abbrev
     day = est.day
     year = est.year
     hour = est.hour % 12 or 12
-    minute = est.strftime("%M")
+    minute = f"{est.minute:02d}"
     ampm = "AM" if est.hour < 12 else "PM"
     tz = est.strftime("%Z") or "EST"
     return f"{month} {day}, {year} {hour}:{minute} {ampm} {tz}"
