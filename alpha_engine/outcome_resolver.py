@@ -38,6 +38,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+# Charter §7 slippage stamping (P0.5-2 wire-up 2026-05-13). Lazy import
+# pattern: deferred to call sites so this module stays importable even
+# during partial-checkout test scenarios where charter_slippage might
+# be absent. See alpha_engine/charter_slippage.py + tests/test_charter_slippage.py.
+
 # Windows UTF-8 fix
 if sys.platform == "win32":
     for _stream in (sys.stdout, sys.stderr):
@@ -963,6 +968,13 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
     pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
     pick["resolved_by"] = "outcome_resolver"
     pick["resolver_version"] = RESOLVER_VERSION  # "v2"
+    # Charter §7 P0.5-2: stamp _pnl_pct_gross + _pnl_pct_net using per-class
+    # round-trip slippage. Idempotent; doesn't change `pnl_pct` or `status`.
+    try:
+        from alpha_engine.charter_slippage import stamp_pick_net_pnl
+        stamp_pick_net_pnl(pick)
+    except ImportError:
+        pass
     if asset_class:
         pick["_resolved_asset_class"] = asset_class
         pick["asset_class"] = asset_class
@@ -2271,6 +2283,12 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
         pick["exit_price"] = exit_price
         pick["pnl_pct"] = round(pnl_pct, 6)
         pick["status"] = outcome
+        # Charter §7 P0.5-2: stamp _pnl_pct_gross + _pnl_pct_net.
+        try:
+            from alpha_engine.charter_slippage import stamp_pick_net_pnl
+            stamp_pick_net_pnl(pick)
+        except ImportError:
+            pass
         pick["exit_reason"] = hit["reason"]   # TP_HIT_REPLAY or SL_HIT_REPLAY
         pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
         pick["resolved_by"] = "non_crypto_resolver"
