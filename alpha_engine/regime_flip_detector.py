@@ -454,7 +454,14 @@ def check_flip() -> bool:
         # Hysteresis state
         existing["_pending_regime"] = pending_regime
         existing["_pending_count"] = pending_count
-        # Include momentum data for downstream consumers
+        # Include momentum data for downstream consumers.
+        # Always stamp momentum_fresh + momentum_last_updated so downstream
+        # consumers can detect asymmetric staleness — prior bug: if
+        # fetch_btc_momentum() returned {} on API failure, the conditional
+        # below skipped the momentum-field writes, leaving stale RSI/ATR/
+        # drawdown values alongside a fresh regime_last_checked timestamp.
+        # Production data on 2026-05-13 showed btc_price=$70,115 from a
+        # 51-day-old timestamp while regime_last_checked claimed current.
         if momentum:
             existing["rsi_4h"] = round(momentum.get("rsi_4h", 50), 1)
             existing["sma_slope"] = round(momentum.get("sma_slope", 0), 3)
@@ -463,6 +470,16 @@ def check_flip() -> bool:
             existing["btc_6bar_high"] = momentum.get("high_6bar")
             existing["adx"] = round(momentum.get("adx", 20), 1)
             existing["atr_pct"] = round(momentum.get("atr_pct", 0), 2)
+            existing["momentum_fresh"] = True
+            existing["momentum_last_updated"] = datetime.now(timezone.utc).isoformat()
+        else:
+            # API failure path. Do NOT silently retain stale momentum from
+            # the previous run with a fresh timestamp — flag staleness
+            # explicitly so downstream consumers can refuse to act on it.
+            existing["momentum_fresh"] = False
+            # Preserve the last-known-good momentum_last_updated if present,
+            # otherwise stamp None so consumers can short-circuit.
+            existing.setdefault("momentum_last_updated", None)
         # Add confidence mapping for downstream position sizing
         conf = get_regime_confidence(current_regime)
         existing["long_confidence"] = conf["long_conf"]
