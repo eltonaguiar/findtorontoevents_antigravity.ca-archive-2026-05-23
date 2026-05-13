@@ -53,6 +53,8 @@ jobs:
           DB_STOCKS_HOST: mysql.50webs.com
           DB_STOCKS_USER: ejaguiar1_stocks
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_NAME_STOCKS: ${{ secrets.DB_NAME_STOCKS || vars.DB_STOCKS_NAME || 'ejaguiar1_stocks' }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
         run: python audit_trail/zero_pnl_detector.py --limit 500 || echo "zero_pnl_detector non-fatal"
@@ -75,6 +77,8 @@ jobs:
           DB_STOCKS_HOST: mysql.50webs.com
           DB_STOCKS_USER: ejaguiar1_stocks
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_NAME_STOCKS: ${{ secrets.DB_NAME_STOCKS || vars.DB_STOCKS_NAME || 'ejaguiar1_stocks' }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
         run: python tools/verify_system_pf.py --all-winners --pf-min 1.5 --wr-min 50 --mdd-max 20 --n-min 100 || echo "verify_system_pf non-fatal"
@@ -85,6 +89,8 @@ jobs:
           DB_STOCKS_HOST: mysql.50webs.com
           DB_STOCKS_USER: ejaguiar1_stocks
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_NAME_STOCKS: ${{ secrets.DB_NAME_STOCKS || vars.DB_STOCKS_NAME || 'ejaguiar1_stocks' }}
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
         run: python tools/cot_step7_friction_adjusted_mc.py --sims 10000 --n-trials 500 || echo "cot_step7_friction non-fatal"
