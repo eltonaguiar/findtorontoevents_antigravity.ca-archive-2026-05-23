@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-05-13T00:16:42.394093+00:00",
+  "strategy": "cot_positioning",
+  "symbol": "CT=F",
+  "method": "bootstrap 10000 sequences of 50 trades each, sampled with replacement from the 100-pick realized pnl_pct distribution. Per-trade USD = pnl_pct/100 \u00d7 $35k notional \u2212 $10 round-trip cost.",
+  "contract_spec": {
+    "size_lbs": 50000,
+    "tick_usd": 5.0,
+    "round_trip_cost_usd": 10.0,
+    "base_price_usd_per_lb": 0.7,
+    "notional_usd": 35000.0,
+    "maintenance_margin_usd": 1500.0
+  },
+  "pnl_distribution": {
+    "n": 101,
+    "mean_pct": 0.0387,
+    "stdev_pct": 0.0242,
+    "min_pct": -0.0333,
+    "max_pct": 0.0718,
+    "wins": 91,
+    "losses": 10
+  },
+  "tiers": {
+    "$5000": {
+      "starter": 5000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 5177.92,
+      "final_equity_p05": 5076.03,
+      "final_equity_p50": 5181.13,
+      "final_equity_p95": 5270.87,
+      "max_drawdown_mean_pct": 0.735,
+      "max_drawdown_p95_pct": 1.337
+    },
+    "$10000": {
+      "starter": 10000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 10177.92,
+      "final_equity_p05": 10076.03,
+      "final_equity_p50": 10181.14,
+      "final_equity_p95": 10270.88,
+      "max_drawdown_mean_pct": 0.371,
+      "max_drawdown_p95_pct": 0.673
+    },
+    "$25000": {
+      "starter": 25000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 25177.92,
+      "final_equity_p05": 25076.03,
+      "final_equity_p50": 25181.14,
+      "final_equity_p95": 25270.88,
+      "max_drawdown_mean_pct": 0.149,
+      "max_drawdown_p95_pct": 0.271
+    },
+    "$50000": {
+      "starter": 50000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 50177.92,
+      "final_equity_p05": 50076.03,
+      "final_equity_p50": 50181.13,
+      "final_equity_p95": 50270.87,
+      "max_drawdown_mean_pct": 0.075,
+      "max_drawdown_p95_pct": 0.136
+    }
+  },
+  "verdicts": {
+    "$5k_at_<10pct": "PASS",
+    "$10k_at_<5pct (plan target)": "PASS",
+    "$25k_at_<1pct (plan target)": "PASS",
+    "overall": "PASS"
+  },
+  "caveat": "Hindsight MC. Empirical pnl distribution carries the fold_1 regime outlier from Step 3 (worst-fold 10% WR). If forward regime reverts to that state, true ror is higher than this MC reports. Pair with regime-gate add before sizing.",
+  "nfa": "Research surface only. No real-money sizing without (1) regime-gate addition, (2) Step 6 paper-pilot clear, (3) this Step 7 PASS, (4) explicit user greenlight."
+}
