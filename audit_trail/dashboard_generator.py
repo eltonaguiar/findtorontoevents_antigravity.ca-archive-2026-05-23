@@ -6023,8 +6023,17 @@ def _build_recent_closed_picks(
         if len(recent_closed) >= max_picks:
             break
 
+    # Resolver-gap fix 2026-05-13: outcome_resolver.py:960 sets `status`,
+    # but walkforward_validator.py:59/231 and the new charter_drift_circuit_
+    # breaker.py both expect `_outcome`. Backfill `_outcome` from `status` so
+    # every consumer downstream sees the resolved verdict. Subagent
+    # investigation confirmed this field-name mismatch was the root cause
+    # of "0 of 3,500 picks have WIN/LOSS outcomes" in recent_closed.
     return sorted(
-        recent_closed[:max_picks],
+        [
+            {**p, "_outcome": (p.get("_outcome") or p.get("status") or "").upper()}
+            for p in recent_closed[:max_picks]
+        ],
         key=lambda x: x.get("timestamp", ""),
         reverse=True,
     )
