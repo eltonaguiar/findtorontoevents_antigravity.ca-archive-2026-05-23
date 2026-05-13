@@ -5517,6 +5517,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             )
             return False
     except ImportError:
+        # Sidecar module missing — preserve current behavior (no-op)
         pass
 
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
