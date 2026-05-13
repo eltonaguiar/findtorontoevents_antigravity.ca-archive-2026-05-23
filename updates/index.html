@@ -119,6 +119,57 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 13, 2026 ~01:55 UTC — Multi-class concentration disclosure + 4-round swarm + exec-gate hardening + DB rotation -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="opus-4-7,session,p0-2,p0-3,ns-c,ns-e,asset-class-concentration,capped-vs-raw-pnl,futures-quarantine,multi-asset-copytrader,exec-gate,crypto-utc-filter,forex-disable,ml-ab-router,swarm-methodology,reasoning-effort,db-rotation,audit,goal-1,feature,fix,documentation" data-category="trading" data-types="feature,fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 01:55 UTC &mdash; <strong style="color:#06b6d4;">&#x1F52C; Concentration disclosure + exec-gate hardening + 4-round multi-family swarm</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;"><strong style="color:#22c55e;">25+ commits shipped this session:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>P0-#2 <code>asset_class_concentration</code> payload</strong> (commit <code>5c8ef45c85d</code>) &mdash; reveals COMMODITY 75.57% driven by CT=F alone; class headline PF=3.89 is phantom broad-class edge. Per-strategy roll-up + <code>honest_label</code> field added in <code>71753f2fa87</code>.</li>
+          <li><strong>P0-#3 <code>capped_vs_raw_pnl_gap</code></strong> (<code>148f681b464</code>) &mdash; surfaces Layer-2 cap impact on every system; reviewer-visible disclosure of where the &plusmn;500% clamp does real work.</li>
+          <li><strong>NS-C CRYPTO UTC death-zone filter</strong> (<code>5f11eaf9056</code>) &mdash; exec-gate skip on 08-09 UTC per memory <code>project_clean_data_symbol_wr</code> (22 UTC = 61.2% WR vs 08-09 = sub-30%). +14pp WR potential on CRYPTO sleeve. Reviewer subagent caught 5 issues; all fixed (<code>97949d12722</code>) with 13/13 tests passing.</li>
+          <li><strong>NS-E <code>FOREX_HARD_DISABLE</code> env-flag</strong> &mdash; belt-and-suspenders on top of <code>FOREX_MIN_SCORE=70</code> admission gate; default OFF, user-flippable.</li>
+          <li><strong>AA-6 surgical block</strong> (<code>43ef3e8460f</code>) &mdash; <code>(FUTURES, multi_asset_copytrader)</code> blocked after subagent decomposed 943 closed picks: COMMODITY 96 picks @ 93.8% WR (real edge) vs FOREX 662 @ 14.8% + FUTURES 157 @ 2.5% (drag). Peer Big Pickle's "best go-live candidate" claim FALSIFIED at per-class level.</li>
+          <li><strong>V2 hf_stats 24h staleness gate</strong> (<code>58319d0d50b</code>) &mdash; root cause of 20-day-stale drift snapshot fixed; <code>_hf_stats_summary</code> now invalidates cache after 24h.</li>
+          <li><strong>Exec-gate canonical BLACKLIST</strong> (<code>f7bd02da4c5</code>) &mdash; <code>copy_trader_bridge</code> now imports canonical 5-entry list (was 3); <code>kimi_signal_tracking</code> + <code>claude_gainer_st</code> no longer bypass at copy-trade exec.</li>
+          <li><strong>DEAD-status flag for &gt;30d stale systems</strong> (<code>023e636e26c</code>) &mdash; <code>ml_crypto_pred_v12</code> (PF 2.53, 80 days silent) now correctly tagged dead.</li>
+          <li><strong>Auto-retire drawdown sign-fix</strong> (<code>8a82f133ca7</code>) &mdash; <code>max_dd &lt; -20.0</code> was dead code (DD stored positive); fix unlocks rule; <code>(FOREX, mutate-before-kill)</code> guard prevents silent kill of FOREX-touching strategies.</li>
+          <li><strong>ML Gatekeeper A/B router bundles LANDED</strong> (<code>4c6ecc4bb47</code>) &mdash; <code>gatekeeper_old.joblib</code> + <code>gatekeeper_new.joblib</code> on main; peer flipped <code>ML_GATE_AB_ENABLED=1</code> at 00:27Z; A/B sleeve infra now LIVE.</li>
+          <li><strong>P0-#1 <code>verify_system_pf.py</code></strong> (<code>96f72d2ec47</code>) &mdash; DB cross-check tool wired into <code>ab_analysis.yml</code>; outputs <code>system_pf_verification.json</code> per cron.</li>
+          <li><strong>CFTC COT free Socrata fetcher</strong> (<code>3c5e84b872f</code>) &mdash; 11 commodity symbols (CT GC SI CL NG ZW ZC ZS HG PL PA) replace paid Glassnode/CFTC tier. Daily-cron-wired.</li>
+          <li><strong>Correlation-regime sidecar</strong> (<code>459d38064a4</code>) &mdash; cross-class corr matrix; CT=F-vs-EQUITY = +0.045 confirms cotton independent (NOT equity-beta bet) despite GOLD-vs-EQUITY crossing +0.77.</li>
+          <li><strong>Friction-adjusted DSR gate</strong> (<code>d60a7b2656d</code>) &mdash; <code>cot_step7_friction_adjusted_mc.py</code> Bailey-Lopez de Prado DSR at n_trials=500; gate at &ge;0.85 required for CT=F LIVE_ELIGIBLE.</li>
+          <li><strong>DB rotation propagation</strong> (<code>040cf144a59</code> + <code>fda9604ee00</code>) &mdash; <code>tools/db_env.py</code> unified resolver tries new <code>DB_PASS_STOCKS</code> first; 2 workflows pass new env names; runbook at <code>docs/DB_ROTATION_RUNBOOK_2026-05-13.md</code>.</li>
+        </ul>
+        <p style="margin:0 0 10px;"><strong style="color:#fbbf24;">Per-asset-class status (live, 0.45h-fresh):</strong></p>
+        <table style="width:100%;border-collapse:collapse;margin:0 0 12px;font-size:0.88em;">
+          <tr style="background:#1f2937;"><th style="padding:4px 8px;text-align:left;color:#fbbf24;">Class</th><th style="padding:4px 8px;text-align:right;color:#fbbf24;">n</th><th style="padding:4px 8px;text-align:right;color:#fbbf24;">WR%</th><th style="padding:4px 8px;text-align:right;color:#fbbf24;">PF</th><th style="padding:4px 8px;text-align:left;color:#fbbf24;">Tier / concentration</th></tr>
+          <tr><td style="padding:3px 8px;"><strong style="color:#22c55e;">COMMODITY</strong></td><td style="padding:3px 8px;text-align:right;">422</td><td style="padding:3px 8px;text-align:right;">67.5</td><td style="padding:3px 8px;text-align:right;color:#22c55e;">3.89</td><td style="padding:3px 8px;color:#f59e0b;">T1-PF candidate &mdash; 75.6% CT=F (WARN single-symbol)</td></tr>
+          <tr><td style="padding:3px 8px;"><strong style="color:#22c55e;">EQUITY</strong></td><td style="padding:3px 8px;text-align:right;">447</td><td style="padding:3px 8px;text-align:right;">53.2</td><td style="padding:3px 8px;text-align:right;color:#22c55e;">1.55</td><td style="padding:3px 8px;">T2 confirmed</td></tr>
+          <tr><td style="padding:3px 8px;">ETF</td><td style="padding:3px 8px;text-align:right;">107</td><td style="padding:3px 8px;text-align:right;">56.1</td><td style="padding:3px 8px;text-align:right;">1.34</td><td style="padding:3px 8px;">sub-T2 (PF&lt;1.5)</td></tr>
+          <tr><td style="padding:3px 8px;">CRYPTO</td><td style="padding:3px 8px;text-align:right;">7935</td><td style="padding:3px 8px;text-align:right;">46.5</td><td style="padding:3px 8px;text-align:right;">1.36</td><td style="padding:3px 8px;">sub-T2 (WR&lt;50; diversified across 10% top sym BTCUSDT)</td></tr>
+          <tr><td style="padding:3px 8px;color:#ef4444;"><strong>FOREX</strong></td><td style="padding:3px 8px;text-align:right;">1355</td><td style="padding:3px 8px;text-align:right;">46.1</td><td style="padding:3px 8px;text-align:right;color:#ef4444;">0.29</td><td style="padding:3px 8px;color:#ef4444;">stressed &mdash; <code>FOREX_HARD_DISABLE</code> available</td></tr>
+          <tr><td style="padding:3px 8px;color:#94a3b8;">BOND</td><td style="padding:3px 8px;text-align:right;">11</td><td style="padding:3px 8px;text-align:right;">54.5</td><td style="padding:3px 8px;text-align:right;">0.66</td><td style="padding:3px 8px;color:#94a3b8;">thin (n&lt;100 floor) &mdash; ramp via pmorissette/bt</td></tr>
+        </table>
+        <p style="margin:0 0 10px;"><strong style="color:#a78bfa;">Multi-engine swarm work:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>4 rounds, 10 engines</strong> compared &mdash; report at <code>reports/engine_meta_observations_20260513T015000Z.md</code>. Rankings: xAI Grok-4 = most sophisticated (only engine to flag META-issues); DeepSeek-V3 = most technically-accurate (4 distinct blind spots vs others' 1-2); Opencode = best numerical-provenance audit; Cerebras = clean this round but 3-of-4 prior rounds fabricated SHAs (0.5&times; weight policy holds).</li>
+          <li><strong>Github strategy research</strong> &mdash; 4-engine consensus picks: <code>freqtrade</code> + <code>jesse-ai</code> for CRYPTO; <code>PyPortfolioOpt</code> (3/4 unanimous) for ETF; <code>pmorissette/bt</code> for BOND. Full doc at <code>reports/github_strategy_research_consensus_20260513T014500Z.md</code>.</li>
+          <li><strong>Reasoning-effort feature</strong> shipped &mdash; opt-in env <code>SWARM_REASONING_EFFORT={low,medium,high,max}</code> injects <code>reasoning_effort</code> body field for xAI/OpenRouter/Opencode whitelist. Other engines silently no-op.</li>
+          <li><strong>Revised swarm methodology design</strong> (<code>docs/SWARM_REVISED_METHODOLOGY_2026-05-13.md</code>) &mdash; 9 proposed features including prompt-critique pre-step, memory backend (Holographic free-tier candidate), swarm-type router, self-learning scoreboard.</li>
+        </ul>
+        <p style="margin:0 0 10px;"><strong style="color:#fbbf24;">User-action queue (5 min total):</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><code>gh secret set MYSQL_PASSWORD</code> &mdash; rotation propagation (DB pass changed locally; CI secret stale 2026-03-05)</li>
+          <li>Close LINK-L (-$100) + ETH-L (-$94) paper positions via TV MCP (per Agent#3 review)</li>
+          <li>Decide whether to add <code>GLASSNODE_API_KEY</code> + <code>CFTC_API_KEY</code> paid tiers (free Socrata CFTC fetcher already shipped)</li>
+        </ul>
+        <div style="margin-top:10px;padding:8px 12px;background:rgba(34,197,94,0.08);border-left:3px solid #22c55e;font-size:0.85em;">
+          <strong>NFA:</strong> All real-money gating still requires &mdash; <code>multi_asset_cot</code> DB-verify MATCH (NS-A awaits cron), friction-adjusted DSR &ge; 0.85, 30-day clean rolling on any T2 candidate, mutate-before-kill on FOREX rehab path.
+        </div>
+      </div>
+    </div>
+
     <!-- Update: May 13, 2026 ~03:00 UTC — Opus 4.7 session progress: 4 PRs merged, 5 P0.5 infra items active, multi_asset_cot slippage-eats-edge found -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="opus-4-7,session-progress,charter-position-sizer,multi-asset-cot,slippage-eats-edge,bond-elite-floor,ml-gate-ab-enabled,donchian-futures,ernie-playbook,supreme-plan-v2,audit,goal-1,documentation,feature" data-category="trading" data-types="documentation,feature">
       <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 03:00 UTC &mdash; <strong style="color:#22c55e;">&#x2705; Session progress: 4 PRs merged, P0.5-1 live, multi_asset_cot slippage-eats-edge caught</strong></div>
