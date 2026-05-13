@@ -1780,6 +1780,12 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "futures_connors_rsi2": "momentum",
     "futures_cross_asset_momentum": "trend",
     "futures_vol_regime_breakout": "volatility",
+    # Confluence-based playbook strategies (added 2026-05-13).
+    # See alpha_engine/confluence_fx_futures.py.
+    "forex_confluence_trend": "trend",
+    "forex_macd_rsi_divergence": "momentum",
+    "futures_turtle_55": "trend",
+    "futures_bollinger_squeeze_break": "volatility",
 
     # -----------------------------------------------------------------------
     # ETF strategies (etf_strategies.py)

@@ -65,6 +65,12 @@ from futures_strategies import (  # noqa: E402
     futures_tsmom,
     futures_vol_regime_breakout,
 )
+from confluence_fx_futures import (  # noqa: E402
+    forex_confluence_trend,
+    forex_macd_rsi_divergence,
+    futures_bollinger_squeeze_break,
+    futures_turtle_55,
+)
 
 
 NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS, **ETF_SYMBOLS, **FUTURES_SYMBOLS}
@@ -389,6 +395,14 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += futures_connors_rsi2(data)
     picks += futures_cross_asset_momentum(data)
     picks += futures_vol_regime_breakout(data)
+
+    # Confluence-based FX & futures playbook strategies (added 2026-05-13).
+    # Forex: EMA/RSI/Fib confluence trend + MACD/RSI bullish divergence.
+    # Futures: classic Turtle System #2 (55d Donchian) + BB squeeze break.
+    picks += forex_confluence_trend(data)
+    picks += forex_macd_rsi_divergence(data)
+    picks += futures_turtle_55(data)
+    picks += futures_bollinger_squeeze_break(data)
 
     return picks
 

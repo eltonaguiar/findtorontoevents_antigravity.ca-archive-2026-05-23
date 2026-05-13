@@ -37,6 +37,12 @@ from indicators import (
     sma, rsi, atr, adx, zscore
 )
 from non_crypto_quality_gate import forex_macro_gate, forex_conf_cap as _gate_conf_cap
+# Confluence-based playbook strategies (EMA/RSI/Fib + MACD divergence).
+# See alpha_engine/confluence_fx_futures.py for design notes.
+from confluence_fx_futures import (
+    forex_confluence_trend,
+    forex_macd_rsi_divergence,
+)
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -1109,4 +1115,9 @@ FOREX_STRATEGIES = {
     "london_session_breakout":     _session_guard(london_session_breakout),
     "forex_mean_reversion_200d":   _session_guard(mean_reversion_200d),
     "ig_contrarian_sentiment":     _session_guard(ig_contrarian_sentiment_forex),
+    # Confluence-based picks (playbook 2026-05-13): EMA50/200 + RSI pullback +
+    # Fib 50% + ADX, and MACD/RSI bullish divergence above SMA200. Both are
+    # forex-majors-only, capped at 0.62/0.60 confidence respectively.
+    "forex_confluence_trend":      _session_guard(forex_confluence_trend),
+    "forex_macd_rsi_divergence":   _session_guard(forex_macd_rsi_divergence),
 }

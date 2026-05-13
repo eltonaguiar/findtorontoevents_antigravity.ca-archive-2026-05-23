@@ -26,6 +26,12 @@ import pandas as pd
 
 from config import FUTURES_SYMBOLS, CATEGORY_RISK
 from indicators import sma, ema, rsi, atr, adx, macd, bollinger_bands, zscore
+# Confluence-based playbook strategies (Turtle 55d, BB squeeze break).
+# See alpha_engine/confluence_fx_futures.py for design notes.
+from confluence_fx_futures import (
+    futures_turtle_55,
+    futures_bollinger_squeeze_break,
+)
 
 
 def _now_iso() -> str:
@@ -459,4 +465,8 @@ FUTURES_STRATEGIES: dict[str, callable] = {
     "futures_connors_rsi2": futures_connors_rsi2,
     "futures_cross_asset_momentum": futures_cross_asset_momentum,
     "futures_vol_regime_breakout": futures_vol_regime_breakout,
+    # Confluence-based playbook strategies (added 2026-05-13).
+    # See alpha_engine/confluence_fx_futures.py.
+    "futures_turtle_55": futures_turtle_55,
+    "futures_bollinger_squeeze_break": futures_bollinger_squeeze_break,
 }
