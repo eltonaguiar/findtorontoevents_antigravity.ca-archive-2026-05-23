@@ -54,22 +54,38 @@ Inspection of `reports/data/leap_profiles_html/MarketMaverick007/profile.html`
 - Inline `application/json` blocks are present — these are the new data
   surface.
 
-## Recommended next step (single PR, ~150-300 lines)
+## The cached HTML alone is NOT enough (revised after deeper probe)
 
-Rewrite the three `parse_*` functions in `tools/scrape_leap_top250_profiles.py`
-to extract data from the inline JSON, not CSS. Two parallel paths to try:
+Initial hypothesis was that an inline hydration JSON payload (Next.js
+`__NEXT_DATA__` analogue) would contain `ideas` / `scripts` / `bio`. Probed
+with `tools/probe_tv_initdata.py`:
 
-1. **JSON-LD blocks** — TV embeds `<script type="application/ld+json">`
-   payloads for the profile schema. Easiest extraction.
-2. **Hydration JSON** — locate the largest `application/json` block (usually
-   serialized SSR state) and walk its tree for `ideas`, `scripts`, `bio`,
-   `socials`. Pattern is similar to Next.js `__NEXT_DATA__` but with a
-   different mount point.
+- The only `<script type="application/json">` block on the page is a 2.3 KB
+  hreflang/locale metadata list — no profile content.
+- TV's SSR pattern is `window.initData.someKey = {...};` JS-sprinkle
+  assignments (theme, snowplow, offer button, settings, …). There is no
+  single rooted state object that contains the profile data.
+- Profile content (`bio`, `socials`, `stats`, published `ideas`, published
+  `scripts`) is fetched **after page load** via XHRs that the static
+  `urllib`-grade fetch never triggers. The cached HTML is the chrome only.
 
-Both can be implemented without re-scraping: the 231 raw HTML files in
-`reports/data/leap_profiles_html/` already contain the data. A
-`--parse-only` mode that walks existing HTML on disk would re-emit the
-parsed JSON in minutes vs the 30+ hour scraper cycle.
+**Implication:** a `--parse-only` mode against the existing HTML cache
+**will not work**. We have to either (a) run the page through a
+JS-executing browser (Playwright, scrapling with browser-render) and dump
+the post-hydration DOM, or (b) reverse-engineer the JSON API endpoints
+and hit them directly per username (e.g. `https://www.tradingview.com/u/
+<user>/ideas/?format=json` if such a route exists; needs probing).
+
+Both paths are larger than this synthesis. Recommended next step is a
+SHORT spike (~1 hour) that loads one profile in Playwright with
+`scrapling.PlayWrightFetcher`, waits for the ideas list, and dumps the
+resulting DOM to a side-by-side `*_postjs.html` file. If that file
+contains the data, write the new parser against it. If it doesn't (TV
+might paginate ideas via a "Load more" click), the API approach wins.
+
+The 231-strong raw HTML cache stays useful as a 'page existed on
+2026-05-13' provenance record, but should not be treated as the data
+source.
 
 ## What we DID confirm
 
