@@ -1095,18 +1095,159 @@ def _session_guard(fn):
     return wrapper
 
 
+# =========================================================================
+# STRATEGY 11: Donchian Channel Breakout (Turtle Trading)
+# =========================================================================
+# Richard Dennis Turtle experiment (1983) — trend-following edge across any
+# liquid market. FX adaptation using 20-day channel entries, 10-day trailing
+# exits, ADX > 20 trend filter, 2×ATR protective stops.
+# Reference: Curtis Faith, "Way of the Turtle" (2007); Covel, "Trend Following"
+TURTLE_PAIRS = frozenset({"EURUSD=X", "GBPUSD=X", "USDJPY=X",
+                           "AUDUSD=X", "USDCAD=X", "NZDUSD=X"})
+
+
+def donchian_breakout_turtle(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Donchian Channel Breakout — Turtle Trading System for major FX pairs.
+
+    Edge cases handled:
+      - Insufficient data (< 21 bars): skip pair
+      - Flat market (ADX <= 20): skip — Turtle doesn't trade chop
+      - No breakout: skip — no entry signal
+      - Zero/invalid ATR: skip — can't compute stops
+      - R/R < 1.0: skip — invalid TP/SL geometry
+    """
+    import yfinance as yf
+
+    signals = []
+
+    for symbol in FOREX_SYMBOLS:
+        if symbol not in TURTLE_PAIRS:
+            continue
+
+        df = data.get(symbol)
+        if df is None or len(df) < 60:
+            try:
+                ticker = yf.Ticker(symbol)
+                df = ticker.history(period="60d")
+            except Exception:
+                continue
+        if df is None or len(df) < 21:
+            continue
+
+        high, low, close = df["High"], df["Low"], df["Close"]
+        current = float(close.iloc[-1])
+
+        # Donchian channels — confirmed on completed previous bar
+        high_20 = high.rolling(20, min_periods=20).max()
+        low_20 = low.rolling(20, min_periods=20).min()
+        high_10 = high.rolling(10, min_periods=10).max()
+        low_10 = low.rolling(10, min_periods=10).min()
+        prev_close = float(close.iloc[-2])
+        ch_high = float(high_20.iloc[-2])
+        ch_low = float(low_20.iloc[-2])
+
+        # ATR(20) for stop-loss + position sizing
+        atr_series = atr(high, low, close, 20)
+        atr_val = float(atr_series.iloc[-1])
+        if atr_val <= 0 or not np.isfinite(atr_val):
+            continue
+
+        # ADX(14) trend filter — Turtle only trades trending markets
+        adx_series = adx(high, low, close, 14)
+        adx_val = float(adx_series.iloc[-1])
+        if not np.isfinite(adx_val) or adx_val <= 20:
+            continue
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        breakout_long = prev_close > ch_high
+        breakout_short = prev_close < ch_low
+        if not breakout_long and not breakout_short:
+            continue
+
+        # ATR-based stop (Turtle classic: 2×ATR hard stop)
+        sl_dist = 2.0 * atr_val
+        tp_dist = 2.0 * atr_val  # 1:1 R:R — edge from trailing exit, not fixed TP
+
+        if breakout_long:
+            price, tp, sl = _forex_tp_sl(close, high, low, 2.0, 1.5)
+            entry = current
+            tp_custom = entry + tp_dist
+            sl_custom = entry - sl_dist
+            tp = min(tp, tp_custom)  # cap at forex limit
+            sl = max(sl, sl_custom)  # floor at turtle stop
+            breakout_pct = (prev_close - ch_high) / ch_high * 100
+
+            base_conf = 0.55 + min(0.10, (adx_val - 20) / 200)
+            base_conf += min(0.05, abs(breakout_pct) * 2.0)
+            conf = _forex_conf_cap(max(0.52, min(0.70, base_conf)),
+                                   "donchian_breakout_turtle")
+            direction = "LONG"
+            exit_ref = float(low_10.iloc[-2])
+            reason = (f"Turtle LONG: close={prev_close:.5f} > 20d_high={ch_high:.5f}, "
+                      f"ADX={adx_val:.0f}, exit_10d_low={exit_ref:.5f}, ATR={atr_val:.5f}")
+        else:
+            price, tp_raw, sl_raw = _forex_tp_sl(close, high, low, 2.0, 1.5)
+            entry = current
+            tp_custom = entry - tp_dist
+            sl_custom = entry + sl_dist
+            tp = max(tp_raw, tp_custom)
+            sl = min(sl_raw, sl_custom)
+            breakout_pct = (ch_low - prev_close) / ch_low * 100
+
+            base_conf = 0.55 + min(0.10, (adx_val - 20) / 200)
+            base_conf += min(0.05, abs(breakout_pct) * 2.0)
+            conf = _forex_conf_cap(max(0.52, min(0.70, base_conf)),
+                                   "donchian_breakout_turtle")
+            direction = "SHORT"
+            exit_ref = float(high_10.iloc[-2])
+            reason = (f"Turtle SHORT: close={prev_close:.5f} < 20d_low={ch_low:.5f}, "
+                      f"ADX={adx_val:.0f}, exit_10d_high={exit_ref:.5f}, ATR={atr_val:.5f}")
+
+        rr = abs(tp - entry) / max(abs(sl - entry), 0.00001)
+        if rr < 1.0:
+            continue
+
+        signals.append({
+            "strategy": "donchian_breakout_turtle",
+            "symbol": symbol, "category": "forex",
+            "direction": direction,
+            "signal_type": "BUY" if direction == "LONG" else "SELL",
+            "entry_price": round(entry, 5),
+            "take_profit": round(tp, 5),
+            "stop_loss": round(sl, 5),
+            "confidence": conf,
+            "risk_reward": round(rr, 2),
+            "reason": reason,
+            "timeframe": "1d",
+            "max_hold_bars": 20,
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "channel_high_20": round(ch_high, 5),
+                "channel_low_20": round(ch_low, 5),
+                "atr_20": round(atr_val, 5),
+                "adx": round(adx_val, 1),
+                "breakout_pct": round(breakout_pct, 4),
+                "exit_ref_10d": round(exit_ref, 5),
+                "entry_rule": "20d_channel_breakout",
+                "exit_rule": "10d_channel_trailing",
+                "stop_mult": 2.0,
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
 FOREX_STRATEGIES = {
     # London/NY overlap window (13-21 UTC) — highest edge at 58% WR
     "carry_trade_momentum":        _session_guard(carry_trade),
-    "inverse_carry_contrarian":    _session_guard(inverse_carry_contrarian),  # FOREX Rescue bonus edge
+    "inverse_carry_contrarian":    _session_guard(inverse_carry_contrarian),
     "asian_range_breakout":        _session_guard(asian_range_breakout),
     "orb_breakout":                _session_guard(orb_breakout),
     "forex_rsi2_mean_reversion":   _session_guard(connors_rsi2_forex),
-    # forex_tsmom_12m REMOVED 2026-05-05 — Sharpe -1.73 in backtest.
-    # FX pairs mean-revert due to central bank policy; long-term trend-following fails.
-    # Replaced by ig_contrarian_sentiment (Sharpe 5.87).
     "cot_positioning":             _session_guard(cot_positioning_forex),
     "london_session_breakout":     _session_guard(london_session_breakout),
     "forex_mean_reversion_200d":   _session_guard(mean_reversion_200d),
     "ig_contrarian_sentiment":     _session_guard(ig_contrarian_sentiment_forex),
+    "donchian_breakout_turtle":    _session_guard(donchian_breakout_turtle),
 }
