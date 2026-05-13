@@ -170,6 +170,89 @@
       </div>
     </div>
 
+    <!-- Update: May 13, 2026 ~03:30 UTC — Opus 4.7 close-of-session: accomplishments, remaining items, improvement areas cross-referenced against session-ses_1e0e.md -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="opus-4-7,session-close,accomplishments,remaining-action-items,p0-5-2-slippage,charter-slippage,multi-asset-cot-edge-dies-net,external-model-swarm,resolver-gap,supreme-plan-v2-status,p0-5-6-cross-class-risk-budget,audit,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 03:30 UTC &mdash; <strong style="color:#06b6d4;">&#x1F4CB; Opus 4.7 session close: accomplishments + remaining + improvement areas</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+
+        <p style="margin:0 0 12px;"><strong style="color:#22c55e;">4 PRs merged + 2 GH variables + 9 audit reports.</strong> Cross-referenced against Supreme Plan v1 (May 11) and v2 (May 13). Backup of pre-edit updates/index.html at <code>updates/index.html.bak-2026-05-13T0330Z</code>. Status of each P0/P1 cluster item from <code>session-ses_1e0e.md</code> lines 1020-1025 annotated below.</p>
+
+        <h4 style="color:#22c55e;margin:14px 0 6px;">&#x2705; Accomplishments (committed to main)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;">
+          <thead><tr style="background:#0a0a18;color:#fbbf24;">
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Artifact</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Where</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Maps to Supreme Plan</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>PR #940 MERGED</strong> &mdash; COMMODITY walk-forward universe filter (HG=F + PL=F)</td><td style="padding:6px 8px;border:1px solid #374151"><code>alpha_engine/walkforward_validator.py</code></td><td style="padding:6px 8px;border:1px solid #374151">v1 P1 &laquo;walk-forward coverage for COMMODITY&raquo;</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>PR #941 MERGED</strong> &mdash; <code>cot_positioning.py</code> 3-day CFTC publication-lag guard</td><td style="padding:6px 8px;border:1px solid #374151"><code>alpha_engine/cot_positioning.py</code></td><td style="padding:6px 8px;border:1px solid #374151">v1 P1 &laquo;wire real CFTC COT data&raquo; — adds the lag the original spec required</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>PR #945 MERGED</strong> &mdash; <code>charter_position_sizer.py</code> P0.5-1 (vol-targeting + Charter section 7 caps)</td><td style="padding:6px 8px;border:1px solid #374151">+ 13 tests</td><td style="padding:6px 8px;border:1px solid #374151">v2 P0.5-1 NEW (not in v1)</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><strong>PR #947 MERGED</strong> &mdash; <code>charter_slippage.py</code> P0.5-2 (per-class round-trip bps; multi_asset_cot regression-guard)</td><td style="padding:6px 8px;border:1px solid #374151">+ 11 tests</td><td style="padding:6px 8px;border:1px solid #374151">v2 P0.5-2 NEW; now load-bearing for 2026-05-23 CT=F graduation</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><code>vars.BOND_ELITE_FLOOR=32</code></td><td style="padding:6px 8px;border:1px solid #374151">GitHub repo variable</td><td style="padding:6px 8px;border:1px solid #374151">v1 P0 cluster &laquo;BOND Layer 1&raquo;</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151"><code>vars.ML_GATE_AB_ENABLED=1</code> (30d soak active)</td><td style="padding:6px 8px;border:1px solid #374151">GitHub repo variable</td><td style="padding:6px 8px;border:1px solid #374151">Activates pre-existing ML gatekeeper Phase A-D</td></tr>
+          </tbody>
+        </table>
+
+        <p style="margin:12px 0 8px;color:#94a3b8;font-size:0.88em;">Plus 9 reports: <code>commodity_bond_forensic</code>, <code>cot_timing_leakage_audit</code>, <code>deepseek_v4_pro_review</code>, <code>multi_model_review_synthesis</code>, <code>supreme_plan_review</code>, <code>cloud_agent_claims_validation</code>, <code>quarantine_candidates_verification</code>, <code>multi_asset_cot_slippage_analysis</code>, <code>ernie_forex_futures_playbook_filter</code>.</p>
+
+        <h4 style="color:#fcd34d;margin:14px 0 6px;">&#x1F50D; Supreme Plan v1 (session-ses_1e0e.md) — completed vs remaining</h4>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>P0 #0 DB Health red-tier remediation:</strong> PARTIAL &mdash; Wave 0.5/1/1.5 progressed; truth-layer still has some red metrics</li>
+          <li><strong>P0 cluster (8 actions):</strong> &#x2705; 7 of 8 SHIPPED &mdash; PR #904 merged, kimi_signal_tracking blacklisted (#907), crypto_soc_* quarantined (#908), FOREX hard-capped (#909), claude_gainer_st reconciled (#910), capped-MDD audited (#914), quan_engine capped (#906). <strong>multi_asset_cot DB query</strong>: superseded — verifier ran 2026-05-13 with REAL gross / FAILS net verdict</li>
+          <li><strong>P1 cluster (week 1):</strong> PARTIAL &mdash; last_signal_date in systems payload, COMMODITY walk-forward (PR #940). <strong>Pending:</strong> drift detector wiring, readiness.by_class payload (Codex), threshold reconciliation with PERFORMANCE_CHARTER, v3b LLM signal translator, P5 swarm re-fire, draggers investigation</li>
+          <li><strong>P2 cluster:</strong> NOT STARTED &mdash; rolling-window edge-decay heatmap, top-N Monte Carlo portfolio</li>
+          <li><strong>P3/P4/P5:</strong> NOT STARTED &mdash; decay-replacement, FRED macro filter, Kalshi pairwise, Riskfolio-Lib</li>
+          <li><strong>Real-money state machine</strong> (BLOCKED &rarr; REHAB &rarr; OOS_READY &rarr; SHADOW &rarr; LIVE_ELIGIBLE): scaffolded in v2 plan; not yet wired as code</li>
+        </ul>
+
+        <h4 style="color:#fcd34d;margin:14px 0 6px;">&#x1F4CB; Remaining action items (queue, prioritized)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;">
+          <thead><tr style="background:#0a0a18;color:#fbbf24;">
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Item</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Status</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Notes</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;font-weight:600;color:#fb923c;">Resolver gap investigation</td><td style="padding:6px 8px;border:1px solid #374151">CRITICAL PENDING</td><td style="padding:6px 8px;border:1px solid #374151"><strong>#1 unblocker.</strong> 0 of 3,500 recent_closed picks have WIN/LOSS outcomes. Blocks live validation for P0.5-2 wire-up, P0.5-3, quarantine decisions, COT lag-corrected backtest</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0.5-1 wire-up</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">Wire <code>charter_position_sizer</code> into <code>production_scanner.py:2548</code></td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0.5-2 wire-up</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">Wire <code>stamp_pick_net_pnl</code> into <code>outcome_resolver.py</code>; blocked on resolver gap</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0.5-3 drift_circuit_breaker.py</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">Net-new file; auto-flip sizing on rolling-WR breach (targets CRYPTO &minus;31.12pp gap)</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0.5-4 concentration controls</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">COMMODITY = 100% HG=F today; multi_asset_cot is 94% CT=F. Extend <code>quality_gates.py::_concentration_risk</code></td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0.5-5 portfolio_circuit_breaker verify</td><td style="padding:6px 8px;border:1px solid #374151">BLOCKED</td><td style="padding:6px 8px;border:1px solid #374151">Swarm review: daily PnL data availability unverified</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#a78bfa;">P0.5-6 cross-class risk-budget allocator (NEW)</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151"><strong>External-model find</strong> (GPT-OSS-120B free, grep-verified). Without it, "&ge;2 classes T2 + all 5 P0.5 shipped" gate can pass while portfolio exceeds global MDD</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0-A COT lag-corrected re-run</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">Run cot_paper_pilot with PR #941 lag patch live; gates 2026-05-23 graduation (now requires net WR &ge; 50%)</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0-B CRYPTO confidence-inversion repro</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">Cloud agent's +56-line gate awaits reproducible-query independent verification</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P0-C BOND Layers 2 + 3</td><td style="padding:6px 8px;border:1px solid #374151">PENDING</td><td style="padding:6px 8px;border:1px solid #374151">FORWARD_GATE_OVERRIDES[bond]=10 + merge bond_picks.json &rarr; active_picks.json</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P1 (8 items)</td><td style="padding:6px 8px;border:1px solid #374151">QUEUED</td><td style="padding:6px 8px;border:1px solid #374151">FOREX composite, EQUITY expansion, ETF to T2, COMMODITY WR lift, COT z-bootstrap, dormant-strategies v2, macro_regime.py, asymmetric risk</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151">P1 Ernie/Mercury adds (3 items)</td><td style="padding:6px 8px;border:1px solid #374151">QUEUED</td><td style="padding:6px 8px;border:1px solid #374151">Donchian breakout for FUTURES, term structure for COMMODITY, carry-with-1-week-hold for FOREX</td></tr>
+          </tbody>
+        </table>
+
+        <h4 style="color:#a78bfa;margin:14px 0 6px;">&#x1F4A1; Areas for further improvement</h4>
+        <ol style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>Resolver-gap fix is the #1 unblocker.</strong> Single fix unblocks: P0.5-2 wire-up live validation, P0.5-3 needs realized_wr_30d, quarantine candidate decisions, COT lag-corrected backtest. One investigation pays back 4 downstream items.</li>
+          <li><strong>External-model second-opinion is now load-bearing.</strong> Caught 5 confidently-wrong claims this session via reproducible-query rule. 3/3 OpenRouter free models converged on P0.5-2 priority; GPT-OSS-120B independently found P0.5-6 (verified by grep). Standard procedure when internal swarms agree.</li>
+          <li><strong>Multi-agent coordination protocol missing.</strong> A parallel agent force-pushed over my P0.5-2 branch mid-session; recovered via reflog cherry-pick. Need <code>.work-in-progress/</code> claim files or branch-naming policy.</li>
+          <li><strong>Per-trade min-pnl gate (P1-N proposal):</strong> new constant <code>MIN_NET_PNL_BPS_BY_CLASS</code> in <code>quality_gates.py</code> &mdash; reject any strategy whose expected net pnl per trade is below per-class spread floor. CT=F at retail scale would fail (7bp gross vs 12bp slippage). Catches the multi_asset_cot pattern systematically.</li>
+          <li><strong>Audit-trail event log for re-resolution.</strong> COMMODITY n dropped 816 &rarr; 425 between snapshots; BOND PF crashed 1.72 &rarr; 0.66. Both forensically harmless but currently un-surfaced. Add <code>closed_picks_diff</code> JSONL log so future "regression" claims falsifiable in 60s.</li>
+          <li><strong>Charter section 7 verifier wiring.</strong> charter_position_sizer + charter_slippage are pure functions awaiting production callers. Per CLAUDE.md Wire-Up Rule, next 2 PRs should be integration not net-new infra.</li>
+          <li><strong>Real-money state machine code wiring.</strong> Scaffolded in v2 plan; needs class-status field in <code>asset_class_health</code> with BLOCKED/REHAB/OOS_READY/SHADOW/LIVE_ELIGIBLE.</li>
+        </ol>
+
+        <h4 style="color:#fb923c;margin:14px 0 6px;">Timeline to first money-ready class</h4>
+        <p style="margin:0 0 8px;"><strong>Critical path:</strong> resolver-gap fix &rarr; P0.5-2 wire-up &rarr; COT lag-corrected re-run &rarr; 2026-05-23 paper-pilot graduation decision (3-condition gate: lag-corrected WR &ge; 75% AND DSR &ge; 0.85 AND net WR &ge; 50%).</p>
+        <p style="margin:0 0 8px;"><strong>2-week horizon:</strong> EQUITY T2 confirmed; one more class (ETF or COMMODITY-net-corrected) at T2 + all 5 P0.5 shipped = real-money gate cleared.</p>
+        <p style="margin:0;"><strong>60-day horizon:</strong> Ernie/Mercury new strategies live (Donchian FUTURES revives silent-dead class, term structure for COMMODITY, carry-1-week complements FOREX SHORT-only rehab).</p>
+
+        <span class="badge badge-feature">4 PRs MERGED this session (#940, #941, #945, #947)</span>
+        <span class="badge badge-fix">5 confidently-wrong claims caught by reproducible-query rule</span>
+        <span class="badge badge-documentation">External-model swarm validated P0.5-2 priority, surfaced P0.5-6 net-new</span>
+        <span class="badge badge-documentation">Backup: updates/index.html.bak-2026-05-13T0330Z</span>
+      </div>
+    </div>
+
+
     <!-- Update: May 13, 2026 ~03:00 UTC — Opus 4.7 session progress: 4 PRs merged, 5 P0.5 infra items active, multi_asset_cot slippage-eats-edge found -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="opus-4-7,session-progress,charter-position-sizer,multi-asset-cot,slippage-eats-edge,bond-elite-floor,ml-gate-ab-enabled,donchian-futures,ernie-playbook,supreme-plan-v2,audit,goal-1,documentation,feature" data-category="trading" data-types="documentation,feature">
       <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 03:00 UTC &mdash; <strong style="color:#22c55e;">&#x2705; Session progress: 4 PRs merged, P0.5-1 live, multi_asset_cot slippage-eats-edge caught</strong></div>
