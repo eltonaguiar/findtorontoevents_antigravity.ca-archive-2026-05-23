@@ -172,6 +172,15 @@ def walk_forward_validate(
 # making the aggregated mean meaningful. Window sizes here are chosen so that
 # (a) the test n is large enough to produce a usable Sharpe estimate and
 # (b) the class has enough total trades to support the configured train+test+step.
+# Symbols permitted in the COMMODITY walk-forward universe. Restricted to
+# the post-PR-#535 allowlist (HG=F copper + PL=F platinum). Historical
+# closed picks on agro/oil/silver/gold sub-classes that PR #535 killed are
+# filtered out before the walk-forward windowing — without this filter the
+# OOS-Sharpe estimate inherits performance from symbols we deliberately
+# banned, which is a look-ahead-style bias against the current production
+# universe. See reports/commodity_bond_forensic_2026-05-13.md.
+COMMODITY_ALLOWED_SYMBOLS: frozenset[str] = frozenset({"HG=F", "PL=F"})
+
 DEFAULT_CLASS_WF_CONFIG: dict[str, dict[str, int]] = {
     "CRYPTO":    {"min_trades": 500, "train_size": 200, "test_size": 100, "step": 50},
     "FOREX":     {"min_trades": 200, "train_size": 100, "test_size":  50, "step": 25},
@@ -206,15 +215,23 @@ def walk_forward_by_class(
     cfg = class_config if class_config is not None else {}
     closed = payload.get("picks", {}).get("recent_closed", []) if isinstance(payload, dict) else []
     by_class: dict[str, list[dict]] = defaultdict(list)
+    commodity_filtered_symbols: set[str] = set()
     for p in closed:
         if not isinstance(p, dict):
             continue
         if p.get("_outcome") == "FLAT":
             continue
         cls = str(p.get("asset_class") or "CRYPTO").upper().strip() or "CRYPTO"
+        if cls == "COMMODITY":
+            sym = str(p.get("symbol") or "").strip().upper()
+            if sym not in COMMODITY_ALLOWED_SYMBOLS:
+                if sym:
+                    commodity_filtered_symbols.add(sym)
+                continue
         by_class[cls].append({
             "pnl_pct": _float(p.get("pnl_pct")),
             "timestamp": p.get("timestamp", ""),
+            "symbol": p.get("symbol", ""),
         })
     out: dict = {}
     for cls, trades in by_class.items():
@@ -235,6 +252,12 @@ def walk_forward_by_class(
                 "test_size": cls_test, "step": cls_step,
                 "n_trades": len(trades),
             }
+            if cls == "COMMODITY":
+                # Surface the post-PR-#535 universe used here so a reader can
+                # tell the OOS-Sharpe is computed on HG=F+PL=F only, not the
+                # historical full commodity book.
+                result["symbols_allowed"] = sorted(COMMODITY_ALLOWED_SYMBOLS)
+                result["symbols_filtered_out"] = sorted(commodity_filtered_symbols)
         out[cls] = result
     # Optional W&B drift logging (no-op if WANDB_API_KEY unset). Lets ops
     # catch per-class OOS-Sharpe degradation in real time instead of a

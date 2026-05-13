@@ -74,6 +74,32 @@ class WalkForwardByClassTests(unittest.TestCase):
         result = walk_forward_by_class(_payload(closed), min_trades=30)
         self.assertIn("CRYPTO", result)
 
+    def test_commodity_universe_filter_drops_blacklisted_symbols(self):
+        # 50 HG=F (allowed) + 50 CT=F (blacklisted by PR #535 universe).
+        # Filter must keep HG=F and drop CT=F before windowing so the
+        # OOS-Sharpe estimate isn't biased by symbols we banned.
+        closed = []
+        for i in range(50):
+            closed.append({
+                "asset_class": "COMMODITY", "symbol": "HG=F",
+                "pnl_pct": 0.5 if i % 2 else -0.3,
+                "timestamp": f"2026-01-{(i % 28) + 1:02d}T00:00:00Z",
+                "_outcome": "WIN" if i % 2 else "LOSS",
+            })
+        for i in range(50):
+            closed.append({
+                "asset_class": "COMMODITY", "symbol": "CT=F",
+                "pnl_pct": -2.0,
+                "timestamp": f"2026-02-{(i % 28) + 1:02d}T00:00:00Z",
+                "_outcome": "LOSS",
+            })
+        result = walk_forward_by_class(_payload(closed), min_trades=30)
+        self.assertIn("COMMODITY", result)
+        commodity = result["COMMODITY"]
+        self.assertEqual(commodity["symbols_allowed"], ["HG=F", "PL=F"])
+        self.assertEqual(commodity["symbols_filtered_out"], ["CT=F"])
+        self.assertEqual(commodity["window_config"]["n_trades"], 50)
+
 
 if __name__ == "__main__":
     unittest.main()
