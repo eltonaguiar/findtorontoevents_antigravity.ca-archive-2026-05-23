@@ -1354,6 +1354,24 @@ note.
 | 22 | B10 | ⏳ blocked — UEPS bypass enables ~2026-05-15; n≥10 UEPS closes needed; realistically ~2026-05-22 |
 | 35 | B22 | 🛑 ESCALATED — operator decision pending 13 days |
 
+**2026-05-13 loop iteration findings (~this run, hourly):**
+- **V1**: ✅ re-confirmed — 17/53 active picks carry source_system=ueps in dashboard_data.json (22/168 active_raw). UEPS bypass flag OFF until 2026-05-15 by design; criterion met per B28 architectural note.
+- **V2**: ⏳ still pending — 0/3500 EQUITY×POSITION closed picks (263 EQUITY total, all INTRADAY/SWING). Active POSITION-TF picks: 17 (all UEPS, EQUITY asset class). Self-resolves as POSITION-timeframe picks close naturally (weeks/months for 1y+ horizon picks).
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes (--dry-run output observed).
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml` + `penny-stock-picks.yml` + `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — `git log -- data/earnings/` shows auto-commit `48d8b0ad "QuickGuess ML: 2026-05-09 07:00 UTC predictions [skip ci]"`; criterion met.
+- **V6**: ✅ re-confirmed — 53/53 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B10**: ⏳ still blocked — 0 UEPS closed picks (0/3500 recent_closed). UEPS bypass flag `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED` is NOT set in any workflow (confirmed: no grep result in `.github/workflows/`; reads env, defaults OFF). POSITION-timeframe picks (1y+ horizon) will take weeks/months to close after bypass enables on ~2026-05-15. The "~2026-05-22" estimate in prior notes was optimistic for KPI panel code availability.
+- **B22**: 🛑 ESCALATED — operator decision pending 14 days. Recommended status-quo; meme picks already flow correctly via existing scanners.
+- **Consecutive no-progress count: 3** — escalation threshold reached. No V row flips (all ✅ or ⏳ self-resolving); no 🟢 row consumed. Writing `reports/LOOP_ESCALATION_2026-05-13.md` per §7.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 2 | V2 | ⏳ still pending — 0/3500 EQUITY×POSITION closed (263 EQUITY total, all INTRADAY/SWING); self-resolves over weeks/months |
+| 22 | B10 | ⏳ blocked — UEPS bypass enables ~2026-05-15 but POSITION-TF picks (1y+ horizon) need weeks/months to close; realistically ~2026-06+ |
+| 35 | B22 | 🛑 ESCALATED — operator decision pending 14 days |
+
 ## 7. When to stop
 
 The loop completes when:
