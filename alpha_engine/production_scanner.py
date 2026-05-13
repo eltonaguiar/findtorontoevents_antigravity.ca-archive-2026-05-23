@@ -3055,6 +3055,24 @@ def apply_quality_gates(
             pick["_quality_gate_rejected"] = reject_reason
             rejected.append(pick)
         else:
+            # Charter §7 P0.5-1 wire-up 2026-05-13. Stamp vol-targeted
+            # notional cap + concentration verdict so /audit can see what
+            # Charter §7 would have allowed. Informational this round —
+            # promote to a hard gate after soak.
+            try:
+                from alpha_engine.charter_position_sizer import (
+                    compute_position_size,
+                    validate_concentration,
+                )
+                _vol = pick.get("_vol_estimate") or pick.get("daily_vol")
+                pick["_charter_notional_pct"] = compute_position_size(
+                    pick, portfolio_equity=1.0, daily_vol_estimate=_vol,
+                )
+                _ok, _reason = validate_concentration(pick, passed)
+                if not _ok:
+                    pick["_charter_concentration_warn"] = _reason
+            except Exception:
+                pass
             passed.append(pick)
 
     return passed, rejected
