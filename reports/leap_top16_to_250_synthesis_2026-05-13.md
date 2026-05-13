@@ -2,13 +2,14 @@
 
 ## Headline
 
-**231 / 235 profile pages scraped, 0 / 231 produced usable parsed data.** The
-HTML capture itself worked (~192 KB per profile, valid `<title>`, no
-Cloudflare challenge markers). The CSS-selector parser in
-`tools/scrape_leap_top250_profiles.py::parse_profile / parse_ideas / parse_scripts`
-is stale — TradingView migrated to hash-suffixed CSS modules
-(`buttonContent-_b0ghPff`, `content-D4RPB3ZC`, …) and the legacy
-`tv-user-profile__*` / `tv-widget-idea__*` selectors no longer match.
+**233 / 235 profile pages scraped, 231 / 233 produced parsed JSON output,
+0 / 231 produced usable extracted data.** The HTML capture itself worked
+(~192 KB per profile, valid `<title>`, no Cloudflare challenge markers).
+The CSS-selector parser in `tools/scrape_leap_top250_profiles.py::
+parse_profile / parse_ideas / parse_scripts` is stale — TradingView
+migrated to hash-suffixed CSS modules (`buttonContent-_b0ghPff`,
+`content-D4RPB3ZC`, …) and the legacy `tv-user-profile__*` /
+`tv-widget-idea__*` selectors no longer match.
 
 Net: every JSON row in `reports/data/leap_profiles_parsed/*.json` shows
 `status: "ok"` with `ideas_count: 0`, `scripts_count: 0`, empty
@@ -20,6 +21,7 @@ need to re-scrape.
 | Metric | Value |
 |---|---|
 | Target slice (leaderboard rank 16-250) | 235 traders |
+| HTML dirs on disk | 233 |
 | Parsed JSONs on disk | 231 |
 | Status `ok` | 230 |
 | Status `partial` | 1 |
@@ -29,21 +31,21 @@ need to re-scrape.
 | Total ideas captured | 0 |
 | Total scripts captured | 0 |
 
-### Missing profiles (4)
+### Coverage holes (4 — failure mode varies)
 
-| Rank | Username | Reason |
+| Rank | Username | Failure mode |
 |---|---|---|
-| 80 | gtricardo | No parsed JSON — likely scraper failure |
-| 86 | Setindex2014 | No parsed JSON |
-| 186 | LupinT2T_Market_Masters_Gang | No parsed JSON |
-| 199 | ijtan_ | No parsed JSON |
+| 80  | gtricardo                       | HTML captured (193 KB), no parsed JSON written — likely parser/writer path failure after fetch |
+| 86  | Setindex2014                    | HTML captured (193 KB), no parsed JSON written — same as above |
+| 186 | LupinT2T_Market_Masters_Gang    | HTML captured (193 KB), no parsed JSON written — same as above |
+| 199 | ijtan_                          | No HTML AND no parsed JSON — true scraper miss (WAF block or fetch error) |
 
 ## Evidence
 
 Inspection of `reports/data/leap_profiles_html/MarketMaverick007/profile.html`
 (rank 16, +161.93 % / +$161,930):
 
-- 192,367 bytes — clearly real page content, not a 4xx/5xx stub
+- 192,796 bytes — clearly real page content, not a 4xx/5xx stub
 - `<title>MarketMaverick007 — Trading Ideas and Scripts — TradingView</title>`
 - `<body class="">` — no anti-bot class injected
 - No `cf-challenge-running`, no `__NEXT_DATA__`, no `window.__INITIAL_STATE__`
