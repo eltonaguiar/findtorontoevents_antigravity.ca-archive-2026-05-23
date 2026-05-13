@@ -1,11 +1,10 @@
-"""Tests for the opt-in anti-overfit validator wire-in inside
+"""Tests for the anti-overfit validator wire-in inside
 ``audit_trail.quality_gates.passes_smart_gate``.
 
 Verifies:
-  * default-OFF (no flag) does NOT change ``passes_smart_gate`` behavior even
-    when a clearly-overfit return history is attached;
-  * flag-ON path engages and rejects when DSR < 0.95 OR PBO > 0.50;
-  * missing/short history => no opinion (no spurious reject under flag-ON);
+  * default-ON (no flag) engages and rejects when DSR < 0.95 OR PBO > 0.50;
+  * explicit-OFF (ANTI_OVERFIT_VALIDATOR_ENABLED=0) skips the check entirely;
+  * missing/short history => no opinion (no spurious reject under default-ON);
   * ``alpha_engine.anti_overfit_validator.evaluate_strategy`` returns the
     expected keys and graceful NaN on degenerate input.
 """
@@ -61,17 +60,24 @@ def test_evaluate_strategy_short_history_returns_nan():
 
 
 # ---------------------------------------------------------------------------
-# Wire-in: default-OFF
+# Wire-in: default-ON (2026-05-13: promoted from opt-in post-soak)
 # ---------------------------------------------------------------------------
-def test_default_off_no_reject_even_with_overfit_history(monkeypatch):
-    """Flag absent => _anti_overfit_reject must return False regardless."""
+def test_default_on_short_history_no_reject(monkeypatch):
+    """Default-ON + short history (< 20) => no evidence, no reject."""
     monkeypatch.delenv("ANTI_OVERFIT_VALIDATOR_ENABLED", raising=False)
-    # Pathological constant-positive history (would normally look overfit)
-    pick = _baseline_pick(returns_history=[0.005] * 100)
+    pick = _baseline_pick(returns_history=[0.01, -0.01, 0.02])
     assert _anti_overfit_reject(pick) is False
 
 
-def test_default_off_explicit_zero_no_reject(monkeypatch):
+def test_default_on_missing_history_no_reject(monkeypatch):
+    """Default-ON + missing returns_history => no evidence, no reject."""
+    monkeypatch.delenv("ANTI_OVERFIT_VALIDATOR_ENABLED", raising=False)
+    pick = _baseline_pick()  # no returns_history key
+    assert _anti_overfit_reject(pick) is False
+
+
+def test_explicit_off_no_reject_even_with_overfit_history(monkeypatch):
+    """Explicit OFF (env=0) => skip, return False regardless."""
     monkeypatch.setenv("ANTI_OVERFIT_VALIDATOR_ENABLED", "0")
     pick = _baseline_pick(returns_history=[0.005] * 100)
     assert _anti_overfit_reject(pick) is False

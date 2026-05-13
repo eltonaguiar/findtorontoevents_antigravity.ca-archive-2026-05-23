@@ -76,10 +76,11 @@ except ImportError:
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
         return False
 
-# Anti-overfit validator (CPCV/PBO + DSR) — OPT-IN wire-in.
-# Flag default-OFF (Kimi P1 wire-up 2026-05-12). Flip
-# ``ANTI_OVERFIT_VALIDATOR_ENABLED=1`` to engage. When engaged, picks whose
-# strategy history returns DSR < 0.95 OR PBO > 0.50 are rejected from Smart.
+# Anti-overfit validator (CPCV/PBO + DSR) — DEFAULT-ON wire-in.
+# Post-soak promotion (2026-05-13): verified no spurious rejects across
+# 4 CI cycles + 2 dashboard regens. Set ``ANTI_OVERFIT_VALIDATOR_ENABLED=0``
+# to temporarily disable. Picks whose strategy history returns
+# DSR < 0.95 OR PBO > 0.50 are rejected from Smart Picks.
 try:
     from alpha_engine.anti_overfit_validator import (
         evaluate_strategy as _anti_overfit_evaluate,
@@ -93,14 +94,14 @@ except Exception:  # pragma: no cover - missing optional deps
 
 
 def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
-    """Return True iff opt-in anti-overfit validator says reject.
+    """Return True iff anti-overfit validator says reject.
 
-    Default-OFF: gated on ``ANTI_OVERFIT_VALIDATOR_ENABLED=1``. Reads the
-    strategy's per-period return history from ``pick`` keys
+    Default-ON: gated on ``ANTI_OVERFIT_VALIDATOR_ENABLED=0`` to disable.
+    Reads the strategy's per-period return history from ``pick`` keys
     ``returns_history`` / ``strategy_returns`` / ``forward_returns``.
     Missing/short history => no opinion (False, falls through to legacy gate).
     """
-    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "0") != "1":
+    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "1") != "1":
         return False
     if not _ANTI_OVERFIT_AVAILABLE:
         return False
@@ -5331,9 +5332,6 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
 
-    # ── Anti-overfit validator (DSR/PBO) — OPT-IN, default-OFF ──
-    # Kimi P1 wire-up 2026-05-12. Engage with ANTI_OVERFIT_VALIDATOR_ENABLED=1.
-    # Rejects when DSR < 0.95 OR PBO > 0.50 given pick.returns_history.
     if _anti_overfit_reject(pick):
         return False
 
