@@ -73,6 +73,11 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "all-keyless-local": ["ollama_local"],
     "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot", "agent"],
     "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local"],
+    # 2026-05-13 (Agent#3 finding): 10-persona swarm rounds were all Opus-4.7
+    # underneath = fake diversity. Force non-Opus mix for genuine cross-vendor
+    # consensus. xai=Grok-4 (xAI), deepseek=DeepSeek-V3, groq=Llama-3.3-70B (Meta),
+    # cerebras=Llama-3.3-70B-instruct (Cerebras inference + Meta weights).
+    "non-opus-4":   ["xai", "deepseek", "groq", "cerebras"],
 }
 
 # Approximate USD cost per 1K tokens by engine. Used for the pre-dispatch
