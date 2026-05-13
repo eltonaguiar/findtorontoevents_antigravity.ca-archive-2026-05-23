@@ -7,11 +7,16 @@ blockers, ranked by severity:
 
 1. **Data is 16 days stale.** `findstocks/portfolio2/data/penny_picks_latest.json`
    was generated 2026-04-27. The generator workflow
-   `.github/workflows/penny-stock-picks.yml` was deliberately disabled
-   2026-02-21 (per `reports/penny_picks_cron_investigation_2026-05-08.md`),
-   one of ~14 pick-generation workflows mass-disabled the same day. The
-   alternate writer that produced the 2026-04-27 file has also stopped —
-   no fresh picks exist.
+   `.github/workflows/penny-stock-picks.yml` runs daily on its
+   `cron: 0 12 * * 1-5` schedule but has **failed every run since
+   2026-04-28** because the script's source endpoint
+   `findstocks/portfolio2/api/penny_stocks.php` returns HTTP 404 on
+   production (PHP file never merged to `main` — see Root-cause addendum
+   below). The earlier `reports/penny_picks_cron_investigation_2026-05-08.md`
+   tagged this as `disabled_manually` but it described workflow ID 233176023
+   on the OLD findtorontoevents.ca repo; this repo (findtorontoevents_antigravity.ca)
+   has the workflow live and failing. Either way, no fresh picks reach
+   `penny_picks_latest.json`.
 
 2. **Exchange-coverage mismatch.** Of the cached top-20, **10 are Canadian**
    (TSX 6, TSX-V 3, CSE 1). BROKIE runs on TradingView paper-trade through
@@ -64,10 +69,14 @@ slippage, real fills can drift 2-5 % from entry. NYSE-listed names
 ## Root-cause addendum — why the pipeline stopped (verified 2026-05-13)
 
 Earlier cron audit (`reports/penny_picks_cron_investigation_2026-05-08.md`)
-reported the workflow as `disabled_manually` 2026-02-21. That description
-is out of date — `gh run list -w "Penny Stock Daily Picks"` shows the
-workflow has been running daily on its `cron: 0 12 * * 1-5` schedule
-through 2026-05-13, but every run since 2026-04-27 has FAILED:
+reported workflow ID 233176023 as `disabled_manually` 2026-02-21. That
+report audited the OLD `eltonaguiar/findtorontoevents.ca` repo where the
+workflow was genuinely disabled. On THIS repo
+(`eltonaguiar/findtorontoevents_antigravity.ca`) the workflow file was
+ported in active state via commit `edcc1be903b` (also 2026-02-21) and
+has been running ever since on its `cron: 0 12 * * 1-5` schedule —
+`gh run list -w "Penny Stock Daily Picks"` shows every run since
+2026-04-27 has FAILED:
 
 ```
 [penny_picks] WARNING: Failed to fetch us offset=0: Expecting value: line 1 column 1 (char 0)
@@ -101,7 +110,12 @@ or rotated.
    - **Option A (faster):** `git checkout OPUS46 -- findstocks/portfolio2/api/penny_stocks.php tools/deploy_penny_stocks.py`,
      review the cherry-pick on a branch, FTP-deploy the PHP to
      `findtorontoevents.ca/findstocks/portfolio2/api/penny_stocks.php`,
-     then commit the resurrected files to `main`.
+     then commit the resurrected files to `main`. **Note:** the FTP
+     step cannot be automated via GitHub Actions on 50webs (per
+     `CLAUDE.md` 'Critical File Rules': '50webs has no shell — files
+     don't reach production until somebody FTP-uploads them'). Requires
+     running `tools/deploy_penny_stocks.py` with `FTP_SERVER` / `FTP_USER`
+     / `FTP_PASS` set, or a manual FTP session.
    - **Option B (cleaner):** rewrite `scripts/penny_stock_picks.py:107-156`
      to source the universe directly from yfinance (e.g. `yf.download`
      over a US/CA penny universe seeded from a static symbol list at
