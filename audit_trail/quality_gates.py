@@ -1752,6 +1752,33 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("MEMECOIN", "justin_breakout_volume_v2"),
     ("MEMECOIN", "justin_trend_follow_v2"),
     ("MEMECOIN", "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack"),
+
+    # === 2026-05-12 Dragger Quarantine (money-maker-ready audit) ===
+    # kimi_signal_tracking: 673 closed, PF 0.28, -930% PnL, 995% MDD
+    #   Classes: CRYPTO, EQUITY, FOREX. Deep negative edge across all three.
+    #   Rollback: needs full rehab (3-axis autopsy + DNA mutation) before unblock.
+    ("CRYPTO", "kimi_signal_tracking"),
+    ("EQUITY", "kimi_signal_tracking"),
+    ("FOREX", "kimi_signal_tracking"),
+
+    # alpha_engine_fast: 362 closed, PF 0.62, -128% PnL, 155% MDD
+    #   All 7 classes. alpha_engine (non-fast, PF 1.61) remains active and profitable.
+    #   Rollback: if any class active picks drop >30% within 48h, re-evaluate.
+    ("BOND", "alpha_engine_fast"),
+    ("COMMODITY", "alpha_engine_fast"),
+    ("CRYPTO", "alpha_engine_fast"),
+    ("EQUITY", "alpha_engine_fast"),
+    ("ETF", "alpha_engine_fast"),
+    ("FOREX", "alpha_engine_fast"),
+    ("UNKNOWN", "alpha_engine_fast"),
+
+    # multi_asset: 222 closed, PF 0.31, -160% PnL, 167% MDD
+    #   COMMODITY + FOREX. NOT multi_asset_cot (PF 20.54) or multi_asset_copytrader (PF 4.09).
+    #   Rollback: run 3-axis autopsy; if profitable on one side/symbol, split block.
+    ("COMMODITY", "multi_asset"),
+    ("FOREX", "multi_asset"),
+
+    # END Dragger Quarantine
 }
 
 
@@ -4996,6 +5023,44 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
     if (asset_class, source_sys) in BLOCKED_ASSET_SOURCE_PAIRS:
         logger.debug("Pick rejected: blocked asset class + source system")
+        return False
+
+    # 2026-05-13 NS-C (4-engine swarm UNANIMOUS SHIP) + NS-E (3-of-4 SHIP):
+    # Two execution-gate filters added at this layer per memory
+    # feedback_gate_at_execution_not_generation (gates must fire at exec,
+    # not just intake).
+    #
+    # NS-C: CRYPTO UTC-hour seasonal filter. Memory project_clean_data_symbol_wr
+    # shows 22 UTC = 61.2% WR; 08-09 UTC = death zone (sub-30% WR).
+    # Estimated CRYPTO WR lift: +14pp class-wide. Free statistical edge,
+    # no API keys needed.
+    if str(asset_class).upper() == "CRYPTO" and os.environ.get(
+        "CRYPTO_UTC_HOUR_FILTER", "1"
+    ) == "1":
+        _ts = pick.get("created_at") or pick.get("timestamp")
+        if _ts:
+            try:
+                from datetime import datetime as _dt
+                _ts_str = str(_ts).replace("Z", "+00:00")
+                _dt_obj = _dt.fromisoformat(_ts_str) if "T" in _ts_str else None
+                if _dt_obj is not None:
+                    _hr = _dt_obj.hour
+                    if _hr in (8, 9):
+                        logger.debug(
+                            "Pick rejected: CRYPTO UTC death-zone hour %d (NS-C filter)", _hr
+                        )
+                        return False
+            except (ValueError, TypeError):
+                pass
+
+    # NS-E: FOREX hard-disable until carry-factor (Edge #14) rehab.
+    # Class PF=0.29 / -1026% PnL on n=1355. FOREX_MIN_SCORE=70 admission
+    # gate already raised; this is the belt-and-suspenders disable.
+    # Off-by-default to preserve current sizing; user flips env to enable.
+    if str(asset_class).upper() == "FOREX" and os.environ.get(
+        "FOREX_HARD_DISABLE", "0"
+    ) == "1":
+        logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (NS-E rehab gate)")
         return False
 
     # Ghost-row cohort surgical block — (asset_class, strategy, symbol) tuples
