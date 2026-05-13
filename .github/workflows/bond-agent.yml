@@ -150,13 +150,66 @@ jobs:
           print(f"Performance note: {perf_note}")
           EOF
 
+      # BR-3 from reports/bond_root_cause_2026-05-12.md Layer 3 — merge quality
+      # BOND picks into active_picks.json so the forward validator can see them.
+      # Without this, even quality picks never reach the validator's view.
+      - name: Merge bond picks into active_picks.json
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          bond_path = Path("non_crypto_agent/data/bond_picks.json")
+          active_path = Path("alpha_engine/data/active_picks.json")
+          if not bond_path.exists():
+              print("No bond_picks.json — skipping merge")
+              raise SystemExit(0)
+
+          bond_data = json.loads(bond_path.read_text(encoding="utf-8"))
+          quality = bond_data.get("picks", []) or []
+          if not quality:
+              print("No quality bond picks — nothing to merge")
+              raise SystemExit(0)
+
+          active_path.parent.mkdir(parents=True, exist_ok=True)
+          if active_path.exists():
+              active = json.loads(active_path.read_text(encoding="utf-8")) or []
+          else:
+              active = []
+          if not isinstance(active, list):
+              print(f"active_picks.json is not a list ({type(active).__name__}) — aborting merge")
+              raise SystemExit(0)
+
+          # Dedup by (symbol, strategy, direction) — bond agent runs hourly, do
+          # not re-emit the same signal on every run.
+          existing_keys = {
+              (p.get("symbol"), p.get("strategy"), p.get("direction"))
+              for p in active if isinstance(p, dict)
+          }
+          added = 0
+          for p in quality:
+              if not isinstance(p, dict):
+                  continue
+              p.setdefault("asset_class", "bond")
+              p.setdefault("source_system", "bond_agent")
+              key = (p.get("symbol"), p.get("strategy"), p.get("direction"))
+              if key in existing_keys:
+                  continue
+              active.append(p)
+              existing_keys.add(key)
+              added += 1
+
+          active_path.write_text(json.dumps(active, indent=2, default=str))
+          print(f"Merged {added} bond picks into active_picks.json (total now {len(active)})")
+          EOF
+
       - name: Commit results
         env:
           TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add non_crypto_agent/data/bond_picks.json
+          git add non_crypto_agent/data/bond_picks.json alpha_engine/data/active_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0
