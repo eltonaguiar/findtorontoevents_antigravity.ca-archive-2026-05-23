@@ -119,6 +119,70 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 13, 2026 ~17:00 UTC — 5 swarm-reviewed PRs merged + VIX TIER-1 breakthrough + WTI-Brent PARTIAL WIN -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="opus-4-7,session,swarm-review,ns-c,fx1,ns-d,ns-f,vix-regime-gate,wti-brent-refiner,gasoline-falsified,piotroski-lookahead,equity-tier1,audit,goal-1,feature,fix,documentation" data-category="trading" data-types="feature,fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 17:00 UTC &mdash; <strong style="color:#f59e0b;">&#x1F680; 5 swarm-reviewed PRs + VIX TIER-1 breakthrough + WTI-Brent partial-win</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;"><strong style="color:#22c55e;">5 production exec-gate PRs shipped through multi-engine swarm review:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>PR #952 NS-C 6 UTC death-zone filter</strong> &mdash; Edge #10 backtest (BTC 6 UTC = 23.1% WR / PF 0.06) + 2-round swarm; round 1 split 1/3 on REPLACE vs ADD &rarr; revised to ADD pattern &rarr; round 2: 4/4 MERGE. Hours (6, 8, 9) now rejected.</li>
+          <li><strong>PR #953 FX1 JPY-cross block</strong> &mdash; AA-7 per-symbol mutation analysis (5 JPY-cross pairs on multi_asset_copytrader, n=484, WR ~4%, PF &lt;0.15) + 4/4 unanimous APPROVE. EURJPY/USDJPY/GBPJPY/AUDJPY/CADJPY blocked. Non-JPY majors (EURGBP/GBPUSD/AUDUSD/USDCHF at 61-100% WR) preserved.</li>
+          <li><strong>PR #955 NS-D ml_crypto_pred LONG-reject</strong> &mdash; AA-1 autopsy (LONG 12% WR / SHORT 85.7% WR) + 4/4 Option A consensus. Hard-rejects LONG signals at exec gate; expected PF lift system 1.25 &rarr; ~1.55.</li>
+          <li><strong>PR #956 NS-F BTC bear-regime CRYPTO LONG reject</strong> &mdash; Edge #11 wire-up. 3/4-engine Option A (universal CRYPTO LONG in BEAR reject). Reads upstream <code>pick['btc_regime']</code>; preserves all SHORT signals.</li>
+          <li><strong>PR #958 EQUITY VIX-regime opt-in sidecar</strong> &mdash; Wires <code>audit_trail/vix_regime_gate.py</code> into <code>passes_smart_gate</code>. Default OFF via <code>VIX_REGIME_GATE_ENABLED=0</code>. Per CLAUDE.md Wire-Up Rule with explicit shadow-mode runbook.</li>
+        </ul>
+
+        <p style="margin:0 0 8px;"><strong style="color:#f59e0b;">&#x1F396; VIX-regime overlay TIER-1 PF+MDD breakthrough:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li>Baseline EQUITY top-5 12-1m momentum (2010-2026): PF 2.82 / Sharpe 1.34 / MDD 24.18% / Total +1516%</li>
+          <li><strong>VIX&lt;22 filter: PF 4.55 / Sharpe 1.98 / MDD 16.8%</strong> (TIER-1 PF, near-TIER-1 MDD)</li>
+          <li><strong>VIX&lt;20 filter: PF 5.37 / Sharpe 2.19 / MDD 7.3%</strong> (TIER-1 PF + MDD + Sharpe; n=88 below 200 formal-cert floor)</li>
+          <li>Mechanism: skip rebalance month when VIX exceeds threshold &rarr; sit in cash during high-vol regimes</li>
+          <li>Code: <code>tools/backtest_equity_momentum_vix_regime.py</code> + <code>audit_trail/vix_regime_gate.py</code> (opt-in sidecar)</li>
+        </ul>
+
+        <p style="margin:0 0 8px;"><strong style="color:#06b6d4;">8 backtests run, lesson logged on swarm-projection hit rate:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>Diwali &rarr; GLD seasonal</strong> (21 events, 2005-2025): WR 52.4%, PF 1.98, +47.82% compounded. No alpha vs SPY. TIER-3.</li>
+          <li><strong>TrendStrength 200MA+ADX</strong> (n=1512, 2010-2026): WR 43%, PF 2.06, Sharpe 0.46. TIER-2 PF.</li>
+          <li><strong>LowVol compounders 5y</strong> (n=183): WR 62.3%, PF 1.93, Sharpe 0.88. TIER-2 defensive.</li>
+          <li><strong>Donchian 52w+Volume</strong> (n=491): WR 48.9%, PF 2.36, Sharpe 0.46. TIER-2 PF.</li>
+          <li><strong>EQUITY VIX-regime</strong>: TIER-1 PF+MDD (above)</li>
+          <li><strong>BOND credit-spread + duration overlays</strong>: FALSIFIED (Sharpe 0.36-0.58, all variants underperform baseline). yfinance proxies can't substitute for FRED OAS/curve series.</li>
+          <li><strong>Gasoline (RB=F) &rarr; XLP/XLY lag rotation</strong>: FALSIFIED. Cross-corr peak at lag 0 (+0.19), beyond lag 2 collapses to noise. All 12 variants negative Sharpe.</li>
+          <li><strong>WTI-Brent &rarr; refiner event strategy</strong> (cerebras-unique): PARTIAL WIN. Continuous lag-corr claim (0.62) FALSIFIED at 0.07, but event-based (spread &gt; -$3 in 5d, hold 10d): PF 2.26, Sharpe 1.03, WR 60% on n=45. TIER-2 PROVISIONAL.</li>
+          <li><strong>Piotroski F-score 9-factor</strong>: implementation correct, backtest INVALID due to yfinance point-in-time look-ahead bias. compute_fscore() kept as forward-only screening utility.</li>
+        </ul>
+
+        <p style="margin:0 0 8px;"><strong style="color:#a78bfa;">Multi-family swarm rounds (14 total, ~$0.91 cost):</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li>non-opus-4 preset (xai / deepseek / groq / cerebras) on FUTURES, FOREX, EQUITY, BOND, CRYPTO real-data prompts</li>
+          <li>Different-family round (ollama_cloud / kimi / openrouter / opencode) on alt-data breadth ranking</li>
+          <li>2-round diff-review on every gate PR before merge (NS-C round 1 caught REPLACE-vs-ADD scope issue)</li>
+          <li>Implementation-consult rounds before coding (NS-D Option A/B/C consult, Edge #11 Option A/B/C consult)</li>
+          <li>Captured 14 user brainstorm threads (A-L: alt-data, secret patterns, weddings, gas, China/HK, Polymarket, weather, mining-capex) in DAILY_IDEAS.MD</li>
+        </ul>
+
+        <p style="margin:0 0 8px;"><strong style="color:#f97316;">Swarm-projection track record:</strong> 4 of 7 swarm strategy projections exceed/match reality; 3 of 7 falsified. <strong>57% hit rate.</strong> Pattern: regime-GATE projections work (VIX gate +PF 1.7), lead-LAG-correlation projections fail (gasoline, BOND credit-spread, BOND duration). Hypothesis: markets pre-discount cross-asset economic mechanisms within hours, not days &rarr; threshold events &gt; continuous lag.</p>
+
+        <p style="margin:0 0 8px;"><strong style="color:#22c55e;">Reports shipped:</strong> 15+ analysis docs in <code>reports/</code> + <code>reports/swarm_revalid_20260513/</code>. Highlights: <code>equity_vix_regime_breakthrough_20260513.md</code>, <code>wti_brent_refiner_partial_win_20260513.md</code>, <code>aa7_forex_per_symbol_mutation_20260513.md</code>, <code>META_SYNTHESIS.md</code>.</p>
+
+        <p style="margin:0 0 8px;color:#9ca3af;font-style:italic;"><strong>Pending operator actions:</strong> MYSQL_PASSWORD GH secret rotation, close LINK-L + ETH-L TV paper positions, set <code>VIX_REGIME_GATE_ENABLED=1</code> after 7d shadow log.</p>
+
+        <p style="margin:0;color:#9ca3af;font-style:italic;">Session backup at <code>C:/Users/zerou/backup-vix-gate-20260513/</code> (2 peer-reset incidents survived).</p>
+
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="badge badge-feature">PR #952 NS-C 6 UTC</span>
+          <span class="badge badge-feature">PR #953 FX1 JPY-cross</span>
+          <span class="badge badge-feature">PR #955 NS-D ml_crypto_pred LONG</span>
+          <span class="badge badge-feature">PR #956 NS-F BTC bear LONG</span>
+          <span class="badge badge-feature">PR #958 VIX-regime sidecar</span>
+          <span class="badge badge-documentation">15+ reports</span>
+        </div>
+      </div>
+    </div>
+
+
     <!-- Update: May 13, 2026 ~01:55 UTC — Multi-class concentration disclosure + 4-round swarm + exec-gate hardening + DB rotation -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="opus-4-7,session,p0-2,p0-3,ns-c,ns-e,asset-class-concentration,capped-vs-raw-pnl,futures-quarantine,multi-asset-copytrader,exec-gate,crypto-utc-filter,forex-disable,ml-ab-router,swarm-methodology,reasoning-effort,db-rotation,audit,goal-1,feature,fix,documentation" data-category="trading" data-types="feature,fix,documentation">
       <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 01:55 UTC &mdash; <strong style="color:#06b6d4;">&#x1F52C; Concentration disclosure + exec-gate hardening + 4-round multi-family swarm</strong></div>
