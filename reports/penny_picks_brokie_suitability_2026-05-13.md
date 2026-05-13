@@ -61,16 +61,59 @@ Risk math is tolerable, but with thin volume on TSX-V names and live
 slippage, real fills can drift 2-5 % from entry. NYSE-listed names
 (BTE, ABEV, CRON, VFF) are the only safe candidates.
 
-## Recommended next steps
+## Root-cause addendum — why the pipeline stopped (verified 2026-05-13)
 
-1. **Investigate the alternate writer.** Per the 2026-05-08 cron audit,
-   something wrote to the penny_picks output between 2026-02-21 and
-   2026-04-27. Find that workflow / process and check why it stopped.
-2. **Decide on workflow re-enable.** If the disable was deliberate
-   (cost / debt / consolidation), don't re-enable unilaterally.
-3. **Once fresh data exists**, filter to NYSE / NASDAQ rating>=BUY
-   (5 candidates from the stale set: BTE, BATL, TRX, VFF, CRON if
-   rating is current) and swarm-vet before placing.
+Earlier cron audit (`reports/penny_picks_cron_investigation_2026-05-08.md`)
+reported the workflow as `disabled_manually` 2026-02-21. That description
+is out of date — `gh run list -w "Penny Stock Daily Picks"` shows the
+workflow has been running daily on its `cron: 0 12 * * 1-5` schedule
+through 2026-05-13, but every run since 2026-04-27 has FAILED:
+
+```
+[penny_picks] WARNING: Failed to fetch us offset=0: Expecting value: line 1 column 1 (char 0)
+[penny_picks] WARNING: Failed to fetch ca offset=0: Expecting value: line 1 column 1 (char 0)
+[penny_picks] INFO: Universe: 0 candidates after filtering
+[penny_picks] ERROR: No candidates found. Exiting.
+```
+
+`scripts/penny_stock_picks.py:107-121` calls `{API_BASE}/penny_stocks.php`
+where `API_BASE` defaults to `https://findtorontoevents.ca/findstocks/
+portfolio2/api`. Probing that URL from this host returns HTTP 404 with
+the 50webs 'Object not found!' page — JSON parse fails because the body
+is HTML.
+
+The PHP file itself **does not exist on `main`**. It was added in commit
+`fa7ecda8e4d` ('Add CoinGecko dual-source meme scanner ...') on stale
+branches `GROK_FINAL_2026`, `OPUS46`, and `STOCKS_KIMIS_CLAW`, but the
+entire `findstocks/portfolio2/api/` directory was never merged into
+`main`. Companion `tools/deploy_penny_stocks.py` is in the same boat —
+exists on those branches, not on `main`.
+
+So the workflow has been writing to `penny_picks_latest.json` from a
+phantom universe. The last successful 2026-04-27 run likely hit an
+endpoint that WAS live on 50webs from a manual FTP deploy of one of
+those stale branches' PHP files, but the file has since been overwritten
+or rotated.
+
+## Recommended next steps (revised after root-cause)
+
+1. **Resurrect the PHP endpoint.** Either:
+   - **Option A (faster):** `git checkout OPUS46 -- findstocks/portfolio2/api/penny_stocks.php tools/deploy_penny_stocks.py`,
+     review the cherry-pick on a branch, FTP-deploy the PHP to
+     `findtorontoevents.ca/findstocks/portfolio2/api/penny_stocks.php`,
+     then commit the resurrected files to `main`.
+   - **Option B (cleaner):** rewrite `scripts/penny_stock_picks.py:107-156`
+     to source the universe directly from yfinance (e.g. `yf.download`
+     over a US/CA penny universe seeded from a static symbol list at
+     `data/penny_universe_seed.json`). No PHP dependency, no 50webs
+     round-trip, no GitHub Actions IP at risk of being WAF-blocked.
+2. **Once Option A or B lands and a fresh `penny_picks_latest.json`
+   commits successfully**, filter to NYSE / NASDAQ / rating>=BUY and
+   swarm-vet before placing on BROKIE.
+3. **Document the stale branches as a recovery source.** Three stale
+   branches carry artifacts that may be needed later (`GROK_FINAL_2026`,
+   `OPUS46`, `STOCKS_KIMIS_CLAW`) — they should not be deleted without
+   a manifest of what each carries vs `main`.
 
 ## Refs
 
