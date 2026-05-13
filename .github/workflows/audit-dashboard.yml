@@ -340,6 +340,11 @@ jobs:
         run: python tools/effective_n_reporter.py --min-n 30 || echo "effective_n non-fatal"
         continue-on-error: true
 
+      - name: Operator status check (validation/alerting snapshot — Grok next-step #2)
+        id: operator_status
+        run: python tools/operator_status_check.py || echo "operator_status non-fatal"
+        continue-on-error: true
+
       - name: ml_gatekeeper A/B sleeve decision (Phase D — reads OLD/NEW sleeves + closed_picks, runs z-test)
         id: ml_gatekeeper_ab_decision
         run: python tools/ml_gatekeeper_ab_decision.py --min-n 30 --wr-delta-pp 2.0 --p-threshold 0.10 || echo "ab_decision non-fatal"

@@ -13880,9 +13880,16 @@ def generate():
     _ASSET_CLASS_CONCENTRATION_ENFORCE = (
         os.environ.get("ASSET_CLASS_CONCENTRATION_ENFORCE", "0") == "1"
     )
+    # 2026-05-13 SPORTS-removal: exclude sports-betting from concentration
+    # (already excluded from asset_class_health at 5409-5413). Sports lives
+    # at /live-monitor/sports-betting.html with separate KPIs; mixing pollutes
+    # alpha-trading verdicts.
+    _CONC_SPORTS_EXCLUDED = {"SPORTS", "BETTING", "SPORT", "BET"}
     asset_class_concentration: dict = {}
     for ac_key, sym_pnl_map in (ac_sym_pnl or {}).items():
         ac_upper = str(ac_key).upper()
+        if ac_upper in _CONC_SPORTS_EXCLUDED:
+            continue
         strat_pnl_map = ac_strat_pnl.get(ac_key, {}) or {}
         if not sym_pnl_map:
             asset_class_concentration[ac_upper] = {
