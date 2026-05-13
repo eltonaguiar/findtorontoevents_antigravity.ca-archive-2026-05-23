@@ -1,27 +1,27 @@
 {
-  "updated_at": "2026-05-12T23:57:21.178203+00:00",
+  "updated_at": "2026-05-13T01:19:50.069261+00:00",
   "source": "prediction_market_consensus",
-  "wallet_input": 1,
+  "wallet_input": 0,
   "polymarket_input": 9,
   "kalshi_input": 8,
   "pick_count": 3,
   "picks": [
     {
-      "id": "pmconsensus_TSLA_S_202605122357",
+      "id": "pmconsensus_TSLA_S_202605130119",
       "strategy": "prediction_market_consensus",
       "symbol": "TSLA",
       "category": "equity",
       "signal_type": "SELL",
       "direction": "SHORT",
-      "entry_price": null,
-      "entry_date": "2026-05-12",
-      "take_profit": null,
-      "stop_loss": null,
+      "entry_price": 433.45001221,
+      "entry_date": "2026-05-13",
+      "take_profit": 411.7775116,
+      "stop_loss": 446.45351258,
       "confidence": 0.912,
       "ml_score": null,
-      "status": "SIGNAL",
+      "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-05-12T23:57:17.300502+00:00",
+      "created_at": "2026-05-13T01:19:50.068919+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": null,
@@ -74,21 +74,88 @@
       "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree SHORT TSLA"
     },
     {
-      "id": "pmconsensus_SOLUSDT_L_202605122357",
+      "id": "pmconsensus_BTCUSDT_L_202605130119",
+      "strategy": "prediction_market_consensus",
+      "symbol": "BTCUSDT",
+      "category": "crypto",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 80923.81,
+      "entry_date": "2026-05-13",
+      "take_profit": 91735.231016,
+      "stop_loss": 74449.9052,
+      "confidence": 0.874,
+      "ml_score": null,
+      "status": "OPEN",
+      "source_system": "prediction_market_consensus",
+      "created_at": "2026-05-13T01:19:50.068919+00:00",
+      "has_conflict": false,
+      "type_label": "\ud83d\udd2e PM Consensus",
+      "trader_label": null,
+      "cross_source_agreement": true,
+      "sources": [
+        "kalshi",
+        "polymarket_reverse"
+      ],
+      "source_count": 2,
+      "source_systems": [
+        "kalshi",
+        "polymarket"
+      ],
+      "strategies": [
+        "kalshi_mtf_consensus",
+        "polymarket_prediction"
+      ],
+      "consensus_count": 2,
+      "history_wr_bayes": null,
+      "history_trades": null,
+      "forward_wr": null,
+      "forward_trades": null,
+      "agreeing_sources": [
+        "\ud83d\udd2e PM"
+      ],
+      "consensus_data": {
+        "winner_score": 1.1078,
+        "loser_score": 0,
+        "long_score": 1.1078,
+        "short_score": 0,
+        "source_category_count": 2,
+        "wallet_copy_present": false,
+        "source_details": [
+          {
+            "source_category": "polymarket_reverse",
+            "confidence": 0.9,
+            "contributors": 1,
+            "strategy": "polymarket_prediction",
+            "reason": ""
+          },
+          {
+            "source_category": "kalshi",
+            "confidence": 0.615,
+            "contributors": 1,
+            "strategy": "kalshi_mtf_consensus",
+            "reason": ""
+          }
+        ]
+      },
+      "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree LONG BTCUSDT"
+    },
+    {
+      "id": "pmconsensus_SOLUSDT_L_202605130119",
       "strategy": "prediction_market_consensus",
       "symbol": "SOLUSDT",
       "category": "crypto",
       "signal_type": "BUY",
       "direction": "LONG",
-      "entry_price": 94.32,
-      "entry_date": "2026-05-12",
-      "take_profit": 106.921152,
-      "stop_loss": 86.7744,
+      "entry_price": 94.98,
+      "entry_date": "2026-05-13",
+      "take_profit": 107.669328,
+      "stop_loss": 87.3816,
       "confidence": 0.874,
       "ml_score": null,
       "status": "OPEN",
       "source_system": "prediction_market_consensus",
-      "created_at": "2026-05-12T23:57:17.300502+00:00",
+      "created_at": "2026-05-13T01:19:50.068919+00:00",
       "has_conflict": false,
       "type_label": "\ud83d\udd2e PM Consensus",
       "trader_label": null,
@@ -139,71 +206,6 @@
         ]
       },
       "reason": "Prediction-market consensus: kalshi, polymarket_reverse agree LONG SOLUSDT"
-    },
-    {
-      "id": "pmconsensus_BTCUSDT_L_202605122357",
-      "strategy": "prediction_market_consensus",
-      "symbol": "BTCUSDT",
-      "category": "crypto",
-      "signal_type": "BUY",
-      "direction": "LONG",
-      "entry_price": 80488.97,
-      "entry_date": "2026-05-12",
-      "take_profit": 85318.3082,
-      "stop_loss": 78074.3009,
-      "confidence": 0.859,
-      "ml_score": null,
-      "status": "OPEN",
-      "source_system": "prediction_market_consensus",
-      "created_at": "2026-05-12T23:57:17.300502+00:00",
-      "has_conflict": true,
-      "type_label": "\ud83d\udd2e PM Consensus",
-      "trader_label": "ComTruise",
-      "cross_source_agreement": true,
-      "sources": [
-        "kalshi",
-        "wallet_copy"
-      ],
-      "source_count": 2,
-      "source_systems": [
-        "copy_trader_polymarket",
-        "kalshi"
-      ],
-      "strategies": [
-        "copy_pm_comtruise",
-        "kalshi_mtf_consensus"
-      ],
-      "consensus_count": 2,
-      "history_wr_bayes": 0.9333,
-      "history_trades": 40,
-      "forward_wr": 1.0,
-      "forward_trades": 40,
-      "agreeing_sources": null,
-      "consensus_data": {
-        "winner_score": 1.4057,
-        "loser_score": 0.585,
-        "long_score": 1.4057,
-        "short_score": 0.585,
-        "source_category_count": 2,
-        "wallet_copy_present": true,
-        "source_details": [
-          {
-            "source_category": "wallet_copy",
-            "confidence": 0.883,
-            "contributors": 1,
-            "strategy": "copy_pm_comtruise",
-            "reason": "Polymarket wallet ComTruise rank #7 is net LONG BTCUSDT across 16 open markets; 40 closed crypto decisions, adj WR 93.3% (raw 100.0%), PnL $325,143, archetype h"
-          },
-          {
-            "source_category": "kalshi",
-            "confidence": 0.615,
-            "contributors": 1,
-            "strategy": "kalshi_mtf_consensus",
-            "reason": ""
-          }
-        ]
-      },
-      "reason": "Prediction-market consensus: kalshi, wallet_copy agree LONG BTCUSDT; lead wallet source=ComTruise"
     }
   ]
 }
