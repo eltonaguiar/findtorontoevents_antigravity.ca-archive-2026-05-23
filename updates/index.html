@@ -119,6 +119,35 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 12, 2026 ~23:50 UTC — ML Gatekeeper A/B joblib bundles LIVE -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="ml-gatekeeper,phase-d,joblib,gatekeeper-old,gatekeeper-new,ab-router,leakage-purge,supreme-edge,audit,goal-1,feature" data-category="trading" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 23:50 UTC &mdash; <strong style="color:#f59e0b;">&#x1F9EA; ML Gatekeeper A/B Joblib Bundles LIVE</strong>
+      <br><br>
+      <code>.github/workflows/ml-gatekeeper-train-ab.yml</code> ran both arms (drop_leakage=false + true). Workflow commit-step hit 30min timeout (git fetch --unshallow on 5GB+ repo), but bundles uploaded successfully as artifacts. Pulled via <code>gh run download</code> + committed directly to main.
+      <br><br>
+      <strong>Bundles committed:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0">
+        <li><code>ml_gatekeeper/models/gatekeeper_old.joblib</code> &mdash; 3.8MB, full feature set INCLUDING leakage indices (5, 6, 19, 30)</li>
+        <li><code>ml_gatekeeper/models/gatekeeper_new.joblib</code> &mdash; 3.6MB, leakage features masked to 0</li>
+      </ul>
+      Both stamped via <code>leakage_dropped</code> flag matching arm. CI-side verify step (bundle.get('leakage_dropped') == expected) PASSED before upload.
+      <br><br>
+      <strong>Workflow fix shipped same run:</strong> bumped timeout 30 &rarr; 60 min, switched <code>fetch-depth: 1</code> &rarr; <code>fetch-depth: 0</code> (full clone avoids slow <code>git fetch --unshallow</code> in commit step). Future train runs commit auto.
+      <br><br>
+      <strong>Phase A+B+C+D complete:</strong>
+      <ul style="margin:6px 0 0 22px;padding:0;font-size:0.92em">
+        <li>Phase A: leakage feature masking via <code>ML_GATE_DROP_LEAKAGE</code> env (PR #912)</li>
+        <li>Phase B: ABRouter class with deterministic MD5-bucket routing (PR #921)</li>
+        <li>Phase C: router wired into score_active_picks (PR #924)</li>
+        <li><strong>Phase D: gatekeeper_old.joblib + gatekeeper_new.joblib trained + committed (THIS)</strong></li>
+      </ul>
+      <br>
+      <strong>Activation:</strong> set <code>ML_GATE_AB_ENABLED=1</code> repo variable. Router immediately starts deterministic 50/50 split on pick_id MD5 hash. After ~30d traffic, evaluate via <code>ml_gatekeeper.ab_router.summary()</code> — z-test for WR lift NEW vs OLD.</div>
+      <div class="update-meta-row">
+        <span><strong>Soak posture:</strong> default-OFF until flag flip &middot; <strong>Bundles size:</strong> ~7MB total &middot; <strong>Next:</strong> manual <code>ML_GATE_AB_ENABLED=1</code> + dashboard panel for OLD-vs-NEW side-by-side</span>
+      </div>
+    </div>
+
     <!-- Update: May 12, 2026 ~22:50 UTC — Multi-model picks research consolidated -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="multi-model,research,grok-4,mercury-2,kimi-k2,qwen3-coder-480b,deepseek-v3.1-671b,gpt-oss-120b,ollama-cloud,local-ollama,per-asset-class,supreme-edge,audit,goal-1,documentation,feature" data-category="trading" data-types="documentation,feature">
       <div class="update-date" style="line-height:1.5">May 12, 2026 &mdash; 22:50 UTC &mdash; <strong style="color:#a78bfa;">&#x1F9E0; Multi-Model Picks Research: 74 Verdicts Across 6 Asset Classes</strong>

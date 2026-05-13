@@ -149,8 +149,12 @@ def main():
                    help="Baseline starts this many days back (default 90)")
     p.add_argument("--baseline-end", type=int, default=30,
                    help="Baseline ends this many days back (default 30)")
-    p.add_argument("--lookback-days", type=int, default=150,
-                   help="Total yfinance lookback (default 150)")
+    p.add_argument("--lookback-days", type=int, default=500,
+                   help="Total yfinance lookback (default 500 — per swarm Q8 "
+                        "consensus, 250-day floor needed before sizing on the "
+                        "diversifier-intact claim; default raised from 150 -> 500 "
+                        "to make 252-day rolling correlations the default, not "
+                        "the exception. ~2 trading years.)")
     p.add_argument("--out", default="audit_dashboard/data/correlation_regime.json")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
