@@ -33,6 +33,17 @@ EXTREME_LONG_PERCENTILE = 90   # Commercials extremely long → price likely to 
 EXTREME_SHORT_PERCENTILE = 10  # Commercials extremely short → price likely to rise
 LOOKBACK_WEEKS = 52  # 1 year for percentile calculation
 
+# CFTC publishes the COT report Friday ~3:30pm ET covering the prior Tuesday's
+# settlement. Emitting a pick on the same day the report's `report_date` was
+# settled (or the 2 calendar days after) uses information that wasn't public
+# until Friday — a textbook look-ahead bias. Reviewed external models (DeepSeek
+# V4-Pro / Loker-480B / GPT-OSS) + internal code audit converged 2026-05-13:
+# the CT=F paper-pilot's DSR=1.0 / WR 90% / n=100 is most likely produced by
+# this leakage. Lag-corrected backtests typically halve the WR. Required by
+# docs/STRATEGY_PROPOSALS_V1_2026_04_19.md:205 ("Friday close at earliest").
+# See reports/cot_timing_leakage_audit_2026-05-13.md.
+COT_PUBLICATION_LAG_DAYS = 3
+
 
 def fetch_cot_data_cftc(contract_code: str) -> Optional[list]:
     """
@@ -135,13 +146,30 @@ def compute_net_positioning(reports: list) -> dict:
     }
 
 
+def _is_cot_row_public(report_date_str: str, today: Optional["datetime"] = None,
+                      lag_days: int = COT_PUBLICATION_LAG_DAYS) -> bool:
+    """Return True if a CFTC COT row with the given report_date is already
+    publicly released (Friday ~3:30pm ET) and therefore safe to use for a
+    signal generated `today`. See module-level COT_PUBLICATION_LAG_DAYS doc.
+    """
+    if not report_date_str:
+        return False
+    try:
+        report_dt = datetime.strptime(report_date_str, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return False
+    today_dt = (today or datetime.now(timezone.utc)).date()
+    return (today_dt - report_dt).days >= lag_days
+
+
 def cot_positioning_strategy(data: dict, symbol: str = "") -> list:
     """
     Scanner-compatible strategy function.
     Generates BUY/SELL signals based on COT extreme positioning.
     """
     picks = []
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
 
     for pair, info in COT_CONTRACTS.items():
         # Skip if symbol filter doesn't match
@@ -155,6 +183,11 @@ def cot_positioning_strategy(data: dict, symbol: str = "") -> list:
         result = compute_net_positioning(reports)
 
         if result["signal"] == "NEUTRAL":
+            continue
+
+        # Publication-lag guard: do not emit a pick that depends on COT data
+        # released after `now`. See COT_PUBLICATION_LAG_DAYS at top of module.
+        if not _is_cot_row_public(result.get("latest_date", ""), today=now_dt):
             continue
 
         # Map pair to tradeable symbol
