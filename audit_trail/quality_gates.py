@@ -5125,6 +5125,39 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 )
                 return False
 
+    # NS-F: CRYPTO LONG-in-BEAR regime reject (Edge #11). Per CRYPTO swarm
+    # 2026-05-13 + memory feedback_long_source_bias: 7 production sources are
+    # 99-100% LONG-only; their LONGs bleed when BTC 4h is bearish. Existing
+    # elite_scorer applies a -8 to -14 score penalty but no hard reject.
+    # 3/4-engine swarm consensus 2026-05-13: Option A (universal CRYPTO LONG
+    # in BEAR reject) — simplest, no hardcoded source list to maintain.
+    # Reads pick['btc_regime'] already populated upstream (conviction_stack).
+    # Preserves all SHORT signals (working side). Expected PF lift: ~0.14.
+    # See reports/swarm_revalid_20260513/swarm_edge11_impl/.
+    if str(asset_class).upper() == "CRYPTO" and _truthy(
+        os.environ.get("BTC_BEAR_LONG_REJECT"), "1"
+    ):
+        _dir_f = str(
+            pick.get("direction") or pick.get("signal_type") or ""
+        ).strip().upper()
+        if _dir_f in ("LONG", "BUY"):
+            _btc_reg_f = str(
+                pick.get("btc_regime") or pick.get("regime_at_entry") or ""
+            ).strip().upper()
+            _is_bear = (
+                "BEAR" in _btc_reg_f
+                or "DOWN" in _btc_reg_f
+                or _btc_reg_f == "BEARISH"
+                or pick.get("btc_below_200ma") is True
+            )
+            if _is_bear:
+                pick["_hf_quality_gate_reason"] = "ns_f_btc_bear_long_reject"
+                logger.debug(
+                    "Pick rejected: CRYPTO LONG in BEAR BTC regime "
+                    "(NS-F filter — Edge #11)"
+                )
+                return False
+
     # NS-E: FOREX hard-disable until carry-factor (Edge #14) rehab.
     # Class PF=0.29 / -1026% PnL on n=1355. FOREX_MIN_SCORE=70 admission
     # gate already raised; this is the belt-and-suspenders disable.
