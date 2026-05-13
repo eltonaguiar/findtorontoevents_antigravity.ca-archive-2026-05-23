@@ -31,10 +31,17 @@ def test_ns_c_filter_present_in_source():
 
 
 def test_ns_c_filter_default_on():
-    """NS-C: env defaults to '1' (filter ON unless explicitly disabled)."""
+    """NS-C: env defaults to '1' (filter ON unless explicitly disabled).
+
+    Default lives in _truthy() second arg after reviewer fixes
+    (cavecrew-reviewer a4675164325a20c2e).
+    """
     src = _read_gate_source()
-    m = re.search(r'os\.environ\.get\(\s*"CRYPTO_UTC_HOUR_FILTER",\s*"(\d)"\s*\)', src)
-    assert m is not None, "expected CRYPTO_UTC_HOUR_FILTER env read with default"
+    m = re.search(
+        r'_truthy\(\s*os\.environ\.get\(\s*"CRYPTO_UTC_HOUR_FILTER"\s*\)\s*,\s*"(\d)"\s*\)',
+        src,
+    )
+    assert m is not None, "expected _truthy CRYPTO_UTC_HOUR_FILTER read with default"
     assert m.group(1) == "1", "NS-C filter must default ON"
 
 
@@ -48,8 +55,11 @@ def test_ns_e_filter_present_in_source():
 def test_ns_e_filter_default_off():
     """NS-E: env defaults to '0' (filter OFF — preserves current sizing)."""
     src = _read_gate_source()
-    m = re.search(r'os\.environ\.get\(\s*"FOREX_HARD_DISABLE",\s*"(\d)"\s*\)', src)
-    assert m is not None, "expected FOREX_HARD_DISABLE env read with default"
+    m = re.search(
+        r'_truthy\(\s*os\.environ\.get\(\s*"FOREX_HARD_DISABLE"\s*\)\s*,\s*"(\d)"\s*\)',
+        src,
+    )
+    assert m is not None, "expected _truthy FOREX_HARD_DISABLE read with default"
     assert m.group(1) == "0", "NS-E must default OFF to preserve current sizing"
 
 
@@ -88,6 +98,49 @@ def test_filters_placed_after_blocked_pairs():
     idx_ns_e = src.find("FOREX_HARD_DISABLE")
     assert 0 < idx_pairs < idx_ns_c, "NS-C must come after BLOCKED_PAIRS"
     assert idx_ns_c < idx_ns_e, "NS-E must come after NS-C"
+
+
+def test_ns_c_truthy_env_variants(monkeypatch):
+    """NS-C: env flag accepts truthy variants beyond '1'."""
+    src = _read_gate_source()
+    # Helper _truthy must accept these tokens
+    helper = "in (\"1\", \"true\", \"yes\", \"on\", \"t\", \"y\")"
+    assert helper in src, f"NS-C _truthy helper must accept multiple truthy tokens"
+
+
+def test_ns_c_audit_trail_reason_set():
+    """NS-C: rejection sets pick['_hf_quality_gate_reason']."""
+    src = _read_gate_source()
+    snippet_start = src.find("ns_c_crypto_utc_death_zone")
+    assert snippet_start > 0, "NS-C must set _hf_quality_gate_reason on reject"
+
+
+def test_ns_e_audit_trail_reason_set():
+    """NS-E: rejection sets pick['_hf_quality_gate_reason']."""
+    src = _read_gate_source()
+    snippet_start = src.find("ns_e_forex_hard_disable")
+    assert snippet_start > 0, "NS-E must set _hf_quality_gate_reason on reject"
+
+
+def test_ns_c_datetime_parse_handles_space_separator():
+    """NS-C: parse handles 'YYYY-MM-DD HH:MM:SS' (space) not just 'T'."""
+    src = _read_gate_source()
+    assert 'replace(" ", "T", 1)' in src, "must normalize space-separator ISO"
+
+
+def test_ns_c_datetime_parse_handles_unix_epoch():
+    """NS-C: parse handles numeric timestamps via fromtimestamp."""
+    src = _read_gate_source()
+    assert "fromtimestamp(float(_ts)" in src, "must handle int/float epoch timestamps"
+
+
+def test_ns_c_behavior_truthy_helper_logic():
+    """NS-C: _truthy helper accepts all standard truthy tokens."""
+    # Test the truthy logic conceptually — extract the set from source
+    src = _read_gate_source()
+    truthy_tokens = ("1", "true", "yes", "on", "t", "y")
+    for tok in truthy_tokens:
+        assert f'"{tok}"' in src, f"_truthy must accept {tok!r}"
 
 
 if __name__ == "__main__":

@@ -5030,36 +5030,54 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # feedback_gate_at_execution_not_generation (gates must fire at exec,
     # not just intake).
     #
+    # Reviewer fixes 2026-05-13 (cavecrew-reviewer a4675164325a20c2e):
+    #   - parse: accept space-separated ISO, Unix epoch, and Z-suffix
+    #   - env: truthy helper accepts "1"/"true"/"yes"/"on"
+    #   - audit: set _hf_quality_gate_reason before return False
+    #
     # NS-C: CRYPTO UTC-hour seasonal filter. Memory project_clean_data_symbol_wr
     # shows 22 UTC = 61.2% WR; 08-09 UTC = death zone (sub-30% WR).
     # Estimated CRYPTO WR lift: +14pp class-wide. Free statistical edge,
     # no API keys needed.
-    if str(asset_class).upper() == "CRYPTO" and os.environ.get(
-        "CRYPTO_UTC_HOUR_FILTER", "1"
-    ) == "1":
+    def _truthy(v: str | None, default: str = "0") -> bool:
+        s = str(v if v is not None else default).strip().lower()
+        return s in ("1", "true", "yes", "on", "t", "y")
+
+    if str(asset_class).upper() == "CRYPTO" and _truthy(
+        os.environ.get("CRYPTO_UTC_HOUR_FILTER"), "1"
+    ):
         _ts = pick.get("created_at") or pick.get("timestamp")
         if _ts:
+            _hr = None
             try:
-                from datetime import datetime as _dt
-                _ts_str = str(_ts).replace("Z", "+00:00")
-                _dt_obj = _dt.fromisoformat(_ts_str) if "T" in _ts_str else None
-                if _dt_obj is not None:
+                from datetime import datetime as _dt, timezone as _tz
+                if isinstance(_ts, (int, float)):
+                    _hr = _dt.fromtimestamp(float(_ts), tz=_tz.utc).hour
+                else:
+                    _ts_str = str(_ts).replace("Z", "+00:00").replace(" ", "T", 1)
+                    _dt_obj = _dt.fromisoformat(_ts_str)
+                    if _dt_obj.tzinfo is None:
+                        _dt_obj = _dt_obj.replace(tzinfo=_tz.utc)
                     _hr = _dt_obj.hour
-                    if _hr in (8, 9):
-                        logger.debug(
-                            "Pick rejected: CRYPTO UTC death-zone hour %d (NS-C filter)", _hr
-                        )
-                        return False
-            except (ValueError, TypeError):
-                pass
+            except (ValueError, TypeError, OSError):
+                _hr = None
+            if _hr is not None and _hr in (8, 9):
+                pick["_hf_quality_gate_reason"] = (
+                    f"ns_c_crypto_utc_death_zone_hr{_hr}"
+                )
+                logger.debug(
+                    "Pick rejected: CRYPTO UTC death-zone hour %d (NS-C filter)", _hr
+                )
+                return False
 
     # NS-E: FOREX hard-disable until carry-factor (Edge #14) rehab.
     # Class PF=0.29 / -1026% PnL on n=1355. FOREX_MIN_SCORE=70 admission
     # gate already raised; this is the belt-and-suspenders disable.
     # Off-by-default to preserve current sizing; user flips env to enable.
-    if str(asset_class).upper() == "FOREX" and os.environ.get(
-        "FOREX_HARD_DISABLE", "0"
-    ) == "1":
+    if str(asset_class).upper() == "FOREX" and _truthy(
+        os.environ.get("FOREX_HARD_DISABLE"), "0"
+    ):
+        pick["_hf_quality_gate_reason"] = "ns_e_forex_hard_disable"
         logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (NS-E rehab gate)")
         return False
 
