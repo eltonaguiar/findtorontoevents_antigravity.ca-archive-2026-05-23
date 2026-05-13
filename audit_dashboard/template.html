@@ -18046,8 +18046,16 @@ document.addEventListener('DOMContentLoaded', function() {
     <button id="swarm-panel-toggle" onclick="(function(){var b=document.getElementById('swarm-panel-body');var t=document.getElementById('swarm-panel-toggle');if(!b)return;if(b.style.display==='none'){b.style.display='';t.textContent='Collapse';}else{b.style.display='none';t.textContent='Expand';}})()" style="margin-left:auto;background:rgba(244,114,182,0.18);border:1px solid rgba(244,114,182,0.45);color:#fbcfe8;padding:4px 10px;border-radius:6px;font-size:0.78em;cursor:pointer">Collapse</button>
   </div>
   <div id="swarm-panel-body">
+    <!-- Plain-English explainer (added 2026-05-13 per user request) -->
+    <div style="background:rgba(15,23,42,0.45);border:1px dashed rgba(244,114,182,0.35);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:0.83em;color:#cbd5e1;line-height:1.5">
+      <strong style="color:#f9a8d4">What this panel shows:</strong> picks where multiple AI personas (different models / different runs) agreed on the same trade. The <em>Consensus tier</em> tells you how strong that agreement was: <strong>unanimous</strong> = all personas voted same side; <strong>strong</strong> = majority + dissent fully overruled; <strong>moderate</strong> = thin majority; <strong>single</strong> = only one persona picked it (lowest conviction). <strong>WR</strong> = win rate of <em>resolved</em> picks. <strong>PF</strong> = profit factor (gross wins / gross losses). The <strong>Cons.</strong> column in the table is the per-pick consensus score (1.0 = unanimous, 0.5 = thin majority).
+      <br><br>
+      <strong style="color:#fbbf24">⚠ Caveat (important):</strong> the resolver currently only captures picks where the daily yfinance high/low envelope crossed the take-profit or stop-loss price. <strong>Manual closes on TradingView paper accounts are NOT yet recorded</strong>, so the WR/PF here is biased toward outright TP/SL hits. The real TV paper portfolios (e.g. <em>theswarm</em>) can be profitable while this panel shows a sub-1.0 PF. Fix in flight — see <code>reports/swarm_pick_metric_audit_2026-05-13.md</code>.
+    </div>
+
     <!-- Top-line stats -->
     <div id="swarm-topline" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px"></div>
+    <div id="swarm-last-updated" style="font-size:0.78em;color:#94a3b8;margin-bottom:10px;font-style:italic"></div>
 
     <!-- Per consensus tier -->
     <div style="margin-bottom:12px">
@@ -18261,7 +18269,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Headline
     if (headline){
-      headline.textContent = '(' + (summary.n_total || 0) + ' picks, ' + (summary.n_resolved || 0) + ' resolved) — Consensus-driven multi-persona picks. Tier-bucketed WR/PF; filterable pick log.';
+      var thinNote = summary.thin_sample ? ' — <span style="color:#fbbf24">thin sample (n&lt;20 resolved)</span>' : '';
+      headline.innerHTML = '(' + (summary.n_total || 0) + ' picks, ' + (summary.n_resolved || 0) + ' resolved) — Consensus-driven multi-persona picks. Tier-bucketed WR/PF; filterable pick log' + thinNote + '.';
     }
 
     // Top-line cards
@@ -18273,6 +18282,23 @@ document.addEventListener('DOMContentLoaded', function() {
         + statCard('Open', fmt(summary.n_open, 0))
         + statCard('Win rate', fmt(summary.win_rate_pct, 1) + '%', wrColor(summary.win_rate_pct))
         + statCard('Profit factor', pfFmt(summary.profit_factor), pfColor(summary.profit_factor));
+    }
+
+    // Last-updated EST line
+    var lu = document.getElementById('swarm-last-updated');
+    if (lu){
+      var s = summary.last_updated_utc;
+      var estStr = '';
+      if (s){
+        try{
+          var d = new Date(s);
+          if (!isNaN(d.getTime())){
+            estStr = d.toLocaleString('en-US', {timeZone: 'America/Toronto', year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true, timeZoneName:'short'});
+          }
+        } catch(e){}
+      }
+      var thin = summary.thin_sample ? ' &nbsp;|&nbsp; <span style="color:#fbbf24">Thin sample: WR/PF below are based on only ' + (summary.n_resolved || 0) + ' resolved pick' + ((summary.n_resolved || 0) === 1 ? '' : 's') + '; not statistically reliable.</span>' : '';
+      lu.innerHTML = 'Last updated: ' + (estStr ? '<strong>' + estStr + '</strong> (EST/EDT)' : '(unknown)') + thin;
     }
 
     // Per-tier table

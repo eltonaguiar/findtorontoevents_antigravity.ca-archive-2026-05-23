@@ -10612,6 +10612,20 @@ def _load_swarm_picks_data(data_dir: Path) -> dict:
         profit_factor = None  # division-by-zero edge (no losses) — keep None
     else:
         profit_factor = 0.0
+    # Resolve last_updated_utc — prefer leaderboard.generated_at, fallback to picks file mtime
+    last_updated_utc = None
+    try:
+        lb_gen = (out.get("leaderboard") or {}).get("generated_at")
+        if isinstance(lb_gen, str) and lb_gen:
+            last_updated_utc = lb_gen
+        elif picks_path.exists():
+            from datetime import datetime as _dt, timezone as _tz
+            last_updated_utc = _dt.fromtimestamp(
+                picks_path.stat().st_mtime, tz=_tz.utc
+            ).isoformat()
+    except Exception:
+        last_updated_utc = None
+
     out["summary"] = {
         "n_total": n_total,
         "n_resolved": n_resolved,
@@ -10622,6 +10636,15 @@ def _load_swarm_picks_data(data_dir: Path) -> dict:
         "profit_factor": profit_factor,
         "gross_win_pct": round(gross_win_pct, 2),
         "gross_loss_pct": round(gross_loss_pct, 2),
+        "last_updated_utc": last_updated_utc,
+        "thin_sample": n_resolved < 20,
+        "metric_caveat": (
+            "Resolver only auto-resolves picks where daily yfinance H/L envelope "
+            "touched TP or SL. Manual closes on the TV paper account are NOT yet "
+            "captured, which biases the resolved set toward outright TP/SL hits. "
+            "Real account PnL can differ materially. See "
+            "reports/swarm_pick_metric_audit_2026-05-13.md."
+        ),
     }
     return out
 
