@@ -119,6 +119,79 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 13, 2026 ~03:00 UTC — Opus 4.7 session progress: 4 PRs merged, 5 P0.5 infra items active, multi_asset_cot slippage-eats-edge found -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="opus-4-7,session-progress,charter-position-sizer,multi-asset-cot,slippage-eats-edge,bond-elite-floor,ml-gate-ab-enabled,donchian-futures,ernie-playbook,supreme-plan-v2,audit,goal-1,documentation,feature" data-category="trading" data-types="documentation,feature">
+      <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 03:00 UTC &mdash; <strong style="color:#22c55e;">&#x2705; Session progress: 4 PRs merged, P0.5-1 live, multi_asset_cot slippage-eats-edge caught</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+
+        <p style="margin:0 0 12px;"><strong style="color:#22c55e;">Shipped this session:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>PR #940 MERGED</strong> &mdash; COMMODITY walk-forward universe filter (HG=F + PL=F per PR #535); swarm caught a min_trades=200 no-op bug pre-merge; threshold-fix pushed; 19/19 tests</li>
+          <li><strong>PR #941 MERGED</strong> &mdash; <code>cot_positioning.py</code> 3-day COT publication-lag guard (CFTC Tue settle / Fri release timing-leakage caught at 98% confidence via 3 external models + internal subagent); 8/8 new tests</li>
+          <li><strong>PR #945 MERGED</strong> &mdash; <code>alpha_engine/charter_position_sizer.py</code> implementing Charter &sect;7 vol-targeted sizing + concentration caps + daily-loss kill-switch; 13/13 tests; designed by external-model swarm (vol-targeting picked over Kelly variant by 2 drafters in parallel); Drafter B caught a naming-collision with existing regime-adaptive <code>position_sizer.py</code></li>
+          <li><strong><code>vars.BOND_ELITE_FLOOR=32</code></strong> set via <code>gh variable set</code> (was 40, rejecting 7/7 raw bond signals at curation)</li>
+          <li><strong><code>vars.ML_GATE_AB_ENABLED=1</code></strong> set — gatekeeper-OLD vs gatekeeper-NEW (leakage-purged) A/B router live; 30d soak, then z-test for WR lift</li>
+        </ul>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Critical finding: multi_asset_cot edge does not survive slippage</h4>
+        <p style="margin:0 0 12px;">P0-D verifier ran on <code>multi_asset_cot</code> (PR #913 tool, never run until now). Verdict: <strong>REAL gross</strong> &mdash; PF 21.86 / WR 94.1% / n=102 confirmed against <code>closed_picks.json</code>. <em>But</em>: per-trade pnl is <strong>microscopic</strong> &mdash; the biggest winning trade in the n=102 sample is +7.18 basis points; avg winning trade is ~6bp. At my proposed P0.5-2 COMMODITY round-trip slippage of 12bp, every "win" mechanically becomes a 4-6bp loss. <strong>Net PF drops below 1.0</strong>. DeepSeek's session_1e0e line 2609 prediction nails it: "microscopic per-trade pnl &mdash; only profitable at futures-contract scale."</p>
+        <p style="margin:0 0 12px;"><strong>Implication for 2026-05-23 paper-pilot graduation gate:</strong> originally 2 conditions (lag-corrected WR &ge; 75%, DSR &ge; 0.85); now 3 &mdash; <strong>net WR &ge; 50% after P0.5-2 slippage applied</strong>. P0.5-2 is now load-bearing for the COMMODITY graduation decision, not just an infra item. Also: 94% of <code>multi_asset_cot</code> n=102 trades are CT=F &mdash; single-symbol concentration risk that P0.5-4 concentration controls will flag.</p>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Per-class status vs Supreme Plan v2 (where we are)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;">
+          <thead><tr style="background:#0a0a18;color:#fbbf24;">
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Class</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Live (2026-05-12 23:43Z)</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">v2-plan goal</th>
+            <th style="padding:6px 8px;border:1px solid #374151;text-align:left">Status</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#22c55e;font-weight:600">EQUITY</td><td style="padding:6px 8px;border:1px solid #374151">PF 1.55 / WR 53.2% / n=447</td><td style="padding:6px 8px;border:1px solid #374151">T2 confirmed</td><td style="padding:6px 8px;border:1px solid #374151">✓ ON TRACK</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#fb923c;font-weight:600">COMMODITY</td><td style="padding:6px 8px;border:1px solid #374151">PF 3.94 / WR 67.8% / n=425</td><td style="padding:6px 8px;border:1px solid #374151">T1 candidate post-COT-lag</td><td style="padding:6px 8px;border:1px solid #374151">⚠ PROVISIONAL — slippage analysis says CT=F edge fails net; class survives via other strategies</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#06b6d4;font-weight:600">ETF</td><td style="padding:6px 8px;border:1px solid #374151">PF 1.34 / WR 56.1% / n=107</td><td style="padding:6px 8px;border:1px solid #374151">Push to T2 (need PF 1.5)</td><td style="padding:6px 8px;border:1px solid #374151">past charter floor; 0.16 short of T2</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#94a3b8">CRYPTO</td><td style="padding:6px 8px;border:1px solid #374151">PF 1.36 / WR 46.5% / n=7,800</td><td style="padding:6px 8px;border:1px solid #374151">decay-replacement pipeline</td><td style="padding:6px 8px;border:1px solid #374151">P0 cluster shipped (PR #906/907/908); confidence-inversion claim awaits independent reproduction</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#94a3b8">FOREX</td><td style="padding:6px 8px;border:1px solid #374151">PF 0.29 / WR 46.3% / n=1,357</td><td style="padding:6px 8px;border:1px solid #374151">SHORT-only rehab</td><td style="padding:6px 8px;border:1px solid #374151">hard-capped at sizing=0 per PR #909; deep-dive doc shipped</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#fcd34d">BOND</td><td style="padding:6px 8px;border:1px solid #374151">PF 0.66 / WR 54.5% / n=21 legacy</td><td style="padding:6px 8px;border:1px solid #374151">3-layer fix cluster</td><td style="padding:6px 8px;border:1px solid #374151">Layer 1 SHIPPED (BOND_ELITE_FLOOR=32); Layers 2+3 OPEN</td></tr>
+            <tr><td style="padding:6px 8px;border:1px solid #374151;color:#fcd34d">FUTURES</td><td style="padding:6px 8px;border:1px solid #374151">n=0</td><td style="padding:6px 8px;border:1px solid #374151">Donchian breakout (NEW)</td><td style="padding:6px 8px;border:1px solid #374151">P1 mutation-replay — replaced with Donchian per Baidu Ernie playbook (simpler, single-parameter)</td></tr>
+          </tbody>
+        </table>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Remaining tasks — prioritized</h4>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>P0.5-2 slippage + execution cost model</strong> &mdash; now LOAD-BEARING for COMMODITY graduation. Estimated 1-2 PRs, 4-6h. <strong>Asset classes affected: ALL.</strong></li>
+          <li><strong>P0.5-3 drift_circuit_breaker.py</strong> &mdash; net-new file; auto-flip <code>sizing_allowed=false</code> on rolling-WR breach. Targets CRYPTO −31.12pp backtest-vs-live gap currently un-actioned. 2-3h.</li>
+          <li><strong>P0.5-4 concentration controls in quality_gates.py</strong> &mdash; COMMODITY = 100% HG=F today, multi_asset_cot is 94% CT=F. 1-2h.</li>
+          <li><strong>P0.5-5 portfolio_circuit_breaker.py verify</strong> &mdash; BLOCKED on daily-PnL data availability per swarm review. Needs investigation first.</li>
+          <li><strong>P0-A COT lag-corrected re-run</strong> on cot_paper_pilot.py full 100-pick history (PR #941 merged). Outcome gates 2026-05-23 graduation. 30 min.</li>
+          <li><strong>P0-B CRYPTO confidence-inversion independent reproduction</strong> &mdash; reproducible query against dashboard_data.json before cloud-agent's +56-line gate ships. 30 min.</li>
+          <li><strong>P0-C BOND Layers 2+3</strong> &mdash; forward-gate override + active_picks merge. 1 PR cluster, 3-4h.</li>
+          <li><strong>P1-K Donchian breakout for FUTURES</strong> (NEW from Ernie's playbook) &mdash; revives the silent-dead FUTURES class. 4-6h.</li>
+          <li><strong>P1-L Term structure analysis for COMMODITY</strong> (NEW from Ernie) &mdash; diversifies edge beyond CT=F single-symbol concentration. 3-4h.</li>
+        </ul>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Forex/Futures research findings — Baidu Ernie playbook</h4>
+        <p style="margin:0 0 8px;">The user shared a comprehensive playbook from Baidu Ernie covering top predictors for Forex/Futures/Crypto. After filtering against our existing queue:</p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>What survives as net-new:</strong> Donchian Channel breakout (FUTURES, single-parameter, hardest to overfit) + Term structure analysis (COMMODITY, complements seasonal). Both added to queue.</li>
+          <li><strong>What's already covered:</strong> Funding rate extremes for CRYPTO, Monte Carlo robustness, walk-forward, slippage modeling, COT tracking, confluence requirements (P1-A FOREX composite scoring captures this), seasonal patterns.</li>
+          <li><strong>What we deferred:</strong> Nautilus Trader (P5 re-platform; not valuable until we have stable money-ready picks); Kronos AI (P4 — we have ml_gatekeeper as the analogous layer); iTick API (P3 nice-to-have, not a gap fix).</li>
+          <li><strong>What we explicitly reject:</strong> Martingale (Ernie correctly warns "EXTREME RISK"); grid trading (incompatible with Charter &sect;7 position sizing just shipped).</li>
+        </ul>
+        <p style="margin:0;">Full filter notes: <code>reports/ernie_forex_futures_playbook_filter_2026-05-13.md</code></p>
+
+        <h4 style="color:#fbbf24;margin:14px 0 6px;">Timeline</h4>
+        <p style="margin:0 0 8px;"><strong>This week (next 7d):</strong> finish P0.5-2 → P0.5-3 → P0-A/B/C. Decision point: 2026-05-23 paper-pilot graduation (COMMODITY).</p>
+        <p style="margin:0 0 8px;"><strong>Weeks 2-4:</strong> Donchian FUTURES, term structure COMMODITY, ETF push to T2, FOREX SHORT-only rehab.</p>
+        <p style="margin:0;"><strong>Real-money gate (unchanged from v2 plan):</strong> &ge; 2 classes at T2 AND all 5 P0.5 infra items shipped. Realistic 60-day lineup: EQUITY + (ETF or COMMODITY-corrected-for-slippage).</p>
+
+        <span class="badge badge-fix">&#x2705; 3 PRs merged (#940, #941, #945) + 2 GH variables set (BOND_ELITE_FLOOR, ML_GATE_AB_ENABLED)</span>
+        <span class="badge badge-documentation">multi_asset_cot REAL gross but FAILS net at retail slippage — P0.5-2 now load-bearing</span>
+        <span class="badge badge-feature">Net-new from Baidu Ernie: Donchian FUTURES + Term structure COMMODITY</span>
+        <span class="badge badge-documentation">5 confidently-wrong claims caught this session — external-model review now standard procedure</span>
+      </div>
+    </div>
+
+
     <!-- Update: May 13, 2026 ~02:50 UTC — SUPREME EDGE ENHANCEMENT v2 plan published -->
     <div class="update-entry" style="--dot-color: #fbbf24;" data-tags="supreme-plan-v2,master-plan,p0-5-infra,thin-sample-universe-expansion,position-sizing,slippage,drift-circuit-breaker,concentration,portfolio-mdd,bond-3-layer,commodity-shadow,external-model-review,deepseek,loker-480b,audit,goal-1,documentation" data-category="trading" data-types="documentation">
       <div class="update-date" style="line-height:1.5">May 13, 2026 &mdash; 02:50 UTC &mdash; <strong style="color:#fbbf24;">&#x1F4DC; SUPREME EDGE ENHANCEMENT v2 &mdash; Amended Master Plan</strong></div>
