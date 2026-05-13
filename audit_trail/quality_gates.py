@@ -5049,10 +5049,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #   - env: truthy helper accepts "1"/"true"/"yes"/"on"
     #   - audit: set _hf_quality_gate_reason before return False
     #
-    # NS-C: CRYPTO UTC-hour seasonal filter. Memory project_clean_data_symbol_wr
-    # shows 22 UTC = 61.2% WR; 08-09 UTC = death zone (sub-30% WR).
-    # Estimated CRYPTO WR lift: +14pp class-wide. Free statistical edge,
-    # no API keys needed.
+    # NS-C: CRYPTO UTC-hour seasonal filter. UPDATED 2026-05-13.
+    # Prior memory project_clean_data_symbol_wr claimed 22 UTC = 61.2% WR peak +
+    # 08-09 UTC death zone. tools/backtest_btc_utc_hour_filter.py (BTC-only)
+    # showed 6 UTC = 23.1% WR / PF 0.06 — the empirically-worst hour. 4-engine
+    # swarm review 2026-05-13 split 2/2 on REPLACE vs ADD: 2 engines flagged
+    # original (8,9) memory may still hold for non-BTC symbols (Asia-open
+    # liquidity dynamics). Conservative resolution: reject 6 UTC (new evidence)
+    # AND retain (8,9) (original memory not falsified for full CRYPTO universe).
+    # Estimated CRYPTO WR lift: +1.11pp (BTC backtest) + retained (8,9) coverage.
     def _truthy(v: str | None, default: str = "0") -> bool:
         s = str(v if v is not None else default).strip().lower()
         return s in ("1", "true", "yes", "on", "t", "y")
@@ -5075,7 +5080,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     _hr = _dt_obj.hour
             except (ValueError, TypeError, OSError):
                 _hr = None
-            if _hr is not None and _hr in (8, 9):
+            if _hr is not None and _hr in (6, 8, 9):
                 pick["_hf_quality_gate_reason"] = (
                     f"ns_c_crypto_utc_death_zone_hr{_hr}"
                 )
