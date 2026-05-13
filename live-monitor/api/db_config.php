@@ -52,7 +52,8 @@ if (strpos($host, 'findtorontoevents.ca') !== false || file_exists('/home/www/fi
     $dbname     = 'ejaguiar1_stocks';
 }
 
-// API keys — always read from environment; never hardcode in source control.
+// API keys — prefer environment, but fall back to the deployed .env file on
+// 50webs because shared hosting does not reliably expose custom PHP env vars.
 $FREECRYPTO_API_KEY    = _lm_cred('FREECRYPTO_API_KEY', '');
 $CURRENCYLAYER_API_KEY = _lm_cred('CURRENCY_LAYER_API_KEY', '');
 $FINNHUB_API_KEY       = _lm_cred('FINNHUB_API_KEY', '');
@@ -71,10 +72,10 @@ if (strpos($host, 'findtorontoevents.ca') !== false || file_exists('/home/www/fi
     $sports_dbname     = 'ejaguiar1_sportsbet';
 }
 
-$THE_ODDS_API_KEY = getenv('THE_ODDS_API_KEY') !== false ? getenv('THE_ODDS_API_KEY') : '';
-$ODDS_API_IO_KEY  = getenv('ODDS_API_IO_KEY') !== false ? getenv('ODDS_API_IO_KEY') : '';
-$FMP_API_KEY      = getenv('FMP_API_KEY') !== false ? getenv('FMP_API_KEY') : '';
-$MASSIVE_API_KEY  = getenv('MASSIVE_API_KEY') !== false ? getenv('MASSIVE_API_KEY') : '';
+$THE_ODDS_API_KEY = _lm_cred('THE_ODDS_API_KEY', '');
+$ODDS_API_IO_KEY  = _lm_cred('ODDS_API_IO_KEY', '');
+$FMP_API_KEY      = _lm_cred('FMP_API_KEY', '');
+$MASSIVE_API_KEY  = _lm_cred('MASSIVE_API_KEY', '');
 
 // Mercury feedback (April 2026) — Tier-1/Tier-2 paid services. Read from env
 // only; never commit keys here. PR 1 ships schema + free-tier wiring; the
