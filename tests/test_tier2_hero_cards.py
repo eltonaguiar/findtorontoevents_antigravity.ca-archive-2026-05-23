@@ -227,6 +227,53 @@ def test_tier2_payload_recent_picks_has_outcome():
         assert rp["outcome"] in {"WIN", "LOSS", "FLAT"}
 
 
+def test_tier2_payload_staleness_detection():
+    """Systems with last_signal_at > 30d ago (or missing) must be marked stale."""
+    # Active system: last_signal 10 days ago
+    active = dg._compute_tier2_proven_strategies(_fixture_systems(), _fixture_closed_picks())
+    sv = next(c for c in active["cards"] if c["name"] == "signal_validation")
+    # fixture last_signal_at = 2026-04-25, ~18 days ago → not stale
+    assert sv["is_stale"] is False, f"Expected not stale, got is_stale={sv['is_stale']} stale_days={sv['stale_days']}"
+    assert sv["stale_days"] is not None
+    assert sv["stale_days"] < 30
+
+    # Build a system list where signal_validation has a stale last_signal_at
+    old_systems = _fixture_systems()
+    for s in old_systems:
+        if s["name"] == "signal_validation":
+            s = dict(s)  # copy so we don't mutate the module-level fixture
+            s["last_signal_at"] = "2025-01-15T00:00:00Z"  # ~480 days ago
+            break
+    # Replace in list
+    old_systems_fixed = []
+    for s in old_systems:
+        if s["name"] == "signal_validation":
+            old_systems_fixed.append({
+                **s,
+                "last_signal_at": "2025-01-15T00:00:00Z",
+            })
+        else:
+            old_systems_fixed.append(s)
+
+    stale_result = dg._compute_tier2_proven_strategies(old_systems_fixed, _fixture_closed_picks())
+    sv_stale = next(c for c in stale_result["cards"] if c["name"] == "signal_validation")
+    assert sv_stale["is_stale"] is True
+    assert sv_stale["stale_days"] > 30
+
+    # Missing last_signal_at should also be stale
+    no_signal_systems = _fixture_systems()
+    no_signal_fixed = []
+    for s in no_signal_systems:
+        s_copy = dict(s)
+        if s_copy["name"] == "signal_validation":
+            del s_copy["last_signal_at"]
+        no_signal_fixed.append(s_copy)
+    missing_result = dg._compute_tier2_proven_strategies(no_signal_fixed, _fixture_closed_picks())
+    sv_missing = next(c for c in missing_result["cards"] if c["name"] == "signal_validation")
+    assert sv_missing["is_stale"] is True
+    assert sv_missing["stale_days"] is None  # unknown
+
+
 # ── Template integration test ─────────────────────────────────────────────────
 
 
