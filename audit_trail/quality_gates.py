@@ -811,9 +811,14 @@ def _crypto_short_gate_block_reason(pick: Dict[str, Any]) -> Optional[str]:
     # Kill-switch (most aggressive — wins over regime-gate)
     if os.environ.get("CRYPTO_SHORT_DISABLED", "0") == "1":
         return "crypto_short_killed_globally"
-    # Regime-gate (moderate)
+    # Regime-gate (moderate). Default ON as of 2026-05-13:
+    # 4/4 swarm consensus (cerebras/deepseek/groq/xai non-opus-4 round)
+    # + verified 14d CRYPTO LONG WR=53.6%/PF=2.06 vs SHORT WR=31.0%/PF=0.55
+    # (22.6pp asymmetry). Conservative regime-gated activation only blocks
+    # SHORTs when regime is bull — current state (CHOPPY) is no-op until
+    # BTC trend flips. Override via CRYPTO_SHORT_REGIME_GATE_ENABLED=0.
     if (
-        os.environ.get("CRYPTO_SHORT_REGIME_GATE_ENABLED", "0") == "1"
+        os.environ.get("CRYPTO_SHORT_REGIME_GATE_ENABLED", "1") == "1"
         and _is_crypto_bull_regime()
     ):
         return "crypto_short_blocked_in_bull_regime"
