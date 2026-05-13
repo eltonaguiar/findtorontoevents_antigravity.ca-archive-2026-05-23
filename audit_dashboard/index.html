@@ -2886,13 +2886,21 @@ function renderTier2Heroes() {
     var thinBadge = c.thin_sample
       ? '<span title="Sample n<200; thin-sample caveat (CHARTER s10)" style="background:rgba(251,191,36,0.18);color:#fbbf24;border:1px solid rgba(251,191,36,0.4);border-radius:3px;padding:0 4px;font-size:9px;font-weight:600;margin-left:4px">THIN n=' + (c.n || 0) + '</span>'
       : '';
+    // Stale badge: system hasn't emitted a signal in > 30 days.
+    // Historical metrics may look good but the strategy is no longer producing picks.
+    var staleTitle = c.is_stale
+      ? (c.stale_days != null ? ('no active picks for ' + c.stale_days + ' days') : 'no active picks — last signal unknown')
+      : '';
+    var staleBadge = c.is_stale
+      ? '<span title="' + staleTitle + '" style="background:rgba(251,146,60,0.22);color:#fdba74;border:1px solid rgba(251,146,60,0.5);border-radius:3px;padding:0 4px;font-size:9px;font-weight:700;margin-left:4px;white-space:nowrap">&#x26A0; STALE ' + (c.stale_days != null ? c.stale_days + 'd' : '') + '</span>'
+      : '';
     var pfStr = (c.profit_factor != null && isFinite(c.profit_factor)) ? c.profit_factor.toFixed(2) : 'n/a';
     var mddStr = (c.max_drawdown != null && isFinite(c.max_drawdown)) ? c.max_drawdown.toFixed(1) + '%' : 'n/a';
     var assetClassesEsc = _tier2EscapeHtml((c.asset_classes || []).join(', ') || 'unspecified');
     return '<div class="tier2-hero-card" data-strategy="' + nameEsc + '" style="background:rgba(15,23,42,0.65);border:1px solid ' + b.stripe + ';border-left:4px solid ' + b.stripe + ';border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">' +
            '<div style="display:flex;justify-content:space-between;align-items:start;gap:8px">' +
              '<div style="font-size:13px;font-weight:700;color:#e0e7ff;word-break:break-word;line-height:1.25" title="' + nameEsc + '">' + nameEsc + '</div>' +
-             '<span style="background:' + b.bg + ';color:' + b.fg + ';border:1px solid ' + b.stripe + '55;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap" title="' + tierReasonEsc + '">' + tierEsc + '</span>' +
+             '<span style="background:' + b.bg + ';color:' + b.fg + ';border:1px solid ' + b.stripe + '55;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap" title="' + tierReasonEsc + '">' + tierEsc + '</span>' + staleBadge +
            '</div>' +
            '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px">' +
              '<div><div style="color:#94a3b8;font-size:9px;letter-spacing:0.4px">WR</div><div style="color:#86efac;font-weight:700">' + (c.wr_pct != null ? c.wr_pct.toFixed(1) + '%' : 'n/a') + '</div></div>' +
