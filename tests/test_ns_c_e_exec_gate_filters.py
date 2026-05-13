@@ -21,13 +21,17 @@ def _read_gate_source() -> str:
 
 
 def test_ns_c_filter_present_in_source():
-    """NS-C: filter block lives in passes_active_gate after the BLOCKED_PAIRS check."""
+    """NS-C: filter block lives in passes_active_gate after the BLOCKED_PAIRS check.
+
+    UPDATED 2026-05-13 per real backtest (tools/backtest_btc_utc_hour_filter.py):
+    real death zone is 6 UTC (23.1% WR / PF 0.06), NOT 8-9 UTC. 4-engine
+    swarm consensus confirmed reject 6 UTC only.
+    """
     src = _read_gate_source()
     assert "CRYPTO_UTC_HOUR_FILTER" in src
-    assert 'in (8, 9)' in src
-    # death-zone hours hardcoded; memory says 22 UTC = peak so check we
-    # didn't accidentally invert the comparison.
-    assert "death-zone hour" in src or "death zone" in src.lower()
+    assert "in (6, 8, 9)" in src
+    # death-zone hours hardcoded; comment must explain the source.
+    assert "death-zone" in src or "death zone" in src.lower() or "death_zone" in src
 
 
 def test_ns_c_filter_default_on():
