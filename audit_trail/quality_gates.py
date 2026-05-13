@@ -1778,6 +1778,20 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("COMMODITY", "multi_asset"),
     ("FOREX", "multi_asset"),
 
+    # === 2026-05-13 AA-6 (multi_asset_copytrader per-class audit) ===
+    # cavecrew-investigator a4a7d4aa692a6c056 decomposed 943 closed picks:
+    #   COMMODITY: n=96, WR=93.8%  -> KEEP (real edge)
+    #   EQUITY:    n=28, WR=42.9%  -> thin, monitor
+    #   FOREX:     n=662, WR=14.8% -> 44% volume drag (AA-7 mutation gate)
+    #   FUTURES:   n=157, WR=2.5%  -> critical drain, surgical block here
+    # FUTURES class is silent-dead per memory project_futures_kill_without_replacement;
+    # this surgical add does not require mutate-before-kill (FOREX/COMMODITY carve-out).
+    # FOREX-side block deferred to AA-7 after mutation-axes analysis.
+    # Rollback: if FUTURES module is rebuilt with new strategies, run
+    # mutation_analysis.py first to verify multi_asset_copytrader's FUTURES
+    # subset is still toxic post-rebuild.
+    ("FUTURES", "multi_asset_copytrader"),
+
     # END Dragger Quarantine
 }
 
