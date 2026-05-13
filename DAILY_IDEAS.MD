@@ -1,5 +1,131 @@
 # DAILY IDEAS LOG
 
+## 2026-05-13 — User brainstorm dump (alt-data + asset-class expansion)
+
+Captured for future swarm rounds + backtests. Each block = candidate prompt for `tools/swarm/swarm_run.py --preset non-opus-4 --critique-first`.
+
+### IDEA-A: Top proven criteria per asset class (20-round research)
+
+Run 20 swarm rounds per asset class harvesting proven academic + practitioner criteria. After research, backtest the criteria, cross-check against existing safety gates / entry criteria. Use Python TA pattern finding (pandas-ta, mplfinance, pyti). Goal: enumerate what actually works per class.
+
+Sub-prompts:
+- EQUITY: value stocks (P/E, P/B, EV/EBITDA), long-term patterns, financial-statement deltas, earnings-revision triggers, "skyrocket" precursors (insider buy clusters, short-squeeze setups, breakout-on-volume, sector rotation entry).
+- CRYPTO: on-chain whale flows, funding rates, NUPL extremes, dormancy flow, exchange netflow, stablecoin minting velocity.
+- BOND: credit-spread regimes (HYG-LQD, TED), yield-curve shape, real-rate vs inflation expectations.
+- FOREX: interest-rate differentials, BoJ/Fed policy divergence, CoT FOREX section.
+- FUTURES: COT commercial extremes (already wired), seasonality (grain harvest cycles, energy winter draws), term-structure backwardation.
+- ETF: macro-regime overlays (VIX, yield curve, DXY).
+
+### IDEA-B: Penny stocks revisit
+
+Existing repo likely has penny-stock page. Re-validate at <$6 / <$3 / <$2 / <$1 buckets. Per-bucket edge analysis: is sub-$2 universe systematically different from $3-$6 bucket? Find the bucket with the cleanest risk/reward.
+
+Sub-prompts:
+- Microcap WR + PF historical by float-size bin
+- Pump-and-dump red flags (premarket spike + dilution filing + zero institutional)
+- Catalyst-driven moves (FDA, merger announce, contract win)
+
+### IDEA-C: Mutual funds (no-load + low-redemption-fee)
+
+User point: "we get in and out without being locked in. with mutual funds we would likely pay hefty commission but there are certain mutual funds technically we could buy and hold and get out." Filter for no-load / no-12b1 / no-redemption-fee / no-short-term-trading-restriction. Vanguard / Fidelity / Schwab class candidates.
+
+Sub-prompts:
+- yfinance fund universe filter for `quoteType=MUTUALFUND` + `expense_ratio < 0.5%` + `front_load=0` + `back_load=0`
+- 5y / 10y Sharpe per-fund ranking
+- Compare to ETF equivalents — is the fund version worth it?
+
+### IDEA-D: Options data + correlation to underlying
+
+Options flow (Polygon free tier? CBOE volume data?), put/call ratios, max-pain analysis, dark-pool prints. Correlate option-flow regime to next-week underlying move.
+
+Sub-prompts:
+- Put/call ratio extremes as contrarian signal
+- Unusual options activity (UOA) detector — calls bought above ask in size as bullish lead
+- Max-pain pin theory near OPEX
+
+### IDEA-E: "Secret patterns" — corporate-relationship arbitrage
+
+User example: vendor known associated with Samsung → SEC filing or partnership announcement → trade Samsung-related ETF or supplier stock before broader market notices. Generalize: SEC 8-K + 13D/G filings, EDGAR full-text search for partnership keywords, GovTribe contract awards, USPTO patent assignments, court-docket data (PACER), import/export bills of lading (Panjiva / Import Genius free tiers).
+
+Sub-prompts:
+- Detect supplier-relationship announcements via EDGAR 8-K keyword search
+- Patent assignments → predict M&A or partnership 30-60 days ahead
+- Government contract awards (SAM.gov) → small-cap winner signals
+
+### IDEA-F: Chinese / Hong Kong markets
+
+HSI / SSE / SZSE indices, ADR universe (BABA, JD, BIDU, PDD), KraneShares ETFs (KWEB, KBA, KGRN). Trade A-share-ADR premium/discount as stat-arb. Cross-listed pairs.
+
+Sub-prompts:
+- HSI vs SPX correlation regime detection (decoupling phases)
+- China stimulus headlines → KWEB momentum
+- PBoC liquidity injection schedule as macro tilt
+
+### IDEA-G: Gas-price correlation
+
+Natural gas (NG=F, KOLD/UNG) + gasoline (RB=F) prices ↔ consumer-discretionary spend, transportation stocks, refiners (XOM, CVX, MPC, VLO). Lag/lead — does gas price spike predict consumer-staples relative-outperformance?
+
+Sub-prompts:
+- WTI/Brent → consumer staples vs discretionary ratio
+- NG winter draws → utilities momentum
+- Refinery crack spreads → refiner-stock alpha
+
+### IDEA-H: Polymarket data correlation
+
+Prediction-market prices (Polymarket, Kalshi, PredictIt) → equity/macro signal. User caveat: correlation ≠ causation; investigate hidden factors.
+
+Sub-prompts:
+- Election market odds → small-cap risk-on bias (R) or healthcare bias (D)
+- Geopolitical event markets → oil/gold spike forecasting
+- Fed-meeting probability markets → STIR (short-term interest rate) trade
+- Causation check: do Polymarket odds LEAD or LAG the underlying market?
+
+### IDEA-I: Weather → farming / soft commodities
+
+Forecast rain (NOAA GFS, ECMWF, weather.com API) → corn/wheat/soy futures (ZC/ZW/ZS=F). Drought monitor + crop-progress weekly (USDA WASDE).
+
+Sub-prompts:
+- 14-day precipitation forecast Iowa/Illinois → ZC=F directional bias
+- ENSO regime → soft commodities (sugar, coffee, cocoa, OJ)
+- Hurricane cone → energy (refinery shutdowns) + insurance vol
+
+### IDEA-J: Mining equipment costs vs minerals / commodities
+
+Caterpillar/Komatsu capex cycles + steel input cost (HRC futures) → leading indicator for copper (HG=F), iron ore, coal. Miner capex cuts = commodity base.
+
+Sub-prompts:
+- CAT ER guidance → next-quarter copper trend
+- Baker Hughes rig count → 6-month WTI direction
+- AISI steel mill utilization → HG=F leading indicator
+
+### IDEA-K: Weddings vs diamond prices
+
+US wedding count (Knot industry report) + India gold demand (WGC quarterly) → diamond price (Polished Prices index), gold (GLD), Signet (SIG). Wedding count = seasonal + demographically forecastable.
+
+Sub-prompts:
+- US marriage rate vs SIG revenue
+- India festival calendar (Diwali, wedding seasons) → gold imports → GLD seasonal alpha
+- Lab-grown vs natural diamond divergence
+
+### IDEA-L: Other alt-data threads
+
+- Cruise-ship bookings (CCL, RCL, NCLH ER lookahead)
+- TSA throughput → airline + hospitality
+- Container shipping rates (Drewry WCI, Freightos FBX) → FDX, UPS, XPO, MATX
+- Box office revenue → DIS, NFLX
+- Sports betting handle (state DGE reports) → DKNG, FLUT, MGM
+- Job postings (LinkedIn/Indeed Hiring Lab) → labor leading indicator
+- Subway turnstile data (NYC MTA open data) → urban-recovery proxy
+- Crypto whale-wallet labels (Arkham, Nansen free tier) → smart-money flow
+- Reddit WSB mention velocity → meme-stock squeeze precursor (partially wired)
+
+### Execution plan
+
+Phase 1: pick 3 ideas with cleanest free-tier data path. Score each on: (a) data accessibility, (b) backtestable horizon ≥10y, (c) economic logic strength.
+Phase 2: run 4-engine swarm on each (~$0.07 × 3 = $0.21) asking for falsifiable hypothesis + minimum-viable backtest spec.
+Phase 3: implement min-viable backtest with yfinance + free feeds. Tier-classify.
+Phase 4: cross-check against existing safety gates. New edge contradicting a gate → mutation-axes analysis before deploy.
+
 ## 2026-05-12 — Hedge-fund-rescue swarm brief (post-Round-14)
 
 User directive at end of Round 14 (Week 1 rescue complete):
