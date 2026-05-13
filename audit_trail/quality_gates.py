@@ -1846,6 +1846,19 @@ BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES = {
     # was delisted; the strategy auto-force-closed every entry against a stale
     # exit price. Symbol-block until delisting handling lands.
     ("CRYPTO", "funding_rate_carry", "ROBOUSDT"),
+    # ── FX1 JPY-cross block (AA-7 mutation analysis 2026-05-13) ──
+    # Per-symbol decomposition of multi_asset_copytrader × FOREX (n=662 terminal):
+    # all 5 JPY-cross pairs catastrophic (combined n=484, WR ~4%, PF <0.15).
+    # Non-JPY majors (EURGBP/GBPUSD/AUDUSD/USDCHF) preserved at 61-100% WR.
+    # Root cause: BoJ tightening 2024-2025 inverted prior LONG-USD-vs-JPY carry
+    # bias without strategy update. 4-engine swarm consensus 2026-05-13.
+    # See reports/aa7_forex_per_symbol_mutation_20260513.md + reports/
+    # swarm_revalid_20260513/synthesis_forex.md.
+    ("FOREX", "multi_asset_copytrader", "EURJPY=X"),  # n=154 WR 1.9% PF 0.02
+    ("FOREX", "multi_asset_copytrader", "USDJPY=X"),  # n=132 WR 3.0% PF 0.04
+    ("FOREX", "multi_asset_copytrader", "GBPJPY=X"),  # n=84  WR 7.1% PF 0.10
+    ("FOREX", "multi_asset_copytrader", "AUDJPY=X"),  # n=77  WR 3.9% PF 0.06
+    ("FOREX", "multi_asset_copytrader", "CADJPY=X"),  # n=37  WR 10.8% PF 0.14
 }
 
 
