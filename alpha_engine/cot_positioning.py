@@ -13,7 +13,7 @@ This is the #1 gap identified in our forex strategy audit (0/8 wins).
 import json
 import os
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 
@@ -72,21 +72,44 @@ def _load_emitted_releases() -> set:
     }
 
 
+def _normalize_direction(direction: str) -> str:
+    """Map BUY/SELL (scanner vocab) to LONG/SHORT (audit vocab) so the
+    ledger has a single direction vocabulary regardless of caller."""
+    d = (direction or "").upper().strip()
+    if d == "BUY":
+        return "LONG"
+    if d == "SELL":
+        return "SHORT"
+    return d
+
+
 def _record_emitted_release(symbol: str, direction: str,
                             latest_cot_date: str, emitted_at: str) -> None:
-    """Append one (symbol, direction, latest_cot_date) row to the ledger."""
+    """Append one (symbol, direction, latest_cot_date) row to the ledger.
+
+    Prunes rows older than LOOKBACK_WEEKS so the file stays bounded
+    (~7 pairs * 52 weeks = ~365 rows steady state).
+    """
     os.makedirs(os.path.dirname(EMITTED_RELEASES_PATH), exist_ok=True)
     try:
         with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, json.JSONDecodeError):
         data = {"emitted": []}
-    data.setdefault("emitted", []).append({
+    cutoff_dt = datetime.now(timezone.utc).date() - timedelta(weeks=LOOKBACK_WEEKS)
+    cutoff_iso = cutoff_dt.isoformat()
+    kept = []
+    for e in data.get("emitted", []):
+        rd = e.get("latest_cot_date", "")
+        if not rd or rd >= cutoff_iso:
+            kept.append(e)
+    kept.append({
         "symbol": symbol,
-        "direction": direction,
+        "direction": _normalize_direction(direction),
         "latest_cot_date": latest_cot_date,
         "emitted_at": emitted_at,
     })
+    data["emitted"] = kept
     with open(EMITTED_RELEASES_PATH, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 

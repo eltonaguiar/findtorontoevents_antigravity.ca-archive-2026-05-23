@@ -86,8 +86,61 @@ def run() -> int:
         assert n_ledger == n1 + n3, \
             f"Ledger expected {n1 + n3} rows, got {n_ledger}"
 
-        print("\nPASS: dedup works. First-emit -> N, dup -> 0, bumped release -> N again.")
-        return 0
+        print("\nPASS dedup-bulk: First-emit -> N, dup -> 0, bumped release -> N again.")
+
+    # Scenario 2: per-symbol scanner dispatch path (scanner.py:2187-2195 pattern)
+    # The scanner calls cot_positioning_strategy(data, sym) once per symbol.
+    # Each call reloads the ledger from disk — so cross-call dedup must work.
+    with tempfile.TemporaryDirectory() as td:
+        ledger = Path(td) / "cot_emitted_releases.json"
+        public_date = (datetime.now(timezone.utc).date() - timedelta(days=10)).isoformat()
+        with patch.object(cot_positioning, "EMITTED_RELEASES_PATH", str(ledger)), \
+             patch.object(cot_positioning, "fetch_cot_data_cftc", _fake_fetch(public_date)), \
+             patch.object(cot_positioning, "compute_net_positioning", _fake_compute_net_positioning):
+            picks_eur_1 = cot_positioning.cot_positioning_strategy({}, "EURUSD")
+            picks_eur_2 = cot_positioning.cot_positioning_strategy({}, "EURUSD")
+            picks_gbp_1 = cot_positioning.cot_positioning_strategy({}, "GBPUSD")
+        print(f"\nPer-symbol dispatch: EURUSD#1={len(picks_eur_1)} EURUSD#2={len(picks_eur_2)} GBPUSD#1={len(picks_gbp_1)}")
+        assert len(picks_eur_1) == 1, f"EURUSD#1 expected 1, got {len(picks_eur_1)}"
+        assert len(picks_eur_2) == 0, f"EURUSD#2 expected 0 (dedup via disk reload), got {len(picks_eur_2)}"
+        assert len(picks_gbp_1) == 1, f"GBPUSD#1 expected 1, got {len(picks_gbp_1)}"
+        print("PASS dedup-per-symbol: scanner dispatch dedups across calls via disk reload.")
+
+    # Scenario 3: direction vocab normalization
+    # BUY (cot_positioning_strategy) and LONG (__main__) both canonicalize to LONG.
+    # SELL canonicalizes to SHORT.
+    with tempfile.TemporaryDirectory() as td:
+        ledger = Path(td) / "cot_emitted_releases.json"
+        with patch.object(cot_positioning, "EMITTED_RELEASES_PATH", str(ledger)):
+            cot_positioning._record_emitted_release("X", "BUY", "2026-05-01", "ts1")
+            cot_positioning._record_emitted_release("Y", "SELL", "2026-05-01", "ts2")
+            cot_positioning._record_emitted_release("Z", "LONG", "2026-05-01", "ts3")
+            data = json.loads(ledger.read_text())
+        dirs = {e["symbol"]: e["direction"] for e in data["emitted"]}
+        assert dirs == {"X": "LONG", "Y": "SHORT", "Z": "LONG"}, f"got {dirs}"
+        print("PASS direction-normalize: BUY/SELL/LONG/SHORT canonicalize to LONG/SHORT.")
+
+    # Scenario 4: rotation prunes rows older than LOOKBACK_WEEKS
+    with tempfile.TemporaryDirectory() as td:
+        ledger = Path(td) / "cot_emitted_releases.json"
+        old_date = (datetime.now(timezone.utc).date() - timedelta(weeks=80)).isoformat()
+        fresh_date = (datetime.now(timezone.utc).date() - timedelta(weeks=4)).isoformat()
+        ledger.write_text(json.dumps({"emitted": [
+            {"symbol": "OLD1", "direction": "LONG", "latest_cot_date": old_date, "emitted_at": "old"},
+            {"symbol": "OLD2", "direction": "SHORT", "latest_cot_date": old_date, "emitted_at": "old"},
+            {"symbol": "FRESH1", "direction": "LONG", "latest_cot_date": fresh_date, "emitted_at": "fresh"},
+        ]}))
+        with patch.object(cot_positioning, "EMITTED_RELEASES_PATH", str(ledger)):
+            cot_positioning._record_emitted_release("NEW", "BUY",
+                                                    (datetime.now(timezone.utc).date()).isoformat(),
+                                                    "now")
+            data = json.loads(ledger.read_text())
+        symbols = {e["symbol"] for e in data["emitted"]}
+        assert symbols == {"FRESH1", "NEW"}, f"expected pruning of OLD1/OLD2, got {symbols}"
+        print("PASS rotation: rows older than LOOKBACK_WEEKS pruned on write.")
+
+    print("\nALL SCENARIOS PASS.")
+    return 0
 
 
 if __name__ == "__main__":
