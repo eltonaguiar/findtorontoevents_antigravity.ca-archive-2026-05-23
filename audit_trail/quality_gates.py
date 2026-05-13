@@ -1846,6 +1846,19 @@ BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES = {
     # was delisted; the strategy auto-force-closed every entry against a stale
     # exit price. Symbol-block until delisting handling lands.
     ("CRYPTO", "funding_rate_carry", "ROBOUSDT"),
+    # ── FX1 JPY-cross block (AA-7 mutation analysis 2026-05-13) ──
+    # Per-symbol decomposition of multi_asset_copytrader × FOREX (n=662 terminal):
+    # all 5 JPY-cross pairs catastrophic (combined n=484, WR ~4%, PF <0.15).
+    # Non-JPY majors (EURGBP/GBPUSD/AUDUSD/USDCHF) preserved at 61-100% WR.
+    # Root cause: BoJ tightening 2024-2025 inverted prior LONG-USD-vs-JPY carry
+    # bias without strategy update. 4-engine swarm consensus 2026-05-13.
+    # See reports/aa7_forex_per_symbol_mutation_20260513.md + reports/
+    # swarm_revalid_20260513/synthesis_forex.md.
+    ("FOREX", "multi_asset_copytrader", "EURJPY=X"),  # n=154 WR 1.9% PF 0.02
+    ("FOREX", "multi_asset_copytrader", "USDJPY=X"),  # n=132 WR 3.0% PF 0.04
+    ("FOREX", "multi_asset_copytrader", "GBPJPY=X"),  # n=84  WR 7.1% PF 0.10
+    ("FOREX", "multi_asset_copytrader", "AUDJPY=X"),  # n=77  WR 3.9% PF 0.06
+    ("FOREX", "multi_asset_copytrader", "CADJPY=X"),  # n=37  WR 10.8% PF 0.14
 }
 
 
@@ -5049,10 +5062,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     #   - env: truthy helper accepts "1"/"true"/"yes"/"on"
     #   - audit: set _hf_quality_gate_reason before return False
     #
-    # NS-C: CRYPTO UTC-hour seasonal filter. Memory project_clean_data_symbol_wr
-    # shows 22 UTC = 61.2% WR; 08-09 UTC = death zone (sub-30% WR).
-    # Estimated CRYPTO WR lift: +14pp class-wide. Free statistical edge,
-    # no API keys needed.
+    # NS-C: CRYPTO UTC-hour seasonal filter. UPDATED 2026-05-13.
+    # Prior memory project_clean_data_symbol_wr claimed 22 UTC = 61.2% WR peak +
+    # 08-09 UTC death zone. tools/backtest_btc_utc_hour_filter.py (BTC-only)
+    # showed 6 UTC = 23.1% WR / PF 0.06 — the empirically-worst hour. 4-engine
+    # swarm review 2026-05-13 split 2/2 on REPLACE vs ADD: 2 engines flagged
+    # original (8,9) memory may still hold for non-BTC symbols (Asia-open
+    # liquidity dynamics). Conservative resolution: reject 6 UTC (new evidence)
+    # AND retain (8,9) (original memory not falsified for full CRYPTO universe).
+    # Estimated CRYPTO WR lift: +1.11pp (BTC backtest) + retained (8,9) coverage.
     def _truthy(v: str | None, default: str = "0") -> bool:
         s = str(v if v is not None else default).strip().lower()
         return s in ("1", "true", "yes", "on", "t", "y")
@@ -5075,12 +5093,68 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     _hr = _dt_obj.hour
             except (ValueError, TypeError, OSError):
                 _hr = None
-            if _hr is not None and _hr in (8, 9):
+            if _hr is not None and _hr in (6, 8, 9):
                 pick["_hf_quality_gate_reason"] = (
                     f"ns_c_crypto_utc_death_zone_hr{_hr}"
                 )
                 logger.debug(
                     "Pick rejected: CRYPTO UTC death-zone hour %d (NS-C filter)", _hr
+                )
+                return False
+
+    # NS-D: ml_crypto_pred LONG-side reject. Per AA-1 autopsy 2026-05-13:
+    # LONG sub-strategy = 3W/22L = 12.0% WR; SHORT sub-strategy = 6W/1L =
+    # 85.7% WR (n=7, thin). 4/4-engine swarm consensus 2026-05-13: Option A
+    # (hard REJECT LONG) preserves the working SHORT side and is one-line
+    # reversible. Expected PF lift: ~0.22 (system 1.25 -> ~1.55 projected).
+    # See reports/aa1_ml_crypto_pred_autopsy_20260513.md + reports/
+    # swarm_revalid_20260513/swarm_ml_impl/.
+    if _truthy(os.environ.get("ML_CRYPTO_PRED_LONG_REJECT"), "1"):
+        _src_lower = str(pick.get("source_system", "") or "").strip().lower()
+        if _src_lower in ("ml_crypto_pred", "ml_crypto_predictor"):
+            _dir_upper = str(
+                pick.get("direction") or pick.get("signal_type") or ""
+            ).strip().upper()
+            if _dir_upper in ("LONG", "BUY"):
+                pick["_hf_quality_gate_reason"] = (
+                    "ns_d_ml_crypto_pred_long_reject"
+                )
+                logger.debug(
+                    "Pick rejected: ml_crypto_pred LONG (NS-D filter — "
+                    "12%% WR vs 85.7%% SHORT per AA-1 autopsy)"
+                )
+                return False
+
+    # NS-F: CRYPTO LONG-in-BEAR regime reject (Edge #11). Per CRYPTO swarm
+    # 2026-05-13 + memory feedback_long_source_bias: 7 production sources are
+    # 99-100% LONG-only; their LONGs bleed when BTC 4h is bearish. Existing
+    # elite_scorer applies a -8 to -14 score penalty but no hard reject.
+    # 3/4-engine swarm consensus 2026-05-13: Option A (universal CRYPTO LONG
+    # in BEAR reject) — simplest, no hardcoded source list to maintain.
+    # Reads pick['btc_regime'] already populated upstream (conviction_stack).
+    # Preserves all SHORT signals (working side). Expected PF lift: ~0.14.
+    # See reports/swarm_revalid_20260513/swarm_edge11_impl/.
+    if str(asset_class).upper() == "CRYPTO" and _truthy(
+        os.environ.get("BTC_BEAR_LONG_REJECT"), "1"
+    ):
+        _dir_f = str(
+            pick.get("direction") or pick.get("signal_type") or ""
+        ).strip().upper()
+        if _dir_f in ("LONG", "BUY"):
+            _btc_reg_f = str(
+                pick.get("btc_regime") or pick.get("regime_at_entry") or ""
+            ).strip().upper()
+            _is_bear = (
+                "BEAR" in _btc_reg_f
+                or "DOWN" in _btc_reg_f
+                or _btc_reg_f == "BEARISH"
+                or pick.get("btc_below_200ma") is True
+            )
+            if _is_bear:
+                pick["_hf_quality_gate_reason"] = "ns_f_btc_bear_long_reject"
+                logger.debug(
+                    "Pick rejected: CRYPTO LONG in BEAR BTC regime "
+                    "(NS-F filter — Edge #11)"
                 )
                 return False
 
