@@ -12,7 +12,9 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    # 2026-05-13: 3m was too tight — run 25826948681 cancelled mid-checkout (~3m) on a congested
+    # runner for a ~20k-file tree. Allow checkout + Python enough headroom.
+    timeout-minutes: 12
     steps:
       - name: Checkout
         uses: actions/checkout@v6

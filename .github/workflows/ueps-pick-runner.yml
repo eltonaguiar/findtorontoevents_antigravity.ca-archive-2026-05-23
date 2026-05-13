@@ -33,7 +33,8 @@ permissions:
 jobs:
   run-ueps-pickers:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    # 2026-05-13: run 25825710402 ~25m+ (full fetch + heavy pip + pickers + push).
+    timeout-minutes: 45
 
     steps:
       - name: Checkout

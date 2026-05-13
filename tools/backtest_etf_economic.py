@@ -32,6 +32,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+def _print_wrote_path(out_path: Path, suffix: str = "") -> None:
+    """Log output path; supports --output outside repo (e.g. pytest tmp dirs on CI)."""
+    try:
+        rel = out_path.resolve().relative_to(REPO.resolve())
+        print(f"wrote {rel}{suffix}")
+    except ValueError:
+        print(f"wrote {out_path}{suffix}")
 sys.path.insert(0, str(REPO))
 
 try:
@@ -367,7 +376,7 @@ def write_report(results: list[dict], out_path: Path, source_label: str) -> None
         for t in srt[-5:][::-1]:
             lines.append(f"- {t['entry_date']} -> {t['exit_date']} {t['direction']} pnl={t['pnl_pct']:+.2f}% ({t['exit_reason']})")
     out_path.write_text("\n".join(lines), encoding="utf-8")
-    print(f"wrote {out_path.relative_to(REPO)}")
+    _print_wrote_path(out_path)
 
 
 def _data_gap_report(out_path: Path, reason: str) -> None:
@@ -376,7 +385,7 @@ def _data_gap_report(out_path: Path, reason: str) -> None:
         f"# Backtest ETF Economic Momentum\n\nVerdict: DATA_GAP ({reason})\n",
         encoding="utf-8",
     )
-    print(f"wrote {out_path.relative_to(REPO)} (DATA_GAP)")
+    _print_wrote_path(out_path, " (DATA_GAP)")
 
 
 def main():

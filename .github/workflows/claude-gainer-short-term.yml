@@ -20,13 +20,15 @@ concurrency:
 jobs:
   scan:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # 2026-05-13: run 25826595372 — fetch-depth:0 checkout took ~18m; job hit 20m during push.
+    # Shallow clone + margin for scanner + safe_push rebase.
+    timeout-minutes: 35
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python

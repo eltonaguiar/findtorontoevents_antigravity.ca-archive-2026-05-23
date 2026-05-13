@@ -23,7 +23,8 @@ env:
 jobs:
   trade:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 4
+    # 2026-05-13: 4m insufficient for large-repo checkout + deps + trade step on queue delay.
+    timeout-minutes: 12
     concurrency:
       group: asterdex-paper-trading-${{ github.event_name }}
       cancel-in-progress: ${{ github.event_name == 'push' }}

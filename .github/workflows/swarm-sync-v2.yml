@@ -31,33 +31,33 @@ jobs:
 
       - name: Sync state files
         run: |
-          set -e
+          set -euo pipefail
 
           echo '=== STEP 1: Determine what needs merging ==='
-          CHANGED_FILES=''
+          CHANGED_FILES=()
 
           for file in agent_shared_memory.json agent_swarm_state.json; do
-            if [ ! -f $file ]; then
-              echo 'SKIP: does not exist in main branch'
+            if [ ! -f "$file" ]; then
+              echo "SKIP: $file does not exist in main branch"
               continue
             fi
 
-            echo '--- $file ---'
+            echo "--- ${file} ---"
 
-            local_updated=$(python3 tools/swarm_sync.py $file)
-            echo \"  local: $local_updated\"
+            local_updated=$(python3 tools/swarm_sync.py "$file")
+            echo "  local: ${local_updated}"
 
-            remote_hash=$(git show main:$file 2>/dev/null | python3 tools/swarm_sync.py /dev/stdin) || echo '0'
-            echo \"  remote: $remote_hash\"
+            remote_hash=$(git show "main:${file}" 2>/dev/null | python3 tools/swarm_sync.py /dev/stdin) || echo '0'
+            echo "  remote: ${remote_hash}"
 
-            if [ x${local_updated:-0} != x${remote_hash:-0} ] && [ -n \"$remote_hash\" ] && [ \"$remote_hash\" != '0' ]; then
+            if [ "x${local_updated:-0}" != "x${remote_hash:-0}" ] && [ -n "${remote_hash}" ] && [ "${remote_hash}" != '0' ]; then
               echo '  -> remote newer, merging remote -> local'
-              git show main:$file > $file
-              CHANGED_FILES=\"$CHANGED_FILES $file\"
-            elif [ x${local_updated:-0} = x0 ] && [ -n \"$remote_hash\" ]; then
+              git show "main:${file}" > "$file"
+              CHANGED_FILES+=("$file")
+            elif [ "x${local_updated:-0}" = x0 ] && [ -n "${remote_hash}" ]; then
               echo '  -> local empty, restoring from remote'
-              git show main:$file > $file
-              CHANGED_FILES=\"$CHANGED_FILES $file\"
+              git show "main:${file}" > "$file"
+              CHANGED_FILES+=("$file")
             else
               echo '  -> up-to-date or no remote version'
             fi
@@ -65,8 +65,8 @@ jobs:
 
           echo ''
           echo '=== STEP 2: Push merged changes ==='
-          if [ -n \"$CHANGED_FILES\" ]; then
-            git add $CHANGED_FILES
+          if [ ${#CHANGED_FILES[@]} -gt 0 ]; then
+            git add "${CHANGED_FILES[@]}"
             git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
 
             if ! git pull --rebase origin main; then
