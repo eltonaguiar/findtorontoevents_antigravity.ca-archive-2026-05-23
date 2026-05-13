@@ -5102,6 +5102,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 )
                 return False
 
+    # NS-D: ml_crypto_pred LONG-side reject. Per AA-1 autopsy 2026-05-13:
+    # LONG sub-strategy = 3W/22L = 12.0% WR; SHORT sub-strategy = 6W/1L =
+    # 85.7% WR (n=7, thin). 4/4-engine swarm consensus 2026-05-13: Option A
+    # (hard REJECT LONG) preserves the working SHORT side and is one-line
+    # reversible. Expected PF lift: ~0.22 (system 1.25 -> ~1.55 projected).
+    # See reports/aa1_ml_crypto_pred_autopsy_20260513.md + reports/
+    # swarm_revalid_20260513/swarm_ml_impl/.
+    if _truthy(os.environ.get("ML_CRYPTO_PRED_LONG_REJECT"), "1"):
+        _src_lower = str(pick.get("source_system", "") or "").strip().lower()
+        if _src_lower in ("ml_crypto_pred", "ml_crypto_predictor"):
+            _dir_upper = str(
+                pick.get("direction") or pick.get("signal_type") or ""
+            ).strip().upper()
+            if _dir_upper in ("LONG", "BUY"):
+                pick["_hf_quality_gate_reason"] = (
+                    "ns_d_ml_crypto_pred_long_reject"
+                )
+                logger.debug(
+                    "Pick rejected: ml_crypto_pred LONG (NS-D filter — "
+                    "12%% WR vs 85.7%% SHORT per AA-1 autopsy)"
+                )
+                return False
+
     # NS-E: FOREX hard-disable until carry-factor (Edge #14) rehab.
     # Class PF=0.29 / -1026% PnL on n=1355. FOREX_MIN_SCORE=70 admission
     # gate already raised; this is the belt-and-suspenders disable.
