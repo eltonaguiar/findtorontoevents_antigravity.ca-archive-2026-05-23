@@ -184,7 +184,16 @@ COMMODITY_ALLOWED_SYMBOLS: frozenset[str] = frozenset({"HG=F", "PL=F"})
 DEFAULT_CLASS_WF_CONFIG: dict[str, dict[str, int]] = {
     "CRYPTO":    {"min_trades": 500, "train_size": 200, "test_size": 100, "step": 50},
     "FOREX":     {"min_trades": 200, "train_size": 100, "test_size":  50, "step": 25},
-    "COMMODITY": {"min_trades": 200, "train_size": 100, "test_size":  50, "step": 25},
+    # COMMODITY 2026-05-13: lowered from 200/100/50/25. After the HG=F + PL=F
+    # universe filter (COMMODITY_ALLOWED_SYMBOLS above), post-filter n in
+    # recent_closed is ~27 today (HG=F only — PL=F has emitted zero picks in
+    # the 3,500-pick window). The old 200 floor silently skipped COMMODITY
+    # even after this PR's filter shipped — caught by swarm review. Sizes
+    # below give ~6 folds at n=27, which is the smallest defensible WF;
+    # per-fold Sharpe std will be wide. Readers should weigh `folds_detail`
+    # and the `symbols_filtered_out` provenance, not just headline
+    # `oos_sharpe`. Revisit when post-filter COMMODITY n >= 60.
+    "COMMODITY": {"min_trades":  20, "train_size":  10, "test_size":   5, "step":  3},
     "EQUITY":    {"min_trades": 150, "train_size":  80, "test_size":  40, "step": 20},
     "ETF":       {"min_trades":  60, "train_size":  40, "test_size":  20, "step": 10},
     # BOND, FUTURES: skipped (n typically < min) — handled by min_trades guard.
