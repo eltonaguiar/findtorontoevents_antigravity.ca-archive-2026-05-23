@@ -4485,6 +4485,14 @@ def _get_blocked_sets() -> dict:
         _BLOCKED_SETS_CACHE['permanently_killed'] = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
     except Exception:
         _BLOCKED_SETS_CACHE['permanently_killed'] = set()
+    # REQUIRES_WALKAHEAD_AUDIT — systems flagged for mandatory walk-forward
+    # before live use (Money-Maker-Ready P0 2026-05-14).
+    try:
+        from audit_trail.quality_gates import REQUIRES_WALKAHEAD_AUDIT
+        _BLOCKED_SETS_CACHE["requires_walkahead_audit"] = REQUIRES_WALKAHEAD_AUDIT
+    except Exception:
+        _BLOCKED_SETS_CACHE["requires_walkahead_audit"] = set()
+
     return _BLOCKED_SETS_CACHE
 
 
@@ -6421,6 +6429,17 @@ def _refresh_verified_alpha_system_stats(
         if int(_float(system.get("resolved_picks"))) <= 0:
             system["win_rate_basis"] = "audited"
             system["display_win_rate_pct"] = audited_wr
+            # P1 Money-Maker-Ready 2026-05-14: flag systems requiring
+            # walk-forward validation before paper/live use.
+            _requires_walkahead = _get_blocked_sets().get("requires_walkahead_audit", set())
+            if name in _requires_walkahead:
+                system["requires_walkforward_audit"] = True
+                system["walkforward_audit_reason"] = (
+                    "Suspicious headline metrics — may be data artifact "
+                    "(over-emission, single-symbol concentration, or look-ahead bias). "
+                    "Requires clean walk-forward split (train pre-2025 / test 2025+) "
+                    "before paper/live use. See reports/cot_pipeline_audit_20260514.md."
+                )
 
 
 def _derive_pm_trader_label(raw: dict) -> str | None:
