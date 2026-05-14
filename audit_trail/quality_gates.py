@@ -4215,18 +4215,28 @@ _SOURCE_SYSTEM_SCORES = {
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
     # 2026-04: Over-penalized source — luxalgo_confluence (64.4% WR) gets 0 source bonus
     # 2026-05-09: DOWNSIZED 10 → 5 per swarm 4/4 — volume vampire.
-    # 30d: n=746, PF 1.12, sum +97.3 (vs battleground n=107 sum +418). 5-7x
-    # alpha dilution by volume. Score reduction signals lower priority to
-    # picks router; volume cap at workflow level is a separate follow-up.
-    "luxalgo_filters": 5,
+    # 2026-05-13: FURTHER DOWNSIZED 5 → -8 per live /audit recompute.
+    # recent_closed verdict-grade window (n=3500, generated_at 2026-05-13T23:19Z):
+    # CRYPTO luxalgo_filters n=665, WR 43.6%, PF 0.99, net_pnl -8.6pp.
+    # Biggest-volume / smallest-edge pool by pp-loss in the entire system;
+    # demote so the router prefers any other CRYPTO source over it.
+    "luxalgo_filters": -8,
     # ── 2026-04-15: Missing source_system entries added (edge audit P1 fix) ──
     # Proven winners
     "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
     "signal_engine_mutations": 12,  # 63.6% WR, +0.96% avg PnL, n=11
     "super_signals": 8,  # 55.7% WR, +0.72% avg PnL, n=122
     "aggregated_picks": 6,  # 50.0% WR, +0.71% avg PnL, n=10
-    # Slight positive / large volume
-    "kimi_riseoftheclaw": 4,  # 44.7% WR, +0.30% avg PnL, n=273 (huge volume, marginal edge)
+    # 2026-05-13: UPSIZED 4 → 15 per live /audit recompute. recent_closed
+    # verdict-grade window shows kimi_riseoftheclaw is the platform's quiet
+    # multi-class hero, top contributor by net pnl across 3 classes:
+    #   EQUITY n=206, WR 56.8%, PF 2.09, net +335pp  ← #1 platform contributor
+    #   CRYPTO n=94,  WR 58.1%, PF 1.70, net +108pp
+    #   ETF    n=95,  WR 56.8%, PF 1.51, net +47.5pp
+    # Old 2026-04-15 comment ("44.7% WR, +0.30% avg PnL, n=273, marginal edge")
+    # was based on a different sample and is now stale; the live data
+    # disagrees on WR (+12pp), PF (+1.4x), and net pnl per trade by 4-7x.
+    "kimi_riseoftheclaw": 15,
     "baby_strats_forward": 2,  # 44.4% WR, +0.01% avg PnL, n=162 (huge volume, flat)
     "dna_winner_picks": 2,  # 41.7% WR, +0.14% avg PnL, n=24
     # Proven losers
