@@ -635,7 +635,6 @@ def update_active_picks() -> dict:
         try:
             import gzip
             from collections import defaultdict
-            from datetime import datetime, timezone
             cold_dir = PICKS_DIR / "closed"
             cold_dir.mkdir(parents=True, exist_ok=True)
             by_month = defaultdict(list)

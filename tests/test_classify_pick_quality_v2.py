@@ -27,7 +27,7 @@ def _base_pick(**overrides):
         "trust_label": "MODERATE",
         "trust_tier": "PROVEN",
         "source_tier": "PROVEN",
-        "confidence": 0.88,
+        "confidence": 0.75,  # <=0.85: CRYPTO_HIGH_CONF_GUARD blocks >0.85 (added 2026-05-14)
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "mode": "SWING",
         "rr_ratio": 2.0,
