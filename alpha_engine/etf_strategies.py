@@ -232,7 +232,10 @@ def etf_sector_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
             break  # No positive-momentum sectors above SMA
 
         close = df["Close"]
-        meta = ETF_SYMBOLS.get(symbol, {})
+        # PR #995 review: read meta from same union used to build sector_etfs
+        # so TLT/HYG resolve to bond metadata explicitly, not by accidental
+        # rescue via normalize_asset_category's BOND_SYMBOLS check.
+        meta = _all.get(symbol, {})
         confidence = round(min(0.75, 0.58 + 0.05 * rank * -1 + 0.10 * min(1, r3m * 5)), 2)
         confidence = max(0.55, confidence)
 
