@@ -179,6 +179,38 @@ Top DAILY_IDEAS.MD candidates (pre-swarm assessment):
 
 ---
 
+## DAILY_IDEAS.MD Swarm Evaluation Results (2026-05-14T21:45Z)
+
+*3-engine swarm scored all 14 ideas on: A=data accessibility, B=backtestable ≥5y, C=economic logic.*
+
+### Scoring Summary
+
+| Rank | Idea | Total | Effort | Duplicates Edge? |
+|------|------|-------|--------|-----------------|
+| 1 | **IDEA-M: CPCV Upgrade** (BOND/ETF small-n overfit detection) | **28** | 18h | No — PurgedKFold exists, CPCV does not |
+| 2 | **IDEA-K: PCG-5 Portfolio Gates** (regime+concentration+profit-lock) | **27** | 22h | No — `concentration_cap.py` exists but 4/5 gates unwired |
+| 3 | **IDEA-G: Gas Price Macro Correlation** (WTI/NG → XLE/XLY/XLP) | **25** | 14h | No — zero implementation found |
+| 4 | **IDEA-H: Weather → Soft Commodities** (NOAA GFS + ENSO + WASDE) | **24** | 20h | No — only weather comments in code |
+| 5 | **IDEA-N: LLM Signal Spec Translator** (JSON dispatch, kill SMA proxy) | **24** | 16h | No — `signal_spec` fields exist, no handler registry |
+| 6 | **IDEA-I: Mining Capex → Metals** (Baker Hughes + AISI + CAT guidance) | **24** | 12h | No — zero matches anywhere |
+| 7 | **IDEA-E: EDGAR 8-K + SAM.gov** (partnership/contract signals) | **23** | 18h | No — only insider scraper exists |
+| 8 | **IDEA-D: Real Options Flow** (put/call + UOA + max-pain) | **22** | 20h | No — `options_features.py` is proxy-only |
+
+**Excluded:** IDEA-B (penny stocks — weak economic logic at <$2 bucket), IDEA-C (mutual funds — no intraday edge), IDEA-F (China markets — A-share data requires paid WIND subscription), IDEA-J (model bake-off — meta-infra, sequence depends on IDEA-N first), IDEA-L (Arkham already wired; WSB alpha decayed post-2021)
+
+### Top 3 Implementation Specs (Swarm)
+
+**#1 — CPCV Upgrade (BOND/ETF):**
+Implement `CPurgedCV` in `alpha_engine/validation/purged_cv.py` — generate all `C(N,2)` fold-pair assignments, compute per-path PF/WR distribution, return mean±std + `max_path_drawdown` rejection gate. Wire into `anti_overfit_gate.py::run_anti_overfit_check()` for any class with n<150. Critical for BOND (n=18) and ETF (n=87) where single walk-forward split has near-zero degrees of freedom.
+
+**#2 — PCG-5 Gates (ALL classes):**
+Create `alpha_engine/pcg5_gates.py` with 4 functions: `regime_direction_gate(asset_class, direction)`, `cross_account_net_cap(symbol)`, `profit_lock_scan(pick)`, `cross_class_corr_demote(pick)`. Wire all 5 gates (including existing concentration cap) unconditionally into `passes_active_gate`. Default `CONCENTRATION_CAP_ENABLED=1`.
+
+**#3 — Gas Price Macro Rotation (EQUITY/COMMODITY):**
+Create `alpha_engine/macro_energy_rotation.py` pulling EIA API (free) for WTI spot + crack spread + NG Henry Hub. Compute 4-week rolling z-scores: LONG XLE/VLO/MPC when crack z>1.5, LONG XLP when WTI z>2.0, LONG XLY when WTI z<-1.0. Register as new `macro_energy_rotation` source in production_scanner.py.
+
+---
+
 ## Files to Read Before Next Session
 
 1. `reports/equity_vix_regime_breakthrough_20260513.md` — backtest details for VIX gate
