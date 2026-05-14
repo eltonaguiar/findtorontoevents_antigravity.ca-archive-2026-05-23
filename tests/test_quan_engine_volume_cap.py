@@ -27,7 +27,7 @@ def _mk(src: str, ac: str, score: float, sym: str = "BTCUSDT") -> dict:
 
 
 def test_cap_constant_present():
-    assert PER_SOURCE_VOLUME_CAP["quan_engine"]["CRYPTO"] == 0.12
+    assert PER_SOURCE_VOLUME_CAP["quan_engine"]["CRYPTO"] == 0.05
 
 
 def test_quan_engine_crypto_share_capped_at_12pct():
@@ -41,7 +41,7 @@ def test_quan_engine_crypto_share_capped_at_12pct():
     crypto = [p for p in out if p["asset_class"] == "CRYPTO"]
     quan = [p for p in crypto if p["source_system"] == "quan_engine"]
     share = len(quan) / len(crypto)
-    assert share <= 0.12 + 1e-9, f"quan_engine CRYPTO share {share:.4f} > 12%"
+    assert share <= 0.05 + 1e-9, f"quan_engine CRYPTO share {share:.4f} > 5%"
 
 
 def test_lowest_score_trimmed_first():

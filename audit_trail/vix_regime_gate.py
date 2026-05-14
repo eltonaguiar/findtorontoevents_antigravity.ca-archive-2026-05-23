@@ -6,7 +6,7 @@ Per `reports/equity_vix_regime_breakthrough_20260513.md`:
 
 Used by:
   - `audit_trail/quality_gates.py::passes_smart_gate` when env
-    `VIX_REGIME_GATE_ENABLED=1` (default 0, OFF) and asset_class == EQUITY.
+    `VIX_REGIME_GATE_ENABLED=1` (default 1, ON) and asset_class == EQUITY.
 
 Cache: VIX fetch is 4h-cached in-memory; ~1 fetch per process per day.
 Falls back to "permissive" (gate doesn't reject) if VIX fetch fails — fail-open.
@@ -18,7 +18,7 @@ Reversibility: env-flag flip. Default-off preserves current behavior.
 | Field | Value |
 |---|---|
 | Target caller | `audit_trail/quality_gates.py::passes_smart_gate` |
-| Default | `VIX_REGIME_GATE_ENABLED=0` (OFF) |
+| Default | `VIX_REGIME_GATE_ENABLED=1` (ON) |
 | Behavior when ON | EQUITY picks rejected when current VIX > threshold (default 22) |
 | Threshold tunable | `VIX_REGIME_GATE_THRESHOLD` env (default 22.0) |
 | Audit trail | sets `pick['_hf_quality_gate_reason'] = 'vix_regime_high_vol'` |
@@ -179,7 +179,7 @@ def should_reject_equity_pick(pick: dict) -> bool:
     delivers TIER-1 PF (3.91) + Sharpe (1.93) + MDD (8.1%) under same VIX<20
     filter that delivers EQUITY TIER-1. Pattern transfers.
     """
-    flag = os.environ.get("VIX_REGIME_GATE_ENABLED", "0").strip().lower()
+    flag = os.environ.get("VIX_REGIME_GATE_ENABLED", "1").strip().lower()
     if flag not in ("1", "true", "yes", "on", "t", "y"):
         return False
     ac = str(pick.get("asset_class", "") or "").strip().upper()
