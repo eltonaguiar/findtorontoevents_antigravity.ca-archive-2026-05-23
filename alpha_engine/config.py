@@ -234,10 +234,10 @@ BLACKLISTED_EXCHANGES = ['bitget']
 MIN_ELITE_SCORE_FOR_PICKS = 70  # fallback / legacy callers (CRYPTO default)
 MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     "CRYPTO":    70,  # preserves original intent; CRYPTO pool bleeds at <70
-    "EQUITY":    60,  # 2026-05-11: raised 50→60 per Antigravity audit (T2-Ready PF 1.43; tighten admission)
-    "ETF":       50,  # matches EQUITY calibration (small sample n=75)
-    "FOREX":     70,  # 2026-05-11: raised 50→70 per SUPREME EDGE P0 #4 — FOREX PF 0.28 sub-floor; hard-cap admission until PF≥0.8
-    "COMMODITY": 55,  # 2026-05-14: lowered 65→55 per swarm audit (current PF 4.03 justifies wider admission; floor was too tight for best-in-class performer)
+    "EQUITY":    40,  # 2026-05-14: lowered 60→40 per kilocode vet — active max=30, closed reach 40-60; PF 1.55 warrants wider admission
+    "ETF":       35,  # 2026-05-14: lowered 50→35 per kilocode vet — active max=32, closed reach 50-60; PF 1.41 warrants wider admission
+    "FOREX":     60,  # 2026-05-14: lowered 70→60 per kilocode vet — active max=18, closed reach 38-42; moderate drop (10pts) per code-reviewer caution: original hard-cap constraint PF≥0.8 still applies
+    "COMMODITY": 45,  # 2026-05-14: lowered 55→45 per kilocode vet — 0 active picks despite PF=4.03; floor was blocking best-in-class performer; conservative drop per reviewer caution
     "BOND":      40,  # smallest sample (n=17); widest floor
 }
 

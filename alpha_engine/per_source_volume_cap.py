@@ -22,7 +22,7 @@ log = logging.getLogger("per_source_volume_cap")
 
 # {source_system: {asset_class: max_share_fraction}}
 PER_SOURCE_VOLUME_CAP: dict[str, dict[str, float]] = {
-    "quan_engine": {"CRYPTO": 0.12},
+    "quan_engine": {"CRYPTO": 0.05},
 }
 
 

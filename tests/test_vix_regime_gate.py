@@ -28,10 +28,10 @@ def _isolate_env(monkeypatch):
     reset_cache()
 
 
-def test_default_off_does_not_reject():
+def test_default_on_rejects_when_vix_high():
     pick = {"asset_class": "EQUITY", "symbol": "AAPL"}
     with patch.object(vix_regime_gate, "_fetch_vix_now", return_value=50.0):
-        assert should_reject_equity_pick(pick) is False
+        assert should_reject_equity_pick(pick) is True
 
 
 def test_enabled_rejects_when_vix_above_threshold(monkeypatch):
