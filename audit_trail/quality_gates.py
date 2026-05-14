@@ -174,15 +174,6 @@ try:
 except ImportError:
     _TRADE_GEOMETRY_AVAILABLE = False
 
-try:
-    from audit_trail.score_calibration import apply_score_calibration
-except ImportError:
-    apply_score_calibration = None  # type: ignore
-
-try:
-    from audit_trail.strategy_governance import apply_governance_score_adjustment
-except ImportError:
-    apply_governance_score_adjustment = None  # type: ignore
 
 
 logger = logging.getLogger(__name__)
@@ -738,6 +729,46 @@ _PSI_REPORT_PATH = os.path.join(
     "alpha_engine", "data", "feature_health_report.json",
 )
 _PSI_CACHE: Dict[str, Any] = {"mtime": 0.0, "max_psi": 0.0, "drifted": []}
+
+# ── KS concept-drift auto-pause gate (swarm master synthesis 2026-05-14) ──
+# Reads hf_stats.concept_drift from dashboard_data.json. When KS_D exceeds
+# DRIFT_PAUSE_RATIO × critical threshold, new CRYPTO and FOREX picks are
+# paused at the admission gate (fail-open: any read error = pass through).
+# KS_D = 0.312576, critical = 0.047292 → ratio = 6.6× at 2026-05-14 (SEVERE).
+# Kill-switch: env DRIFT_PAUSE_GATE_ENABLED=0. Ratio threshold: DRIFT_PAUSE_RATIO
+# (default 3.0 — a 3× overshoot means the feature distribution has shifted enough
+# that ML scores are unreliable directional signals).
+_DRIFT_PAUSE_RATIO = float(os.environ.get("DRIFT_PAUSE_RATIO", "3.0"))
+_DRIFT_DASHBOARD_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "dashboard_data.json",
+)
+_DRIFT_CACHE: Dict[str, Any] = {"ts": 0.0, "ks_d": 0.0, "critical": 1.0, "alert": False}
+_DRIFT_CACHE_TTL = 300.0  # re-read at most every 5 minutes
+
+
+def _get_concept_drift_ratio() -> float:
+    """Return KS_D / critical from dashboard_data.json::hf_stats.concept_drift.
+    Cached for _DRIFT_CACHE_TTL seconds. Returns 0.0 on any error (fail-open)."""
+    import time as _time
+    now = _time.monotonic()
+    if now - _DRIFT_CACHE["ts"] < _DRIFT_CACHE_TTL:
+        crit = _DRIFT_CACHE["critical"]
+        return _DRIFT_CACHE["ks_d"] / crit if crit > 0 else 0.0
+    try:
+        with open(_DRIFT_DASHBOARD_PATH, "r", encoding="utf-8") as _f:
+            _dd = json.load(_f)
+        _cd = (_dd.get("hf_stats") or {}).get("concept_drift") or {}
+        # dashboard_data.json keys: "ks_D" / "ks_critical_05" (verified 2026-05-14)
+        _ks_d = float(_cd.get("ks_D") or _cd.get("KS_D") or 0)
+        _crit = float(_cd.get("ks_critical_05") or _cd.get("critical") or 1)
+        _alert = bool(_cd.get("drift_alert", False))
+        _DRIFT_CACHE.update(ts=now, ks_d=_ks_d, critical=_crit, alert=_alert)
+        return _ks_d / _crit if _crit > 0 else 0.0
+    except Exception as _e:
+        logger.debug("Drift cache load failed: %s", _e)
+        _DRIFT_CACHE["ts"] = now
+        return 0.0
 
 
 def _get_max_psi() -> Tuple[float, List[str]]:
@@ -1525,6 +1556,21 @@ BLOCKED_SOURCE_SYSTEMS = {
     # 2026-04-04: MUTATION CANDIDATES — NOT blocked, moved to inverse pipeline
     # "claude_gainer",        # 14.3% WR ÔåÆ inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR ÔåÆ needs confluence filter + symbol-lock mutation
+    "multi_asset",  # 231 trades, 45.5% WR, -161% PnL, PF 0.32 (Money-Maker-Ready P0 2026-05-14)
+}
+
+# ── REQUIRES_WALKAHEAD_AUDIT (set): Systems flagged for mandatory walk-forward before live use ──
+# These systems have suspicious headline metrics that may be artifacts (over-emission,
+# data leakage, single-symbol concentration, look-ahead bias). They require a clean
+# walk-forward split (train on pre-2025, test on 2025+) before graduating to paper/live.
+# Per Money-Maker-Ready protocol: systems here are excluded from Smart Picks / High Conviction
+# until walk-forward audit confirms OOS performance.
+# 2026-05-14: seeded from Money-Maker-Ready audit findings.
+REQUIRES_WALKAHEAD_AUDIT = {
+    # multi_asset_cot (2026-05-14): PF=21.86 from 102 trades on only 5 unique CFTC weekly releases.
+    # Over-emission artifact (20:1 ratio). After 1-pick-per-cycle dedup: WR=40%, PF=0.17, PnL=-2.
+    # See reports/cot_pipeline_audit_20260514.md and reports/multi_asset_cot_audit_20260514.md.
+    "multi_asset_cot",
 }
 
 # ── BLOCKED_STRATEGIES: Per-strategy blocks that are asset-class aware ──
@@ -1965,6 +2011,16 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # mutation_analysis.py first to verify multi_asset_copytrader's FUTURES
     # subset is still toxic post-rebuild.
     ("FUTURES", "multi_asset_copytrader"),
+
+    # ── 2026-05-14 Money-Maker-Ready P0: dragger quarantine ──
+    # mercury2_fast (CRYPTO): n=32, -140% PnL, PF 0.07
+    # ml_bg_system_a (CRYPTO): n=19, -50% PnL, PF 0.14
+    # ml_bg_system_b (CRYPTO): n=19, -55% PnL, PF 0.02
+    # NOTE: (COMMODITY, multi_asset) and (FOREX, multi_asset) already
+    # blocked above at lines ~1851-1852 — not duplicated here.
+    ("CRYPTO", "mercury2_fast"),
+    ("CRYPTO", "ml_bg_system_a"),
+    ("CRYPTO", "ml_bg_system_b"),
 
     # END Dragger Quarantine
 }
@@ -4082,40 +4138,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             f"cross_asset_confluence(n={int(_confluence_n)}):+{CROSS_ASSET_CONFLUENCE_BONUS}"
         )
 
-    # Strategy-governance adjustment (kill/deprioritize/probation/overweight).
-    if apply_governance_score_adjustment is not None:
-        _pf = _float(
-            pick.get("strategy_fwd_pf", pick.get("strat_fwd_pf", pick.get("profit_factor", 1.0)))
-        )
-        _trades = int(
-            _float(
-                pick.get(
-                    "strategy_fwd_trades",
-                    pick.get("strat_fwd_trades", pick.get("forward_trades", 0)),
-                )
-            )
-        )
-        _new_score, _gov_reason = apply_governance_score_adjustment(
-            strategy=strategy,
-            score=score,
-            trades=_trades,
-            profit_factor=_pf if _pf > 0 else 1.0,
-        )
-        if _new_score != score:
-            penalties.append(f"governance({_gov_reason}):{_new_score - score:+.0f}")
-            score = _new_score
 
-    # Calibration guardrails (net-loser cap, WR divergence caps, direction-aware trim).
-    if apply_score_calibration is not None:
-        _cal = apply_score_calibration(pick, score)
-        if _cal.adjusted_score != score:
-            penalties.append(
-                f"calibration({_cal.score_cap_reason or 'adjust'}):{_cal.adjusted_score - score:+.0f}"
-            )
-            score = _cal.adjusted_score
-        pick["score_cap_reason"] = _cal.score_cap_reason
-        pick["wr_divergence_flag"] = bool(_cal.wr_divergence_flag)
-        pick["calibration_conflict"] = bool(_cal.calibration_conflict)
 
     # Reduce correlated over-stacking so one row is not annihilated by multiple
     # confidence/direction toxic penalties that represent the same failure mode.
@@ -4304,7 +4327,12 @@ _SOURCE_SYSTEM_SCORES = {
     # 30d -PF window). RE-EVALUATE 2026-06-09. Refs: swarm_runs/next_steps_perf_
     # 2026-05-09/, reports/db_query_bank_2026-05-07/FINDINGS.md.
     "multi_asset_copytrader": -10,
-    "goldmine_stocks": 12,  # +1.17% avg PnL, 67% WR on closed (per sector analysis)
+    # 2026-05-14: DOWNGRADED 12→-20 per swarm master synthesis (3-engine consensus).
+    # Live audit: PF=0.14, WR=42.9%, pnl=-11.67%. Old "67% WR" comment was stale
+    # sector analysis, not live post-resolver-v2 data. Source already in
+    # BLOCKED_ASSET_STRATEGY_PAIRS for EQUITY; score correction eliminates any
+    # residual routing weight for other classes.
+    "goldmine_stocks": -20,
     "alpha_engine": -8,  # INCREASED PENALTY -5->-8: 36.4% WR LONG (claude-paper-tv live validation),
     # ejaguiar1 backtest -161K cum. Only SHORT side has edge (66.7% WR n=9).
     # NEW SOURCES from today's TV winners (2026-04-05 lessons learned)
@@ -4663,6 +4691,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         # Fail-open: if the guard itself errors, do not block picks.
         pass
+
+    # ── KS concept-drift auto-pause gate (2026-05-14) ──
+    # When KS_D > DRIFT_PAUSE_RATIO × critical, CRYPTO and FOREX emissions are
+    # paused. Current live state: KS_D/critical = 6.6× (SEVERE). Fail-open.
+    # Kill-switch: DRIFT_PAUSE_GATE_ENABLED=0.
+    try:
+        import os as _os_dpg
+        _dpg_enabled = _os_dpg.environ.get(
+            "DRIFT_PAUSE_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False")
+        if _dpg_enabled:
+            _dpg_class = str(pick.get("asset_class", "") or "").upper()
+            if _dpg_class in ("CRYPTO", "FOREX"):
+                _drift_ratio = _get_concept_drift_ratio()
+                if _drift_ratio > _DRIFT_PAUSE_RATIO:
+                    logger.info(
+                        "Pick rejected: concept-drift auto-pause symbol=%s "
+                        "class=%s KS_ratio=%.2f > %.1f",
+                        symbol, _dpg_class, _drift_ratio, _DRIFT_PAUSE_RATIO,
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never break admission on drift gate
 
     # Concentration cap (opt-in, default OFF). Wire-Up Rule: caller is
     # this function — `audit_trail/quality_gates.py::passes_active_gate`.

@@ -5595,13 +5595,32 @@ def main():
             f"{_ml_tagged} ml_composite, {_fallback_tagged} confidence_fallback"
         )
 
-    # 6n-regime. Stamp current regime on ALL active picks so dashboard shows correct regime
+    # 6n-regime. Stamp current regime + regime_alignment on ALL active picks.
+    # regime_alignment is required by dashboard_generator.py::compute_regime_validation
+    # (checks p.get("regime_alignment"), not p.get("regime")). Without it,
+    # active_regime_composition.with_regime_data = 0 for all picks (silent bug).
     _regime_label = (
         market_ctx.get("fast_regime") or market_ctx.get("market_regime") or "UNKNOWN"
     )
+    _REGIME_LONG_ALIGNED = {"TRENDING_UP", "BULL", "BULLISH", "LOW_VOL_TRENDING", "LEANING_BULL"}
+    _REGIME_SHORT_ALIGNED = {"TRENDING_DOWN", "BEAR", "BEARISH", "CRASH", "CAPITULATION"}
     if active:
         for _p in active:
             _p["regime"] = _regime_label
+            _p["regime_at_entry"] = _regime_label  # also stamp canonical field checked by dashboard
+            if not _p.get("regime_alignment"):
+                _dir = str(_p.get("signal_type") or _p.get("direction") or "").upper()
+                _rl = _regime_label.upper()
+                if _dir in ("LONG", "BUY") and _rl in _REGIME_LONG_ALIGNED:
+                    _p["regime_alignment"] = "aligned"
+                elif _dir in ("SHORT", "SELL") and _rl in _REGIME_SHORT_ALIGNED:
+                    _p["regime_alignment"] = "aligned"
+                elif _dir in ("LONG", "BUY") and _rl in _REGIME_SHORT_ALIGNED:
+                    _p["regime_alignment"] = "misaligned"
+                elif _dir in ("SHORT", "SELL") and _rl in _REGIME_LONG_ALIGNED:
+                    _p["regime_alignment"] = "misaligned"
+                else:
+                    _p["regime_alignment"] = "neutral"
 
     # --- Helper: fetch klines from Binance for RSI/VOL enrichment fallback ---
     _BINANCE_KLINE_MIRRORS = [
