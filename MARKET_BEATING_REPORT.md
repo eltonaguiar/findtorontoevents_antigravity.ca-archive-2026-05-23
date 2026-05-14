@@ -1,14 +1,14 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-05-13T22:50:44.281314
+**Generated:** 2026-05-14T03:32:10.496239
 **Status:** ⏳ OPTIMIZING
 
 ---
 
 ## 📊 Overall Performance
 - **Total Signals Tracked:** 296
-- **Signals Validated:** 294
-- **Overall Accuracy:** 58.9%
+- **Signals Validated:** 295
+- **Overall Accuracy:** 59.1%
 - **Target Accuracy:** 60%
 - **Status:** ⏳ BELOW TARGET
 
@@ -30,7 +30,7 @@
 
 ## 🎯 Road to Beating the Market
 - **Signals:** 296/50 (592%)
-- **Accuracy:** 58.9%/65.0%
+- **Accuracy:** 59.1%/65.0%
 
 ### ⏳ Continuing Optimization
 The system is gathering more data and refining parameters.

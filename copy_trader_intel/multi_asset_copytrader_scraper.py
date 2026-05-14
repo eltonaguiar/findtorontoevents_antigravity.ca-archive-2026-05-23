@@ -1193,14 +1193,12 @@ def scrape_cot_positioning(data_cache):
             conf += 0.05
         conf = min(conf, 0.80)
 
-        # Per-release dedup gate (B1 fix). Skip if this (symbol, ISO-week)
-        # pair was already emitted within the current week. This is the same
-        # cadence-aware dedup applied to alpha_engine/cot_positioning.py via
-        # PR #961. Without it, every hourly scraper cycle re-fires the
-        # weekly-RSI signal until the next weekly bar — producing the
-        # ~20x over-emission documented in
-        # reports/cot_paper_pilot_overemission_falsified_20260513.md.
-        _release_key = (symbol, _week_anchor)
+        # Per-release dedup gate (B1 fix). Skip if (symbol, direction, ISO-week)
+        # already emitted within the current week. Direction in the key per
+        # PR #1004 review fix so an intra-week SHORT->LONG flip emits as a
+        # new signal. cadence-aware dedup mirrors alpha_engine/cot_positioning.py
+        # PR #961 + PR #1004 (atomic write + direction-in-key).
+        _release_key = (symbol, direction, _week_anchor)
         if _release_key in _emitted_keys:
             continue
         _emitted_keys.add(_release_key)

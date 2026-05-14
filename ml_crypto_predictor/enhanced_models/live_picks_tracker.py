@@ -625,6 +625,45 @@ def update_active_picks() -> dict:
     save_json(ACTIVE_PICKS_FILE, still_active)
     save_json(CLOSED_PICKS_FILE, closed)
 
+    # Status-shard rotation (2026-05-14): roll newly-closed picks into the
+    # cold monthly shard so the hot all_picks_log.json doesn't accumulate
+    # terminal-status rows. Cold shards are gzipped JSON arrays at
+    # ml_crypto_predictor/enhanced_models/live_picks/closed/closed_YYYYMM.json.gz.
+    # See tools/migrate_all_picks_log.py for the one-shot migration and
+    # the matching reader hook in audit_trail/dashboard_generator.py.
+    if newly_closed:
+        try:
+            import gzip
+            from collections import defaultdict
+            from datetime import datetime, timezone
+            cold_dir = PICKS_DIR / "closed"
+            cold_dir.mkdir(parents=True, exist_ok=True)
+            by_month = defaultdict(list)
+            for p in newly_closed:
+                ts = p.get("closed_at") or p.get("generated_at") or ""
+                try:
+                    dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    key = dt.strftime("%Y%m")
+                except (ValueError, TypeError):
+                    key = "unknown"
+                by_month[key].append(p)
+            for month, picks in by_month.items():
+                shard = cold_dir / f"closed_{month}.json.gz"
+                existing = []
+                if shard.exists():
+                    with gzip.open(shard, "rt", encoding="utf-8") as f:
+                        existing = json.load(f) or []
+                # dedup by id (newer write wins)
+                seen = {str(p.get("id") or i): p for i, p in enumerate(existing)}
+                for p in picks:
+                    seen[str(p.get("id") or f"new_{p.get('symbol')}_{p.get('generated_at')}")] = p
+                with gzip.open(shard, "wt", encoding="utf-8") as f:
+                    json.dump(list(seen.values()), f, indent=2, default=str)
+        except Exception as e:
+            print(f"  [WARN] cold-shard rotation failed (non-fatal): {e}")
+
     # Calculate forward stats
     stats = calculate_forward_stats(closed)
     save_json(FORWARD_STATS_FILE, stats)
@@ -835,9 +874,29 @@ def run_prediction_cycle():
 
     save_json(ACTIVE_PICKS_FILE, active)
 
-    # Log all predictions
+    # Log all predictions. PICKS_LOG_FILE is the HOT shard — OPEN/ACTIVE
+    # only — per the 2026-05-14 status-shard rotation (see
+    # tools/migrate_all_picks_log.py). Terminal picks roll to
+    # closed/closed_YYYYMM.json.gz at close time elsewhere in this module.
+    # New predictions are always non-terminal at insert time so they go
+    # straight into the hot shard.
     all_log = load_json(PICKS_LOG_FILE)
     all_log.extend(new_predictions)
+
+    # Defensive: filter out any terminal-status picks that may have leaked
+    # into the hot shard (e.g. from legacy state). Closed picks belong in
+    # the monthly cold shards, not in the hot file.
+    _TERMINAL = {"WIN","WON","LOSS","LOST","CLOSED","EXPIRED","TP_HIT","SL_HIT"}
+    all_log = [
+        p for p in all_log
+        if not (
+            isinstance(p, dict)
+            and (
+                str(p.get("status") or "").upper() in _TERMINAL
+                or str(p.get("outcome") or "").upper() in _TERMINAL
+            )
+        )
+    ]
     save_json(PICKS_LOG_FILE, all_log)
 
     skipped = len(new_predictions) - added
