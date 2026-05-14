@@ -656,6 +656,85 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY 7b: Connors RSI-2 SHORT mirror (overbought-in-downtrend)
+# =========================================================================
+# Source: 2026-05-14 MMR Round-3 DeepSeek consult ranked this P0:
+#   "Mirror of existing 75.7% WR LONG on SPY. Symmetry alone gets you
+#    60-65% WR on SHORT side with PF >1.5. Universe size (3 ETFs x 252
+#    days) gives n > 750 in 90 days. MDD <15% because RSI-2 is
+#    mean-reverting, not trend-following."
+# Mechanics mirror connors_rsi2_scanner (lines 598-655) inverted:
+#   - Universe restricted to deepest-liquidity index ETFs (SPY/QQQ/IWM)
+#     for safest SHORT execution. Wider universe queued behind n>=50
+#     forward trades.
+#   - Price BELOW 200d SMA (downtrend regime — fade rally exhaustion)
+#   - RSI(2) > 95.0 (extreme overbought)
+#   - RSI(14) < 75 (avoid breakout-runaway-trap)
+#   - TP: -1.5x ATR (mirror), SL: +0.75x ATR (mirror)
+# Confidence cap 0.65 per CLAUDE.md feedback_confidence_is_not_edge.md
+# n<50 rule. Raise to 0.78 once n>=50 forward-test trades clear.
+# Main risk per consult: regime dependency in sustained downtrends — pause
+# entries when VIX > 30 (true panic) via macro gate.
+# =========================================================================
+def connors_rsi2_short_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """RSI-2 > 95 + below 200 SMA → SHORT. Mirror of connors_rsi2_scanner."""
+    signals = []
+    targets = ["SPY", "QQQ", "IWM"]
+    for symbol in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 210:
+            continue
+        close = df["Close"]
+        current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
+
+        rsi2 = float(rsi(close, 2).iloc[-1])
+        if pd.isna(rsi2) or rsi2 <= 95.0:
+            continue  # RSI-2 must be > 95 (extreme overbought)
+
+        sma200 = float(sma(close, 200).iloc[-1])
+        if pd.isna(sma200) or current >= sma200:
+            continue  # Must be BELOW 200-day SMA (bear-trend SHORT only)
+
+        rsi14 = float(rsi(close, 14).iloc[-1])
+        if rsi14 > 75:
+            continue  # RSI-14 also overbought = real breakout, not fade
+
+        atr_val = float(atr(df["High"], df["Low"], close).iloc[-1])
+        if not np.isfinite(atr_val) or atr_val <= 0:
+            continue
+
+        tp = current - 1.5 * atr_val
+        sl = current + 0.75 * atr_val
+        rr = (current - tp) / (sl - current) if sl > current else 0
+        if rr < 1.5:
+            continue
+
+        # Confidence scaling: deeper overbought = higher conviction, capped 0.65
+        confidence = round(min(0.65, 0.55 + (rsi2 - 95.0) / 25.0), 2)
+
+        signals.append({
+            "strategy": "connors_rsi2_short_scanner",
+            "symbol": symbol, "category": "stock",
+            "signal_type": "SELL",
+            "entry_price": round(current, 2),
+            "take_profit": round(tp, 2),
+            "stop_loss": round(sl, 2),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (f"Connors RSI-2 SHORT={rsi2:.1f} (>95), below 200d SMA=${sma200:.2f}, "
+                       f"RSI14={rsi14:.0f} — symmetric mirror of 75.7% WR LONG twin"),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi2, 2),
+            "extra": {"rsi2": rsi2, "rsi14": rsi14, "sma200": round(sma200, 2),
+                      "proof": "Symmetric mirror of connors_rsi2_scanner (SPY 75.7% LONG)"},
+            "timestamp": _now_iso(),
+        })
+    return signals
+
+
+# =========================================================================
 # STRATEGY 8: Triple RSI (PUBLISHED: 90% WR, PF=5.0 over 20yr SPY)
 # =========================================================================
 # Source: QuantifiedStrategies.com -- "Triple RSI Trading Strategy"
@@ -1159,6 +1238,7 @@ _RAW_EQUITY_STRATEGIES = {
     "intermarket_risk_on":            intermarket_risk_on,
     "support_resistance_bounce":      support_resistance_bounce,
     "connors_rsi2_scanner":           connors_rsi2_scanner,
+    "connors_rsi2_short_scanner":     connors_rsi2_short_scanner,
     "triple_rsi_scanner":             triple_rsi_scanner,
     "vix_spike_reversal_scanner":     vix_spike_reversal_scanner,
     "turn_of_month_scanner":          turn_of_month_scanner,
