@@ -95,12 +95,16 @@ except Exception:  # pragma: no cover - missing optional deps
 def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
     """Return True iff opt-in anti-overfit validator says reject.
 
-    Default-OFF: gated on ``ANTI_OVERFIT_VALIDATOR_ENABLED=1``. Reads the
+    Default-ON as of 2026-05-13 (post-soak verification, swarm-cleared).
+    Set ``ANTI_OVERFIT_VALIDATOR_ENABLED=0`` to bypass. Reads the
     strategy's per-period return history from ``pick`` keys
     ``returns_history`` / ``strategy_returns`` / ``forward_returns``.
     Missing/short history => no opinion (False, falls through to legacy gate).
+    Empirical safety: 0/152 active picks currently carry any of those
+    history keys, so the flip is a no-op today. Real-money strategies
+    that start populating returns_history will then be CPCV/PBO-checked.
     """
-    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "0") != "1":
+    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "1") != "1":
         return False
     if not _ANTI_OVERFIT_AVAILABLE:
         return False
