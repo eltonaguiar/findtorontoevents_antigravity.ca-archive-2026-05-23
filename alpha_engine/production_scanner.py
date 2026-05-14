@@ -5386,6 +5386,40 @@ def main():
             f"  [ANOMALY] Applied sizing multiplier {_anomaly_sizing}x to {len(active)} picks"
         )
 
+    # 6l2. Four-Tier Circuit Breaker — enforce sizing reduction / pause / halt
+    # Integrates drift ratio, open-bloat, system WR, and existing GREEN/YELLOW/RED/HALT.
+    # T2 REDUCE: apply 0.50x position_multiplier to all active picks.
+    # T3 PAUSE: remove picks from paused asset classes.
+    # T4 HALT: log CRITICAL, remove all picks (operator must manually resume).
+    try:
+        from circuit_breaker_aggregator import four_tier_circuit_check
+        _4tcb = four_tier_circuit_check(active_picks=active, closed_picks=closed)
+        _4tcb_tier = _4tcb.get("tier", 0)
+        _4tcb_action = _4tcb.get("action", "OK")
+        _4tcb_reasons = "; ".join(_4tcb.get("reasons", []))[:200]
+        print(f"  [4-TIER-CB] tier={_4tcb_tier} action={_4tcb_action}: {_4tcb_reasons}")
+        if _4tcb_tier == 2:
+            for _p in active:
+                _p["position_multiplier"] = round(
+                    float(_p.get("position_multiplier", 1.0)) * 0.50, 4
+                )
+            print(f"  [4-TIER-CB] T2 REDUCE: 0.5x sizing applied to {len(active)} picks")
+        elif _4tcb_tier == 3:
+            _paused = set(_4tcb.get("paused_classes", []))
+            before = len(active)
+            active = [
+                _p for _p in active
+                if (_p.get("category") or _p.get("asset_class") or "").upper() not in _paused
+            ]
+            print(f"  [4-TIER-CB] T3 PAUSE: removed {before - len(active)} picks "
+                  f"from {_paused}; {len(active)} remain")
+        elif _4tcb_tier >= 4:
+            print(f"  [4-TIER-CB] T4 HALT: clearing all {len(active)} active picks — "
+                  f"manual review required to resume")
+            active = []
+    except Exception as _4tcb_err:
+        print(f"  [4-TIER-CB] Skipped (non-fatal): {_4tcb_err}")
+
     # 6m. FINAL KILL LIST ENFORCEMENT -- runs AFTER all pick sources are merged.
     #     save_active_picks() filters for disk, but the local `active` variable
     #     still holds killed strategies.  This is the safety net that guarantees
