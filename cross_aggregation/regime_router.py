@@ -472,6 +472,15 @@ def filter_picks(picks: list[dict], regime: dict | None = None) -> tuple[list[di
         sym = (pick.get("symbol") or pick.get("pair") or "").upper()
         is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
 
+        # TODO(2026-05-14 swarm audit P3-lite): Add non-crypto regime protection.
+        # Currently FOREX/EQUITY/COMMODITY picks pass through unfiltered.
+        # Needs: VIX data source (for EQUITY), DXY trend (for FOREX/COMMODITY),
+        # COT positioning (for COMMODITY). Until then, tag non-crypto picks
+        # with a neutral regime_filtered=False so downstream can distinguish.
+        # Recommended approach: volatility-based confidence adjustment
+        # (reduce conf 30% when VIX>30 for EQUITY LONGs, etc.) rather than
+        # hard-blocking trades. See updates/2026-05-14-per-asset-class-prediction-optimization-review.md
+
         if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom, rsi):
             pick_copy = {**pick, "regime_filtered": True, "regime_reason": _rejection_reason(direction, fng, reg)}
             filtered.append(pick_copy)

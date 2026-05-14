@@ -1,109 +1,90 @@
-# Briefing: Asset-Class Methodology & Performance Audit
+You are a senior quant auditor for a multi-asset trading system. Review the following optimization proposals based on the data provided below. Do NOT access external files — base your analysis solely on what's in this prompt.
 
-You are an external second-opinion AI consulting on a quantitative pick-generation system at `findtorontoevents.ca/audit`. Your client asks two questions. Answer both with structured JSON at the end.
+## SYSTEM STATE (from live dashboard_data.json, 2026-05-14)
 
-## Context
+| Asset Class | PF | Status | Share of Trades |
+|------------|-----|--------|-----------------|
+| CRYPTO | 1.34 | stable | 93% |
+| EQUITY | 1.55 | stable | <3% |
+| COMMODITY | 4.03 | stable | <2% |
+| FOREX | 0.81 | stressed | <2% |
+| ETF | 1.41 | stable | <1% |
+| BOND | 0.66 | thin_sample | <1% |
+| FUTURES | None | insufficient_data | <1% |
 
-- Surface: `audit_dashboard/data/dashboard_data.json` powers the live `/audit` page.
-- North star: hedge-fund-grade ("Tier 2 minimum: PF>1.5 / WR>50% / MDD<20% / n>=100; Tier 1 target: PF>2.0 / WR>55% / MDD<10%").
-- 3,500 closed trades across CRYPTO, EQUITY, FOREX, COMMODITY, ETF, BOND. Resolver-v2 noise filter applied (CRYPTO 0.1bp, others 5bp threshold).
-- The system is multi-strategy, multi-source: LuxAlgo confluence, alpha_engine, ml_crypto_pred, quan_engine, fear_greed_contrarian, atr_percentile_gate, mega_mutation_macd_rsi, ensemble, plus copy-trader/CEX clones.
-- Performance is heterogeneous: some strategies are Tier 1, some are PF<0.5 drains. Volume is concentrated (top-2 strategies often >40% of class volume).
+## ARCHITECTURE FINDINGS (verified from code)
 
-## Snapshot — current asset-class health (2026-05-03 06:00Z)
+1. **Crypto-centric boosting**: MTF multi-timeframe confirmation (+8 score) and Ensemble 2-of-3 signal confirmation (+5 score) are CRYPTO-ONLY in score_booster.py lines 1015-1119. Non-crypto gets zero signal confirmation boosting.
 
-Source: `audit_dashboard/data/dashboard_data.json::performance.asset_class_health`.
+2. **COMMODITY PF=4.03 has zero boosters**: scored identically to FOREX (PF=0.81). Gets only the penalty mechanisms. No dedicated DXY correlation, COT alignment, or roll yield bonuses.
 
-| Asset | n | WR% | PF | Status | Verdict |
-|---|---:|---:|---:|---|---|
-| EQUITY | 420 | 52.9 | 1.41 | stable | T2 candidate, just below PF floor |
-| CRYPTO | 8188 | 44.6 | 1.24 | watch | Sub-T2; volume-diluted by losers |
-| FOREX | 1169 | 46.4 | 0.27 | stressed | Genuinely sub-floor; mutation/rescue protocol |
-| COMMODITY | 750 | 46.9 | 1.78 | stable | Meets T2 PF, WR below |
-| ETF | 87 | 55.2 | 1.24 | stable | n still below charter floor of 100 |
-| BOND | 18 | 55.6 | 1.72 | thin_sample | Best PF but n too thin |
-| SPORTS | 0 | – | – | insufficient_data | Pre-launch |
-| FUTURES | 2 | – | – | insufficient_data | Killed without replacement |
+3. **No regime protection for non-crypto**: regime_router.py line 473 only filters `sym.endswith("USDT")`. FOREX, equity, commodity picks pass through unfiltered regardless of macro conditions.
 
-## Forward-only edge audit (n>=10, after round-trip cost, Wilson 50% LB gate)
+4. **All non-crypto gets -5 auto-penalty on liquidity**: score_booster.py lines 989-1004 uses TOP50_SYMBOLS (Binance crypto-only list). Non-crypto symbols not matching get -3 to -5 penalty. Bypass condition only checks `asset_class == "CRYPTO"`.
 
-Source: `reports/forward_edge_audit_2026-05-02.md`. Strategies that pass BOTH gates:
+5. **Scores not normalized per asset class**: Same formula for all classes. Elite score floors are admission floors not normalizers: CRYPTO=70, EQUITY=60, COMMODITY=65, FOREX=70, ETF=50, BOND=40.
 
-| Strategy | AC | n | WR | Wilson LB | PF | $ after-cost / trade |
-|---|---|---:|---:|---:|---:|---:|
-| st_fear_greed_contrarian | CRYPTO | 96 | 75.0 | 65.5 | 4.22 | +0.45% |
-| cftc_cot_commercial_signal | COMMODITY | 32 | 68.8 | 51.4 | 3.50 | +1.05% |
-| atr_percentile_gate | CRYPTO | 22 | 95.5 | 78.2 | 13.51 | +0.12% |
-| rs-breakout-scout | EQUITY | 18 | 77.8 | 54.8 | 6.70 | +2.48% |
-| mega_mutation_macd_rsi_m048 | CRYPTO | 17 | 88.2 | 65.7 | 11.53 | +4.34% |
+6. **FOREX PF=0.81 only gets defensive mitigations**: wider SL (0.8%), raised elite floor to 70, -15 catastrophe penalty for WR<30%. No quality-improving filters.
 
-## Notable draggers (kill or mutate candidates)
+7. **Non-crypto consensus requires >=2 strategies**: but forex has ~3, commodity has ~5, vs crypto's 20+. forex needs 67% agreement vs crypto's 10%.
 
-| Strategy | AC | n | WR | PF | after-cost sum |
-|---|---|---:|---:|---:|---|
-| forex_rsi2_mean_reversion | FOREX | 616 | 46.4 | 1.52 | -32.2% |
-| futures_momentum | COMMODITY | 504 | 43.3 | 0.78 | -95.4% |
-| quan_engine | CRYPTO | 314 | 30.3 | 0.66 | -118.2% |
-| forex_carry_momentum | FOREX | 66 | 6.1 | 0.02 | -32.2% |
-| unknown | CRYPTO | 73 | 17.8 | 0.40 | -77.2% |
+8. **IC analysis exists but unwired**: tools/analyze_audit_scores_vs_pnl.py computes per-class Spearman correlations (crypto=0.11, non-crypto=0.33 from last run) but results never feed back to tune scoring weights.
 
-## Methodology constraints (must be respected)
+## PROPOSED OPTIMIZATIONS
 
-- No single Binance endpoint: fallback chain Binance(api/api1/api2/api3) → CoinGecko → KuCoin → CryptoCompare.
-- Mutate-before-kill protocol applies before demoting strategies: try DNA mutation, inverse polarity, or symbol rotation first.
-- Resolver-v2 fix: CRYPTO uses 0.1bp WIN threshold, others use 5bp. Use `asset_class_health` (post-fix) for verdicts, not raw `by_asset_class`.
-- Forward-only edge requires post-promotion picks; promotion-log is missing → "forward" label is approximate.
-- Concentration risk: any one strategy must not exceed 15% of asset-class volume.
-- After-cost net edge is the canonical ranker: `net_edge_bps` in `audit_dashboard/data/forex_futures_picks.json`.
+### P1: Wire IC Analysis into Pipeline Feedback Loop
+Auto-tune boost/penalty weights based on per-asset-class Spearman correlations.
 
-## Two questions
+### P2: Build Non-Crypto Signal Confirmation Gates
+EQUITY: VWAP + OBV + SPY sector. FOREX: DXY + session liquidity. COMMODITY: DXY inverse + COT. +5/+8 bonuses like crypto gets.
 
-### Q1 — Best statistically-proven approach per asset class
+### P3: Add Regime Protection for Non-Crypto
+FOREX: DXY trend + ADX chop. EQUITY: VIX levels + SPY 200-SMA. COMMODITY: DXY inverse + COT positioning.
 
-For EACH of {EQUITY, CRYPTO, FOREX, COMMODITY, ETF, BOND}, recommend the single most defensible methodology to predict directional moves with a real edge (not coin-flip luck). Constraints:
+### P4: Normalize Scores Per Asset Class
+Within-class z-score normalization. COMMODITY raw 55 would show normalized 80+.
 
-- Must be statistically testable (Wilson LB on WR or DSR / PSR / SPA on PF, with stated minimum n).
-- Must have a documented external benchmark (e.g., DBMF for COMMODITY/CTA, KMLM, MyFXBook public verifications for FOREX, Hyperliquid HLP for CRYPTO, Renaissance/AQR factor literature for EQUITY).
-- Must explicitly identify the edge mechanism (microstructure, sentiment regime, term-structure, factor mispricing, etc.) — no hand-wavy "machine learning will figure it out".
-- Must have a kill rule (hard threshold at which the approach is abandoned).
+### P6: Fix Liquidity Penalty for Non-Crypto (Quick Win)
+Bypass -5 penalty for non-CRYTPO classes. 30 min work.
 
-### Q2 — Foolproof rescue plan for a failing prediction system
+### P7: Differentiate Consensus Voting Minimums
+Lower forex to 1 (only 3 strats), ETF/BOND to 1.
 
-The FOREX class has 1,169 closed trades, PF 0.27, WR 46.4% — clearly sub-floor. The CRYPTO class has 8,067 trades but is dragged sub-T2 by `quan_engine` (18% volume share, PF 0.70) and `unknown` source (PF 0.35) hiding genuine T1 strategies.
+### P8: COMMODITY Signal Boosters
+DXY correlation +8, COT alignment +6, roll yield +4.
 
-Provide a rescue plan with:
+### Q2: Lower COMMODITY Elite Floor 65→55
+Higher PF justifies lower admission threshold.
 
-- A 30 / 60 / 90-day milestone roadmap with measurable acceptance gates.
-- A risk register naming the top 5 things that could derail the rescue.
-- A "do not optimize" list — common pitfalls that look like progress but are noise (overfit walk-forward, surviving 5/100 random seeds, p-hacked strategy-symbol pairs, etc.).
-- An exit ramp: under what conditions to abandon the asset class entirely vs. continue rescue.
+## YOUR TASK
 
-## Output format
+Return ONLY valid JSON:
 
-Return ONE JSON object exactly as below. No prose outside the JSON. No code fences.
-
-```
+```json
 {
-  "engine": "<your engine/model id>",
-  "q1_per_class": {
-    "EQUITY":   {"approach": "...", "edge_mechanism": "...", "test": "...", "min_n": <int>, "external_benchmark": "...", "kill_rule": "..."},
-    "CRYPTO":   {"approach": "...", "edge_mechanism": "...", "test": "...", "min_n": <int>, "external_benchmark": "...", "kill_rule": "..."},
-    "FOREX":    {"approach": "...", "edge_mechanism": "...", "test": "...", "min_n": <int>, "external_benchmark": "...", "kill_rule": "..."},
-    "COMMODITY":{"approach": "...", "edge_mechanism": "...", "test": "...", "min_n": <int>, "external_benchmark": "...", "kill_rule": "..."},
-    "ETF":      {"approach": "...", "edge_mechanism": "...", "test": "...", "min_n": <int>, "external_benchmark": "...", "kill_rule": "..."},
-    "BOND":     {"approach": "...", "edge_mechanism": "...", "test": "...", "min_n": <int>, "external_benchmark": "...", "kill_rule": "..."}
+  "validation": {
+    "agree": ["finding1", "finding2"],
+    "disagree": [{"finding": "findingX", "reason": "why"}],
+    "data_speculation": [{"proposal": "P3", "concern": "what's untestable without data"}]
   },
-  "q2_rescue_plan": {
-    "30d": [{"task": "...", "acceptance_gate": "..."}],
-    "60d": [{"task": "...", "acceptance_gate": "..."}],
-    "90d": [{"task": "...", "acceptance_gate": "..."}],
-    "risk_register": [{"risk": "...", "likelihood": "low|med|high", "mitigation": "..."}],
-    "do_not_optimize": ["pitfall 1", "..."],
-    "exit_ramp": "..."
+  "prioritization": {
+    "do_first": ["P6", "Q2"],
+    "do_later": ["P2", "P3"],
+    "skip_or_rethink": [{"item": "P4", "reason": "why"}],
+    "dependency_order": "which must precede which"
   },
-  "confidence": "LOW | MEDIUM | HIGH",
-  "caveats": "anything you cannot verify from the briefing alone"
+  "risks": [
+    {"item": "P3", "risk": "what could go wrong", "severity": "high|medium|low"}
+  ],
+  "alternative_approaches": [
+    {"for": "P3", "alternative": "simpler approach"}
+  ],
+  "expected_impact": {
+    "p6_commodity_lift_pct": "estimated improvement",
+    "overall": "concise assessment"
+  },
+  "overall_verdict": "one sentence: are these on the right track?"
 }
 ```
 
-Be terse. Concrete. No filler. If a class has no defensible approach with current public state-of-the-art, say so explicitly in the kill_rule field.
+Base everything on the SYSTEM STATE table and ARCHITECTURE FINDINGS above. Do NOT fabricate data not provided.

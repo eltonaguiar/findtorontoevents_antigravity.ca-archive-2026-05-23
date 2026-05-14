@@ -237,7 +237,7 @@ MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     "EQUITY":    60,  # 2026-05-11: raised 50→60 per Antigravity audit (T2-Ready PF 1.43; tighten admission)
     "ETF":       50,  # matches EQUITY calibration (small sample n=75)
     "FOREX":     70,  # 2026-05-11: raised 50→70 per SUPREME EDGE P0 #4 — FOREX PF 0.28 sub-floor; hard-cap admission until PF≥0.8
-    "COMMODITY": 65,  # 2026-05-11: raised 50→65 per Antigravity audit (recent PF 1.09 deteriorating from 1.78)
+    "COMMODITY": 55,  # 2026-05-14: lowered 65→55 per swarm audit (current PF 4.03 justifies wider admission; floor was too tight for best-in-class performer)
     "BOND":      40,  # smallest sample (n=17); widest floor
 }
 
