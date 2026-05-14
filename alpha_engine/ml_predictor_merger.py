@@ -478,7 +478,20 @@ def run_merger(dry_run: bool = False) -> dict:
 
     # -- Step 2: Merge closed status back into all_picks_log --
     # The live_picks_tracker closes picks in closed_picks.json but never updates all_picks_log
+    #
+    # Status-shard guard (2026-05-14): skip picks whose status is already
+    # terminal. With the all_picks_log.json hot/cold split, terminal picks
+    # live in gzipped monthly shards (closed/closed_YYYYMM.json.gz) and
+    # must not be mutated here — re-writing them would re-dirty cold
+    # shards on every merger run. See tools/migrate_all_picks_log.py and
+    # the matching writer in ml_crypto_predictor/enhanced_models/live_picks_tracker.py.
+    _TERMINAL = {"WIN","WON","LOSS","LOST","CLOSED","EXPIRED","TP_HIT","SL_HIT"}
     for pick in all_picks:
+        _st = str(pick.get("status") or "").upper()
+        _oc = str(pick.get("outcome") or "").upper()
+        if _st in _TERMINAL or _oc in _TERMINAL:
+            # Already terminal — cold-shard owns this row, do not mutate.
+            continue
         key = dedup_key(pick)
         if key in closed_lookup:
             closed_p = closed_lookup[key]
