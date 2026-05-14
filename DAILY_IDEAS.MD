@@ -812,3 +812,102 @@ User-pasted Grok output. Audit on `findtorontoevents.ca/audit` + `mysql.50webs.c
 
 **Tie-in:** merge into `reports/expanded_enhancement_plan_2026-05-14.md` (separate file). Map each Grok level to corresponding Kimi level and Inception phase. Cross-check Grok per-class claims against current `asset_class_health` + `tier2_proven_strategies.cards` before accepting any specific gate config.
 
+---
+
+## 2026-05-14 — User prompt: "what techniques would a quant/hedge fund manager apply to fix gaps?"
+
+User-pasted prompt (verbatim, 2026-05-14T23:50Z, queued for swarm + future research):
+
+> Our website/github has been struggling to predict consistently stocks/crypto/forex/bonds/commodities/futures..etc. We MIGHT have some hidden edge.. we might have some extra factors if we add it that can get us to winners.. what sort of techniques would a Quant/hedge fund manager apply to our codebase to optimally fix the gaps?
+
+**Why captured:** complements `2026-05-14 — Stuck-in-Backtest Escape Protocol` (S-BEP). That captured the *process*. This captures the *technique-set* question. Tie-in: feed both to swarm for cross-validation rounds.
+
+### Mercury 2 reply (captured verbatim 2026-05-14T23:55Z) — concrete quant-fund-style playbook
+
+7-section playbook with exact file targets. Pasted below for archival. Already partially absorbed into `reports/expanded_enhancement_plan_2026-05-14.md`; this is the source.
+
+#### Section 1 — Data-enrichment / hidden-edge sources (with code locations)
+
+| Edge source | Why | Code location | Quick start |
+|---|---|---|---|
+| CFTC COT commercial positioning | Proven edge for COMMODITY+FOREX (extends `cot_positioning`) | `audit_trail/quality_gates.py::extract_features()` + `audit_trail/feature_engine.py` | Reuse `COT_DATA_URL` constant; add `cots` column to daily feature df |
+| Glassnode on-chain (MVRV/SOPR/exchange-flow) | Crypto-specific supply/demand invisible to price-only features | `forward_testing/signal_quality_ml.py::build_feature_vector()` | `pip install glassnode` or HTTP endpoint; merge JSON into `crypto_features` |
+| LunarCrush social sentiment | Early pump-and-dump detection → better short-side timing | `audit_trail/quality_gates.py::ml_score` calc | Add `social_score` (0-1), feed to `signal_quality_ml` |
+| FRED macro (VIX, CPI, Treasury yields, credit spreads) | Regime-aware filters for EQUITY/FOREX/BOND/COMMODITY | `audit_trail/feature_engine.py::add_macro_features()` | `pandas_datareader` last 60d; join on date |
+| Option implied-vol surface (yfinance / ivol) | Delta-neutral vol-carry edge for EQUITY/ETF + high-vol regime filter | `audit_trail/feature_engine.py::add_option_features()` | Compute `iv30d`, `iv60d`, `skew` per ticker |
+| Weather / calendar / agricultural cycles | COMMODITY seasonality | `audit_trail/feature_engine.py::add_seasonality_features()` | CSV of US holidays + month-of-year flag |
+
+**Implementation tip:** lazy-load each new source returning None on failure. Existing quality_gates already fail-open on missing fields.
+
+#### Section 2 — Feature engineering + edge extraction
+
+- Cross-asset correlation features (crypto-vs-gold, equity-vs-bond) → `audit_trail/feature_engine.py` after per-asset features
+- Lagged returns / vol windows (1/3/7 day) → `forward_testing/signal_quality_ml.py::create_lag_features()`
+- Factor-model residuals (Fama-French, Barra) → `audit_trail/feature_engine.py::add_factor_residuals()`
+- Non-linear interactions (XGBoost trees, NN embeddings) → replace logistic regression with `xgboost.XGBClassifier` in `signal_quality_ml`
+- Feature-importance pruning (SHAP) → post-training step drops features SHAP<0.01
+
+#### Section 3 — Model selection + robustness
+
+- Bayesian hyperparam search (`optuna`) — 200 trials on 30-day rolling
+- Ensemble (GBM + RF + Linear) — average probabilities
+- CPCV (Purged Combinatorial CV) per `project_cpcv_gap_2026_04_28.md`
+- Monte-Carlo ruin simulation — verify P(DD>30%) < 5% before paper trade
+- PSR/DSR bootstrap — bump reps to 20,000 for tighter CI
+
+#### Section 4 — Risk-gate + safety enhancements (vs current)
+
+| Gate | Current | Mercury 2 target |
+|---|---|---|
+| R:R band | 1.25-3.0 (empirical) | **Harden to 1.5-2.0** — but contradicts our `config/hf_quality_gates.json:15` empirical PF measurement showing 1.25 better. Mercury 2 here is repeating the Foolproof §4.2 target we already determined was stale. NOT accepted without re-test. |
+| ml_score | 0.82 (live, n>0 at 0.82) | 0.90 — but 0.90 yields n=0 per config line 15. NOT accepted without volume verification. |
+| Tracking window | 24h (legacy global; 120h FOREX/BOND) | **Global 120h** — agreed P0 #5 in expanded plan |
+| Transaction-cost model | MISSING | **Populate `TRANSACTION_COST_MODEL`** — agreed P0 #4 in expanded plan |
+| Drift auto-pause | **SHIPPED 2026-05-14** (`_passes_drift_auto_pause_gate`) | Already done |
+| Circuit-breaker | Daily 2% hard | Add soft CB that halves Kelly when 30d Sharpe<0.5 |
+| Correlation cap | None | Reject new pick when portfolio-avg corr > 0.7 |
+
+#### Section 5 — Execution + deployment
+
+- CI/CD model training: `ci-model.yml` GHA running optuna → `config/best_params.json`
+- Paper-trade sandbox: existing `alpha_engine/paper_trading/`
+- Shadow-mode live: duplicate pick list in `smart_picks_engine`, one to exchange one shadow
+- Real-money micro: $500 on COMMODITY `cot_positioning` (only T2 class)
+- Daily Supreme Tracker: `scripts/daily_supreme_tracker.py` (already spec'd `reports/expanded_enhancement_plan §6`)
+- Monitor: extend `audit_dashboard/template.html` with drift-gate status + per-asset cost-model breakdown
+
+#### Section 6 — 7-step diagnostic loop
+
+Edge report → weakest asset → root cause (monkey test 1000 random) → hypothesize → paper-trade ≥50 picks or 2 weeks → measure vs control (PSR/DSR, PF>1.2 WR>50) → deploy or rollback.
+
+#### Section 7 — First-week sprint (~30h)
+
+- Day 1: hf_stats fresh + verify gate config (DONE today)
+- Day 2: drift gate wiring + stale-payload unit test (DONE today)
+- Day 3: crypto-short gate fix (DONE today)
+- Day 4: Glassnode MVRV pilot → 7-day crypto backtest
+- Day 5: COT lag patch PR #941 → re-run `cot_positioning` walk-forward
+- Day 6-7: enable daily edge report + $500 shadow on COMMODITY `cot_positioning` + drift-gate Slack alert simulation
+
+**Open questions Mercury 2 asked back:** (1) prioritize which hidden source first (COT/Glassnode/FRED/option-IV)? (2) push drift-gate PR now or wait for COT lag patch? (3) want detailed 7-day paper-trade plan for COMMODITY?
+
+---
+
+## 2026-05-14 — Kimi reconcile investigator finding (P0 #3 resolved as type-(a))
+
+Subagent investigator returned. **VERDICT: (a) — blacklist is at-intake-only, not retroactive.**
+
+**Evidence:**
+- `alpha_engine/config.py:216` lists `kimi_signal_tracking` in `BLACKLISTED_STRATEGIES`.
+- Enforcement sites: `alpha_engine/smart_picks_engine.py:770` (intake gate), `alpha_engine/copy_trader_bridge.py:204` (copy-trader emission), `alpha_engine/outcome_resolver.py:751-757` (marks new resolves `exit_reason=BLACKLISTED`).
+- `universal_resolved_picks.json` has 1,183 `kimi_signal_tracking` picks. ZERO have `exit_reason=BLACKLISTED`. All sample picks are Feb-Apr 2026 (pre-blacklist).
+- `dashboard_data.json::systems.kimi_signal_tracking` shows 16 resolved picks (PF 5.80 / WR 76.2%) + 1,167 excluded (`_is_valid_resolved_pick` filter). The 16 winners are all pre-blacklist legacy edge.
+- `riseoftheclaw/data/signal_tracking.json` (last_updated 2026-05-14 04:51 — AFTER blacklist) has 12 NEW signals with `entry_time=2026-05-13`, but `exit_price=None` / `exit_reason=None` (unresolved). These do NOT appear in `picks.active` on dashboard (intake gate IS blocking new emissions from reaching active list).
+
+**Implication:** the "PF 5.80" figure on dashboard isn't a contradiction — it's correctly reporting the 16 pre-blacklist realized winners. The misleading part is the **dashboard label** doesn't say "blacklisted, legacy stats only". Two fixes:
+
+1. **Display fix (low):** add a `blacklisted: true` flag to `systems[]` entries that are in `BLACKLISTED_STRATEGIES`. Dashboard renders a "BLACKLISTED — legacy stats" badge. ~2h.
+2. **Emission fix (medium):** `riseoftheclaw/data/signal_tracking.json` is still being written even though picks are blocked at intake. Either (a) stop the writer entirely OR (b) document that the file is a "rejected emissions log" — useful for audit but not a live picks source. ~2h to decide + label.
+
+**Original SUPREME EDGE P0 #2 claim re-verified:** -954% PnL / PF 0.26 was the **pre-noise-filter cumulative** as of 2026-05-11. Post-resolver-v2 + noise-filter, the 16 surviving resolved picks happen to be the cleanest wins, hence PF 5.80. Not a contradiction — just the cleaned subset. P0 #3 closes as "verified-not-bug". No code fix required for correctness; only the display-label cosmetic.
+
