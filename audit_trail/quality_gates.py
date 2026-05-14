@@ -6593,3 +6593,95 @@ def check_open_bloat_health(
     }
     logger.info("[OPEN_BLOAT] %s: %d/%d open (%.1f%%) — %s", status, open_count, total, open_pct * 100, action)
     return result
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Source Score Staleness Audit (swarm Round C failure mode #4, 2026-05-14)
+# ──────────────────────────────────────────────────────────────────────────────
+def audit_source_score_staleness(
+    closed_picks: List[Dict[str, Any]],
+    min_n: int = 20,
+    stale_threshold_pf: float = 0.80,
+) -> List[Dict[str, Any]]:
+    """Detect source systems where _SOURCE_SYSTEM_SCORES is stale vs live performance.
+
+    Failure mode #4: goldmine_stocks had score +12 (comment: "67% WR")
+    but live PF=0.14, WR=42.9%. Stale score → routing continues sending volume
+    to dead source.
+
+    Args:
+        closed_picks: Resolved closed picks with pnl_pct and source_system fields.
+        min_n: Minimum closed picks to compute a verdict (avoid noise).
+        stale_threshold_pf: If live PF < this AND score > 0, flag as stale.
+
+    Returns:
+        List of dicts: {source, score_in_registry, live_pf, live_wr, live_n,
+                        verdict, action_recommended}
+    """
+    # Compute live PF per source_system from closed picks
+    from collections import defaultdict
+    source_stats: Dict[str, Any] = defaultdict(lambda: {"wins": 0, "losses": 0, "pnl_sum": 0.0, "n": 0})
+    for p in closed_picks:
+        src = str(p.get("source_system") or "").lower().strip()
+        if not src:
+            continue
+        pnl = float(p.get("pnl_pct", 0) or 0)
+        stats = source_stats[src]
+        stats["n"] += 1
+        stats["pnl_sum"] += pnl
+        if pnl > 0:
+            stats["wins"] += 1
+        elif pnl < 0:
+            stats["losses"] += 1
+
+    flags = []
+    for src, stats in source_stats.items():
+        n = stats["n"]
+        if n < min_n:
+            continue
+        wins = stats["wins"]
+        losses = stats["losses"]
+        wr = wins / n if n > 0 else 0.0
+        gross_wins = sum(
+            float(p.get("pnl_pct", 0) or 0)
+            for p in closed_picks
+            if str(p.get("source_system") or "").lower() == src and float(p.get("pnl_pct", 0) or 0) > 0
+        )
+        gross_losses = abs(sum(
+            float(p.get("pnl_pct", 0) or 0)
+            for p in closed_picks
+            if str(p.get("source_system") or "").lower() == src and float(p.get("pnl_pct", 0) or 0) < 0
+        ))
+        live_pf = gross_wins / gross_losses if gross_losses > 0 else (9.99 if gross_wins > 0 else 0.0)
+
+        registry_score = _SOURCE_SYSTEM_SCORES.get(src, 0)
+        verdict = "ok"
+        action = ""
+
+        if live_pf < stale_threshold_pf and registry_score > 0:
+            verdict = "STALE_POSITIVE"
+            action = f"Score {registry_score:+d} is POSITIVE but live PF={live_pf:.2f} — audit and downgrade"
+        elif live_pf > 2.0 and registry_score < 0:
+            verdict = "STALE_NEGATIVE"
+            action = f"Score {registry_score:+d} is NEGATIVE but live PF={live_pf:.2f} — consider upgrade"
+        elif src not in _SOURCE_SYSTEM_SCORES and live_pf < 0.80:
+            verdict = "MISSING_BAD"
+            action = f"Source not in registry, live PF={live_pf:.2f} — add negative score"
+
+        if verdict != "ok":
+            flags.append({
+                "source": src,
+                "score_in_registry": registry_score,
+                "live_pf": round(live_pf, 3),
+                "live_wr": round(wr, 3),
+                "live_n": n,
+                "verdict": verdict,
+                "action_recommended": action,
+            })
+
+    # Sort by severity (worst stale_positive first)
+    flags.sort(key=lambda x: x.get("live_pf", 0))
+    if flags:
+        logger.warning("[SOURCE_SCORE_AUDIT] %d stale scores detected: %s",
+                       len(flags), [f["source"] for f in flags])
+    return flags
