@@ -5885,11 +5885,12 @@ def main():
             )
 
     # 6n-bloat. Open-bloat health check (proactive monitoring, swarm Round C 2026-05-14)
-    # Checks if >90% of active picks are OPEN — if so, WR is inflated / meaningless.
+    # Checks if >90% of ACTIVE picks are never-closed OPEN — if so, WR is inflated.
+    # Pass only `active` (open picks), NOT active+closed — closed picks are resolved
+    # and would dilute the open_pct, masking the alarm (swarm verification gap).
     try:
-        from audit_trail.quality_gates import check_open_bloat_health
-        _all_picks_for_bloat = active + (closed or [])
-        _bloat = check_open_bloat_health(_all_picks_for_bloat)
+        from audit_trail.quality_gates import check_open_bloat_health, audit_source_score_staleness
+        _bloat = check_open_bloat_health(active)
         if _bloat["status"] in ("warn", "pause"):
             print(
                 f"  [OPEN-BLOAT] {_bloat['status'].upper()}: {_bloat['open_pct']:.1%} open "
@@ -5898,6 +5899,16 @@ def main():
             for _cls, _cd in _bloat.get("by_class", {}).items():
                 if _cd.get("open_pct", 0) >= 0.90:
                     print(f"    {_cls}: {_cd['open_pct']:.1%} open ({_cd['total']} total)")
+        # Source score staleness audit — runs weekly (or when closed picks > 500)
+        # Wire-Up Rule compliance: caller is production_scanner.py (6n-bloat block)
+        _closed_for_audit = closed or []
+        if len(_closed_for_audit) >= 50:
+            _stale_scores = audit_source_score_staleness(_closed_for_audit, min_n=20)
+            if _stale_scores:
+                print(f"  [SCORE-AUDIT] {len(_stale_scores)} stale source scores detected:")
+                for _sf in _stale_scores[:5]:  # cap output to 5 loudest
+                    print(f"    {_sf['source']}: score={_sf['score_in_registry']:+d}, "
+                          f"live_pf={_sf['live_pf']:.2f}, {_sf['verdict']}")
     except Exception as _bloat_err:
         pass  # never let monitoring break the scanner
 
