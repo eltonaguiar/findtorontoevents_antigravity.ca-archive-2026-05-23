@@ -100,9 +100,95 @@ BLOCKED_EXCHANGES = {
 # STEP 1: GET CANDIDATE UNIVERSE
 # ============================================================================
 
-def get_penny_universe():
-    """Fetch penny stock universe from our screener API."""
+# Path to the yfinance seed-list fallback. Loaded only when the primary
+# API_BASE source returns no results (e.g. when the 50webs PHP endpoint
+# is 404 because the file was never deployed to main — root-cause
+# documented in reports/penny_picks_brokie_suitability_2026-05-13.md).
+PENNY_UNIVERSE_SEED_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    '..', 'data', 'penny_universe_seed.json'
+)
+
+
+def _load_universe_seed():
+    """Load static fallback seed list. Returns [] if absent."""
+    try:
+        with open(PENNY_UNIVERSE_SEED_PATH, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        # Accept either {"symbols": [...]} or a bare list
+        if isinstance(data, dict):
+            return data.get('symbols', []) or []
+        if isinstance(data, list):
+            return data
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning(f"penny seed load failed: {e}")
+    return []
+
+
+def _yf_universe_fallback():
+    """Fetch penny-band metadata for each seed symbol via yfinance.
+
+    Used when the primary API_BASE endpoint returns empty/404. Returns
+    the same candidate schema as the API path so downstream filtering is
+    identical. Honors MIN_PRICE / MAX_PRICE / MIN_VOLUME constants.
+    """
+    seed = _load_universe_seed()
+    if not seed:
+        logger.warning("penny universe seed list missing or empty — fallback disabled")
+        return []
+
+    logger.info(f"yfinance fallback: probing {len(seed)} seed symbols")
     candidates = []
+    for symbol in seed:
+        try:
+            t = yf.Ticker(symbol)
+            # 5d history is enough to compute current price + recent volume
+            hist = t.history(period='90d', interval='1d', auto_adjust=False)
+            if hist.empty:
+                continue
+            price = float(hist['Close'].iloc[-1])
+            vol_today = int(hist['Volume'].iloc[-1])
+            avg_vol_3m = int(hist['Volume'].tail(63).mean()) if len(hist) >= 21 else int(hist['Volume'].mean())
+            if not (MIN_PRICE <= price <= MAX_PRICE):
+                continue
+            if avg_vol_3m < MIN_VOLUME:
+                continue
+            # Pull exchange metadata; skip blocked
+            info = getattr(t, 'info', {}) or {}
+            exch = (info.get('exchange') or '').upper()
+            if exch in BLOCKED_EXCHANGES:
+                continue
+            mcap = info.get('marketCap') or 0
+            if mcap and mcap < MIN_MARKET_CAP:
+                continue
+            candidates.append({
+                'symbol': symbol,
+                'name': info.get('shortName') or info.get('longName') or '',
+                'price': price,
+                'volume': vol_today,
+                'avg_volume_3m': avg_vol_3m,
+                'market_cap': mcap,
+                'exchange': info.get('exchange', exch),
+                'exchange_raw': exch,
+                'country': info.get('country', ''),
+                'rrsp_eligible': False,  # US universe only in fallback
+                'change_pct': 0,  # not computed in fallback
+            })
+            time.sleep(RATE_LIMIT_DELAY)
+        except Exception as e:
+            logger.debug(f"yf-fallback skip {symbol}: {e}")
+            continue
+
+    logger.info(f"yfinance fallback: {len(candidates)} candidates pass filters")
+    return candidates
+
+
+def get_penny_universe():
+    """Fetch penny stock universe from screener API; fall back to yfinance
+    seed list if the API returns empty / 404 / non-JSON.
+    """
+    candidates = []
+    api_ok = False
 
     for region in ['us', 'ca']:
         for offset in range(0, 200, 100):
@@ -121,6 +207,7 @@ def get_penny_universe():
                 resp = requests.get(url, params=params, headers=API_HEADERS, timeout=30)
                 data = resp.json()
                 if data.get('ok') and data.get('stocks'):
+                    api_ok = True
                     for s in data['stocks']:
                         # Apply whitelist / market cap filter
                         exch = s.get('exchange_raw', s.get('exchange', ''))
@@ -157,6 +244,10 @@ def get_penny_universe():
             except Exception as e:
                 logger.warning(f"Failed to fetch {region} offset={offset}: {e}")
                 break
+
+    if not api_ok and not candidates:
+        logger.warning("primary API returned no candidates — engaging yfinance seed fallback")
+        candidates = _yf_universe_fallback()
 
     # Deduplicate by symbol
     seen = set()
