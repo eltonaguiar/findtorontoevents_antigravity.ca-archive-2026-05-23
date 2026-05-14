@@ -712,6 +712,45 @@ ETF_SYMBOLS: dict[str, dict] = {
     "GDXJ": {"name": "Junior Gold Miners","cat": "etf"},
     # Vol ETFs (good for regime gates)
     "VIXY": {"name": "Short-Term VIX",    "cat": "etf"},
+    # 2026-05-14: Factor ETFs (swarm P1 — academic backing for factor rotation)
+    "MTUM": {"name": "iShares Momentum",  "cat": "etf"},
+    "QUAL": {"name": "iShares Quality",   "cat": "etf"},
+    "VLUE": {"name": "iShares Value Factor", "cat": "etf"},
+    "USMV": {"name": "iShares Min Vol",   "cat": "etf"},
+    "SIZE": {"name": "iShares Size Factor", "cat": "etf"},
+    # International additions (liquid, covered by yfinance)
+    "EWT":  {"name": "Taiwan MSCI",       "cat": "etf"},
+    "EWY":  {"name": "South Korea MSCI",  "cat": "etf"},
+    "EWG":  {"name": "Germany MSCI",      "cat": "etf"},
+    "EWH":  {"name": "Hong Kong MSCI",    "cat": "etf"},
+    "EWA":  {"name": "Australia MSCI",    "cat": "etf"},
+    "EWC":  {"name": "Canada MSCI",       "cat": "etf"},
+    "EWU":  {"name": "UK MSCI",           "cat": "etf"},
+    # Sector additions
+    "XRT":  {"name": "Retail ETF",        "cat": "etf"},
+    "XHB":  {"name": "Homebuilders",      "cat": "etf"},
+    "KRE":  {"name": "Regional Banks",    "cat": "etf"},
+    "KBE":  {"name": "Banking ETF",       "cat": "etf"},
+    "XPH":  {"name": "Pharma ETF",        "cat": "etf"},
+    "XOP":  {"name": "Oil & Gas Explor",  "cat": "etf"},
+    # Thematic ETFs (high signal frequency)
+    "ICLN": {"name": "Clean Energy",      "cat": "etf"},
+    "BOTZ": {"name": "Robotics & AI",     "cat": "etf"},
+    "HACK": {"name": "Cybersecurity",     "cat": "etf"},
+    "REMX": {"name": "Rare Earth/Metals", "cat": "etf"},
+    "FINX": {"name": "FinTech",           "cat": "etf"},
+    "CIBR": {"name": "Cybersecurity 2",   "cat": "etf"},
+    "AIQ":  {"name": "AI & Technology",   "cat": "etf"},
+    # Dividend / income
+    "VYM":  {"name": "Vanguard High Div", "cat": "etf"},
+    "DVY":  {"name": "Dow Dividend 100",  "cat": "etf"},
+    "NOBL": {"name": "Dividend Aristocrats", "cat": "etf"},
+    # Commodity alternatives
+    "PDBC": {"name": "Invesco Commodity", "cat": "etf"},
+    "GSG":  {"name": "iShares Commodity", "cat": "etf"},
+    # Fixed income alternatives (non-BOND class)
+    "VCSH": {"name": "Short-Term Corp",   "cat": "etf"},
+    "IGIB": {"name": "Interm Corp Bond",  "cat": "etf"},
 }
 
 # -- Bond ETF symbols (2026-04-12: new, was missing entirely) --
