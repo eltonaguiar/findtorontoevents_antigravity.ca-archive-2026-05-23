@@ -227,6 +227,7 @@ _CLOSED_PICK_KEEP_FIELDS = {
     "ml_score", "hf_conviction_tier", "va_cohort_id",
     "sym_track_wr", "paper_trade", "entry_time",
     "is_smart_pick", "is_verified_alpha", "hc_tier",
+    "smart_score_v2_shadow",
     # B17 (2026-05-02): after-cost reality fields from forward-edge-audit
     "after_cost_net_per_trade", "wilson_lb_wr", "is_ac_survivor",
     # 2026-05-08: preserve pick_type + holding_horizon so concept_registry
@@ -9255,6 +9256,25 @@ def collect_portfolios():
 DEAD_SYSTEM_DAYS = 30
 
 
+def _compute_system_staleness(last_ts: str) -> tuple[bool, float | None]:
+    """Return explicit stale metadata from a system last-signal timestamp.
+
+    This function is observability-only and does not influence strategy gating.
+    """
+    if not last_ts:
+        return (True, None)
+    try:
+        from datetime import datetime as _dt, timezone as _tz
+        ts_str = str(last_ts).replace("Z", "+00:00")
+        last_dt = _dt.fromisoformat(ts_str)
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=_tz.utc)
+        age_days = (_dt.now(_tz.utc) - last_dt).total_seconds() / 86400
+        return (age_days > DEAD_SYSTEM_DAYS, round(age_days, 1))
+    except (ValueError, TypeError, OverflowError):
+        return (True, None)
+
+
 def _compute_system_status(s: dict, total: int) -> str:
     """Classify system status with DEAD-via-staleness override.
 
@@ -9661,6 +9681,7 @@ def collect_system_stats(active, closed, all_closed=None):
             "n_picks_clamped_l2": int(s.get("n_picks_clamped_l2", 0)),
             "cap_value_pct": 500.0,  # Layer-2 constant — see pnl_cap_thresholds_audit
         }
+        _is_stale, _stale_days = _compute_system_staleness(s["last_ts"])
         result.append(
             {
                 "name": name,
@@ -9694,6 +9715,8 @@ def collect_system_stats(active, closed, all_closed=None):
                 "sell_f1": sell_f1,
                 "asset_classes": sorted(s["asset_classes"]),
                 "last_signal_at": s["last_ts"],
+                "is_stale": _is_stale,
+                "stale_days": _stale_days,
                 "status": _compute_system_status(s, total),
                 "audited_wr_pct": (
                     round(

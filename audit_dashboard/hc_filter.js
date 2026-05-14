@@ -293,6 +293,35 @@ function countIndependentGroups(pick, groups) {
   return Object.keys(seen).length;
 }
 
+function _extractDsrValue(pick) {
+  var p = pick || {};
+  var candidates = [p.dsr, p.dsr_value, p.dsr_score, p.overfit_dsr];
+  for (var i = 0; i < candidates.length; i++) {
+    var v = Number(candidates[i]);
+    if (!isNaN(v) && isFinite(v)) return v;
+  }
+  return null;
+}
+
+function _passesDsrGate(pick, params) {
+  var p = pick || {};
+  var verdict = String(p.dsr_verdict || p.overfit_verdict || '').toUpperCase();
+  if (verdict.indexOf('OVERFIT') !== -1 || verdict.indexOf('REJECT') !== -1) {
+    p._hf_quality_gate_reason = 'hf_dsr_overfit_verdict';
+    return false;
+  }
+
+  var dsr = _extractDsrValue(p);
+  if (dsr == null) return true; // fail-open when DSR is not present on row
+  var dsrMin = Number(params.dsrMin);
+  if (isNaN(dsrMin) || !isFinite(dsrMin)) dsrMin = 0.95;
+  if (dsr < dsrMin) {
+    p._hf_quality_gate_reason = 'hf_dsr_below_min';
+    return false;
+  }
+  return true;
+}
+
 /**
  * Shared gates 1–9. If opt.skipIndependentConsensus, Gate 8 is skipped (stamped S/A/B tier path).
  */
@@ -410,6 +439,7 @@ function evaluateHcGates1to9(pick, opt) {
 
   var wf = String(p.wf_verdict || p.wf_verdict_class || p.walk_forward_verdict || '').toUpperCase();
   if (params.rejectWalkForwardFailing && wf === 'FAILING') return false;
+  if (!_passesDsrGate(p, params)) return false;
 
   var igMin = Number(params.independentGroupsMin) || 3;
   if (!skipIndependentConsensus && igMin > 0) {
