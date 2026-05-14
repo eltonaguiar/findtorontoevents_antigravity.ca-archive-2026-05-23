@@ -5608,19 +5608,18 @@ def main():
         for _p in active:
             _p["regime"] = _regime_label
             _p["regime_at_entry"] = _regime_label  # also stamp canonical field checked by dashboard
-            if not _p.get("regime_alignment"):
-                _dir = str(_p.get("signal_type") or _p.get("direction") or "").upper()
-                _rl = _regime_label.upper()
-                if _dir in ("LONG", "BUY") and _rl in _REGIME_LONG_ALIGNED:
-                    _p["regime_alignment"] = "aligned"
-                elif _dir in ("SHORT", "SELL") and _rl in _REGIME_SHORT_ALIGNED:
-                    _p["regime_alignment"] = "aligned"
-                elif _dir in ("LONG", "BUY") and _rl in _REGIME_SHORT_ALIGNED:
-                    _p["regime_alignment"] = "misaligned"
-                elif _dir in ("SHORT", "SELL") and _rl in _REGIME_LONG_ALIGNED:
-                    _p["regime_alignment"] = "misaligned"
-                else:
-                    _p["regime_alignment"] = "neutral"
+            _dir = str(_p.get("signal_type") or _p.get("direction") or "").upper()
+            _rl = _regime_label.upper()
+            if _dir in ("LONG", "BUY") and _rl in _REGIME_LONG_ALIGNED:
+                _p["regime_alignment"] = "aligned"
+            elif _dir in ("SHORT", "SELL") and _rl in _REGIME_SHORT_ALIGNED:
+                _p["regime_alignment"] = "aligned"
+            elif _dir in ("LONG", "BUY") and _rl in _REGIME_SHORT_ALIGNED:
+                _p["regime_alignment"] = "misaligned"
+            elif _dir in ("SHORT", "SELL") and _rl in _REGIME_LONG_ALIGNED:
+                _p["regime_alignment"] = "misaligned"
+            else:
+                _p["regime_alignment"] = "neutral"
 
     # --- Helper: fetch klines from Binance for RSI/VOL enrichment fallback ---
     _BINANCE_KLINE_MIRRORS = [
@@ -5884,6 +5883,23 @@ def main():
             print(
                 f"  [WRITEBACK] Failed to save active_picks.json (non-fatal): {_wb_err}"
             )
+
+    # 6n-bloat. Open-bloat health check (proactive monitoring, swarm Round C 2026-05-14)
+    # Checks if >90% of active picks are OPEN — if so, WR is inflated / meaningless.
+    try:
+        from audit_trail.quality_gates import check_open_bloat_health
+        _all_picks_for_bloat = active + (closed or [])
+        _bloat = check_open_bloat_health(_all_picks_for_bloat)
+        if _bloat["status"] in ("warn", "pause"):
+            print(
+                f"  [OPEN-BLOAT] {_bloat['status'].upper()}: {_bloat['open_pct']:.1%} open "
+                f"({_bloat['open_count']}/{_bloat['total']}) — {_bloat['action']}"
+            )
+            for _cls, _cd in _bloat.get("by_class", {}).items():
+                if _cd.get("open_pct", 0) >= 0.90:
+                    print(f"    {_cls}: {_cd['open_pct']:.1%} open ({_cd['total']} total)")
+    except Exception as _bloat_err:
+        pass  # never let monitoring break the scanner
 
     # 6o. Audit & Monitoring: Collect rejections for dashboard transparency
     # Resolve the structural discrepancy: surface WHY picks were filtered out.

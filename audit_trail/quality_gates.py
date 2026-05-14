@@ -6524,3 +6524,72 @@ def concept_gate_shadow_audit(pick: Dict[str, Any]) -> Dict[str, Any]:
             "gated": False,
             "reason": "concept_scorer unavailable",
         }
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Open-Bloat Health Monitor (swarm Round C, 2026-05-14)
+# ──────────────────────────────────────────────────────────────────────────────
+def check_open_bloat_health(
+    active_picks: List[Dict[str, Any]],
+    threshold_warn: float = 0.90,
+    threshold_pause: float = 0.95,
+) -> Dict[str, Any]:
+    """Check for open-bloat: high ratio of OPEN picks means WR is being inflated.
+
+    When >90% of picks are OPEN (never closed), reported WR is effectively 0%
+    meaningful signal — the system is in "open-bloat" state. Failure mode #3
+    from the proactive monitoring swarm (2026-05-14).
+
+    Returns:
+        {
+            "total": int,
+            "open_count": int,
+            "open_pct": float,
+            "status": "healthy" | "warn" | "pause",
+            "action": str,
+            "by_class": { "CRYPTO": {"open_pct": float, "total": int}, ... }
+        }
+    """
+    if not active_picks:
+        return {"total": 0, "open_count": 0, "open_pct": 0.0, "status": "healthy", "action": "no picks"}
+
+    total = len(active_picks)
+    open_statuses = {"open", "active", "pending", "", None}
+    open_count = sum(
+        1 for p in active_picks
+        if str(p.get("status", "") or "").lower() in open_statuses
+    )
+    open_pct = open_count / total if total > 0 else 0.0
+
+    # Per-class breakdown
+    by_class: Dict[str, Any] = {}
+    for p in active_picks:
+        cls = str(p.get("asset_class") or p.get("category") or "UNKNOWN").upper()
+        by_class.setdefault(cls, {"open": 0, "total": 0})
+        by_class[cls]["total"] += 1
+        if str(p.get("status", "") or "").lower() in open_statuses:
+            by_class[cls]["open"] += 1
+    for cls, counts in by_class.items():
+        t = counts["total"]
+        counts["open_pct"] = round(counts["open"] / t, 3) if t > 0 else 0.0
+
+    if open_pct >= threshold_pause:
+        status = "pause"
+        action = f"PAUSE new emissions — open bloat {open_pct:.0%} >= {threshold_pause:.0%} threshold"
+    elif open_pct >= threshold_warn:
+        status = "warn"
+        action = f"WARN — open bloat {open_pct:.0%} >= {threshold_warn:.0%}; WR may be inflated"
+    else:
+        status = "healthy"
+        action = "OK"
+
+    result = {
+        "total": total,
+        "open_count": open_count,
+        "open_pct": round(open_pct, 4),
+        "status": status,
+        "action": action,
+        "by_class": by_class,
+    }
+    logger.info("[OPEN_BLOAT] %s: %d/%d open (%.1f%%) — %s", status, open_count, total, open_pct * 100, action)
+    return result
