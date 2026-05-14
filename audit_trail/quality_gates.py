@@ -1374,6 +1374,9 @@ BLOCKED_SOURCE_SYSTEMS = {
     # (line ~970) — conservative carve-out kept since forex subset may behave differently.
     # RE-BLOCK TRIGGER: if WR drops below 40% on n >= 50 forward-test trades, add this back.
     "ml_bg_system_f",  # 7 trades, 0% WR, -37.8% PnL
+    # 2026-05-14 MMR audit (PR #986) §4 draggers:
+    "breakout_b_ml",         # n=44, 0% WR, PF 0.00 — zero-win placeholder pattern
+    "kimi_claw_research",    # n=50, 0% WR, PF 0.00 — zero-win placeholder, 3 asset classes
     "rocket_scanner",  # 2026-04-05: 5 active picks, 0% WR, -0.81% avg — kimi + noncrypto-drilldown live audit
     # 2026-04-28: copy_trader_highscore — Hyperliquid leaderboard SHORT replay system.
     # System aggregate (audit_dashboard/data/dashboard_data.json):

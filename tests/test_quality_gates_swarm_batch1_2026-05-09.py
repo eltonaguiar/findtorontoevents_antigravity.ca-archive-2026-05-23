@@ -38,10 +38,11 @@ def test_mercury2_added_at_12():
     assert "mercury2_fast" in BLOCKED_SOURCE_SYSTEMS
 
 
-def test_luxalgo_filters_downsized_to_5():
-    """Volume vampire: 746 trades / PF 1.12. Reduced score signals lower
-    priority to router without disabling source entirely."""
-    assert _SOURCE_SYSTEM_SCORES.get("luxalgo_filters") == 5
+def test_luxalgo_filters_downsized_to_negative():
+    """Volume vampire demoted further: CRYPTO n=665, WR 43.6%, PF 0.99,
+    net_pnl -8.6pp (2026-05-13 audit). Score reduced from 5 → -8 to
+    deprioritise picks from this source without a full block."""
+    assert _SOURCE_SYSTEM_SCORES.get("luxalgo_filters") == -8
 
 
 def test_multi_asset_copytrader_downsized_negative():
