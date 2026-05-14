@@ -116,7 +116,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>Funding rate</td><td>Not included</td><td>Perpetual swap funding can be +/- 0.01-0.10% per 8h. Material for holds &gt;24h.</td></tr>
         <tr><td>PnL calculation</td><td>Entry vs TP/SL hit</td><td>Does NOT include fees. Actual returns ~0.20-0.40% worse than shown per trade.</td></tr>
         <tr><td>Price source</td><td>Binance spot API</td><td>Live prices fetched on page load. During outages, falls back to CoinGecko.</td></tr>
-        <tr><td>Avg hold time</td><td>9h (0.4 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
+        <tr><td>Avg hold time</td><td>4h (0.2 days)</td><td>Computed from current active picks. Historical may differ.</td></tr>
       </tbody></table>
 
       <h3>System Lifecycle</h3>
@@ -831,6 +831,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">+0.0%</td>
           <td class="num">-0.0%</td>
+        </tr><tr>
+          <td><b>dna winner picks</b><br><span class="dim" style="font-size:11px">DNA Winner Picks. Top-scoring strategies from the DNA evolution pipeline, filtered by fitness &gt; 0.7.</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">7</td>
+          <td class="num">244</td>
+          <td class="num">67</td><td class="num">134</td>
+          <td class="num" style="color:#ef4444">33.3%</td>
+          <td class="num" style="color:#ef4444">-0.28%</td>
+          <td class="num" style="color:#888">1.00</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">+2.6%</td>
+          <td class="num">-1.3%</td>
         </tr><tr>
           <td><b>breakout b ml</b><br><span class="dim" style="font-size:11px">Breakout Arena B - ML Breakout Detection. Uses machine learning to score breakout probability at S/R levels. Combines fr</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
@@ -1586,7 +1598,7 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">prediction_market_consens</td>
               <td class="dim" style="font-size:11px">alpha_engine</td>
             </tr><tr>
-              <td>BNB-USD</td>
+              <td>W</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">660.62</td><td class="num">683.63953571</td><td class="num">645.27364286</td>
               <td class="num" style="color:#22c55e">+1.09%</td>
@@ -1594,8 +1606,8 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">0.35</td><td class="num">1.5</td>
               <td class="num" style="color:#22c55e">77%</td>
               <td class="num">0</td>
-              <td class="dim" style="font-size:11px">ema-ribbon-momentum-scout</td>
-              <td class="dim" style="font-size:11px">riseoftheclaw</td>
+              <td class="dim" style="font-size:11px">claude_ml_moderate_mut</td>
+              <td class="dim" style="font-size:11px">dna_winner_picks</td>
             </tr><tr>
               <td>AVAX</td>
               <td style="color:#22c55e">LONG</td>
@@ -1950,6 +1962,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="num">4</td>
               <td class="dim" style="font-size:11px">strong consensus (ml_cryp</td>
               <td class="dim" style="font-size:11px">aggregated_picks</td>
+            </tr><tr>
+              <td>SOL</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">91.1</td><td class="num">92.834544</td><td class="num">90.0613509</td>
+              <td class="num" style="color:#888">+0.00%</td>
+              <td class="num">0h</td>
+              <td class="num">0.68</td><td class="num">0.0</td>
+              <td class="num" style="color:#ef4444">0%</td>
+              <td class="num">5</td>
+              <td class="dim" style="font-size:11px">kalshi_mtf_consensus</td>
+              <td class="dim" style="font-size:11px">pm_kalshi_signals</td>
             </tr></tbody></table>
 
       <h3>E) Mercury AI Recommended Scoring (FWD-weighted)</h3>
@@ -2031,7 +2054,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">prediction_market_consens</td>
               <td class="dim" style="font-size:11px">alpha_engine</td>
             </tr><tr>
-              <td>BNB-USD</td>
+              <td>W</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">660.62</td><td class="num">683.63953571</td><td class="num">645.27364286</td>
               <td class="num" style="color:#22c55e">+1.09%</td>
@@ -2756,6 +2779,16 @@ Key changes:
           <td class="dim" style="font-size:11px">ig_contrarian_sentiment</td>
           <td class="dim" style="font-size:11px">IG/DailyFX contrarian: RSI(14)=38&lt;40 + price below 50 SMA; Retail likely SHORT =</td>
         </tr><tr>
+          <td>NZDUSD=X</td>
+          <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
+          <td style="color:#22c55e;font-weight:700">BUY</td>
+          <td class="num">0.593049</td><td class="num">0.597794</td><td class="num">0.590084</td>
+          <td class="num">0.56</td><td class="num">1.6</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">0d</td>
+          <td class="dim" style="font-size:11px">forex_carry_momentum</td>
+          <td class="dim" style="font-size:11px">Carry yield diff=1.2%, 20d momentum=0.75%, vol_ratio=0.84. Burnside et al. (2011</td>
+        </tr><tr>
           <td>YM=F</td>
           <td><span style="background:#f59e0b;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FUTURES</span></td>
           <td style="color:#22c55e;font-weight:700">BUY</td>
@@ -2765,6 +2798,16 @@ Key changes:
           <td class="num">0d</td>
           <td class="dim" style="font-size:11px">futures_connors_rsi2</td>
           <td class="dim" style="font-size:11px"></td>
+        </tr><tr>
+          <td>RTY=F</td>
+          <td><span style="background:#f59e0b;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FUTURES</span></td>
+          <td style="color:#22c55e;font-weight:700">BUY</td>
+          <td class="num">2846.800049</td><td class="num">2999.457171</td><td class="num">2770.471488</td>
+          <td class="num">0.85</td><td class="num">2.0</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">0d</td>
+          <td class="dim" style="font-size:11px">futures_connors_rsi2</td>
+          <td class="dim" style="font-size:11px">RSI(2)=0.0 extreme oversold, above 200d SMA. Connors RSI-2: 75.7% WR on SPY (p=6</td>
         </tr></tbody></table>
       </div>
     </div></div>

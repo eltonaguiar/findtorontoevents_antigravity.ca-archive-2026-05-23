@@ -1372,6 +1372,25 @@ note.
 | 22 | B10 | 🔵 gate 1: PR #1009 open `feat/ueps-bypass-flag-enable-2026-05-14` (merge on 2026-05-15+); gate 2 ⏳ 0 UEPS closes; realistically ~2026-05-22 |
 | 35 | B22 | 🛑 ESCALATED — operator decision pending 14 days; status-quo recommended (zero code) |
 
+**2026-05-14 loop iteration findings (~hourly run, post-PR-#1009-merge):**
+- **V1**: ✅ PRODUCTION CONFIRMED — PR #1009 merged 2026-05-14T04:39 UTC by eltonaguiar. `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1'` confirmed at `.github/workflows/audit-dashboard.yml:506`. Next dashboard rebuild (~05:14 UTC, confirmed via "Meme scanner: export active picks JSON" commit) shows **17/47 active picks carry source_system=ueps** (was 0/32 before merge). Bypass flag operational. V1 criterion now passing in both the architectural sense (B28 note) AND in live production traffic.
+- **V2**: ⏳ still pending — 0/3500 EQUITY×POSITION closed picks. Self-resolves as POSITION-timeframe picks close naturally.
+- **V3**: ✅ re-confirmed — `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes (40-ticker watchlist loaded; flag OFF confirmed).
+- **V4**: ✅ re-confirmed — `penny-skyrocket-runner.yml`, `penny-stock-picks.yml`, `skyrocket-detector.yml` all present.
+- **V5**: ✅ re-confirmed — "QuickGuess ML: 2026-05-14 02:01 UTC predictions [skip ci]" auto-commit on `data/earnings/`.
+- **V6**: ✅ re-confirmed — 47/47 active picks carry `concept_family`.
+- **V7**: ✅ re-confirmed — 0 bond_credit_spread picks (signal-availability gap; non-fail per criterion).
+- **B10 gate 1**: ✅ COMPLETE — PR #1009 merged; bypass flag live; UEPS picks flowing (17/47 active). Gate 2 (n≥10 UEPS closed picks) remains ⏳ at 0/3500 closed carries ueps. Realistically ~2026-05-22 after UEPS picks accrue closes.
+- **B22**: 🛑 still escalated — operator decision pending 15 days; status-quo recommended.
+- **Consecutive no-progress count: 1** — prior run reset to 0 (PR #1009 opened); this run: V1 production status flip is meaningful verification progress but no new 🟢 code row consumed. B10 gate 2 is the only remaining code item, blocked on accrual.
+- **Queue completeness check**: V2 (self-resolves), B10 (gate 2 ⏳ accrual), B22 (🛑 escalated) are the only non-✅ rows. No actionable code work available until n≥10 UEPS picks close.
+
+| Order | ID | Updated status |
+|------:|---|---|
+| 1 | V1 | ✅ PRODUCTION CONFIRMED — 17/47 active picks carry source_system=ueps after PR #1009 bypass flag merge (2026-05-14T04:39 UTC) |
+| 22 | B10 | gate 1 ✅ PR #1009 merged; gate 2 ⏳ 0/3500 closed picks are UEPS (need n≥10; ~2026-05-22) |
+| 35 | B22 | 🛑 ESCALATED — operator decision pending 15 days; status-quo recommended |
+
 ## 7. When to stop
 
 The loop completes when:
