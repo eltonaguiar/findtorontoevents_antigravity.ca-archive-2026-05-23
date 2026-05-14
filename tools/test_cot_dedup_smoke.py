@@ -139,6 +139,36 @@ def run() -> int:
         assert symbols == {"FRESH1", "NEW"}, f"expected pruning of OLD1/OLD2, got {symbols}"
         print("PASS rotation: rows older than LOOKBACK_WEEKS pruned on write.")
 
+    # Scenario 5 (PR #994 review fix): direction in dedup key allows
+    # same-week SHORT->LONG flip to emit as a NEW signal.
+    with tempfile.TemporaryDirectory() as td:
+        ledger = Path(td) / "cot_emitted_releases.json"
+        rel_date = "2026-05-06"
+        with patch.object(cot_positioning, "EMITTED_RELEASES_PATH", str(ledger)):
+            cot_positioning._record_emitted_release("EURUSD", "SELL", rel_date, "ts1")
+            keys = cot_positioning._load_emitted_releases()
+            assert ("EURUSD", "SHORT", rel_date) in keys, f"got {keys}"
+            assert ("EURUSD", "LONG", rel_date) not in keys, "LONG must not match SHORT entry"
+            cot_positioning._record_emitted_release("EURUSD", "BUY", rel_date, "ts2")
+            keys2 = cot_positioning._load_emitted_releases()
+            assert {("EURUSD", "SHORT", rel_date), ("EURUSD", "LONG", rel_date)} <= keys2, \
+                f"both directions should coexist, got {keys2}"
+        print("PASS direction-in-key: SHORT and LONG on same (symbol, release) coexist.")
+
+    # Scenario 6 (PR #994 review fix): atomic-write does not leave partial
+    # JSON on disk even if interrupted between read and write.
+    with tempfile.TemporaryDirectory() as td:
+        ledger = Path(td) / "cot_emitted_releases.json"
+        with patch.object(cot_positioning, "EMITTED_RELEASES_PATH", str(ledger)):
+            cot_positioning._record_emitted_release("X", "LONG", "2026-05-06", "ts")
+            # After write, no .tmp file should remain
+            assert not (Path(td) / "cot_emitted_releases.json.tmp").exists(), \
+                "atomic-write tmp file must be renamed away"
+            # Ledger must parse as valid JSON
+            data = json.loads(ledger.read_text())
+            assert "emitted" in data
+        print("PASS atomic-write: no orphan .tmp file; ledger parses clean.")
+
     print("\nALL SCENARIOS PASS.")
     return 0
 

@@ -56,22 +56,6 @@ EMITTED_RELEASES_PATH = os.path.join(
 )
 
 
-def _load_emitted_releases() -> set:
-    """Return set of (symbol, latest_cot_date) tuples already emitted."""
-    if not os.path.exists(EMITTED_RELEASES_PATH):
-        return set()
-    try:
-        with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError):
-        return set()
-    return {
-        (e.get("symbol", ""), e.get("latest_cot_date", ""))
-        for e in data.get("emitted", [])
-        if e.get("symbol") and e.get("latest_cot_date")
-    }
-
-
 def _normalize_direction(direction: str) -> str:
     """Map BUY/SELL (scanner vocab) to LONG/SHORT (audit vocab) so the
     ledger has a single direction vocabulary regardless of caller."""
@@ -83,35 +67,115 @@ def _normalize_direction(direction: str) -> str:
     return d
 
 
+def _load_emitted_releases() -> set:
+    """Return set of (symbol, direction, latest_cot_date) 3-tuples
+    already emitted.
+
+    Direction is included so within-week SHORT->LONG flips on the same
+    symbol pass the dedup gate (otherwise a genuine signal reversal
+    gets silently suppressed). Reviewer concern on PR #994 2026-05-14.
+    """
+    if not os.path.exists(EMITTED_RELEASES_PATH):
+        return set()
+    try:
+        with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return set()
+    return {
+        (
+            e.get("symbol", ""),
+            _normalize_direction(e.get("direction", "")),
+            e.get("latest_cot_date", ""),
+        )
+        for e in data.get("emitted", [])
+        if e.get("symbol") and e.get("latest_cot_date")
+    }
+
+
+def _acquire_ledger_lock(timeout: float = 5.0, retry: float = 0.05) -> "Optional[str]":
+    """Best-effort O_EXCL sidecar lock for cross-process serialization
+    of read-modify-write on EMITTED_RELEASES_PATH.
+
+    PR #994 review (2026-05-14) flagged the race: multi-asset-scanner
+    (every 30 min) + audit-dashboard (every hour at :10) both call into
+    `_record_emitted_release`. The bare read+json.load+open(w)+json.dump
+    sequence is NOT atomic at the application level (last writer wins).
+    O_EXCL on a sidecar `.lock` file is stdlib-only and cross-platform.
+
+    Returns the lock-path on success, None on timeout (caller proceeds
+    best-effort — single-process-wide loss of a dedup entry is far less
+    harmful than crashing the scanner).
+    """
+    import errno
+    import time as _time
+    lock_path = EMITTED_RELEASES_PATH + ".lock"
+    deadline = _time.time() + timeout
+    while _time.time() < deadline:
+        try:
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+            return lock_path
+        except OSError as e:
+            if e.errno != errno.EEXIST:
+                return None
+            _time.sleep(retry)
+    # Timeout: best-effort nuke stale lock and proceed unsynchronized
+    try:
+        os.unlink(lock_path)
+    except OSError:
+        pass
+    return None
+
+
+def _release_ledger_lock(lock_path: "Optional[str]") -> None:
+    if not lock_path:
+        return
+    try:
+        os.unlink(lock_path)
+    except OSError:
+        pass
+
+
 def _record_emitted_release(symbol: str, direction: str,
                             latest_cot_date: str, emitted_at: str) -> None:
     """Append one (symbol, direction, latest_cot_date) row to the ledger.
+
+    Concurrency: serializes on a sidecar O_EXCL `.lock` file; commits
+    via tmp+os.replace() atomic-rename so a partial write never lands
+    on disk. Both protections added per PR #994 review 2026-05-14.
 
     Prunes rows older than LOOKBACK_WEEKS so the file stays bounded
     (~7 pairs * 52 weeks = ~365 rows steady state).
     """
     os.makedirs(os.path.dirname(EMITTED_RELEASES_PATH), exist_ok=True)
+    lock_path = _acquire_ledger_lock()
     try:
-        with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError):
-        data = {"emitted": []}
-    cutoff_dt = datetime.now(timezone.utc).date() - timedelta(weeks=LOOKBACK_WEEKS)
-    cutoff_iso = cutoff_dt.isoformat()
-    kept = []
-    for e in data.get("emitted", []):
-        rd = e.get("latest_cot_date", "")
-        if not rd or rd >= cutoff_iso:
-            kept.append(e)
-    kept.append({
-        "symbol": symbol,
-        "direction": _normalize_direction(direction),
-        "latest_cot_date": latest_cot_date,
-        "emitted_at": emitted_at,
-    })
-    data["emitted"] = kept
-    with open(EMITTED_RELEASES_PATH, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+        try:
+            with open(EMITTED_RELEASES_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            data = {"emitted": []}
+        cutoff_dt = datetime.now(timezone.utc).date() - timedelta(weeks=LOOKBACK_WEEKS)
+        cutoff_iso = cutoff_dt.isoformat()
+        kept = []
+        for e in data.get("emitted", []):
+            rd = e.get("latest_cot_date", "")
+            if not rd or rd >= cutoff_iso:
+                kept.append(e)
+        kept.append({
+            "symbol": symbol,
+            "direction": _normalize_direction(direction),
+            "latest_cot_date": latest_cot_date,
+            "emitted_at": emitted_at,
+        })
+        data["emitted"] = kept
+        tmp_path = EMITTED_RELEASES_PATH + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp_path, EMITTED_RELEASES_PATH)
+    finally:
+        _release_ledger_lock(lock_path)
 
 
 def fetch_cot_data_cftc(contract_code: str) -> Optional[list]:
@@ -260,8 +324,12 @@ def cot_positioning_strategy(data: dict, symbol: str = "") -> list:
         if not _is_cot_row_public(result.get("latest_date", ""), today=now_dt):
             continue
 
-        # Per-release dedup: one pick per (symbol, CFTC release date).
-        release_key = (pair, result.get("latest_date", ""))
+        # Per-release dedup: one pick per (symbol, direction, CFTC release).
+        # Direction is in the key so an intra-week SHORT->LONG flip emits as
+        # a new signal rather than being silently suppressed (PR #994 review
+        # 2026-05-14).
+        _release_dir = _normalize_direction(result["signal"])
+        release_key = (pair, _release_dir, result.get("latest_date", ""))
         if release_key in emitted_keys:
             continue
         emitted_keys.add(release_key)
@@ -322,12 +390,12 @@ if __name__ == "__main__":
                 if not _is_cot_row_public(result.get("latest_date", ""), today=now_dt):
                     print(f"    SKIP: report_date {result.get('latest_date')} not yet public (lag guard)")
                     continue
-                release_key = (pair, result.get("latest_date", ""))
+                direction = "SHORT" if result["signal"] == "SELL" else "LONG"
+                release_key = (pair, direction, result.get("latest_date", ""))
                 if release_key in emitted_keys:
-                    print(f"    SKIP: release {result.get('latest_date')} already emitted for {pair} (dedup)")
+                    print(f"    SKIP: release {result.get('latest_date')} already emitted for {pair} {direction} (dedup)")
                     continue
                 emitted_keys.add(release_key)
-                direction = "SHORT" if result["signal"] == "SELL" else "LONG"
                 _record_emitted_release(pair, direction,
                                         result.get("latest_date", ""), now)
                 all_picks.append({
