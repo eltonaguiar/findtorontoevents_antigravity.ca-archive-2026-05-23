@@ -4518,6 +4518,36 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected: known corrupted outcome row")
         return False
 
+    # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
+    # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
+    # reproduces a directional inversion on CRYPTO:
+    #   bottom band (0-25% confidence) WR 53.7%
+    #   top band    (85-100% confidence) WR 34.5%
+    #   inversion ≈ 19pp (top-band n=58, bootstrap CI ±12pp)
+    # The wrong-sign on the top band means high-confidence CRYPTO picks
+    # are anti-predictive. Reject CRYPTO picks with confidence > 0.85 at
+    # admission. Kill-switch: env CRYPTO_HIGH_CONF_GUARD_ENABLED=0.
+    # Non-CRYPTO classes are unaffected (no reproduced inversion there).
+    try:
+        import os as _os_chc
+        _chc_enabled = (_os_chc.environ.get(
+            "CRYPTO_HIGH_CONF_GUARD_ENABLED", "1") or "1") not in ("0","false","FALSE","False")
+        if _chc_enabled:
+            _ac_chc = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+            if _ac_chc == "CRYPTO":
+                try:
+                    _conf_chc = float(pick.get("confidence", 0) or 0)
+                except (TypeError, ValueError):
+                    _conf_chc = 0.0
+                if _conf_chc > 0.85:
+                    logger.debug(
+                        "Pick rejected: CRYPTO confidence=%.3f > 0.85 (inversion guard)",
+                        _conf_chc)
+                    return False
+    except Exception:
+        # Fail-open: if the guard itself errors, do not block picks.
+        pass
+
     # Concentration cap (opt-in, default OFF). Wire-Up Rule: caller is
     # this function — `audit_trail/quality_gates.py::passes_active_gate`.
     # Activation: env flag `CONCENTRATION_CAP_ENABLED=1`. Uses module-level
