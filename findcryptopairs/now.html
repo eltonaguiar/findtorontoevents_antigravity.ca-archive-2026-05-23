@@ -54,7 +54,7 @@
     </div>
 
     <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">1</div></div>
+        <div class="stat-card"><div class="stat-label">Signals Now</div><div class="stat-value orange">4</div></div>
         <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value blue">0</div></div>
         <div class="stat-card"><div class="stat-label">Win Rate (1.5:1)</div><div class="stat-value red">0.0%</div></div>
         <div class="stat-card"><div class="stat-label">Wins (1.5:1)</div><div class="stat-value green">0</div></div>
@@ -70,7 +70,7 @@
 
     <div class="tab-content active" id="tab-picks">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:8px 12px;background:#1a1a25;border-radius:8px;">
-            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: May 14, 2026 02:46 AM EST</span>
+            <span style="color:#ff6b35;font-weight:600;font-size:0.9rem;">Scanned: May 14, 2026 03:48 AM EST</span>
             <span id="staleness-badge" style="font-size:0.8rem;padding:3px 10px;border-radius:4px;font-weight:600;"></span>
         </div>
         <table>
@@ -80,14 +80,44 @@
             </tr></thead>
             <tbody><tr>
             <td>1</td>
-            <td><span class="symbol">TRXUSDT</span></td>
+            <td><span class="symbol">OSMOUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>ema_stack</td>
+            <td>$0.0788</td>
+            <td><span style="color:#22c55e">+2.7%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span style="color:#22c55e">+3.6%</span> / <span style="color:#ef4444">-1.8%</span></td>
+            <td><span class="badge badge-high">79%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">EMA stack (9>0.08 > 21>0.08 > 50>0.08, sep=4.5%). Vol 1.1x.</td>
+        </tr><tr>
+            <td>2</td>
+            <td><span class="symbol">INJUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>macd_rsi_confluence</td>
+            <td>$5.0180</td>
+            <td><span style="color:#22c55e">+3.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
+            <td><span style="color:#22c55e">+4.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
+            <td><span class="badge badge-high">70%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">MACD+RSI confluence. RSI: 42.0 recovering. MACD histogram: 0.000683 turned positive.</td>
+        </tr><tr>
+            <td>3</td>
+            <td><span class="symbol">KITEUSDT</span></td>
             <td><span class="badge badge-active">LONG</span></td>
             <td>bollinger_squeeze</td>
-            <td>$0.3512</td>
+            <td>$0.2250</td>
+            <td><span style="color:#22c55e">+3.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
+            <td><span style="color:#22c55e">+4.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
+            <td><span class="badge badge-medium">66%</span></td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Bollinger squeeze near-breakout. Width at 2.14% (bottom quartile). Price approaching upper band $0.2255.</td>
+        </tr><tr>
+            <td>4</td>
+            <td><span class="symbol">EURUSDT</span></td>
+            <td><span class="badge badge-active">LONG</span></td>
+            <td>bollinger_squeeze</td>
+            <td>$1.1713</td>
             <td><span style="color:#22c55e">+3.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
             <td><span style="color:#22c55e">+4.0%</span> / <span style="color:#ef4444">-2.0%</span></td>
             <td><span class="badge badge-medium">60%</span></td>
-            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Bollinger squeeze near-breakout. Width at 0.16% (bottom quartile). Price approaching upper band $0.3514.</td>
+            <td style="font-size:0.75rem;color:#aaa;max-width:300px">Bollinger squeeze near-breakout. Width at 0.10% (bottom quartile). Price approaching upper band $1.1720.</td>
         </tr></tbody>
         </table>
     </div>
@@ -115,7 +145,7 @@
     </div>
 
     <div class="last-updated">
-        Scan: May 14, 2026 02:46 AM EST | Run ID: f7824c6e | Resolved: 0 picks |
+        Scan: May 14, 2026 03:48 AM EST | Run ID: 3c211295 | Resolved: 0 picks |
         TP hit: 0 (1.5:1) / 0 (2:1)
     </div>
 </div>
@@ -130,7 +160,7 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 // Staleness detection — scan time is embedded as ISO for parsing
 (function() {
-    var scanUTC = new Date('2026-05-14T07:46:57Z');
+    var scanUTC = new Date('2026-05-14T08:48:33Z');
     function updateStaleness() {
         var now = new Date();
         var diffMin = Math.floor((now - scanUTC) / 60000);
