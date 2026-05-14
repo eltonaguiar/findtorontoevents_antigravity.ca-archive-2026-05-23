@@ -27,3 +27,33 @@
 3. Do not merge additional PRs to main until CI Tests on main returns GREEN.
 
 **Methodology note:** `gh` CLI absent; Step 1 (workflow run history) and Step 2 (per-workflow chronic-cancel scan) executed via GitHub MCP `get_check_runs` on PR heads as proxy. Findings are conservative — real run counts may differ.
+
+---
+
+## 05:00 UTC
+
+**Verdict:** RED
+
+**Main CI Tests (last 5 proxied from merged PR heads):** 5 PRs merged to main between 04:53Z–04:58Z. CI Tests results at merge time:
+- PR #1002 (04:53Z): `test (3.11)=failure`, `test (3.12)=cancelled`, `gate` not triggered — **FAILING**
+- PR #1004 (04:55Z): `test (3.11)=failure`, `gate=failure`, `test (3.12)=cancelled` — **FAILING**
+- PR #1005 (04:54Z): `scan=success`, `audit=success`, `drift=success` — no CI Tests (docs-only PR, OK)
+- PR #1003 (04:57Z): `test (3.11)=failure`, `gate=failure`, `test (3.12)=cancelled` — **FAILING**
+- PR #1006 (04:58Z): `scan=success` — no CI Tests (docs-only PR, OK)
+
+Summary: 3 of 3 code PRs merged with failing CI Tests. Main remains RED from previous hour.
+
+**Chronic workflows:** No new chronic-cancellation pattern detected. The persistent `test (3.12)=cancelled` is a matrix cascade from `test (3.11)` failing first — not an independent cancellation pattern. Root cause: `CRYPTO_HIGH_CONF_GUARD_ENABLED` gate (added 2026-05-14) rejects CRYPTO picks with confidence > 0.85; test fixture `_base_pick()` uses `confidence=0.88`. The gate + both matrix jobs fail in lockstep across every PR that touches `alpha_engine/`. Consistent with a single real assertion failure, not infra flakes or chronic cancellations.
+
+**Open PRs:**
+- **#1011** `fix/test-confidence-guard-2026-05-14` — `test (3.11)=in_progress`, `test (3.12)=in_progress`, `scan=success` → **PENDING** (this is the targeted fix: lowers `_base_pick()` fixture confidence 0.88→0.75; if CI passes, merge unblocks main)
+- **#1012** `fix/live-picks-tracker-datetime-unbound-2026-05-14` — `scan=in_progress` → **PENDING** (P0 fix for hourly live-picks crash since 03:17Z; CI Tests not yet triggered)
+
+**Action required:**
+1. **Priority:** Merge PR #1011 once `test (3.11)` + `test (3.12)` complete — this is the only active fix for the systemic test failure causing main RED.
+2. PR #1012 (live-picks UnboundLocalError) is a production incident fix — should be merged promptly after CI passes; it is independent of the test-fixture issue.
+3. No additional code PRs should be merged to main until #1011 lands and main turns GREEN.
+
+**Verdict change from 04:00 UTC:** None (RED → RED). No commit pushed (no-churn rule).
+
+**Methodology note:** `gh` CLI absent. All CI data sourced from GitHub MCP `get_check_runs` on PR heads. Workflow run history (Step 2 canonical scan) not available; chronic-cancel determination based on check-run pattern analysis across 10+ PRs observed this session.
