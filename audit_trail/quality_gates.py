@@ -5736,6 +5736,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     return True
 
 
+# Transaction Cost Clearance gate implemented below (2026-05-14).
+# Rejects picks where gross edge is consumed by fees + slippage + spread.
+# See try/except ImportError block after VIX regime gate.
 def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     """
     Smart Picks gate — selects high-conviction picks using the golden
@@ -5854,6 +5857,19 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     except ImportError:
         # Sidecar module missing — preserve current behavior (no-op)
         pass
+
+    # Gate: Transaction Cost Clearance (P1 per kilocode vet 2026-05-14)
+    # Reject picks where gross edge is consumed by transaction costs (fees + slippage + spread).
+    # Uses per-asset-class cost buckets from alpha_engine/transaction_costs.py.
+    try:
+        from audit_trail.transaction_cost_model import apply_costs_to_pick
+        _cost_enriched = apply_costs_to_pick(pick)
+        if not _cost_enriched.get("cost_cleared", True):
+            pick["_hf_quality_gate_reason"] = "transaction_cost_gate"
+            logger.debug("Smart gate: transaction cost gate — cost_cleared=False")
+            return False
+    except ImportError:
+        pass  # transaction_cost_model sidecar not available — skip gate
 
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
@@ -6190,6 +6206,26 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                 )
     except Exception as exc:  # pragma: no cover — outer fail-safe
         logger.debug(f"Smart gate: strict env-check raised, soft-failing: {exc}")
+
+    # ── PCG-5 Portfolio Construction Gates (shadow-mode wire-up 2026-05-14) ──
+    # Wire-Up Rule compliance: caller = passes_smart_gate (portfolio gate runs at
+    # smart-picks level, not basic active level).
+    # Shadow mode: logs to pcg5_log.json but does NOT reject (PCG5_ENFORCE=0 default).
+    # Enforce mode: set PCG5_ENFORCE=1 to honor REJECT verdicts.
+    try:
+        from audit_trail.portfolio_gates import evaluate_pick as _pcg5_evaluate
+        _pcg5_result = _pcg5_evaluate(pick)
+        _pcg5_action = _pcg5_result.get("action", "APPROVE")
+        _pcg5_enforce = _pcg5_result.get("enforce_mode", False)
+        if _pcg5_enforce and _pcg5_action == "REJECT":
+            logger.info(
+                "Smart gate: PCG-5 REJECT symbol=%s reason=%s",
+                pick.get("symbol", ""),
+                "; ".join(_pcg5_result.get("reasons", []))[:120],
+            )
+            return False
+    except Exception:
+        pass  # fail-open: never break smart gate on PCG-5 error
 
     return True
 
