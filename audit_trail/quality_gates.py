@@ -5746,16 +5746,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # ETF elite_score floor enforcement (swarm round 3 finding 2026-05-13).
     # Reports/swarm_round_2_etf_commodity_triage_2026-05-13.md identified
     # that goldmine_stocks emitted an ETF pick with elite_score=20 (far
-    # below the documented ETF floor of 50). The floor was documented but
-    # never enforced. This is the admission-time root-cause fix, NOT a
-    # strategy blacklist — picks from any system are rejected for an ETF
-    # asset class if their elite_score is below ETF_ELITE_FLOOR.
+    # below the documented ETF floor). The floor was documented but never
+    # enforced. This is the admission-time root-cause fix, NOT a strategy
+    # blacklist — picks from any system are rejected for an ETF asset class
+    # if their elite_score is below ETF_ELITE_FLOOR.
+    #
+    # 2026-05-14 default 50 → 35 per /audit recompute (live data 23:19Z):
+    # ETF n=106, WR 56.6%, PF 1.41; walk-forward OOS WR 74.0% with
+    # consistency 100%. ETF is the system's strongest walk-forward signal
+    # by consistency; v2 Supreme Plan P1-C tasks floor loosening to push
+    # PF over the T2 floor of 1.5 (currently 0.09 short). The
+    # forward_bypass guard at line ~5739-5742 still protects against
+    # weak-edge picks (requires n>=50 @ WR>=50% or n>=30 @ WR>=55%).
     if _ac == "ETF":
         try:
             _etf_elite = float(pick.get("elite_score", 0) or 0)
         except (TypeError, ValueError):
             _etf_elite = 0.0
-        _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "50") or 50)
+        _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "35") or 35)
         if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
             logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
                          _etf_elite, _etf_floor)
