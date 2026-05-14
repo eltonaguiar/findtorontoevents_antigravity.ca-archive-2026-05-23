@@ -495,6 +495,15 @@ jobs:
           # projected FOREX PF lift 0.27 -> ~1.15-1.25 (5x).
           # Rollback: remove this env line; default behavior restores.
           PNL_PCT_CORRUPT_DIVERGENCE_JPY_RELAX: '1'
+          # 2026-05-15: Enable UEPS long-horizon gate bypass after 14-day shadow.
+          # Shadow period started 2026-05-01 (B28 merge); 14d expires 2026-05-15.
+          # Skips short-term filters (raw-score-55 floor, BLOCKED_SYMBOLS feed
+          # blacklist, elite_grade D momentum grade) for source_system=ueps +
+          # trade_timeframe=POSITION picks only. All real safety gates remain
+          # active (trust_score, status, wf_verdict, forward_wr floor, etc.).
+          # Scope: quality_gates.py:_ueps_long_horizon_bypass_active() ~line 2052.
+          # Rollback: remove this env line; default behavior (bypass=OFF) restores.
+          UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1'
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           python -m audit_trail.dashboard_generator
