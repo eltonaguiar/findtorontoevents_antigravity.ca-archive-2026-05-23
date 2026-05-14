@@ -51,12 +51,14 @@ try:
         bond_yield_momentum,
         bond_duration_rotation,
         bond_mean_reversion,
+        bond_yield_curve_slope,
     )
 except ImportError:
     from bond_strategies import (
         bond_yield_momentum,
         bond_duration_rotation,
         bond_mean_reversion,
+        bond_yield_curve_slope,
     )
 
 # Import FRED data fetcher
@@ -88,6 +90,10 @@ STRATEGIES = [
     ("bond_yield_momentum", bond_yield_momentum),
     ("bond_duration_rotation", bond_duration_rotation),
     ("bond_mean_reversion", bond_mean_reversion),
+    # 2026-05-14: Added yield-curve slope strategy (swarm P1 consensus)
+    # Uses FRED T10Y2Y (2s10s spread): inverted→BUY TLT, steep→SELL TLT + BUY IEF
+    # Academic basis: Fama-Bliss 1987, Estrella-Mishkin 1996
+    ("bond_yield_curve_slope", bond_yield_curve_slope),
 ]
 
 

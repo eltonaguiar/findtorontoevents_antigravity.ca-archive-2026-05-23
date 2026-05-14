@@ -527,6 +527,125 @@ def bond_credit_spread_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dic
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 6: Yield-Curve Slope (2s10s) Duration Trade
+# ---------------------------------------------------------------------------
+def bond_yield_curve_slope(data: dict[str, pd.DataFrame], fred_data: dict | None = None) -> list[dict]:
+    """Trade duration based on 2s10s yield-curve slope from FRED T10Y2Y series.
+
+    Logic (academic basis: Fama-Bliss 1987 / Estrella-Mishkin 1996):
+      - T10Y2Y ≤ -0.10 (inverted): economy approaching slowdown → BUY TLT (long-duration
+        rallies as Fed eventually cuts), SELL IEF
+      - T10Y2Y ≥ +1.50 (steep normal): risk-on expansion → SELL TLT (yields rising),
+        BUY IEF (intermediate less rate-sensitive)
+      - Mid-range: NEUTRAL
+
+    Enable with BOND_ENABLE_YIELD_CURVE=1 (default ON — high conviction signal with FRED data).
+    Data: fred_data dict from bond_data_fred.py (T10Y2Y series).
+    """
+    if os.getenv("BOND_ENABLE_YIELD_CURVE", "1").strip().lower() in ("0", "false", "no", "off"):
+        return []
+
+    spread_now = None
+
+    # Try to read from fred_data (preferred — current data)
+    if fred_data and isinstance(fred_data, dict):
+        t10y2y = fred_data.get("T10Y2Y")
+        if isinstance(t10y2y, pd.Series) and not t10y2y.empty:
+            val = t10y2y.dropna()
+            if not val.empty:
+                spread_now = float(val.iloc[-1])
+
+    # Fallback: use TLT/SHY relative performance as synthetic slope proxy
+    if spread_now is None:
+        tlt_df = data.get("TLT")
+        shy_df = data.get("SHY")
+        if tlt_df is not None and shy_df is not None and len(tlt_df) >= 20 and len(shy_df) >= 20:
+            tlt_ret = float(tlt_df["Close"].pct_change(20).iloc[-1])
+            shy_ret = float(shy_df["Close"].pct_change(20).iloc[-1])
+            # TLT underperforming SHY → rates rising faster at long end → steepening
+            spread_proxy = shy_ret - tlt_ret  # positive = steepening (TLT lagging)
+            spread_now = spread_proxy * 100  # rough scale to match bp units
+        else:
+            return []
+
+    if pd.isna(spread_now):
+        return []
+
+    picks = []
+
+    if spread_now <= -0.10:
+        # Yield curve inverted → recession signal → BUY long-duration
+        tlt_df = data.get("TLT")
+        if tlt_df is not None and len(tlt_df) >= 20:
+            entry, tp, sl = _bond_tp_sl(tlt_df["Close"], tlt_df["High"], tlt_df["Low"], "BUY", tp_mult=2.5, sl_mult=1.2)
+            rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+            if rr >= 1.5:
+                confidence = round(min(0.78, 0.58 + min(abs(spread_now), 2.0) * 0.10), 2)
+                picks.append({
+                    "strategy": "bond_yield_curve_slope",
+                    "symbol": "TLT",
+                    "category": "bond",
+                    "signal_type": "BUY",
+                    "entry_price": round(entry, 4),
+                    "take_profit": round(tp, 4),
+                    "stop_loss": round(sl, 4),
+                    "confidence": confidence,
+                    "risk_reward": round(rr, 2),
+                    "reason": f"2s10s T10Y2Y={spread_now:.2f}pp (INVERTED) → recession signal → BUY TLT (duration rally)",
+                    "timeframe": "1w",
+                    "extra": {"t10y2y": round(spread_now, 3), "regime": "inverted"},
+                    "timestamp": _now_iso(),
+                })
+
+    elif spread_now >= 1.50:
+        # Steep curve → expansion / Fed tightening → SELL long-duration, BUY intermediate
+        tlt_df = data.get("TLT")
+        ief_df = data.get("IEF")
+        if tlt_df is not None and len(tlt_df) >= 20:
+            entry, tp, sl = _bond_tp_sl(tlt_df["Close"], tlt_df["High"], tlt_df["Low"], "SELL", tp_mult=2.0, sl_mult=1.0)
+            rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+            if rr >= 1.5:
+                confidence = round(min(0.74, 0.54 + min(spread_now - 1.5, 1.5) * 0.08), 2)
+                picks.append({
+                    "strategy": "bond_yield_curve_slope",
+                    "symbol": "TLT",
+                    "category": "bond",
+                    "signal_type": "SELL",
+                    "entry_price": round(entry, 4),
+                    "take_profit": round(tp, 4),
+                    "stop_loss": round(sl, 4),
+                    "confidence": confidence,
+                    "risk_reward": round(rr, 2),
+                    "reason": f"2s10s T10Y2Y={spread_now:.2f}pp (STEEP) → expansion → SELL TLT (rising yields)",
+                    "timeframe": "1w",
+                    "extra": {"t10y2y": round(spread_now, 3), "regime": "steep"},
+                    "timestamp": _now_iso(),
+                })
+        if ief_df is not None and len(ief_df) >= 20:
+            entry, tp, sl = _bond_tp_sl(ief_df["Close"], ief_df["High"], ief_df["Low"], "BUY", tp_mult=1.8, sl_mult=0.9)
+            rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+            if rr >= 1.3:
+                confidence = round(min(0.68, 0.50 + min(spread_now - 1.5, 1.5) * 0.06), 2)
+                picks.append({
+                    "strategy": "bond_yield_curve_slope",
+                    "symbol": "IEF",
+                    "category": "bond",
+                    "signal_type": "BUY",
+                    "entry_price": round(entry, 4),
+                    "take_profit": round(tp, 4),
+                    "stop_loss": round(sl, 4),
+                    "confidence": confidence,
+                    "risk_reward": round(rr, 2),
+                    "reason": f"2s10s T10Y2Y={spread_now:.2f}pp (STEEP) → BUY IEF (less rate-sensitive than TLT)",
+                    "timeframe": "1w",
+                    "extra": {"t10y2y": round(spread_now, 3), "regime": "steep"},
+                    "timestamp": _now_iso(),
+                })
+
+    return picks
+
+
+# ---------------------------------------------------------------------------
 # Public Registry
 # ---------------------------------------------------------------------------
 BOND_STRATEGIES: dict[str, callable] = {
@@ -535,4 +654,5 @@ BOND_STRATEGIES: dict[str, callable] = {
     "bond_mean_reversion": bond_mean_reversion,
     "bond_connors_rsi2": bond_connors_rsi2,
     "bond_credit_spread_mean_reversion": bond_credit_spread_mean_reversion,
+    "bond_yield_curve_slope": bond_yield_curve_slope,
 }
