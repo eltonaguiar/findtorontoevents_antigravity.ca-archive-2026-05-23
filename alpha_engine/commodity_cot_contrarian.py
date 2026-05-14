@@ -35,15 +35,41 @@ import numpy as np
 
 # CFTC contract codes for the TIER1_COMMODITY universe (legacy futures-only TFF).
 # Spot variants (XAUUSD/XAGUSD/etc.) inherit signal from their nearest future.
+# 2026-05-14: Expanded 7→21 contracts (swarm 3-engine consensus P1).
+# All codes verified against CFTC public reporting API (publicreporting.cftc.gov).
 COMMODITY_CONTRACTS: dict[str, dict] = {
-    "GC": {"code": "088691", "name": "GOLD", "yahoo": "GC=F"},
-    "SI": {"code": "084691", "name": "SILVER", "yahoo": "SI=F"},
+    # ── Metals ──────────────────────────────────────────────────────────────────
+    "GC": {"code": "088691", "name": "GOLD",         "yahoo": "GC=F"},
+    "SI": {"code": "084691", "name": "SILVER",        "yahoo": "SI=F"},
+    "HG": {"code": "085692", "name": "COPPER",        "yahoo": "HG=F"},
+    "PL": {"code": "076651", "name": "PLATINUM",      "yahoo": "PL=F"},
+    "PA": {"code": "075651", "name": "PALLADIUM",     "yahoo": "PA=F"},
+    # ── Energy ──────────────────────────────────────────────────────────────────
     "CL": {"code": "067651", "name": "CRUDE OIL WTI", "yahoo": "CL=F"},
-    "NG": {"code": "023651", "name": "NATURAL GAS", "yahoo": "NG=F"},
-    "HG": {"code": "085692", "name": "COPPER", "yahoo": "HG=F"},
-    "PL": {"code": "076651", "name": "PLATINUM", "yahoo": "PL=F"},
-    "PA": {"code": "075651", "name": "PALLADIUM", "yahoo": "PA=F"},
+    "NG": {"code": "023651", "name": "NATURAL GAS",   "yahoo": "NG=F"},
+    "HO": {"code": "022651", "name": "HEATING OIL",   "yahoo": "HO=F"},
+    "RB": {"code": "111659", "name": "RBOB GASOLINE",  "yahoo": "RB=F"},
+    # ── Grains ──────────────────────────────────────────────────────────────────
+    "ZC": {"code": "002602", "name": "CORN",          "yahoo": "ZC=F"},
+    "ZW": {"code": "001602", "name": "WHEAT SRW",     "yahoo": "ZW=F"},
+    "ZS": {"code": "005602", "name": "SOYBEANS",      "yahoo": "ZS=F"},
+    "ZL": {"code": "007601", "name": "SOYBEAN OIL",   "yahoo": "ZL=F"},
+    "ZM": {"code": "026603", "name": "SOYBEAN MEAL",  "yahoo": "ZM=F"},
+    "ZO": {"code": "004603", "name": "OATS",          "yahoo": "ZO=F"},
+    # ── Softs ───────────────────────────────────────────────────────────────────
+    "CT": {"code": "033661", "name": "COTTON NO. 2",  "yahoo": "CT=F"},  # top edge: WR 90%+ in paper pilot
+    "SB": {"code": "080732", "name": "SUGAR NO. 11",  "yahoo": "SB=F"},
+    "KC": {"code": "083731", "name": "COFFEE C",      "yahoo": "KC=F"},
+    "CC": {"code": "073732", "name": "COCOA",         "yahoo": "CC=F"},
+    # ── Livestock ───────────────────────────────────────────────────────────────
+    "LE": {"code": "057642", "name": "LIVE CATTLE",   "yahoo": "LE=F"},
+    "HE": {"code": "054642", "name": "LEAN HOGS",     "yahoo": "HE=F"},
 }
+
+# CFTC publishes Friday ~3:30pm ET for Tuesday settlement. Picking up on the
+# same day or within 3 calendar days uses pre-release data (look-ahead bias).
+# Mirror of cot_positioning.py COT_PUBLICATION_LAG_DAYS guard.
+COT_PUBLICATION_LAG_DAYS = 3
 
 EXTREME_LONG_PERCENTILE = 90   # speculators extremely net-long  → fade SHORT
 EXTREME_SHORT_PERCENTILE = 10  # speculators extremely net-short → fade LONG
@@ -181,6 +207,24 @@ def commodity_cot_contrarian_picks() -> list[dict]:
         result = compute_noncomm_signal(reports, now=now)
         if result["signal"] == "NEUTRAL":
             continue
+
+        # COT timing lag guard: CFTC data is published Friday ~3:30pm ET for
+        # the prior Tuesday. Do not emit if the report date is within
+        # COT_PUBLICATION_LAG_DAYS of today (pick would use pre-release data).
+        latest_cot_date = result.get("latest_date", "")
+        if latest_cot_date:
+            try:
+                report_dt = datetime.strptime(latest_cot_date[:10], "%Y-%m-%d").replace(
+                    tzinfo=timezone.utc
+                )
+                if (now - report_dt).days < COT_PUBLICATION_LAG_DAYS:
+                    print(
+                        f"  [COT-LAG-GUARD] {sym}: report {latest_cot_date} within "
+                        f"{COT_PUBLICATION_LAG_DAYS}d — skip (look-ahead risk)"
+                    )
+                    continue
+            except (ValueError, TypeError):
+                pass
 
         picks.append({
             "symbol": info["yahoo"],
