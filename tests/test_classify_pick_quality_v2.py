@@ -1,5 +1,6 @@
 """Phase A: verify classify_pick_quality_v2 delegates to production gates."""
 
+import os
 import unittest
 from datetime import datetime, timezone
 
@@ -59,12 +60,19 @@ class ClassifyPickQualityV2Tests(unittest.TestCase):
     def test_active_when_crypto_short(self):
         # CRYPTO SHORT is explicitly blocked from SMART (LONG-only rule)
         # but still passes the active gate.
-        pick = _base_pick(direction="SHORT", entry_price=100.0,
-                          take_profit=90.0, stop_loss=105.0)
-        p2 = dict(pick, status="ACTIVE")
-        self.assertTrue(passes_active_gate(p2))
-        self.assertFalse(passes_smart_gate(p2))
-        self.assertEqual(classify_pick_quality_v2(pick), "ACTIVE")
+        # 2026-05-13: CRYPTO_SHORT_REGIME_GATE_ENABLED defaults to ON; pin
+        # disabled here so this test isolates the LONG-only SMART exclusion
+        # from the regime gate.
+        os.environ["CRYPTO_SHORT_REGIME_GATE_ENABLED"] = "0"
+        try:
+            pick = _base_pick(direction="SHORT", entry_price=100.0,
+                              take_profit=90.0, stop_loss=105.0)
+            p2 = dict(pick, status="ACTIVE")
+            self.assertTrue(passes_active_gate(p2))
+            self.assertFalse(passes_smart_gate(p2))
+            self.assertEqual(classify_pick_quality_v2(pick), "ACTIVE")
+        finally:
+            os.environ.pop("CRYPTO_SHORT_REGIME_GATE_ENABLED", None)
 
     def test_evaluates_closed_picks_at_issue(self):
         # Closed pick (LOST) should still be classifiable via v2.

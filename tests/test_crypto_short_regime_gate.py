@@ -105,9 +105,23 @@ def _clear_short_flags(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_default_off_crypto_short_passes_through(monkeypatch) -> None:
-    """Default state: no flags set ÔåÆ helper returns None ÔåÆ no block."""
+def test_default_on_crypto_short_blocked_in_bull(monkeypatch) -> None:
+    """Default state as of 2026-05-13: CRYPTO_SHORT_REGIME_GATE_ENABLED defaults
+    to '1' (ON) per 4/4 swarm consensus + verified 22.6pp LONG/SHORT asymmetry.
+    With no flags set and bull regime (fallback default), helper returns the
+    bull-regime block reason."""
     _clear_short_flags(monkeypatch)
+    monkeypatch.setattr(qg, "_is_crypto_bull_regime", lambda: True)
+    assert (
+        _crypto_short_gate_block_reason(_crypto_short_pick())
+        == "crypto_short_blocked_in_bull_regime"
+    )
+
+
+def test_default_on_crypto_short_passes_in_non_bull(monkeypatch) -> None:
+    """Default ON but regime not bull -> regime gate does not fire."""
+    _clear_short_flags(monkeypatch)
+    monkeypatch.setattr(qg, "_is_crypto_bull_regime", lambda: False)
     assert _crypto_short_gate_block_reason(_crypto_short_pick()) is None
 
 
