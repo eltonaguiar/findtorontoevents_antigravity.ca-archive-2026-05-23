@@ -131,12 +131,29 @@ def load_json_picks(filepath: Path) -> list[dict]:
         return []
 
 
+def _min_agreement_for_pick(pick: dict, default: int = 2) -> int:
+    """Return per-asset-class minimum agreement threshold.
+    
+    2026-05-14 swarm audit: FOREX has only ~3 active strategies vs crypto's 20+.
+    Requiring 2/3 agreement (67%) for forex is disproportionately strict compared
+    to crypto's 2/20 (10%). ETF/BOND have even fewer — any agreement is meaningful.
+    COMMODITY and EQUITY stay at 2 (more strategies available).
+    """
+    ac = str(pick.get("asset_class", pick.get("category", ""))).upper()
+    return {
+        "FOREX": 1,
+        "BOND": 1,
+        "ETF": 1,
+    }.get(ac, default)
+
+
 def consensus_vote(all_picks: list[dict], min_agreement: int = 2) -> list[dict]:
     """
-    Aggregate picks by symbol and apply consensus voting.
+    Aggregate picks by symbol and apply consensus voting with per-class thresholds.
 
     For each symbol:
     - Count BUY votes and SELL votes from independent strategies
+    - Minimum agreement threshold varies by asset class (FOREX/BOND/ETF=1, others=2)
     - If BUY votes >= min_agreement and > SELL votes: emit BUY with boosted confidence
     - If SELL votes >= min_agreement and > BUY votes: emit SELL with boosted confidence
     - Otherwise: no consensus, drop symbol
@@ -165,8 +182,14 @@ def consensus_vote(all_picks: list[dict], min_agreement: int = 2) -> list[dict]:
     for symbol, votes in symbol_votes.items():
         n_buy = len(votes["buy_strategies"])
         n_sell = len(votes["sell_strategies"])
+        # Use the most permissive threshold across all picks for this symbol
+        symbol_min = min(
+            _min_agreement_for_pick(p, min_agreement)
+            for side in ("buy_picks", "sell_picks")
+            for p in votes[side]
+        ) if (votes["buy_picks"] or votes["sell_picks"]) else min_agreement
 
-        if n_buy >= min_agreement and n_buy > n_sell:
+        if n_buy >= symbol_min and n_buy > n_sell:
             # Consensus BUY - pick the highest confidence BUY signal
             best = max(votes["buy_picks"], key=lambda p: p.get("confidence", 0))
             consensus_pick = _build_consensus_pick(
@@ -175,7 +198,7 @@ def consensus_vote(all_picks: list[dict], min_agreement: int = 2) -> list[dict]:
             )
             consensus_picks.append(consensus_pick)
 
-        elif n_sell >= min_agreement and n_sell > n_buy:
+        elif n_sell >= symbol_min and n_sell > n_buy:
             # Consensus SELL - pick the highest confidence SELL signal
             best = max(votes["sell_picks"], key=lambda p: p.get("confidence", 0))
             consensus_pick = _build_consensus_pick(

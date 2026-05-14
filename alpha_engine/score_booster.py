@@ -972,9 +972,13 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             symbol_capped_count,
         )
 
-    # ── Mercury 2: Liquidity-aware penalty ──
+    # ── Liquidity-aware penalty (CRYPTO-ONLY) ──
     # Penalizes picks on low-volume symbols to prevent high scores on illiquid micro-caps.
-    # Top 50 symbols by Binance 24h volume (static list, updated periodically)
+    # Top 50 symbols by Binance 24h volume (static list, updated periodically).
+    # 2026-05-14: Scoped to CRYPTO only. Non-crypto asset classes (FOREX, EQUITY,
+    # COMMODITY, ETF, BOND, FUTURES) are exempt — they have their own liquidity
+    # universes (major forex pairs, S&P 500, top-10 OI, etc.) that should not
+    # be penalized by a Binance-centric list.
     TOP50_SYMBOLS = {
         "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
         "ADAUSDT", "AVAXUSDT", "DOTUSDT", "TRXUSDT", "LINKUSDT", "MATICUSDT",
@@ -986,20 +990,28 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "INJUSDT", "SUIUSDT", "SEIUSDT", "TIAUSDT", "JUPUSDT", "WIFUSDT",
         "PENDLEUSDT", "ONDOUSDT",
     }
+    NON_CRYPTO_ASSET_CLASSES = {"FOREX", "EQUITY", "COMMODITY", "ETF", "BOND", "FUTURES", "SPORTS"}
     liquidity_penalized = 0
     for pick in active_picks:
         sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
+        asset_class = str(pick.get("asset_class", "")).upper()
         vol_ratio = _float(pick.get("volume_ratio", pick.get("volume_24h_ratio", 0)))
         penalty = 0
 
-        # Low volume ratio penalty
+        # Skip liquidity penalty entirely for non-crypto asset classes.
+        # These have their own liquidity universes (major forex pairs,
+        # S&P 500 components, top-OI futures) that a Binance crypto
+        # list cannot assess.
+        if asset_class in NON_CRYPTO_ASSET_CLASSES:
+            pick["_liquidity_penalty_exempt_non_crypto"] = True
+            continue
+
+        # Low volume ratio penalty (crypto only)
         if vol_ratio > 0 and vol_ratio < 0.5:
             penalty += 5
 
-        # Not in top 50 penalty (only for crypto)
-        asset_class = str(pick.get("asset_class", "")).upper()
+        # Not in top 50 penalty (crypto only — symbol must end with USDT)
         if asset_class in ("CRYPTO", "") and sym and sym not in TOP50_SYMBOLS:
-            # Only apply if we can confirm it's crypto or unknown
             if asset_class == "CRYPTO" or sym.endswith("USDT"):
                 penalty += 3
 
@@ -1009,7 +1021,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             pick["_liquidity_penalty"] = penalty
             liquidity_penalized += 1
     if liquidity_penalized:
-        log.info("Liquidity penalty: %d picks penalized (low volume / not top-50)",
+        log.info("Liquidity penalty: %d picks penalized (low volume / not top-50, crypto-only)",
                  liquidity_penalized)
 
     # ── MTF gate: multi-timeframe confirmation scoring (crypto only) ──
