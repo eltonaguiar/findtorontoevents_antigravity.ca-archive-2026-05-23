@@ -66,6 +66,29 @@ except ImportError:
     print("[WARN] yfinance not installed -- Yahoo Finance analyst picks and price feeds unavailable. "
           "Run: pip install yfinance")
 
+# Per-release emit dedup (B1 fix 2026-05-14). The `multi_asset_cot` emitter
+# previously re-emitted every hourly cycle from the same weekly RSI signal,
+# producing the falsified PF 21.86 / WR 94.1% pattern documented in
+# `reports/cot_paper_pilot_overemission_falsified_20260513.md` (sibling
+# strategy `cot_positioning` shipped its dedup ledger via PR #961). This
+# scraper shares the ledger file so future migrations need touch only one
+# path. ISO-week Monday is the "release date" proxy because the signal here
+# is weekly-RSI driven, not CFTC-release driven.
+try:
+    # Add repo-root to sys.path so the `alpha_engine` package resolves when
+    # this scraper is run as a standalone script.
+    _REPO_ROOT = Path(__file__).resolve().parent.parent
+    if str(_REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(_REPO_ROOT))
+    from alpha_engine.cot_positioning import (
+        _load_emitted_releases as _cot_load_emitted_releases,
+        _record_emitted_release as _cot_record_emitted_release,
+    )
+except Exception as _e:
+    _cot_load_emitted_releases = None
+    _cot_record_emitted_release = None
+    print(f"[WARN] cot dedup ledger import failed (non-fatal): {_e}")
+
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
@@ -1088,6 +1111,23 @@ def scrape_cot_positioning(data_cache):
     current_month = datetime.now(timezone.utc).month
     seasonal_bullish = set(COMMODITY_SEASONALS.get(current_month, []))
 
+    # Per-release dedup ledger (B1 fix 2026-05-14). Key on
+    # (symbol, current ISO-week-Monday) because this strategy's signal cadence
+    # is weekly-RSI based, not CFTC-release based. Skip emission if the same
+    # (symbol, week) tuple is already in the ledger; record on successful emit
+    # so the next hourly cycle within the same week does not re-emit.
+    _now_utc = datetime.now(timezone.utc)
+    _week_anchor = (_now_utc.date()
+                    - timedelta(days=_now_utc.weekday())).isoformat()
+    _now_iso = _now_utc.isoformat()
+    _emitted_keys: set = set()
+    if _cot_load_emitted_releases is not None:
+        try:
+            _emitted_keys = _cot_load_emitted_releases()
+        except Exception as _e:
+            print(f"[WARN] cot ledger load failed: {_e}")
+            _emitted_keys = set()
+
     for symbol, info in FUTURES_SYMBOLS.items():
         if info.get("category") not in ("commodity",):
             continue  # Only commodities for COT signals
@@ -1153,6 +1193,18 @@ def scrape_cot_positioning(data_cache):
             conf += 0.05
         conf = min(conf, 0.80)
 
+        # Per-release dedup gate (B1 fix). Skip if this (symbol, ISO-week)
+        # pair was already emitted within the current week. This is the same
+        # cadence-aware dedup applied to alpha_engine/cot_positioning.py via
+        # PR #961. Without it, every hourly scraper cycle re-fires the
+        # weekly-RSI signal until the next weekly bar — producing the
+        # ~20x over-emission documented in
+        # reports/cot_paper_pilot_overemission_falsified_20260513.md.
+        _release_key = (symbol, _week_anchor)
+        if _release_key in _emitted_keys:
+            continue
+        _emitted_keys.add(_release_key)
+
         picks.append(_make_pick(
             "cot_positioning", symbol, "commodity", "COMMODITY",
             direction, current, tp, sl, conf,
@@ -1161,6 +1213,12 @@ def scrape_cot_positioning(data_cache):
             extra={"rsi_weekly": round(rsi_weekly, 1), "rsi_daily": round(rsi_daily, 1),
                    "seasonal": has_seasonal, "atr": round(atr_val, 4)}
         ))
+        if _cot_record_emitted_release is not None:
+            try:
+                _cot_record_emitted_release(symbol, direction,
+                                            _week_anchor, _now_iso)
+            except Exception as _e:
+                print(f"[WARN] cot ledger record failed for {symbol}: {_e}")
 
     return picks
 
