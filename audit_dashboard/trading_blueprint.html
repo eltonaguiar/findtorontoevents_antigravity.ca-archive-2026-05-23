@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 16 of 74 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 15 of 73 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,7 +138,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 16/74 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 15/73 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (74 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (73 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -367,7 +367,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>claude gainer st</b><br><span class="dim" style="font-size:11px">Claude Gainer Short-Term. 1h/4h variant of ML Gainer for faster trades. Tighter TP/SL for intraday holds.</span></td>
           <td style="text-align:center;color:#86efac;font-weight:700;font-size:18px">B</td>
           <td class="num">0</td>
-          <td class="num">3554</td>
+          <td class="num">3555</td>
           <td class="num">65</td><td class="num">48</td>
           <td class="num" style="color:#22c55e">57.5%</td>
           <td class="num" style="color:#22c55e">+21.41%</td>
@@ -463,7 +463,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td><b>copy trader intel</b><br><span class="dim" style="font-size:11px">No description available</span></td>
           <td style="text-align:center;color:#86efac;font-weight:700;font-size:18px">B</td>
           <td class="num">1</td>
-          <td class="num">688</td>
+          <td class="num">737</td>
           <td class="num">5</td><td class="num">5</td>
           <td class="num" style="color:#888">50.0%</td>
           <td class="num" style="color:#22c55e">+4.17%</td>
@@ -558,7 +558,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>ensemble evolver</b><br><span class="dim" style="font-size:11px">DARWIN Ensemble Coevolution (LEGION). Co-evolves teams of strategies that complement each other. Optimizes portfolio-lev</span></td>
           <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
-          <td class="num">2</td>
+          <td class="num">1</td>
           <td class="num">0</td>
           <td class="num">0</td><td class="num">0</td>
           <td class="num" style="color:#ef4444">0.0%</td>
@@ -867,6 +867,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">-0.71%</td>
           <td class="num">+3.0%</td>
           <td class="num">-1.9%</td>
+        </tr><tr>
+          <td><b>regime terminal</b><br><span class="dim" style="font-size:11px">Regime Terminal. Market regime classifier that identifies bull/bear/sideways conditions and adjusts signal generation ac</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">9</td>
+          <td class="num">65</td>
+          <td class="num">21</td><td class="num">44</td>
+          <td class="num" style="color:#ef4444">32.3%</td>
+          <td class="num" style="color:#ef4444">-3.00%</td>
+          <td class="num" style="color:#ef4444">0.95</td>
+          <td class="num" style="color:#ef4444">-0.05%</td>
+          <td class="num">+3.0%</td>
+          <td class="num">-1.5%</td>
         </tr><tr>
           <td><b>macd dna mutations</b><br><span class="dim" style="font-size:11px">MACD DNA Mutations. Specialized mutations of MACD-based strategies with evolved parameters (fast/slow/signal periods).</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
@@ -1188,6 +1200,19 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">1.3</td>
           <td class="num" style="color:#22c55e">+1.22%</td>
           <td class="num">healthy:1</td>
+        </tr><tr>
+          <td><b>clone_hl_copy_pm_pm_6e1d5040</b></td>
+          <td class="num">1</td>
+          <td class="num">LONG:1</td>
+          <td class="num" style="font-size:11px">BTC</td>
+          <td class="num">n/a</td>
+          <td class="num" style="color:#22c55e">100.0%</td>
+          <td class="num">44</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num">0.67</td>
+          <td class="num">1.4</td>
+          <td class="num" style="color:#22c55e">+0.16%</td>
+          <td class="num">None:1</td>
         </tr><tr>
           <td><b>strong consensus (ml_crypto_pred, claude</b></td>
           <td class="num">1</td>
@@ -1966,6 +1991,17 @@ health_multiplier: healthy=1.0, degrading=0.7, other=0.5
               <td class="dim" style="font-size:11px">ema-ribbon-momentum-scout</td>
               <td class="dim" style="font-size:11px">riseoftheclaw</td>
             </tr><tr>
+              <td>BTC</td>
+              <td style="color:#22c55e">LONG</td>
+              <td class="num">79634.0</td><td class="num">82421.19</td><td class="num">77643.15</td>
+              <td class="num" style="color:#22c55e">+0.16%</td>
+              <td class="num">1h</td>
+              <td class="num">0.67</td><td class="num">1.4</td>
+              <td class="num" style="color:#22c55e">100%</td>
+              <td class="num">11</td>
+              <td class="dim" style="font-size:11px">clone_hl_copy_pm_pm_6e1d5</td>
+              <td class="dim" style="font-size:11px">copy_trader_intel</td>
+            </tr><tr>
               <td>AVAX</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">9.726</td><td class="num">10.01778</td><td class="num">9.53148</td>
@@ -2131,7 +2167,7 @@ Key change: FWD WR weight increased from 0.25→0.30, R:R removed, trust tier ad
               <td class="dim" style="font-size:11px">RSI Divergence Scalp</td>
               <td class="dim" style="font-size:11px">aggregated_picks</td>
             </tr><tr>
-              <td>BNB</td>
+              <td>BTC</td>
               <td style="color:#22c55e">LONG</td>
               <td class="num">677.4</td><td class="num">697.722</td><td class="num">663.852</td>
               <td class="num" style="color:#22c55e">+0.16%</td>
@@ -2510,18 +2546,18 @@ score = 0.30 × norm_wr + 0.25 × norm_pf + 0.20 × confidence + 0.15 × (agreem
           <td><b>AuditEnsemble_LONG</b></td>
           <td class="dim" style="font-size:11px">aggregated_picks</td>
           <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
-          <td class="num" style="color:#22c55e">94.1%</td>
-          <td class="num">102</td>
-          <td class="num" style="color:#22c55e">+302.42%</td>
-          <td class="num" style="color:#ef4444">-94.1%</td>
+          <td class="num" style="color:#22c55e">94.2%</td>
+          <td class="num">103</td>
+          <td class="num" style="color:#22c55e">+305.92%</td>
+          <td class="num" style="color:#ef4444">-94.2%</td>
         </tr><tr>
           <td><b>AuditEnsemble_LONG</b></td>
           <td class="dim" style="font-size:11px">aggregated_picks</td>
           <td class="num">0.0%</td><td class="num">0</td><td class="num">0.00</td>
-          <td class="num" style="color:#22c55e">94.1%</td>
-          <td class="num">102</td>
-          <td class="num" style="color:#22c55e">+302.42%</td>
-          <td class="num" style="color:#ef4444">-94.1%</td>
+          <td class="num" style="color:#22c55e">94.2%</td>
+          <td class="num">103</td>
+          <td class="num" style="color:#22c55e">+305.92%</td>
+          <td class="num" style="color:#ef4444">-94.2%</td>
         </tr><tr>
           <td><b>macd_rsi_m048</b></td>
           <td class="dim" style="font-size:11px">mega_mutation</td>
@@ -2817,7 +2853,7 @@ Key changes:
       <p class="dim">Non-crypto picks from forex (7 strategies) and index futures (Connors RSI-2, TOM). These extend proven equity strategies to 24/5 markets.</p>
       
       <div class="card-grid">
-        <div class="card"><div class="card-label">Forex Picks</div><div class="card-val" style="color:var(--cyan)">7</div></div>
+        <div class="card"><div class="card-label">Forex Picks</div><div class="card-val" style="color:var(--cyan)">5</div></div>
         <div class="card"><div class="card-label">Futures Picks</div><div class="card-val" style="color:var(--yellow)">1</div></div>
         <div class="card"><div class="card-label">Total Active</div><div class="card-val">8</div></div>
         <div class="card"><div class="card-label">Unique Symbols</div><div class="card-val">7</div></div>
@@ -2835,7 +2871,7 @@ Key changes:
         <br>Turn-of-Month on ES=F/NQ=F: Lakonishok &amp; Smidt (1988) TOM effect applies equally to index futures.
         <br>Forex: 7 strategies including carry trade, mean reversion, JPY risk-off, DXY correlation, BB squeeze, session momentum, and DXY RSI fade.
       </div>
-      <h3>Active Picks (8 total)</h3>
+      <h3>Active Picks (6 total)</h3>
       <div class="table-wrap">
       <table><thead><tr>
         <th>Symbol</th><th>Class</th><th>Signal</th><th>Entry</th><th>TP</th><th>SL</th>
