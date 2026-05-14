@@ -10769,6 +10769,7 @@ def _walkforward_promotion_gate(
     wf_by_class: dict,
     min_consistency: float = 60.0,
     require_positive_sharpe: bool = True,
+    min_wf_n_trades: int = 30,
 ) -> tuple[bool, str]:
     """Tier-1 promotion gate (Opt B per reports/tradingview_backtest_benchmark_2026-05-11.md).
 
@@ -10776,12 +10777,19 @@ def _walkforward_promotion_gate(
     only earns the Renaissance-grade label if its PRIMARY asset class also
     passes walk-forward robustness:
 
-      walkforward.by_class[CLASS].consistency >= min_consistency  (default 60)
-      walkforward.by_class[CLASS].oos_sharpe  > 0                 (default ON)
+      walkforward.by_class[CLASS].window_config.n_trades >= min_wf_n_trades  (default 30)
+      walkforward.by_class[CLASS].consistency >= min_consistency             (default 60)
+      walkforward.by_class[CLASS].oos_sharpe  > 0                            (default ON)
 
     Rationale: classic thresholds reward in-sample backtest fitting; walk-forward
     consistency measures OOS edge stability. A system that passes in-sample but
     has 48% fold consistency (FOREX as of 2026-05-10) is regime-lucky, not Tier-1.
+
+    n-floor (added 2026-05-14 per PR #993 review): without an n-floor, classes
+    with tiny n (BOND n=12, test_size=2) can produce explosive oos_sharpe
+    estimates (Monte-Carlo std ~941 on zero-edge processes) that pass the
+    sharpe>0 check ~28% of the time on pure noise. The n>=30 floor matches
+    the empirical threshold below which 2-element-window Sharpe is unreliable.
 
     Returns (passed, reason). Fail-open if wf_by_class missing or asset_classes
     empty — never block a promotion on missing data.
@@ -10798,6 +10806,11 @@ def _walkforward_promotion_gate(
         if not block:
             continue
         checked.append(cls_u)
+        wc = block.get("window_config") or {}
+        n_trades = int(_float(wc.get("n_trades")))
+        if n_trades and n_trades < min_wf_n_trades:
+            fails.append(f"{cls_u}: wf_n_trades={n_trades}<{min_wf_n_trades} (sharpe unreliable)")
+            continue
         consistency = _float(block.get("consistency"))
         oos_sharpe = _float(block.get("oos_sharpe"))
         if consistency < min_consistency:
