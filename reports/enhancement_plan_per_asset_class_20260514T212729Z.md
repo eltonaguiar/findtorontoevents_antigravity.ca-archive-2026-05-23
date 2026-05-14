@@ -292,3 +292,41 @@ valid.sort(key=lambda x: -(x.get('fwd_pf') or 0))
 for e in valid[:20]: print(e.get('asset_class'), e.get('strategy'), e.get('fwd_trades'), e.get('fwd_wr'), e.get('fwd_pf'))
 "
 ```
+
+---
+
+## 13. Swarm Second Opinion — Key Additions (2026-05-14T21:27Z)
+
+*Independent 4-engine swarm run in parallel. Corroborates all P0 findings above and surfaces 3 new critical items:*
+
+### CRITICAL BUG — Regime Tagging Broken (swarm rank #6)
+`regime_validation.with_regime_data = 0` out of 236 active picks. The regime classification infrastructure exists in `dashboard_data.json::regime_validation` but **nothing stamps `regime=` on picks at emission time**. Walk-forward fold variance on EQUITY (45%-71% OOS WR swing) and CRYPTO (27%-71%) is almost certainly regime-driven. Fix: in `production_scanner.py`, call the regime classifier and stamp each pick before gate evaluation. Expected: +5-15pp WR on EQUITY/ETF.
+
+### New Gate: luxalgo Stratification (swarm rank #14)
+Rather than blocking `luxalgo_filters` outright, stratify by signal strength ≥75 (top 20% = `luxalgo_highconf` sublayer). Top-quintile signals likely show WR >60%, PF >2.0 — converts the current drag into a selective contributor without triggering mutation protocol.
+
+### New Data: Hyperliquid Funding Rate Gate (swarm rank #10)
+Free API. When perp funding rate >0.01% (8h), apply confidence penalty on CRYPTO LONG signals to avoid buying into crowded expensive longs. 6h effort, opt-in wiring plan.
+
+### Consolidated Priority Queue (main audit + swarm)
+
+| Rank | Action | Class | Effort | Impact |
+|------|--------|-------|--------|--------|
+| P0-A | quan_engine hard emission block CRYPTO | CRYPTO | 3h | +0.25 PF |
+| P0-B | Concept drift auto-pause (KS_D >0.25 → freeze) | ALL | 4h | Risk reduction |
+| P0-C | Fix goldmine_stocks score (+12 vs PF 0.14) | EQUITY | 1h | Routing fix |
+| **P0-D** | **Fix regime_validation bug — stamp regime at emission** | ALL | 6h | **+5-15pp WR** |
+| P0-E | baby_strats 3-axis mutation → quarantine 12 strats | CRYPTO | 8h | WR lift |
+| P1-A | COT expansion to 20+ CFTC commodity classes | COMMODITY | 16h | n: 816→3000+ |
+| P1-B | ML-enhanced CRYPTO to 30 new symbols | CRYPTO | 20h | Replace quan drag |
+| P1-C | kimi EQUITY 100→500+ S&P tickers | EQUITY | 6h | n→1000+ in 90d |
+| P1-D | 100+ ETFs to kimi scanner | ETF | 4h | n=88→200 in 30d |
+| P1-E | FOREX full emission freeze + autopsy | FOREX | 5h | Stop neg-EV bleed |
+| P2-A | luxalgo highconf sublayer (strength ≥75) | CRYPTO | 6h | Convert drag→edge |
+| P2-B | BOND Treasury futures expansion (ZN/ZB/UB) | BOND | 12h | n→100 in 6-8wk |
+| P2-C | Dead system reaper — archive 72 stale systems | ALL | 4h | Dashboard clarity |
+| P2-D | Hyperliquid funding rate gate on CRYPTO LONGs | CRYPTO | 6h | Regime quality |
+| P3-A | gap-and-go catalyst filter (EPS surprise + premarket vol) | EQUITY | 7h | n: 8→30+ |
+| P3-B | AuditEnsemble_LONG emission boost (WR 94.1%, PF 36.66) | CRYPTO | 3h | Direct WR lift |
+| P4-A | Wire charter_risk_budget.py to production (PR #982) | ALL | 4h | Class caps live |
+| P4-B | COMMODITY walk-forward suite (currently missing) | COMMODITY | 5h | OOS validation |
