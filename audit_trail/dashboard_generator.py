@@ -7984,7 +7984,9 @@ def collect_all_picks():
             sources_loaded += 1
             log.info("  Consensus outcomes: %d picks", co_count)
 
-    # ML Crypto Predictor (all_picks_log)
+    # ML Crypto Predictor (all_picks_log) — hot shard (OPEN/ACTIVE only
+    # after the 2026-05-14 status-shard rotation; legacy file pre-split is
+    # still a flat list).
     mlcp = _safe_json(
         ROOT / "ml_crypto_predictor/enhanced_models/live_picks/all_picks_log.json"
     )
@@ -7994,6 +7996,31 @@ def collect_all_picks():
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "ml_crypto_predictor", status))
         sources_loaded += 1
+
+    # ML Crypto Predictor cold shards — gzipped monthly archives of
+    # terminal-status picks, written by live_picks_tracker.py at close time.
+    # See tools/migrate_all_picks_log.py for the migration history.
+    import gzip as _gz_mlcp
+    _cold_dir_mlcp = ROOT / "ml_crypto_predictor/enhanced_models/live_picks/closed"
+    if _cold_dir_mlcp.exists():
+        _cold_count = 0
+        for _shard in sorted(_cold_dir_mlcp.glob("closed_*.json.gz")):
+            try:
+                with _gz_mlcp.open(_shard, "rt", encoding="utf-8") as f:
+                    import json as _j_mlcp
+                    _shard_data = _j_mlcp.load(f)
+            except Exception as _e_mlcp:
+                log.warning("  ml_crypto cold shard %s read failed: %s",
+                            _shard.name, _e_mlcp)
+                continue
+            if not isinstance(_shard_data, list):
+                continue
+            for p in _shard_data:
+                closed.append(_normalize_pick(p, "ml_crypto_predictor", "CLOSED"))
+                _cold_count += 1
+        if _cold_count:
+            log.info("  ml_crypto cold shards: %d closed picks across %d files",
+                     _cold_count, sum(1 for _ in _cold_dir_mlcp.glob("closed_*.json.gz")))
 
     # Baby Strats Dashboard — forward trades embedded in each strategy
     bsd = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
