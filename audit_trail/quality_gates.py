@@ -95,12 +95,16 @@ except Exception:  # pragma: no cover - missing optional deps
 def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
     """Return True iff opt-in anti-overfit validator says reject.
 
-    Default-OFF: gated on ``ANTI_OVERFIT_VALIDATOR_ENABLED=1``. Reads the
+    Default-ON as of 2026-05-13 (post-soak verification, swarm-cleared).
+    Set ``ANTI_OVERFIT_VALIDATOR_ENABLED=0`` to bypass. Reads the
     strategy's per-period return history from ``pick`` keys
     ``returns_history`` / ``strategy_returns`` / ``forward_returns``.
     Missing/short history => no opinion (False, falls through to legacy gate).
+    Empirical safety: 0/152 active picks currently carry any of those
+    history keys, so the flip is a no-op today. Real-money strategies
+    that start populating returns_history will then be CPCV/PBO-checked.
     """
-    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "0") != "1":
+    if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "1") != "1":
         return False
     if not _ANTI_OVERFIT_AVAILABLE:
         return False
@@ -858,9 +862,13 @@ def _crypto_short_gate_block_reason(pick: Dict[str, Any]) -> Optional[str]:
     # Kill-switch (most aggressive — wins over regime-gate)
     if os.environ.get("CRYPTO_SHORT_DISABLED", "0") == "1":
         return "crypto_short_killed_globally"
-    # Regime-gate (moderate)
+    # Regime-gate (moderate). Default ON as of 2026-05-13:
+    # 4/4 swarm consensus + verified 14d CRYPTO LONG 53.6%/PF 2.06 vs
+    # SHORT 31.0%/PF 0.55 (22.6pp asymmetry). Only blocks SHORTs when
+    # BTC regime is bull. Current state (CHOPPY) = no-op until regime flips.
+    # Override: CRYPTO_SHORT_REGIME_GATE_ENABLED=0.
     if (
-        os.environ.get("CRYPTO_SHORT_REGIME_GATE_ENABLED", "0") == "1"
+        os.environ.get("CRYPTO_SHORT_REGIME_GATE_ENABLED", "1") == "1"
         and _is_crypto_bull_regime()
     ):
         return "crypto_short_blocked_in_bull_regime"
@@ -983,7 +991,7 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "futures_momentum",      # 0% WR on 56 closed, PF 0.00, KILLED 2026-05-06
     # Day-2 audit kills (2026-05-06): Large-n bleeders at PF < 1.0
     "combined_confidence",   # 52.2% WR, PF 0.28, n=23 — wins-it-all-loses-it pattern
-    # "forex_rsi2_mean_reversion",  # TEMP UNBLOCKED 2026-05-08: 43.3% WR on phantom-expired data. Re-evaluate after resolver fix.
+    "forex_rsi2_mean_reversion",  # RE-BLOCKED 2026-05-13 (post-resolver-v2): n=84 trailing-14d, WR 7.1%, PF 0.09, avg PnL -0.42%. Largest FOREX drag: removing lifts FOREX 14d WR 23.2->46.6%, PF 0.67->1.71. Connors & Alvarez RSI(2) failed empirically on majors post-resolver-v2.
     "cta_commodity_momentum_term",  # 36.2% WR, PF 0.02, n=47 — total bleed (confirms SLV/USO cancel)
     "smart_money_accumulation",  # 20.0% WR, PF 0.20, n=5 — structural loser
     # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
@@ -1421,6 +1429,9 @@ BLOCKED_STRATEGIES = {
     # ETF: all strategies losing — block at asset class level instead
     ("extreme_oversold_bounce", "ETF"), # 0% WR, n=5
     ("vix_reversal", "ETF"),            # 33% WR, PF 0.02, n=6
+    # 2026-05-13: forex_rsi2_mean_reversion re-blocked post-resolver-v2.
+    # n=84 trailing-14d, WR 7.1%, PF 0.09, avg PnL -0.42%. See PERMANENTLY_KILLED_STRATEGIES.
+    ("forex_rsi2_mean_reversion", "FOREX"),
     # 2026-04-14 edge-discovery sweep (see updates/2026-04-14-edge-discovery-and-plan.md)
     # Strategies below were scanned from the ~3,500-pick closed ledger (n >= 30).
     # Most: WR < 35% and/or PF < 0.65. Exception: Short-Term Reversal has PF 1.07 but
@@ -4517,6 +4528,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:  # pragma: no cover - never let cap fail the gate
         pass
 
+    # Charter §7 P0.5-4 sector + duplicate-symbol concentration check (opt-in,
+    # default OFF). Complementary to passes_concentration_cap above:
+    #   - passes_concentration_cap = per-symbol % share (hard cap)
+    #   - validate_concentration   = per-sector notional + duplicate symbol
+    # Activation: env flag `CHARTER_CONCENTRATION_ENFORCE=1`. When the flag is
+    # off, production_scanner still stamps `_charter_concentration_warn` per
+    # PR #976 (warn-only). When PR #982's risk-budget allocator is wired
+    # downstream, this flag flips on to promote warn → hard-reject.
+    # Spec: reports/swarm_verdict_round_2026-05-13T23Z.md P0.5-4.
+    try:
+        import os as _os_cc7
+        if _os_cc7.environ.get("CHARTER_CONCENTRATION_ENFORCE", "0") == "1":
+            from alpha_engine.charter_position_sizer import (
+                validate_concentration as _vc,
+            )
+            _active_for_charter = _cached_active_picks_snapshot()
+            _ok7, _reason7 = _vc(pick, _active_for_charter)
+            if not _ok7:
+                logger.debug("Pick rejected: charter concentration: %s", _reason7)
+                return False
+    except Exception:  # pragma: no cover - never let charter cap fail the gate
+        pass
+
     # Must not be closed/resolved
     status = str(pick.get("status", "")).upper().strip()
     if status and status not in {"OPEN", "ACTIVE", "PENDING", "LIVE", ""}:
@@ -5698,6 +5732,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     )
     if score < _min_score and not _forward_bypass and not _pair_exc_active:
         return False
+
+    # ETF elite_score floor enforcement (swarm round 3 finding 2026-05-13).
+    # Reports/swarm_round_2_etf_commodity_triage_2026-05-13.md identified
+    # that goldmine_stocks emitted an ETF pick with elite_score=20 (far
+    # below the documented ETF floor of 50). The floor was documented but
+    # never enforced. This is the admission-time root-cause fix, NOT a
+    # strategy blacklist — picks from any system are rejected for an ETF
+    # asset class if their elite_score is below ETF_ELITE_FLOOR.
+    if _ac == "ETF":
+        try:
+            _etf_elite = float(pick.get("elite_score", 0) or 0)
+        except (TypeError, ValueError):
+            _etf_elite = 0.0
+        _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "50") or 50)
+        if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
+            logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
+                         _etf_elite, _etf_floor)
+            return False
 
     # Golden criteria disqualifiers — picks that empirically lose
     mode = str(pick.get("mode", pick.get("trade_mode", "")) or "").upper()

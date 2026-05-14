@@ -59,8 +59,11 @@ def test_signal_none_when_neutral_mvrv():
 
 
 def test_proxy_mvrv_zscore_negative_on_dip():
-    # 180 flat prices at 100, then sharp dip to 50 -> very negative z at last index
-    closes = [100.0] * 180 + [50.0]
+    # 180 slowly-rising prices then sharp dip to 50 -> very negative z at last
+    # index. The window must have non-zero variance; flat 100s produce std=0
+    # and the function correctly skips that index per its zero-variance guard
+    # at tools/backtest_crypto_onchain.py line ~150.
+    closes = [100.0 + 0.01 * i for i in range(180)] + [50.0]
     dates = [f"d{i}" for i in range(len(closes))]
     out = mod._build_proxy_mvrv(closes, dates)
     assert dates[-1] in out

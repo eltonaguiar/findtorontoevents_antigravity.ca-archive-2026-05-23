@@ -67,6 +67,14 @@ jobs:
           echo '=== STEP 2: Push merged changes ==='
           if [ ${#CHANGED_FILES[@]} -gt 0 ]; then
             git add "${CHANGED_FILES[@]}"
+            # Guard against the "restored from remote -> identical content" case:
+            # git show pulls bytes that match HEAD, so the working tree is dirty
+            # but the index has no diff, and `git commit` exits 1 under set -e.
+            # Skip the commit + push when nothing actually changed.
+            if git diff --cached --quiet; then
+              echo 'No effective changes after restore — nothing to push'
+              exit 0
+            fi
             git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
 
             if ! git pull --rebase origin main; then
