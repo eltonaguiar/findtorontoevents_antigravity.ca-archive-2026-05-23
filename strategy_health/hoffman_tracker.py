@@ -50,12 +50,28 @@ GEMINI_STRATEGIES = [
 
 
 def get_connection():
-    return pymysql.connect(
-        host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
-        database=MYSQL_DB, charset="utf8mb4",
-        cursorclass=pymysql.cursors.DictCursor,
-        connect_timeout=15, read_timeout=30,
-    )
+    # Use tools.db_env.get_stocks_creds so credentials follow the 2026-05-13
+    # rotation runbook (DB_PASS_STOCKS new-name -> MYSQL_PASSWORD legacy
+    # fallback). Previously this function bound to the legacy
+    # strategy_health.config.MYSQL_PASSWORD module-level constant which silently
+    # broke after the secret rotation. See docs/DB_ROTATION_RUNBOOK_2026-05-13.md.
+    try:
+        from tools.db_env import get_stocks_creds
+        creds = get_stocks_creds()
+        creds.setdefault("charset", "utf8mb4")
+        creds.setdefault("cursorclass", pymysql.cursors.DictCursor)
+        creds.setdefault("connect_timeout", 15)
+        creds.setdefault("read_timeout", 30)
+        return pymysql.connect(**creds)
+    except Exception:
+        # Fall back to the legacy path so a missing tools/db_env import does not
+        # break local dev. Production credentials should always hit get_stocks_creds.
+        return pymysql.connect(
+            host=MYSQL_HOST, user=MYSQL_USER, password=MYSQL_PASSWORD,
+            database=MYSQL_DB, charset="utf8mb4",
+            cursorclass=pymysql.cursors.DictCursor,
+            connect_timeout=15, read_timeout=30,
+        )
 
 
 def fetch_gemini_strategy_metrics(conn) -> list:
