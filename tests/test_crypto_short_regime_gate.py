@@ -119,14 +119,16 @@ def test_default_off_explicitly_zero_no_block(monkeypatch) -> None:
 
 
 def test_default_off_active_gate_no_short_specific_rejection(monkeypatch) -> None:
-    """With both flags off, the regime-gate must not contribute a rejection
-    reason at the active-gate level. We don't assert overall pass — other
-    unrelated gates may still reject a synthetic pick — but flipping the gate
-    OFF must produce a result no stricter than flipping it nonexistent."""
+    """With both flags explicitly off (=0), the regime-gate must not contribute
+    a rejection reason. Note: as of 2026-05-13 the default for
+    CRYPTO_SHORT_REGIME_GATE_ENABLED changed to '1' (ON) per 4/4 swarm
+    consensus. This test pins the explicit-zero path."""
     _clear_short_flags(monkeypatch)
+    # Explicitly disable the regime gate (default is now '1'/ON since 2026-05-13)
+    monkeypatch.setenv("CRYPTO_SHORT_REGIME_GATE_ENABLED", "0")
     monkeypatch.setattr(
         qg, "_is_crypto_bull_regime", lambda: True
-    )  # would-be bull regime — but flags off ÔåÆ should not block
+    )  # would-be bull regime — but flag=0 → should not block
     pick = _crypto_short_pick()
     # Helper directly: must return None
     assert _crypto_short_gate_block_reason(pick) is None
