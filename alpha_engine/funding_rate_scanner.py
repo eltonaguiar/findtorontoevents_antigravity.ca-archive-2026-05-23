@@ -38,9 +38,22 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
+# 2026-05-14: Expanded 10→30 symbols (swarm Round A P1, CoinGlass/Binance failover)
+# Prioritized by market cap + signal quality (top CRYPTO performers in dashboard)
 SYMBOLS = [
-    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "AVAXUSDT",
-    "LINKUSDT", "DOGEUSDT", "XRPUSDT", "ADAUSDT", "MATICUSDT",
+    # Majors
+    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+    # Layer 1 high-cap
+    "ADAUSDT", "AVAXUSDT", "DOTUSDT", "NEARUSDT", "ATOMUSDT",
+    "TONUSDT", "SUIUSDT", "APTUSDT", "INJUSDT", "HYPEUSDT",
+    # DeFi (top performers: DYDX PF 58, BNB PF 56 in dashboard)
+    "DYDXUSDT", "AAVEUSDT", "UNIUSDT", "LINKUSDT", "LDOUSDT",
+    # High-momentum / trending
+    "RENDERUSDT", "TAOUSDT", "FETUSDT", "ARBUSDT", "OPUSDT",
+    # Meme / high-vol (useful for funding rate extremes)
+    "DOGEUSDT", "PEPEUSDT", "WIFUSDT",
+    # Payments
+    "XLMUSDT", "LTCUSDT",
 ]
 
 FAPI_BASES = [

@@ -180,3 +180,146 @@ def get_unified_breaker_state() -> dict:
             "macro_state": macro_state,
         },
     }
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 4-Tier Circuit Breaker (swarm Round C synthesis 2026-05-14)
+# Integrates: drift gate + open-bloat + WR decay + existing GREEN/YELLOW/RED/HALT
+# ──────────────────────────────────────────────────────────────────────────────
+def four_tier_circuit_check(
+    active_picks: list[dict] | None = None,
+    closed_picks: list[dict] | None = None,
+) -> dict:
+    """Unified 4-tier circuit breaker integrating all monitoring checks.
+
+    Tiers (swarm Round C design):
+      T1 (ALERT):  Warn but take no automatic action
+      T2 (REDUCE): Reduce new sizing to 50% of normal
+      T3 (PAUSE):  Pause per-class emissions (CRYPTO/FOREX) or global pause
+      T4 (HALT):   Global pause — manual human review required for resume
+
+    Triggers:
+      Drift ratio (KS_D/critical):
+        > 3.0  → T3 PAUSE CRYPTO/FOREX
+        > 6.0  → T4 HALT all classes
+      Open-bloat ratio:
+        > 90%  → T1 ALERT
+        > 95%  → T3 PAUSE per affected class
+      System WR (last 50):
+        < 40%  → T2 REDUCE
+        < 35%  → T4 HALT
+      Existing GREEN/YELLOW/RED/HALT aggregator:
+        YELLOW → T1 ALERT
+        RED    → T2 REDUCE
+        HALT   → T4 HALT
+
+    Returns:
+        {
+            "tier": 1|2|3|4,
+            "action": "ALERT|REDUCE|PAUSE|HALT",
+            "scope": "global|class_list",
+            "paused_classes": ["CRYPTO", "FOREX"],
+            "reasons": [...],
+            "drift_ratio": float,
+            "open_bloat_pct": float,
+            "auto_resume": str,  # condition for T1-T3; "MANUAL_ONLY" for T4
+        }
+    """
+    active_picks = active_picks or []
+    closed_picks = closed_picks or []
+    reasons: list[str] = []
+    tier = 0  # start at no action
+    paused_classes: list[str] = []
+
+    # --- Check 1: Concept drift ratio ---
+    drift_ratio = 0.0
+    try:
+        import sys, os
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "audit_trail"))
+        from quality_gates import _get_concept_drift_ratio
+        drift_ratio = _get_concept_drift_ratio()
+    except Exception:
+        pass
+
+    if drift_ratio > 6.0:
+        tier = max(tier, 4)
+        reasons.append(f"SEVERE drift: KS_D/critical={drift_ratio:.1f}x > 6.0 — all classes at risk")
+    elif drift_ratio > 3.0:
+        tier = max(tier, 3)
+        paused_classes = list(set(paused_classes + ["CRYPTO", "FOREX"]))
+        reasons.append(f"Drift pause: KS_D/critical={drift_ratio:.1f}x > 3.0 — CRYPTO+FOREX paused")
+
+    # --- Check 2: Open-bloat ratio ---
+    open_bloat_pct = 0.0
+    try:
+        from quality_gates import check_open_bloat_health
+        if active_picks:
+            bloat = check_open_bloat_health(active_picks)
+            open_bloat_pct = bloat.get("open_pct", 0.0)
+            if bloat["status"] == "pause":
+                tier = max(tier, 3)
+                # Pause worst offender classes
+                for cls, cd in bloat.get("by_class", {}).items():
+                    if cd.get("open_pct", 0) >= 0.95:
+                        paused_classes = list(set(paused_classes + [cls]))
+                reasons.append(f"Open bloat {open_bloat_pct:.0%}: WR data unreliable")
+            elif bloat["status"] == "warn":
+                tier = max(tier, 1)
+                reasons.append(f"Open bloat {open_bloat_pct:.0%}: approaching pause threshold")
+    except Exception:
+        pass
+
+    # --- Check 3: Recent WR (last 50 closed picks) ---
+    recent_wr = None
+    if len(closed_picks) >= 20:
+        try:
+            recent = closed_picks[-50:]
+            wins = sum(1 for p in recent if float(p.get("pnl_pct", 0) or 0) > 0)
+            recent_wr = wins / len(recent)
+            if recent_wr < 0.35:
+                tier = max(tier, 4)
+                reasons.append(f"System WR {recent_wr:.1%} < 35% (last {len(recent)} trades) — HALT")
+            elif recent_wr < 0.40:
+                tier = max(tier, 2)
+                reasons.append(f"System WR {recent_wr:.1%} < 40% — reduce sizing 50%")
+        except Exception:
+            pass
+
+    # --- Check 4: Existing aggregator (GREEN/YELLOW/RED/HALT) ---
+    try:
+        agg = get_unified_circuit_state()
+        agg_level = agg.get("level", "GREEN")
+        if agg_level == "HALT":
+            tier = max(tier, 4)
+            reasons.append(f"Portfolio/drawdown breaker: HALT — {'; '.join(agg.get('reasons', []))[:80]}")
+        elif agg_level == "RED":
+            tier = max(tier, 2)
+            reasons.append(f"Portfolio/drawdown breaker: RED — reduce sizing")
+        elif agg_level == "YELLOW":
+            tier = max(tier, 1)
+            reasons.append(f"Portfolio/drawdown breaker: YELLOW — alert")
+    except Exception:
+        pass
+
+    # --- Map tier to action / scope ---
+    tier_map = {
+        0: ("HEALTHY", "global", "OK"),
+        1: ("ALERT", "global", "resolve_on_next_clean_scan"),
+        2: ("REDUCE", "global", "auto_resume_when_WR>45pct"),
+        3: ("PAUSE", f"classes:{','.join(paused_classes) or 'affected'}", "auto_resume_when_ratio<2.0"),
+        4: ("HALT", "global", "MANUAL_ONLY"),
+    }
+    action, scope, auto_resume = tier_map.get(tier, tier_map[0])
+
+    return {
+        "tier": tier,
+        "action": action,
+        "scope": scope,
+        "paused_classes": paused_classes,
+        "reasons": reasons,
+        "drift_ratio": round(drift_ratio, 3),
+        "open_bloat_pct": round(open_bloat_pct, 4),
+        "recent_wr": round(recent_wr, 3) if recent_wr is not None else None,
+        "auto_resume": auto_resume,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
