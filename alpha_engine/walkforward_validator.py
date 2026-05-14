@@ -196,7 +196,16 @@ DEFAULT_CLASS_WF_CONFIG: dict[str, dict[str, int]] = {
     "COMMODITY": {"min_trades":  20, "train_size":  10, "test_size":   5, "step":  3},
     "EQUITY":    {"min_trades": 150, "train_size":  80, "test_size":  40, "step": 20},
     "ETF":       {"min_trades":  60, "train_size":  40, "test_size":  20, "step": 10},
-    # BOND, FUTURES: skipped (n typically < min) — handled by min_trades guard.
+    # BOND added 2026-05-14: post-resolver n=12 in recent_closed (per money-
+    # maker-ready audit). min_trades=5 produces ~3 folds at test_size=2 — std
+    # will be wide, but at least the class appears in walkforward.by_class
+    # instead of being silently absent. Revisit when BOND n >= 30.
+    "BOND":      {"min_trades":   5, "train_size":   3, "test_size":   2, "step":  1},
+    # FUTURES added 2026-05-14 as placeholder: n=0 closed today, so
+    # walk_forward_by_class returns folds=0 gracefully. Once PR #946 + #949
+    # land and FUTURES picks start closing, this entry activates without a
+    # second code change.
+    "FUTURES":   {"min_trades":   5, "train_size":   3, "test_size":   2, "step":  1},
 }
 
 

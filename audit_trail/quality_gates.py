@@ -4215,18 +4215,28 @@ _SOURCE_SYSTEM_SCORES = {
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
     # 2026-04: Over-penalized source — luxalgo_confluence (64.4% WR) gets 0 source bonus
     # 2026-05-09: DOWNSIZED 10 → 5 per swarm 4/4 — volume vampire.
-    # 30d: n=746, PF 1.12, sum +97.3 (vs battleground n=107 sum +418). 5-7x
-    # alpha dilution by volume. Score reduction signals lower priority to
-    # picks router; volume cap at workflow level is a separate follow-up.
-    "luxalgo_filters": 5,
+    # 2026-05-13: FURTHER DOWNSIZED 5 → -8 per live /audit recompute.
+    # recent_closed verdict-grade window (n=3500, generated_at 2026-05-13T23:19Z):
+    # CRYPTO luxalgo_filters n=665, WR 43.6%, PF 0.99, net_pnl -8.6pp.
+    # Biggest-volume / smallest-edge pool by pp-loss in the entire system;
+    # demote so the router prefers any other CRYPTO source over it.
+    "luxalgo_filters": -8,
     # ── 2026-04-15: Missing source_system entries added (edge audit P1 fix) ──
     # Proven winners
     "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
     "signal_engine_mutations": 12,  # 63.6% WR, +0.96% avg PnL, n=11
     "super_signals": 8,  # 55.7% WR, +0.72% avg PnL, n=122
     "aggregated_picks": 6,  # 50.0% WR, +0.71% avg PnL, n=10
-    # Slight positive / large volume
-    "kimi_riseoftheclaw": 4,  # 44.7% WR, +0.30% avg PnL, n=273 (huge volume, marginal edge)
+    # 2026-05-13: UPSIZED 4 → 15 per live /audit recompute. recent_closed
+    # verdict-grade window shows kimi_riseoftheclaw is the platform's quiet
+    # multi-class hero, top contributor by net pnl across 3 classes:
+    #   EQUITY n=206, WR 56.8%, PF 2.09, net +335pp  ← #1 platform contributor
+    #   CRYPTO n=94,  WR 58.1%, PF 1.70, net +108pp
+    #   ETF    n=95,  WR 56.8%, PF 1.51, net +47.5pp
+    # Old 2026-04-15 comment ("44.7% WR, +0.30% avg PnL, n=273, marginal edge")
+    # was based on a different sample and is now stale; the live data
+    # disagrees on WR (+12pp), PF (+1.4x), and net pnl per trade by 4-7x.
+    "kimi_riseoftheclaw": 15,
     "baby_strats_forward": 2,  # 44.4% WR, +0.01% avg PnL, n=162 (huge volume, flat)
     "dna_winner_picks": 2,  # 41.7% WR, +0.14% avg PnL, n=24
     # Proven losers
@@ -4507,6 +4517,36 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if is_corrupted_outcome_row(pick):
         logger.debug("Pick rejected: known corrupted outcome row")
         return False
+
+    # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
+    # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
+    # reproduces a directional inversion on CRYPTO:
+    #   bottom band (0-25% confidence) WR 53.7%
+    #   top band    (85-100% confidence) WR 34.5%
+    #   inversion ≈ 19pp (top-band n=58, bootstrap CI ±12pp)
+    # The wrong-sign on the top band means high-confidence CRYPTO picks
+    # are anti-predictive. Reject CRYPTO picks with confidence > 0.85 at
+    # admission. Kill-switch: env CRYPTO_HIGH_CONF_GUARD_ENABLED=0.
+    # Non-CRYPTO classes are unaffected (no reproduced inversion there).
+    try:
+        import os as _os_chc
+        _chc_enabled = (_os_chc.environ.get(
+            "CRYPTO_HIGH_CONF_GUARD_ENABLED", "1") or "1") not in ("0","false","FALSE","False")
+        if _chc_enabled:
+            _ac_chc = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+            if _ac_chc == "CRYPTO":
+                try:
+                    _conf_chc = float(pick.get("confidence", 0) or 0)
+                except (TypeError, ValueError):
+                    _conf_chc = 0.0
+                if _conf_chc > 0.85:
+                    logger.debug(
+                        "Pick rejected: CRYPTO confidence=%.3f > 0.85 (inversion guard)",
+                        _conf_chc)
+                    return False
+    except Exception:
+        # Fail-open: if the guard itself errors, do not block picks.
+        pass
 
     # Concentration cap (opt-in, default OFF). Wire-Up Rule: caller is
     # this function — `audit_trail/quality_gates.py::passes_active_gate`.
@@ -5736,16 +5776,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # ETF elite_score floor enforcement (swarm round 3 finding 2026-05-13).
     # Reports/swarm_round_2_etf_commodity_triage_2026-05-13.md identified
     # that goldmine_stocks emitted an ETF pick with elite_score=20 (far
-    # below the documented ETF floor of 50). The floor was documented but
-    # never enforced. This is the admission-time root-cause fix, NOT a
-    # strategy blacklist — picks from any system are rejected for an ETF
-    # asset class if their elite_score is below ETF_ELITE_FLOOR.
+    # below the documented ETF floor). The floor was documented but never
+    # enforced. This is the admission-time root-cause fix, NOT a strategy
+    # blacklist — picks from any system are rejected for an ETF asset class
+    # if their elite_score is below ETF_ELITE_FLOOR.
+    #
+    # 2026-05-14 default 50 → 35 per /audit recompute (live data 23:19Z):
+    # ETF n=106, WR 56.6%, PF 1.41; walk-forward OOS WR 74.0% with
+    # consistency 100%. ETF is the system's strongest walk-forward signal
+    # by consistency; v2 Supreme Plan P1-C tasks floor loosening to push
+    # PF over the T2 floor of 1.5 (currently 0.09 short). The
+    # forward_bypass guard at line ~5739-5742 still protects against
+    # weak-edge picks (requires n>=50 @ WR>=50% or n>=30 @ WR>=55%).
     if _ac == "ETF":
         try:
             _etf_elite = float(pick.get("elite_score", 0) or 0)
         except (TypeError, ValueError):
             _etf_elite = 0.0
-        _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "50") or 50)
+        _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "35") or 35)
         if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
             logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
                          _etf_elite, _etf_floor)
