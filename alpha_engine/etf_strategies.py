@@ -182,10 +182,16 @@ def etf_sector_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
     """Faber 10-month SMA filter + 3-month sector momentum."""
     signals: list[dict] = []
 
-    # Sector ETFs (not bond/gold ETFs which have different dynamics)
-    sector_etfs = {k: v for k, v in ETF_SYMBOLS.items() if k in (
-        "XLK", "XLF", "XLE", "XLV", "IWM", "TLT", "HYG"
-    )}
+    # Sector ETFs (not bond/gold ETFs which have different dynamics).
+    # MMR audit 2026-05-14 (ETF deep-dive): TLT + HYG were intended sector
+    # rotation participants but they live in BOND_SYMBOLS, not ETF_SYMBOLS.
+    # The previous `ETF_SYMBOLS.items()` filter silently dropped both, leaving
+    # only 5 sectors (XLK/XLF/XLE/XLV/IWM) instead of the documented 7. Union
+    # ETF_SYMBOLS ∪ BOND_SYMBOLS so TLT/HYG resolve, then keep-only filter to
+    # the intended sector ticker list.
+    _wanted = {"XLK", "XLF", "XLE", "XLV", "IWM", "TLT", "HYG"}
+    _all = {**ETF_SYMBOLS, **BOND_SYMBOLS}
+    sector_etfs = {k: v for k, v in _all.items() if k in _wanted}
 
     scored: list[tuple[float, str, float, pd.DataFrame]] = []
 
