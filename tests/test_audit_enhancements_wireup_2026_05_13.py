@@ -59,17 +59,31 @@ def _clear_env(monkeypatch):
 
 # ---- per_asset_class_predictor wire-up -----------------------------------
 
-def test_smart_score_flag_off_preserves_legacy_path():
-    """Default-OFF: no overlay applied. Two consecutive calls must
-    return the same value (no random state, no shadow stamping)."""
+def test_smart_score_explicit_off_preserves_legacy_path(monkeypatch):
+    """When BOTH env flags explicitly set to '0' the overlay is skipped
+    entirely — no shadow stamping, return value is legacy clamped."""
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_ENABLED", "0")
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_SHADOW", "0")
     p = _pick()
     s1 = qg.calculate_smart_score(p)
     s2 = qg.calculate_smart_score(p)
     assert s1 == s2
     assert isinstance(s1, float)
     assert 0.0 <= s1 <= 100.0
-    # Default-OFF must NOT stamp the shadow field
     assert "smart_score_v2_shadow" not in p
+
+
+def test_smart_score_default_now_stamps_shadow_2026_05_13():
+    """After 2026-05-13 default flip, no env override means shadow mode is
+    ON: the pick gets stamped with smart_score_v2_shadow but the return
+    value is still the legacy clamped score (no live behavior change)."""
+    p = _pick()
+    s = qg.calculate_smart_score(p)
+    assert isinstance(s, float)
+    assert 0.0 <= s <= 100.0
+    # Default-ON stamps the shadow field
+    assert "smart_score_v2_shadow" in p
+    assert 0.0 <= p["smart_score_v2_shadow"] <= 100.0
 
 
 def test_smart_score_shadow_mode_stamps_but_returns_legacy(monkeypatch):
@@ -87,15 +101,14 @@ def test_smart_score_shadow_mode_stamps_but_returns_legacy(monkeypatch):
 
 
 def test_smart_score_active_mode_can_diverge_from_legacy(monkeypatch):
+    """Live blend mode requires both ENABLED=1 AND SHADOW=0 (post-2026-05-13
+    default-flip)."""
     monkeypatch.setenv("PER_ASSET_CLASS_SCORING_ENABLED", "1")
-    # Pick that is deliberately weak on elite_score (NOISE) but strong
-    # on trust_score (STRONG). Per-class predictor should re-weight
-    # away from legacy.
+    monkeypatch.setenv("PER_ASSET_CLASS_SCORING_SHADOW", "0")
     p_active = _pick(elite_score=10.0, trust_score=95.0, confidence=0.10)
     s_active = qg.calculate_smart_score(p_active)
-    # Sanity: still in range
     assert 0.0 <= s_active <= 100.0
-    # Shadow field NOT stamped in active mode
+    # Shadow field NOT stamped in live blend mode
     assert "smart_score_v2_shadow" not in p_active
 
 
