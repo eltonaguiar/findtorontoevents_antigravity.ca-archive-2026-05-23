@@ -33,6 +33,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+# Wire-up: EIA Wednesday proxy from new_equity_commodity_strategies_20
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "alpha_engine"))
+    from new_equity_commodity_strategies_20 import energy_eia_inventory_proxy as _eia_proxy
+    _EIA_AVAILABLE = True
+except Exception:
+    _EIA_AVAILABLE = False
+    _eia_proxy = None
+
 try:
     import yfinance as yf
 except ImportError:
@@ -1846,6 +1855,7 @@ COMMODITY_CROSS_STRATEGIES = {
     "futures_momentum": futures_momentum,
     "precious_metals_momentum": precious_metals_momentum,
     "energy_sector_rotation": energy_sector_rotation,
+    **( {"energy_eia_inventory_proxy": _eia_proxy} if _EIA_AVAILABLE else {} ),
 }
 
 
