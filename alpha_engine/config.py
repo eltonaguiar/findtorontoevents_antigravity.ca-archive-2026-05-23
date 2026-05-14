@@ -1656,6 +1656,7 @@ STRATEGY_FAMILIES: dict[str, str] = {
     "intermarket_risk_on":              "sentiment",
     "support_resistance_bounce":        "structure",
     "connors_rsi2_scanner":             "momentum",
+    "connors_rsi2_short_scanner":       "momentum",  # MMR P0 short mirror (2026-05-14)
     "triple_rsi_scanner":               "momentum",
     "vix_spike_reversal_scanner":       "sentiment",
     "turn_of_month_scanner":            "sentiment",
