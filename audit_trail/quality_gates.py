@@ -983,7 +983,7 @@ PERMANENTLY_KILLED_STRATEGIES = {
     "futures_momentum",      # 0% WR on 56 closed, PF 0.00, KILLED 2026-05-06
     # Day-2 audit kills (2026-05-06): Large-n bleeders at PF < 1.0
     "combined_confidence",   # 52.2% WR, PF 0.28, n=23 — wins-it-all-loses-it pattern
-    # "forex_rsi2_mean_reversion",  # TEMP UNBLOCKED 2026-05-08: 43.3% WR on phantom-expired data. Re-evaluate after resolver fix.
+    "forex_rsi2_mean_reversion",  # RE-BLOCKED 2026-05-13 (post-resolver-v2): n=84 trailing-14d, WR 7.1%, PF 0.09, avg PnL -0.42%. Largest FOREX drag: removing lifts FOREX 14d WR 23.2->46.6%, PF 0.67->1.71. Connors & Alvarez RSI(2) failed empirically on majors post-resolver-v2.
     "cta_commodity_momentum_term",  # 36.2% WR, PF 0.02, n=47 — total bleed (confirms SLV/USO cancel)
     "smart_money_accumulation",  # 20.0% WR, PF 0.20, n=5 — structural loser
     # 2026-04-05: REMOVED from killed — consensus variants producing +2.2% to +4.6% winners on EQUITY class
@@ -1421,6 +1421,9 @@ BLOCKED_STRATEGIES = {
     # ETF: all strategies losing — block at asset class level instead
     ("extreme_oversold_bounce", "ETF"), # 0% WR, n=5
     ("vix_reversal", "ETF"),            # 33% WR, PF 0.02, n=6
+    # 2026-05-13: forex_rsi2_mean_reversion re-blocked post-resolver-v2.
+    # n=84 trailing-14d, WR 7.1%, PF 0.09, avg PnL -0.42%. See PERMANENTLY_KILLED_STRATEGIES.
+    ("forex_rsi2_mean_reversion", "FOREX"),
     # 2026-04-14 edge-discovery sweep (see updates/2026-04-14-edge-discovery-and-plan.md)
     # Strategies below were scanned from the ~3,500-pick closed ledger (n >= 30).
     # Most: WR < 35% and/or PF < 0.65. Exception: Short-Term Reversal has PF 1.07 but
