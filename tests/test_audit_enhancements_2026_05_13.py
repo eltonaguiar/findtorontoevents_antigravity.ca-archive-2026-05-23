@@ -309,22 +309,40 @@ def test_blend_with_base():
     assert abs(blended - (0.5 * new + 10.0)) < 1e-6
 
 
-def test_env_flag_default_off():
-    """is_enabled() must default to False without env override."""
+def test_env_flag_default_on_2026_05_13():
+    """is_enabled() defaults to True since the 2026-05-13 shadow-mode flip.
+    Override: PER_ASSET_CLASS_SCORING_ENABLED=0 fully disables overlay."""
     saved = os.environ.pop("PER_ASSET_CLASS_SCORING_ENABLED", None)
     try:
-        assert pacp.is_enabled() is False
+        assert pacp.is_enabled() is True
     finally:
         if saved is not None:
             os.environ["PER_ASSET_CLASS_SCORING_ENABLED"] = saved
 
 
-def test_env_flag_respects_one():
-    os.environ["PER_ASSET_CLASS_SCORING_ENABLED"] = "1"
+def test_env_flag_explicit_zero_disables():
+    os.environ["PER_ASSET_CLASS_SCORING_ENABLED"] = "0"
     try:
-        assert pacp.is_enabled() is True
+        assert pacp.is_enabled() is False
     finally:
         del os.environ["PER_ASSET_CLASS_SCORING_ENABLED"]
+
+
+def test_shadow_mode_default_on_2026_05_13():
+    saved = os.environ.pop("PER_ASSET_CLASS_SCORING_SHADOW", None)
+    try:
+        assert pacp.is_shadow_mode() is True
+    finally:
+        if saved is not None:
+            os.environ["PER_ASSET_CLASS_SCORING_SHADOW"] = saved
+
+
+def test_shadow_mode_explicit_zero_disables():
+    os.environ["PER_ASSET_CLASS_SCORING_SHADOW"] = "0"
+    try:
+        assert pacp.is_shadow_mode() is False
+    finally:
+        del os.environ["PER_ASSET_CLASS_SCORING_SHADOW"]
 
 
 def test_confidence_in_percent_scale_is_normalized():

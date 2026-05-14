@@ -291,12 +291,15 @@ def per_asset_class_smart_score(pick: dict,
 
 
 def is_enabled() -> bool:
-    """Env-flag gate. Default OFF. Set ``PER_ASSET_CLASS_SCORING_ENABLED=1``
-    to activate when wired into ``calculate_smart_score``."""
-    return os.environ.get("PER_ASSET_CLASS_SCORING_ENABLED", "0") == "1"
+    """Default ON as of 2026-05-13 (shadow-only by default — see is_shadow_mode).
+    Override: ``PER_ASSET_CLASS_SCORING_ENABLED=0`` fully disables the overlay."""
+    return os.environ.get("PER_ASSET_CLASS_SCORING_ENABLED", "1") == "1"
 
 
 def is_shadow_mode() -> bool:
-    """Shadow mode: compute new score for logging but do not return it
-    as the production score. Used during 14-day soak."""
-    return os.environ.get("PER_ASSET_CLASS_SCORING_SHADOW", "0") == "1"
+    """Default ON as of 2026-05-13: stamps ``smart_score_v2_shadow`` on pick
+    dicts but returns the legacy clamped score (no live behavior change).
+    Starts the 14d data-collection soak required by the activation playbook
+    in reports/audit_enhancements_2026-05-13/SYNTHESIS.md. Override to flip
+    to live blending: ``PER_ASSET_CLASS_SCORING_SHADOW=0``."""
+    return os.environ.get("PER_ASSET_CLASS_SCORING_SHADOW", "1") == "1"
