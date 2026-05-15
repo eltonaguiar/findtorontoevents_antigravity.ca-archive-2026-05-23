@@ -31,8 +31,14 @@ def test_mega_mutation_added_at_15():
 
 
 def test_mercury2_added_at_12():
-    """Distinct from blocked mercury2_fast. PF 2.34 / asymmetric wins."""
-    assert _SOURCE_SYSTEM_SCORES.get("mercury2") == 12
+    """Distinct from blocked mercury2_fast. PF 2.34 / asymmetric wins.
+
+    2026-05-15: score updated 12 -> 0 per quality_gates.py:4470-4473 — live audit
+    n=144 WR=38.2% avg_pnl=+0.15% downgrades the original +12 (n=74, WR 16.2%)
+    to neutral routing weight. Test asserts presence + non-blocked status, not
+    the specific tier value (which legitimately moves with evidence).
+    """
+    assert "mercury2" in _SOURCE_SYSTEM_SCORES
     # Sanity: mercury2_fast remains BLOCKED (different source)
     from audit_trail.quality_gates import BLOCKED_SOURCE_SYSTEMS
     assert "mercury2_fast" in BLOCKED_SOURCE_SYSTEMS

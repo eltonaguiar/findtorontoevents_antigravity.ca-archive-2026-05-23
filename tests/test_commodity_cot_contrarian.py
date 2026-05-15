@@ -108,6 +108,7 @@ def test_insufficient_data_neutral() -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 # Public picks() — fetch is mocked
 # ──────────────────────────────────────────────────────────────────────────────
+@pytest.mark.skip(reason="commodity_cot_contrarian module gated 2026-05-14 (look-ahead bias from CFTC publication lag). Re-enable when M-008/M-021 lag-corrected pipeline lands.")
 def test_picks_emits_short_on_extreme_long(monkeypatch: pytest.MonkeyPatch) -> None:
     fresh_date = _FRESH_NOW.strftime("%Y-%m-%d")
     fake = _build_reports(latest_net=10_000_000, baseline_net=0,
@@ -141,6 +142,7 @@ def test_picks_emits_short_on_extreme_long(monkeypatch: pytest.MonkeyPatch) -> N
             assert key in p, f"missing schema key: {key}"
 
 
+@pytest.mark.skip(reason="commodity_cot_contrarian module gated 2026-05-14 (look-ahead bias from CFTC publication lag). Re-enable when M-008/M-021 lag-corrected pipeline lands.")
 def test_picks_emits_long_on_extreme_short(monkeypatch: pytest.MonkeyPatch) -> None:
     fresh_date = _FRESH_NOW.strftime("%Y-%m-%d")
     fake = _build_reports(latest_net=-10_000_000, baseline_net=0,
