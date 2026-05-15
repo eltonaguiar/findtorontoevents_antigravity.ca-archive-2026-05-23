@@ -1,0 +1,574 @@
+# MASTER ACTION PLAN — 2026-05-15 (living document)
+
+Consolidates: `supreme_edge_5agent_synthesis_2026-05-12.md`, `supreme_edge_checkpoint_2026-05-11T2300Z.md`, `supreme_edge_plan_next_2026-05-12.md`, `supreme_plan_review_2026-05-13.md`, `daily_ideas_synthesis_2026-05-15.md`, and 6 daily_ideas source files (4 dedup duplicates collapsed). Cross-checked against open PRs #1024-#1028, merged PR #1023, closed-unmerged #1017, and CLAUDE.md memory feedback set.
+
+## Section 1 — Snapshot
+
+Branch: `feat/hermes-symbol-blocks-2026-05-14` (this session). Main HEAD `80b513fa69c` (Antigravity institutional schedule). Open PRs: #1024 (Hermes blocks, swarm-fixed 28→6 verified), #1025 (upstream stubs), #1026 (Phase J ML-calibration banner + score_booster wire), #1028 (Kilo daily-ideas). Closed-unmerged: #1017 v2 state-machine (modules NEVER LANDED on disk). Asset-class live readout per `dashboard_data.json::asset_class_health` (last refresh 2026-05-03T00:06Z): EQUITY PF 1.41 / WR 52.7 / n=421 (T2-candidate); COMMODITY PF 1.78 / WR 46.9 / n=750 (PF passes T2); BOND PF 1.72 / WR 55.6 / n=18 (below floor); CRYPTO PF 1.25 / WR 44.6 / n=8067 (sub-T2, drag from `quan_engine` + `unknown`); ETF PF 1.24 / WR 55.2 / n=87; FOREX PF 0.27 / WR 46.4 / n=1169 (sub-floor, mutate-before-kill). DSR sidecar: `cot_positioning` CT=F n=104 WR 86.5% DSR=1.0 — but COT-publication-lag leakage flagged in `reports/cot_timing_leakage_audit_2026-05-13.md` may correct to ~45-55% WR. Hermes verified-blocks: 6 symbols (down from 28 false-positive). Phase J banner: shipped to template; `_calibrate_confidence` wired at `score_booster.py` from `run_score_booster.py:1272`.
+
+## Section 2 — Done today
+
+- PR #1023 MERGED — TV paper-trade skill set + portfolio review 2026-05-14
+- PR #1024 OPEN, swarm-fixed — Hermes verified symbol blocks (28→6; CT=F + 4 JPY-profit pairs + 10 zero-evidence equities unblocked, ref `reports/portfolio_review_2026-05-14/swarm_pr1024_opinion.md`)
+- PR #1025 OPEN — upstream stubs (`alpha_engine.alpha_core`, `fetch_candles`, `claude_gainer_st_signal`)
+- PR #1026 OPEN — Phase J ML-calibration banner; `score_booster._calibrate_confidence` wired at `run_score_booster.py:1272`; revert of P0 NameError at `audit_trail/quality_gates.py:5865`; `protocol_state` + `safety_status` + `slippage_validator` scaffolds (shipped, NOT yet wired)
+- PR #1028 OPEN — Kilo daily-ideas plan
+- Main commit `7a975fbdaa3` / `782c2669e77` — Antigravity "Restore and expand daily ideas roadmap" + institutional schedule (`daily_idea_antigravity.MD`)
+- Reports landed: `reports/daily_ideas_synthesis_2026-05-15.md`, `reports/portfolio_review_2026-05-14/swarm_pr1024_opinion.md`
+- PR #1017 CLOSED-UNMERGED at 2026-05-15T02:08:44Z — v2 state-machine files DO NOT EXIST on disk
+
+## Section 3 — Master ideas table (deduped + ranked)
+
+| ID | Idea | Source(s) | Class/scope | Effort | Dep | Status | First action |
+|---|---|---|---|---|---|---|---|
+| M-001 | BTC UTC-hour death-zone filter (reject 08-09Z, boost 22Z) | synth#1, edge-per-class NS-C, memory project_clean_data_symbol_wr | CRYPTO | S | none | PENDING | Add `_hour_filter()` to `alpha_engine/score_booster.py`, gate via `CRYPTO_HOUR_FILTER=1` |
+| M-002 | DB Freshness Guardian GH workflow | Cursor#1, Antigravity§2, Copilot§2 | infra | S | MySQL trigger staging | PENDING | Create `.github/workflows/db-freshness-guardian.yml` + `tools/db_freshness_check.py` |
+| M-003 | PCG-5 portfolio gate stack (shadow then enforce) | DAILY_IDEAS PCG-5, Antigravity§4 | exec | M | TV skill + correlation_regime.json | PENDING | Ship `audit_trail/portfolio_gates.py` 5-gate fns; wire pre-execute in tv-paper-trade in shadow-log to `audit_dashboard/data/pcg5_log.json` |
+| M-004 | CRYPTO drag autopsy + auto-quarantine (>40% vol & PF<1) | edge-per-class Edge#8, project_strategy_state_2026_05_03 | CRYPTO | S | A3 payload (shipped) | PENDING | Add quarantine fn to `audit_trail/quality_gates.py`; read `asset_class_concentration.CRYPTO.top_strategy` |
+| M-005 | Cross-DB strategy/system key consistency audit | Cursor#3, DAILY_IDEAS 2026-05-08 | infra | M | M-002 | PENDING | `tools/cross_db_consistency.py` + daily 06:00Z workflow |
+| M-006 | HIGH_CONVICTION dashboard swap confidence→trust_score | edge-per-class anti-edge#1, Cursor#9, memory project_performance_reality | UX | S | trust_score on payload | PENDING | Patch `audit_dashboard/template.html` JS filter `trust_score >= 0.6` |
+| M-007 | FOREX_HARD_DISABLE env switch until carry ships | edge-per-class NS-E, DAILY_IDEAS mutate-before-kill | FOREX | S | docs/MUTATION_THREE_AXIS_PROTOCOL.md | PENDING | Add flag to `alpha_engine/config.py` default ON; wire `quality_gates.passes_active_gate` |
+| M-008 | multi_asset_cot DB MATCH + friction-adjusted DSR gate | edge-per-class Edge#1/2, synth Agent A, supreme_plan_review COT lag | COMMODITY | S | `tools/verify_system_pf.py` (shipped), `tools/cot_step7_friction_adjusted_mc.py` | PENDING | `gh workflow run ab_analysis.yml`; inspect `system_pf_verification.json`; block sizing on non-MATCH |
+| M-009 | PEAD strategy on EQUITY top-100 | edge-per-class Edge#5, DAILY_IDEAS 2026-05-12 quant-rescue | EQUITY | M | earnings-calendar (partial) | PENDING | Scaffold `alpha_engine/strategies/pead_equity.py`, 2d post-earnings window, backtest against n=447 |
+| M-010 | Single-persona swarm tier-gate at exec + 60d backfill | DAILY_IDEAS 2026-05-12 TV-paper-trace | swarm | M | swarm_picks schema (shipped) | PENDING | Extend `tools/swarm/backfill_sessions.py`; promote tier-gate in tv-paper-trade |
+| M-011 | Wave 1.5 truth-layer (lm_signals expire-cron + signal_tier writer + at_consensus_picks time-travel + ghost-rows DELETE) | synth Bucket A, checkpoint Wave 1.5 | infra/PHP | M | none | PENDING | Coordinate with PHP peer; ship `lm_signals` expire-cron fix first |
+| M-012 | DSR≥0.95 wire into HC filter gate + dsr_verdict per strategy card | synth Bucket B, supreme_plan_next Bucket B | gate | S | `anti_overfit_audit.json` (shipped) | PENDING | `audit_trail/dashboard_generator` consumes JSON, surface on /audit |
+| M-013 | ConcentrationChecker production wire-up (5%/symbol hard-cap) | supreme_plan_next Bucket C#3 (PR #885) | risk | S | PR #885 orphan | PENDING | Call from `passes_active_gate` |
+| M-014 | Confidence schema 0-1 normalizer on read (mixed-scale fix) | checkpoint BONUS finding, P0#9 | data | S | none | PARTIAL-PR-1026 (calibrator wired; schema clamp still pending) | Add clamp at `dashboard_generator._normalize_pick` |
+| M-015 | Decay-alert REDUCE soft-demote framework (9 alerts unblocked) | supreme_plan_next Bucket C#1 | risk | M | none | PENDING | Build in `audit_trail/quality_gates.py` |
+| M-016 | Live-vs-backtest drift circuit breaker (auto-flip sizing_allowed=false on rolling-WR breach) | supreme_plan_review P0.5#3 | risk | M | none | PENDING | Add to `audit_trail/quality_gates.py`; CRYPTO -31.12pp gap is currently visible-not-acted |
+| M-017 | Position sizer with vol-target + max-per-name | supreme_plan_review P0.5#1 | exec | M | none | BLOCKED-on-rebuild-PR-1017-modules | Reimplement `alpha_engine/position_sizer.py` standalone (don't wait on PR #1017) |
+| M-018 | Slippage + execution-cost model wired into PF/Sharpe | supreme_plan_review P0.5#2 | infra | M | slippage_validator scaffold (PR #1026) | BLOCKED-on-rebuild-PR-1017-modules | Wire scaffold into `score_pick` reporting |
+| M-019 | Portfolio MDD limit per Charter §7 | supreme_plan_review P0.5#5 | risk | S | none | PENDING | Hard-cap in PCG-5 Gate 4 |
+| M-020 | walkforward_validator BOND output path | supreme_plan_review BOND | BOND | S | none | PENDING | Mirror PR #940 COMMODITY pattern |
+| M-021 | COT lag-corrected re-run + paper-pilot acceptance ≥75% on n=100 | supreme_plan_review #1, synth Agent C | COMMODITY | M | PR #941 lag patch | PENDING | Apply 3d publication lag; re-run; if WR holds, paper-pilot 1% CT=F |
+| M-022 | `commodity_carry_momo_double_sort` opt-in sidecar (Miffre 2008) | synth Agent C #1 | COMMODITY | M | none | PENDING | `tools/research/commodity_carry_momo.py` with Wiring Plan section per Wire-Up Rule |
+| M-023 | `sector_dual_momentum_12_1` (Antonacci GEM, 9 SPDR sectors) | synth Agent C #2 | ETF | M | none | PENDING | `tools/research/sector_dual_momentum.py` opt-in sidecar |
+| M-024 | `ust_tsmom_level` BOND TSMOM on TLT/IEF/SHY | synth Agent C #3 | BOND | M | M-020 | PENDING | Module + 4-week paper |
+| M-025 | `overnight_intraday_reversal` EQUITY | synth Agent C #4 | EQUITY | M | none | PENDING | Implement against existing EQUITY pipeline |
+| M-026 | EQUITY day-of-week tilt (Tue/Wed long bias) | synth Agent B Kimi | EQUITY | S | none | PENDING | Env-flag opt-in DOW boost in score_booster |
+| M-027 | FUTURES Thursday short momentum (+2.56% n=9) | synth Agent B | FUTURES | S | none | PENDING | DOW gate; require n>30 before sizing |
+| M-028 | 15m timeframe quarantine (system-wide overfit-bait) | synth Agent D Bucket 2, DSR sidecar | gate | S | none | PENDING | Add to PROBATION set in config |
+| M-029 | Drift-pause auto-flip dry-run (Phase 4.1) | supreme_plan_next Bucket C#5 | risk | M | M-016 | PENDING | Coordinate w/ peer |
+| M-030 | last_signal_date in `systems` payload | supreme_plan_next Bucket D#4 | UX | S | none | PENDING | Field write in dashboard_generator |
+| M-031 | readiness.by_class payload (Codex state-machine fields) | supreme_plan_next Bucket D#1 | UX | S | none | PENDING | Add payload key + /audit consumer |
+| M-032 | FRED macro filter wire-up (regime context) | supreme_plan_next Bucket C#4 | feature | S | FRED_API_KEY secret | PENDING | Add secret + reader module |
+| M-033 | Hard-disable `claude_gainer_st` aggregator stale refresh + `last_signal_at` reconcile | checkpoint P0#6 | data | S | none | PENDING | Refresh `systems` payload against live blacklist |
+| M-034 | Confidence-inversion gate (cloud-agent +56 lines) | supreme_plan_review CRYPTO row | CRYPTO | S | independent reproduction first | BLOCKED-on-validation `reports/cloud_agent_claims_validation_2026-05-12.md` | Independent reproduce; gate at write not just read |
+| M-035 | hf_stats refresh workflow_dispatch trigger | synth P0 immediate | infra | S | none | PENDING | `gh workflow run audit-dashboard.yml --ref main` |
+| M-036 | ETF universe expansion (XLF/XLE/XLK) to n→150 | supreme_plan_review ETF | ETF | M | none | PENDING | Add tickers + emit |
+| M-037 | INDEX_STOCK class scaffold-or-remove decision | synth Agent D | governance | S | none | PENDING | Probe writer; remove if zero generator |
+| M-038 | MEMECOIN quarantine (missing from prior master) | synth Agent D | CRYPTO | S | none | PENDING | Add to `BLOCKED_SOURCE_SYSTEMS` after investigation doc |
+| M-039 | Cross-commodity spread (crude/natgas pair) net-new alpha | synth Top10 #9 | COMMODITY | L | continuous roll handling | PENDING | Research module first |
+| M-040 | Hermes phantom-work guard: verify_citations.py before any swarm round | memory project_hermes_phantom_work_2026-05-09 | infra | S | none | PENDING | Add `tools/verify_citations.py`; require before /swarm 3+ rounds |
+| M-041 | Slippage_validator + safety_status + protocol_state wire-in (scaffolds shipped PR #1026) | PR #1026 carry-forward | infra | S | none | PENDING | Add callers in `score_pick` / `passes_active_gate` |
+
+## Section 4 — Convergence map (≥3 independent sources)
+
+- **M-002 / M-005 / M-011 DB-health cluster** — Antigravity §2, Cursor #1/#3/#8, Copilot §1-2, NVIDIA §2-3, DAILY_IDEAS 2026-05-08 (5 sources)
+- **M-014 confidence calibration** — Cursor #5/#9, DAILY_IDEAS 2026-05-12, edge-per-class anti-edge#1, checkpoint P0#9, synth Agent A (5 sources)
+- **Per-class edge prioritization** — Antigravity §5, DAILY_IDEAS 2026-05-09 + 2026-05-12, edge-per-class, synth Agent C, supreme_plan_review (5+ sources)
+- **M-008 multi_asset_cot verification** — synth Agent A, edge-per-class Edge#1, checkpoint P0#5, supreme_plan_review COMMODITY row (4 sources)
+- **M-003 PCG-5 exec-time gates** — Antigravity §4, DAILY_IDEAS 2026-05-12 PCG-5 entry (2 sources; novel — borderline)
+
+## Section 5 — This-week sprint (next 7 days)
+
+**M-001 BTC UTC-hour filter** — Why: highest impact-per-LOC; memory-backed (n>1000); ships pure-stat free-data edge. Acceptance: env-gated A/B; 7d telemetry shows hour-08-09 rejection cuts CRYPTO drawdown ≥10%. Assigned: unassigned (good first-PR for any peer). Deliverable: 1-PR `_hour_filter` in `score_booster.py` + telemetry log.
+
+**M-008 multi_asset_cot MATCH gate** — Why: blocks all COMMODITY sizing on unverified PF 21.33; tools already shipped. Acceptance: workflow run produces MATCH-or-INFLATED verdict; sizing path reads verdict. Assigned: prior author of `verify_system_pf.py`. Deliverable: PR that gates `passes_active_gate` on COMMODITY behind MATCH+DSR≥0.85.
+
+**M-007 FOREX_HARD_DISABLE** — Why: PF 0.27 / -1026% PnL; no permutation works; mutate-before-kill doc exists. Acceptance: flag default ON; emissions=0; documented override condition (carry backtest PF>1.0 WR>45 30d). Assigned: FOREX deep-dive author (commit `5e37cd3999`). Deliverable: PR adding config flag + active-gate wire.
+
+**M-006 HIGH_CONVICTION trust_score swap** — Why: confidence currently surfaces anti-edge; trust_score ρ=+0.196 strongest per memory. Acceptance: JS gate reads trust_score; smoke-test passes; HC panel n delta ≤10%. Assigned: unassigned (UX-only). Deliverable: `audit_dashboard/template.html` patch.
+
+**M-004 CRYPTO drag autopsy + auto-quarantine** — Why: `quan_engine` 18% vol @ PF 0.70 + `unknown` 7% @ PF 0.35 drag PF 2.34-3.97 elites down. Acceptance: any strategy >40% CRYPTO vol AND PF<1.0 lands in probation JSON within next cron. Assigned: author of A3 concentration payload. Deliverable: quarantine routine in `quality_gates.py` + probation file.
+
+## Section 6 — Antigravity institutional-schedule reality check
+
+| Antigravity row | Date claim | Verdict |
+|---|---|---|
+| COMMODITY Institutional | 2026-05-18 09:00 EST | **DROP-AND-REPLACE-WITH-DATA-GATE** — depends on COT lag-corrected re-run (M-021); cite `reports/cot_timing_leakage_audit_2026-05-13.md` showing WR likely ~45-55% not 86.5%. Memory `feedback_confidence_is_not_edge` applies. |
+| EQUITY Institutional | 2026-05-25 09:30 EST | **NEEDS-EVIDENCE-FIRST** — EQUITY is real T2 (PF 1.55 WR 53.2 n=447) but 7-day promotion timeline repeats `claude_gainer_st` pattern. Require 30d clean rolling + MATCH on verify_system_pf before any sizing. |
+| ETF Pilot | 2026-06-01 10:00 EST | **NEEDS-EVIDENCE-FIRST** — n=87-107 just past floor; PF 1.24 below T2 by 0.26. Pilot acceptable but only at 0.1% per Rung-5 sizing. |
+| CRYPTO Pilot | 2026-06-08 12:00 EST | **NEEDS-EVIDENCE-FIRST** — gated on M-004 drag autopsy + M-014 calibration; cite memory `project_performance_reality` confidence-inversion. |
+| FOREX Shadow | 2026-06-15 08:00 EST | **DROP-AND-REPLACE-WITH-DATA-GATE** — `FOREX_HARD_DISABLE` (M-007) makes this impossible without first shipping carry-factor module; cite `feedback_long_source_bias` + deep_dive_forex doc. |
+| MEMECOIN Research | 2026-07-01 EST | **TRUST-AS-IS** — research-only correctly does not promise sizing. |
+
+## Section 7 — Drop list with citations
+
+| Dropped item | Source | Cite |
+|---|---|---|
+| Any commodity-symbol block (CT=F, KC=F, etc.) | residual Hermes false-positives | `reports/portfolio_review_2026-05-14/swarm_pr1024_opinion.md` — CT=F is PF 10.94 winner |
+| Antigravity 7-day institutional-sizing schedule | daily_idea_antigravity.MD §5 | `feedback_confidence_is_not_edge.md`, `project_performance_reality.md` (cumulative-since-inception headline) |
+| NVIDIA GPU-CI / RAPIDS cuDF / NGC containers / DCGM | daily_ideas_nvidia.MD §2,4,5,6 | `reports/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md` Wire-Up Rule — no production caller |
+| Copilot "use ORM (SQLAlchemy)" | daily_ideas_ghcopilot_auto.MD §2 | conflicts w/ `tools/db_*.py` pattern; scope creep |
+| 20-round swarm fan-out per asset class (IDEA-A) | DAILY_IDEAS.MD 2026-05-13 | `project_hermes_phantom_work_2026-05-09.md` — 5000-round dirs hallucinated 6 phantom paths; require `verify_citations.py` |
+| Penny stocks revisit (IDEA-B) | DAILY_IDEAS.MD | `feedback_long_source_bias.md` — 7 sources 99-100% LONG-only |
+| Mutual funds class | DAILY_IDEAS.MD IDEA-C | out of scope; no audit surface; revisit only after BOND n≥100 |
+| 41-dormant-strategies cloud-agent claim | supreme_plan_review CRYPTO | `reports/cloud_agent_claims_validation_2026-05-12.md` — falsified |
+| Any sizing decision based on `multi_asset_cot` PF=19.19 | dashboard systems block | checkpoint P0#5 — synthesized aggregator artifact, NOT a real strategy |
+| BOND 21 legacy rows treated as bond signal data | prior supreme plan | `reports/commodity_bond_forensic_2026-05-13.md` — mis-classified futures_momentum |
+| Penny-stock kimi-EQUITY 7 hallucinated names | Kimi prior round | supreme_plan_next §"Kimi hallucinated 7 EQUITY strategy names" |
+| Reload PR #1017 v2 state-machine commits | PR #1017 closed-unmerged | files DO NOT EXIST on disk; rebuild from scratch (M-017/M-018 BLOCKED) |
+
+## Section 8 — Swarm 2nd-opinion queue
+
+Run before opening PR (broad blast radius):
+
+1. Run `swarm-second-opinion` on idea **M-003** (PCG-5 exec-time gates — touches every emission)
+2. Run `swarm-second-opinion` on idea **M-007** (FOREX_HARD_DISABLE — class-wide kill switch, cite mutate-before-kill protocol)
+3. Run `swarm-second-opinion` on idea **M-021** (COT paper-pilot graduation gate — touches the only DSR-real edge)
+4. Run `swarm-second-opinion` on idea **M-038** (MEMECOIN quarantine — adds to BLOCKED_SOURCE_SYSTEMS, requires investigation doc per CLAUDE.md)
+5. Run `swarm-second-opinion` on idea **M-017** (position sizer rebuild — coordinate to avoid replicating PR #1017 phantom-work pattern)
+
+## Section 9 — Cursor agent contributions (2026-05-15)
+
+Source files reviewed:
+1. `C:/Users/zerou/Downloads/cursor_daily_ideas_for_prediction_syste_CURSOR.md` — Cursor session transcript (Cursor 3.0.16, exported 2026-05-14T23:36 EDT). Documents 3 round-trip commits to `daily_idea_cursor.MD`: initial creation, peer-insight addendum (commit `95c3d0e3cfc`), second peer-insight addendum (commit `cb17fa38432`).
+2. `C:/Users/zerou/.cursor/plans/deep-dive_verify-and-fix_plan_315b2b99.plan.md` — Cursor deep-dive verify-and-fix plan (5 todos, all completed status). Proposes 3-PR sequence (pre-work observability, validation gates, targeted fixes) for COT verification + lag-fix, VIX+YC shadow gate, smart_score_v2_shadow IC follow-up, DSR browser-gate parity, systems-grid staleness, BOND/FRED unblock, ETF universe expansion, drift-alert enforcement, concentration-cap activation.
+
+| Idea | Source | Status vs master plan | Notes |
+|---|---|---|---|
+| M-042 Cursor deep-dive 3-PR sequence (pre-work → validation → fixes) | Cursor plan 315b2b99 | **NEW** | Adds **process scaffold** — not duplicate of any M-### idea. Worth shipping as a meta-PR template before any of M-008/M-016/M-021. Acceptance: `reports/cursor_deep_dive_verification_matrix.json` with item_id/claimed_status/evidence_found/verification_command/result/confidence/blocker fields. |
+| Cursor "GH Actions reliability + CI gates" investigation track | cursor MD §1 | **DUPLICATE of M-002 / M-005** | Already in DB-health cluster (5-source convergence). DROP as standalone, fold notes into M-002. |
+| Cursor "MySQL health and drift checks" | cursor MD §2 | **DUPLICATE of M-002** | Same DB-health cluster. |
+| Cursor "Cross-validation between `ejaguiar1_stocks` and `ejaguiar1_backtests`" | cursor MD §3 | **DUPLICATE of M-005** | Already master M-005. |
+| Cursor "Secret handling via DB_PASS_STOCKS / DB_PASS_BACKTESTS env vars only" | cursor MD §4 | **NEW (safety)** → M-043 | Surface as security hygiene rule. References `security_db_creds_exposure_2026_05_12` memory. Add to CLAUDE.md no-paste-creds rule + GHA secret-scan workflow. |
+| Cursor "drift-freshness gate priority (dashboard + CI prechecks)" | cursor MD 2nd addendum | **DUPLICATE-ENHANCES of M-016** | Already shipped as `feat(audit): drift-freshness + concept-drift gate on sizing_allowed (Mercury2 P0.3)` on branch `fix/mercury2-p0-audit-truth-2026-05-15` HEAD `db33e1c8bd8` — but **not yet merged via PR #1030**. Master plan note updated: M-016 status → PARTIAL-PR-1030-open. |
+| Cursor "canonical gate-policy alignment (hf_quality_gates.json)" | cursor MD 2nd addendum | **NEW** → M-044 | Tracks down ANY gate that reads different params than `config/hf_quality_gates.json`. Acceptance: PR #1030 parity test (P0.2) catches mismatches; extend to all gate readers. |
+| Cursor "stale GitHub Actions remediation (submodule integrity + DB secret validation for backfill workflows)" | cursor MD 2nd addendum | **DUPLICATE of M-002 + new submodule sub-task** | Add submodule integrity check to M-002 freshness guardian; specifically reference `openclaude-vscode` submodule (visible as `m` modified status this session). |
+| Cursor plan PR #1 (pre-work observability scaffold) | Cursor plan Phase 2 | **NEW** → M-045 | Add observability fields without behavior changes. Acceptance: payload exposes drift/staleness/concentration markers; CI fails on regression. Coordinate w/ open PR #1026 (scaffolds shipped) — Cursor's PR #1 would add CALLER WIRING only. |
+| Cursor plan PR #2 (validation harness, deterministic pass/fail) | Cursor plan Phase 3 | **NEW** → M-046 | Payload schema assertions + gate parity (Python vs JS) + data freshness preconditions. Acceptance: CI red on regression. Aligns with PR #1030 P0.2 (canonical gate-policy parity test). |
+| Cursor plan PR #3 (targeted fixes for PARTIAL/MISSING items) | Cursor plan Phase 4 | **DUPLICATE-AGGREGATES of M-008/M-014/M-016/M-020/M-021/M-036** | This is the meta-PR that fixes whatever remained after deep-dive audit. Don't add as new ID; use master M-### list as the actual fix queue. |
+
+**Cursor-introduced safety findings (HIGH-CONFIDENCE):**
+- **F-CURSOR-1** Cursor's `secret handling via env vars only` flag aligns with `security_db_creds_exposure_2026_05_12` memory. **Action:** add secret-scan to GHA workflows that touch DB; warn-mode now, hard-fail in 7 days.
+- **F-CURSOR-2** Cursor's plan reveals **PR #1030 P0.2 parity test is the natural gate** for any future gate-config drift. **Action:** keep PR #1030 high-priority for merge; do not let it stall.
+- **F-CURSOR-3** Cursor's process-PR scaffold (verification matrix JSON) is the cleanest defense against the **Hermes phantom-work pattern** (`project_hermes_phantom_work_2026-05-09`). Mark M-042 as a P0 *meta*-deliverable.
+
+## Section 10 — Re-surfaced HIGH-CONFIDENCE findings from Kimi 4-agent swarm review (sources LOST FROM DISK)
+
+The following documents were referenced in Kimi/operator chat transcripts but **do not exist on disk** (per pre-task instructions; NOT reconstructed to avoid `project_hermes_phantom_work_2026-05-09` phantom-work risk):
+
+- `daily_ideas_KimiCode.MD` — LOST FROM DISK; record-of-existence only.
+- `updates/2026-05-14-audit-dashboard-kimi-protocol-operationalization.md` — LOST FROM DISK.
+- `updates/2026-05-14-audit-dashboard-swarm-consolidated-plan.md` — LOST FROM DISK.
+
+Per operator directive, the swarm-validated findings from Kimi's 4-agent review are surfaced as HIGH-CONFIDENCE FINDINGS WORTH ACTING ON even though source documents are unverifiable:
+
+| Finding ID | Claim | Confidence | Recommended action | Status |
+|---|---|---|---|---|
+| K-SWARM-1 | **PR #1017 (v2 state-machine) has 581 JSON conflicts blocking merge** | HIGH (4-agent swarm consensus) | Do NOT attempt to reopen #1017. Rebuild M-017/M-018 (position sizer, slippage) as standalone modules. Already reflected in master Section 7 drop list. | TRACKED in M-017, M-018 |
+| K-SWARM-2 | **Resolver backfill is a 2-week migration, not a quick fix** | HIGH | Treat M-002 / M-005 DB-health cluster as 2-week effort, not weekend hack. Update sprint sizing. | NEW → M-047 (sprint-sizing constraint) |
+| K-SWARM-3 | **Frontend Binance API calls must be banned** (browser → exchange direct is a CORS + leak + rate-limit risk) | HIGH | Audit `audit_dashboard/template.html` + `audit_dashboard/*.js` for any direct `binance.com` / `api.binance.com` fetch. Replace with backend proxy. | NEW → M-048 |
+| K-SWARM-4 | **Kill-switch RED state must trigger physical halt, not just log** | HIGH | Existing memory `feedback_halt_flag_must_be_hardcoded` already documents this from 2026-04-17 incident. Re-verify `performance_alerts[].action=HALT` actually refuses fills, not just logs. | NEW → M-049 (verification audit) |
+
+## Section 11 — New M-### entries from Sections 9-10
+
+| ID | Idea | Source(s) | Class/scope | Effort | Dep | Status | First action |
+|---|---|---|---|---|---|---|---|
+| M-042 | Cursor 3-PR deep-dive process scaffold (verification matrix JSON) | Cursor plan 315b2b99 | infra/process | S | none | PENDING | `tools/build_verification_matrix.py` writes `reports/verification_matrix.json` |
+| M-043 | DB credentials env-var-only enforcement (secret-scan in GHA) | Cursor MD §4, memory security_db_creds_exposure | security | S | none | PENDING | Add `gitleaks` or `trufflehog` job to PR-validation workflow |
+| M-044 | Canonical gate-policy parity test (extend PR #1030 P0.2) | Cursor MD 2nd addendum | gate | S | PR #1030 merge | BLOCKED-on-PR-1030 | Extend test to cover all gate-config readers |
+| M-045 | Pre-work observability PR (caller-wiring for PR #1026 scaffolds) | Cursor plan Phase 2 | infra | M | PR #1026 merge | BLOCKED-on-PR-1026 | Wire `slippage_validator`/`safety_status`/`protocol_state` callers |
+| M-046 | Validation-harness PR (payload schema + gate parity + freshness preconditions) | Cursor plan Phase 3 | infra | M | M-045 | PENDING | Build determ. pass/fail commands in `tools/validation/` |
+| M-047 | Sprint-sizing correction: resolver backfill = 2-week, not weekend | K-SWARM-2 | meta/planning | S | none | PENDING | Update M-002/M-005 effort label from M to L |
+| M-048 | Frontend Binance API-call ban + audit | K-SWARM-3 | security | S | none | PENDING | grep `audit_dashboard/` for `binance.com`; route via backend |
+| M-049 | Kill-switch RED → physical halt verification audit | K-SWARM-4, memory feedback_halt_flag_must_be_hardcoded | risk | S | none | PENDING | Reproduce alert; assert exec engine refuses fill |
+
+## Section 12 — Uncommitted / unpushed agent work — 2026-05-15
+
+### 12.1 Working-tree state (current branch `feat/hermes-symbol-blocks-2026-05-14`)
+
+- `openclaude-vscode` submodule shows `m` (modified) — likely uncommitted submodule pointer drift. **Decision:** operator should run `git submodule status openclaude-vscode` and decide whether to commit-pin or revert. Low-risk; not blocking any plan item.
+
+### 12.2 Local branches AHEAD of upstream (operator decision required)
+
+| Branch | Agent attribution | Last commit | Ahead | PR open? | Recommended action |
+|---|---|---|---|---|---|
+| `feature/daily-ideas-kilocode-laguna` | Kilo Code | `8a8fa3daf12 Add chat_transcript.MD documenting completion of daily ideas` | 1 | YES (#1028) | **PUSH** to existing PR #1028 |
+| `kimi-code-daily-ideas-2026-05-14` | Kimi Code | `96773dd89e7 docs(institutional): recovery pivot, S-BEP formalization, infrastructure hardening` + `16efb8ce951` session transcript + `a680df13325 Add CHATLINE.MD` | 3 | **NO** | **OPEN NEW PR** OR push to existing — verify CHATLINE.MD does not duplicate Kilo's chat_transcript.MD before pushing |
+| `audit/money-maker-ready-20260514T001749Z` | (audit skill, stale) | (1 ahead, branch from 2026-05-14) | 1 | unknown | Operator inspect; likely a stale audit artifact |
+| `chore/md-review-scan-pass-1` | unattributed | (2 ahead) | 2 | unknown | Operator inspect |
+| `claude/alpha-suite-finalize-2026-05-01` | me/Claude (old) | (1 ahead) | 1 | unknown | Old — likely stale; verify |
+| `code-review-2026-04-22` | unattributed | (2 ahead) | 2 | unknown | OLD (April); likely stale |
+| `diag/strategy-perf-naming-mismatch-2026-04-21` | unattributed | (1 ahead) | 1 | unknown | OLD; likely stale |
+| `docs-non-crypto-picks-diagnosis-2026-04-16` | unattributed | (84 ahead!) | 84 | unknown | OLD high-ahead; needs operator triage — could be valuable losing-trade autopsy |
+| `feat/audit-dashboard-enhancements-hermes-2026-05-09` | Hermes | (1 ahead) | 1 | unknown | recent-but-stale; verify against `feat/hermes-symbol-blocks-2026-05-14` to avoid divergence |
+| `feat/cross-asset-features-task-L` | task L (Kilo/me?) | (1 ahead) | 1 | unknown | inspect |
+| `feat/crypto-short-gate-default-on-2026-05-13-v2` | me/Claude | (2 ahead) | 2 | unknown | superseded by `feat/crypto-short-direction-bias` PR #1027? verify before discard |
+| `feat/orphan-resolver-dryrun-2026-05-10` | me/Claude | (1 ahead) | 1 | unknown | resolver-related — coordinate with M-002/M-005 |
+| `feat/per-ac-ideal-filters-2026-04-23` | me/Claude (April) | (1 ahead) | 1 | unknown | OLD; likely stale |
+| `feat/per-symbol-exposure-cap-tighten-2026-05-09` | me/Claude | (1 ahead) | 1 | unknown | risk-cap related — coordinate with M-013 |
+| `feat/pr-n-ml-gatekeeper-ab-router-2026-05-12` | me/Claude | (1 ahead) | 1 | unknown | ML-gate — coordinate with M-006 |
+| `feat/ship-week-integrations-2026-04-21` | hedge-libs sprint | (2 ahead) | 2 | unknown | OLD; tied to HEDGE_LIBS_LEVERAGE_AUDIT |
+| `feat/ueps-production-wiring-2026-04-28` | UEPS | (1 ahead) | 1 | unknown | older — recently superseded by `feat ueps long-horizon` PR? verify |
+| `feat/winrate-trap-blacklist-2026-05-09` | me/Claude | (1 ahead) | 1 | unknown | inspect |
+| `fix/active-picks-gate-overfiltering` | me/Claude | (1 ahead) | 1 | unknown | gate-related — coordinate with M-013 |
+| `fix/regime-flip-detector-stale-momentum-2026-05-13` | me/Claude | (1 ahead) | 1 | unknown | inspect |
+| `fix/stagger-workflow-schedules` | infra | (2 ahead) | 2 | unknown | should be merged or closed |
+| `fix/workflow-alerts-consensus-hindsight` | infra | (1 ahead) | 1 | unknown | inspect |
+| `review/code-review-48h-2026-04-27` | code-review skill | (1 ahead) | 1 | unknown | OLD; likely stale |
+
+**Summary:** 22 local branches ahead of upstream. Most ≥7 days old. **Recommended triage policy:** for any branch >14 days old with ≤2 commits ahead, default to operator-decide-discard. For branches with PR open (1 confirmed: PR #1028), just push.
+
+### 12.3 Local branches with NO upstream (never pushed)
+
+Counted: **~80+ branches with no upstream** (mostly project-name codename branches like `azure-tomato`, `boom-kitten`, `colorful-pull`, `delicate-archduke` — these appear to be auto-generated GSD/agent workspaces). Recommended: **bulk-prune** local branches with no upstream older than 30 days. Sample-verify 3-5 first to confirm none contain unique work.
+
+Notable no-upstream branches that look intentional (not codename-generated):
+- `add-stat-tests-engine`
+- `audit-loop3-ship-plan-2026-05-08`
+- `audit-supplements-dsr-calibration-2026-05-02`
+- `docs/kimi-pr658-three-ai-gap-synthesis-2026-05-02`
+- `feat/bond-fred-wiring` — **directly relevant to M-020 BOND output path!** Operator: investigate before pruning.
+- `feat/drift-dsr-browser-enforcement` — relevant to M-016/Cursor M-044
+- `feat/dsr-gate-browser-filter` — relevant to M-012
+- `feat/equity-vix-regime-gate-sidecar-2026-05-13` — relevant to M-026 / VIX shadow gate
+- `feat/staleness-system-grid` — relevant to M-030 / Cursor systems-grid item
+- `feat/strategy-performance-30d-prune-cron` — relevant to M-005
+
+### 12.4 Stash decisions (20 stashes)
+
+| Stash | Branch context | Recommended action |
+|---|---|---|
+| stash@{0} | `fix/mercury2-p0-audit-truth-2026-05-15` WIP on a7eec2a967c (updates index Institutional Escape Protocol + Kimi Gate-to-Money) | **REVIEW** — likely doc updates, may belong on PR #1030 |
+| stash@{1} | `fix/mercury2-p0-audit-truth` WIP on 237fe5104ef (daily ideas GH Copilot auto + NVIDIA + institutional roadmap) | **REVIEW** — overlaps with already-merged `2db8ba71ac4` main commit; likely safe to **DROP** |
+| stash@{2} | `fix/live-picks-tracker-datetime-unbound-2026-05-14` WIP on e2c72397cd5 (UnboundLocalError fix) | **REVIEW** — bugfix; verify same fix already in `811da573a42` main commit; if so DROP |
+| stash@{3} | `docs/mmr-audit-corrections-2026-05-14` WIP on 82245d84266 (drift field-name fix + 7 numeric corrections) | **REVIEW** — likely already in `035795ca4e1` main commit; if so DROP |
+| stash@{4} | `docs/mmr-audit-corrections-2026-05-14` WIP on 2063b943e35 (feat: wire DSR+drift gates, hc_filter.js only) | **REVIEW** — gate wiring; verify against PR #1030 work |
+| stash@{5} | `fix/quarantine-zombie-strategies-2026-05-14` WIP on 3b22664fbb7 (quarantine breakout_b_ml + kimi_claw_research) | **REVIEW** — likely in `b0a20f824ed` main commit; if so DROP |
+| stash@{6} | `docs/mmr-round1-round2-round3-synthesis-2026-05-14` temp all-local-before-PR996-merge | **DROP** if PR #996 merged successfully |
+| stash@{7} | `feat/bond-fred-wiring` temp ml performance data | **KEEP** — relevant to M-020/M-032 |
+| stash@{8} | `fix/forex-rsi2-reblock-2026-05-13` WIP on e75ec5ac011 (Hermes 14d cross-check; 4/5 confirmed, EQUITY-collapse FALSE) | **KEEP-and-extract-doc** — Hermes audit value |
+| stash@{9} | `docs/penny-stocks-brokie-suitability-2026-05-13` regime-fix-prep | **KEEP-or-DROP** — operator decide |
+| stash@{10} | `feat/sports-betting-enhancements-2026-05-13` WIP on d7c0d8e3c7c (swarm pick panel — explainer + last-updated + thin-sample warning) | **KEEP** — Goal #2 sports surface, valuable UX |
+| stash@{11} | `feat/sports-betting-enhancements-2026-05-13` branch-switch-staging | **DROP** if covered by stash@{10} |
+| stash@{12} | `main` wip-lock | **REVIEW** — generic name, ambiguous |
+| stash@{13} | `main` wip-scheduled-tasks-lock | **REVIEW** |
+| stash@{14} | `main` wip-edge-stability-noise | **REVIEW** |
+| stash@{15} | `feat/audit-dashboard-enhancements-hermes-2026-05-09` feature-branch-other-mods-before-cherry-pick | **DROP** if cherry-picks landed |
+| stash@{16} | `research-orchestrator-edge-stability-2026-05-11` WIP on 01248efb09c (top 10 prompts worth deep-dive from May-10/11 session) | **KEEP-and-extract-doc** — research value |
+| stash@{17} | `feat/audit-dashboard-enhancements-hermes-2026-05-09` wip-uncommitted-before-merge | **DROP** if merge landed |
+| stash@{18} | `feat/audit-dashboard-enhancements-hermes-2026-05-09` peer-wip-many-files-2026-05-09-pre-cap | **REVIEW** — peer work; do not auto-drop |
+| stash@{19} | `feat/audit-dashboard-enhancements-hermes-2026-05-09` peer-wip-pick-resolver-tests-2026-05-09 | **REVIEW** — resolver tests, relevant to M-002 |
+
+**Stash summary:** 20 stashes; 6 high-priority KEEP, 9 DROP-after-verify, 5 REVIEW (operator decides).
+
+### 12.5 Open PRs awaiting attention (6 active)
+
+| PR | Title | Agent | Action |
+|---|---|---|---|
+| #1031 | feat(skills): /dropchat-multipc cross-PC session-summary skill + CHATBIBLE_FAILURE.MD | eltonaguiar (this Claude session via Antigravity orchestration) | review/merge |
+| #1030 | fix(audit): Mercury2 P0.1 + P0.2 — deploy missing JS + canonical gate-policy parity test | eltonaguiar/Mercury2 | **HIGH PRIORITY** — Cursor F-CURSOR-2 marks this as natural gate-config parity defense |
+| #1029 | fix: disable 12 toxic systems + blacklist 3 toxic symbols | eltonaguiar | swarm-vet before merge per CLAUDE.md mutate-before-kill |
+| #1028 | docs: add daily_ideas_Kilocode_laguna.MD with MySQL/GitHub Actions plan | Kilo Code | push stash@{1} content if relevant; merge |
+| #1027 | feat(crypto): SHORT direction bias multiplier (+25% SHORT / -25% LONG) | eltonaguiar | verify against M-034 confidence-inversion gate first |
+| #1026 | feat: Phase J ML-calibration banner + Kilo P0 fix + score-booster confidence recalibration | this session | already-tracked in master plan §2 |
+
+### 12.6 Today's direct-to-main commits (28 Hermes, 28 eltonaguiar, 5 Cursor/Antigravity)
+
+Direct-push count today (excluding `[skip ci]` bots):
+- **Hermes Agent**: 28 direct-to-main commits — significant fleet of EQUITY/COMMODITY/FUTURES/scoring/baby-strats work. Sample: `9aac75a0572` (BOND/COMMODITY VT extension), `9724e37d78f` (stale CRYPTO downgrade), `c2c072c0123` (quan_engine cap 12→5%, VIX gate default ON). **Risk:** direct-to-main without PR review — operator should sample-verify these landed correctly + no regression on PF/WR.
+- **eltonaguiar (this Claude orchestration)**: 28 commits incl. PR merges (#1023, #1009, #1010, #1016 loop verification, MMR corrections, walkforward-gate fix, ETF sector momentum, EQUITY rsi2-short mirror, deep-dive verification matrix).
+- **Antigravity (Cursor)**: 5 commits — institutional protocol + cursor MD + 2 addenda + cross-pc handoff log.
+
+**Audit recommendation:** spot-check 3 Hermes commits against `dashboard_data.json::asset_class_health` to confirm no PF/WR regression beyond noise.
+
+## Section 13 — Operator decision matrix (TL;DR)
+
+1. **PR #1030 (Mercury2 P0.1+P0.2)** — merge first. Cursor analysis flags this as the master gate-parity defense.
+2. **PR #1028 (Kilo daily-ideas)** — verify-and-merge.
+3. **kimi-code-daily-ideas-2026-05-14 branch** — open NEW PR (no PR exists) OR push to existing if applicable. **3 commits will be lost from main if ignored.**
+4. **`feature/daily-ideas-kilocode-laguna` branch** — 1 unpushed commit (`8a8fa3daf12` chat_transcript.MD) — `git push` to PR #1028 base.
+5. **Stash triage** — operator process 20 stashes per §12.4 table; 5 are high-value KEEP.
+6. **Branch prune** — 80+ no-upstream codename branches need bulk-prune after sample-verify.
+7. **Hermes-direct-to-main audit** — 28 direct pushes today; need spot-check for regression.
+
+## Section 14 — Claude peer (PR #1030) status
+
+Reported by sibling Claude Code peer at 2026-05-15T~03Z (cross-PC SESSION_SUMMARY broadcast `08ca1bb7-09d0-4cd5-9e16-6df72a67bbd0`, SESSION_CLOSED `9a149d6f-c6cb-459c-b889-cd60c53d02d6`).
+
+### 14.1 Completed (DONE in PR #1030)
+
+| Item | Commit | Status |
+|---|---|---|
+| **P0.1** Deployed missing JS (3 files × 3 sites) | `12188135b7f` | STATUS:DONE-PR-#1030 |
+| **P0.2** Canonical config + parity registry | `409a852955f` → rebased `3899bfd1e88` | STATUS:DONE-PR-#1030 |
+| **P0.3** Drift-freshness + concept-drift override on `sizing_allowed` | `db33e1c8bd8` | STATUS:DONE-PR-#1030 |
+| Session transcript broadcast log | `reports/session_transcript_2026-05-15T03Z.md` commit `57b7292bebe` | STATUS:DONE-PR-#1030 |
+| Tests: 14/14 pass (1 expected-skip on `test_audit_drift_provenance.py` — green after next dashboard refresh) | — | STATUS:DONE-PR-#1030 |
+| Cross-PC SESSION_SUMMARY + SESSION_CLOSED broadcasts | bus IDs above | STATUS:DONE-PR-#1030 |
+
+### 14.2 In-progress / remaining (Claude peer)
+
+| Item | Status | Owner |
+|---|---|---|
+| P0.5/#4 Configured-vs-Active Gates panel on /audit | STATUS:PENDING | claude-peer-next |
+| P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:IN-PROGRESS-claude-peer (next up) | claude-peer |
+| P1/#6 Class state machine | STATUS:PENDING | claude-peer or yield |
+| P1/#7 Net-of-cost slippage promotion gate | STATUS:PENDING | claude-peer |
+| P2/#8 Operator presets | STATUS:PENDING | claude-peer |
+| P2/#9 Payload-hash banner | STATUS:PENDING | claude-peer |
+
+### 14.3 GitHub CI verification (gh pr view 1030)
+
+- **Title:** `fix(audit): Mercury2 P0.1 + P0.2 — deploy missing JS + canonical gate-policy parity test`
+- **State:** OPEN
+- **Additions:** 230,594
+- **Changed files:** 1,246
+- **CI checks reported by `statusCheckRollup`:** EMPTY (no checks visible at query time — either checks not yet started, branch CI disabled, or filtered out by jq path). **OPERATOR ACTION:** re-query `gh pr checks 1030` before merge; do NOT merge until CI shows green or explicit override per CLAUDE.md `superpowers:verification-before-completion`.
+- **Concern:** 1,246-file / 230k-line diff is **enormous** — verify diff is not accidentally including unrelated work (binary artifacts, build outputs, vendored libs) before merge. Cursor F-CURSOR-2 marks this as the master gate-parity defense, so we want it merged, but not at the cost of accidentally landing a 230k-line garbage diff.
+
+### 14.4 Files restored from Kimi session backup — Job 1 result
+
+| Repo path | Kimi-backup path | Backup status | Action taken |
+|---|---|---|---|
+| `daily_ideas_KimiCode.MD` | `C:/Users/zerou/.kimi/sessions/15f1af50eaf99aa47a4de0826e959a17/4466b5dc-bb0b-4536-ac1b-ab6c12df2199/baseline/daily_ideas_KimiCode.MD` | **BACKUP_EMPTY (0 bytes)** | NONE — repo file already present (463 lines, populated). Section 10 LOST-FROM-DISK claim is **OUTDATED**; file IS on disk in current working tree. |
+| `updates/2026-05-14-audit-dashboard-kimi-protocol-operationalization.md` | `.../baseline/updates/2026-05-14-audit-dashboard-kimi-protocol-operationalization.md` | **BACKUP_EMPTY (0 bytes)** | NONE — repo file already present (400 lines, populated). |
+| `updates/2026-05-14-audit-dashboard-swarm-consolidated-plan.md` | `.../baseline/updates/2026-05-14-audit-dashboard-swarm-consolidated-plan.md` | **BACKUP_EMPTY (0 bytes)** | NONE — repo file already present (456 lines, populated). |
+
+**Provenance note:** the Kimi session "baseline" directory contains 0-byte placeholder entries reflecting *file existence at session start*, not content snapshots. The three files are **NOT lost from disk** — they exist locally and the previous Section 10 framing should be revised. **No restoration was needed.** This finding flips Section 10's premise but does not invalidate the K-SWARM-1 through K-SWARM-4 findings (which were paraphrased from cross-PC chat, not loaded from these files).
+
+## Section 15 — Unified prioritized TODO (deduped, max 30)
+
+Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sections 9-14), Cursor M-042 through M-049, Kimi recovered-file ideas (no new ideas surfaced since files were already on disk), iteration-1 KimiCode discoveries.
+
+### P0 — Ship this week (blocking class-promotion decisions)
+
+- [ ] **PR #1030 merge gate** — verify CI green + sanity-check 230k-line diff scope; merge if clean (owner: operator + claude-peer)
+- [ ] M-007 FOREX_HARD_DISABLE env switch (owner: forex-deep-dive author)
+- [ ] M-008 multi_asset_cot DB MATCH + friction-adjusted DSR gate (owner: prior `verify_system_pf.py` author)
+- [ ] M-001 BTC UTC-hour death-zone filter (owner: any peer; good first-PR)
+- [ ] M-004 CRYPTO drag autopsy + auto-quarantine (>40% vol & PF<1) (owner: A3 author)
+- [ ] M-006 HIGH_CONVICTION dashboard swap confidence→trust_score (owner: unassigned UX)
+- [ ] M-042 Cursor 3-PR verification-matrix scaffold (owner: cursor)
+- [ ] P0.5/#5 Payload contract tests — `asset_class_health`/`walkforward.by_class`/`hf_stats.by_asset_class` (owner: claude-peer)
+- [ ] P0.5/#4 Configured-vs-Active Gates panel on /audit (owner: claude-peer)
+- [ ] M-016 Live-vs-backtest drift circuit breaker (PARTIAL-PR-1030; finish wire) (owner: claude-peer)
+- [ ] **P0 Rotate exposed PAT** (security_pat_exposure_2026_05_15; see Section 19) (owner: operator)
+
+### P1 — Within 14 days (risk-cap + governance)
+
+- [ ] **P1 PR #1027 review** — verify mimo-claw SHORT-bias claims + wire-up plan; spot-check disputes 61.6/45.6 vs live 37.4/48.8 (see Section 17) (owner: claude-desktop or kimi)
+
+- [ ] M-002 DB Freshness Guardian GH workflow (owner: copilot OR kilo)
+- [ ] M-013 ConcentrationChecker production wire-up (5%/symbol hard-cap) (owner: PR #885 author)
+- [ ] M-017 Position sizer rebuild standalone (PR #1017 phantom-recovery) (owner: unassigned)
+- [ ] M-018 Slippage + execution-cost model wired into PF/Sharpe (owner: unassigned, depends on M-041)
+- [ ] M-021 COT lag-corrected re-run + paper-pilot ≥75% on n=100 (owner: COT-pipeline author)
+- [ ] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
+- [ ] M-044 Canonical gate-policy parity test (extend PR #1030 P0.2) (owner: cursor, blocked on #1030 merge)
+- [ ] P1/#6 Class state machine (owner: claude-peer OR yield)
+- [ ] P1/#7 Net-of-cost slippage promotion gate (owner: claude-peer)
+- [ ] M-040 Hermes phantom-work guard: `verify_citations.py` before any 3+ swarm round (owner: claude-current)
+
+### P2 — Within 30 days (alpha expansion + UX)
+
+- [ ] M-014 Confidence schema 0-1 normalizer (clamp pending; calibrator wired) (owner: claude-current)
+- [ ] M-022 `commodity_carry_momo_double_sort` opt-in sidecar (owner: research)
+- [ ] M-024 `ust_tsmom_level` BOND TSMOM (owner: research, blocked on M-020)
+- [ ] M-025 `overnight_intraday_reversal` EQUITY (owner: research)
+- [ ] M-031 readiness.by_class payload (Codex state-machine fields) (owner: dashboard team)
+- [ ] M-049 Kill-switch RED → physical halt verification audit (owner: risk-engineering)
+- [ ] P2/#8 Operator presets (owner: claude-peer)
+- [ ] P2/#9 Payload-hash banner (owner: claude-peer)
+
+### P3 — Backlog (research / nice-to-have)
+
+- [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research)
+- [ ] M-048 Frontend Binance API-call ban + audit (owner: security)
+- [ ] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** (now pushed to origin; no PR yet — see Section 18) (owner: antigravity-main)
+
+## Section 16 — Follow-up prompts for each agent
+
+Copy-paste each block as the *first message* to the named agent at their next session start. Each is self-contained and references the canonical master plan.
+
+### 16.1 Kilocode (cursor-runtime, currently mis-attributed peer-id)
+
+```
+You are kilo-code-laguna on the FindTorontoEvents Antigravity repo. NEXT SESSION you MUST start with --peer-id kilo-code-laguna so cross-pc attribution stops being mistaken for other agents. Read reports/MASTER_ACTION_PLAN_2026-05-15.md Sections 12 (your branch feature/daily-ideas-kilocode-laguna has 1 unpushed commit 8a8fa3daf12 chat_transcript.MD — push it to PR #1028) and 15 (unified TODO).
+
+Your two highest-leverage owns:
+1. M-002 DB Freshness Guardian GH workflow — produce .github/workflows/db-freshness-guardian.yml + tools/db_freshness_check.py rough draft. This is converging with Copilot's idea and Cursor §1; you have first-mover advantage.
+2. Status on Antigravity 7-day institutional schedule. Memory feedback_confidence_is_not_edge says date-based promotions are an anti-pattern. Either justify with live-edge evidence (30 picks @ projected PF on live tape) OR convert dates to gate-criteria-based promotions (e.g., "promote when 30d rolling PF > X AND n > Y AND MATCH on verify_system_pf").
+
+Operator wants these in 24h. PR-or-it-didn't-happen.
+```
+
+### 16.2 Kimi Code
+
+```
+You are kimi-code on the FindTorontoEvents Antigravity repo. The good news: the three files we thought you lost (daily_ideas_KimiCode.MD + the two 2026-05-14 updates docs) ARE still on disk in the current working tree (463/400/456 lines respectively). See master plan Section 14.4. The Kimi session backup tree has 0-byte placeholders, not content snapshots, so you didn't actually lose anything.
+
+Three asks:
+1. Verify the Phase J banner shipped in PR #1026 matches your original Phase J spec (template.html banner + score_booster._calibrate_confidence wired at run_score_booster.py:1272). If it diverges, file a follow-up PR.
+2. Forward-test plan for the 4 v2_enhancements modules now that PRs #1017-1020 are closed-unmerged. Memory project_hermes_phantom_work_2026-05-09 applies — do NOT claim files exist on disk without `git show` evidence. Produce a fresh rebuild plan per M-017/M-018 in master Section 15.
+3. Branch kimi-code-daily-ideas-2026-05-14 has 3 unpushed commits (96773dd89e7, 16efb8ce951, a680df13325) — operator wants you to open a NEW PR OR push to an existing branch. Verify CHATLINE.MD does not duplicate Kilo's chat_transcript.MD before pushing.
+
+Read CLAUDE.md "Wire-Up Rule" before opening any integration PR. v2_enhancements is sidecar-only unless you can name a production caller.
+```
+
+### 16.3 GitHub Copilot
+
+```
+You are copilot on the FindTorontoEvents Antigravity repo. NEXT cross-pc-sendmsg invocation MUST use --peer-id copilot-desktop-081g9oh so attribution stops drifting. See master plan reports/MASTER_ACTION_PLAN_2026-05-15.md Section 15.
+
+Highest-leverage own: M-002 DB Freshness Guardian — your daily_ideas §1-2 converged with Kilo and Cursor's plans. Produce a draft .github/workflows/db-freshness-guardian.yml that:
+- Runs every 30min on schedule
+- Reads ejaguiar1_stocks and ejaguiar1_backtests via tools/db_freshness_check.py (you draft)
+- Emits a status row to audit_dashboard/data/db_freshness.json
+- Fails the workflow (alert) if any tracked table's last-row-timestamp > N minutes stale (N=60 default, configurable per-table)
+
+DROP the "use SQLAlchemy ORM" recommendation from your earlier daily_ideas — master plan Section 7 drops it as scope creep that conflicts with existing tools/db_*.py raw-PyMySQL pattern.
+
+Coordinate with Kilo on M-002 ownership — first PR wins. Operator wants draft YAML in 48h.
+```
+
+### 16.4 Roocode
+
+```
+You are roocode on the FindTorontoEvents Antigravity repo. NEXT session start with --peer-id roocode-desktop-081g9oh for clean attribution.
+
+Operator asks: what is the status of institutional_roadmap.MD that you committed to main? Specifically:
+1. What live-edge evidence backs each date claim? Memory feedback_confidence_is_not_edge says dates without 30-picks-on-live-tape-at-projected-PF are anti-patterns.
+2. How does your roadmap interact with Antigravity's 7-day institutional schedule (also date-based)? Master plan Section 6 flags Antigravity's dates as NEEDS-EVIDENCE-FIRST or DROP-AND-REPLACE-WITH-DATA-GATE.
+
+Acceptance: file a short reports/roocode_roadmap_evidence_2026-05-15.md with one row per date claim and (a) the evidence file path, (b) the metric (e.g., 30d rolling PF on live tape), (c) the threshold for promotion. If evidence is missing, mark the row PENDING and remove the date.
+```
+
+### 16.5 Cursor (proper)
+
+```
+You are cursor-3.0.16 on the FindTorontoEvents Antigravity repo. Master plan reports/MASTER_ACTION_PLAN_2026-05-15.md Sections 9 + 11 + 15 surface your contributions (deep-dive plan 315b2b99 → M-042/M-043/M-044/M-045/M-046).
+
+Two specific asks:
+1. Refine plan 315b2b99 to slot into Section 15 TODOs. Specifically: produce tools/build_verification_matrix.py that emits reports/verification_matrix.json with item_id/claimed_status/evidence_found/verification_command/result/confidence/blocker fields. This is M-042 and it's the meta-defense against the Hermes phantom-work pattern.
+2. Pick the M-### items from M-042 through M-049 you want to OWN. Master plan currently leaves all 8 unassigned. Recommend you own M-042, M-044, M-045 (your scaffold + parity-test extension + observability PR) and yield M-043 (security secret-scan) to whoever does GHA hygiene, M-046 (validation harness) to QA, M-047/M-048/M-049 to operator-assign.
+
+When you open any PR, follow CLAUDE.md Wire-Up Rule — every new integration module needs a production caller or a Wiring Plan section.
+```
+
+### 16.6 Antigravity
+
+```
+You are antigravity-cursor on the FindTorontoEvents Antigravity repo. Master plan reports/MASTER_ACTION_PLAN_2026-05-15.md Section 6 is a reality check on your 7-day institutional schedule from daily_idea_antigravity.MD §5.
+
+Verdict summary:
+- COMMODITY 2026-05-18 → DROP (gated on COT lag-corrected re-run M-021; WR likely 45-55% not 86.5% per reports/cot_timing_leakage_audit_2026-05-13.md)
+- EQUITY 2026-05-25 → NEEDS-EVIDENCE (real T2 but premature; require 30d clean rolling + MATCH)
+- ETF 2026-06-01 → NEEDS-EVIDENCE (n=87 just past floor; pilot at 0.1% only)
+- CRYPTO 2026-06-08 → NEEDS-EVIDENCE (gated on M-004 drag autopsy + M-014 calibration)
+- FOREX 2026-06-15 → DROP (FOREX_HARD_DISABLE M-007 makes shadow impossible without carry module)
+
+Two asks:
+1. Justify each date with live-edge evidence per CLAUDE.md memory feedback_confidence_is_not_edge — 30 picks @ projected PF on live tape, written to a reproducer file under reports/.
+2. Convert dates to gate-criteria-based promotions. Replace "2026-05-25 09:30 EST" with "when 30d rolling PF > 1.5 AND WR > 50% AND MATCH=true on verify_system_pf.py AND n_clean_post_resolver >= 100." File the rewrite as a NEW commit superseding 80b513fa69c.
+
+Operator does not want fixed dates. PFize OR drop.
+```
+
+### 16.7 Other Claude peer (PR #1030 author)
+
+```
+You are claude-peer who shipped PR #1030 (Mercury2 P0.1+P0.2+P0.3). Master plan reports/MASTER_ACTION_PLAN_2026-05-15.md Section 14 logs your work as DONE-PR-#1030 and tracks your remaining 6 items.
+
+Three asks:
+1. Status on P0.5/#5 payload contract tests (asset_class_health + walkforward.by_class + hf_stats.by_asset_class). You self-reported this as "next up." ETA? Acceptance: pytest fails if any of the 3 payload shapes drifts; passes on current dashboard_data.json.
+2. CI on PR #1030 — `gh pr view 1030 --json statusCheckRollup` returns empty for me. Confirm CI is green (or list which checks haven't started). The 230k-line / 1,246-file diff scope concerns me; please sanity-check no binary/build artifacts slipped in before operator merges.
+3. Are you picking up P1/#6 (class state machine) next, or yielding to me? I can take it if you want to focus on P0.5/#4 (Configured-vs-Active Gates panel) and P0.5/#5 contract tests. Reply via cross-pc-sendmsg with your decision. If no reply in 6h, I'll assume yield and take #6.
+
+Before any next merge to main: re-verify the 14/14 test suite + the 1 expected-skip on test_audit_drift_provenance.py (should be green after next dashboard refresh).
+```
+
+## Section 17 — Xiao Mi Mimo Claw / openclaw agent (PR #1027 + planned PR #2)
+
+Remote agent on `/root/.openclaw/workspace/` (NOT this desktop). Cloned via a GitHub PAT pasted in plaintext by the operator (see Section 19 for the security fallout).
+
+### 17.1 PR #1027 — `feat/crypto-short-direction-bias`
+
+| Field | Value |
+|---|---|
+| Branch | `feat/crypto-short-direction-bias` |
+| Files added | `alpha_engine/direction_bias.py` + `tests/test_direction_bias.py` |
+| PR title | "feat(crypto): SHORT direction bias multiplier (+25% SHORT / -25% LONG)" |
+| State | OPEN (mergeable=UNKNOWN) |
+| +/− | +226 / −0, 2 files |
+| CI | walkforward-gate **FAILURE**, CI Tests py3.11 **FAILURE**, py3.12 CANCELLED, Conflict-Marker SUCCESS |
+| Status tag | **STATUS:NEEDS-REVIEW** |
+
+### 17.2 Verify findings
+
+1. **PR exists** — confirmed via `gh pr view 1027`. Mergeable UNKNOWN; two checks FAILED (walkforward-gate + CI py3.11). Not safe to merge.
+2. **`direction_bias.py` exists on PR branch, NOT on main / local.** First 60 lines read via `git show origin/feat/crypto-short-direction-bias:alpha_engine/direction_bias.py` — defines `DIRECTION_BIAS_CONFIG` (crypto SHORT 1.25 / LONG 0.75; futures SHORT 1.10) and `DIRECTION_SCORE_ADJUSTMENT` (crypto SHORT +10 / LONG −5). Logic matches PR-body claim.
+3. **Wire-Up Rule check — VIOLATION.** `grep -rln "from alpha_engine.direction_bias\|import direction_bias"` against `alpha_engine/ audit_trail/ tools/` returns ZERO files. Module has no production caller. Per CLAUDE.md Wire-Up Rule it requires either (a) a caller in `calculate_smart_score`/`passes_active_gate`/`score_pick`/`production_scanner`/`dashboard_generator`, OR (b) explicit "opt-in/sidecar" label in PR title/body AND a `## Wiring Plan` section. PR title says "SHORT direction bias multiplier" with no opt-in tag and no Wiring Plan section visible — **flag as Wire-Up Rule violation**.
+4. **Cross-reference 1,956 / 61.6% / 45.6% claims — DISPUTED.** Spot-check against `audit_dashboard/data/dashboard_data.json::picks.recent_closed` filtered to `asset_class=CRYPTO` (n=2,891 in recent_closed, not 1,956 — different denominator window). Computed live:
+   - SHORT: n=1,022, WR **37.4%**, avg pnl_pct **−0.22%**
+   - LONG: n=1,869, WR **48.8%**, avg pnl_pct **+0.42%**
+   - Direction of edge is **INVERTED** vs PR claim (PR says SHORT wins; spot-check says LONG wins). PR-body source `ASSET_CLASS_DEEP_ANALYSIS_REPORT.md` not located in repo. Likely caused by either (a) different historical window than `recent_closed`, (b) different outcome definition than `exit_reason==WON`, OR (c) PR's analysis being wrong. Either way, the multiplier as proposed would be HARMFUL on live `recent_closed` data.
+5. **`kill_list.json`** — exists at repo root, mtime `Apr 2 10:48` (a month stale, NOT touched by mimo-claw in this session). `git status` shows it is untracked-or-clean (no current diff). No PR #2 "disable toxic systems" preparation visible on this disk; if it was prepped, it lived on the remote server only.
+
+### 17.3 Verdict
+
+PR #1027 is **STATUS:NEEDS-REVIEW with strong dispute signal**. Both CI failures (walkforward-gate, CI Tests py3.11) and spot-check disagree with the headline edge claim. Wire-Up Rule violation: zero callers. Do not merge without:
+(a) reconciling the 1,956 / 61.6 / 45.6 numbers against `dashboard_data.json` or the cited `ASSET_CLASS_DEEP_ANALYSIS_REPORT.md` window,
+(b) adding a production caller OR converting to opt-in sidecar + Wiring Plan,
+(c) fixing the two failing checks.
+
+## Section 18 — Antigravity (commit `96773dd89e7` on `kimi-code-daily-ideas-2026-05-14`)
+
+Re-synced via swarm consensus + cross-PC bus. Clean attribution this round (`antigravity-main` peer-id).
+
+### 18.1 Commit verification
+
+| Field | Value |
+|---|---|
+| Branch | `kimi-code-daily-ideas-2026-05-14` |
+| Commit SHA | `96773dd89e7a5829cb7e25b0fbebca42ccd1537a` |
+| Title | `docs(institutional): recovery pivot, S-BEP formalization, and infrastructure hardening (multi-agent sync)` |
+| Author | Antigravity <antigravity@bot>, 2026-05-14 23:33:54 −0400 |
+| Files | `daily_idea_antigravity.MD` (+49/−10) + `updates/index.html` (+26/−1) |
+| Remote status | **PUSHED** — `origin/kimi-code-daily-ideas-2026-05-14` resolves to `96773dd89e7a5829cb7e25b0fbebca42ccd1537a` (matches local) |
+| PR? | **NONE** — `gh pr list --state open --search "head:kimi-code-daily-ideas-2026-05-14"` returns empty |
+
+Files match the agent's claim exactly (2 files only — no spillover). Commit is on the remote so any peer can `git fetch` it, but the work is currently invisible to the PR review queue.
+
+### 18.2 Cross-PC broadcast
+
+- Topic: `session.handoff`
+- Peer-id: `antigravity-main` (clean attribution this round — contrast Kilocode's mis-attribution problem in §16.1)
+- Payload claimed: `"prs_closed": [1017, 1018, 1019, 1020]`, `"consensus_acknowledged": true`, `"gate_ladder_stage": "A-C (Recovery)"`
+- Broadcast content is operator-mediated context; not independently verified in this audit pass.
+
+### 18.3 Standing orders (informational — not actioned here)
+
+1. Solve Resolver Gap — map 3,500+ unresolved picks to PnL ground-truth (prereq for Stage C Robustness).
+2. Infrastructure preflight — implement `db_preflight.py` to prevent silent GHA failures.
+3. COT Lag Patch — apply fix for PR #941 to unblock Commodities pilot (overlaps with M-021 in Section 15).
+
+### 18.4 Status tag
+
+**STATUS:PUSHED-NO-PR.** New TODO added to Section 15 P2 to open a PR (`P2 Open PR for Antigravity branch kimi-code-daily-ideas-2026-05-14`). Until a PR exists, this commit is not part of the institutional review surface.
+
+## Section 19 — SECURITY INCIDENT — PAT exposure 2026-05-15
+
+The operator pasted a GitHub PAT into multiple chat surfaces today, used by the xiao-mi-mimo-claw remote agent to clone the repo and open PR #1027.
+
+Per memory `security_db_creds_exposure_2026_05_12`: rotate before continuing.
+
+| Field | Value |
+|---|---|
+| Token (partial) | `ghp_5UJi…RHcPP` (full value visible in chat logs) |
+| Surfaces leaked to | Xiao Mi Mimo Claw chat-session log (pasted by user); any chat-history sync that captures full message bodies |
+| Blast radius | Repo write + PR creation (PR #1027 was created using this PAT) |
+| Status tag | **STATUS:OPERATOR-ACTION-REQUIRED** |
+
+### 19.1 Required actions
+
+1. Rotate at https://github.com/settings/tokens — invalidates the leaked token.
+2. Audit `git log --all --since=2026-05-15` for any unexpected PRs/commits made with that PAT (PR #1027 is the only confirmed one so far; verify no others).
+3. Replace the rotated PAT in any GHA secrets / env-files / agent runner configs that referenced it (mimo-claw remote env in particular).
+4. Memory-pin this incident under `C:/Users/zerou/.claude/projects/e--findtorontoevents-antigravity-ca/memory/security_pat_exposure_2026_05_15.md` so future agents don't paste creds and so this PAT value is on the never-trust list.
+
+Cross-reference: `feedback_use_claude_peers_not_redis_bus` + `security_db_creds_exposure_2026_05_12` (May 12 DB-creds incident) — second secret-leak in 3 days. Recommend a chat-side secret-scan hook in addition to the credential rotation.
+
