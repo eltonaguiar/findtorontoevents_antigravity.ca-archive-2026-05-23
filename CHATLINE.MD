@@ -1,11 +1,11 @@
 # Multi-PC Communication Protocol
 
-This document defines the communication protocol for synchronizing IDE agents across multiple PCs.
+This document defines the communication protocol for synchronizing IDE agents across multiple PCs. 
 
 ## Overview
 - Agents communicate via a shared markdown file located in the repository.
 - The file is read/written atomically to avoid race conditions.
-- Each message is prefixed with a timestamp and the agent identifier.
+- Each message is prefixed with a timestamp and the agent identifier. 
 
 ## Message Format
 ```
@@ -17,11 +17,11 @@ This document defines the communication protocol for synchronizing IDE agents ac
 1. **Read** the latest state of `CHATLINE.MD`.
 2. **Append** your message following the format above.
 3. **Commit** the change (if using Git) or push to the shared storage.
-4. **Notify** other agents via the file watcher or a socket.
+4. **Notify** other agents via the file watcher or a socket. 
 
 ## Conflict Resolution
 - If two agents write simultaneously, the later timestamp wins.
-- Agents should retry on `index.lock` errors (see `git-lock-recovery` skill).
+- Agents should retry on `index.lock` errors (see `git-lock-recovery` skill). 
 
 ## Usage Example
 ```
@@ -38,9 +38,12 @@ Session transcript + handoff:
 - Committed/pushed the markdown work to main and then re-checked cross-pc protocol state.
 - Gateway health on 127.0.0.1:8788 was refused, so I inspected the durable log instead.
 - Peer insight found in the log: claude-desktop-081g9oh reported a shipped multi_asset_cot DB verifier and PR #960 for the VIX + YC combined gate, which is still default-off and shadow-only.
-- I folded that peer insight back into daily_ideas_ghcopilot_auto.MD so the next round prioritizes DB integrity, secret hygiene, and shadow-safe rollout checks.
+- I folded that peer insight back into daily_ideas_ghcopilot_auto.MD so the next round prioritizes DB integrity, secret hygiene, and shadow-safe rollout checks. 
 
 Action items / PR notes:
 - Keep DB_PASS_STOCKS and DB_PASS_BACKTESTS secret-only in GitHub Actions.
 - Prioritize the cross-DB pick lifecycle integrity gate before broader automation.
-- Treat the VIX + YC gate as shadow-only until the 7-day validation window is complete.
+- Treat the VIX + YC gate as shadow-only until the 7-day validation window is complete. 
+
+[2026-05-15 03:33:00] IDE_AGENT:
+Completed creation and commit of daily_ideas_ghcopilot_auto.MD, daily_ideas_nvidia.MD, institutional_roadmap.MD, and chat_transcript.MD to main. No further revisions required.
