@@ -99,6 +99,35 @@ def _cache_write(path: Path, rows: list) -> None:
 # -----------------------------------------------------------------------------
 # Backends
 # -----------------------------------------------------------------------------
+def _call_with_timeout(fn, args, timeout_s: float):
+    """Run ``fn(*args)`` with a hard wall-clock timeout (cross-platform).
+
+    A daemon worker thread + ``join(timeout)`` so a hung FRED backend cannot
+    block a CI run for minutes — alpha-engine-bond.yml documents a past 10-min
+    FRED stall that got FRED disabled entirely. ``signal.alarm`` is Unix-only
+    and unusable on the Windows dev box, hence the thread approach. The
+    orphaned thread is daemonized so it cannot keep the process alive.
+    """
+    import threading
+
+    box: dict = {}
+
+    def _worker() -> None:
+        try:
+            box["value"] = fn(*args)
+        except Exception as e:  # noqa: BLE001 — re-raised on the caller thread
+            box["error"] = e
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout_s)
+    if t.is_alive():
+        raise TimeoutError(f"FRED backend exceeded {timeout_s:.0f}s timeout")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value", [])
+
+
 def _fetch_via_fredapi(series_id: str, start: str, end: str) -> list[dict]:
     from fredapi import Fred
     api_key = os.environ.get("FRED_API_KEY", "").strip()
@@ -217,14 +246,24 @@ def fetch_fred_series(
         cached = _cache_read(cache_file, max_age_hours)
         if cached is not None:
             logger.debug("cache hit %s [%s..%s]", series_id, start, end)
+            return cached
 
+    # Per-backend hard timeout. fredapi / pandas_datareader have no native
+    # timeout — without this a stalled backend blocks the whole CI run (the
+    # 10-min stall documented in alpha-engine-bond.yml). Override via
+    # FRED_FETCH_TIMEOUT_S; default 30s (FRED normally responds in <2s).
+    try:
+        _fred_timeout = float(os.environ.get("FRED_FETCH_TIMEOUT_S", "30") or 30)
+    except (TypeError, ValueError):
+        _fred_timeout = 30.0
 
     last_err: Optional[Exception] = None
     for backend_name, backend in (("fredapi", _fetch_via_fredapi),
                                    ("pandas_datareader", _fetch_via_pdr),
                                    ("fredgraph_csv", _fetch_via_fredgraph_csv)):
         try:
-            rows = backend(series_id, start, end)
+            rows = _call_with_timeout(
+                backend, (series_id, start, end), _fred_timeout)
             if rows:
                 logger.info("fetched %s via %s (%d rows)",
                             series_id, backend_name, len(rows))

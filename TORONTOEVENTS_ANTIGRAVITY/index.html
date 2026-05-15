@@ -4993,39 +4993,55 @@
   // witness the existing Playwright spec polls.
   if (typeof window.__whenReactHydrated__ !== 'function') {
     window.__reactHydrated__ = false;
+    // Multi-subscriber hub: ONE poll loop + ONE 5 s fallback timer, with a
+    // callback queue drained exactly once on hydration. The earlier design
+    // created an independent rAF loop + timer per __whenReactHydrated__ call
+    // (3 callers => 3 concurrent loops), which raced under slow networks.
+    var _hydCbs = [];
+    var _hydArmed = false;
+    function _hydWitness() {
+      var raw = window.__RAW_EVENTS__;
+      if (!Array.isArray(raw) || raw.length === 0) return false;
+      var card = document.querySelector(
+        '[class*="glass-panel"]:not(.animate-pulse) h2, ' +
+        '[class*="event-card"] h2, [class*="EventCard"] h2'
+      );
+      return !!(card && (card.textContent || '').trim().length > 0);
+    }
+    function _hydFire() {
+      if (window.__reactHydrated__) return;
+      window.__reactHydrated__ = true;
+      var cbs = _hydCbs;
+      _hydCbs = [];
+      for (var i = 0; i < cbs.length; i++) {
+        try { cbs[i](); } catch (_) {}
+      }
+    }
+    function _hydPoll() {
+      if (window.__reactHydrated__) return;
+      if (_hydWitness()) { _hydFire(); return; }
+      requestAnimationFrame(_hydPoll);
+    }
+    function _hydArm() {
+      if (_hydArmed) return;
+      _hydArmed = true;
+      // Probe immediately, then on each rAF until hydrated.
+      _hydPoll();
+      // Hard fallback so a stalled bundle / blocked chunk doesn't strand
+      // queued callbacks forever. 5 s is conservative (peer review
+      // recommendation) — covers slow-3G React lazy-chunk loads.
+      setTimeout(_hydFire, 5000);
+    }
     window.__whenReactHydrated__ = function (cb) {
       if (window.__reactHydrated__) { try { cb(); } catch (_) {} return; }
-      var fired = false;
-      function fire() {
-        if (fired) return;
-        fired = true;
-        window.__reactHydrated__ = true;
-        try { cb(); } catch (_) {}
-      }
-      function hydrated() {
-        var raw = window.__RAW_EVENTS__;
-        if (!Array.isArray(raw) || raw.length === 0) return false;
-        var card = document.querySelector(
-          '[class*="glass-panel"]:not(.animate-pulse) h2, ' +
-          '[class*="event-card"] h2, [class*="EventCard"] h2'
-        );
-        return !!(card && (card.textContent || '').trim().length > 0);
-      }
-      function poll() {
-        if (fired) return;
-        if (hydrated()) { fire(); return; }
-        requestAnimationFrame(poll);
-      }
-      function arm() {
-        // Probe immediately, then on each rAF until hydrated.
-        poll();
-        // Hard fallback so a stalled bundle / blocked chunk doesn't strand
-        // the chip injector forever. 5 s is conservative (peer review
-        // recommendation) — covers slow-3G React lazy-chunk loads.
-        setTimeout(fire, 5000);
-      }
-      if (document.readyState === 'complete') arm();
-      else window.addEventListener('load', arm, { once: true });
+      _hydCbs.push(cb);
+      if (_hydArmed) return;
+      if (document.readyState === 'complete') _hydArm();
+      // _hydArm is passed by reference intentionally — the browser
+      // deduplicates identical (type, callback, capture) listener tuples,
+      // so N callers before `load` fires still yield exactly one _hydArm
+      // invocation. Do NOT wrap _hydArm in an arrow function here.
+      else window.addEventListener('load', _hydArm, { once: true });
     };
   }
   window.__whenReactHydrated__(function () {
@@ -5158,10 +5174,24 @@
   window.openSignInModal = openSignInModal;
   window.closeSignInModal = closeSignInModal;
   function run() { ensureSignInModal(); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
-  else run();
-  window.addEventListener('load', run);
-  setInterval(ensureSignInModal, 3000);
+  // Gate the first-paint modal injection behind React hydration.
+  // ensureSignInModal() appends #signin-modal to document.body; a body
+  // mutation during React's hydrateRoot commit triggers React #418 — the
+  // exact fault the sign-in island + nav injectors are already gated for.
+  // The recurring 3 s interval starts only after hydration too, so this
+  // script never mutates the body pre-hydration.
+  if (typeof window.__whenReactHydrated__ === 'function') {
+    window.__whenReactHydrated__(function () {
+      run();
+      setInterval(ensureSignInModal, 3000);
+    });
+  } else {
+    // Defensive fallback if the hydration helper is absent.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+    window.addEventListener('load', run);
+    setInterval(ensureSignInModal, 3000);
+  }
 })();
 </script>
 <!-- Sign-in island: button opens modal or goes to /fc/ when already logged in.
@@ -5235,14 +5265,22 @@
     alignWithGear();
   }
 
-  // Show the signin island IMMEDIATELY (default "Sign in" state).
-  // Don't wait for the auth fetch — upgrade to "Account" later if logged in.
-  ensureSignInIsland();
+  // Gate first-paint injection behind React hydration to prevent Minified React
+  // error #418 (body DOM mutation during hydrateRoot commit).
+  // __whenReactHydrated__ is defined earlier in this file (filter-controls IIFE)
+  // and is available synchronously by the time this script executes.
+  var _signInIslandReady = false;
+  window.__whenReactHydrated__(function() {
+    _signInIslandReady = true;
+    ensureSignInIsland();
+  });
 
-  // React hydration error (#418) causes a full client re-render that replaces body
-  // children. Watch for our root being removed and re-inject instantly.
+  // Re-inject if a React client re-render removes the root container.
+  // Guard with _signInIslandReady so the observer does not trigger the
+  // injection early before the hydration gate above has fired.
   var _reinjecting = false;
   var bodyObserver = new MutationObserver(function() {
+    if (!_signInIslandReady) return;
     if (_reinjecting) return;
     if (!document.getElementById('signin-island-root')) {
       _reinjecting = true;
@@ -5256,7 +5294,6 @@
   } else {
     document.addEventListener('DOMContentLoaded', function() {
       bodyObserver.observe(document.body, { childList: true });
-      ensureSignInIsland();
     });
   }
 
@@ -5298,10 +5335,19 @@
   window.addEventListener('resize', alignWithGear);
 
   window.addEventListener('fc-logout', function() { ensureSignInIsland(); });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
-  window.addEventListener('load', function() { init(); alignWithGear(); });
-  setInterval(function() { ensureSignInIsland(); alignWithGear(); }, 5000);
+  // Auth fetch + DOM update gated behind hydration (same reason as above).
+  window.__whenReactHydrated__(init);
+  window.addEventListener('load', function() { alignWithGear(); });
+  // ensureSignInIsland() -> getRoot() does document.body.appendChild(); the
+  // _signInIslandReady guard (set true only inside the __whenReactHydrated__
+  // callback above) keeps this recurring interval from mutating the body
+  // before hydration — on slow networks the 5 s tick can otherwise race
+  // React's hydrateRoot commit and re-trigger #418. alignWithGear() only
+  // reads/positions an existing node, so it stays ungated.
+  setInterval(function() {
+    if (_signInIslandReady) ensureSignInIsland();
+    alignWithGear();
+  }, 5000);
 })();
 </script>
 <!-- Sign-in in nav (sidebar): button opens same modal -->
@@ -5326,9 +5372,11 @@
     section.insertBefore(btn, firstBtn);
   }
   function run() { injectNavSignIn(); setTimeout(injectNavSignIn, 1500); setTimeout(injectNavSignIn, 4000); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
-  else run();
-  window.addEventListener('load', run);
+  // Gate behind hydration: injectNavSignIn inserts into the React-rendered nav
+  // element, which is inside a React Suspense boundary. Running before
+  // hydrateRoot() commits caused Minified React error #418.
+  // __whenReactHydrated__ is defined in the filter-controls script block above.
+  window.__whenReactHydrated__(run);
 })();
 </script>
 <!-- Debug logging: when admin has debug_log_enabled, send events to ejaguiar1_debuglog -->

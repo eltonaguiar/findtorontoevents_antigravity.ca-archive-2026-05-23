@@ -51,6 +51,14 @@ def _load_ohlcv(symbols: list[str], period: str = "1y") -> dict:
             try:
                 df = yf.download(sym, period=period, progress=False, auto_adjust=True)
                 if df is not None and len(df) >= 50:
+                    # yfinance >=0.2.x returns MultiIndex columns
+                    # ([('Close','XLK'),...]); the strategies expect flat
+                    # single-level OHLCV labels. Without this flatten,
+                    # df["Close"] is a sub-DataFrame and etf_sector_momentum
+                    # raises "truth value of a Series is ambiguous" — swallowed
+                    # by the caller, producing 0 picks every run since 2026-05-01.
+                    if isinstance(df.columns, pd.MultiIndex):
+                        df.columns = df.columns.get_level_values(0)
                     data[sym] = df
             except Exception as e:
                 print(f"[etf_sector_emitter] yfinance fetch failed for {sym}: {e}", file=sys.stderr)
