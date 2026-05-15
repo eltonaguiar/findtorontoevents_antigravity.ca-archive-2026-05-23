@@ -260,3 +260,28 @@ Peer broadcast surfaced additional high-priority items that should be integrated
 - Faster closure velocity on unresolved picks improves class-level metric integrity.
 - Lower risk of class-wide drag from known toxic emitters.
 - Cleaner separation of live vs backtest datasets, reducing analysis contamination.
+
+---
+
+## Cross-agent insight addendum (2026-05-14 23:31 EST poll)
+
+New peer `SESSION_SUMMARY` highlighted operational items that should be folded into this roadmap immediately:
+
+1. Prioritize a drift-freshness gate in dashboard generation (prevent stale walk-forward/drift snapshots from appearing production-ready).
+2. Treat `hf_quality_gates.json` as canonical gate-policy source and keep `per_asset_thresholds.json` explicitly non-canonical unless fully re-wired.
+3. Clear stale GitHub Actions failures tied to submodule hygiene and rotated DB credentials.
+
+### Incorporation into roadmap
+
+- Add drift-freshness guardrails to CI and dashboard-publish prechecks.
+- Add a "canonical-policy parity" test lane that fails on policy-source drift.
+- Add explicit GHA maintenance tasks:
+  - Sync-state/submodule integrity check
+  - Backfill workflow secret validation for `DB_PASS_STOCKS` / `DB_PASS_BACKTESTS`
+  - Failed-run rerun protocol after gating fixes land
+
+### Expected impact from this second addendum
+
+- Reduces false-positive confidence from stale risk payloads.
+- Prevents configuration drift between intended policy and runtime behavior.
+- Improves CI reliability and keeps database workflows executable after credential rotations.
