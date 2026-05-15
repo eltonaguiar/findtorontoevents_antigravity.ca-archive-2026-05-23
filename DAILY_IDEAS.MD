@@ -1259,5 +1259,63 @@ Ranked by ROI given verified evidence:
 
 Note: items 1+2 are **strict prerequisites** before any "real money" decision. Items 3+4 are universe-expansion safety nets. Item 5 is hygiene.
 
+## 2026-05-15 — CRITICAL REVERSAL: top 2 actions invalidated by 2nd-round investigation
+
+User authorized autonomous execution. Dispatched 2 more `caveman:cavecrew-investigator` agents to find exact fix points for actions #1 (CT=F emitter unblock) and #2 (realized_pnl_pct schema fix). Both came back with reversals.
+
+### Reversal 1 — CT=F is NOT dormant due to cot_lag_corrector. It is **deliberately blacklisted.**
+
+| File | Line | Finding |
+|---|---|---|
+| `audit_trail/quality_gates.py` | 1266-1273 | `COMMODITY_BLACKLIST` set contains **CT=F** explicitly |
+| `audit_trail/quality_gates.py` | 1262 | Justification: "CT=F (cotton) n=12 WR 8.3% sum -8.41% KILL" (2026-04-29) |
+| `audit_trail/quality_gates.py` | 5072-5081 | `passes_active_gate()` hard-rejects if `symbol.upper() in COMMODITY_BLACKLIST` unless env `COMMODITY_SUBCLASS_KILL_DISABLED=1` |
+
+**Phase 2-D panel verdict (2026-04-29) killed CT=F because rolling-window WR dropped to 8.3% on n=12.** The 82.9% WR / n=48 Investigator-3 saw in `recent_closed` is the **pre-kill historical window** — those picks resolved into `recent_closed` but the gate prevents NEW CT=F emission.
+
+⇒ Memory + `reports/MASTER_ACTION_PLAN_2026-05-15.md` M-050 + this session's earlier daily_ideas + the Grok/Kimi/Mercury convergence claims that "CT=F is the real-money candidate" are **all reading the historical pre-kill window**. The operator's own kill protocol already disqualified cotton.
+
+**Three possible interpretations:**
+1. **Phase 2-D kill was too aggressive** (n=12 below a sane kill-floor; should have waited for n≥50). Under this read, cotton should be revived.
+2. **The 82.9% WR is regime-window survivorship** (hot streak then mean-reversion; kill caught the reversion). Under this read, revival loses money.
+3. **Two sub-strategies inside the CT=F bucket** — n=12/WR 8.3% rolling vs n=48/WR 82.9% lifetime cannot both be true unless the kill missed a sub-pattern.
+
+**High-leverage data-interpretation problem, not a code bug.** Cannot be "fixed" by code; requires CT=F pick histogram by date + rolling-50 WR overlay + source-system split + Phase 2-D verdict re-replay.
+
+**Risk of naive revival:** flipping `COMMODITY_SUBCLASS_KILL_DISABLED=1` without re-running the analysis means trusting a number (82.9%) the operator's own protocol already labeled false.
+
+### Reversal 2 — `realized_pnl_pct` is **dead-code fallback chain**, not a silent-wrong-answer bug
+
+| File | Line | Op | Field |
+|---|---|---|---|
+| `alpha_engine/outcome_resolver.py` | 964 | write | `pnl_pct` only (NO `realized_pnl_pct`) |
+| `alpha_engine/forward_validator.py` | 787, 1295 | write | `pnl_pct` only |
+| `audit_dashboard/template.html` | 15158, 16401, 16410, 16481 | read | `realized_pnl_pct \|\| pnl_pct \|\| 0` (fallback) |
+| `audit_trail/dashboard_generator.py` | 6998 | read | `realized_pnl_pct` (in fallback chain) |
+
+**Field is never populated. All reads fall back to `pnl_pct`. PF/WR/DSR are NOT wrong — they read the right field via fallback.** Investigator-3's "PF 10.94 cannot be verified" was wrong; PF is computable from `pnl_pct`, which IS populated. Action: simplify the dead-code fallback chain. Low priority, no data-integrity issue.
+
+### Revised 5-action shortlist (post-reversal)
+
+Old action 1 (CT=F unblock) → **paused pending sub-strategy autopsy of the n=48 vs n=12 paradox**.
+Old action 2 (schema fix) → **demoted to low-priority cleanup**.
+
+New ranked actions:
+
+1. **CT=F kill-vs-revive autopsy** — produce `reports/deep_dive_cotton_2026-05-15.md`: per-source split (`multi_asset_copytrader` vs `multi_asset_cot`), rolling-50 WR timeline, regime decomposition (HMM state per pick), Phase 2-D kill-window re-replay. If kill correct → kill stays; if Phase 2-D used too-small n → revive with stricter MATCH gate (PR #1058). Do NOT manually flip the env var without the autopsy.
+2. **Wire FUTURES branch in `production_scanner.py::passes_active_gate`** — 14 configured symbols, 0 emitting. Verify it's not symmetric-blacklist style like COMMODITY_BLACKLIST.
+3. **Expand `bond_scanner.py` beyond TLT/HYG** — 12 of 14 BOND symbols never tested (TLT 75% concentration).
+4. **Audit other COMMODITY blacklist entries** — Phase 2-D killed 7/7 sub-class symbols. If cotton kill was wrong, others may be too.
+5. **Re-think "5-AI convergence = trust"** — Grok/Mercury/Kimi/Inception/ChatGPT all agreed cotton was the real-money pilot. They all read stale memory. Convergence at the input-data layer ≠ convergence at truth.
+
+### Meta-lesson
+
+This session demonstrates the most dangerous failure mode of multi-AI consensus: **5 senior-quant analyses converged on the wrong conclusion (cotton = real-money) because they all read the same stale memory entries.** Convergence at the data-input layer creates the illusion of independent verification.
+
+**Tighter protocol going forward:**
+- Before claiming any asset class real-money ready, grep `audit_trail/quality_gates.py::*_BLACKLIST` for the symbol.
+- Before trusting an AI's "convergent" finding, ask: did all AIs read the same input file? If yes, that's correlated noise, not independent signal.
+- M-053 (4-AI stat-validation cross-check) must **rotate the input file** per engine to avoid this trap.
+
 
 
