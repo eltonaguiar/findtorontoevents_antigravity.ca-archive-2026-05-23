@@ -6017,15 +6017,25 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Gate: Transaction Cost Clearance (P1 per kilocode vet 2026-05-14)
     # Reject picks where gross edge is consumed by transaction costs (fees + slippage + spread).
     # Uses per-asset-class cost buckets from alpha_engine/transaction_costs.py.
-    try:
-        from audit_trail.transaction_cost_model import apply_costs_to_pick
-        _cost_enriched = apply_costs_to_pick(pick)
-        if not _cost_enriched.get("cost_cleared", True):
-            pick["_hf_quality_gate_reason"] = "transaction_cost_gate"
-            logger.debug("Smart gate: transaction cost gate — cost_cleared=False")
-            return False
-    except ImportError:
-        pass  # transaction_cost_model sidecar not available — skip gate
+    #
+    # Skipped when:
+    #   - pick has no realized pnl_pct (prospective/active pick at scoring time;
+    #     cost-clearance is a CLOSED-pick verdict, not an OPEN-pick verdict)
+    #   - TRANSACTION_COST_GATE_DISABLED=1 (test fixtures + opt-in rollout)
+    if os.environ.get("TRANSACTION_COST_GATE_DISABLED", "0") != "1":
+        _has_realized_pnl = any(
+            pick.get(k) is not None for k in ("pnl_pct", "net_pnl_pct", "unrealized_pnl_pct")
+        )
+        if _has_realized_pnl:
+            try:
+                from audit_trail.transaction_cost_model import apply_costs_to_pick
+                _cost_enriched = apply_costs_to_pick(pick)
+                if not _cost_enriched.get("cost_cleared", True):
+                    pick["_hf_quality_gate_reason"] = "transaction_cost_gate"
+                    logger.debug("Smart gate: transaction cost gate — cost_cleared=False")
+                    return False
+            except ImportError:
+                pass  # transaction_cost_model sidecar not available — skip gate
 
     # HF Threshold A: exclude from Smart Picks when forward WR lags BT by >15pp (n>=20)
     if pick.get("_hf_threshold_a"):
