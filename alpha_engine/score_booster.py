@@ -1079,6 +1079,48 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("Liquidity penalty: %d picks penalized (low volume / not top-50)",
                  liquidity_penalized)
 
+    # ── M-001 BTC UTC-hour death-zone filter (CRYPTO only) ──
+    # Memory-backed evidence n>1000: CRYPTO picks emitted 08-09Z have lowest
+    # realized WR; picks at 22Z have highest. See project memory M-001 and
+    # reports/MASTER_ACTION_PLAN_2026-05-15.md M-001.
+    # Enable: CRYPTO_HOUR_FILTER=1 (default ON). Penalty: -10 for 08-09Z;
+    # boost: +5 for 22Z. Uses pick timestamp if present, else current UTC hour.
+    hour_filter_enabled = os.environ.get("CRYPTO_HOUR_FILTER", "1").strip() != "0"
+    hour_penalized = 0
+    hour_boosted = 0
+    if hour_filter_enabled:
+        now_utc_hour = datetime.now(timezone.utc).hour
+        for pick in active_picks:
+            if str(pick.get("asset_class", "")).upper() not in ("CRYPTO", ""):
+                continue
+            sym = (pick.get("symbol") or "").upper()
+            if pick.get("asset_class", "").upper() == "" and not sym.endswith("USDT"):
+                continue
+            ts_raw = pick.get("timestamp") or pick.get("generated_at")
+            try:
+                from datetime import datetime as _dt
+                if ts_raw:
+                    _ts = _dt.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+                    pick_hour = _ts.hour
+                else:
+                    pick_hour = now_utc_hour
+            except Exception:
+                pick_hour = now_utc_hour
+            old = _float(pick.get("score", 0))
+            if pick_hour in (8, 9):
+                pick["score"] = max(0, int(old - 10))
+                pick["_hour_filter_penalty"] = pick_hour
+                hour_penalized += 1
+            elif pick_hour == 22:
+                pick["score"] = int(old + 5)
+                pick["_hour_filter_boost"] = pick_hour
+                hour_boosted += 1
+        if hour_penalized or hour_boosted:
+            log.info(
+                "M-001 UTC-hour filter: %d picks penalized (08-09Z), %d boosted (22Z)",
+                hour_penalized, hour_boosted,
+            )
+
     # ── MTF gate: multi-timeframe confirmation scoring (crypto only) ──
     mtf_boosted = 0
     mtf_penalized = 0
