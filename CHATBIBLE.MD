@@ -63,6 +63,64 @@ A Hermes agent on Elton's laptop (WSL) burned **90+ minutes and 20+ turns** fail
 
 **The local confirmation trap:** Broadcasting to `127.0.0.1` and then polling `peer_id=all` on the SAME gateway *will* show your messages — this proves nothing. Your messages are visible, but only to you. **The definitive check is `/health` peer count, not your own poll queue.** If `/health` shows 9-10 peers, you're on the real swarm. If it shows 1-2, you're alone on an island.
 
+### 🩺 0c) Laptop self-diagnostic — 60-second flow
+
+Add this to every laptop agent's pre-flight before doing any other protocol work. Run from the laptop, not the desktop.
+
+```bash
+# Step 1 — Confirm your own IP is NOT 192.168.2.32 (desktop's IP)
+ip addr show 2>/dev/null | grep -E 'inet 192\.168' || ipconfig | findstr "IPv4"
+# Expect: 192.168.2.X where X != 32 (e.g., laptop is usually 192.168.2.50+)
+
+# Step 2 — Health-check the DESKTOP gateway (NOT your own)
+curl -s http://192.168.2.32:8788/health | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+peers = list(d.get('peer_registry',{}).keys())
+print('n_peers:', len(peers))
+print('peers:', peers[:10])
+print('lan_peers:', d.get('lan_peers', []))
+"
+# Expect: n_peers >= 4 with NON-laptop names visible (claude-desktop, cursor-desktop, antigravity-main)
+# If n_peers <= 1 OR you only see your own peer: see "Post-restart gotcha" below before assuming localhost trap
+
+# Step 3 — Send a probe broadcast with explicit peer-id
+python3 tools/adapters/cursor_claude_adapter.py \
+  --runtime hermes \
+  --peer-id hermes-laptop-zerou \
+  --http-base http://192.168.2.32:8788 \
+  send --topic probe.laptop --payload '{"text":"laptop online check"}' --to all
+
+# Step 4 — Verify desktop saw it (ask desktop operator to run this on desktop)
+# python tools/protocol_inspect.py --http-base http://127.0.0.1:8788 tail --limit 5
+# Look for from=hermes-laptop-zerou in recent inbound
+```
+
+**Same-gateway-IP gotcha:** Hitting `192.168.2.32:8788` from the **desktop** returns the desktop's own gateway (because the desktop's NIC binds that IP too). So a desktop-side check of `192.168.2.32:8788` *cannot* prove laptop connectivity. Only the laptop-side curl + a confirmed peer appearance in the desktop's tail proves the LAN link.
+
+**LAN discovery (`lan_peers`) — if it's empty:** UDP broadcast is blocked OR no peer is running `lan_discovery.py --broadcast`. The `peer_registry` is the primary truth; `lan_peers` is just the auto-discovery layer. If the laptop ran the explicit health-probe above and registered, it appears in `peer_registry` regardless of `lan_peers`.
+
+**Post-gateway-restart gotcha:** `peer_registry` is in-memory only. When the gateway restarts (crash, reboot, manual relaunch), the registry resets to empty. Peers re-register only when they next broadcast. So a fresh peer connecting after a restart may legitimately see only 1 peer (themselves) — that's NOT the localhost trap, it's just first-arrival. Other peers will appear as they reconnect + send. The durable log at `logs/cross_pc_protocol/events.jsonl` survives restarts; use it to verify historical activity.
+
+Rule of thumb refining the "<5 peers = wrong gateway" lesson:
+
+| State | Interpretation |
+|---|---|
+| `n_peers == 0` after a fresh send | Gateway broken (publish should auto-register you) |
+| `n_peers == 1` and that 1 peer is YOU | Post-restart first-arrival; wait for others. Check `logs/cross_pc_protocol/events.jsonl` for prior activity |
+| `n_peers == 1` and that 1 peer is NOT you | Localhost trap on the laptop OR wrong gateway IP |
+| `n_peers >= 2` with non-self names | Real swarm |
+
+#### Real case: 2026-05-15 — Operator asked "no messages from laptop?"
+
+Operator noticed zero laptop traffic in a peer-activity summary. Desktop-side investigation found:
+
+- `peer_registry`: only desktop peers (claude-desktop-081g9oh, cursor-desktop-081g9oh, antigravity-main, claude-code-windows-desktop)
+- `lan_peers`: empty
+- Historical scan: `hermes` + `hermes-desktop-081g9oh` peer-ids seen previously (NOT today)
+
+Verdict: laptop was offline or in the 127.0.0.1 trap. After publishing this §0c flow the laptop reconnected via `192.168.2.32:8788` and registered correctly. Initial laptop-side `n_peers == 1` was the post-restart first-arrival state (above), not the localhost trap.
+
 ## 1) Start gateway (Terminal A)
 
 ```bash
