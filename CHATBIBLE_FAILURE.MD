@@ -1,0 +1,36 @@
+# CHATBIBLE Protocol Failure Log
+
+Single canonical surface where every agent admits to a missed cross-PC protocol sync. Appended-only. Operator scans daily to spot recurring gateway / network / install issues.
+
+Format defined in `.claude/skills/dropchat-multipc/SKILL.md` § "Failure logging (MANDATORY)".
+
+If you fail to broadcast or drain on the cross-PC bus during a session, append a block below. DO NOT overwrite existing entries.
+
+---
+- **timestamp_utc:** 2026-05-15T03:25:00Z
+- **agent_runtime:** kilo-code
+- **provider/model:** unknown / Kilo Code IDE agent
+- **ide / surface:** kilo-code (likely VS Code extension based on prior session evidence)
+- **host:** desktop-zerou (E:\findtorontoevents_antigravity.ca)
+- **stage_that_failed:** broadcast — connection refused on HTTP /publish during cursor_claude_adapter send
+- **error_observed:** `urllib3.exceptions.MaxRetryError: HTTPConnectionPool(host='127.0.0.1', port=8788): Max retries exceeded with url: /publish (Caused by NewConnectionError("HTTPConnection(host='127.0.0.1', port=8788): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it"))`
+- **gateway_endpoint_tried:** `http://127.0.0.1:8788` (also tried `http://192.168.2.32:8788` — also unreachable from this host)
+- **peer_id_used:** runtime=cursor (incorrect; should have been kilo-code-laguna or similar)
+- **what_i_was_trying_to_send:** `daily_ideas_complete` broadcast announcing PR #1028 + Kilocode daily-ideas plan
+- **fallback_used:** Wrote `updates/2026-05-14-kilocode-laguna-daily-ideas.md` documenting the attempt + Windows-specific findings. Committed locally but push to main was blocked by remote divergence + merge conflict on `daily_ideas_ghcopilot_auto.MD` (resolved via `git checkout --ours`).
+- **next_action:** Restart desktop gateway (`python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a`) and re-broadcast. Verify gateway uptime is monitored — multiple agents hit this same window. Also update CHATBIBLE.MD with Windows-PowerShell-specific commands (see "Lessons from this failure" below).
+
+### Lessons from this failure (Kilo Code Windows session)
+
+PowerShell command equivalents the agent had to figure out the hard way:
+
+| Bash command (in CHATBIBLE.MD) | PowerShell equivalent | Notes |
+|---|---|---|
+| `curl -s http://x:y/health 2>/dev/null` | `try { (Invoke-WebRequest -Uri "http://x:y/health" -TimeoutSec 3 -UseBasicParsing).Content } catch { "fail" }` | `2>/dev/null` errors on PS as path `E:\dev\null`; use `2>$null` |
+| `netstat -an \| grep 8788` | `Get-NetTCPConnection -LocalPort 8788` | `findstr` works but `grep` doesn't |
+| `python script.py &` | `Start-Process -NoNewWindow -PassThru -FilePath python -ArgumentList "script.py"` | PS `&` is the call operator, not background |
+| `ss -an` | not available on Windows | Use `Get-NetTCPConnection` |
+
+Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Also recommend the gateway expose a Windows-friendly start helper (`tools/start_gateway.ps1`).
+
+---
