@@ -399,8 +399,13 @@ def curate_quality_picks(picks: list[dict],
     """Keep only paper-trade-worthy non-crypto picks and remove conflicts.
 
     Confidence floor by category:
-      - forex / etf / futures / commodity: 0.50  (unvalidated strategies capped at
+      - forex / etf / commodity: 0.50  (unvalidated strategies capped at
         0.58 by quality gate — keeping them below the anti-predictive 0.6-0.7 band)
+      - futures: 0.40  (2026-05-15: the FUTURES tile is starved at n=0 — the
+        4 academic futures strategies are coded + wired but their raw signals
+        could not clear the 0.50 floor, a self-fulfilling kill loop. Lowered to
+        0.40 so signals reach shadow emission and n can accrue. All picks here
+        are paper_trade=True — no capital is at risk.)
       - equity / stock: 0.55  (equity gate already hard-blocks bear market picks)
       - default: 0.55
 
@@ -428,7 +433,7 @@ def curate_quality_picks(picks: list[dict],
     _LOW_CONF_FLOOR = {
         "forex": 0.50,
         "etf": 0.50,
-        "futures": 0.50,
+        "futures": 0.40,  # 2026-05-15: lowered 0.50->0.40 to unstarve the n=0 tile
         "commodity": 0.50,
         "equity": 0.55,
         "stock": 0.55,
