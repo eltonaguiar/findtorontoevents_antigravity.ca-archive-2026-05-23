@@ -219,8 +219,8 @@ def compute_match_verdict(
     """
     if commercial_net is None or speculator_net is None:
         return "UNKNOWN"
-    # Opposite signs → MATCH
-    if (commercial_net > 0 and speculator_net < 0) or (commercial_net < 0 and speculator_net > 0):
+    # Opposite signs → MATCH (commercial and speculator on opposite sides)
+    if commercial_net * speculator_net < 0:
         return "MATCH"
     # Same sign (both positive, both negative, or either zero) → INFLATED
     return "INFLATED"
@@ -231,7 +231,11 @@ def compute_match_verdict(
 # ---------------------------------------------------------------------------
 
 def _apply_friction(pnl_pct: float, friction: float = FRICTION_RATE) -> float:
-    """Subtract round-trip friction from a gross PnL percentage."""
+    """Subtract round-trip friction from a gross PnL.
+
+    Both pnl_pct and friction are expressed as decimals (e.g., 0.08 for 8%).
+    Returns the net PnL after deducting the friction cost.
+    """
     return pnl_pct - friction
 
 
@@ -276,7 +280,6 @@ def compute_friction_adjusted_dsr(
     #   SR_hat ≈ sqrt(2)*erf_inv(1 - 2/n_trials)  (Gumbel extreme-value approximation)
     # and the denominator ≈ 1 when n is large.
     try:
-        import statistics as _stats
         gamma3 = _skewness(adj, mean, std)
         gamma4 = _excess_kurtosis(adj, mean, std)
         # Expected maximum of n_trials normal samples (Gumbel approx)

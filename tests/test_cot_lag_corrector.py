@@ -187,6 +187,25 @@ def test_config_cot_flags_default_on():
 
 
 # ---------------------------------------------------------------------------
+# 13. check_cot_gate — COMMODITY MATCH+DSR pick passes gate
+# ---------------------------------------------------------------------------
+
+def test_check_cot_gate_commodity_match_passes():
+    """COMMODITY pick with MATCH verdict and adequate DSR must pass the gate."""
+    _fake_agg = {
+        "verdict": "MATCH",
+        "friction_adj_dsr": 0.80,
+        "n_rows": 50,
+        "error": None,
+    }
+    with patch.object(cot, "_load_aggregate_result", return_value=_fake_agg):
+        ok, reason = check_cot_gate({"asset_class": "COMMODITY", "symbol": "CT=F"})
+    assert ok is True
+    assert "cot_gate_pass" in reason
+    assert "MATCH" in reason
+
+
+# ---------------------------------------------------------------------------
 # Bonus: DSR friction test — high-friction wipes edge from marginal series
 # ---------------------------------------------------------------------------
 
