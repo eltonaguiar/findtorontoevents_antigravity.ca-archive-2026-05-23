@@ -1359,5 +1359,47 @@ Verified actions #2 (FUTURES gate) and #3 (BOND scanner) directly via grep of `a
 
 **Single highest-leverage next action:** build a **strategy-replacement pipeline** that triggers when a class/strategy gets killed — auto-spawn a deep-dive subagent that proposes 3 replacement strategies (from the free-data + academic-signal library in the Phase-2 table above), backtests them, and queues survivors. Without this, every kill permanently shrinks the tradeable universe and the system slowly starves. This is why the project has been "stuck in paper trading for months": kills outpace births.
 
+## 2026-05-15 — Swarm second-opinion sharpens the root-cause diagnosis
+
+Ran `/swarm-second-opinion` (consensus-3 preset: deepseek, xai, kilo) on the kill-without-replacement hypothesis. Run dir: `swarm_runs/second-opinion-20260515T080442Z`. xai returned malformed JSON (transport 400) → 2/3 valid. **DeepSeek + Kilo both HIGH confidence, both agree.**
+
+### CONSENSUS (2/2 valid engines)
+
+- Kill-without-replacement diagnosis is **directionally correct but incomplete — it is the proximal cause, not the root.**
+- The proposed auto-spawn pipeline is a **patch, NOT the highest-leverage move.** Both engines independently said: without fixing the deeper issue first, replacement strategies get killed as fast as they spawn — Kilo's phrase: *"a faster-running conveyor belt to the kill floor."*
+- The **deeper root cause** is two-fold:
+  1. **Kill thresholds are mis-calibrated** — they fire on small-n rolling windows (FUTURES n=157, cotton n=12) with no statistical test. A 2.5% WR on n=157 could be noise around a true 40% WR with high variance (DeepSeek). Kill logic uses fixed WR/PF/decay cutoffs without sample-size or variance adjustment.
+  2. **Forward-validation is not wired into kill decisions.** `walk_forward_validator.py` exists and emits ROBUST/MODERATE/FRAGILE verdicts, but its output does NOT feed kill-threshold calibration. Kill thresholds are calibrated on **in-sample closed picks that include the very strategies about to be killed** — circular.
+
+### Kilo's codebase evidence (raised confidence)
+
+- `commodity_kill_switch.py` + `fx_kill_switch.py` run post-ingest hard-blocks (PF<0.9 @ n≥20, 0% WR @ n≥15, decay>15pp).
+- `strategy_killer.py` runs separate multi-source kill classification.
+- `PERMANENTLY_KILLED_STRATEGIES` in `quality_gates.py` = **65+ entries, growing**, many zero-WR at large n.
+- Score floors in `quality_gates.py:314-370` have been **raised, lowered, re-raised multiple times in weeks** → "no stable calibration anchor."
+- `score_booster` enrichment is **crypto-gated** (`quality_gates.py:346-350`) → COMMODITY/FUTURES/EQUITY strategies operate at a systematic scoring disadvantage. COMMODITY actionable range 30-55 vs floor 60 = ~0 picks pass — a structural bias, not a strategy-quality problem.
+
+### REVISED highest-leverage action order (swarm-corrected)
+
+The auto-spawn pipeline drops from **step 1 → step 4**. Correct order:
+
+1. **Re-calibrate kill thresholds on walk-forward data.** Use `walk_forward_validator.py` ROBUST/MODERATE verdicts as the kill gate — NOT raw rolling WR/PF/decay. Require minimum n (DeepSeek: n>100; Kilo: n≥30) + a statistical test (binomial / Bayesian posterior) before any kill. Stops premature death of high-variance strategies.
+2. **Build an incubator pipeline.** New COMMODITY/FUTURES candidates start at **zero kill pressure**, must accrue 30+ forward-test trades in the target class, THEN graduate to live scoring. No incubator exists today — this is why every kill is permanent.
+3. **Decouple `score_booster` from crypto-only gating** so COMMODITY/FUTURES/EQUITY get equivalent enrichment. The crypto-only clamp artificially widens the cross-class quality gap.
+4. **THEN add the auto-spawn pipeline** — gated by per-class minimum-viable-sample so spawned candidates get a runway before the evaluator can kill them.
+
+> Kilo: *"The auto-spawn proposal is step 4, not step 1 — stopping at step 4 yields a faster-running conveyor belt to the kill floor."*
+
+### Why this matters for "stuck in paper trading for months"
+
+The system has been killing strategies on **statistically-insufficient evidence** (small-n rolling windows) and calibrating its kill thresholds on **the same dead strategies' in-sample data**. This is a self-reinforcing downward ratchet: every cycle, the survivor pool shrinks, thresholds re-tune to the shrunken pool, more strategies fall below, repeat. Real-money confidence is unreachable not because edge doesn't exist but because the **evaluation machinery destroys evidence faster than it accumulates.** The fix is statistical rigor in the kill gate + an incubator runway — not more strategy births into the same meat grinder.
+
+### M-IDs to add to master plan
+
+- **M-055** — Re-calibrate kill thresholds: walk-forward ROBUST/MODERATE gate + min-n + binomial/Bayesian test. Owner: unassigned. First action: audit `commodity_kill_switch.py` / `fx_kill_switch.py` / `strategy_killer.py` cutoffs.
+- **M-056** — Strategy incubator pipeline: zero-kill-pressure runway, 30+ forward trades before live scoring. Owner: unassigned.
+- **M-057** — Decouple `score_booster` from crypto-only gating (`quality_gates.py:346-350`). Owner: unassigned.
+- **M-058** — Auto-spawn replacement pipeline (gated by M-055/M-056). Owner: unassigned. **Explicitly sequenced last.**
+
 
 
