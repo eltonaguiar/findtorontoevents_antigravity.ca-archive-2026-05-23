@@ -839,6 +839,39 @@ jobs:
               except Exception:
                   pass
 
+            def ensure_nested_dir(ftp, path):
+              path = (path or "").strip("/")
+              if not path:
+                return
+              start = ftp.pwd()
+              try:
+                ftp.cwd("/")
+                for part in path.split("/"):
+                  if not part:
+                    continue
+                  ensure_dir(ftp, part)
+                  ftp.cwd(part)
+              finally:
+                try:
+                  ftp.cwd(start)
+                except Exception:
+                  pass
+
+            def upload_research_tree(ftp, remote_prefix, site_label):
+              root = Path("research/asset_class")
+              if not root.exists():
+                print(f"  [{site_label}] research/asset_class missing; skipping research artifact deploy")
+                return
+
+              for local_file in root.rglob("*"):
+                if not local_file.is_file():
+                  continue
+                rel = local_file.relative_to(root)
+                rel_parent = rel.parent.as_posix()
+                remote_dir = remote_prefix if rel_parent in ("", ".") else f"{remote_prefix}/{rel_parent}"
+                ensure_nested_dir(ftp, remote_dir)
+                ftp_upload(ftp, str(local_file), remote_dir, local_file.name, site_label)
+
           # ---------------------------------------------------------------------------
           # Site deploy functions
           # ---------------------------------------------------------------------------
@@ -903,6 +936,12 @@ jobs:
                       ftp_upload(ftp, f"audit_dashboard/{page}", f"/{SITE_ROOT}/audit", page, label)
                   except Exception:
                       pass
+
+                # Research run artifacts (for /audit/research/asset_class/* links)
+                try:
+                  upload_research_tree(ftp, f"/{SITE_ROOT}/audit/research/asset_class", label)
+                except Exception as e:
+                  print(f"  [{label}] research artifact deploy failed (non-fatal): {e}")
 
               # KIMI genome data
               try:
@@ -982,6 +1021,12 @@ jobs:
                   except Exception:
                       pass
 
+                # Research run artifacts (for /audit/research/asset_class/* links)
+                try:
+                  upload_research_tree(ftp, "/audit/research/asset_class", label)
+                except Exception as e:
+                  print(f"  [{label}] research artifact deploy failed (non-fatal): {e}")
+
               # all-dashboards.html -> investments/
               dash = Path("investments/all-dashboards.html")
               if dash.exists():
@@ -1017,6 +1062,12 @@ jobs:
                       ftp_upload(ftp, f"audit_dashboard/{page}", f"/{SITE_ROOT}/audit", page, label)
                   except Exception:
                       pass
+
+                # Research run artifacts (for /audit/research/asset_class/* links)
+                try:
+                  upload_research_tree(ftp, f"/{SITE_ROOT}/audit/research/asset_class", label)
+                except Exception as e:
+                  print(f"  [{label}] research artifact deploy failed (non-fatal): {e}")
 
               # Data folder
               ensure_dir(ftp, "data")

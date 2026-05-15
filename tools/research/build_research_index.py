@@ -85,7 +85,7 @@ def _collect_runs() -> dict[str, list[dict]]:
             except (OSError, json.JSONDecodeError):
                 continue
             summary["_run_path"] = (
-                f"../research/asset_class/{class_dir.name}/{run_dir.name}/index.html"
+                f"research/asset_class/{class_dir.name}/{run_dir.name}/index.html"
             )
             summary["_run_dir_name"] = run_dir.name
             runs.append(summary)

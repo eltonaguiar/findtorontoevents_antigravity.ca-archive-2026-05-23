@@ -875,6 +875,119 @@ def _crypto_short_gate_block_reason(pick: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+# ── Concept-drift auto-pause gate (P0 2026-05-14) ────────────────────────────
+# Reads audit_dashboard/data/dashboard_data.json::hf_stats.concept_drift.
+# Pauses NEW sizing on a class when its drift exceeds the effect-size threshold.
+# Threshold per 3/3 swarm consensus (deepseek + xai + kilo, 2026-05-14T23:31Z,
+# swarm_runs/second-opinion-20260514T233053Z): D > 2 * ks_critical_05.
+# Per-asset-class when by_asset_class metrics available; otherwise system-wide
+# only fires at D > 3 * ks_critical_05 (avoids killing productive classes).
+# Fail-open on payload absent or stale (> 36h) — no behavior change without data.
+# Disable: DRIFT_AUTO_PAUSE_DISABLED=1.
+_DRIFT_PAYLOAD_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "dashboard_data.json",
+)
+_DRIFT_CACHE: Dict[str, Any] = {
+    "mtime": 0.0,
+    "system_breached": False,
+    "system_severe": False,
+    "by_class_breached": {},  # CLASS -> True if D > 2*critical
+    "payload_age_hours": None,
+}
+_DRIFT_THRESHOLD_MULT = 2.0
+_DRIFT_SYSTEM_WIDE_MULT = 3.0
+_DRIFT_MAX_PAYLOAD_AGE_HOURS = 36.0
+
+
+def _load_drift_state() -> Dict[str, Any]:
+    """Refresh drift cache when payload mtime changes. Always fail-open."""
+    try:
+        st = os.stat(_DRIFT_PAYLOAD_PATH)
+    except (OSError, FileNotFoundError):
+        return _DRIFT_CACHE  # no payload -> permissive
+    if st.st_mtime == _DRIFT_CACHE.get("mtime"):
+        return _DRIFT_CACHE
+    try:
+        with open(_DRIFT_PAYLOAD_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception:  # noqa: BLE001 — any parse error is permissive
+        _DRIFT_CACHE.update(mtime=st.st_mtime)
+        return _DRIFT_CACHE
+    hf = (data or {}).get("hf_stats") or {}
+    cd = hf.get("concept_drift") or {}
+    # Stale-payload check: fail open if older than threshold.
+    age_h = None
+    try:
+        gen = hf.get("generated_at")
+        if gen:
+            gen_dt = datetime.fromisoformat(str(gen).replace("Z", "+00:00"))
+            if gen_dt.tzinfo is None:
+                gen_dt = gen_dt.replace(tzinfo=timezone.utc)
+            age_h = (datetime.now(timezone.utc) - gen_dt).total_seconds() / 3600.0
+    except Exception:  # noqa: BLE001
+        age_h = None
+    if age_h is not None and age_h > _DRIFT_MAX_PAYLOAD_AGE_HOURS:
+        # Stale snapshot -> ignore. Real-money safety prefers fail-open over
+        # acting on weeks-old drift numbers.
+        _DRIFT_CACHE.update(
+            mtime=st.st_mtime,
+            system_breached=False,
+            system_severe=False,
+            by_class_breached={},
+            payload_age_hours=age_h,
+        )
+        return _DRIFT_CACHE
+    d_sys = cd.get("ks_D")
+    crit_sys = cd.get("ks_critical_05")
+    sys_breached = False
+    sys_severe = False
+    if isinstance(d_sys, (int, float)) and isinstance(crit_sys, (int, float)) and crit_sys > 0:
+        sys_breached = d_sys > _DRIFT_THRESHOLD_MULT * crit_sys
+        sys_severe = d_sys > _DRIFT_SYSTEM_WIDE_MULT * crit_sys
+    # Per-class drift (when available). Schema: hf_stats.by_asset_class[CLASS].concept_drift.{ks_D, ks_critical_05}
+    by_class = {}
+    bac = hf.get("by_asset_class") or {}
+    if isinstance(bac, dict):
+        for cls, m in bac.items():
+            if not isinstance(m, dict):
+                continue
+            ccd = m.get("concept_drift") or {}
+            d_c = ccd.get("ks_D")
+            crit_c = ccd.get("ks_critical_05")
+            if isinstance(d_c, (int, float)) and isinstance(crit_c, (int, float)) and crit_c > 0:
+                by_class[str(cls).upper()] = d_c > _DRIFT_THRESHOLD_MULT * crit_c
+    _DRIFT_CACHE.update(
+        mtime=st.st_mtime,
+        system_breached=sys_breached,
+        system_severe=sys_severe,
+        by_class_breached=by_class,
+        payload_age_hours=age_h,
+    )
+    return _DRIFT_CACHE
+
+
+def _passes_drift_auto_pause_gate(pick: Dict[str, Any]) -> Optional[str]:
+    """Return block-reason string when concept-drift gate should pause this
+    pick. Default-ON but fails open on missing/stale payload.
+
+    Block rules:
+      - per-class breach (D > 2 * critical_05 in that class's slice) -> block
+        only picks of that class
+      - system-wide severe (D > 3 * critical_05 system-wide) -> block all classes
+      - system-wide moderate (D > 2 * critical_05 but < 3x) -> warn only, no block
+    """
+    if os.environ.get("DRIFT_AUTO_PAUSE_DISABLED", "0") == "1":
+        return None
+    state = _load_drift_state()
+    asset_class = str(pick.get("asset_class", "") or "").upper()
+    if state.get("system_severe"):
+        return "drift_auto_pause_system_severe"
+    if asset_class and state.get("by_class_breached", {}).get(asset_class):
+        return f"drift_auto_pause_class_{asset_class.lower()}"
+    return None
+
+
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
 # UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
 # 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
@@ -4635,6 +4748,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected: %s (%s)", _short_block_reason, symbol)
         return False
 
+    # ── Concept-drift auto-pause gate (P0 2026-05-14) ──
+    # 3/3 swarm consensus: per-class threshold D > 2 * ks_critical_05; system-wide
+    # severe at D > 3 * critical. Fail-open on stale/missing payload. Default ON.
+    # Override: DRIFT_AUTO_PAUSE_DISABLED=1
+    _drift_reason = _passes_drift_auto_pause_gate(pick)
+    if _drift_reason is not None:
+        logger.debug("Pick rejected by drift gate: %s (%s)", _drift_reason, symbol)
+        return False
+
     # ── B13 per-asset-class regime filter sidecar (default-OFF) ──
     # REGIME_FILTER_ENABLED=0 by default → zero production impact until opted in.
     # All errors degrade gracefully (permissive).
@@ -5594,6 +5716,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _smart_short_reason = _crypto_short_gate_block_reason(pick)
     if _smart_short_reason is not None:
         logger.debug("Smart gate: %s", _smart_short_reason)
+        return False
+
+    # ── Concept-drift auto-pause (defense-in-depth, mirrors active gate) ──
+    _smart_drift_reason = _passes_drift_auto_pause_gate(pick)
+    if _smart_drift_reason is not None:
+        logger.debug("Smart gate drift pause: %s", _smart_drift_reason)
         return False
 
     # ── JPY-cross BUY-direction surgical kill — defense-in-depth (Phase 2-C, 2026-04-29) ──
