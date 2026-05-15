@@ -72,6 +72,11 @@ def _try_fetch_ohlc(symbols):
         try:
             df = yf.download(sym, period="6mo", interval="1d", progress=False, auto_adjust=False)
             if df is not None and len(df) > 60:
+                # yfinance >=0.2.x returns MultiIndex columns — flatten to the
+                # OHLCV level before the lower-casing rename, else df["close"]
+                # is a sub-DataFrame and downstream Series checks raise.
+                if isinstance(df.columns, pd.MultiIndex):
+                    df.columns = df.columns.get_level_values(0)
                 df = df.rename(columns=str.lower)
                 out[sym] = df
         except Exception:
