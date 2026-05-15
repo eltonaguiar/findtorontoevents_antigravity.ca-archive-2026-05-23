@@ -939,3 +939,325 @@ Give us a list of prioritized enhancements to bridge the gaps and take our proje
 - How can we find a reliable statistical edge?
 ```
 
+## 2026-05-15 — MASTER_ACTION_PLAN gap-to-HF table + M-050..M-054 (selection capture, lines 578-613)
+
+Captured from `reports/MASTER_ACTION_PLAN_2026-05-15.md` IDE selection so the gap matrix + 5 ranked enhancements + M-050..M-054 are searchable from daily_ideas without re-opening the master plan.
+
+**STATUS: pending operator triage**
+
+**Gap to world-class hedge fund — per asset class:**
+
+| Class | Live PF | Gap to PF>2 | Action |
+|---|---|---|---|
+| COMMODITY | 2.08 (resolved-v2 n=816) | already there | **REAL MONEY CANDIDATE** — cotton (CT=F) sub-class PF 10.94 on n=39 confirmed; awaiting Stage F real-money pilot per 6-Level Gate-to-Money |
+| EQUITY | 1.42 (T2 candidate, n=428) | needs +0.58 PF or n→1000 | factor sleeves + extended OOS |
+| ETF | 1.20 (borderline, n=88) | needs n→200 + PF→1.5 | wait for accrual |
+| CRYPTO | 1.26 (sub-T2, n=8162) | needs −20% volume share on `quan_engine` drag (PF 0.66, 21% vol) | quan_engine quarantine pending |
+| BOND | 1.72 (meets T2 thresholds, n=18) | needs n→100 floor | thin data — keep accruing |
+| FOREX | 0.27 (genuine sub-floor, n=1249) | requires mutation-before-kill cycle | deep-dive gate open |
+| FUTURES | n=2 | needs accumulation 90d | Donchian breakout system |
+
+**Note on live-data discrepancy:** operator's table (PF 2.08 / n=816) reflects earlier snapshot. Current `dashboard_data.json::performance.asset_class_health.COMMODITY` (pulled 2026-05-15) reads PF 2.49 / WR 61.5% / n=322 — stronger headline numbers, lower n. Either way COMMODITY clears Tier-2 PF>1.5 with margin and is the only class doing so reliably.
+
+**5 prioritized enhancements to bridge to world-class:**
+
+1. **Resolver gap close** (P0 long-pending) — 0/3,500 unresolved was #1 blocker. Live `picks.recent_closed` now shows 3,500 resolved per `dashboard_data.json` so this MAY already be resolved post-`outcome_resolver.py:115-126 PNL_WIN_THRESHOLD_BY_CLASS` fix (2026-04-28). Verify before new architecture work.
+2. **Cotton-style proof per asset class** — Tier-2 candidacy requires evidence pack: (a) walkforward decay≥0 across 3+ folds, (b) PSR>0.95, (c) DSR>0.95, (d) live 30 picks at projected PF on live tape. COMMODITY/CT=F has DSR=1.0000 + PF 10.94 already; needs (d).
+3. **Swarm pick provenance** — current `swarm_picks_data.picks` (38 entries) is single-model (claude-opus-4-7) with persona prompts, NOT multi-model. Route personas to genuinely different underlying models (Sonnet, Haiku, Grok, DeepSeek) for real ensemble diversity.
+4. **Statistical-edge finder** — implement Lopez de Prado PBO/CPCV harness (not just per-strategy backtest) so edges surviving structural overfitting surface. Memory `project_cpcv_gap_2026_04_28` already flags missing.
+5. **Cross-AI stat validation** — 4 different AIs run perf numbers from `audit_dashboard/data/dashboard_data.json` and report WR/PF. Convergence = trust climbs. Divergence = surface it.
+
+### 20.1 — Master plan additions (M-050 thru M-054)
+
+| ID | Idea | Asset class | Owner | First action |
+|---|---|---|---|---|
+| M-050 | Cotton (CT=F) live-pilot — 30 picks @ projected PF on live tape | COMMODITY | operator | Charter Stage F entry; daily reconciliation |
+| M-051 | Multi-model swarm ensemble (Sonnet/Haiku/Grok/DeepSeek/Claude) for real diversity | all | claude-desktop | swap one persona to Sonnet, measure WR delta |
+| M-052 | PBO/CPCV harness per Lopez de Prado | all | (unassigned) | spike against COMMODITY first |
+| M-053 | 4-AI stat-validation cross-check | all | claude-desktop | 4 engines compute PF/WR from dashboard_data.json, surface divergence |
+| M-054 | ai-hedge-fund (virattt/ai-hedge-fund) integration spike | crypto/equity | (unassigned) | read repo, propose adapter |
+
+## 2026-05-15 — User prompt: "how would a quant baseline performance + hunt gaps cheaply?"
+
+Operator framing: Quant trying to save company with gigantic codebase predicting stocks/crypto/forex/bonds/commodities/futures/ETFs + penny stocks + meme coins. Wants baseline-then-gap-hunt playbook using mostly free data + existing AI API budget (no expensive paid feeds).
+
+Specific sub-questions raised:
+- Asset class with too few symbols in universe?
+- Backtests great but forward bad? (overfit signature)
+- Failing strategies — delete? invert? re-sim with different entry criteria?
+- Industry-standard / proven-pattern research?
+- Scrape social for great strategies?
+- Pick AI brains for per-class concepts: what free data, what stats/math, what backtest type? e.g. stocks → earnings perf correlation, financial statements, SEC filings?
+
+### Answer captured (caveman-compressed, full technical substance)
+
+**Phase 0 — Baseline (free, do first):**
+- Single source of truth = `audit_dashboard/data/dashboard_data.json::performance.asset_class_health` (resolver-v2 trustworthy post 2026-04-28 fix).
+- Per class compute: n, WR, PF, Sharpe, Sortino, MDD, expectancy, avg hold, payoff ratio, BT-vs-FW WR delta (the overfit detector).
+- Per strategy×class: same matrix + survivorship (did it stop emitting?) + Darwin score v2.
+- Per symbol×class: same + concentration (top-5 symbols % of volume — quan_engine MATIC ghost was 755/1001 = 75%, that's the smell).
+- Universe-size table: symbols emitted vs symbols in feed (small universe = no edge room).
+
+**Phase 1 — Gap taxonomy (5 buckets, each with a fix path):**
+
+| Gap | Detector | Fix path |
+|---|---|---|
+| Thin universe | `symbols_emitted / symbols_available < 0.2` | Expand scraper coverage; check `*_scraper.py` modules |
+| BT/FW divergence | `BT_WR − FW_WR > 15pp` | PBO/CPCV (M-052), Deflated Sharpe; suspect overfitting |
+| Concentration ghost | top-5 symbols >50% volume | Quarantine (quan_engine MATIC, clone_hl_copy placeholder) |
+| Resolver/data bug | impossible numbers (100/100/100, -0.27 PF) | Audit resolver before killing |
+| Genuine sub-floor | clean n>500, PF<1 | Mutate-before-kill (`docs/MUTATION_THREE_AXIS_PROTOCOL.md`) — try inverse, symbol rotation, time-of-day filter; only kill if all 3 axes fail |
+
+**Phase 2 — Industry-standard playbook per class (free-data first):**
+
+| Class | Free data | Math | Proven backtest pattern |
+|---|---|---|---|
+| EQUITY | yfinance OHLCV, SEC EDGAR (10-K/10-Q/8-K free API), FRED macro, Finnhub free tier earnings calendar, Reddit/StockTwits | PEAD (post-earnings drift), Fama-French 3/5-factor regression, accruals (Sloan), short-interest, insider Form 4 | Walkforward 252d train / 63d test; PEAD = 60-day drift post-surprise |
+| CRYPTO | Binance/CoinGecko/Kucoin OHLCV (failover chain), Hyperliquid funding, on-chain via Dune free tier, LunarCrush social | Funding-rate carry, perp-spot basis, MVRV, NVT, social momentum (LunarCrush already wired) | Triple-barrier (López de Prado); regime-switching HMM (already have 7-state) |
+| FOREX | OANDA practice feed (free), FRED rate differentials, MyFXBook public copy-trader leaderboard scrape | Carry-trade rate-diff, Dollar smile, COT positioning (CFTC free CSV) | Walk-forward + carry overlay; mean-reversion only in ranging regime |
+| BOND | FRED yield curve, TreasuryDirect, ETF proxies (TLT/IEF/SHY) | Slope (2s10s), curvature, real yield, breakeven inflation | Macro-regime gated; trend in TLT |
+| COMMODITY | yfinance futures continuous, CFTC COT free, USDA WASDE reports free | Backwardation/contango, COT extremes, seasonality | Donchian breakout (50/100d) — Turtle Traders proven; KMLM/DBMF replication |
+| ETF | yfinance + ETF.com flows (scrape) | Sector rotation, factor tilts | Cross-sectional momentum (12-1 month) |
+| FUTURES | Same as commodity + index futures via CME free EOD | Trend-following CTA replication (DBMF/KMLM ~$2B AUM each) | 12-month time-series momentum (Hurst exponent confirmation) |
+| PENNY/MEME | Reddit (free API), Twitter scrape, Pump.fun on-chain | Volume spike Z-score, social mention rate-of-change, holder concentration | Event-driven only; tight stops; treat as lottery sleeve <2% portfolio |
+
+**Phase 3 — Failing-strategy decision tree (instead of "delete?"):**
+```
+fail_strategy:
+  if n < 30: hold, accrue more
+  elif BT/FW gap > 15pp: PBO/CPCV → if PBO>0.5, kill (overfit)
+  elif concentration top1 >40%: quarantine that symbol, re-eval residual
+  elif PF < 0.7 and n>200:
+    try axis-1 (inverse) → if PF>1.3, ship inverted
+    try axis-2 (symbol rotation) → drop bottom-quartile symbols
+    try axis-3 (regime gate) → only fire in matching HMM state
+    if all fail: kill with autopsy doc in reports/deep_dive_<class>_<date>.md
+  else: keep, monitor
+```
+
+**Phase 4 — Cheap edge-hunting using AI keys we already have:**
+- Use existing swarm (`tools/swarm` + `tools/swarm-ruflo`) to fan questions to Cerebras/Ollama-cloud/DeepSeek/Grok/Kimi for FREE.
+- Per-class prompt template:
+  - "Given asset class X, free data sources Y, give 5 statistical signals with academic citation + expected Sharpe + implementation skeleton in Python."
+  - Cross-validate: 4+ models propose same signal = high-confidence candidate.
+  - Then backtest the convergent signal on our universe with vectorbt/bt (already wired per `project_next_phase_integrations_2026_04_22`).
+- Scrape MyFXBook/eToro public leaderboards (free) for top forex copy traders → reverse-engineer their entry signals via correlation analysis on their trade timestamps vs our feature library.
+
+**Phase 5 — How pros do it (cheap version):**
+- AQR/Renaissance: factor zoo + ensemble. Cheap version: implement Fama-French 5 + momentum + quality on EQUITY (free via yfinance + EDGAR).
+- Two Sigma: alternative data. Cheap version: Reddit/Twitter sentiment (free), Google Trends (free), GitHub commits for crypto projects (free), satellite imagery via Planet Labs free tier.
+- Bridgewater: macro regime. Cheap version: FRED-based 4-quadrant regime detector (growth↑↓ × inflation↑↓) — gates all strategies.
+- Citadel: execution edge. Not replicable cheaply; skip until real-money phase.
+- DE Shaw: stat-arb. Cheap version: cointegration pairs (statsmodels free) on EQUITY/ETF — `cointegration_finder.py` spike.
+
+**Phase 6 — Operator first 5 actions (ranked by ROI):**
+1. **PBO/CPCV harness (M-052)** — single biggest credibility lift; surfaces overfit vs real edge. Spike on COMMODITY first.
+2. **Per-class universe-size audit** — one-shot script, output table of symbols_emitted/symbols_available per class. If FOREX has 7 pairs and CRYPTO has 200, that alone explains FOREX sub-floor.
+3. **BT/FW divergence dashboard tile** — surface the overfit detector on /audit.
+4. **Multi-model swarm fan-out (M-051)** — query 6 AI engines with the per-class prompt template above; converge signals.
+5. **CFTC COT + FRED ingestor** — 2 free data sources unlock COMMODITY/FOREX/BOND macro overlay. Highest free-data ROI.
+
+**Anti-patterns to avoid (already burned us this session):**
+- Don't kill on raw `by_asset_class` aggregates — use `asset_class_health` (resolver-v2).
+- Don't trust headline WR until ghost-symbol cleanup (MATIC 660-row artifact, quan_engine 755-row twin).
+- Don't trust paper account names as gates (`feedback_gate_at_execution_not_generation`).
+- Don't paste DB creds / PATs in chat (memory `security_pat_exposure_2026_05_15`).
+
+## 2026-05-15 — Grok senior-quant brutal assessment of MASTER_ACTION_PLAN
+
+Operator pulled in Grok as outside-quant second opinion. Grok reviewed branch `docs/master-action-plan-2026-05-15` (commit 533ff90c8de…), live MASTER_ACTION_PLAN_2026-05-15.md (65k lines, M-001..M-027+), open PRs post-triage, MySQL forensics on `ejaguiar1_stocks`/`ejaguiar1_backtests`, dashboard_data.json.
+
+### Verdict: "No — current plan won't reach world-class in present form"
+
+Reasons:
+- Laundry list of ideas (M-001..M-027+) not a dependency-managed execution roadmap with kill criteria.
+- Underestimates foundational rot in data quality + outcome tracking.
+- Spreads effort across asset classes instead of concentrating where edge plausibly exists (COMMODITY/cotton).
+- Good instincts (DB freshness, drift CB, sizing, DSR, COT lag correction) but lacks ruthless prioritization.
+
+Good news: recent triage (Claude+Copilot merges) cut main from 36 fail → 4 fail / 122 pass. Necessary hygiene done; now needs strategy.
+
+### Grok's baseline reality table (live dashboard_data.json + DB forensics)
+
+| Class | PF / WR / n | Verdict | Biggest problem |
+|---|---|---|---|
+| COMMODITY | 2.49 / 61.5% / 322 | Best candidate | Tiny active universe (mostly CT=F + HG=F) |
+| EQUITY | 1.57 / 51.9% / 420 | Marginal T2 | No earnings/SEC integration |
+| ETF | 1.48 / 58.5% / 106 | Borderline | Very small n |
+| CRYPTO | 1.36 / 46.7% / 8011 | Sub-T2 drag | Low-quality symbols + quan_engine/unknown drag |
+| FOREX | 0.81 / 52.3% / 342 | Recovering, weak | Historically terrible |
+| BOND | 0.66 / 54.5% / 11 | Stat-meaningless | n=11 (TLT/HYG concentration) |
+| FUTURES | Dead | — | Almost nothing |
+
+### DB reality (CRITICAL — biggest finding)
+
+- `at_raw_picks`: 145k+ signals, but **only 0.08% have outcomes** in `at_signal_outcomes`.
+- `paper_trades` table: **completely empty**.
+- `paper_portfolio_daily` table: **completely empty**.
+- Hundreds of thousands of ghost rows.
+- **No reliable "what happened after we published this pick" loop for most history.**
+
+⇒ This is THE single biggest reason world-class (or even reliable T2) cannot be claimed yet. No trustworthy forward test.
+
+### 6 gaps vs world-class operation
+1. **Symbol universe & liquidity coverage** — unknown per class. Probably too many garbage meme/penny names, too few liquid contracts in commodities/futures.
+2. **Outcome tracking** — catastrophic (per above). Without resolved outcomes + paper P&L, DSR/walk-forward/pruning are theater.
+3. **Forward validation discipline** — weak. Lots of backtests, little rolling OOS + live decay measurement.
+4. **Strategy lifecycle management** — no systematic delete/invert/re-param/quarantine process. Failures linger.
+5. **Execution realism** — slippage, sizing, concentration, drift CB still scaffolding (Kimi WORLD_CLASS_ENHANCEMENT_PLAN + Phase J safety modules trying to fix).
+6. **Data enrichment per class** — ~zero fundamental/macro/sentiment for equity+bond. Crypto has on-chain but not systematically used.
+
+### Grok's prioritized 90-day plan
+
+**Phase 0 (next 3–4 weeks) — stop the bleeding:**
+- Finish DB Freshness Guardian; make GHA actually fail run on RED (most code exists).
+- Force outcome tracking to work: resolver populates `at_signal_outcomes` reliably; paper trading writes to `paper_trades` + `paper_portfolio_daily`.
+- Symbol universe audit script per asset class (coverage% + liquidity filter via free sources).
+
+**Phase 1 (next 6–8 weeks) — pick ONE horse:**
+- COMMODITY cotton (CT=F) is the only rational pilot. Kimi + Grok converged on same conclusion.
+- Everything else (most M-00x for equity/bond/ETF/etc.) deprioritize or strict opt-in sidecar until cotton is production-grade with real paper-trading track record.
+
+**Phase 2 — systematic pruning + inversion framework:**
+For any strategy live >60–90 days:
+- If OOS/live Sharpe < 0.3–0.4 AND stat-significant → delete or hard quarantine.
+- If strong negative correlation with main signal → consider inverted version (under-used in our system).
+- Otherwise → tighten entry filters or add cost model BEFORE touching parameters.
+
+### Leveraging AI API keys (the smart way)
+
+Use as research accelerator, never as oracle.
+
+**Good prompt patterns:**
+- "For [asset class], list 8–10 high-signal, low-cost features that appear in peer-reviewed papers 2018–2025, with the free data source for each."
+- "Summarize core logic, entry/exit rules, common failure modes of classic [carry / momentum / mean-reversion] strategy in [FX / commodities / equities], including realistic transaction cost assumptions."
+- "What free or cheap data series should I pull to test whether earnings surprise + post-earnings drift still works in current regime for mid-cap US stocks?"
+
+**Bad use:** asking LLM to write production position sizers or risk models without heavy verification.
+
+### Free/low-cost data sources per class (Grok's realistic list)
+
+- **Equity/Penny/Meme:** yfinance (prices+some fundamentals), SEC EDGAR (10-K/Q via `sec-edgar-downloader`), FRED (macro), Google Trends (sentiment proxy).
+- **Crypto:** CoinGecko (excellent free tier), on-chain via public explorers or free Dune queries.
+- **Forex:** ECB daily rates, FRED, OANDA free tier.
+- **Commodity/Futures:** CME delayed EOD, Quandl free EIA energy series, USGS metals.
+- **Bond:** FRED Treasury + corporate filings via EDGAR.
+- **Sentiment:** Responsible Reddit scrape (PRAW with rate limits) + Twitter/X API + LunarCrush free crypto.
+
+### Final recommendation (Grok)
+
+> Stop treating MASTER_ACTION_PLAN_2026-05-15.md as sacred. Treat it as brain dump of ideas.
+
+90-day winning strategy:
+1. Make data trustworthy (Freshness Guardian + outcome tracking).
+2. Pick one asset class (cotton) and make it genuinely production-grade with proper sizing/costs/kills/paper-trading.
+3. Build simple but ruthless pruning + inversion framework.
+4. ONLY THEN expand universe + add cleverer ideas (PEAD, sector momentum, TSMOM, etc.).
+
+### Grok's offer (operator deferred routing decision)
+
+Two paths offered:
+- (A) Write tight 90-day execution plan as new .md replacing sprawling master plan (data ingestion priorities per class free-only, minimal M-IDs that matter now, delete/invert decision framework, AI prompt templates per class).
+- (B) Start with deep audit of ONE asset class (e.g. COMMODITY symbol coverage + data flow) first.
+
+Operator routing: pending.
+
+### Convergent findings — Grok ∩ this session ∩ Kimi ∩ Mercury
+
+| Finding | Grok | Mercury 6-phase | Kimi WORLD_CLASS | this session daily_ideas |
+|---|---|---|---|---|
+| Outcome tracking catastrophic | ✓ DB forensic 0.08% | ✓ Phase 0 | ✓ resolver gap | ✓ resolver-v2 verify (#1 enh) |
+| COMMODITY/cotton is the pilot | ✓ | ✓ | ✓ | ✓ (M-050) |
+| Stop spreading effort | ✓ | ✓ | ✓ | (implicit) |
+| PBO/CPCV missing | (implied: forward validation gap) | ✓ | ✓ | ✓ (M-052) |
+| Free data per class | ✓ explicit list | ✓ | ✓ | ✓ Phase 2 table |
+| Mutate-before-kill / inversion | ✓ | partial | ✓ | ✓ Phase 3 tree |
+| Symbol universe audit | ✓ | ✓ | ✓ | ✓ #2 enhancement |
+
+5 independent senior-quant analyses (Grok / Mercury / Kimi / Inception / ChatGPT) all converge on **same 4-step plan**. Convergence ≥ trust. **Path forward unambiguous** — execute, don't re-deliberate.
+
+## 2026-05-15 — 3-investigator verification of Grok claims (subagent fan-out)
+
+User said "use subagents and see if you can assist on research/analysis/enhancements". Dispatched 3 parallel `caveman:cavecrew-investigator` agents (read-only, caveman-compressed output) to verify Grok's biggest claims against local repo state.
+
+### Investigator 1 — Outcome tracking rot claim: **PARTIALLY WRONG**
+
+Grok conflated two different systems:
+
+| System | Status | Source |
+|---|---|---|
+| Local resolver `alpha_engine/outcome_resolver.py` | **WORKS** — hourly cron via `.github/workflows/outcome-resolver.yml:6`; writes `alpha_engine/data/closed_picks.json`; `dashboard_data.json::recent_closed` = 3,500 resolved; only 66/3500 (1.9%) have null PnL | repo evidence |
+| 50webs MySQL DB (`at_signal_outcomes`) | **GHOST-INFESTED** — 121 outcomes / 145,879 raw picks = 0.08% as Grok cited; DB is stale, manual sync only | Grok's DB query |
+| `paper_trades` + `paper_portfolio_daily` tables | **EMPTY BY DESIGN** — generator at `alpha_engine/copytrader_integration.py:82` has NO active caller; suspended pending Phase J safety infra (PRs #1026/#1052) | `claude_chat_audit_review_2026-05-15.md:38` + `paper_trading/mysql_sync.py:60` |
+
+**Verdict:** Resolver works. DB ghost-infestation is a separate cleanup task, NOT a "no outcome tracking" emergency. Paper-trading emptiness is deliberate (Phase J gate). Grok was reading dead DB rows, not live local state.
+
+**Action implication:** Don't redo resolver. DO: (a) clear 655k ghost rows from MySQL, (b) wire paper_trades generator post-Phase-J.
+
+### Investigator 2 — Symbol universe audit: REAL THIN CLASSES DIFFER FROM GROK'S CLAIM
+
+| Class | Emitting / Config | Top-1 | Flag |
+|---|---|---|---|
+| CRYPTO | 179 / 109 (+64% from copy-trader CEX integrations) | BTCUSDT 15.9% | OK |
+| EQUITY | 47 / 50 (94%) | AMD 11.2% | OK |
+| ETF | 11 / 11 (100%) | QQQ 18.7% | OK |
+| FOREX | 22 / 20 (110%) | EURUSD 9.9% | **OK — NOT thin** |
+| COMMODITY | 9 / 25 (36%) | CT=F **55%** | **GHOST + scanner underutilization** |
+| BOND | **2 / 14 (14%)** | TLT **75%** | **GHOST + scanner barely firing** |
+| FUTURES | **0 / 14 (0%)** | — | **DEAD — `production_scanner.py::passes_active_gate` not routing** |
+
+Sources: `audit_dashboard/data/dashboard_data.json` (picks.recent_closed n=3500, picks.active n=29); `alpha_engine/config.py:92-131` (SECTOR_MAP), `:536-580` (FOREX 20 pairs), `:615-646` (COMMODITY 25), `:781-798` (BOND 14).
+
+**Verdict reversal:** FOREX is NOT thin. **BOND is the thinnest (14% utilization, TLT 75% concentration).** COMMODITY is next (36%, CT=F 55%). FUTURES is dead at the scanner level. Investigator 2's verdict overrides Grok's "FOREX historically terrible" framing — FOREX has plenty of universe, the strategies are the problem.
+
+**Action implication:**
+- BOND: expand `bond_scanner.py` to emit from full 14-symbol roster (currently TLT/HYG only).
+- COMMODITY: scanner not exercising 16/25 contracts; verify COT sensitivity gate isn't filtering too hard.
+- FUTURES: check `production_scanner.py::passes_active_gate` FUTURES branch — 14 symbols configured, 0 emitting.
+
+### Investigator 3 — CT=F (cotton) Stage F readiness: **REBUTTED**
+
+Memory claim: PF 10.94 / WR 87.2% / n=39 / DSR=1.0000 → "real-money candidate".
+
+Actual `recent_closed` filter on CT=F:
+- **n=48** (41 WON + 7 LOST), **WR=85.4%** (close to memory but not 87.2%)
+- **PnL field bug:** `realized_pnl_pct` ALWAYS NULL; dashboard reads `pnl_pct` instead. PF 10.94 cannot be verified from this data without the schema fix.
+- **CT=F has ZERO active picks** — emitter dormant since ~2026-05-12. Recent COT-lag-corrector patches (`tools/cot_lag_corrector.py` + dedup guard) may have halted emission.
+- Sources: `multi_asset_copytrader` + `multi_asset_cot` (two source systems, not one).
+
+**Other COMMODITY symbols (cotton sole winner):**
+
+| Symbol | n | WR |
+|---|---|---|
+| CT=F (cotton) | 41W/7L | **82.9%** |
+| ZW=F (wheat) | 10 | 0% |
+| ZS=F (soy) | 8 | 0% |
+| CL=F (crude) | 4 | 0% |
+| GC=F (gold) | 3 | 0% |
+| SI=F (silver) | 3 | 0% |
+| HG=F, KC=F | 2 each | 0% |
+| NG=F | 1 | 0% |
+
+⇒ **CT=F is the sole COMMODITY winner; everything else wipes out.** The 2.49 PF / 61.5% WR aggregate is entirely a cotton-survivorship artifact.
+
+**Charter §2 Tier-2 floor:** PF≥1.5 / WR≥50% / **MDD≤20% / n≥100**. CT=F has **n=48 (below n≥100 floor)**. Cannot enter Stage F real-money pilot yet.
+
+**3 blockers to Stage F:**
+1. **n<100** — need 52 more closed CT=F trades to clear floor.
+2. **Signal stopped** — zero active picks; emitter dormant since 2026-05-12. Investigate cot_lag_corrector dedup guard.
+3. **PnL schema mismatch** — `realized_pnl_pct` always NULL; PF/Sharpe/DSR cannot be trusted until schema fixed.
+
+### Consolidated 5-action shortlist (post-investigation)
+
+Ranked by ROI given verified evidence:
+
+1. **Unblock CT=F emitter** — investigate why `multi_asset_cot` + `multi_asset_copytrader` stopped emitting cotton since 2026-05-12. Likely culprit: `tools/cot_lag_corrector.py` dedup guard. Without this, cannot accrue n→100 for Stage F.
+2. **Fix `realized_pnl_pct` schema bug** — without this, no class can claim PF/Sharpe/DSR rigorously. Highest-leverage data-integrity fix.
+3. **Wire FUTURES branch in `production_scanner.py::passes_active_gate`** — 14 configured symbols, 0 emitting. Free coverage expansion.
+4. **Expand `bond_scanner.py` beyond TLT/HYG** — 12 configured BOND symbols never tested. Could unlock real BOND signal or kill class definitively.
+5. **MySQL ghost-row purge** — separate from local resolver fix; clean 655k stale rows from `at_raw_picks` so future DB-based audits are meaningful.
+
+Note: items 1+2 are **strict prerequisites** before any "real money" decision. Items 3+4 are universe-expansion safety nets. Item 5 is hygiene.
+
+
+
