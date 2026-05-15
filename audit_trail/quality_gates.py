@@ -4376,6 +4376,20 @@ _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
     # cta_replicator: global=-10; COMMODITY CTA momentum is academically validated.
     # Delta = +15 → net = +5 for COMMODITY. Conservative given thin live sample.
     ("COMMODITY", "cta_replicator"): 15,
+    # multi_asset_scanner: global=-25 (16.9% WR overall, n=71 across all classes).
+    # BUT EQUITY system WR=52.7% PF=1.41 post-resolver-v2 (CLAUDE.md 2026-05-03).
+    # The global -25 was calibrated on a cross-class pool dominated by forex/commodity.
+    # EQUITY-specific override: +25 delta → net=0 for EQUITY (neutral routing weight).
+    # Rationale: EQUITY picks start at base=50-25=-25 pre-override → max ~30 final score,
+    # never clearing the 40 floor. Net=0 restores EQUITY to neutral (base=50), letting
+    # picks be judged on per-pick signals (R:R, confidence, geometry) not source drag.
+    # Evidence: EQUITY closed n=421, WR=52.7% — adequate quality at class level.
+    # Tighten back if EQUITY WR drops below 48% on next quarterly audit.
+    ("EQUITY", "multi_asset_scanner"): 25,
+    # ETF: same rationale as EQUITY. ETF closed n=87, WR=55.2%, PF=1.24.
+    # multi_asset_scanner ETF picks score base=50-25=25; floor=35; 0 pass.
+    # +20 delta → net=-5 for ETF: base=45, allows picks that clear per-pick tests.
+    ("ETF", "multi_asset_scanner"): 20,
 }
 
 # Source systems ranked by historical WR and avg PnL

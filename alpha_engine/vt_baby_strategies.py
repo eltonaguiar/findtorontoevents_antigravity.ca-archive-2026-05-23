@@ -416,6 +416,129 @@ def vt_equity_earnings_drift_pead(data: dict, context: dict | None = None) -> li
     return out
 
 
+def vt_equity_two_day_rsi_reversal(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.equity_two_day_rsi_reversal import EquityTwoDayRsiReversalStrategy
+    except ImportError:
+        return []
+
+    strat = EquityTwoDayRsiReversalStrategy()
+    out: list[dict] = []
+    for sym, raw in data.items():
+        if not isinstance(raw, pd.DataFrame) or len(raw) < 220:
+            continue
+        s = str(sym).upper()
+        if "=X" in s or "=F" in s or "-USD" in s or "USDT" in s:
+            continue
+        df = _lower_ohlcv(raw)
+        try:
+            for sig in strat.generate_signals(df, symbol=sym):
+                d = _signal_to_dict(sig, "vt_equity_two_day_rsi_reversal", "equity")
+                if d:
+                    d["symbol"] = sym
+                    out.append(d)
+        except Exception:
+            continue
+    return out
+
+
+def vt_commodity_trend_pullback_rsi(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.commodity_trend_pullback_rsi import (
+            CommodityTrendPullbackRsiStrategy,
+            SYMBOL_PRESETS,
+        )
+    except ImportError:
+        return []
+
+    strat = CommodityTrendPullbackRsiStrategy()
+    out: list[dict] = []
+    for sym in SYMBOL_PRESETS.keys():  # GLD, SLV, DBC, USO
+        raw = data.get(sym)
+        if raw is None or len(raw) < 220:
+            continue
+        df = _lower_ohlcv(raw)
+        try:
+            for sig in strat.generate_signals(df, symbol=sym):
+                d = _signal_to_dict(sig, "vt_commodity_trend_pullback_rsi", "etf")
+                if d:
+                    d["symbol"] = sym
+                    out.append(d)
+        except Exception:
+            continue
+    return out
+
+
+def vt_equity_vix_regime_momentum(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.equity_vix_regime_momentum import EquityVIXRegimeMomentum
+    except ImportError:
+        return []
+
+    vix_raw = data.get("^VIX") or data.get("VIX")
+    vix3m_raw = data.get("^VIX3M") or data.get("VIX3M")
+    if vix_raw is None or vix3m_raw is None:
+        return []
+    try:
+        vix_df = _lower_ohlcv(vix_raw)
+        vix3m_df = _lower_ohlcv(vix3m_raw)
+        vix = float(vix_df["close"].iloc[-1])
+        vix3m = float(vix3m_df["close"].iloc[-1])
+    except Exception:
+        return []
+
+    strat = EquityVIXRegimeMomentum()
+    out: list[dict] = []
+    for sym in ("SPY", "QQQ", "IWM"):
+        raw = data.get(sym)
+        if raw is None or len(raw) < 55:
+            continue
+        df = _lower_ohlcv(raw)
+        try:
+            for sig in strat.generate_signals(df, vix=vix, vix3m=vix3m, symbol=sym):
+                d = _signal_to_dict(sig, "vt_equity_vix_regime_momentum", "equity")
+                if d:
+                    out.append(d)
+        except Exception:
+            continue
+    return out
+
+
+def vt_equity_sector_rotation_momentum(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.equity_sector_rotation_momentum import (
+            EquitySectorRotationMomentum,
+            SECTOR_ETFS,
+        )
+    except ImportError:
+        return []
+
+    sector_data: Dict[str, pd.DataFrame] = {}
+    for sym in SECTOR_ETFS:
+        raw = data.get(sym)
+        if raw is not None and len(raw) >= 65:
+            sector_data[sym] = _lower_ohlcv(raw)
+
+    if len(sector_data) < 3:
+        return []
+
+    spy_raw = data.get("SPY")
+    spy_df = _lower_ohlcv(spy_raw) if spy_raw is not None and len(spy_raw) >= 200 else None
+
+    strat = EquitySectorRotationMomentum()
+    try:
+        signals = strat.generate_signals(sector_data, spy_data=spy_df)
+    except Exception:
+        return []
+
+    out: list[dict] = []
+    for sig in signals:
+        d = _signal_to_dict(sig, "vt_equity_sector_rotation_momentum", "etf")
+        if d:
+            out.append(d)
+    return out
+
+
 VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_adx_rsi2_etf": vt_adx_rsi2_etf,
     "vt_adx_rsi2_equity": vt_adx_rsi2_equity,
@@ -427,4 +550,8 @@ VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_sc13d_activist": vt_sc13d_activist,
     "vt_csv_edge_luxalgo_alts": vt_csv_edge_luxalgo_alts,
     "vt_earnings_pead": vt_equity_earnings_drift_pead,
+    "vt_equity_two_day_rsi_reversal": vt_equity_two_day_rsi_reversal,
+    "vt_commodity_trend_pullback_rsi": vt_commodity_trend_pullback_rsi,
+    "vt_equity_vix_regime_momentum": vt_equity_vix_regime_momentum,
+    "vt_equity_sector_rotation_momentum": vt_equity_sector_rotation_momentum,
 }
