@@ -4759,6 +4759,31 @@ def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
     return True
 
 
+_PENNY_MEME_CLASSES = frozenset({"MEMECOIN", "PENNY_STOCK"})
+
+
+def passes_penny_meme_class_gate(pick: Dict[str, Any]) -> bool:
+    """Class-wide penny/meme gate (2026-05-15).
+
+    Returns False for any pick whose ``asset_class`` is MEMECOIN or
+    PENNY_STOCK (case-insensitive). The repo previously had only
+    strategy-PAIR blocks for MEMECOIN — ``PENNY_STOCK`` was entirely
+    ungated, so any strategy emitting a penny-stock pick passed.
+
+    Kill-switch: ``PENNY_MEME_CLASS_GATE_ENABLED=0`` disables the gate
+    (returns True for everything). Default is enabled.
+    """
+    import os as _os_pmg
+
+    enabled = (
+        _os_pmg.environ.get("PENNY_MEME_CLASS_GATE_ENABLED", "1") or "1"
+    ) not in ("0", "false", "FALSE", "False")
+    if not enabled:
+        return True
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+    return ac not in _PENNY_MEME_CLASSES
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -4787,6 +4812,18 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if is_corrupted_outcome_row(pick):
         logger.debug("Pick rejected: known corrupted outcome row")
         return False
+
+    # Class-wide penny/meme gate (2026-05-15). MEMECOIN had only
+    # strategy-PAIR blocks; PENNY_STOCK was entirely ungated. Reject both
+    # classes outright. Kill-switch: PENNY_MEME_CLASS_GATE_ENABLED=0.
+    try:
+        if not passes_penny_meme_class_gate(pick):
+            logger.debug(
+                "Pick rejected: penny/meme class-wide gate (symbol=%s class=%s)",
+                symbol, pick.get("asset_class"))
+            return False
+    except Exception:
+        pass  # fail-open: never break admission on this gate
 
     # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
