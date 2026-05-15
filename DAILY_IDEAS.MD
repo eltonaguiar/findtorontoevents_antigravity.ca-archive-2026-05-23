@@ -911,3 +911,31 @@ Subagent investigator returned. **VERDICT: (a) — blacklist is at-intake-only, 
 
 **Original SUPREME EDGE P0 #2 claim re-verified:** -954% PnL / PF 0.26 was the **pre-noise-filter cumulative** as of 2026-05-11. Post-resolver-v2 + noise-filter, the 16 surviving resolved picks happen to be the cleanest wins, hence PF 5.80. Not a contradiction — just the cleaned subset. P0 #3 closes as "verified-not-bug". No code fix required for correctness; only the display-label cosmetic.
 
+## 2026-05-15 operator gap-to-hedge-fund prompt
+
+Note: MySQL credentials in original prompt have been REDACTED for security. Per `feedback_security_db_creds_exposure_2026_05_12`, rotate immediately if exposed.
+
+```
+review our project
+https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/
+which feeds to 50webs findtorontoevents.ca/audit
+and findtorontoevents.ca/audit/hyrotrader
+which uses github actions and mysql database mysql.50webs.com ejaguiar1_stocks pw:[REDACTED — rotated]
+ejaguiar1_backtests pw:[REDACTED — rotated]
+use our github PAT (part of the .env) to create a set of PRs to enhance our project
+
+Check files: reports/MASTER_ACTION_PLAN_2026-05-15.md, reports/master_plan_lineage_2026-05-15.md, reports/supreme_plan_review_2026-05-13.md, reports/supreme_edge_plan_next_2026-05-12.md
+
+Look for what are the gaps between our project and a world-class hedge fund.
+We have been stuck in a paper trading cycle for months and need to bridge the gap to finally get to a state where we can trust our data with real money for trading.
+
+Our project tries to predict crypto/stocks(aka equity)/forex/bonds/etfs/commodities/futures + penny stocks/cheap stocks. Despite running this for months we don't seem ready to use real money.
+
+We also considered "swarm picks" — bunch of free/paid AIs giving trade ideas + why + datasets used + what a quant/hedge fund would do to get us to world-class. We tried to integrate copy traders/prediction markets (kalshi/polymarket) and a bunch of github projects e.g. https://github.com/virattt/ai-hedge-fund. We have tools\swarm + ruflo swarm (2 types of AI agent swarm) for idea generation/research/testing plans/coding.
+
+Give us a list of prioritized enhancements to bridge the gaps and take our project to world-class for each asset class.
+- what will it take? More strategies? Better backtesting? More symbols? Deep dive into super-failing asset classes?
+- Which asset class is almost ready for REAL MONEY? Possibly COMMODITY (cotton CT=F per session evidence — PF 10.94 / 87.2% WR on n=39 in recent_closed). If so, why? And what else?
+- How can we find a reliable statistical edge?
+```
+

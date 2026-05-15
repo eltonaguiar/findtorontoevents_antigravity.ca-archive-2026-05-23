@@ -572,3 +572,41 @@ Per memory `security_db_creds_exposure_2026_05_12`: rotate before continuing.
 
 Cross-reference: `feedback_use_claude_peers_not_redis_bus` + `security_db_creds_exposure_2026_05_12` (May 12 DB-creds incident) — second secret-leak in 3 days. Recommend a chat-side secret-scan hook in addition to the credential rotation.
 
+---
+
+## Section 20 — Hedge-fund gap analysis + statistical-edge framework (operator 2026-05-15)
+
+**STATUS: pending operator triage**
+
+**Gap to world-class hedge fund — per asset class:**
+
+| Class | Live PF | Gap to PF>2 | Action |
+|---|---|---|---|
+| COMMODITY | 2.08 (resolved-v2 n=816) | already there | **REAL MONEY CANDIDATE** — cotton (CT=F) sub-class PF 10.94 on n=39 confirmed; awaiting Stage F real-money pilot per 6-Level Gate-to-Money |
+| EQUITY | 1.42 (T2 candidate, n=428) | needs +0.58 PF or n→1000 | factor sleeves + extended OOS |
+| ETF | 1.20 (borderline, n=88) | needs n→200 + PF→1.5 | wait for accrual |
+| CRYPTO | 1.26 (sub-T2, n=8162) | needs −20% volume share on `quan_engine` drag (PF 0.66, 21% vol) | quan_engine quarantine pending |
+| BOND | 1.72 (meets T2 thresholds, n=18) | needs n→100 floor | thin data — keep accruing |
+| FOREX | 0.27 (genuine sub-floor, n=1249) | requires mutation-before-kill cycle | deep-dive gate open |
+| FUTURES | n=2 | needs accumulation 90d | Donchian breakout system |
+
+**Note on live-data discrepancy:** the operator's table (PF 2.08 / n=816) reflects an earlier snapshot. Current `dashboard_data.json::performance.asset_class_health.COMMODITY` (pulled 2026-05-15) reads PF 2.49 / WR 61.5% / n=322 — even stronger headline numbers but with a lower n. Either way, COMMODITY clears the Tier-2 PF>1.5 bar with substantial margin and is the only class doing so reliably.
+
+**5 prioritized enhancements to bridge to world-class:**
+
+1. **Resolver gap close** (P0 long-pending) — multiple agents have flagged 0/3,500 unresolved as the #1 blocker. Live `picks.recent_closed` now shows 3,500 resolved per `dashboard_data.json` so this MAY already be resolved post-`outcome_resolver.py:115-126 PNL_WIN_THRESHOLD_BY_CLASS` fix (2026-04-28). Verify before any new architecture work.
+2. **Cotton-style proof per asset class** — for any class claiming Tier-2 candidacy, require evidence pack: (a) walkforward decay≥0 across 3+ folds, (b) PSR>0.95, (c) DSR>0.95, (d) live 30 picks at projected PF on live tape (not historical). COMMODITY/CT=F has DSR=1.0000 + PF 10.94 already; needs (d).
+3. **Swarm pick provenance** — current `swarm_picks_data.picks` (38 entries) is single-model (claude-opus-4-7) with persona prompts, NOT multi-model. Route personas to genuinely different underlying models (Sonnet, Haiku, Grok, DeepSeek) for real ensemble diversity.
+4. **Statistical-edge finder** — implement Lopez de Prado PBO/CPCV harness (not just per-strategy backtest) so we surface edges that survive structural overfitting. Memory `project_cpcv_gap_2026_04_28` already says it's missing.
+5. **Cross-AI stat validation** — 4 different AIs run our performance numbers from `audit_dashboard/data/dashboard_data.json` and report WR/PF. If 4 AIs converge to the same numbers (e.g. all four say COMMODITY PF 2.08 / WR 48.7%), trust climbs. If not, surface the divergence.
+
+### 20.1 — Master plan additions (M-050 thru M-054)
+
+| ID | Idea | Asset class | Owner | First action |
+|---|---|---|---|---|
+| M-050 | Cotton (CT=F) live-pilot — 30 picks @ projected PF on live tape | COMMODITY | operator | Charter Stage F entry; daily reconciliation |
+| M-051 | Multi-model swarm ensemble (Sonnet/Haiku/Grok/DeepSeek/Claude) for real diversity | all | claude-desktop | swap one persona to Sonnet, measure WR delta |
+| M-052 | PBO/CPCV harness per Lopez de Prado | all | (unassigned) | spike against COMMODITY first |
+| M-053 | 4-AI stat-validation cross-check | all | claude-desktop | 4 engines compute PF/WR from dashboard_data.json, surface divergence |
+| M-054 | ai-hedge-fund (virattt/ai-hedge-fund) integration spike | crypto/equity | (unassigned) | read repo, propose adapter |
+
