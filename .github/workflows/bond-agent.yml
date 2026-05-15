@@ -71,6 +71,7 @@ jobs:
               bond_yield_momentum, bond_duration_rotation,
               bond_mean_reversion, bond_connors_rsi2,
               bond_credit_spread_mean_reversion,
+              bond_yield_curve_slope,
           )
           from elite_scorer import compute_elite_score
           _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "40") or 40)
@@ -93,7 +94,8 @@ jobs:
           picks = []
           for fn in [bond_yield_momentum, bond_duration_rotation,
                      bond_mean_reversion, bond_connors_rsi2,
-                     bond_credit_spread_mean_reversion]:
+                     bond_credit_spread_mean_reversion,
+                     bond_yield_curve_slope]:
               try:
                   picks += fn(data)
               except Exception as e:
@@ -122,8 +124,8 @@ jobs:
               "Strategies: bond_yield_momentum, bond_duration_rotation, "
               "bond_mean_reversion, bond_connors_rsi2, "
               "bond_credit_spread_mean_reversion (opt-in via "
-              "BOND_ENABLE_CREDIT_SPREAD=1). Universe: 14 ETFs "
-              "(treasury/credit/intl) per config.BOND_SYMBOLS."
+              "BOND_ENABLE_CREDIT_SPREAD=1), bond_yield_curve_slope. "
+              "Universe: 14 ETFs (treasury/credit/intl) per config.BOND_SYMBOLS."
           )
 
           out = {
@@ -132,7 +134,7 @@ jobs:
               "total_raw": len(picks),
               "quality": len(quality),
               "symbols_tracked": len(BOND_SYMBOLS),
-              "strategies_run": 5,
+              "strategies_run": 6,
               "live_performance_note": perf_note,
               "picks": quality,
           }
