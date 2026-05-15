@@ -1188,6 +1188,29 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("SHORT direction edge bonus: %d picks boosted (+3 score, proven 38.7%% WR edge)",
                  short_edge_boosted)
 
+    # ── BTC UTC hour death-zone filter ──
+    # Memory citation: `feedback_clean_data_symbol_wr` + `feedback_quick_guess_horizons`.
+    # BTCUSDT closed-pick band (n>1000): 08-09 UTC = 18.2% WR (death zone, -12),
+    # 22 UTC = 61.2% WR (sweet spot, +5), all others neutral.
+    # Try/except so a missing module degrades cleanly (Wire-Up Rule sidecar safety).
+    btc_hour_adjusted = 0
+    btc_hour_total_delta = 0
+    try:
+        from alpha_engine.btc_hour_filter import btc_hour_score_adjustment  # type: ignore
+        for pick in active_picks:
+            delta = btc_hour_score_adjustment(pick)
+            if delta:
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, min(100, int(old + delta)))
+                pick["btc_hour_penalty"] = delta
+                btc_hour_adjusted += 1
+                btc_hour_total_delta += delta
+        if btc_hour_adjusted:
+            log.info("BTC UTC hour filter: %d picks adjusted (net %+d score points)",
+                     btc_hour_adjusted, btc_hour_total_delta)
+    except ImportError:
+        log.warning("btc_hour_filter module not importable; skipping BTC hour death-zone filter")
+
     # ── Late verified-alpha floor ──
     # Apply after all major penalties so audited PM / pro-trader rows that still
     # pass the quality gates don't publish as deceptive single-digit scores.
