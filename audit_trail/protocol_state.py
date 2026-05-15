@@ -219,7 +219,7 @@ class AssetClassState:
                 # Must have been in micro for at least MICRO_MIN_DAYS
                 try:
                     start_dt = datetime.fromisoformat(self.micro_start)
-                    if self.micro_start.tzinfo is None:
+                    if start_dt.tzinfo is None:
                         start_dt = start_dt.replace(tzinfo=timezone.utc)
                     elapsed = (datetime.now(timezone.utc) - start_dt).total_seconds() / 86400
                     if elapsed >= MICRO_MIN_DAYS:
