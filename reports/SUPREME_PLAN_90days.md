@@ -17,6 +17,7 @@ One production-grade, diversified asset class with trustworthy forward results b
 - Correct sequence: **M-055 (done) → wire kill_gate into quality_gates → M-056 incubator → M-057 decouple score_booster from crypto-gating → M-058 auto-spawn last.**
 - Priority shift: EQUITY (VIX-regime 12-1 momentum on clean large-caps) + ETF (sector rotation + VIX gate) as near-term primary pilots. COMMODITY secondary (data hygiene + diversify beyond CT=F; cotton stays HOLD_KILLED). BOND scanner gap (2/14 symbols, TLT 75% concentration) is genuinely actionable.
 - Meta-lesson: 5 senior-quant AIs converged on "cotton = real-money pilot" — all wrong, all reading the same stale inputs. Convergence ≠ verification.
+- **Data-supplement companion shipped:** `reports/asset_class_data_supplements_2026-05-15.md` — per-asset-class free APIs, prediction-market feeds (Kalshi/Polymarket), and copytrader sources, each with free-tier limits + the existing repo module to wire into. Headline: most needed data is already coded but unwired (`bond_data_fred.py` curve unused via `SKIP_FRED=1`; `commodity_carry_momo.json` has no caller; `kalshi_signals.py` exists with a no-key API). Highest-leverage adds: set `FRED_API_KEY` (unblocks EQUITY/ETF/FOREX/BOND/COMMODITY) and wire Kalshi for macro/rate/weather gating across 5 classes. Honest copytrader verdict: real free feeds exist only for CRYPTO (Hyperliquid) + FOREX (ZuluTrade/MyFXBook); for COMMODITY/BOND/FUTURES use CFTC COT/TFF positioning; for PENNY_MEME filter copytrader output out (net-negative).
 
 ---
 

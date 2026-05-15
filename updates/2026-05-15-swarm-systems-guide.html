@@ -208,7 +208,41 @@ python -m swarms.cli.main coding task.md --agents 3 --strict</code></pre>
 <code>--cost-cap-usd</code>). A dedicated <code>swarm bulk-review &lt;glob&gt;</code> mode is a noted future addition.
 </div>
 
-<h2>8. Recommended usage in this project</h2>
+<h2>8. Use case per swarm type</h2>
+<p>One concrete, project-specific scenario for every swarm type.</p>
+
+<h3>swarm_v2 (/swarmv2-*)</h3>
+<table>
+<tr><th>Swarm</th><th>Concrete use case in this repo</th><th>Command</th></tr>
+<tr><td>Coding</td><td>Implement a queued backlog of <code>TESTING_PROTOCOL.MD</code> todos &mdash; e.g. wire the <code>kill_gate</code> min-n floor (M-055) into the commodity/fx kill switches. 3 agents draft + test in parallel; reviewers gate; you apply the winner.</td><td><code>swarm coding m055_task.md --agents 3 --strict</code></td></tr>
+<tr><td>PR Review</td><td>Triage the open-PR backlog before merge &mdash; impact score + risk level + breaking-change list per PR, so safe PRs merge fast and risky ones get flagged.</td><td><code>swarm pr-review &lt;repo&gt; --all-open</code></td></tr>
+<tr><td>GitHub Actions</td><td>Find chronically cancelled / flaky jobs in <code>audit-dashboard.yml</code> + <code>sports-smoke-and-e2e.yml</code> with no subsequent successful run &mdash; the recurring CI-drift problem.</td><td><code>swarm actions &lt;repo&gt; --since 30d</code></td></tr>
+<tr><td>Research</td><td>Scope a hard feature before building &mdash; e.g. the L&oacute;pez de Prado PBO/CPCV harness (M-052): decompose, research in parallel, cross-verify, surface disputed claims.</td><td><code>swarm research "PBO/CPCV overfitting harness" --depth 4</code></td></tr>
+<tr><td>Ensemble</td><td>Aggregate a directional call &mdash; BTC 4h LONG vs SHORT from N model votes, weighted by confidence; surfaces dissent instead of one model's guess.</td><td><code>swarm ensemble "BTC 4h direction" --agents 5</code></td></tr>
+<tr><td>Hierarchical</td><td>Mirror the trading desk: macro regime (VIX / BTC-dominance) &rarr; per-asset-class tactician signal &rarr; risk-controller veto on sizing. Produces a structured signal, not a trade.</td><td><code>swarm hierarchical "size COMMODITY exposure" --strategists 2 --tacticians 3</code></td></tr>
+</table>
+
+<h3>/swarm (System 1)</h3>
+<table>
+<tr><th>Mode</th><th>Concrete use case</th></tr>
+<tr><td><code>/swarm run</code></td><td>Fan an asset-class audit briefing to <code>deepseek,xai,cerebras</code> &mdash; cross-vendor consensus on whether COMMODITY clears the Tier-2 bar.</td></tr>
+<tr><td><code>/swarm followup</code></td><td>Single-strategy deep dive &mdash; prime with the FOREX briefing, then analysis &rarr; self-critique &rarr; final JSON verdict, one engine, 4 turns.</td></tr>
+<tr><td><code>/swarm second-opinion</code></td><td>Quick 3-engine gut-check: "kill or mutate the FOREX class given PF 0.27 / n=1249?"</td></tr>
+<tr><td><code>/swarm pr-review</code></td><td>Multi-specialist (architecture / cost-risk / data-flow) review of one PR before merge.</td></tr>
+<tr><td><code>/swarm invent</code></td><td>A new problem domain with no persona &mdash; bootstrap a custom persona split + test blueprint.</td></tr>
+<tr><td><code>/swarmwithprework</code></td><td>A large fuzzy task &mdash; 4-phase pre-work &rarr; brainstorm &rarr; synthesis &rarr; QA.</td></tr>
+</table>
+
+<h3>/swarm-ruflo (System 2)</h3>
+<table>
+<tr><th>Subcommand</th><th>Concrete use case</th></tr>
+<tr><td><code>audit</code></td><td>Scan <code>/audit</code> dashboard data for strategies with <code>forward_wr&lt;0.55</code>, stale strategies, elite-score starvation, anti-predictive leakage.</td></tr>
+<tr><td><code>bugs</code></td><td>Hunt the codebase for hardcoded paths, SQL injection, race conditions, unclosed DB connections, leaked API keys.</td></tr>
+<tr><td><code>github</code></td><td>GitHub hygiene &mdash; stale PRs (&gt;7d), failing Actions, commits without tests, workflow-file mismatches.</td></tr>
+<tr><td><code>strategy</code></td><td>Ideation &mdash; propose 3 new trading strategies (name, asset class, edge, implementation sketch, risk controls).</td></tr>
+</table>
+
+<h2>9. Recommended usage in this project</h2>
 <ul>
 <li><strong>Stock/crypto prediction</strong> &mdash; <code>/swarm run</code> with asset-class specialist
   personas, or <code>/swarm-ruflo audit</code>. <code>/swarmv2-ensemble</code> does weighted signal

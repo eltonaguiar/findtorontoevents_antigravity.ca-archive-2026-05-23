@@ -26,8 +26,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
-          persist-credentials: false
-          token: ${{ secrets.GH_PAT_AGENTS }}
+          # persist-credentials must stay true: the "Sync state files" step
+          # runs `git push origin main` and needs the checkout creds.
+          persist-credentials: true
+          # Fall back to the auto-provisioned GITHUB_TOKEN when GH_PAT_AGENTS
+          # is unset/revoked — otherwise checkout hard-fails with
+          # "could not read Username". GITHUB_TOKEN + `permissions: contents:
+          # write` (declared above) is sufficient for same-repo push.
+          token: ${{ secrets.GH_PAT_AGENTS || github.token }}
 
       - name: Sync state files
         run: |
