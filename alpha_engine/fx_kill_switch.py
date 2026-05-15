@@ -258,19 +258,44 @@ def check_strategy_for_kill(
     wr = stats.get('win_rate', 0)
     decay_pp = stats.get('decay_pp', 0)
     
+    # Evaluate the raw rule-based kill verdict first, then gate it (M-055).
+    _rule_kill, _rule_reason = False, ""
     # Rule 1: 0% WR on 15+ trades
     if n_closed >= _MIN_TRADES_FOR_ZERO_WR_KILL and wr == 0:
-        return True, f"Zero WR on {n_closed} trades (minimum {_MIN_TRADES_FOR_ZERO_WR_KILL})"
-    
+        _rule_kill, _rule_reason = True, (
+            f"Zero WR on {n_closed} trades (minimum {_MIN_TRADES_FOR_ZERO_WR_KILL})")
     # Rule 2: PF < 0.9 after 20+ trades
-    if n_closed >= _MIN_TRADES_FOR_PF_KILL and pf < _PF_KILL_THRESHOLD:
-        return True, f"PF {pf:.2f} < {_PF_KILL_THRESHOLD} on {n_closed} trades"
-    
+    elif n_closed >= _MIN_TRADES_FOR_PF_KILL and pf < _PF_KILL_THRESHOLD:
+        _rule_kill, _rule_reason = True, (
+            f"PF {pf:.2f} < {_PF_KILL_THRESHOLD} on {n_closed} trades")
     # Rule 3: Decay > 15pp from all-time to rolling-30d
-    if n_closed >= _MIN_TRADES_FOR_DECAY_KILL and decay_pp > _DECAY_KILL_THRESHOLD:
-        return True, f"Decay {decay_pp*100:.1f}pp > {_DECAY_KILL_THRESHOLD*100}pp threshold"
-    
-    return False, "Strategy passes all FX kill rules"
+    elif n_closed >= _MIN_TRADES_FOR_DECAY_KILL and decay_pp > _DECAY_KILL_THRESHOLD:
+        _rule_kill, _rule_reason = True, (
+            f"Decay {decay_pp*100:.1f}pp > {_DECAY_KILL_THRESHOLD*100}pp threshold")
+
+    if not _rule_kill:
+        return False, "Strategy passes all FX kill rules"
+
+    # ── M-055 minimum-sample gate ────────────────────────────────────────
+    # A kill of ANY kind (WR / PF / decay) requires a minimum resolved
+    # sample. Below that floor the verdict is statistically meaningless —
+    # the Phase-2-D failure mode (CT=F killed on n=12, CL=F on n=6). Only
+    # the min-n check from kill_gate is applied here; the binomial / Wilson
+    # WR test would be a category error against PF- and decay-based rules.
+    # Safe default-on. Override: M055_KILL_GATE_ENABLED=0.
+    if os.environ.get("M055_KILL_GATE_ENABLED", "1") != "0":
+        try:
+            from audit_trail.kill_gate import MIN_N_BY_ASSET_CLASS, MIN_N_DEFAULT
+            _min_n = MIN_N_BY_ASSET_CLASS.get("FOREX", MIN_N_DEFAULT)
+            if int(n_closed) < _min_n:
+                return False, (
+                    f"kill_gate override (INSUFFICIENT_EVIDENCE): rule said "
+                    f"'{_rule_reason}' but n={n_closed} < min_n={_min_n} "
+                    f"(Phase-2-D mis-kill class)")
+        except ImportError:
+            pass  # kill_gate sidecar unavailable — fall through to rule verdict
+
+    return True, _rule_reason
 
 
 def get_killed_strategies() -> Set[str]:

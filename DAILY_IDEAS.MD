@@ -1359,5 +1359,93 @@ Verified actions #2 (FUTURES gate) and #3 (BOND scanner) directly via grep of `a
 
 **Single highest-leverage next action:** build a **strategy-replacement pipeline** that triggers when a class/strategy gets killed — auto-spawn a deep-dive subagent that proposes 3 replacement strategies (from the free-data + academic-signal library in the Phase-2 table above), backtests them, and queues survivors. Without this, every kill permanently shrinks the tradeable universe and the system slowly starves. This is why the project has been "stuck in paper trading for months": kills outpace births.
 
+## 2026-05-15 — Swarm second-opinion sharpens the root-cause diagnosis
+
+Ran `/swarm-second-opinion` (consensus-3 preset: deepseek, xai, kilo) on the kill-without-replacement hypothesis. Run dir: `swarm_runs/second-opinion-20260515T080442Z`. xai returned malformed JSON (transport 400) → 2/3 valid. **DeepSeek + Kilo both HIGH confidence, both agree.**
+
+### CONSENSUS (2/2 valid engines)
+
+- Kill-without-replacement diagnosis is **directionally correct but incomplete — it is the proximal cause, not the root.**
+- The proposed auto-spawn pipeline is a **patch, NOT the highest-leverage move.** Both engines independently said: without fixing the deeper issue first, replacement strategies get killed as fast as they spawn — Kilo's phrase: *"a faster-running conveyor belt to the kill floor."*
+- The **deeper root cause** is two-fold:
+  1. **Kill thresholds are mis-calibrated** — they fire on small-n rolling windows (FUTURES n=157, cotton n=12) with no statistical test. A 2.5% WR on n=157 could be noise around a true 40% WR with high variance (DeepSeek). Kill logic uses fixed WR/PF/decay cutoffs without sample-size or variance adjustment.
+  2. **Forward-validation is not wired into kill decisions.** `walk_forward_validator.py` exists and emits ROBUST/MODERATE/FRAGILE verdicts, but its output does NOT feed kill-threshold calibration. Kill thresholds are calibrated on **in-sample closed picks that include the very strategies about to be killed** — circular.
+
+### Kilo's codebase evidence (raised confidence)
+
+- `commodity_kill_switch.py` + `fx_kill_switch.py` run post-ingest hard-blocks (PF<0.9 @ n≥20, 0% WR @ n≥15, decay>15pp).
+- `strategy_killer.py` runs separate multi-source kill classification.
+- `PERMANENTLY_KILLED_STRATEGIES` in `quality_gates.py` = **65+ entries, growing**, many zero-WR at large n.
+- Score floors in `quality_gates.py:314-370` have been **raised, lowered, re-raised multiple times in weeks** → "no stable calibration anchor."
+- `score_booster` enrichment is **crypto-gated** (`quality_gates.py:346-350`) → COMMODITY/FUTURES/EQUITY strategies operate at a systematic scoring disadvantage. COMMODITY actionable range 30-55 vs floor 60 = ~0 picks pass — a structural bias, not a strategy-quality problem.
+
+### REVISED highest-leverage action order (swarm-corrected)
+
+The auto-spawn pipeline drops from **step 1 → step 4**. Correct order:
+
+1. **Re-calibrate kill thresholds on walk-forward data.** Use `walk_forward_validator.py` ROBUST/MODERATE verdicts as the kill gate — NOT raw rolling WR/PF/decay. Require minimum n (DeepSeek: n>100; Kilo: n≥30) + a statistical test (binomial / Bayesian posterior) before any kill. Stops premature death of high-variance strategies.
+2. **Build an incubator pipeline.** New COMMODITY/FUTURES candidates start at **zero kill pressure**, must accrue 30+ forward-test trades in the target class, THEN graduate to live scoring. No incubator exists today — this is why every kill is permanent.
+3. **Decouple `score_booster` from crypto-only gating** so COMMODITY/FUTURES/EQUITY get equivalent enrichment. The crypto-only clamp artificially widens the cross-class quality gap.
+4. **THEN add the auto-spawn pipeline** — gated by per-class minimum-viable-sample so spawned candidates get a runway before the evaluator can kill them.
+
+> Kilo: *"The auto-spawn proposal is step 4, not step 1 — stopping at step 4 yields a faster-running conveyor belt to the kill floor."*
+
+### Why this matters for "stuck in paper trading for months"
+
+The system has been killing strategies on **statistically-insufficient evidence** (small-n rolling windows) and calibrating its kill thresholds on **the same dead strategies' in-sample data**. This is a self-reinforcing downward ratchet: every cycle, the survivor pool shrinks, thresholds re-tune to the shrunken pool, more strategies fall below, repeat. Real-money confidence is unreachable not because edge doesn't exist but because the **evaluation machinery destroys evidence faster than it accumulates.** The fix is statistical rigor in the kill gate + an incubator runway — not more strategy births into the same meat grinder.
+
+### M-IDs to add to master plan
+
+- **M-055** — Re-calibrate kill thresholds: walk-forward ROBUST/MODERATE gate + min-n + binomial/Bayesian test. Owner: unassigned. First action: audit `commodity_kill_switch.py` / `fx_kill_switch.py` / `strategy_killer.py` cutoffs.
+- **M-056** — Strategy incubator pipeline: zero-kill-pressure runway, 30+ forward trades before live scoring. Owner: unassigned.
+- **M-057** — Decouple `score_booster` from crypto-only gating (`quality_gates.py:346-350`). Owner: unassigned.
+- **M-058** — Auto-spawn replacement pipeline (gated by M-055/M-056). Owner: unassigned. **Explicitly sequenced last.**
+
+## 2026-05-15 — Phase 2-D kill audit (full 6 symbols) + gate-bypass swarm verdict
+
+Two more `caveman:cavecrew-investigator` subagents dispatched on the open action items. Findings below. (Peer PR #1065 "Phase 2-D kill audit — verdicts not reproducible from resolver-v2" landed independently and corroborates.)
+
+### Phase 2-D commodity-kill audit — 3 of 5 kills are data-flawed
+
+Recomputed each killed symbol's PRE-kill stats from `dashboard_data.json::picks.recent_closed` vs the blacklist comment's cited numbers (`quality_gates.py:1258-1264`):
+
+| Symbol | Cited (n/WR/sum) | Recomputed PRE-kill | Verdict |
+|---|---|---|---|
+| GC=F (gold) | 91 / 39.6% / −0.52 | n=3 / 0.0% / −1.41 | **KILL_DATA_FLAWED** (n 91→3) |
+| SI=F (silver) | 181 / 44.2% / −4.47 | n=3 / 33.3% / PF 0.06 / −3.93 | **KILL_DATA_FLAWED** (n 181→3) |
+| CL=F (crude) | 6 / 16.7% / −5.25 | n=4 / 25.0% / PF 1.03 / +0.27 | KILL_DATA_VALID (inconclusive, n≤4) |
+| CT=F (cotton) | 12 / 8.3% / −8.41 | n=12 / 66.7% / PF 3.50 / +32.30 | **KILL_DATA_FLAWED** (confirmed by deep-dive) |
+| KC=F (coffee) | 12 / 8.3% / −6.02 | n=2 / 0.0% / −5.91 | KILL_DATA_VALID (inconclusive, n≤2) |
+| agro/energy (ZC/ZS/ZW/LE/HE/BZ/HO/RB/NG) | — | NO_DATA in recent_closed | no verdict |
+
+**Caveat:** `recent_closed` is a recent window — the cited n=91/n=181 for GC=F/SI=F may be a fuller ledger snapshot not present in `recent_closed`, OR (per the subagent) aggregate counts across all commodities. The "n 91→3" gap is therefore **suggestive, not conclusive** for GC=F/SI=F. CT=F is conclusive (n=12 matches exactly, WR 8.3%→66.7%). **Do NOT auto-unblacklist GC=F/SI=F** — that needs a full-ledger recompute, not the recent_closed window. The cotton deep-dive (`reports/deep_dive_cotton_2026-05-15.md`) is the only fully-proven case.
+
+**Conclusion:** Phase 2-D used unreliable data at panel time (2026-04-29) — at minimum the small-n kills (CT=F, and KC=F citing the *identical* n=12/WR 8.3%) are bogus, consistent with unresolved-pick-counted-as-loss. This is exactly why **M-055 (kill-threshold re-calibration) is the P0**: a kill protocol that fires on panel-time snapshots of unresolved picks will keep mis-killing. The kill gate must read only the resolver-v2 ledger and require a min-n floor.
+
+### Gate-bypass — swarm says don't "fix" it the obvious way
+
+The bug report: 29 CT=F picks emitted post-blacklist. Investigator traced it — `audit_trail/dashboard_generator.py:7883-7903` loads `multi_asset_closed.json` and adds closed picks to the dashboard **without** calling `passes_active_gate()`. All 14 `COMMODITY_BLACKLIST` symbols can leak into the dashboard's closed list this way.
+
+Asked the swarm whether to fix at (A) dashboard display filter or (B) emission gate. DeepSeek (HIGH confidence; xai+kilo failed transport) gave the correct third answer:
+
+> **Gate at execution/sizing — NOT generation, NOT dashboard display.** Blacklisted symbols should be rejected at order placement / position sizing. Leave generation and dashboard display unchanged so the historical record stays intact for re-evaluation.
+
+This is right: filtering CLOSED picks off the dashboard would **hide the very evidence** (cotton's real 66.7%/82.9% WR) needed to overturn a bad kill — entrenching the Phase 2-D error. The 29 CT=F picks showing in `recent_closed` is **correct behavior**, not a bug. `passes_active_gate()` is already the execution-side gate.
+
+**Resolved action:** NO code change to `dashboard_generator.py`. Remaining real question — verify the `multi_asset_copytrader` / `multi_asset_cot` OPEN picks pass through `passes_active_gate()` before any execution/sizing step. If they do, there is no leak — only a display artifact. If they don't, fix at the sizing module (e.g. `position_sizer`/order-router), not the dashboard. Logged as a verification task, not a code edit.
+
+### Session action-item status (rolled up)
+
+| Item | Status |
+|---|---|
+| Cotton CT=F real-money claim | REVERSED — blacklisted; kill was data-flawed; verdict HOLD_KILLED_PENDING_DATA (deep-dive PR #1061) |
+| Phase 2-D kill audit | DONE — peer PR #1065 + this entry; 3/5 kills data-flawed |
+| Gate-bypass "bug" | RESOLVED as non-bug — display artifact; gate belongs at execution (swarm verdict) |
+| M-055 kill-threshold re-calibration | OPEN P0 — the through-line of every finding this session |
+| M-056/M-057/M-058 | OPEN — sequenced after M-055 |
+| BOND scanner expansion beyond TLT/HYG | OPEN — only genuinely-thin class |
+| FUTURES | OPEN — needs new strategies (all emitters deliberately blocked) |
+| /goal skill | DONE — PR #1066 |
+
 
 

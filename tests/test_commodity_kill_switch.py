@@ -151,7 +151,7 @@ class TestCheckStrategyForKill(unittest.TestCase):
 
     def test_zero_wr_kill_rule(self):
         from alpha_engine import commodity_kill_switch as cm_ks
-        stats = {'n_closed': 20, 'win_rate': 0.0, 'profit_factor': 0.5, 'decay_pp': 0.0}
+        stats = {'n_closed': 30, 'win_rate': 0.0, 'profit_factor': 0.5, 'decay_pp': 0.0}
         should_kill, reason = cm_ks.check_strategy_for_kill(
             'failing_strategy', stats=stats
         )
@@ -160,7 +160,7 @@ class TestCheckStrategyForKill(unittest.TestCase):
 
     def test_pf_below_threshold_kill_rule(self):
         from alpha_engine import commodity_kill_switch as cm_ks
-        stats = {'n_closed': 25, 'win_rate': 0.4, 'profit_factor': 0.5, 'decay_pp': 0.0}
+        stats = {'n_closed': 30, 'win_rate': 0.4, 'profit_factor': 0.5, 'decay_pp': 0.0}
         should_kill, reason = cm_ks.check_strategy_for_kill(
             'low_pf_strategy', stats=stats
         )
