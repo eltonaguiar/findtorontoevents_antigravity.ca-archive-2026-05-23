@@ -42,19 +42,24 @@ from config import (
     DEFAULT_ALLOCATION,
 )
 
-# Import ETF strategies
+# Import ETF strategies.
+# The risk-on/off strategy is defined as `etf_risk_parity_rotation` in
+# etf_strategies.py (its docstring: "SPY/TLT risk-on/off regime rotation"),
+# but the scanner + quality_gates.py register it under the name
+# `etf_risk_on_off`. Alias on import so the registered name is preserved
+# and the long-standing ImportError (scanner failed every run) is fixed.
 try:
     from alpha_engine.etf_strategies import (
         etf_dual_momentum,
         etf_sector_momentum,
-        etf_risk_on_off,
+        etf_risk_parity_rotation as etf_risk_on_off,
         etf_trend_following,
     )
 except ImportError:
     from etf_strategies import (
         etf_dual_momentum,
         etf_sector_momentum,
-        etf_risk_on_off,
+        etf_risk_parity_rotation as etf_risk_on_off,
         etf_trend_following,
     )
 
