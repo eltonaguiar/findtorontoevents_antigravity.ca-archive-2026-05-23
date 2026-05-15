@@ -23,6 +23,8 @@ from swarms.core.models import (
 from swarms.core.registry import AgentRegistry
 from swarms.core.safety import SafetyEnforcer
 from swarms.workers.code_generator import CodeGeneratorWorker
+from swarms.workers.code_reviewer import CodeReviewerWorker
+from swarms.workers.test_writer import TestWriterWorker
 
 logger = logging.getLogger(__name__)
 
@@ -174,18 +176,31 @@ class CodingSwarmOrchestrator(BaseOrchestrator):
         code_results: list[dict],
         test_writers: list[str],
     ) -> list[dict]:
-        """Enrich code with tests via test_writer agents."""
+        """Enrich code with tests via :class:`TestWriterWorker` agents.
+
+        Each writer produces tests via a real LLM when :attr:`llm` is wired
+        in, otherwise via the deterministic template path.
+        """
         async def _enrich(code: dict, tw_id: str) -> dict:
-            msg = SwarmMessage(
-                msg_type=MessageType.TASK_ASSIGNMENT,
-                sender="orchestrator",
-                recipients=[tw_id],
-                payload={"code": code["source_code"]},
+            config = AgentConfig(
+                role=AgentRole.TEST_WRITER,
+                model=self.llm.model if self.llm else "template",
+                system_prompt=f"You are a {AgentRole.TEST_WRITER.value} agent.",
             )
-            await self.bus.publish(msg)
-            await asyncio.sleep(0.001)
-            code["tests"] = f"# Tests by {tw_id}\ndef test_foo(): assert True"
-            code["test_results"] = {"passed": 1, "failed": 0, "coverage": 85.0}
+            worker = TestWriterWorker(tw_id, config, self.bus, llm=self.llm)
+            artifact = CodeArtifact(
+                filepath=code.get("filepath", "generated.py"),
+                language=code.get("language", "python"),
+                source_code=code.get("source_code", ""),
+                tests=code.get("tests"),
+            )
+            tests = await worker.write_tests(artifact)
+            if tests:
+                code["tests"] = tests
+                # Tests were replaced — re-run the suite so test_results
+                # reflects the enriched tests, not the generator's originals.
+                artifact.tests = tests
+                code["test_results"] = await worker.run_test_suite(artifact)
             return code
 
         tasks = [
@@ -230,20 +245,39 @@ class CodingSwarmOrchestrator(BaseOrchestrator):
         code: dict,
         reviewers: list[str],
     ) -> list[dict]:
-        """Fan-out code review to reviewer agents."""
+        """Fan-out code review to :class:`CodeReviewerWorker` agents.
+
+        Each reviewer runs a real LLM review when :attr:`llm` is wired in,
+        otherwise the deterministic static-analysis path.
+        """
+        artifact = CodeArtifact(
+            filepath=code.get("filepath", "generated.py"),
+            language=code.get("language", "python"),
+            source_code=code.get("source_code", ""),
+            tests=code.get("tests"),
+            test_results=code.get("test_results"),
+        )
+        task = SwarmTask(
+            task_type="coding",
+            description=code.get("description", ""),
+            inputs={},
+        )
+
         async def _review(rev_id: str) -> dict:
-            msg = SwarmMessage(
-                msg_type=MessageType.CODE_REVIEW,
-                sender="orchestrator",
-                recipients=[rev_id],
-                payload={"code": code["source_code"]},
+            config = AgentConfig(
+                role=AgentRole.CODE_REVIEWER,
+                model=self.llm.model if self.llm else "template",
+                system_prompt=f"You are a {AgentRole.CODE_REVIEWER.value} agent.",
             )
-            await self.bus.publish(msg)
-            await asyncio.sleep(0.001)
+            worker = CodeReviewerWorker(rev_id, config, self.bus, llm=self.llm)
+            result = await worker.review(artifact, task)
             return {
                 "reviewer": rev_id,
-                "issues": False,
-                "comment": f"Approved by {rev_id}",
+                "issues": not result.get("approved", True),
+                "score": result.get("score"),
+                "comment": f"score={result.get('score')} "
+                f"issues={result.get('issues_found', 0)}",
+                "review": result,
             }
 
         return await asyncio.gather(*[_review(rid) for rid in reviewers])

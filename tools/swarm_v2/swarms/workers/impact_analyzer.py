@@ -7,6 +7,7 @@ and identifies affected modules for PRs and CI/CD failures.
 from __future__ import annotations
 
 import ast
+import json
 import logging
 import os
 import re
@@ -20,6 +21,7 @@ from swarms.core.models import (
     SwarmTask,
 )
 from swarms.core.messaging import MessageBus
+from swarms.core.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,55 @@ _BREAKING_PATTERNS: list[tuple[str, str]] = [
 
 
 # ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+_JSON_FENCE_RE = re.compile(
+    r"```[ \t]*(?:json)?[ \t]*\r?\n(.*?)```",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def _extract_json_object(text: str) -> Optional[dict]:
+    """Extract the first JSON object from an LLM response.
+
+    Handles responses that wrap JSON in a markdown ```` ```json ```` fence as
+    well as bare JSON. Returns the decoded object, or ``None`` when no valid
+    JSON object could be found.
+
+    Parameters
+    ----------
+    text :
+        Raw LLM response text.
+
+    Returns
+    -------
+    dict or None
+        The decoded JSON object, or ``None`` on parse failure.
+    """
+    if not text:
+        return None
+
+    candidates: list[str] = []
+    fenced = _JSON_FENCE_RE.findall(text)
+    candidates.extend(block.strip() for block in fenced)
+
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(text[start : end + 1])
+
+    for candidate in candidates:
+        try:
+            obj = json.loads(candidate)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(obj, dict):
+            return obj
+    return None
+
+
+# ---------------------------------------------------------------------------
 # ImpactAnalyzerWorker
 # ---------------------------------------------------------------------------
 
@@ -80,12 +131,24 @@ class ImpactAnalyzerWorker:
         Agent configuration (role, model, temperature, …).
     bus :
         Shared :class:`MessageBus` for inter-agent communication.
+    llm :
+        Optional :class:`LLMClient`.  When supplied *and* available the worker
+        assesses PR impact via a real LLM; otherwise it falls back to the
+        deterministic heuristic path.  ``None`` (the default) keeps the worker
+        fully hermetic — no network access.
     """
 
-    def __init__(self, agent_id: str, config: AgentConfig, bus: MessageBus) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        config: AgentConfig,
+        bus: MessageBus,
+        llm: Optional[LLMClient] = None,
+    ) -> None:
         self.agent_id: str = agent_id
         self.config: AgentConfig = config
         self.bus: MessageBus = bus
+        self.llm: Optional[LLMClient] = llm
 
     # -- public API ------------------------------------------------------------
 
@@ -116,6 +179,37 @@ class ImpactAnalyzerWorker:
             self.agent_id,
             pr_data.get("pr_number", "?"),
             pr_data.get("title", "Untitled"),
+        )
+
+        # Prefer a real LLM when one is wired in and available; on any
+        # failure (no LLM, unavailable, network error, unparsable response)
+        # fall through to the deterministic heuristic path below.
+        if self.llm is not None and self.llm.available:
+            llm_result = self._llm_analyze_pr_impact(pr_data)
+            if llm_result is not None:
+                logger.info(
+                    "ImpactAnalyzerWorker[%s]: LLM path (provider=%s) — "
+                    "PR #%s risk=%.1f (%s)",
+                    self.agent_id,
+                    self.llm.provider_name,
+                    pr_data.get("pr_number", "?"),
+                    llm_result["risk_score"],
+                    llm_result["risk_level"],
+                )
+                await self.bus.broadcast(
+                    payload={
+                        "agent_id": self.agent_id,
+                        "pr_number": pr_data.get("pr_number"),
+                        "impact": llm_result,
+                    },
+                    sender=self.agent_id,
+                    msg_type=MessageType.IMPACT_ANALYSIS,
+                )
+                return llm_result
+
+        logger.info(
+            "ImpactAnalyzerWorker[%s]: deterministic heuristic path",
+            self.agent_id,
         )
 
         files_changed = pr_data.get("files_changed", [])
@@ -473,6 +567,92 @@ class ImpactAnalyzerWorker:
         }
 
     # -- internal helpers ------------------------------------------------------
+
+    def _llm_analyze_pr_impact(self, pr_data: dict) -> Optional[dict]:
+        """Assess PR impact via the wired-in :class:`LLMClient`.
+
+        Parameters
+        ----------
+        pr_data :
+            The PR payload (see :meth:`analyze_pr_impact`).
+
+        Returns
+        -------
+        dict or None
+            An impact assessment in the same shape returned by
+            :meth:`analyze_pr_impact`; ``None`` when the completion failed or
+            produced an unparsable response (caller then uses the
+            deterministic heuristic path).
+        """
+        files_changed = pr_data.get("files_changed", [])
+        file_summaries: list[str] = []
+        for file_info in files_changed:
+            file_summaries.append(
+                "- {name} ({status}, +{add}/-{dele})".format(
+                    name=file_info.get("filename", "?"),
+                    status=file_info.get("status", "modified"),
+                    add=file_info.get("additions", 0),
+                    dele=file_info.get("deletions", 0),
+                )
+            )
+        files_block = "\n".join(file_summaries) or "(no files listed)"
+
+        system = (
+            "You are a senior release engineer assessing change impact and "
+            "blast radius. Output ONLY valid JSON — no prose outside the JSON."
+        )
+        prompt = (
+            f"Assess the impact of PR #{pr_data.get('pr_number', '?')} "
+            f"titled '{pr_data.get('title', 'Untitled')}'.\n\n"
+            f"Files changed:\n{files_block}\n\n"
+            "Return EXACTLY a JSON object and nothing else with these keys:\n"
+            '  "affected_files"         : array of strings,\n'
+            '  "affected_modules"       : array of strings,\n'
+            '  "breaking_changes"       : array of strings,\n'
+            '  "risk_score"             : number in [0, 100],\n'
+            '  "risk_level"             : one of "low"/"medium"/"high"/"critical",\n'
+            '  "dependencies_affected"  : array of strings.\n'
+        )
+        text = self.llm.complete(prompt, system=system)
+        if text is None:
+            return None
+
+        parsed = _extract_json_object(text)
+        if parsed is None:
+            return None
+
+        try:
+            risk_score = float(parsed.get("risk_score", 0.0))
+        except (TypeError, ValueError):
+            return None
+        risk_score = round(min(100.0, max(0.0, risk_score)), 1)
+
+        def _str_list(value: Any) -> list[str]:
+            if not isinstance(value, list):
+                return []
+            return [str(v) for v in value if isinstance(v, (str, int, float))]
+
+        risk_level = parsed.get("risk_level")
+        if not isinstance(risk_level, str) or risk_level.lower() not in (
+            "low",
+            "medium",
+            "high",
+            "critical",
+        ):
+            risk_level = self._score_to_level(risk_score)
+        else:
+            risk_level = risk_level.lower()
+
+        return {
+            "affected_files": _str_list(parsed.get("affected_files")),
+            "affected_modules": _str_list(parsed.get("affected_modules")),
+            "breaking_changes": _str_list(parsed.get("breaking_changes")),
+            "risk_score": risk_score,
+            "risk_level": risk_level,
+            "dependencies_affected": _str_list(
+                parsed.get("dependencies_affected")
+            ),
+        }
 
     def _file_to_module(self, filename: str) -> Optional[str]:
         """Convert a file path to a Python module name."""

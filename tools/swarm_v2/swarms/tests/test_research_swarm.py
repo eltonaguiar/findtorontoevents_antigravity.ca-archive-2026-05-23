@@ -25,8 +25,10 @@ def orchestrator():
     memory.search = MagicMock(return_value=[])
     bus = MagicMock()
     bus.publish = AsyncMock()
+    bus.broadcast = AsyncMock()
     registry = MagicMock()
     registry.register = MagicMock()
+    registry.get = MagicMock(return_value=MagicMock())
     safety = MagicMock()
 
     orch = ResearchSwarmOrchestrator(memory=memory, bus=bus, registry=registry, safety=safety)
@@ -117,7 +119,7 @@ class TestRunResearch:
     async def test_returns_findings(self, orchestrator):
         questions = ["What is Python?", "Why use Python?"]
         researchers = ["researcher_0", "researcher_1"]
-        findings = await orchestrator._run_research(questions, researchers)
+        findings = await orchestrator._run_research("Python", questions, researchers)
         assert len(findings) == 2
         assert all(isinstance(f, ResearchFinding) for f in findings)
 
@@ -125,7 +127,7 @@ class TestRunResearch:
     async def test_findings_have_content(self, orchestrator):
         questions = ["Q1?"]
         researchers = ["researcher_0"]
-        findings = await orchestrator._run_research(questions, researchers)
+        findings = await orchestrator._run_research("Python", questions, researchers)
         assert findings[0].claim != ""
         assert findings[0].source != ""
         assert len(findings[0].evidence) > 0
@@ -134,7 +136,7 @@ class TestRunResearch:
     async def test_distributed_to_researchers(self, orchestrator):
         questions = ["Q1?", "Q2?", "Q3?"]
         researchers = ["researcher_0", "researcher_1"]
-        findings = await orchestrator._run_research(questions, researchers)
+        findings = await orchestrator._run_research("Python", questions, researchers)
         assert len(findings) == 3
 
 
