@@ -4870,6 +4870,34 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on this gate
 
+    # ── Kill gate (2026-05-15): statistically-justified strategy kill at admission ──
+    # Previously only called from commodity_kill_switch.py + fx_kill_switch.py.
+    # Wired here so any pick carrying embedded strategy stats (wins, n, asset_class)
+    # is blocked at the central admission gate when evidence clearly warrants a kill.
+    # Fail-open: missing stats or any exception skips the gate (thin classes like
+    # BOND n=11 / FUTURES n=0 will always get INSUFFICIENT_EVIDENCE — safe).
+    # Kill-switch: KILL_GATE_ENABLED=0
+    try:
+        import os as _os_kg
+        if _os_kg.environ.get("KILL_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            from audit_trail.kill_gate import evaluate_kill as _evaluate_kill
+            _stats_kg = pick.get("stats") or {}
+            _wins_kg = _stats_kg.get("wins") if _stats_kg else pick.get("wins")
+            _n_kg = _stats_kg.get("n") if _stats_kg else pick.get("n")
+            _ac_kg = str(pick.get("asset_class", "") or "").strip().upper()
+            if _wins_kg is not None and _n_kg is not None:
+                _allow_kill, _verdict_kg, _detail_kg = _evaluate_kill(
+                    int(_wins_kg), int(_n_kg), _ac_kg
+                )
+                if _allow_kill:
+                    logger.info(
+                        "Pick rejected: kill gate %s — %s (symbol=%s strategy=%s)",
+                        _verdict_kg, _detail_kg, symbol, pick.get("strategy", ""),
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never break admission on kill gate error
+
     # ── FOREX class-wide hard disable (2026-05-15) ──
     # Empirical: PF 0.29 / WR 46.1% / PnL -1026%. Block all new FOREX emissions.
     # Lift condition: carry-factor backtest clears PF>1.0 + WR>45% over 30d OOS.
