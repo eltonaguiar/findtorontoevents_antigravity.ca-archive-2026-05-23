@@ -5405,6 +5405,41 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # never break admission on this gate
 
+    # ── COT lag-correction + MATCH + friction-adjusted DSR gate (M-008/M-021) ──
+    # COMMODITY picks from multi_asset_cot are gated on:
+    #   1. 3-day CFTC publication lag applied to effective_date (no look-ahead bias).
+    #   2. MATCH verdict: commercial and speculator net positioning must be opposite.
+    #   3. Friction-adjusted DSR >= COT_DSR_FLOOR (default 0.50).
+    #
+    # Env-gated for staged rollout:
+    #   COT_MATCH_GATE_ENABLED = shadow (default) — log + tag pick, do NOT reject
+    #   COT_MATCH_GATE_ENABLED = 1                — hard reject on non-MATCH or low DSR
+    #   COT_MATCH_GATE_ENABLED = 0                — disable entirely
+    #
+    # Wire-Up Rule compliance: production caller is this function (passes_active_gate).
+    # The gate is COMMODITY-scoped only. All other asset classes bypass.
+    try:
+        _cot_gate_mode = os.environ.get("COT_MATCH_GATE_ENABLED", "shadow").lower()
+        if _cot_gate_mode != "0":
+            _cot_ac = str(pick.get("asset_class", "") or "").upper()
+            if _cot_ac == "COMMODITY":
+                from tools.cot_lag_corrector import check_cot_gate as _check_cot_gate
+                _cot_ok, _cot_reason = _check_cot_gate(pick)
+                if not _cot_ok:
+                    if _cot_gate_mode == "1":
+                        logger.info(
+                            "PICK_REJECTED cot_gate symbol=%s strategy=%s reason=%s",
+                            symbol, pick.get("strategy", ""), _cot_reason,
+                        )
+                        return False
+                    # shadow mode: tag without rejecting
+                    pick["_cot_shadow_reject"] = _cot_reason
+                    logger.debug(
+                        "COT gate shadow-reject symbol=%s reason=%s", symbol, _cot_reason
+                    )
+    except Exception:
+        pass  # fail-open: never block picks on COT gate errors
+
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")
     # Raw dashboard score before penalties (elite_score must not satisfy min-score tests)
