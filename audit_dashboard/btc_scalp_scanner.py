@@ -355,12 +355,26 @@ def load_csv_data(filepath):
 
 
 def fetch_binance_live(symbol="BTCUSDT", interval="1m", limit=1000):
-    """Fetch recent klines from Binance public API."""
+    """Fetch recent klines from Binance public API with 4-host failover."""
     import urllib.request
 
-    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-    with urllib.request.urlopen(url, timeout=15) as resp:
-        data = json.loads(resp.read())
+    _path = f"/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
+    _hosts = [
+        "https://api.binance.com",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://data-api.binance.vision",
+    ]
+    data = None
+    for host in _hosts:
+        try:
+            with urllib.request.urlopen(host + _path, timeout=15) as resp:
+                data = json.loads(resp.read())
+            break
+        except Exception:
+            continue
+    if data is None:
+        raise RuntimeError("All Binance mirrors failed for klines fetch")
 
     timestamps = np.array([k[0] for k in data], dtype=np.int64)
     opens = np.array([float(k[1]) for k in data])

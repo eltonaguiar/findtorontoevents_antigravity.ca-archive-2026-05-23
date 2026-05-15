@@ -1366,9 +1366,13 @@ async function loadData() {
 }
 
 async function fetchLivePrices() {
+  const _hosts = ['https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://data-api.binance.vision'];
+  let r;
+  for (const h of _hosts) {
+    try { r = await fetch(`${h}/api/v3/ticker/price`); if (r && r.ok) break; } catch(_) { r = null; }
+  }
   try {
-    const r = await fetch('https://api.binance.com/api/v3/ticker/price');
-    if (!r.ok) return;
+    if (!r || !r.ok) return;
     const tickers = await r.json();
     _livePrices = {};
     tickers.forEach(t => {
@@ -2149,17 +2153,16 @@ async function loadTrackerData() {
 
 async function fetchLivePrices(symbols) {
   const prices = {};
-  try {
-    const r = await fetch('https://api.binance.com/api/v3/ticker/price');
-    if (r.ok) {
-      const data = await r.json();
-      for (const t of data) { if (symbols.includes(t.symbol)) prices[t.symbol] = parseFloat(t.price); }
-    }
-  } catch(e) {
+  const _hosts = ['https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://data-api.binance.vision'];
+  for (const h of _hosts) {
     try {
-      const r2 = await fetch('https://api1.binance.com/api/v3/ticker/price');
-      if (r2.ok) { const data = await r2.json(); for (const t of data) { if (symbols.includes(t.symbol)) prices[t.symbol] = parseFloat(t.price); } }
-    } catch(e2) {}
+      const r = await fetch(`${h}/api/v3/ticker/price`);
+      if (r.ok) {
+        const data = await r.json();
+        for (const t of data) { if (symbols.includes(t.symbol)) prices[t.symbol] = parseFloat(t.price); }
+        break;
+      }
+    } catch(_) {}
   }
   return prices;
 }
@@ -3110,17 +3113,16 @@ async function refreshCTLivePrices() {
     // Fetch ALL Binance prices (no symbols param — avoids CORS block)
     let priceMap = {};
     const symbolSet = new Set(symbols);
-    try {
-      const r = await fetch('https://api.binance.com/api/v3/ticker/price');
-      if (r.ok) {
-        const data = await r.json();
-        for (const t of data) { if (symbolSet.has(t.symbol)) priceMap[t.symbol] = parseFloat(t.price); }
-      }
-    } catch(e) {
+    const _phosts = ['https://api.binance.com','https://api1.binance.com','https://api2.binance.com','https://data-api.binance.vision'];
+    for (const h of _phosts) {
       try {
-        const r2 = await fetch('https://api1.binance.com/api/v3/ticker/price');
-        if (r2.ok) { const data = await r2.json(); for (const t of data) { if (symbolSet.has(t.symbol)) priceMap[t.symbol] = parseFloat(t.price); } }
-      } catch(e2) {}
+        const r = await fetch(`${h}/api/v3/ticker/price`);
+        if (r.ok) {
+          const data = await r.json();
+          for (const t of data) { if (symbolSet.has(t.symbol)) priceMap[t.symbol] = parseFloat(t.price); }
+          break;
+        }
+      } catch(_) {}
     }
     for (const el of priceEls) {
       const sym = el.dataset.symbol;
