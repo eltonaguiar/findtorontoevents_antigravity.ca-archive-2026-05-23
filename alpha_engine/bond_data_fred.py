@@ -217,7 +217,7 @@ def fetch_fred_series(
         cached = _cache_read(cache_file, max_age_hours)
         if cached is not None:
             logger.debug("cache hit %s [%s..%s]", series_id, start, end)
-
+            return cached
 
     last_err: Optional[Exception] = None
     for backend_name, backend in (("fredapi", _fetch_via_fredapi),

@@ -43,7 +43,11 @@ jobs:
           update-environment: false
 
       - name: Install dependencies
-        run: pip install yfinance pandas numpy
+        # fredapi + pandas-datareader: the fast FRED backends. Without them
+        # bond_data_fred.py falls back to the slow rate-limited fredgraph_csv
+        # scraper. The yield-curve wire-in needs only the T10Y2Y series, so
+        # this stays well inside the job time budget.
+        run: pip install yfinance pandas numpy fredapi pandas-datareader
 
       - name: Run Bond scanner
         env:
@@ -89,6 +93,7 @@ jobs:
               bond_yield_curve_slope,
           )
           from elite_scorer import compute_elite_score
+          from bond_data_fred import fetch_fred_series
           _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "33") or 33)
 
           # ── fetch data ────────────────────────────────────────────────────
@@ -105,16 +110,43 @@ jobs:
                   print(f"  WARN fetch failed {sym}: {e}")
           print(f"  Loaded {len(data)} symbols")
 
+          # ── fetch FRED yield-curve series ─────────────────────────────────
+          # bond_yield_curve_slope needs T10Y2Y as a pd.Series. fetch_fred_series
+          # returns list[{date,value}] (or [] on SKIP_FRED / any backend error),
+          # so fred_data degrades to None and the strategy uses its TLT/SHY
+          # proxy fallback. Only one series is fetched — fast, cache-backed.
+          fred_data = None
+          try:
+              from datetime import date, timedelta
+              _end = date.today()
+              _start = _end - timedelta(days=400)
+              _rows = fetch_fred_series("T10Y2Y", _start.isoformat(), _end.isoformat())
+              if _rows:
+                  _s = pd.Series(
+                      [r["value"] for r in _rows],
+                      index=pd.to_datetime([r["date"] for r in _rows]),
+                  )
+                  fred_data = {"T10Y2Y": _s}
+                  print(f"  FRED T10Y2Y: {len(_s)} obs, latest={_s.iloc[-1]:.2f}pp")
+              else:
+                  print("  FRED T10Y2Y: no data (SKIP_FRED or fetch failed) - proxy fallback")
+          except Exception as e:
+              print(f"  WARN FRED fetch failed: {e} - proxy fallback")
+
           # ── run strategies ────────────────────────────────────────────────
           picks = []
           for fn in [bond_yield_momentum, bond_duration_rotation,
                      bond_mean_reversion, bond_connors_rsi2,
-                     bond_credit_spread_mean_reversion,
-                     bond_yield_curve_slope]:
+                     bond_credit_spread_mean_reversion]:
               try:
                   picks += fn(data)
               except Exception as e:
                   print(f"  WARN strategy {fn.__name__} failed: {e}")
+          # bond_yield_curve_slope takes fred_data explicitly (the FRED wire-in).
+          try:
+              picks += bond_yield_curve_slope(data, fred_data=fred_data)
+          except Exception as e:
+              print(f"  WARN strategy bond_yield_curve_slope failed: {e}")
 
           # ── score ─────────────────────────────────────────────────────────
           for p in picks:
