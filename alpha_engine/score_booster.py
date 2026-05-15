@@ -528,6 +528,73 @@ def _position_health_adjustment(pick: dict, consensus_lessons: dict) -> int:
     return max(-6, min(8, adjustment))
 
 
+
+def _calibrate_confidence(conf: float, asset_class: str) -> float:
+    """Per-asset-class confidence recalibration.
+
+    Addresses systematic confidence inversion discovered in the audit:
+      CRYPTO: conf>=0.9 -> 14.4%% WR, conf 0.5-0.6 -> 60.3%% WR
+      EQUITY: 0.85-0.90 -> 20%% WR (WORST), >0.90 -> 67%% WR
+      FOREX: peak 0.75-0.80 (49%% WR), 0.70-0.75 = DANGER (25%% WR)
+      COMMODITY: peak 0.70-0.75 (48%% WR)
+
+    Returns score adjustment (can be negative to penalize overconfidence).
+    """
+    if conf <= 0 or conf > 1.0:
+        return 0.0
+
+    if asset_class == "CRYPTO":
+        # Penalize high confidence strongly; reward moderate
+        if conf > 0.85:
+            return -12
+        elif conf > 0.80:
+            return -6
+        elif conf >= 0.60:
+            return 0
+        elif conf >= 0.50:
+            return 3
+        else:
+            return 2
+
+    elif asset_class == "EQUITY":
+        # Bipolar: 0.85-0.90 is worst, >0.90 recovers
+        if 0.85 <= conf <= 0.90:
+            return -15
+        elif conf > 0.90:
+            return 5
+        elif conf >= 0.70:
+            return 0
+        elif conf >= 0.55:
+            return 3
+        else:
+            return 1
+
+    elif asset_class == "FOREX":
+        # Low ceiling; trust moderate confidence only
+        if conf >= 0.85:
+            return -10
+        elif conf >= 0.75:
+            return 0
+        elif conf >= 0.65:
+            return 3
+        elif conf >= 0.55:
+            return 5  # Sweet spot shift lower for forex
+        else:
+            return 0
+
+    elif asset_class == "COMMODITY":
+        if conf >= 0.85:
+            return -8
+        elif conf >= 0.70:
+            return 0
+        elif conf >= 0.55:
+            return 3
+        else:
+            return 1
+
+    return 0
+
+
 def run_score_booster(payload_path: Path | None = None) -> dict:
     """
     Main entry point. Loads dashboard payload, applies score boosts,
@@ -972,13 +1039,9 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             symbol_capped_count,
         )
 
-    # ── Liquidity-aware penalty (CRYPTO-ONLY) ──
+    # ── Mercury 2: Liquidity-aware penalty ──
     # Penalizes picks on low-volume symbols to prevent high scores on illiquid micro-caps.
-    # Top 50 symbols by Binance 24h volume (static list, updated periodically).
-    # 2026-05-14: Scoped to CRYPTO only. Non-crypto asset classes (FOREX, EQUITY,
-    # COMMODITY, ETF, BOND, FUTURES) are exempt — they have their own liquidity
-    # universes (major forex pairs, S&P 500, top-10 OI, etc.) that should not
-    # be penalized by a Binance-centric list.
+    # Top 50 symbols by Binance 24h volume (static list, updated periodically)
     TOP50_SYMBOLS = {
         "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
         "ADAUSDT", "AVAXUSDT", "DOTUSDT", "TRXUSDT", "LINKUSDT", "MATICUSDT",
@@ -990,28 +1053,20 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "INJUSDT", "SUIUSDT", "SEIUSDT", "TIAUSDT", "JUPUSDT", "WIFUSDT",
         "PENDLEUSDT", "ONDOUSDT",
     }
-    NON_CRYPTO_ASSET_CLASSES = {"FOREX", "EQUITY", "COMMODITY", "ETF", "BOND", "FUTURES", "SPORTS"}
     liquidity_penalized = 0
     for pick in active_picks:
         sym = (pick.get("symbol") or "").upper().replace("-USD", "USDT")
-        asset_class = str(pick.get("asset_class", "")).upper()
         vol_ratio = _float(pick.get("volume_ratio", pick.get("volume_24h_ratio", 0)))
         penalty = 0
 
-        # Skip liquidity penalty entirely for non-crypto asset classes.
-        # These have their own liquidity universes (major forex pairs,
-        # S&P 500 components, top-OI futures) that a Binance crypto
-        # list cannot assess.
-        if asset_class in NON_CRYPTO_ASSET_CLASSES:
-            pick["_liquidity_penalty_exempt_non_crypto"] = True
-            continue
-
-        # Low volume ratio penalty (crypto only)
+        # Low volume ratio penalty
         if vol_ratio > 0 and vol_ratio < 0.5:
             penalty += 5
 
-        # Not in top 50 penalty (crypto only — symbol must end with USDT)
+        # Not in top 50 penalty (only for crypto)
+        asset_class = str(pick.get("asset_class", "")).upper()
         if asset_class in ("CRYPTO", "") and sym and sym not in TOP50_SYMBOLS:
+            # Only apply if we can confirm it's crypto or unknown
             if asset_class == "CRYPTO" or sym.endswith("USDT"):
                 penalty += 3
 
@@ -1021,7 +1076,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             pick["_liquidity_penalty"] = penalty
             liquidity_penalized += 1
     if liquidity_penalized:
-        log.info("Liquidity penalty: %d picks penalized (low volume / not top-50, crypto-only)",
+        log.info("Liquidity penalty: %d picks penalized (low volume / not top-50)",
                  liquidity_penalized)
 
     # ── MTF gate: multi-timeframe confirmation scoring (crypto only) ──
@@ -1080,12 +1135,6 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             _HAS_ENSEMBLE_GATE = True
         except ImportError:
             _HAS_ENSEMBLE_GATE = False
-    try:
-        from audit_trail.non_crypto_smart_score import calculate_non_crypto_smart_score as _calc_nc_score
-        _HAS_NON_CRYPTO_SCORE = True
-    except ImportError:
-        _HAS_NON_CRYPTO_SCORE = False
-
 
     # Skip ensemble gate in CI or when Binance circuit breaker is open —
     # it makes 100+ Binance futures API calls per symbol that always fail
@@ -1136,34 +1185,6 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             reason = "ensemble_gate module not available"
         log.info("Ensemble gate: skipped (%s)", reason)
 
-    # ---- Non-Crypto Smart Score boost ---- Phase 2-G, 2026-05-14 ----
-    # Equivalent to MTF/ensemble gates for non-crypto asset classes.
-    # Uses VIX regime, elite score, freshness, TP potential, timeframe
-    # alignment, earnings gate, and sector momentum to compute a smart score.
-    # No API calls needed - uses existing pick fields only.
-    if _HAS_NON_CRYPTO_SCORE:
-        nc_boosted = 0
-        for pick in active_picks:
-            _ac = str(pick.get("asset_class", "") or "").upper().strip()
-            if _ac in ("FOREX", "EQUITY", "COMMODITY", "ETF", "BOND", "FUTURES"):
-                _old = _float(pick.get("score", 0))
-                _old = max(0, _old)
-                _nc_result = _calc_nc_score(pick)
-                _smart = int(_nc_result.get("smart_score", 0))
-                if _smart > _old + 5:
-                    # Smart score significantly higher: blend upward
-                    pick["score"] = min(95, int(_old + (_smart - _old) * 0.5))
-                    nc_boosted += 1
-                elif _smart < _old * 0.5 and _old > 20:
-                    # Smart score much lower than current: small penalty
-                    pick["score"] = max(0, int(_old * 0.85))
-                pick["_non_crypto_smart_score"] = _smart
-                pick["_non_crypto_smart_breakdown"] = _nc_result.get("breakdown", {})
-        if nc_boosted:
-            log.info("Non-crypto smart score boost: %d picks boosted (non-crypto only)", nc_boosted)
-    else:
-        log.debug("Non-crypto smart score boost: skipped (module not available)")
-
     # ── SHORT direction edge bonus (2026-04-22) ──
     # Deep asset-class edge analysis found SHORT picks have 38.7% WR with
     # positive avg PnL vs 28.7% WR for BUYs (crypto, all-time n=9124).
@@ -1188,28 +1209,27 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("SHORT direction edge bonus: %d picks boosted (+3 score, proven 38.7%% WR edge)",
                  short_edge_boosted)
 
-    # ── BTC UTC hour death-zone filter ──
-    # Memory citation: `feedback_clean_data_symbol_wr` + `feedback_quick_guess_horizons`.
-    # BTCUSDT closed-pick band (n>1000): 08-09 UTC = 18.2% WR (death zone, -12),
-    # 22 UTC = 61.2% WR (sweet spot, +5), all others neutral.
-    # Try/except so a missing module degrades cleanly (Wire-Up Rule sidecar safety).
-    btc_hour_adjusted = 0
-    btc_hour_total_delta = 0
-    try:
-        from alpha_engine.btc_hour_filter import btc_hour_score_adjustment  # type: ignore
-        for pick in active_picks:
-            delta = btc_hour_score_adjustment(pick)
-            if delta:
-                old = _float(pick.get("score", 0))
-                pick["score"] = max(0, min(100, int(old + delta)))
-                pick["btc_hour_penalty"] = delta
-                btc_hour_adjusted += 1
-                btc_hour_total_delta += delta
-        if btc_hour_adjusted:
-            log.info("BTC UTC hour filter: %d picks adjusted (net %+d score points)",
-                     btc_hour_adjusted, btc_hour_total_delta)
-    except ImportError:
-        log.warning("btc_hour_filter module not importable; skipping BTC hour death-zone filter")
+    # ── Confidence recalibration per asset class (2026-05-14) ──
+    # Per-system analysis shows confidence is INVERTED for some classes:
+    #   CRYPTO: conf>=0.9 -> 14.4%% WR, conf 0.5-0.6 -> 60.3%% WR
+    #   EQUITY: 0.85-0.90 -> 20%% WR (WORST band), >0.90 -> 67%% WR
+    #   FOREX: peak 0.75-0.80 (49%% WR), 0.70-0.75 = DANGER (25%% WR)
+    #   COMMODITY: peak 0.70-0.75 (48%% WR)
+    recalibrated_count = 0
+    for pick in active_picks:
+        raw_conf = _float(pick.get("confidence", 0))
+        asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+        old_score = _float(pick.get("score", 0))
+        cal = _calibrate_confidence(raw_conf, asset_class)
+        if abs(cal) > 0.01:
+            pick["_conf_calibration"] = round(cal, 3)
+            new_score = max(0, min(100, int(old_score + cal)))
+            if new_score != int(old_score):
+                pick["score"] = new_score
+                recalibrated_count += 1
+    if recalibrated_count:
+        log.info("Confidence recalibration: %d picks adjusted (per-class inversion fix)",
+                 recalibrated_count)
 
     # ── Late verified-alpha floor ──
     # Apply after all major penalties so audited PM / pro-trader rows that still
