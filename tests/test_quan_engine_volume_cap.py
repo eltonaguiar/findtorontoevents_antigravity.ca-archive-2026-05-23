@@ -30,6 +30,21 @@ def test_cap_constant_present():
     assert PER_SOURCE_VOLUME_CAP["quan_engine"]["CRYPTO"] == 0.05
 
 
+def test_luxalgo_filters_cap_present():
+    # Added 2026-05-15: luxalgo_filters CRYPTO volume capped at 10%.
+    assert PER_SOURCE_VOLUME_CAP["luxalgo_filters"]["CRYPTO"] == 0.10
+
+
+def test_luxalgo_filters_crypto_share_capped():
+    # 40 luxalgo_filters CRYPTO + 60 other = 100; luxalgo share 40% -> trim to <=10%.
+    picks = [_mk("luxalgo_filters", "CRYPTO", float(i)) for i in range(40)]
+    picks += [_mk("other_strat", "CRYPTO", 100.0 + i) for i in range(60)]
+    out = enforce_cap(picks)
+    crypto = [p for p in out if p["asset_class"] == "CRYPTO"]
+    lux = [p for p in crypto if p["source_system"] == "luxalgo_filters"]
+    assert len(lux) / len(crypto) <= 0.10 + 1e-9
+
+
 def test_quan_engine_crypto_share_capped_at_12pct():
     # 30 quan_engine CRYPTO + 70 other CRYPTO = 100 total, quan share = 30%.
     picks = []

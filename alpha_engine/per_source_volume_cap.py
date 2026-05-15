@@ -1,16 +1,22 @@
-"""Per-source volume share cap (PR-H, 2026-05-12).
+"""Per-source volume share cap (PR-H, 2026-05-12; updated 2026-05-15).
 
-Kimi finding: ``quan_engine`` generates ~18% of CRYPTO active-pick volume at
-PF 0.70, dragging CRYPTO aggregate metrics. Cap its CRYPTO volume share to
-12% of the CRYPTO active pool. Trim excess by lowest ``smart_score`` /
+Caps the CRYPTO active-pick volume share of low-PF source systems that
+dilute the CRYPTO aggregate. Trim excess by lowest ``smart_score`` /
 ``ml_composite``.
+
+Caps (verdict-grade live numbers, `asset_class_health` / `systems`):
+  - ``quan_engine``    -> 5%  (legacy drag; fully blocked elsewhere too)
+  - ``luxalgo_filters`` -> 10% (2026-05-15: PF 1.12, ~17.5% of CRYPTO n —
+    marginally profitable but dilutive vs class PF 1.29; verified in
+    reports/asset_class_verification_2026-05-15.md)
 
 This is an INTAKE cap only — it does not change scoring or sizing. It
 filters the active pick list AFTER scoring + tier selection but BEFORE
 persistence.
 
-Wire-up: ``alpha_engine/smart_picks_engine.py`` (final ``top`` list, just
-before ``output = {...}``).
+Wire-up: ``alpha_engine/smart_picks_engine.py`` (final ``top`` list) AND
+``alpha_engine/production_scanner.py`` (before ``save_active_picks``) — the
+scanner caller was added 2026-05-15 to close the production_scanner bypass.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ log = logging.getLogger("per_source_volume_cap")
 # {source_system: {asset_class: max_share_fraction}}
 PER_SOURCE_VOLUME_CAP: dict[str, dict[str, float]] = {
     "quan_engine": {"CRYPTO": 0.05},
+    "luxalgo_filters": {"CRYPTO": 0.10},
 }
 
 

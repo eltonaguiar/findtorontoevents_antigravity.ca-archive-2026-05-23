@@ -26,7 +26,8 @@
     {"asset_class": "CRYPTO", "strategy": "crypto_soc_orderflow_absorption", "reason": "-14.8% PnL", "since": "2026-05-12", "ref": "audit_trail/quality_gates.py:1611 (PR #908)"}
   ],
   "per_source_volume_caps": {
-    "quan_engine": {"CRYPTO": 0.12, "reason": "Kimi finding: 18% @ PF 0.70 drags aggregate", "since": "2026-05-12", "ref": "alpha_engine/per_source_volume_cap.py (PR #906)"}
+    "quan_engine": {"CRYPTO": 0.05, "reason": "Kimi finding: low-PF CRYPTO drag; synced to enforced code value 0.05", "since": "2026-05-12", "ref": "alpha_engine/per_source_volume_cap.py"},
+    "luxalgo_filters": {"CRYPTO": 0.10, "reason": "PF 1.12, ~17.5% of CRYPTO n — dilutive vs class PF 1.29", "since": "2026-05-15", "ref": "reports/asset_class_verification_2026-05-15.md"}
   },
   "forex_sizing_pf_floor": {
     "floor": 0.8,
