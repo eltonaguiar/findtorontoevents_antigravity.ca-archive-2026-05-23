@@ -130,6 +130,32 @@ never write code &mdash; JSON findings only.</p>
 <h2>4. System 3 &mdash; /swarmv2-* (enhanced typed swarm) &mdash; NEW</h2>
 <p>Code: <code>tools/swarm_v2/swarms/</code>. Install: <code>cd tools/swarm_v2 &amp;&amp; pip install -e ".[dev]"</code>.
 CLI: <code>python -m swarms.cli.main &lt;command&gt;</code>.</p>
+
+<h3>4.0 What changed today &mdash; and what did NOT</h3>
+<div class="card amber">
+<p style="margin:0 0 8px;">Common confusion: <em>"didn't the swarm always call AI models?"</em> For <strong>swarm_v2, no.</strong></p>
+<ul style="margin:0 0 8px;">
+<li><strong><code>tools/swarm</code> (System 1) &mdash; UNCHANGED.</strong> It always called real models. Nothing changed today.</li>
+<li><strong><code>.ruflo/</code> (System 2) &mdash; UNCHANGED.</strong> Same Hermes audit/research orchestrator. Untouched.</li>
+<li><strong><code>tools/swarm_v2/</code> (System 3) &mdash; NEW directory, then LLM-wired.</strong> Did not exist before today.</li>
+</ul>
+<p style="margin:0 0 8px;">A <strong>"template stub" is not an AI call.</strong> As delivered (the Kimi scaffold), swarm_v2's
+engine literally returned a hardcoded string &mdash; <code>def foo(): pass</code> &mdash; and the workers
+filled deterministic string templates. <strong>Zero LLM calls, zero network.</strong> Running
+<code>/swarmv2-coding</code> on the old code returned placeholder code regardless of the prompt.</p>
+<p style="margin:0;">Today's work added <code>llm_client.py</code> and wired every worker to call a <strong>real LLM</strong>
+(deepseek/groq/cerebras/openrouter). The template is now only the <strong>offline fallback</strong> &mdash;
+used when no API key is present, so tests stay hermetic and the CLI never hard-crashes.</p>
+</div>
+<table>
+<tr><th></th><th>swarm_v2 before today (Kimi scaffold)</th><th>swarm_v2 after today</th></tr>
+<tr><td>Code generation</td><td>hardcoded <code>def foo(): pass</code></td><td>real LLM writes source + tests</td></tr>
+<tr><td>Review / research</td><td>deterministic string templates</td><td>real LLM review / findings</td></tr>
+<tr><td>LLM calls</td><td>none</td><td>deepseek / groq / cerebras / openrouter</td></tr>
+<tr><td>Template</td><td>the <em>only</em> path</td><td><em>fallback</em> only (offline / no key)</td></tr>
+</table>
+
+<h3>4.1 The six swarm types</h3>
 <table>
 <tr><th>Swarm</th><th>CLI</th><th>Parameters</th><th>Pipeline</th></tr>
 <tr><td>Coding</td><td><code>swarm coding &lt;task-file&gt;</code></td><td><code>--agents 3</code>, <code>--strict</code>, <code>--models</code></td><td>decompose &rarr; parallel generate &rarr; write tests &rarr; review &rarr; revise (&le;3) &rarr; verify</td></tr>
