@@ -257,6 +257,26 @@ a:hover {
   color: #aab;
 }
 
+/*
+ * Font-inheritance fix (2026-05-15): scope inline-code/kbd/samp/pre
+ * inside .update-entry to inherit font-family + text-transform +
+ * letter-spacing from their nearest text context. Without this rule,
+ * <code> spans rendered inside .update-date (which has text-transform:
+ * uppercase + letter-spacing: 3px) kept monospace font without the
+ * uppercase/tracking, producing the mixed-font look the operator flagged
+ * in the MAY 12 ML Gatekeeper entry. Scoped to .update-entry so other
+ * pages are not affected.
+ */
+.update-entry .update-date code,
+.update-entry .update-date kbd,
+.update-entry .update-date samp,
+.update-entry .update-date pre {
+  font-family: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  font-size: inherit;
+}
+
 .app-tag {
   display: inline-block;
   font-size: 11px;
