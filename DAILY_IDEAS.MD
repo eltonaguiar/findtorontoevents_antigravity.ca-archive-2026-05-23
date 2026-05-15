@@ -697,3 +697,217 @@ Suggested filename: `memory/feedback_disclosure_is_not_enforcement.md`. Tie-in: 
 - Phase 1 (shadow log): 8h. Ship `portfolio_gates.py` + wire into `tv-paper-trade` skill pre-execute path.
 - Phase 2 (enforce): 4h after 7d shadow shows >50% picks would have been re-routed.
 - Acceptance: realized PF on next 100 PCG-5-approved picks must beat realized PF on prior 100 ungated picks by ≥ 0.15. If not, demote Gates 4+5 first (most aggressive), keep Gates 1-3.
+
+---
+
+## 2026-05-14 — User prompt: "stuck-in-backtest, what protocol moves us to real money?"
+
+**Source prompt (verbatim, captured 2026-05-14T23:12Z, queued for swarm processing):**
+
+> What sort of protocol would you recommend to take a giant repository which tries to predict stocks/crypto/forex/bonds/commodities/futures ... and then find out whether we need to be expanding our strategies, mutating the strategies, improving our safety gates, expanding to other stuff like options.. how we can identify the most effective changes we can perform to improve our win-rate /profits to more of a "spending real money" vs just backtesting.. we have been stuck backtesting for months.. and havent had much success despite extensive use of AI .
+>
+> our repo is https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/
+> and website findtorontoevents.ca/audit and findtorontoevents.ca/audit/hyrotrader
+> with our updates under findtorontoevents.ca/updates
+
+**Why captured here:** user explicitly framed this as a stuck-in-backtest diagnostic and asked for a *protocol* (repeatable). Goal is move-the-needle from paper to real-money. Process must answer: expand vs mutate vs gate-tighten vs broaden-asset-class. Tie-in to existing money-maker-ready skill output (`reports/money_maker_ready_*.md`), supreme-plan tracker, and `[North Star: HF Edge Per Asset Class]`.
+
+### Sketch — "Stuck-in-Backtest Escape Protocol" (S-BEP)
+
+Self-diagnosis ladder. Each rung must show measurable lift before climbing:
+
+1. **Diagnose stuck-state** — quantify months in backtest vs $0 live. Compute (a) tally of strategies passing internal gates but never deployed, (b) ratio of dead-emitter to live-emitter systems, (c) fwd_vs_bt decay distribution, (d) drift `KS_D` trend.
+2. **Honest baseline** — re-run `/money-maker-ready` + cross-verify with DB queries. Tier-classify every system today. Anything claimed Tier-2 that doesn't survive cross-check = drop.
+3. **Bottleneck identification** — what is gating live deployment? Pick exactly one of {data-quality, resolver bug, sample size n<floor, MDD too high, drift, no walk-forward, no shadow record, regulatory/operational}. **The protocol fails if you try to fix more than one bottleneck per cycle.**
+4. **Smallest experiment that proves edge** — for ONE candidate strategy on ONE asset class:
+   a. shadow-paper 30 picks (real-time, not historical replay),
+   b. compute realized vs predicted WR/PF gap,
+   c. gate: shadow PF ≥ 0.85 × backtest PF AND realized WR within ±5pp of backtest WR.
+5. **Real-money pilot at 0.1% sizing** — only after the shadow gate passes. 30 picks live. Stop on hard MDD cap.
+6. **Scale gate** — 0.1% → 0.5% only if pilot PF ≥ 1.30 AND MDD ≤ 12%. 0.5% → 1% only after 60 more clean picks.
+7. **Expand outward** — only after one class proves Steps 4-6 does the protocol authorize: (a) mutation rounds on adjacent strategies (per `MUTATION_THREE_AXIS_PROTOCOL.md`), (b) new asset-class expansion, (c) options sleeve. Out-of-order expansion = protocol violation.
+8. **Continuous drift watchdog** — auto-pause sizing on `KS_D > 0.10` per money-maker-ready P1. Pause is not a kill; it's a re-validate.
+
+### Sub-questions to swarm
+
+- Is "expanding strategies" the right play when 33/42 audited strategies are OVERFIT_LIKELY (per supreme plan)? Or is the bottleneck *strategy quality density* not *count*?
+- What gates are missing that would have caught the kimi_signal_tracking PF-flip BEFORE live deployment?
+- Options expansion (CBOE put/call, UOA, max-pain) — does it deepen existing crypto/equity edge, or just add a new surface to overfit?
+- AI-extensive use w/o success: are we hitting the *Goodhart trap* — optimizing for swarm-consensus metrics instead of realized PnL? If so, what metric do swarms have to predict to count as useful?
+- Hyrotrader sub-account specifics — does the `/audit/hyrotrader` surface have its own bottleneck distinct from `/audit`?
+
+### Acceptance — when this protocol has "worked"
+
+- ≥1 asset class reaches real-money pilot stage (Step 5) within 8 weeks of protocol start
+- ≥1 pilot strategy clears Step 6 scale gate within 16 weeks
+- Drift watchdog auto-pause fires at least once and is acted on (re-validates, not ignored)
+- `reports/money_maker_ready_*.md` cadence becomes daily and tracks a tightening verdict over time
+
+### Effort: design 8h, full implementation 4-6 weeks. Tie-in: feed the daily supreme-plan tracker (proposed 2026-05-14) with `(stuck_state_quantified, bottleneck_identified, experiment_status, drift_state)`.
+
+---
+
+## 2026-05-14 — ChatGPT FOOLPROOF restatement (5th protocol, same family)
+
+User pasted ChatGPT-style synthesis of `FOOLPROOF_ACTION_PLAN.md v2.1`. Adds: a Risk-Management Kill-Switch ladder (5% portfolio DD → halve, 10% → full stop, asset PF<0.80 for 5d → halt that class, 3 consecutive >5% losses → reduce to 25%, correlation>0.70 top-3 → flag concentration risk) — slightly different from but compatible with our Kimi Level-3 thresholds. The 12-week milestone table is identical to Foolproof §11. Convergence confirmed: this is the same 8-stage Gate Ladder rendered yet again by a 5th LLM. Action: incorporate the kill-switch ladder's specific numbers (5%/10%/etc.) into `reports/expanded_enhancement_plan_2026-05-14.md` Section 5 Stage D recommendations when implementing PCG-5 Phase 2.
+
+---
+
+## 2026-05-14 — Mercury 6-phase protocol = Inception Labs (verbatim duplicate, confirmed convergence)
+
+User pasted Mercury 6-phase protocol on 2026-05-14T23:30Z; text is **byte-for-byte identical** to the Inception Labs 6-phase protocol captured earlier this date. Confirms this is a shared canonical "Foundations → Validation → Robustness → Paper → Live → Continuous → Options" template across multiple LLMs (likely sourced from a common doc — possibly López de Prado AFML structure or QuantStart-style curricula). No additional content to merge; the Mercury input fully overlaps the Inception merge below and the expanded enhancement plan at `reports/expanded_enhancement_plan_2026-05-14.md` already maps both into the Gate Ladder. Action: cite Mercury alongside Inception in any future protocol references.
+
+---
+
+## 2026-05-14 — Inception Labs 6-phase protocol (captured verbatim)
+
+User-pasted from Inception Labs. Same family as Kimi's Gate System but split across 6 numbered phases. Captured for cross-merge into expanded enhancement plan + future swarm rounds. Verbatim source:
+
+- **Phase 0 — Foundations & Governance:** version control + reproducibility (Git tags v1.0-alpha/beta), CI/CD running unit + data-integrity + quick backtest on every push, audit/compliance read-only trail, risk-policy framework (max daily/weekly drawdown, position-size caps, kill-switch).
+- **Phase 1 — Data & Model Validation:** data hygiene (no missing timestamps, corporate actions, time-zones, survivorship-bias + look-ahead checks), feature sanity plots over time for drift, walk-forward (12m train → 3m OOS rolling), Sharpe/Sortino/Calmar/MDD + bootstrap CI + p>0.05 reject, overfit detection (param count vs effective data, AIC/BIC, CV loss).
+- **Phase 2 — Robustness & Stress Testing:** parameter sensitivity ±10%, scenario analysis (2008/2020 replay + synthetic), transaction-cost modeling (slippage + commission + latency), OOD detection (autoencoder, reconstruction error > 3σ → safety gate), Monte-Carlo ruin probability.
+- **Phase 3 — Paper-Trading & Shadow Mode:** paper-trade with live data zero capital, shadow mode parallel to prod no orders, KPIs (latency, fill-rate, slippage, realized vs predicted), promote-only-if (paper Sharpe > 1.0 AND MDD < 5% equity AND OOD < 1% ticks).
+- **Phase 4 — Controlled Live Deployment:** ≤1% capital per new strategy, Kelly-fraction / vol-scaled sizing, dynamic ATR-based limits, real-time monitoring dashboard with alerts, kill-switch on drawdown/OOD/latency, A/B testing disjoint capital slices with statistical tests on live returns.
+- **Phase 5 — Continuous Improvement Loop:** nightly data refresh, monthly model retrain on rolling 2y window with hold-out gate, automated hyperparameter mutation (Bayesian / GA) kept only if passes Phase 2, sub-models per new asset class feeding unified risk manager, monthly performance review documented.
+- **Phase 6 — Expansion to New Instruments (e.g. Options):** IV-surface + Greeks in feature set, delta-neutral spreads first (calendar/iron condor), Vega/Theta/max-loss tracking, liquidity filter (OI > 10k + tight spread), regulatory/margin compliance.
+
+**Quick-start checklist:** Data pipeline → Backtest framework → Robustness suite → Paper-trading → Safety gates → Live-trading sandbox → Continuous loop.
+
+**Open questions Inception flagged:** (1) which phase to prioritize given current bottlenecks? (2) recommended CI/CD + monitoring tools? (3) how to integrate options/derivatives with risk controls?
+
+**Tie-in:** merges 1:1 with Kimi Gate System (Levels 1-5) above. Kimi Level 1 = Inception Phase 1; Kimi Level 2 = Inception Phase 2; Kimi Level 3 = Inception Phase 0 (governance + circuit breakers) + Phase 4 (live deployment kill-switch); Kimi Level 4 = Inception Phase 3 (paper/shadow) + Phase 4 micro-deployment; Kimi Level 5 (expansion) = Inception Phase 5 + 6.
+
+---
+
+## 2026-05-14 — Grok "Foolproof Live-Trading Protocol v1" (captured verbatim)
+
+User-pasted Grok output. Audit on `findtorontoevents.ca/audit` + `mysql.50webs.com::ejaguiar1_*`. Captured for direct cross-merge.
+
+**Grok's snapshot of our state (55k+ resolved trades):**
+- System-wide: −3.56% avg return, 11.13% WR, PF 0.46 (NOTE — disagrees with current `asset_class_health` aggregates; Grok numbers likely older or computed pre-resolver-v2).
+- COMMODITY = only genuine edge (PF ~3.77, DSR 1.0 on `cot_positioning` + CT=F).
+- EQUITY best ML accuracy (83%+) but low volume.
+- CRYPTO dominates volume but drags PnL (confidence inversion in gatekeeper).
+- FOREX stressed PF 0.29 but documented SHORT bias.
+- BOND + FUTURES thin/silent.
+- CFTC COT (May 5 2026): commercials covering shorts in energy, record net-long in agriculture → reinforces COMMODITY edge.
+
+**Grok Gate System v1 — same family as Kimi + Inception, 5 levels:**
+1. Paper-Cut Gate (Monkey test + out-of-time 60/20/20, Sharpe>1, PF>1.5, >100 trades, WR>50, 2+ regimes).
+2. Slippage & Reality Gate (crypto 0.1% round-trip, stocks 0.001+borrow, FX spread, position<1% ADV, 100-500ms latency sim, weekend test). Net-after-cost >50% gross or kill.
+3. Safety Architecture Gate (hard daily 2% / weekly 5% / 3-loss-cooldown, quarter-Kelly + 2% risk-per-trade, no >3 strategies ρ>0.7, auto-shutdown if 30d Sharpe<0.5).
+4. Skin-in-the-Game Gate ($500–$2k for 30 days REAL, paper+live shadow, journal every deviation, scale-to-10% if live Sharpe > 0.7× backtest).
+5. Expansion Matrix (no 4th asset class until 3 are live-profitable 90d).
+
+**Per-asset-class roadmap (Grok specifics, next 7 days):**
+- **COMMODITY (P1):** wire COT commercial z-score gate (`quality_gates.py` + `extract_features`), run `cot_positioning` on CT=F with **lag-corrected** backtest (per `reports/cot_timing_leakage_audit_2026-05-13.md`), target PF>4.0 / DSR 1.0 → Level 4 micro-deployment.
+- **EQUITY (P2):** per-class `ml_score >= 55` gate + FRED GDP/ISM overlay.
+- **CRYPTO (P3):** Tuesday-only hard filter + cap `quan_engine` to 12% volume (already shipped via PR #906 per `supreme_plan_review_2026-05-13.md`).
+- **FOREX (P4):** SHORT-only + COT reversal gate.
+- **BOND (P5):** fix `FRED_API_KEY` secret + expand universe (TLT/IEF) + Connors RSI2 on TLT/IEF.
+
+**Grok's commit-target file (proposed, content to be merged not blindly accepted):** `FOOLPROOF_ACTION_PLAN.md` v1 at repo root with first-real-money-date 2026-05-23 on COMMODITY `cot_positioning` CT=F.
+
+**Important caveat:** Grok references `FRED_API_KEY` secret and a Tuesday-only crypto gate. The FRED key is already a known gap (cited in supreme-edge P0 cluster). The Tuesday-only claim needs cross-verification — it conflicts with `feedback_long_source_bias.md` and `reference_clean_data_symbol_wr.md` which call out *22 UTC* as the best slot and *08-09* as death zone, not Tuesday-vs-other-weekdays. Statement requires DB-query reproducer before trusting.
+
+**Tie-in:** merge into `reports/expanded_enhancement_plan_2026-05-14.md` (separate file). Map each Grok level to corresponding Kimi level and Inception phase. Cross-check Grok per-class claims against current `asset_class_health` + `tier2_proven_strategies.cards` before accepting any specific gate config.
+
+---
+
+## 2026-05-14 — User prompt: "what techniques would a quant/hedge fund manager apply to fix gaps?"
+
+User-pasted prompt (verbatim, 2026-05-14T23:50Z, queued for swarm + future research):
+
+> Our website/github has been struggling to predict consistently stocks/crypto/forex/bonds/commodities/futures..etc. We MIGHT have some hidden edge.. we might have some extra factors if we add it that can get us to winners.. what sort of techniques would a Quant/hedge fund manager apply to our codebase to optimally fix the gaps?
+
+**Why captured:** complements `2026-05-14 — Stuck-in-Backtest Escape Protocol` (S-BEP). That captured the *process*. This captures the *technique-set* question. Tie-in: feed both to swarm for cross-validation rounds.
+
+### Mercury 2 reply (captured verbatim 2026-05-14T23:55Z) — concrete quant-fund-style playbook
+
+7-section playbook with exact file targets. Pasted below for archival. Already partially absorbed into `reports/expanded_enhancement_plan_2026-05-14.md`; this is the source.
+
+#### Section 1 — Data-enrichment / hidden-edge sources (with code locations)
+
+| Edge source | Why | Code location | Quick start |
+|---|---|---|---|
+| CFTC COT commercial positioning | Proven edge for COMMODITY+FOREX (extends `cot_positioning`) | `audit_trail/quality_gates.py::extract_features()` + `audit_trail/feature_engine.py` | Reuse `COT_DATA_URL` constant; add `cots` column to daily feature df |
+| Glassnode on-chain (MVRV/SOPR/exchange-flow) | Crypto-specific supply/demand invisible to price-only features | `forward_testing/signal_quality_ml.py::build_feature_vector()` | `pip install glassnode` or HTTP endpoint; merge JSON into `crypto_features` |
+| LunarCrush social sentiment | Early pump-and-dump detection → better short-side timing | `audit_trail/quality_gates.py::ml_score` calc | Add `social_score` (0-1), feed to `signal_quality_ml` |
+| FRED macro (VIX, CPI, Treasury yields, credit spreads) | Regime-aware filters for EQUITY/FOREX/BOND/COMMODITY | `audit_trail/feature_engine.py::add_macro_features()` | `pandas_datareader` last 60d; join on date |
+| Option implied-vol surface (yfinance / ivol) | Delta-neutral vol-carry edge for EQUITY/ETF + high-vol regime filter | `audit_trail/feature_engine.py::add_option_features()` | Compute `iv30d`, `iv60d`, `skew` per ticker |
+| Weather / calendar / agricultural cycles | COMMODITY seasonality | `audit_trail/feature_engine.py::add_seasonality_features()` | CSV of US holidays + month-of-year flag |
+
+**Implementation tip:** lazy-load each new source returning None on failure. Existing quality_gates already fail-open on missing fields.
+
+#### Section 2 — Feature engineering + edge extraction
+
+- Cross-asset correlation features (crypto-vs-gold, equity-vs-bond) → `audit_trail/feature_engine.py` after per-asset features
+- Lagged returns / vol windows (1/3/7 day) → `forward_testing/signal_quality_ml.py::create_lag_features()`
+- Factor-model residuals (Fama-French, Barra) → `audit_trail/feature_engine.py::add_factor_residuals()`
+- Non-linear interactions (XGBoost trees, NN embeddings) → replace logistic regression with `xgboost.XGBClassifier` in `signal_quality_ml`
+- Feature-importance pruning (SHAP) → post-training step drops features SHAP<0.01
+
+#### Section 3 — Model selection + robustness
+
+- Bayesian hyperparam search (`optuna`) — 200 trials on 30-day rolling
+- Ensemble (GBM + RF + Linear) — average probabilities
+- CPCV (Purged Combinatorial CV) per `project_cpcv_gap_2026_04_28.md`
+- Monte-Carlo ruin simulation — verify P(DD>30%) < 5% before paper trade
+- PSR/DSR bootstrap — bump reps to 20,000 for tighter CI
+
+#### Section 4 — Risk-gate + safety enhancements (vs current)
+
+| Gate | Current | Mercury 2 target |
+|---|---|---|
+| R:R band | 1.25-3.0 (empirical) | **Harden to 1.5-2.0** — but contradicts our `config/hf_quality_gates.json:15` empirical PF measurement showing 1.25 better. Mercury 2 here is repeating the Foolproof §4.2 target we already determined was stale. NOT accepted without re-test. |
+| ml_score | 0.82 (live, n>0 at 0.82) | 0.90 — but 0.90 yields n=0 per config line 15. NOT accepted without volume verification. |
+| Tracking window | 24h (legacy global; 120h FOREX/BOND) | **Global 120h** — agreed P0 #5 in expanded plan |
+| Transaction-cost model | MISSING | **Populate `TRANSACTION_COST_MODEL`** — agreed P0 #4 in expanded plan |
+| Drift auto-pause | **SHIPPED 2026-05-14** (`_passes_drift_auto_pause_gate`) | Already done |
+| Circuit-breaker | Daily 2% hard | Add soft CB that halves Kelly when 30d Sharpe<0.5 |
+| Correlation cap | None | Reject new pick when portfolio-avg corr > 0.7 |
+
+#### Section 5 — Execution + deployment
+
+- CI/CD model training: `ci-model.yml` GHA running optuna → `config/best_params.json`
+- Paper-trade sandbox: existing `alpha_engine/paper_trading/`
+- Shadow-mode live: duplicate pick list in `smart_picks_engine`, one to exchange one shadow
+- Real-money micro: $500 on COMMODITY `cot_positioning` (only T2 class)
+- Daily Supreme Tracker: `scripts/daily_supreme_tracker.py` (already spec'd `reports/expanded_enhancement_plan §6`)
+- Monitor: extend `audit_dashboard/template.html` with drift-gate status + per-asset cost-model breakdown
+
+#### Section 6 — 7-step diagnostic loop
+
+Edge report → weakest asset → root cause (monkey test 1000 random) → hypothesize → paper-trade ≥50 picks or 2 weeks → measure vs control (PSR/DSR, PF>1.2 WR>50) → deploy or rollback.
+
+#### Section 7 — First-week sprint (~30h)
+
+- Day 1: hf_stats fresh + verify gate config (DONE today)
+- Day 2: drift gate wiring + stale-payload unit test (DONE today)
+- Day 3: crypto-short gate fix (DONE today)
+- Day 4: Glassnode MVRV pilot → 7-day crypto backtest
+- Day 5: COT lag patch PR #941 → re-run `cot_positioning` walk-forward
+- Day 6-7: enable daily edge report + $500 shadow on COMMODITY `cot_positioning` + drift-gate Slack alert simulation
+
+**Open questions Mercury 2 asked back:** (1) prioritize which hidden source first (COT/Glassnode/FRED/option-IV)? (2) push drift-gate PR now or wait for COT lag patch? (3) want detailed 7-day paper-trade plan for COMMODITY?
+
+---
+
+## 2026-05-14 — Kimi reconcile investigator finding (P0 #3 resolved as type-(a))
+
+Subagent investigator returned. **VERDICT: (a) — blacklist is at-intake-only, not retroactive.**
+
+**Evidence:**
+- `alpha_engine/config.py:216` lists `kimi_signal_tracking` in `BLACKLISTED_STRATEGIES`.
+- Enforcement sites: `alpha_engine/smart_picks_engine.py:770` (intake gate), `alpha_engine/copy_trader_bridge.py:204` (copy-trader emission), `alpha_engine/outcome_resolver.py:751-757` (marks new resolves `exit_reason=BLACKLISTED`).
+- `universal_resolved_picks.json` has 1,183 `kimi_signal_tracking` picks. ZERO have `exit_reason=BLACKLISTED`. All sample picks are Feb-Apr 2026 (pre-blacklist).
+- `dashboard_data.json::systems.kimi_signal_tracking` shows 16 resolved picks (PF 5.80 / WR 76.2%) + 1,167 excluded (`_is_valid_resolved_pick` filter). The 16 winners are all pre-blacklist legacy edge.
+- `riseoftheclaw/data/signal_tracking.json` (last_updated 2026-05-14 04:51 — AFTER blacklist) has 12 NEW signals with `entry_time=2026-05-13`, but `exit_price=None` / `exit_reason=None` (unresolved). These do NOT appear in `picks.active` on dashboard (intake gate IS blocking new emissions from reaching active list).
+
+**Implication:** the "PF 5.80" figure on dashboard isn't a contradiction — it's correctly reporting the 16 pre-blacklist realized winners. The misleading part is the **dashboard label** doesn't say "blacklisted, legacy stats only". Two fixes:
+
+1. **Display fix (low):** add a `blacklisted: true` flag to `systems[]` entries that are in `BLACKLISTED_STRATEGIES`. Dashboard renders a "BLACKLISTED — legacy stats" badge. ~2h.
+2. **Emission fix (medium):** `riseoftheclaw/data/signal_tracking.json` is still being written even though picks are blocked at intake. Either (a) stop the writer entirely OR (b) document that the file is a "rejected emissions log" — useful for audit but not a live picks source. ~2h to decide + label.
+
+**Original SUPREME EDGE P0 #2 claim re-verified:** -954% PnL / PF 0.26 was the **pre-noise-filter cumulative** as of 2026-05-11. Post-resolver-v2 + noise-filter, the 16 surviving resolved picks happen to be the cleanest wins, hence PF 5.80. Not a contradiction — just the cleaned subset. P0 #3 closes as "verified-not-bug". No code fix required for correctness; only the display-label cosmetic.
+
