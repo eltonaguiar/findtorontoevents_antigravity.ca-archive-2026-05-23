@@ -25,3 +25,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("PHASE1_CONF_GATE_ENABLED", "0")
 os.environ.setdefault("PHASE1_CONF_DEADZONE_ENABLED", "0")
 os.environ.setdefault("PHASE1_TOD_GATE_ENABLED", "0")
+# Transaction-cost gate landed 2026-05-14 (kilocode vet). Pre-existing test
+# fixtures don't set pnl_pct, so apply_costs_to_pick treats gross_pnl=0.0
+# and returns cost_cleared=False, blocking the smart_gate before the
+# assertion-under-test fires. Production-side fix (quality_gates.py) also
+# now skips the gate when pick has no realized pnl; this env-flag is the
+# belt-and-braces for legacy fixtures that DO set pnl_pct but to values
+# meaningful to other gates only.
+os.environ.setdefault("TRANSACTION_COST_GATE_DISABLED", "1")
+# FOREX SHORT-only gate landed in Hermes commits 2026-05-14. Blocks all
+# FOREX LONG picks. Pre-existing tests fixture LONG FOREX picks (EURUSD=X
+# LONG etc.) that are testing OTHER gates, not the short-only rule.
+os.environ.setdefault("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+# Admission-time guards added by multi-agent (Hermes/Kilo) commits 2026-05-13
+# through 2026-05-14. Each guard has its own kill-switch env. Pre-existing
+# test fixtures predate every guard. Tests that specifically exercise a
+# guard should pop its env in setUp; everything else defaults to OFF here.
+os.environ.setdefault("CRYPTO_HIGH_CONF_GUARD_ENABLED", "0")  # CRYPTO conf>0.85 inversion guard
+os.environ.setdefault("DRIFT_PAUSE_GATE_ENABLED", "0")  # KS concept-drift auto-pause
+os.environ.setdefault("BTC_BEAR_LONG_REJECT", "0")  # BTC-bear-regime LONG block
+os.environ.setdefault("ML_CRYPTO_PRED_LONG_REJECT", "0")  # ml_crypto_pred LONG anti-edge
+os.environ.setdefault("CRYPTO_UTC_HOUR_FILTER", "0")  # 08-09 UTC death-zone
