@@ -4402,6 +4402,14 @@ _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
     # FUTURES probation penalty (-20 for forward_test_only+no_sample) is harsh for
     # copper/platinum which are newly admitted symbols. Add offset via multi_asset_cot.
     ("FUTURES", "multi_asset_cot"): 15,
+    # --- FOREX source penalties (2026-05-15 autopsy: reports/forex_mutation_autopsy_20260515.md) ---
+    # multi_asset_scanner FOREX: WR=0%, n=11 — 0 wins in 11 picks. Net global+class = -50,
+    # well below FOREX floor=60. Prevents scanner-routed FOREX picks from scoring through.
+    ("FOREX", "multi_asset_scanner"): -25,
+    # kimi_riseoftheclaw FOREX: WR=37.5%, n=56 — largest volume drag on FOREX class PF.
+    ("FOREX", "kimi_riseoftheclaw"): -12,
+    # alpha_engine FOREX: WR=29.2%, n=24 — consistent underperformer for this class.
+    ("FOREX", "alpha_engine"): -8,
 }
 
 # Source systems ranked by historical WR and avg PnL
