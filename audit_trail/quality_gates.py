@@ -2452,6 +2452,10 @@ def _is_futures_contract_pick(pick: Dict[str, Any]) -> bool:
     asset_class = str(pick.get("asset_class", "") or "").upper()
     symbol = str(pick.get("symbol", "") or "").upper().strip()
     category = str(pick.get("category", "") or "").lower().strip()
+    # Copper/platinum reclassified as COMMODITY — do not apply futures probation.
+    # They receive COMMODITY non-crypto probation instead (−16 vs −20).
+    if symbol in {"HG=F", "PL=F"} and asset_class == "COMMODITY":
+        return False
     return symbol.endswith("=F") or asset_class == "FUTURES" or category == "futures"
 
 

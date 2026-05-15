@@ -157,7 +157,8 @@ FUTURES = {
     "GC=F":  {"name": "Gold",              "cat": "futures"},
     "SI=F":  {"name": "Silver",            "cat": "futures"},
     "ZN=F":  {"name": "10-Year T-Note",    "cat": "futures"},
-    "HG=F":  {"name": "Copper",             "cat": "futures"},
+    "HG=F":  {"name": "Copper",              "cat": "commodity"},  # reclassified: scores COMMODITY not FUTURES
+    "PL=F":  {"name": "Platinum",            "cat": "commodity"},  # reclassified: scores COMMODITY not FUTURES
 }
 
 STOCKS = {

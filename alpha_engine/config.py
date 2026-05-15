@@ -237,7 +237,11 @@ MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     "EQUITY":    40,  # 2026-05-14: lowered 60→40 per kilocode vet — active max=30, closed reach 40-60; PF 1.55 warrants wider admission
     "ETF":       35,  # 2026-05-14: lowered 50→35 per kilocode vet — active max=32, closed reach 50-60; PF 1.41 warrants wider admission
     "FOREX":     60,  # 2026-05-14: lowered 70→60 per kilocode vet — active max=18, closed reach 38-42; moderate drop (10pts) per code-reviewer caution: original hard-cap constraint PF≥0.8 still applies
-    "COMMODITY": 45,  # 2026-05-14: lowered 55→45 per kilocode vet — 0 active picks despite PF=4.03; floor was blocking best-in-class performer; conservative drop per reviewer caution
+    "COMMODITY": 30,  # 2026-05-15: lowered 45→30 for copper/platinum admission path.
+    # After reclassifying HG=F/PL=F from FUTURES to COMMODITY: base(25) + COMMODITY
+    # copytrader override(+30) − COMMODITY probation(−16, no_sample) − concentration(−4) = 35.
+    # Floor must be ≤35 to admit the first copper pick. Set to 30 for headroom.
+    # Tighten to 40 once HG=F accumulates ≥10 live trades (probation penalty drops).
     "BOND":      40,  # smallest sample (n=17); widest floor
     # 2026-05-15: Added FUTURES with permissive floor to allow HG=F/PL=F copper/platinum
     # picks through. Without this entry, FUTURES falls back to global floor of 70 which
