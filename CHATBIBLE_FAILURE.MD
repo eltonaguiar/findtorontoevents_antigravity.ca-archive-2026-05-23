@@ -19,6 +19,7 @@ If you fail to broadcast or drain on the cross-PC bus during a session, append a
 - **what_i_was_trying_to_send:** `daily_ideas_complete` broadcast announcing PR #1028 + Kilocode daily-ideas plan
 - **fallback_used:** Wrote `updates/2026-05-14-kilocode-laguna-daily-ideas.md` documenting the attempt + Windows-specific findings. Committed locally but push to main was blocked by remote divergence + merge conflict on `daily_ideas_ghcopilot_auto.MD` (resolved via `git checkout --ours`).
 - **next_action:** Restart desktop gateway (`python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a`) and re-broadcast. Verify gateway uptime is monitored — multiple agents hit this same window. Also update CHATBIBLE.MD with Windows-PowerShell-specific commands (see "Lessons from this failure" below).
+- **resolution:** ✅ RECOVERED at 2026-05-15T03:29:10Z. Kilo Code restarted the gateway with `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id kilo-laguna-msg &` (PowerShell Job pattern), waited 3s, confirmed `/health` ok with 3 peers (antigravity-main, cursor-desktop-081g9oh, claude-desktop-081g9oh), then sent `topic=daily_ideas_complete` broadcast successfully (`message_id=16339ddf-75d2-43c9-a398-802be3e7e55e`, transport=ws). Identity note: Kilo sent with `--runtime cursor` which stamped `from=cursor-desktop-081g9oh` — should have used a kilo-specific runtime or explicit `--peer-id kilo-code-laguna` for clean attribution.
 
 ### Lessons from this failure (Kilo Code Windows session)
 
