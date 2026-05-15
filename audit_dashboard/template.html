@@ -818,10 +818,94 @@ a:hover { text-decoration: underline; }
 }
 .metric-tip:hover::before, .metric-tip:focus-visible::before { opacity: 1; }
 @media (max-width: 640px) { .metric-tip::after { width: 220px; } }
+
+/* MERCURY2 P2/#8 — operator presets (Incident / Promotion / Research) */
+.preset-toolbar { display: flex; gap: 8px; justify-content: center; padding: 8px 0 0; flex-wrap: wrap; }
+.preset-btn { padding: 6px 14px; border-radius: 18px; border: 1px solid rgba(167,139,250,0.4); background: rgba(15,23,42,0.6); color: #cbd5e1; font-size: 12px; font-weight: 600; cursor: pointer; letter-spacing: 0.4px; transition: all 0.15s ease; }
+.preset-btn:hover { color: #e0e7ff; border-color: rgba(167,139,250,0.7); }
+.preset-btn.active { background: linear-gradient(135deg, rgba(167,139,250,0.35), rgba(99,102,241,0.2)); color: #fff; border-color: rgba(167,139,250,0.9); box-shadow: 0 0 12px rgba(167,139,250,0.3); }
+body[data-preset="incident"] .preset-hide-incident { display: none !important; }
+body[data-preset="promotion"] .preset-hide-promotion { display: none !important; }
+body:not([data-preset="incident"]) .preset-incident-only { display: none !important; }
+body:not([data-preset="promotion"]) .preset-promotion-only { display: none !important; }
+
+/* MERCURY2 P2/#9 — payload-staleness banner */
+.payload-stale-banner { display: none; position: sticky; top: 0; z-index: 9999; padding: 8px 18px; background: linear-gradient(135deg, rgba(220,38,38,0.92), rgba(127,29,29,0.92)); color: #fff; font-size: 13px; font-weight: 600; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+.payload-stale-banner.active { display: block; }
 </style>
 </head>
 <body>
 <div class="toast-container" id="toast-container"></div>
+
+<!-- MERCURY2 P2/#9 — payload-staleness banner -->
+<div id="payload-stale-banner" class="payload-stale-banner" role="alert"></div>
+
+<!-- MERCURY2 P2/#8 — operator preset toolbar -->
+<div class="preset-toolbar" id="preset-toolbar" role="tablist" aria-label="Operator view preset">
+  <button class="preset-btn" data-preset-value="incident" type="button" title="Incident Mode: show only drift, breaker, stale-feed, top-risk classes">&#x1F6A8; Incident</button>
+  <button class="preset-btn" data-preset-value="promotion" type="button" title="Promotion Mode: gate checklist per class">&#x2705; Promotion</button>
+  <button class="preset-btn active" data-preset-value="research" type="button" title="Research Mode: full exploratory controls (default)">&#x1F50D; Research</button>
+</div>
+<script>
+(function presetToolbar(){
+  var KEY = "audit_preset";
+  function apply(mode){
+    if (!mode) mode = "research";
+    document.body.dataset.preset = mode;
+    var btns = document.querySelectorAll("#preset-toolbar .preset-btn");
+    for (var i = 0; i < btns.length; i++){
+      btns[i].classList.toggle("active", btns[i].dataset.presetValue === mode);
+    }
+    try { localStorage.setItem(KEY, mode); } catch (e) {}
+  }
+  function init(){
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    apply(saved || "research");
+    var bar = document.getElementById("preset-toolbar");
+    if (!bar) return;
+    bar.addEventListener("click", function(ev){
+      var btn = ev.target.closest(".preset-btn");
+      if (!btn) return;
+      apply(btn.dataset.presetValue);
+    });
+  }
+  if (document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+
+(function payloadStaleBanner(){
+  var STALE_H = 2.0;
+  var SEVERE_H = 6.0;
+  function fmtAge(h){ return h < 1 ? Math.round(h * 60) + "m" : h.toFixed(1) + "h"; }
+  function render(){
+    var el = document.getElementById("payload-stale-banner");
+    if (!el) return;
+    var d = window.DASHBOARD_DATA;
+    if (!d || !d.generated_at) return;
+    var t = Date.parse(d.generated_at);
+    if (isNaN(t)) return;
+    var age = (Date.now() - t) / 3600000;
+    if (age < STALE_H){
+      el.classList.remove("active");
+      el.textContent = "";
+      return;
+    }
+    var sev = age >= SEVERE_H ? "⛔ SEVERELY STALE" : "⚠️ STALE";
+    el.textContent = sev + " - dashboard_data.json is " + fmtAge(age) + " old (generated " + d.generated_at + "). Hourly cron may be broken; live picks may not reflect reality.";
+    el.classList.add("active");
+  }
+  if (document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", render);
+  } else {
+    render();
+  }
+  document.addEventListener("dashboard-data-loaded", render);
+})();
+</script>
 
 <div class="header">
   <h1>Unified Audit Dashboard <span style="font-size:0.45em;opacity:0.6;font-weight:400;">v99.0</span></h1>
