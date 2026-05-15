@@ -246,7 +246,7 @@ def fetch_fred_series(
         cached = _cache_read(cache_file, max_age_hours)
         if cached is not None:
             logger.debug("cache hit %s [%s..%s]", series_id, start, end)
-
+            return cached
 
     # Per-backend hard timeout. fredapi / pandas_datareader have no native
     # timeout — without this a stalled backend blocks the whole CI run (the
