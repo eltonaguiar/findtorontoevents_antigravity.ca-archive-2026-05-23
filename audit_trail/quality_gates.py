@@ -2111,6 +2111,13 @@ BLOCKED_DIRECTION_TRIPLES = {
     # keltner_compression_expansion_eth_v1 LONG = 27% WR -3.6%; SHORT 1/1 OK.
     # Same Keltner family pattern as above.
     ("CRYPTO", "keltner_compression_expansion_eth_v1", "LONG"),
+    # 2026-05-15 FOREX LONG-side autopsy (reports/forex_mutation_autopsy_20260515.md):
+    # FOREX LONG n=119 WR 29.4% PF 0.80 is the class drag; SHORT PF 8.11.
+    # Block the named LONG losers only — forex-rsi-ema-scout LONG (PF 1.68)
+    # and the entire SHORT side stay untouched so the class is not starved.
+    ("FOREX", "fx_smart_carry_trade_momentum", "LONG"),  # n=24 WR 20.8% PF 0.47
+    ("FOREX", "dxy-reversal-scout", "LONG"),             # n=10 WR 20.0% PF 0.44
+    ("FOREX", "MeanReversionBB", "LONG"),                # LONG PF 0.22; SHORT stays
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
@@ -4822,6 +4829,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 "Pick rejected: penny/meme class-wide gate (symbol=%s class=%s)",
                 symbol, pick.get("asset_class"))
             return False
+    except Exception:
+        pass  # fail-open: never break admission on this gate
+
+    # Direction-triple gate (2026-05-15). BLOCKED_DIRECTION_TRIPLES
+    # historically only scrubbed aggregation rows (_is_historical_blocked_pick)
+    # — it never rejected new emissions, despite the dict's own comment saying
+    # it should. Wire it at admission: FOREX LONG losers + the pre-existing
+    # CRYPTO anti-edge triples are now hard-blocked. Kill-switch:
+    # DIRECTION_TRIPLE_GATE_DISABLED=1. Fail-open.
+    try:
+        import os as _os_dtg
+        if _os_dtg.environ.get(
+            "DIRECTION_TRIPLE_GATE_DISABLED", "0"
+        ) not in ("1", "true", "TRUE", "True"):
+            _dtg_class = str(pick.get("asset_class", "") or "").strip().upper()
+            _dtg_strat = str(pick.get("strategy", "") or "").strip()
+            _dtg_dir = _normalize_direction(pick.get("direction", ""))
+            if _dtg_dir and (_dtg_class, _dtg_strat, _dtg_dir) in BLOCKED_DIRECTION_TRIPLES:
+                logger.debug(
+                    "Pick rejected: BLOCKED_DIRECTION_TRIPLES %s/%s/%s",
+                    _dtg_class, _dtg_strat, _dtg_dir)
+                return False
     except Exception:
         pass  # fail-open: never break admission on this gate
 
