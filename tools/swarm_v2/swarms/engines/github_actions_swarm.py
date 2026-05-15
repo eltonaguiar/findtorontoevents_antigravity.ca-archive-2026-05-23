@@ -24,9 +24,10 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Optional
 
 from swarms.core.base_orchestrator import BaseOrchestrator
+from swarms.core.llm_client import LLMClient
 from swarms.core.memory import SwarmMemory
 from swarms.core.messaging import MessageBus
 from swarms.core.models import (
@@ -72,10 +73,12 @@ class GitHubActionsSwarmOrchestrator(BaseOrchestrator):
         safety: SafetyEnforcer,
         analysis_window_days: int = 30,
         max_runs: int = 100,
+        llm: Optional[LLMClient] = None,
     ) -> None:
         super().__init__(memory, bus, registry, safety)
         self.analysis_window_days = analysis_window_days
         self.max_runs = max_runs
+        self.llm: Optional[LLMClient] = llm
 
         # Worker references — populated by :meth:`create_agents`
         self._impact_analyzers: list[ImpactAnalyzerWorker] = []
@@ -108,7 +111,9 @@ class GitHubActionsSwarmOrchestrator(BaseOrchestrator):
                 AgentConfig(role=AgentRole.IMPACT_ANALYZER, model="gpt-4o"),
             )
             self._impact_analyzers.append(
-                ImpactAnalyzerWorker(aid, self.registry.get(aid), self.bus)
+                ImpactAnalyzerWorker(
+                    aid, self.registry.get(aid), self.bus, llm=self.llm
+                )
             )
             agent_ids.append(aid)
 

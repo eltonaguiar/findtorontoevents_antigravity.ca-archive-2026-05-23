@@ -7,6 +7,7 @@ researchers for epistemic triangulation.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any, Optional
@@ -19,6 +20,7 @@ from swarms.core.models import (
     SwarmMessage,
 )
 from swarms.core.messaging import MessageBus
+from swarms.core.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +119,55 @@ _KNOWLEDGE_BASE: dict[tuple[str, str], list[dict]] = {
 
 
 # ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+_JSON_FENCE_RE = re.compile(
+    r"```[ \t]*(?:json)?[ \t]*\r?\n(.*?)```",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def _extract_json(text: str) -> Optional[Any]:
+    """Extract the first JSON value from an LLM response.
+
+    Handles responses that wrap JSON in a markdown ```` ```json ```` fence as
+    well as bare JSON. Returns the decoded object, or ``None`` when no valid
+    JSON could be found.
+
+    Parameters
+    ----------
+    text :
+        Raw LLM response text.
+
+    Returns
+    -------
+    Any or None
+        The decoded JSON value, or ``None`` on parse failure.
+    """
+    if not text:
+        return None
+
+    candidates: list[str] = []
+    fenced = _JSON_FENCE_RE.findall(text)
+    candidates.extend(block.strip() for block in fenced)
+
+    # Fall back to the widest [...] / {...} span in the raw text.
+    for open_ch, close_ch in (("[", "]"), ("{", "}")):
+        start = text.find(open_ch)
+        end = text.rfind(close_ch)
+        if start != -1 and end > start:
+            candidates.append(text[start : end + 1])
+
+    for candidate in candidates:
+        try:
+            return json.loads(candidate)
+        except (json.JSONDecodeError, ValueError):
+            continue
+    return None
+
+
+# ---------------------------------------------------------------------------
 # ResearcherWorker
 # ---------------------------------------------------------------------------
 
@@ -139,12 +190,24 @@ class ResearcherWorker:
         Agent configuration (role, model, temperature, …).
     bus :
         Shared :class:`MessageBus` for inter-agent communication.
+    llm :
+        Optional :class:`LLMClient`.  When supplied *and* available the worker
+        researches via a real LLM; otherwise it falls back to the
+        deterministic knowledge-base path.  ``None`` (the default) keeps the
+        worker fully hermetic — no network access.
     """
 
-    def __init__(self, agent_id: str, config: AgentConfig, bus: MessageBus) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        config: AgentConfig,
+        bus: MessageBus,
+        llm: Optional[LLMClient] = None,
+    ) -> None:
         self.agent_id: str = agent_id
         self.config: AgentConfig = config
         self.bus: MessageBus = bus
+        self.llm: Optional[LLMClient] = llm
 
     # -- public API ------------------------------------------------------------
 
@@ -183,6 +246,37 @@ base and generates placeholder findings when no seeded data exists.
             topic,
             dimension,
             depth,
+        )
+
+        # Prefer a real LLM when one is wired in and available; on any
+        # failure (no LLM, unavailable, network error, unparsable response)
+        # fall through to the deterministic knowledge-base path below.
+        if self.llm is not None and self.llm.available:
+            llm_findings = self._llm_research(topic, dimension, depth)
+            if llm_findings is not None:
+                logger.info(
+                    "ResearcherWorker[%s]: LLM path (provider=%s) — %d findings",
+                    self.agent_id,
+                    self.llm.provider_name,
+                    len(llm_findings),
+                )
+                findings = self._apply_model_quality(llm_findings)
+                await self.bus.broadcast(
+                    payload={
+                        "agent_id": self.agent_id,
+                        "topic": topic,
+                        "dimension": dimension,
+                        "findings": [f.model_dump() for f in findings],
+                        "depth": depth,
+                    },
+                    sender=self.agent_id,
+                    msg_type=MessageType.RESEARCH_FINDING,
+                )
+                return findings
+
+        logger.info(
+            "ResearcherWorker[%s]: deterministic knowledge-base path",
+            self.agent_id,
         )
 
         findings: list[ResearchFinding] = []
@@ -435,6 +529,84 @@ base and generates placeholder findings when no seeded data exists.
         return None
 
     # -- internal helpers ------------------------------------------------------
+
+    def _llm_research(
+        self,
+        topic: str,
+        dimension: str,
+        depth: int,
+    ) -> Optional[list[ResearchFinding]]:
+        """Research *topic*/*dimension* via the wired-in :class:`LLMClient`.
+
+        Parameters
+        ----------
+        topic :
+            The high-level research topic.
+        dimension :
+            The sub-dimension to investigate.
+        depth :
+            Number of findings to request.
+
+        Returns
+        -------
+        list[ResearchFinding] or None
+            Parsed findings on success; ``None`` when the completion failed
+            or produced no parsable findings (caller then uses the
+            deterministic knowledge-base path).
+        """
+        system = (
+            "You are a rigorous research analyst. Output ONLY valid JSON — no "
+            "prose outside the JSON. Every claim must be backed by concrete "
+            "evidence points and an honest confidence score in [0, 1]."
+        )
+        prompt = (
+            f"Research the '{dimension}' dimension of the topic '{topic}'.\n\n"
+            f"Return EXACTLY a JSON array of {depth} finding objects and "
+            "nothing else. Each object must have these keys:\n"
+            '  "source"     : string — origin of the claim,\n'
+            '  "confidence" : number in [0, 1],\n'
+            '  "claim"      : string — the factual assertion,\n'
+            '  "evidence"   : array of strings — supporting data points.\n'
+        )
+        text = self.llm.complete(prompt, system=system)
+        if text is None:
+            return None
+
+        parsed = _extract_json(text)
+        if not isinstance(parsed, list):
+            return None
+
+        findings: list[ResearchFinding] = []
+        for entry in parsed:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                confidence = float(entry.get("confidence", 0.0))
+            except (TypeError, ValueError):
+                continue
+            confidence = round(min(1.0, max(0.0, confidence)), 2)
+            claim = entry.get("claim")
+            source = entry.get("source")
+            if not isinstance(claim, str) or not claim.strip():
+                continue
+            if not isinstance(source, str) or not source.strip():
+                source = f"LLM research: {topic}/{dimension}"
+            raw_evidence = entry.get("evidence", [])
+            evidence = [
+                str(e) for e in raw_evidence if isinstance(e, (str, int, float))
+            ] if isinstance(raw_evidence, list) else []
+            findings.append(
+                ResearchFinding(
+                    source=source,
+                    confidence=confidence,
+                    claim=claim,
+                    evidence=evidence,
+                )
+            )
+
+        if not findings:
+            return None
+        return findings
 
     def _derive_confidence(self, topic: str, dimension: str, index: int) -> float:
         """Generate a deterministic confidence score for a simulated finding.

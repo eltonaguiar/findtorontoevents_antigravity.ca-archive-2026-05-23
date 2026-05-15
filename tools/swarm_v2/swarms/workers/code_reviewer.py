@@ -21,8 +21,14 @@ from swarms.core.models import (
     SwarmTask,
 )
 from swarms.core.messaging import MessageBus
+from swarms.core.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
+
+# Valid severity levels for review comments — used to validate parsed LLM output.
+_VALID_SEVERITIES: frozenset[str] = frozenset(
+    {"critical", "warning", "info"}
+)
 
 # ---------------------------------------------------------------------------
 # Security / quality heuristics
@@ -85,12 +91,24 @@ class CodeReviewerWorker:
         Agent configuration (role, model, temperature, …).
     bus :
         Shared :class:`MessageBus` for inter-agent communication.
+    llm :
+        Optional :class:`LLMClient`.  When supplied *and* available the worker
+        reviews code via a real LLM; otherwise it falls back to the
+        deterministic static-analysis path.  ``None`` (the default) keeps the
+        worker fully hermetic — no network access.
     """
 
-    def __init__(self, agent_id: str, config: AgentConfig, bus: MessageBus) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        config: AgentConfig,
+        bus: MessageBus,
+        llm: Optional[LLMClient] = None,
+    ) -> None:
         self.agent_id: str = agent_id
         self.config: AgentConfig = config
         self.bus: MessageBus = bus
+        self.llm: Optional[LLMClient] = llm
 
     # -- public API ------------------------------------------------------------
 
@@ -125,27 +143,10 @@ class CodeReviewerWorker:
             artifact.language,
         )
 
-        all_comments: list[dict] = []
-
-        # 1. Security scan
-        sec_comments = self._scan_security(artifact)
-        all_comments.extend(sec_comments)
-
-        # 2. Style scan
-        style_comments = self._scan_style(artifact)
-        all_comments.extend(style_comments)
-
-        # 3. Correctness / bug scan
-        bug_comments = self._scan_correctness(artifact)
-        all_comments.extend(bug_comments)
-
-        # 4. Test coverage check
-        coverage_comments = self._check_test_adequacy(artifact)
-        all_comments.extend(coverage_comments)
-
-        # 5. Requirement adherence
-        req_comments = self._check_requirements(artifact, task)
-        all_comments.extend(req_comments)
+        # Prefer a real LLM when one is wired in and available; on any
+        # failure (no LLM, unavailable, network error, unparsable response)
+        # fall back to the deterministic static-analysis path.
+        all_comments = self._collect_comments(artifact, task)
 
         # 6. Aggregate score
         score = self._calculate_score(all_comments, artifact)
@@ -346,6 +347,184 @@ class CodeReviewerWorker:
                     payload={"pr_number": pr_data.get("pr_number"), "review": review},
                 )
 
+        return None
+
+    # -- review dispatch -------------------------------------------------------
+
+    def _collect_comments(self, artifact: CodeArtifact, task: SwarmTask) -> list[dict]:
+        """Produce the list of review comments for *artifact*.
+
+        Uses a real LLM when :attr:`llm` is wired in and available; on any
+        failure (no LLM, unavailable, completion error, unparsable response)
+        falls back to the deterministic static-analysis path.
+
+        Parameters
+        ----------
+        artifact :
+            The code artifact to review.
+        task :
+            The original task (for requirement-adherence checking).
+
+        Returns
+        -------
+        list[dict]
+            Review comments, each with ``line``, ``severity``, ``message``,
+            and ``suggestion`` keys.
+        """
+        if self.llm is not None and self.llm.available:
+            comments = self._llm_review(artifact)
+            if comments is not None:
+                logger.info(
+                    "CodeReviewerWorker[%s]: LLM path (provider=%s, %d comment(s))",
+                    self.agent_id,
+                    self.llm.provider_name,
+                    len(comments),
+                )
+                return comments
+
+        logger.info(
+            "CodeReviewerWorker[%s]: deterministic fallback", self.agent_id
+        )
+        return self._deterministic_review(artifact, task)
+
+    def _deterministic_review(
+        self, artifact: CodeArtifact, task: SwarmTask
+    ) -> list[dict]:
+        """Run the deterministic static-analysis review pipeline.
+
+        Parameters
+        ----------
+        artifact :
+            The code artifact to review.
+        task :
+            The original task (for requirement-adherence checking).
+
+        Returns
+        -------
+        list[dict]
+            Aggregated comments from the security, style, correctness,
+            test-adequacy, and requirement-adherence scanners.
+        """
+        all_comments: list[dict] = []
+
+        # 1. Security scan
+        all_comments.extend(self._scan_security(artifact))
+
+        # 2. Style scan
+        all_comments.extend(self._scan_style(artifact))
+
+        # 3. Correctness / bug scan
+        all_comments.extend(self._scan_correctness(artifact))
+
+        # 4. Test coverage check
+        all_comments.extend(self._check_test_adequacy(artifact))
+
+        # 5. Requirement adherence
+        all_comments.extend(self._check_requirements(artifact, task))
+
+        return all_comments
+
+    def _llm_review(self, artifact: CodeArtifact) -> Optional[list[dict]]:
+        """Review *artifact*'s source code via the wired-in :class:`LLMClient`.
+
+        The model is asked to return one finding per line in a strict
+        ``severity | message | suggestion`` pipe-delimited format, which is
+        then parsed into the same list-of-dict shape the deterministic
+        reviewer returns.
+
+        Parameters
+        ----------
+        artifact :
+            The code artifact whose source code is reviewed.
+
+        Returns
+        -------
+        list[dict] or None
+            Parsed review comments on success — an empty list is a valid
+            result (the model found no issues).  Returns ``None`` when the
+            completion failed or produced no parsable findings (caller then
+            uses the deterministic path).
+        """
+        system = (
+            "You are a meticulous senior code reviewer. Report only real, "
+            "actionable issues — security, correctness, style, missing tests."
+        )
+        prompt = (
+            f"Review the following {artifact.language} source file "
+            f"({artifact.filepath}) and report findings.\n\n"
+            "Output ONE finding per line and NOTHING else. Each line MUST use "
+            "exactly this pipe-delimited format:\n"
+            "severity | message | suggestion\n"
+            "where severity is one of: critical, warning, info.\n"
+            "If there are no issues, output the single line: NONE\n\n"
+            f"```{artifact.language}\n{artifact.source_code}\n```"
+        )
+        text = self.llm.complete(prompt, system=system)
+        if text is None:
+            return None
+        return self._parse_llm_review(text)
+
+    def _parse_llm_review(self, text: str) -> Optional[list[dict]]:
+        """Parse an LLM review response into review-comment dicts.
+
+        Parameters
+        ----------
+        text :
+            Raw LLM response text — one ``severity | message | suggestion``
+            finding per line, or the sentinel ``NONE``.
+
+        Returns
+        -------
+        list[dict] or None
+            Parsed comments, each with ``line``, ``severity``, ``message``,
+            and ``suggestion`` keys.  An empty list when the model reported
+            ``NONE``.  ``None`` when no line could be parsed (caller then
+            falls back to the deterministic path).
+        """
+        comments: list[dict] = []
+        saw_none = False
+
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            # Strip leading list markers / fence noise.
+            line = line.lstrip("-*0123456789.) \t")
+            if not line:
+                continue
+            if line.upper() == "NONE":
+                saw_none = True
+                continue
+            if line.startswith("```"):
+                continue
+
+            parts = [p.strip() for p in line.split("|")]
+            if len(parts) < 2:
+                continue
+
+            severity = parts[0].lower()
+            if severity not in _VALID_SEVERITIES:
+                continue
+
+            message = parts[1]
+            if not message:
+                continue
+            suggestion = parts[2] if len(parts) >= 3 else ""
+
+            comments.append(
+                {
+                    "line": 1,
+                    "severity": severity,
+                    "message": message,
+                    "suggestion": suggestion,
+                }
+            )
+
+        if comments:
+            return comments
+        if saw_none:
+            return []
+        # Nothing parsable — signal the caller to use the deterministic path.
         return None
 
     # -- internal scanners -----------------------------------------------------

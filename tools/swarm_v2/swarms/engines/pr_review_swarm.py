@@ -23,9 +23,10 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
 from swarms.core.base_orchestrator import BaseOrchestrator
+from swarms.core.llm_client import LLMClient
 from swarms.core.memory import SwarmMemory
 from swarms.core.messaging import MessageBus
 from swarms.core.models import (
@@ -74,9 +75,11 @@ class PRReviewSwarmOrchestrator(BaseOrchestrator):
         registry: AgentRegistry,
         safety: SafetyEnforcer,
         approval_threshold: float = 75.0,
+        llm: Optional[LLMClient] = None,
     ) -> None:
         super().__init__(memory, bus, registry, safety)
         self.approval_threshold = approval_threshold
+        self.llm: Optional[LLMClient] = llm
 
         # Worker references — populated by :meth:`create_agents`
         self._impact_analyzer: ImpactAnalyzerWorker | None = None
@@ -116,7 +119,7 @@ class PRReviewSwarmOrchestrator(BaseOrchestrator):
             AgentConfig(role=AgentRole.IMPACT_ANALYZER, model="gpt-4o"),
         )
         self._impact_analyzer = ImpactAnalyzerWorker(
-            ia_id, self.registry.get(ia_id), self.bus
+            ia_id, self.registry.get(ia_id), self.bus, llm=self.llm
         )
         agent_ids.append(ia_id)
 
@@ -127,7 +130,7 @@ class PRReviewSwarmOrchestrator(BaseOrchestrator):
             AgentConfig(role=AgentRole.CODE_REVIEWER, model="claude-sonnet"),
         )
         self._code_reviewer = CodeReviewerWorker(
-            cr_id, self.registry.get(cr_id), self.bus
+            cr_id, self.registry.get(cr_id), self.bus, llm=self.llm
         )
         agent_ids.append(cr_id)
 
@@ -145,7 +148,7 @@ class PRReviewSwarmOrchestrator(BaseOrchestrator):
         # In the stub architecture the risk controller re-uses the
         # CodeReviewerWorker class but is configured with a different role.
         self._risk_controller = CodeReviewerWorker(
-            rc_id, self.registry.get(rc_id), self.bus
+            rc_id, self.registry.get(rc_id), self.bus, llm=self.llm
         )
         agent_ids.append(rc_id)
 
