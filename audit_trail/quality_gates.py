@@ -3076,7 +3076,6 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     _is_tuesday = False
     if _entry_ts:
         try:
-            from datetime import datetime
             _dt = datetime.fromisoformat(_entry_ts.replace("Z", "+00:00"))
             _is_tuesday = _dt.weekday() == 1
         except Exception:
@@ -3399,6 +3398,17 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif source_bonus < 0:
         score += source_bonus
         penalties.append(f"weak_source({source}):{source_bonus}")
+
+    # 1b. PER-ASSET-CLASS SOURCE OVERRIDE — surgical correction for sources with
+    #     class-specific track records that diverge from their global score.
+    _ac_key = (asset_class.upper() if asset_class else "", source)
+    _ac_delta = _SOURCE_ASSET_CLASS_OVERRIDES.get(_ac_key, 0)
+    if _ac_delta != 0:
+        score += _ac_delta
+        if _ac_delta > 0:
+            penalties.append(f"class_source_boost({asset_class},{source}):+{_ac_delta}")
+        else:
+            penalties.append(f"class_source_penalty({asset_class},{source}):{_ac_delta}")
 
     # 2. STRATEGY PERFORMANCE (second strongest predictor)
     strategy_l = str(strategy or "").lower()
@@ -4349,6 +4359,25 @@ _DEMOTED_STRATEGIES_FORWARD = {
     # These will receive -25 score penalty in _apply_score_penalties
 }
 
+# Per-asset-class source overrides — net delta applied ON TOP of _SOURCE_SYSTEM_SCORES.
+# Use when a source has proven edge in one class but drag in another.
+# Format: {(asset_class_upper, source_system_lower): delta}
+# Evidence threshold: n >= 30, WR >= 60% post-resolver-v2 for a positive delta.
+_SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
+    # multi_asset_copytrader: global=-10, but COMMODITY n=96 WR=93.8% is T1-grade real edge.
+    # Delta = +30 → net score = (-10+30) = +20 for COMMODITY picks only.
+    # Source: quality_gates.py line 1887 AA-6 cavecrew-investigator decomposition 2026-05-13.
+    ("COMMODITY", "multi_asset_copytrader"): 30,
+    # multi_asset_cot: not in global dict (treated as 0). COMMODITY COT PF=20.54 — add explicit boost.
+    ("COMMODITY", "multi_asset_cot"): 20,
+    # commodity_cot_contrarian: proven edge (COT commercial signal, CFTC data-backed).
+    # Not in global dict. Provide positive routing weight.
+    ("COMMODITY", "commodity_cot_contrarian"): 18,
+    # cta_replicator: global=-10; COMMODITY CTA momentum is academically validated.
+    # Delta = +15 → net = +5 for COMMODITY. Conservative given thin live sample.
+    ("COMMODITY", "cta_replicator"): 15,
+}
+
 # Source systems ranked by historical WR and avg PnL
 _SOURCE_SYSTEM_SCORES = {
     # Proven winners (>50% WR, positive PnL, 10+ trades)
@@ -4669,7 +4698,6 @@ def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
         return True
     # Derive day-of-week from created_at / timestamp
     try:
-        from datetime import datetime
         ts = pick.get("created_at") or pick.get("timestamp") or ""
         if not ts:
             return True
@@ -5470,14 +5498,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         if _ts:
             _hr = None
             try:
-                from datetime import datetime as _dt, timezone as _tz
                 if isinstance(_ts, (int, float)):
-                    _hr = _dt.fromtimestamp(float(_ts), tz=_tz.utc).hour
+                    _hr = datetime.fromtimestamp(float(_ts), tz=timezone.utc).hour
                 else:
                     _ts_str = str(_ts).replace("Z", "+00:00").replace(" ", "T", 1)
-                    _dt_obj = _dt.fromisoformat(_ts_str)
+                    _dt_obj = datetime.fromisoformat(_ts_str)
                     if _dt_obj.tzinfo is None:
-                        _dt_obj = _dt_obj.replace(tzinfo=_tz.utc)
+                        _dt_obj = _dt_obj.replace(tzinfo=timezone.utc)
                     _hr = _dt_obj.hour
             except (ValueError, TypeError, OSError):
                 _hr = None
@@ -6039,7 +6066,24 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         (_bypass_edge_trades >= 50 and _bypass_edge_wr >= 0.50)
         or (_bypass_edge_trades >= 30 and _bypass_edge_wr >= 0.55)
     )
-    if score < _min_score and not _forward_bypass and not _pair_exc_active:
+
+    # Source-trust bypass for COMMODITY picks from proven source systems:
+    # multi_asset_cot (PF 20.54), multi_asset_copytrader COMMODITY (n=96, WR=93.8%).
+    # These source systems have institutional-grade track records in closed picks but
+    # NEW picks score low (no forward history) and fail the floor on first emission.
+    # Bypass allows them through while BLOCKED_ASSET_STRATEGY_PAIRS and the FUTURES
+    # block on multi_asset_copytrader still prevent the toxic FUTURES subset.
+    _COMMODITY_TRUSTED_SOURCES = frozenset({
+        "multi_asset_cot",         # PF 20.54 on COMMODITY (cavecrew-investigator AA-6)
+        "multi_asset_copytrader",  # COMMODITY n=96, WR=93.8% (same audit)
+        "commodity_cot_contrarian",  # CFTC COT commercial signal — institutionally validated
+    })
+    _source_trust_bypass = (
+        _ac == "COMMODITY"
+        and str(pick.get("source_system", "") or "").lower() in _COMMODITY_TRUSTED_SOURCES
+    )
+
+    if score < _min_score and not _forward_bypass and not _pair_exc_active and not _source_trust_bypass:
         return False
 
     # ETF elite_score floor enforcement (swarm round 3 finding 2026-05-13).
