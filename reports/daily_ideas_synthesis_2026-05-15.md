@@ -184,3 +184,9 @@ Distinct ideas not in baseline synthesis:
 
 Read 80 of ~200 lines; remaining sections likely cover GH Actions reliability + dashboard generator DB-native rewrite. To be incorporated in next iteration's deeper read or by the master plan owner.
 
+---
+
+## Iteration 3/6 delta — 2026-05-15T04:20Z
+
+No new daily_ideas files. All globs match baseline.
+
