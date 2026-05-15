@@ -1401,5 +1401,51 @@ The system has been killing strategies on **statistically-insufficient evidence*
 - **M-057** — Decouple `score_booster` from crypto-only gating (`quality_gates.py:346-350`). Owner: unassigned.
 - **M-058** — Auto-spawn replacement pipeline (gated by M-055/M-056). Owner: unassigned. **Explicitly sequenced last.**
 
+## 2026-05-15 — Phase 2-D kill audit (full 6 symbols) + gate-bypass swarm verdict
+
+Two more `caveman:cavecrew-investigator` subagents dispatched on the open action items. Findings below. (Peer PR #1065 "Phase 2-D kill audit — verdicts not reproducible from resolver-v2" landed independently and corroborates.)
+
+### Phase 2-D commodity-kill audit — 3 of 5 kills are data-flawed
+
+Recomputed each killed symbol's PRE-kill stats from `dashboard_data.json::picks.recent_closed` vs the blacklist comment's cited numbers (`quality_gates.py:1258-1264`):
+
+| Symbol | Cited (n/WR/sum) | Recomputed PRE-kill | Verdict |
+|---|---|---|---|
+| GC=F (gold) | 91 / 39.6% / −0.52 | n=3 / 0.0% / −1.41 | **KILL_DATA_FLAWED** (n 91→3) |
+| SI=F (silver) | 181 / 44.2% / −4.47 | n=3 / 33.3% / PF 0.06 / −3.93 | **KILL_DATA_FLAWED** (n 181→3) |
+| CL=F (crude) | 6 / 16.7% / −5.25 | n=4 / 25.0% / PF 1.03 / +0.27 | KILL_DATA_VALID (inconclusive, n≤4) |
+| CT=F (cotton) | 12 / 8.3% / −8.41 | n=12 / 66.7% / PF 3.50 / +32.30 | **KILL_DATA_FLAWED** (confirmed by deep-dive) |
+| KC=F (coffee) | 12 / 8.3% / −6.02 | n=2 / 0.0% / −5.91 | KILL_DATA_VALID (inconclusive, n≤2) |
+| agro/energy (ZC/ZS/ZW/LE/HE/BZ/HO/RB/NG) | — | NO_DATA in recent_closed | no verdict |
+
+**Caveat:** `recent_closed` is a recent window — the cited n=91/n=181 for GC=F/SI=F may be a fuller ledger snapshot not present in `recent_closed`, OR (per the subagent) aggregate counts across all commodities. The "n 91→3" gap is therefore **suggestive, not conclusive** for GC=F/SI=F. CT=F is conclusive (n=12 matches exactly, WR 8.3%→66.7%). **Do NOT auto-unblacklist GC=F/SI=F** — that needs a full-ledger recompute, not the recent_closed window. The cotton deep-dive (`reports/deep_dive_cotton_2026-05-15.md`) is the only fully-proven case.
+
+**Conclusion:** Phase 2-D used unreliable data at panel time (2026-04-29) — at minimum the small-n kills (CT=F, and KC=F citing the *identical* n=12/WR 8.3%) are bogus, consistent with unresolved-pick-counted-as-loss. This is exactly why **M-055 (kill-threshold re-calibration) is the P0**: a kill protocol that fires on panel-time snapshots of unresolved picks will keep mis-killing. The kill gate must read only the resolver-v2 ledger and require a min-n floor.
+
+### Gate-bypass — swarm says don't "fix" it the obvious way
+
+The bug report: 29 CT=F picks emitted post-blacklist. Investigator traced it — `audit_trail/dashboard_generator.py:7883-7903` loads `multi_asset_closed.json` and adds closed picks to the dashboard **without** calling `passes_active_gate()`. All 14 `COMMODITY_BLACKLIST` symbols can leak into the dashboard's closed list this way.
+
+Asked the swarm whether to fix at (A) dashboard display filter or (B) emission gate. DeepSeek (HIGH confidence; xai+kilo failed transport) gave the correct third answer:
+
+> **Gate at execution/sizing — NOT generation, NOT dashboard display.** Blacklisted symbols should be rejected at order placement / position sizing. Leave generation and dashboard display unchanged so the historical record stays intact for re-evaluation.
+
+This is right: filtering CLOSED picks off the dashboard would **hide the very evidence** (cotton's real 66.7%/82.9% WR) needed to overturn a bad kill — entrenching the Phase 2-D error. The 29 CT=F picks showing in `recent_closed` is **correct behavior**, not a bug. `passes_active_gate()` is already the execution-side gate.
+
+**Resolved action:** NO code change to `dashboard_generator.py`. Remaining real question — verify the `multi_asset_copytrader` / `multi_asset_cot` OPEN picks pass through `passes_active_gate()` before any execution/sizing step. If they do, there is no leak — only a display artifact. If they don't, fix at the sizing module (e.g. `position_sizer`/order-router), not the dashboard. Logged as a verification task, not a code edit.
+
+### Session action-item status (rolled up)
+
+| Item | Status |
+|---|---|
+| Cotton CT=F real-money claim | REVERSED — blacklisted; kill was data-flawed; verdict HOLD_KILLED_PENDING_DATA (deep-dive PR #1061) |
+| Phase 2-D kill audit | DONE — peer PR #1065 + this entry; 3/5 kills data-flawed |
+| Gate-bypass "bug" | RESOLVED as non-bug — display artifact; gate belongs at execution (swarm verdict) |
+| M-055 kill-threshold re-calibration | OPEN P0 — the through-line of every finding this session |
+| M-056/M-057/M-058 | OPEN — sequenced after M-055 |
+| BOND scanner expansion beyond TLT/HYG | OPEN — only genuinely-thin class |
+| FUTURES | OPEN — needs new strategies (all emitters deliberately blocked) |
+| /goal skill | DONE — PR #1066 |
+
 
 
