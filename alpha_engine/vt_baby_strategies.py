@@ -555,3 +555,70 @@ VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_equity_vix_regime_momentum": vt_equity_vix_regime_momentum,
     "vt_equity_sector_rotation_momentum": vt_equity_sector_rotation_momentum,
 }
+
+
+def vt_copper_platinum_cot_momentum(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.copper_platinum_cot_momentum import (
+            CopperPlatinumCotMomentumStrategy,
+            SYMBOL_PRESETS,
+        )
+    except ImportError:
+        return []
+
+    strat = CopperPlatinumCotMomentumStrategy()
+    out: list[dict] = []
+    for sym in SYMBOL_PRESETS.keys():  # HG=F, PL=F
+        raw = data.get(sym)
+        if raw is None or len(raw) < 220:
+            continue
+        df = _lower_ohlcv(raw)
+        try:
+            for sig in strat.generate_signals(df, symbol=sym):
+                d = _signal_to_dict(sig, "vt_copper_platinum_cot_momentum", "commodity")
+                if d:
+                    d["symbol"] = sym
+                    d["asset_class"] = "COMMODITY"
+                    out.append(d)
+        except Exception:
+            continue
+    return out
+
+
+def vt_bond_yield_curve_momentum(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.bond_yield_curve_momentum import (
+            BondYieldCurveMomentumStrategy,
+            SYMBOL_PRESETS,
+        )
+    except ImportError:
+        return []
+
+    strat = BondYieldCurveMomentumStrategy()
+    # Build data_dict for multi-asset mode
+    bond_data: Dict[str, pd.DataFrame] = {}
+    for sym in SYMBOL_PRESETS.keys():  # TLT, IEF, SHY, BND
+        raw = data.get(sym)
+        if raw is not None and len(raw) >= 220:
+            bond_data[sym] = _lower_ohlcv(raw)
+
+    if "TLT" not in bond_data:
+        return []  # TLT is the regime anchor — required
+
+    out: list[dict] = []
+    try:
+        signals = strat.generate_signals(bond_data)
+    except Exception:
+        return []
+
+    for sig in signals:
+        d = _signal_to_dict(sig, "vt_bond_yield_curve_momentum", "etf")
+        if d:
+            d["asset_class"] = "BOND"
+            out.append(d)
+    return out
+
+
+# Register after all adapters are defined
+VT_BABY_STRATEGIES["vt_copper_platinum_cot_momentum"] = vt_copper_platinum_cot_momentum
+VT_BABY_STRATEGIES["vt_bond_yield_curve_momentum"] = vt_bond_yield_curve_momentum
