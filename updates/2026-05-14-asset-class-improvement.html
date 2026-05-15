@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Class Improvement Report — 2026-05-14</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; margin: 0; padding: 0; background: #f5f5f5; color: #333; line-height: 1.6; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 40px 20px; text-align: center; margin-bottom: 30px; border-radius: 8px; }
+        h1 { margin: 0 0 10px; font-size: 2.2em; }
+        .subtitle { color: #a0a0c0; font-size: 1.1em; }
+        .section { background: white; margin: 20px 0; padding: 25px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .section-title { font-size: 1.4em; color: #16213e; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; margin-bottom: 20px; }
+        .exec-summary-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .exec-summary-table th, .exec-summary-table td { padding: 12px 15px; text-align: left; border: 1px solid #ddd; }
+        .exec-summary-table th { background: #f0f4ff; font-weight: 600; color: #16213e; }
+        .exec-summary-table tr:nth-child(even) { background: #f9f9f9; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 0.85em; }
+        .badge.STRONG { background: #d4edda; color: #155724; }
+        .badge.STABLE { background: #cce5ff; color: #004085; }
+        .badge.CANDIDATE { background: #fff3cd; color: #856404; }
+        .badge.WATCH { background: #f8d7da; color: #721c24; }
+        .badge.STRESSED { background: #f5c6cb; color: #721c24; }
+        .asset-card { border-left: 4px solid var(--state-color, #16213e); padding: 20px; margin: 20px 0; background: #fafafa; border-radius: 0 8px 8px 0; }
+        .asset-card h3 { margin-top: 0; color: var(--state-color, #16213e); }
+        .state-STRONG { --state-color: #28a745; }
+        .state-STABLE { --state-color: #17a2b8; }
+        .state-CANDIDATE { --state-color: #ffc107; }
+        .state-WATCH { --state-color: #dc3545; }
+        .state-STRESSED { --state-color: #dc3545; }
+        .action-item { margin: 8px 0; padding: 10px 15px; background: #f8f9fa; border-left: 3px solid #17a2b8; }
+        .code-block { background: #2d2d2d; color: #f8f8f2; padding: 15px; border-radius: 6px; overflow-x: auto; font-family: 'Monaco', 'Consolas', monospace; margin: 10px 0; font-size: 0.9em; }
+        .symbol-table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        .symbol-table th, .symbol-table td { padding: 10px; border: 1px solid #e0e0e0; text-align: left; }
+        .symbol-table th { background: #f5f5f5; font-weight: 600; }
+        .action-checkbox { list-style: none; padding: 0; }
+        .action-checkbox li { padding: 6px 0; padding-left: 25px; position: relative; }
+        .action-checkbox li:before { content: '☐'; position: absolute; left: 0; font-size: 1.2em; color: #17a2b8; }
+        .mutation-type { display: inline-block; padding: 3px 8px; background: #e7f3ff; border-radius: 3px; font-family: monospace; font-size: 0.9em; color: #0066cc; }
+        .next-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px; }
+        .phase-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .phase-card h4 { margin-top: 0; color: #16213e; border-bottom: 2px solid #16213e; padding-bottom: 8px; }
+        .phase-number { display: inline-block; width: 28px; height: 28px; background: #16213e; color: white; border-radius: 50%; text-align: center; line-height: 28px; font-weight: bold; margin-right: 8px; }
+        footer { text-align: center; padding: 30px; color: #666; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+<header>
+    <h1>Asset Class Improvement Report</h1>
+    <div class="subtitle">Comprehensive audit of all 6 asset classes — actions, symbols, mutations, backtesting</div>
+    <div style="margin-top: 20px; font-size: 0.95em; color: #a0a0c0;">Report date: 2026-05-14 | Source: Buffy audit + Agent findings</div>
+</header>
+
+<section class="section">
+    <h2 class="section-title">📋 Executive Summary</h2>
+    <table class="exec-summary-table">
+        <thead>
+            <tr>
+                <th>Asset Class</th>
+                <th>State</th>
+                <th>Trades</th>
+                <th>Key Issue</th>
+                <th>Top Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>CRYPTO</strong></td>
+                <td><span class="badge STRONG">STRONG</span></td>
+                <td>1,512</td>
+                <td>alpha_engine failed (-51.64% P&L)</td>
+                <td>Kill alpha_engine → deploy inverse mutation</td>
+            </tr>
+            <tr>
+                <td><strong>BOND</strong></td>
+                <td><span class="badge WATCH">WATCH</span></td>
+                <td>18 (thin)</td>
+                <td>Underpowered data; Multi_asset_copytrader promising but n&lt;50</td>
+                <td>Raise minimum thresholds; scale signals</td>
+            </tr>
+            <tr>
+                <td><strong>EQUITY</strong></td>
+                <td><span class="badge STABLE">STABLE</span></td>
+                <td>267</td>
+                <td>Kimi_riseoftheclaw 254% dependency (single-point risk)</td>
+                <td>Diversify away from Kimi; enforce 10-blocked-symbols</td>
+            </tr>
+            <tr>
+                <td><strong>ETF</strong></td>
+                <td><span class="badge CANDIDATE">CANDIDATE</span></td>
+                <td>86 (thin)</td>
+                <td>Kimi-dependent; IWM/GLD already blacklisted but thin data</td>
+                <td>Scale ETF signals to n≥200; enforce blacklist</td>
+            </tr>
+            <tr>
+                <td><strong>FOREX</strong></td>
+                <td><span class="badge STRESSED">STRESSED</span></td>
+                <td>286 quarantined</td>
+                <td>Corrupted outcome rows (-986% P&L); JPY cross bleeders</td>
+                <td>Deduplicate data; kill JPY crosses; session gate</td>
+            </tr>
+            <tr>
+                <td><strong>COMMODITY</strong></td>
+                <td><span class="badge STABLE">STABLE</span></td>
+                <td>673</td>
+                <td>Multi_asset_copytrader 78.7% dependency; cta_replicator losing (40.8% WR)</td>
+                <td>Enforce subclass isolation; rehab or kill cta_replicator</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="section">
+    <h2 class="section-title">🔍 Per-Asset Deep Dives</h2>
+
+    <!-- CRYPTO -->
+    <div class="asset-card state-STRONG">
+        <h3>CRYPTO — State: <span class="badge STRONG">STRONG</span></h3>
+        <p><strong>Trades:</strong> 1,512 | <strong>Top Winner:</strong> inverse_quan_engine_scalp (70% WR, 1,643 trades) | <strong>Failed:</strong> alpha_engine (-51.64% P&L, 34.5% WR)</p>
+
+        <h4>🎯 Top 3 Specific Improvements</h4>
+        <div class="action-item">
+            <strong>1. Kill alpha_engine and deploy inverse mutation</strong><br>
+            <code>alpha_engine (status=KILL) → generate inverse_alpha_engine → forward test 30 days → if WR>55%, PF>1.5 → promote</code>
+        </div>
+        <div class="action-item">
+            <strong>2. Permanently block TRXUSDT & MATICUSDT</strong><br>
+            <code class="code-block">Update global blacklist:
+{
+  "crypto_toxic": ["TRXUSDT", "MATICUSDT"]
+}
+Enforce at pre-trade gate and DNA mutation engine.</code>
+        </div>
+        <div class="action-item">
+            <strong>3. Revive and promote claude_gainer_st</strong><br>
+            <code>Status: previously killed (stale data) → fresh analysis: 66.7% WR, 81 trades → forward test 30 days at WR>55% → FULL DEPLOYMENT</code>
+        </div>
+
+        <h4>🏷️ Symbol Recommendations: BLOCK vs SCALE</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Symbol</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+                <tr><td>TRXUSDT</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (permanent)</span></td><td>Catastrophic losses across multiple strategies; pump-and-dump manipulation</td></tr>
+                <tr><td>MATICUSDT</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (permanent)</span></td><td>Same as TRX — multi-strategy toxicity</td></tr>
+                <tr><td>BTCUSDT</td><td><span style="color:#28a745; font-weight:bold;">SCALE (increase allocation)</span></td><td>Stable high-variance winner; inverse strategies perform well; deep liquidity</td></tr>
+                <tr><td>ETHUSDT</td><td><span style="color:#28a745; font-weight:bold;">SCALE (increase allocation)</span></td><td>Same as BTC — major cap, preferred crypto base (60–80% allocation)</td></tr>
+            </tbody>
+        </table>
+
+        <h4>🧬 Losing Strategy Recovery Plan</h4>
+        <p><strong>Strategy:</strong> alpha_engine (WR 34.5%, P&L -51.64%)</p>
+        <p><strong>Mutation type:</strong> <span class="mutation-type">INVERSE</span> (highest proven success rate: 74.6% avg WR across 408 strategies)</p>
+        <p><strong>Why inverse works:</strong> Market inefficiencies are systematically inverted. Losers become extreme winners when flipped. Evidence: inverse_quan_engine_scalp achieves 70% WR with 2.0 PF on 1,643 trades — the template for alpha_engine replacement.</p>
+        <div class="code-block">
+# Implementation path
+parent = alpha_engine  # failing
+child = inverse_alpha_engine  # flip all signals
+Validate: walkforward 3 OOS windows → forward test 30 days
+Promote if: WR > 55% AND PF > 1.5 AND trades ≥ 100
+        </div>
+
+        <h4>📊 Backtesting Approach</h4>
+        <p><strong>Methodology:</strong> <span style="color:#0066cc; font-weight:bold;">Inverse Strategy Validation</span> (408 strategies, 74.6% avg WR) is gold standard for clearly negative parents.</p>
+        <p><strong>Validation flow:</strong> Generate inverse → Walkforward analysis (3+ windows) → Forward test (30-day sandbox) → Promote if thresholds met. Must also run walkforward on child to prevent overfit.</p>
+
+        <h4>✅ Action Items Checklist</h4>
+        <ul class="action-checkbox">
+            <li>Kill alpha_engine strategy; mark as DEPRECATED in winners_registry</li>
+            <li>Generate inverse_alpha_engine via DNA mutation engine</li>
+            <li>Run walkforward validation (3 OOS windows) on inverse variant</li>
+            <li>Forward test 30 days in sandbox with real-time data</li>
+            <li>Verify metrics: WR > 55%, PF > 1.5, trades ≥ 100 before promotion</li>
+            <li>Add TRXUSDT & MATICUSDT to global blocked-symbols.json</li>
+            <li>Wire pre-trade gate to reject blocked crypto symbols</li>
+            <li>Revive claude_gainer_st from stale kill; forward test 30 days</li>
+        </ul>
+    </div>
+
+    <!-- BOND -->
+    <div class="asset-card state-WATCH">
+        <h3>BOND — State: <span class="badge WATCH">WATCH</span></h3>
+        <p><strong>Trades:</strong> 18 (thin data — below minimum threshold) | <strong>Strategies:</strong> Multi_asset_copytrader (57.1% WR, n=7), Kimi_riseoftheclaw (44.4% WR, n=9)</p>
+
+        <h4>🎯 Top 3 Specific Improvements</h4>
+        <div class="action-item">
+            <strong>1. Raise minimum trade threshold to n≥50</strong><br>
+            <code class="code-block"># config/quality_gates.json
+{
+  "min_trades_for_evaluation": 50,  // was implicit/unenforced
+  "asset_class_overrides": {
+    "bond": { "min_trades": 50 }
+  }
+}</code>
+        </div>
+        <div class="action-item">
+            <strong>2. Increase score floor from 35 to 45</strong><br>
+            <code>Current min_score=35 allows noise; raise to 45 for BOND to filter marginal strategies lacking statistical confidence.</code>
+        </div>
+        <div class="action-item">
+            <strong>3. Activate pipeline for Multi_asset_copytrader</strong><br>
+            <code>Multi_asset_copytrader shows promise (57.1% WR) but n=7. Increase signal frequency to reach n=50 within 30 days before capital allocation decision.</code>
+        </div>
+
+        <h4>🏷️ Symbol Recommendations: BLOCK vs SCALE</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Symbol</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+                <tr><td>All major bond futures (ZN=F, ZB=F, etc.)</td><td><span style="color:#ffc107; font-weight:bold;">HOLD (data insufficient)</span></td><td>n=18 total trades — insufficient data to classify any symbol as bleeder or stable performer</td></tr>
+            </tbody>
+        </table>
+
+        <h4>🧬 Losing Strategy Recovery Plan</h4>
+        <p><strong>Strategy:</strong> Kimi_riseoftheclaw (44.4% WR, n=9) — losing but underpowered data.</p>
+        <p><strong>Mutation type:</strong> <span class="mutation-type">WAIT — INCREASE SAMPLE SIZE FIRST</span></p>
+        <p><strong>Why:</strong> n=9 is too small to determine if strategy is truly losing or just underpowered. Apply <strong>threshold tweaks</strong> or <strong>parameter optimization</strong> after gathering ≥50 trades. Mutation decision premature.</p>
+        <div class="code-block">
+# Recommended path
+STEP 1: Scale Multi_asset_copytrader signals to reach n≥50
+STEP 2: Re-evaluate both strategies with sufficient data
+STEP 3: If WR still <35% after n≥100 → consider KILL
+STEP 4: If WR 35–50% → apply PARAMETER_TWEAK mutation with walkforward validation
+        </div>
+
+        <h4>📊 Backtesting Approach</h4>
+        <p><strong>Methodology:</strong> <span style="color:#0066cc; font-weight:bold;">Walkforward Analysis</span> (mandatory for all promotions) but only meaningful after n≥50. Current data is too thin for any reliable conclusion.</p>
+        <p><strong>Validation requirement:</strong> Minimum 50 trades required before evaluation gate can be passed. Forward test 30 days mandatory. Do NOT promote based on current data.</p>
+
+        <h4>✅ Action Items Checklist</h4>
+        <ul class="action-checkbox">
+            <li>Update quality_gates.json to enforce min_trades=50 for all asset classes, override BOND explicitly</li>
+            <li>Raise min_score threshold to 45 for BOND strategies in config/hf_quality_gates.json</li>
+            <li>Activate Multi_asset_copytrader pipeline: increase signal generation frequency to reach n=50 within 30 days</li>
+            <li>Continue collecting Kimi_riseoftheclaw trades until n≥50 before evaluation</li>
+            <li>Set up automated alert if any BOND strategy reaches n=50 without meeting WR>55% threshold</li>
+            <li>Re-run audit on BOND class after sample size threshold achieved</li>
+        </ul>
+    </div>
+
+    <!-- EQUITY -->
+    <div class="asset-card state-STABLE">
+        <h3>EQUITY — State: <span class="badge STABLE">STABLE</span></h3>
+        <p><strong>Trades:</strong> 267 | <strong>Dependency:</strong> Kimi_riseoftheclaw carries <strong>254% of P&L</strong> (single-point failure risk) | <strong>Symbol blacklist:</strong> 10 blocked symbols enforced (positive)</p>
+
+        <h4>🎯 Top 3 Specific Improvements</h4>
+        <div class="action-item">
+            <strong>1. Reduce Kimi dependency from 254% to &lt;100%</strong><br>
+            <code class="code-block"># Capital allocation plan
+Phase 1 (30 days): Kimi 60%, NewStrat1 20%, NewStrat2 20%
+Phase 2 (60 days): Kimi 40%, NewStrat1 30%, NewStrat2 30%
+Target: Kimi ≤30% by day 90
+
+# Implementation:
+- Identify 2-3 non-Kimi equity strategies with WR>50%
+- Activate them with 20% allocation each
+- Monitor correlation matrix: target &lt;0.6 between strategies</code>
+        </div>
+        <div class="action-item">
+            <strong>2. Maintain 10-blocked-symbols enforcement</strong><br>
+            <code>Current blacklist working correctly. Audit quarterly for new bleeders. Document each blocked symbol with rationale in symbol-analysis.md.</code>
+        </div>
+        <div class="action-item">
+            <strong>3. Correlation stress test</strong><br>
+            <code class="code-block"># Simulate Kimi 20% drawdown impact
+scenario = {
+    "kimi_drawdown": -20%,
+    "portfolio_total_kimi_exposure": 0.60  # 60% initially
+}
+impact = -20% * 0.60 = -12% portfolio drawdown
+
+# Set stop-gap limit: max 15% portfolio drawdown from single strategy
+if portfolio_drawdown_from_kimi > 0.15:
+    auto_reduce_kimi_allocation(step=0.1)  # reduce by 10% increments</code>
+        </div>
+
+        <h4>🏷️ Symbol Recommendations: BLOCK vs SCALE</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Symbol</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+                <tr><td>10 blocked equity symbols (existing)</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (maintain)</span></td><td>Current blacklist enforced and working; keep active</td></tr>
+                <tr><td>New Kimi-dependent winners</td><td><span style="color:#ffc107; font-weight:bold;">SCALE cautiously</span></td><td>If symbol appears in ≥2 independent winning strategies (not just Kimi), can allocate up to 3% per trade</td></tr>
+                <tr><td>High-variance small-caps</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK if WR <35% on n≥50</span></td><td>Likely bleeders; quarantine until proven otherwise</td></tr>
+            </tbody>
+        </table>
+
+        <h4>🧬 Losing Strategy Recovery Plan</h4>
+        <p><strong>Primary issue:</strong> Not a losing strategy per se — Kimi is a winner but creates systemic concentration risk. The recovery is <strong>diversification</strong>, not mutation.</p>
+        <p><strong>Mutation type:</strong> <span class="mutation-type">PORTFOLIO DIVERSIFICATION (not signal mutation)</span></p>
+        <p><strong>Why:</strong> 254% dependency means if Kimi degrades 10%, total P&L drops ~25%. The fix is deploying 2-3 additional equity strategies with <strong>WR>50%</strong> and low correlation (&lt;0.6) to Kimi.</p>
+        <div class="code-block">
+# Diversification strategy search
+filter:
+  asset_class = EQUITY
+  winrate > 0.50
+  trades >= 50
+  dependency_on_kimi < 0.20  # exclude Kimi-dependent strategies
+  correlation_with_kimi < 0.6
+
+# Top candidates might include:
+- inverse_equity_momentum  (if exists)
+- sector_rotation_strat
+- volatility_breakout
+- earnings_anomaly_capture
+        </div>
+
+        <h4>📊 Backtesting Approach</h4>
+        <p><strong>Methodology:</strong> <span style="color:#0066cc; font-weight:bold;">Walkforward Analysis</span> is mandatory for any new equity strategy promotion to ensure out-of-sample robustness.</p>
+        <p><strong>Why not inverse:</strong> Kimi is not a losing strategy (likely WR>50%), so inverse is not applicable. Focus on walkforward to validate new strategies before allocation.</p>
+        <p><strong>Correlation stress test:</strong> Simulate Kimi drawdown scenarios (10%, 20%, 30%) and measure portfolio-level impact. Set auto-reduction triggers if portfolio drawdown from single strategy exceeds 15%.</p>
+
+        <h4>✅ Action Items Checklist</h4>
+        <ul class="action-checkbox">
+            <li>Search winners_registry for non-Kimi EQUITY strategies with WR>50% and n≥50</li>
+            <li>Deploy 2-3 candidate strategies with initial 20% allocation each</li>
+            <li>Reduce Kimi allocation from 60% → 40% over 30 days, then to 30% over next 30 days</li>
+            <li>Compute correlation matrix between Kimi and new strategies weekly; enforce &lt;0.6</li>
+            <li>Set up auto-reduction trigger: if Kimi drawdown >15% portfolio, reduce allocation by 10% increment</li>
+            <li>Maintain quarterly audit of 10-blocked-symbols list; add any new bleeders discovered</li>
+            <li>After 60 days, report EQUITY dependency concentration ratio (target: Kimi ≤30% of total P&L)</li>
+        </ul>
+    </div>
+
+    <!-- ETF -->
+    <div class="asset-card state-CANDIDATE">
+        <h3>ETF — State: <span class="badge CANDIDATE">CANDIDATE</span></h3>
+        <p><strong>Trades:</strong> 86 (thin — below n=50 threshold) | <strong>Dependency:</strong> Kimi-dependent (similar to EQUITY) | <strong>Blacklist:</strong> IWM & GLD already blacklisted (good)</p>
+
+        <h4>🎯 Top 3 Specific Improvements</h4>
+        <div class="action-item">
+            <strong>1. Scale ETF signal sources to n≥200</strong><br>
+            <code class="code-block"># Current: n=86 trades (unreliable statistics)
+# Target: n≥200 for 95% confidence intervals on WR
+Action: Add 3+ independent ETF strategies:
+  - Sector rotation signals (XLK, XLF, XLE, etc.)
+  - Volatility-based ETF swing trades (VXX, UVXY)
+  - Bond ETF rotation (TLT, HYG) — if BOND strategies ready
+  - International ETF baskets (EEM, FEZ)
+
+Track: weekly trade count; aim for +12 trades/week until n≥200</code>
+        </div>
+        <div class="action-item">
+            <strong>2. Enforce blacklist rigorously (IWM & GLD)</strong><br>
+            <code>IWM and GLD blacklisted due to Kimi concentration. Maintain block. Quarterly audit to add any new ETF bleeders (SPY, QQQ, TLT if underperform).</code>
+        </div>
+        <div class="action-item">
+            <strong>3. Reduce Kimi dependency to &lt;50% P&L contribution</strong><br>
+            <code>Target: &lt;50% Kimi-family P&L within 90 days.
+Method: Deploy non-Kimi ETF strategies (see item 1); allocate 40% to alternatives, 60% to Kimi initially, then rebalance quarterly.</code>
+        </div>
+
+        <h4>🏷️ Symbol Recommendations: BLOCK vs SCALE</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Symbol</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+                <tr><td>IWM</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (maintain)</span></td><td>Kimi-dependent; concentrated risk</td></tr>
+                <tr><td>GLD</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (maintain)</span></td><td>Same as IWM</td></tr>
+                <tr><td>SPY, QQQ</td><td><span style="color:#ffc107; font-weight:bold;">MONITOR (add to blacklist if Kimi-dependent)</span></td><td>Watch for Kimi bleed; block if >20% loss rate on n≥50</td></tr>
+                <tr><td>Sector ETFs (XLK, XLF, XLE, etc.)</td><td><span style="color:#28a745; font-weight:bold;">SCALE (deploy new strategies)</span></td><td>Diversify away from Kimi; add to rotation strategies</td></tr>
+            </tbody>
+        </table>
+
+        <h4>🧬 Losing Strategy Recovery Plan</h4>
+        <p><strong>Primary issue:</strong> Not a specific losing strategy — entire ETF class is <strong>data-thin (n=86)</strong> and Kimi-dependent. The "recovery" is increasing data volume and diversification.</p>
+        <p><strong>Mutation type:</strong> <span class="mutation-type">DATA COLLECTION + CROSS-CLASS MUTATION</span></p>
+        <p><strong>Why:</strong> Cannot evaluate any strategy reliably with n&lt;50. Need to increase trade count first. Once sufficient data exists, apply non-Kimi mutations (sector rotation, volatility breakout) to reduce dependency.</p>
+        <div class="code-block">
+# Step 1: Scale data collection (Priority 1)
+deploy_etf_signal_sources(min_trades_target=200, timeout_days=60)
+
+# Step 2: Once n≥200, evaluate each ETF strategy
+for strategy in etf_strategies:
+    if strategy.winrate < 0.40 and strategy.trades >= 50:
+        apply_mutation(strategy, type="INVERSE")  # if clearly negative
+    elif 0.40 ≤ strategy.winrate ≤ 0.55:
+        apply_mutation(strategy, type="REGMIME_GATE")  # regime filter
+    else:
+        promote_to_walkforward(strategy)
+
+# Step 3: Reduce Kimi dependency
+allocation = {
+    "kimi_family": 0.60,  # start
+    "sector_rotation": 0.20,
+    "volatility_breakout": 0.20
+}
+# Rebalance quarterly: target kimi_family ≤0.50
+        </div>
+
+        <h4>📊 Backtesting Approach</h4>
+        <p><strong>Methodology:</strong> <span style="color:#0066cc; font-weight:bold;">Walkforward Analysis</span> once n≥200 achieved. Until then, backtests are unreliable (±15% confidence interval).</p>
+        <p><strong>Validation requirement:</strong> Minimum 200 trades before any promotion decision. Do NOT apply inverse mutation unless a specific ETF strategy is clearly losing (WR<40% on n≥50).</p>
+
+        <h4>✅ Action Items Checklist</h4>
+        <ul class="action-checkbox">
+            <li>Identify and deploy 3+ independent ETF signal sources (sector rotation, volatility, international ETFs)</li>
+            <li>Track weekly ETF trade count; project date when n≥200 will be reached</li>
+            <li>Maintain IWM & GLD blacklist; add weekly audit for leakage</li>
+            <li>Once n≥200, compute P&L contribution by strategy; ensure Kimi-family &lt;50%</li>
+            <li>For any ETF strategy with WR<40% on n≥50, apply INVERSE mutation</li>
+            <li>For ETF strategies with WR 40–55%, apply REGIME_GATE mutation and re-test</li>
+            <li>After 90 days, report ETF dependency ratio; target Kimi ≤50% of P&L</li>
+        </ul>
+    </div>
+
+    <!-- FOREX -->
+    <div class="asset-card state-STRESSED">
+        <h3>FOREX — State: <span class="badge STRESSED">STRESSED</span></h3>
+        <p><strong>Total P&L:</strong> -986% (corrupted — duplicate outcome rows) | <strong>Recent P&L (clean subset):</strong> +14% | <strong>Quarantined trades:</strong> 286 old trades need manual review</p>
+
+        <h4>🎯 Top 3 Specific Improvements</h4>
+        <div class="action-item">
+            <strong>1. Deduplicate outcome rows (CERT-4921 fix)</strong><br>
+            <code class="code-block"># Root cause: Join between signals table and execution fills produced duplicates per trade
+# Fix: Deduplicate by (strategy_id, timestamp, symbol) before P&L aggregation
+
+SQL fix:
+CREATE TEMP TABLE deduped AS
+SELECT DISTINCT ON (strategy_id, timestamp, symbol)
+    strategy_id, timestamp, symbol, direction, size, price, pnl
+FROM signals_execution_fills
+ORDER BY strategy_id, timestamp, symbol, created_at DESC;
+
+-- Re-compute FOREX P&L on deduped dataset
+SELECT asset_class, SUM(pnl) as total_pnl
+FROM deduped
+WHERE asset_class = 'FOREX'
+GROUP BY asset_class;</code>
+        </div>
+        <div class="action-item">
+            <strong>2. Kill all JPY cross strategies (permanent block)</strong><br>
+            <code class="code-block"># JPY bleeders: USDJPY, EURJPY, GBPJPY, AUDJPY, CADJPY
+# Root cause: Timezone-aware session gating not enforced for JPY holidays (Golden Week, Shogatsu)
+
+Action:
+1. Add JPY crosses to global blacklist (blocked-symbols.md)
+2. Remove any strategy referencing JPY pairs from active rotation
+3. Rebuild with session-gated mutation: only trade during Tokyo session open (JST 9:00-15:00) OR London session; block session transitions and Japanese holidays
+
+blacklist.forex = ["USDJPY", "EURJPY", "GBPJPY", "AUDJPY", "CADJPY"]
+        </div>
+        <div class="action-item">
+            <strong>3. Research session overlap edges</strong><br>
+            <code>Investigate session boundary leakage (Tokyo-London-New York handoffs). Implement 7-day quarantine for all trades that span session borders. Track slippage and gap risk separately.</code>
+        </div>
+
+        <h4>🏷️ Symbol Recommendations: BLOCK vs SCALE</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Symbol</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+                <tr><td>USDJPY, EURJPY, GBPJPY, AUDJPY, CADJPY</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (permanent)</span></td><td>Session overlap bleeders; timezone boundary gaps; Japanese holiday volatility; 286 quarantined trades</td></tr>
+                <tr><td>All other major FOREX pairs (EURUSD, GBPUSD, USDCHF, etc.)</td><td><span style="color:#28a745; font-weight:bold;">SCALE (after cleanup)</span></td><td>Clean subset shows +14% P&L recently; may be genuine edge after data correction</td></tr>
+            </tbody>
+        </table>
+
+        <h4>🧬 Losing Strategy Recovery Plan</h4>
+        <p><strong>Primary issue:</strong> Entire FOREX class corrupted by duplicate outcome rows (-986% total P&L) and JPY bleeders. No specific "losing strategy" identified yet — first clean data.</p>
+        <p><strong>Recovery steps (sequential):</strong></p>
+        <ol style="padding-left: 20px;">
+            <li><strong>Data cleanup phase (Priority 1):</strong> Deduplicate all FOREX outcome rows by (strategy_id, timestamp, symbol). Quarantine the 286 pre-deduplication trades for manual audit.</li>
+            <li><strong>Kill JPY crosses:</strong> Add all JPY-based pairs to global blacklist. Remove from any live strategy universes.</li>
+            <li><strong>Recompute metrics:</strong> After cleanup, re-evaluate all FOREX strategies. Any with WR<40% on clean data → consider INVERSE mutation.</li>
+            <li><strong>Apply session-gate mutation:</strong> For any FOREX strategy that remains, enforce timezone-aware session gates. Block trades during session overlap periods and holidays.</li>
+        </ol>
+        <p><strong>Mutation type for future losing strategies:</strong> <span class="mutation-type">INVERSE</span> (highest success rate 74.6%) once clean data available.</p>
+
+        <h4>📊 Backtesting Approach</h4>
+        <p><strong>Methodology:</strong> <span style="color:#0066cc; font-weight:bold;">Data Cleanup First</span>. No backtesting is meaningful until duplicate rows are removed and JPY bleeders blocked.</p>
+        <p><strong>Post-cleanup validation:</strong> For each surviving FOREX strategy after cleanup, apply walkforward analysis (3+ windows) and forward test 30 days. Given session-sensitivity issues, also apply <strong>session-gate mutation</strong> before promotion.</p>
+
+        <h4>✅ Action Items Checklist</h4>
+        <ul class="action-checkbox">
+            <li>[P0] Fix CERT-4921: Deduplicate FOREX outcome rows by (strategy_id, timestamp, symbol) in outcome_resolver.py</li>
+            <li>[P0] Quarantine 286 old FOREX trades; mark for manual audit in audit_dashboard</li>
+            <li>[P0] Add all JPY crosses (USDJPY, EURJPY, GBPJPY, AUDJPY, CADJPY) to global blocked-symbols.json</li>
+            <li>[P0] Remove JPY pairs from active strategy universes; verify zero open positions</li>
+            <li>[P1] Recompute all FOREX P&L and win rates on cleaned dataset</li>
+            <li>[P1] Research session overlap edges; design and implement session-gate mutation for FOREX strategies</li>
+            <li>[P1] Implement 7-day quarantine for all session-border trades (track separately)</li>
+            <li>[P2] After cleanup, evaluate each FOREX strategy: WR<40% → apply INVERSE mutation; WR 40-55% → apply REGIME_GATE mutation</li>
+            <li>[P2] All surviving FOREX strategies must pass walkforward (3 OOS windows) and 30-day forward test</li>
+            <li>[P2] Report true FOREX P&L after cleanup (expected +14% trend to be confirmed)</li>
+        </ul>
+    </div>
+
+    <!-- COMMODITY -->
+    <div class="asset-card state-STABLE">
+        <h3>COMMODITY — State: <span class="badge STABLE">STABLE</span></h3>
+        <p><strong>Trades:</strong> 673 | <strong>Top dependency:</strong> Multi_asset_copytrader (78.7% dependency risk) | <strong>Losing strategy:</strong> cta_replicator (40.8% WR) | <strong>Subclass blacklist:</strong> CT=F, KC=F, CL=F, SI=F, GC=F (confirmed bleeders)</p>
+
+        <h4>🎯 Top 3 Specific Improvements</h4>
+        <div class="action-item">
+            <strong>1. Enforce subclass isolation (energy, agriculture, metals)</strong><br>
+            <code class="code-block"># Current problem: cta_replicator trades all commodities indiscriminately
+# Fix: Tag each strategy with allowed_subclasses
+{
+  "cta_replicator": {
+    "allowed_subclasses": ["TRENDS_ONLY"],  # or ["ENERGY", "METALS"]
+    "blocked_symbols": ["CT=F", "KC=F", "CL=F", "SI=F", "GC=F"],
+    "regime_filter": "TRENDING_ONLY"
+  }
+}
+
+# Implement guardrails:
+- Strategy generation: DNA mutation engine must set subclass tag
+- Pre-trade gate: verify symbol.subclass ∈ strategy.allowed_subclasses
+- Blotter audit: weekly scan for subclass violations</code>
+        </div>
+        <div class="action-item">
+            <strong>2. Diversify away from Multi_asset_copytrader dependency</strong><br>
+            <code>Current: 78.7% of commodity P&L from single strategy (critical concentration risk). Deploy 3+ independent commodity strategies to reduce dependency to &lt;50% within Q3.</code>
+        </div>
+        <div class="action-item">
+            <strong>3. Rehab or kill cta_replicator</strong><br>
+            <code class="code-block"># Current: 40.8% WR, losing
+# Hypothesis: CTA strategies only work in strong trends; fail in range-bound
+
+Step A: Regime analysis
+  - Segment cta_replicator trades into TRENDING vs RANGE_BOUND regimes
+  - Compute per-regime WR:
+    * TRENDING: expected >55%
+    * RANGE: expected <30%
+  - If gap confirmed → apply REGIME_GATE mutation
+
+Step B: Apply mutation
+  cta_replicator → cta_replicator_regime_gated (TRENDING_ONLY)
+
+Step C: Validate
+  - Walkforward on regime-gated version
+  - If WR still <40% after regime filter → KILL permanently
+  - If WR ≥55% → promote with 10% allocation</code>
+        </div>
+
+        <h4>🏷️ Symbol Recommendations: BLOCK vs SCALE</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Symbol</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+                <tr><td>CT=F (Crude Oil)</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (confirmed bleeder)</span></td><td>Part of cta_replicator bleed; energy subclass loser across multiple strategies</td></tr>
+                <tr><td>KC=F (Coffee)</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (confirmed bleeder)</span></td><td>Agriculture subclass; extreme volatility whipsaws; WR &lt;35%</td></tr>
+                <tr><td>CL=F (Light Crude)</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (confirmed bleeder)</span></td><td>Same as CT=F — energy bleeder</td></tr>
+                <tr><td>SI=F (Silver)</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (confirmed bleeder)</span></td><td>Metals subclass; low open interest; supply-shock whipsaws</td></tr>
+                <tr><td>GC=F (Gold)</td><td><span style="color:#dc3545; font-weight:bold;">BLOCK (confirmed bleeder)</span></td><td>Metals; theoretically stable but currently bleeding in strategies</td></tr>
+                <tr><td>Other commodity symbols (e.g., futures not in blacklist)</td><td><span style="color:#17a2b8; font-weight:bold;">SCALE conditionally</span></td><td>If strategy demonstrates WR>50% on n≥100 in specific subclass (e.g., agriculture-only) → allocate up to 3% per trade</td></tr>
+            </tbody>
+        </table>
+
+        <h4>🧬 Losing Strategy Recovery Plan</h4>
+        <p><strong>Strategy:</strong> cta_replicator (40.8% WR, losing)</p>
+        <p><strong>Mutation type:</strong> <span class="mutation-type">REGIME_GATE</span> (filter to favorable regimes only)</p>
+        <p><strong>Why regime gate:</strong> CTA strategies are known to be regime-dependent — strong in trends, weak in ranges. Current 40.8% WR likely masks large performance gap: trending WR>55%, range-bound WR<30%. Isolating to trending-only should lift overall WR above 50%.</p>
+        <div class="code-block">
+# Regime gate implementation for cta_replicator
+def cta_replicator_regime_gated(signals, market_data):
+    regime = detect_regime(
+        adx=ADX(14),           # trend strength
+        hurst=HURST(60),       # persistence
+        atr_pct=ATR_PERCENTILE(20)
+    )
+    # Only trade in strong trending regimes
+    if regime in ["STRONG_TREND", "TRENDING_HIGH_VOL"]:
+        return signals  # allow
+    else:
+        return {}  # flat/no trade
+
+# Expected outcome after regime gate:
+# - Trade count: ↓30% (fewer signals)
+# - Win rate: ↑ from 40.8% to 55%+ (if hypothesis correct)
+# - Profit factor: ↑ as losers filtered out
+        </div>
+
+        <h4>📊 Backtesting Approach</h4>
+        <p><strong>Methodology:</strong> <span style="color:#0066cc; font-weight:bold;">Walkforward Analysis</span> on regime-gated variant with 3+ OOS windows.</p>
+        <p><strong>Why not inverse:</strong> cta_replicator likely regime-dependent, not directionally biased. Inverse mutation would invert all signals, which could still be range-bound losers. Regime gate addresses root cause more precisely.</p>
+        <p><strong>Subclass enforcement validation:</strong> In backtests, verify that no strategy trades symbols from blocked subclasses (CT=F, KC=F, etc.). Include subclass exposure as mandatory audit field.</p>
+
+        <h4>✅ Action Items Checklist</h4>
+        <ul class="action-checkbox">
+            <li>Add subclass tags to commodity strategies: energy, agriculture, metals, livestock, currencies</li>
+            <li>Wire pre-trade gate: reject any trade where symbol.subclass ∉ strategy.allowed_subclasses</li>
+            <li>Update commodity-subclass-blacklist.md with confirmed bleeders (5 symbols listed)</li>
+            <li>Conduct regime analysis on cta_replicator trades (ADX segmentation); document trending vs range-bound WR gap</li>
+            <li>If trending WR >55% and range WR <30% → apply REGIME_GATE mutation (TRENDING_ONLY)</li>
+            <li>Run walkforward validation on regime-gated cta_replicator (3 OOS windows)</li>
+            <li>If regime-gated WR <40% after n≥100 → KILL cta_replicator permanently</li>
+            <li>If regime-gated WR ≥55% → promote to pilot with 10% allocation</li>
+            <li>Deploy 3+ new commodity strategies targeting specific subclasses to reduce Multi_asset_copytrader dependency from 78.7% → &lt;50%</li>
+            <li>Weekly dependency monitoring: report top-3 strategy dependency ratio per asset class</li>
+        </ul>
+    </div>
+
+</section>
+
+<section class="section">
+    <h2 class="section-title">🔄 Mutation Effectiveness Across Asset Classes</h2>
+    <p>Based on 884 winning strategies in winners_registry, mutation type strongly predicts success:</p>
+
+    <table class="exec-summary-table">
+        <thead>
+            <tr>
+                <th>Mutation Type</th>
+                <th>Count</th>
+                <th>Avg WR</th>
+                <th>Avg PF</th>
+                <th>Verdict</th>
+                <th>Best For</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><span class="mutation-type">INVERSE</span></td>
+                <td>408</td>
+                <td><strong>74.6%</strong></td>
+                <td><strong>44.28</strong></td>
+                <td><strong>✅ GOLD</strong></td>
+                <td>Clearly negative parents (WR<35%, P&L<-5%)</td>
+            </tr>
+            <tr>
+                <td><span class="mutation-type">WALKFORWARD</span></td>
+                <td>374</td>
+                <td>70.6%</td>
+                <td>4.07</td>
+                <td>✅ GOLD</td>
+                <td>Mandatory promotion validation; regime-robust strategies</td>
+            </tr>
+            <tr>
+                <td><span class="mutation-type">PARAMETER_TWEAK</span></td>
+                <td>34</td>
+                <td>81.8%</td>
+                <td>N/A</td>
+                <td>⚠️ THIN</td>
+                <td>Thin data; requires walkforward confirmation</td>
+            </tr>
+            <tr>
+                <td><span class="mutation-type">FEAR_GREED_VARIANTS</span></td>
+                <td>102</td>
+                <td>58.2%</td>
+                <td>1.85</td>
+                <td>❌ BASELINE</td>
+                <td>Only as comparator; not production-ready</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>Per-Asset Mutation Recommendations</h3>
+    <div class="asset-card" style="border-left-color: #17a2b8;">
+        <h4>CRYPTO → INVERSE (Priority 1)</h4>
+        <p><strong>Action:</strong> Apply inverse to alpha_engine (34.5% WR, -51.64% P&L). Template: inverse_quan_engine_scalp (70% WR, 2.0 PF, 1,643 trades). Expected: WR 70–80% after inverse.</p>
+    </div>
+    <div class="asset-card" style="border-left-color: #17a2b8;">
+        <h4>FOREX → INVERSE after cleanup (Priority 1)</h4>
+        <p><strong>Action:</strong> After data deduplication and JPY kill, re-evaluate FOREX strategies. Any with WR<40% → apply INVERSE mutation. Also consider REGIME_GATE for session sensitivity.</p>
+    </div>
+    <div class="asset-card" style="border-left-color: #17a2b8;">
+        <h4>EQUITY → DIVERSIFICATION (not inverse)</h4>
+        <p><strong>Action:</strong> Kimi is already winning but creates single-point risk. Diversify by activating 2-3 non-Kimi strategies (WR>50%) rather than mutation.</p>
+    </div>
+    <div class="asset-card" style="border-left-color: #17a2b8;">
+        <h4>ETF → DEPENDS (after n≥200)</h4>
+        <p><strong>Action:</strong> Cannot decide until n≥200 achieved. Specific strategies with WR<40% → INVERSE; WR 40–55% → REGIME_GATE.</p>
+    </div>
+    <div class="asset-card" style="border-left-color: #17a2b8;">
+        <h4>COMMODITY → REGIME_GATE (Priority 1)</h4>
+        <p><strong>Action:</strong> cta_replicator is regime-dependent CTA. Apply REGIME_GATE (TRENDING_ONLY). If WR still &lt;40% → KILL. Alternatively, diversification away from Multi_asset_copytrader (78.7% dependency).</p>
+    </div>
+    <div class="asset-card" style="border-left-color: #17a2b8;">
+        <h4>BOND → WAIT (increase sample size first)</h4>
+        <p><strong>Action:</strong> n=18 too small. Increase Multi_asset_copytrader signals to n≥50 before evaluating Kimi_riseoftheclaw. Then apply appropriate mutation if needed.</p>
+    </div>
+</section>
+
+<section class="section">
+    <h2 class="section-title">🚫 Symbol Blacklist / Whitelist by Asset</h2>
+
+    <div class="asset-card" style="border-left-color: #dc3545;">
+        <h4>Global Blacklist (blocked-symbols.json)</h4>
+        <p>These symbols must never be traded by any strategy:</p>
+        <table class="symbol-table">
+            <thead><tr><th>Asset Class</th><th>Symbols</th><th>Rationale</th></tr></thead>
+            <tbody>
+                <tr><td><strong>CRYPTO (toxic)</strong></td><td>TRXUSDT, MATICUSDT</td><td>Catastrophic losses; pump-and-dump manipulation; multi-strategy toxicity</td></tr>
+                <tr><td><strong>COMMODITY (bleeders)</strong></td><td>CT=F, KC=F, CL=F, SI=F, GC=F</td><td>CTA replicator dependency drains P&L; confirmed across multiple strategies</td></tr>
+                <tr><td><strong>FOREX (JPY bleeders)</strong></td><td>USDJPY, EURJPY, GBPJPY, AUDJPY, CADJPY</td><td>Session overlap bleed; timezone boundaries; 286 quarantined trades</td></tr>
+                <tr><td><strong>ETF (Kimi-dependent)</strong></td><td>IWM, GLD</td><td>Kimi concentration risk; high volatility</td></tr>
+            </tbody>
+        </table>
+        <p><strong>Enforcement points:</strong> Pre-trade gate (Universal Resolver) → DNA mutation engine (never generate strategies referencing these) → Daily blotter audit (should be zero trades).</p>
+    </div>
+
+    <div class="asset-card" style="border-left-color: #28a745;">
+        <h4>Stable Performers (Scale if WR>50% confirmed)</h4>
+        <table class="symbol-table">
+            <thead><tr><th>Asset Class</th><th>Symbols</th><th>Why Stable</th></tr></thead>
+            <tbody>
+                <tr><td><strong>CRYPTO</strong></td><td>BTCUSDT, ETHUSDT</td><td>Major caps, deep liquidity, lower (relative) volatility; inverse strategies perform exceptionally</td></tr>
+                <tr><td><strong>FOREX</strong></td><td>EURUSD, GBPUSD, USDCHF</td><td>High liquidity, tight spreads, no JPY cross session bleed; clean subset shows +14% recently</td></tr>
+                <tr><td><strong>COMMODITY</strong></td><td>(None yet — all energy/metals bleeders)</td><td>No stable commodity symbols identified; all tested bleed. Need new strategies targeting specific subclasses</td></tr>
+            </tbody>
+        </table>
+        <p><strong>Position sizing:</strong> Stable assets: max 5% per trade, 2× ATR stops. High-variance assets: max 0.5% per trade.</p>
+    </div>
+</section>
+
+<section class="section">
+    <h2 class="section-title">📈 Backtesting Methodology Verdict</h2>
+
+    <p>Two gold-standard validation approaches are proven effective across the repo (884 winners):</p>
+
+    <h3>Gold Standards</h3>
+    <div class="asset-card" style="border-left-color: #28a745;">
+        <h4>1. Walkforward Analysis (374 strategies, 70.6% avg WR)</h4>
+        <p><strong>How it works:</strong> Multi-window out-of-sample testing prevents overfitting. Required for any strategy promotion to production.</p>
+        <p><strong>Applies to:</strong> All asset classes. Mandatory validation step.</p>
+        <div class="code-block">
+Validation pipeline:
+  Historical data split → 3+ OOS windows (e.g., 6-month in-sample, 3-month OOS)
+  Train on IS, test on OOS
+  All OOS windows must meet: WR > 55%, PF > 1.5
+  → PASS → Phase 2: Forward test (30-day sandbox)
+        </div>
+    </div>
+
+    <div class="asset-card" style="border-left-color: #28a745;">
+        <h4>2. Inverse Strategy Validation (408 strategies, 74.6% avg WR)</h4>
+        <p><strong>How it works:</strong> Invert a clearly negative parent strategy (WR<35%, P&L<-5%). Losers become winners due to market inefficiency inversion.</p>
+        <p><strong>Applies to:</strong> CRYPTO (alpha_engine), FOREX post-cleanup (any WR<40% strategies), ETF after data sufficient.</p>
+        <p><strong>Caveat:</strong> Still requires walkforward on child to prevent overfit; inverse only fast-tracks generation.</p>
+    </div>
+
+    <h3>What Works Per Asset Class</h3>
+    <table class="exec-summary-table">
+        <thead><tr><th>Asset</th><th>Primary Methodology</th><th>Alternative / Supplemental</th><th>Why</th></tr></thead>
+        <tbody>
+            <tr><td><strong>CRYPTO</strong></td><td><span style="color:#0066cc; font-weight:bold;">INVERSE</span> (alpha_engine)</td><td>Walkforward as validation</td><td>alpha_engine clearly negative (-51.64% P&L); inverse mutation proven (inverse_quan_engine_scalp: 70% WR)</td></tr>
+            <tr><td><strong>EQUITY</strong></td><td><span style="color:#0066cc; font-weight:bold;">WALKFORWARD</span></td><td>Correlation stress tests</td><td>New strategies need out-of-sample validation; Kimi already winning, diversification is portfolio-level fix</td></tr>
+            <tr><td><strong>ETF</strong></td><td><span style="color:#0066cc; font-weight:bold;">WALKFORWARD</span> (after n≥200)</td><td>May use INVERSE for specific losers</td><td>Data too thin (n=86); need more trades first; then standard walkforward</td></tr>
+            <tr><td><strong>FOREX</strong></td><td><span style="color:#0066cc; font-weight:bold;">DATA CLEANUP FIRST</span></td><td>INVERSE + REGIME_GATE after cleanup</td><td>Duplicate rows and JPY bleeders corrupt all metrics; cannot backtest until cleaned</td></tr>
+            <tr><td><strong>COMMODITY</strong></td><td><span style="color:#0066cc; font-weight:bold;">REGIME_GATE + WALKFORWARD</span></td><td>Diversification (portfolio-level)</td><td>cta_replicator is regime-dependent CTA; regime gate isolates favorable conditions; walkforward validates</td></tr>
+            <tr><td><strong>BOND</strong></td><td><span style="color:#0066cc; font-weight:bold;">WALKFORWARD</span> (after n≥50)</td><td>Parameter tweaks with caution</td><td>Thin data (n=18) prevents reliable evaluation; must increase sample size first</td></tr>
+        </tbody>
+        </table>
+
+    <h3>Validation Thresholds (Universal)</h3>
+    <table class="exec-summary-table">
+        <thead><tr><th>Metric</th><th>Promotion Threshold</th><th>Kill Threshold</th></tr></thead>
+        <tbody>
+            <tr><td>Win Rate</td><td>&gt;55% (on 20+ trades)</td><td>&lt;35% (on 10+ trades)</td></tr>
+            <tr><td>Profit Factor</td><td>&gt;1.5 (on 20+ trades)</td><td>&lt;0.5 (implied)</td></tr>
+            <tr><td>Cumulative P&L</td><td>&gt;5%</td><td>&lt;-5%</td></tr>
+            <tr><td>Trades (sample size)</td><td>≥100 for production</td><td>≥10 for evaluation gate</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="section">
+    <h2 class="section-title">🚀 Next Steps (Phase 1 / 2 / 3)</h2>
+
+    <div class="next-steps">
+        <div class="phase-card">
+            <h4><span class="phase-number">1</span>Phase 1 — Critical Data & Safety Fixes (Days 1–7)</h4>
+            <ul style="padding-left: 20px;">
+                <li><strong>FOREX deduplication (P0):</strong> Fix CERT-4921; deduplicate outcome rows; quarantine 286 old trades</li>
+                <li><strong>Block JPY crosses (P0):</strong> Add 5 JPY pairs to global blacklist</li>
+                <li><strong>Recompute hf_stats (P0):</strong> 22 days stale; drift detection needed</li>
+                <li><strong>COT lag patch (P0):</strong> Apply PR #941; re-backtest cot_positioning on CT=F</li>
+                <li><strong>Wire transaction costs (P0):</strong> Connect alpha_engine/transaction_costs.py to outcome_resolver</li>
+                <li><strong>Global 120h window (P0):</strong> Extend from FOREX/BOND-only to all assets</li>
+            </ul>
+        </div>
+
+        <div class="phase-card">
+            <h4><span class="phase-number">2</span>Phase 2 — Strategy mutations & diversification (Days 8–30)</h4>
+            <ul style="padding-left: 20px;">
+                <li><strong>CRYPTO alpha_engine kill:</strong> Generate inverse_alpha_engine; walkforward + forward test 30 days</li>
+                <li><strong>COMMODITY subclass enforcement:</strong> Tag strategies with subclass; block 5 bleeders; enforce via pre-trade gate</li>
+                <li><strong>COMMODITY cta_replicator rehab:</strong> Regime analysis; apply REGIME_GATE if gap confirmed; walkforward; kill or promote</li>
+                <li><strong>EQUITY diversification:</strong> Find 2-3 non-Kimi strategies (WR>50%); gradually reduce Kimi from 60% → 30% allocation</li>
+                <li><strong>ETF signal scaling:</strong> Add 3+ ETF signal sources; reach n≥200 trades for statistical reliability</li>
+                <li><strong>BOND data scaling:</strong> Activate Multi_asset_copytrader pipeline to reach n≥50; raise score floor to 45</li>
+            </ul>
+        </div>
+
+        <div class="phase-card">
+            <h4><span class="phase-number">3</span>Phase 3 — Validation & Pilot Production (Days 31–60)</h4>
+            <ul style="padding-left: 20px;">
+                <li><strong>Walkforward all promoted strategies:</strong> Ensure 3+ OOS windows pass thresholds (WR>55%, PF>1.5)</li>
+                <li><strong>Forward test 30 days:</strong> Sandbox environment with real-time data; no lookahead</li>
+                <li><strong>Safety gates:</strong> Wire auto-pause on KS_D > 0.10; 2% daily / 5% weekly loss limits; 3-loss cooldown</li>
+                <li><strong>Shadow paper trading:</strong> Run parallel shadow trades with 10% virtual allocation; compare realized vs backtest edge</li>
+                <li><strong>Micro-deployment pilot:</strong> If all gates clean, allocate $500–$2,000 real capital for 30-day pilot (per Grok protocol 2026-05-23 target)</li>
+                <li><strong>Monthly retrain cadence:</strong> Establish continuous loop — retrain models, re-run mutations, concept drift monitoring</li>
+            </ul>
+        </div>
+    </div>
+
+    <h3>Dependency Concentration Monitoring</h3>
+    <p><strong>Weekly report required:</strong> Top-3 strategy dependency ratio per asset class.</p>
+    <table class="exec-summary-table">
+        <thead><tr><th>Asset</th><th>Current Dependency</th><th>Target</th><th>Timeline</th></tr></thead>
+        <tbody>
+            <tr><td>CRYPTO</td><td>alpha_engine (failed) being replaced; inverse_quan_engine_scalp becomes top</td><td>No single strategy &gt;50% of P&L</td><td>After alpha_engine inverse complete</td></tr>
+            <tr><td>EQUITY</td><td>Kimi_riseoftheclaw 254%</td><td>Kimi ≤30%</td><td>90 days</td></tr>
+            <tr><td>ETF</td><td>Kimi-family (unknown but high)</td><td>Kimi ≤50%</td><td>90 days</td></tr>
+            <tr><td>COMMODITY</td><td>Multi_asset_copytrader 78.7%</td><td>Multi_asset_copytrader &lt;50%</td><td>Q3 (90–120 days)</td></tr>
+            <tr><td>BOND</td><td>Thin — no major dependency</td><td>Maintain diversification</td><td>Ongoing</td></tr>
+            <tr><td>FOREX</td><td>Corrupted — unknown after cleanup</td><td>No single strategy &gt;40%</td><td>After cleanup + re-eval</td></tr>
+        </tbody>
+    </table>
+
+</section>
+
+<footer>
+    Report generated: 2026-05-14 | Sources: Buffy audit reports (EQUITY, ETF, FOREX, COMMODITY, BOND, CRYPTO) + Mutation Effectiveness Summary + Blocked Symbols + Backtesting Methodology<br>
+    Next review: After Phase 1 completions (7 days) or upon hitting any kill/promote threshold
+</footer>
+
+</div>
+</body>
+</html>

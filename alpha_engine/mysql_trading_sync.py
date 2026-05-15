@@ -19,6 +19,7 @@ import math
 import argparse
 from pathlib import Path
 from datetime import datetime, timezone
+from tools.block.symbol_blocker import is_blocked as _is_symbol_blocked
 
 logger = logging.getLogger("mysql_trading_sync")
 
@@ -480,6 +481,7 @@ def sync(dry_run=False):
             continue
         seen_ids.add(pid)
         try:
+            if _is_symbol_blocked(pick.get('symbol', '')): continue  # Symbol block gate
             rows.append(pick_to_row(pick))
         except Exception as e:
             continue

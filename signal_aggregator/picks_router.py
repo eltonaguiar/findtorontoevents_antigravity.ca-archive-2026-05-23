@@ -48,6 +48,10 @@ except ImportError:
 from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker, CircuitBreakerStatus
 CIRCUIT_BREAKER_AVAILABLE = True  # Always True now — import failure = module failure
 
+# ── SYMBOL BLOCK INSERT (2026-05-14) ───────────────────────────────────────────
+from tools.block.symbol_blocker import validate_symbol as _validate_symbol
+# ── END INSERT ──────────────────────────────────────────────────────────────────
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -610,6 +614,13 @@ class PicksRouter:
 
         # Validate signal first
         if not self._is_valid_signal(signal):
+            return 'sandbox'
+
+        # Symbol block gate — reject globally blacklisted symbols
+        symbol = signal.get('symbol', 'UNKNOWN')
+        allowed, reason = _validate_symbol(symbol)
+        if not allowed:
+            logger.warning("Blocked symbol %s: %s", symbol, reason)
             return 'sandbox'
 
         # Freshness SLA: skip stale signals
