@@ -303,7 +303,7 @@ def main():
         # are missing — same shape as the pre-rotation literal.
         creds = dict(
             host="mysql.50webs.com", user="ejaguiar1_stocks",
-            password="stocks", database="ejaguiar1_stocks",
+            password="stocks123", database="ejaguiar1_stocks",
         )
     creds.setdefault("connect_timeout", 30)
     creds.setdefault("read_timeout", 30)

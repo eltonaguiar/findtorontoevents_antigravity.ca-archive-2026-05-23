@@ -29,6 +29,9 @@ jobs:
         run: pip install pymysql
 
       - name: Run backfill for missing sources
+        env:
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
         run: |
           echo "=== Backfilling 5 missing audit trail sources ==="
           python -m audit_trail.backfill_missing_sources

@@ -49,7 +49,7 @@ def derive_asset_class(s):
 def main():
     conn = pymysql.connect(
         host="mysql.50webs.com", user="ejaguiar1_stocks",
-        password="stocks", database="ejaguiar1_stocks",
+        password="stocks123", database="ejaguiar1_stocks",
         connect_timeout=15, autocommit=True,
     )
     cur = conn.cursor()
