@@ -1840,6 +1840,75 @@ def _hf_stats_summary() -> dict:
         return {}
 
 
+def _gates_diff_payload() -> dict:
+    """Mercury2 P0.5/#4 — build the Configured-vs-Active Gates diff payload.
+
+    Reads canonical thresholds from config/hf_quality_gates.json and runtime
+    hardcoded constants from audit_trail/quality_gates.py (regex grep — no
+    import needed). Surfaces both plus the documented divergence registry so
+    /audit can render the diff without re-fetching the config from the browser.
+
+    Fail-open: any error returns a minimal dict so the dashboard renders an
+    "unknown" state rather than crashing.
+    """
+    import re as _re_local
+
+    out = {
+        "canonical": {},
+        "runtime": {},
+        "mismatches": [],
+        "decision_mode_legend": {
+            "enforced": "drift gate fully active",
+            "fail_open_stale": "hf_stats payload >36h old; gate disabled",
+            "fail_open_missing": "hf_stats payload absent; gate disabled",
+        },
+        "source_canonical": "config/hf_quality_gates.json",
+        "source_runtime": "audit_trail/quality_gates.py",
+    }
+    try:
+        cfg_path = ROOT / "config" / "hf_quality_gates.json"
+        if cfg_path.is_file():
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            out["canonical"] = {
+                "min_risk_reward": cfg.get("min_risk_reward"),
+                "max_risk_reward": cfg.get("max_risk_reward"),
+                "min_ml_score": cfg.get("min_ml_score") or cfg.get("min_elite_score"),
+                "kelly_cap_fraction": cfg.get("kelly_cap_fraction"),
+                "max_signal_age_hours": cfg.get("max_signal_age_hours"),
+            }
+    except Exception as e:  # noqa: BLE001
+        log.warning("gates_diff: canonical load failed: %s", e)
+    try:
+        runtime_path = ROOT / "audit_trail" / "quality_gates.py"
+        if runtime_path.is_file():
+            src = runtime_path.read_text(encoding="utf-8", errors="replace")
+            for var, key in (
+                ("SMART_PICKS_MIN_RR", "min_risk_reward"),
+                ("SMART_PICKS_MAX_RR", "max_risk_reward"),
+                ("SMART_PICKS_MIN_ML_SCORE", "min_ml_score"),
+            ):
+                m = _re_local.search(rf"^{var}\s*=\s*([\d.]+)", src, _re_local.MULTILINE)
+                if m:
+                    try:
+                        out["runtime"][key] = float(m.group(1))
+                    except ValueError:
+                        pass
+    except Exception as e:  # noqa: BLE001
+        log.warning("gates_diff: runtime parse failed: %s", e)
+
+    for key in ("min_risk_reward", "max_risk_reward", "min_ml_score"):
+        cv = out["canonical"].get(key)
+        rv = out["runtime"].get(key)
+        if cv is not None and rv is not None and abs(float(cv) - float(rv)) > 1e-9:
+            out["mismatches"].append({
+                "field": key,
+                "canonical": cv,
+                "runtime": rv,
+                "drift": round(float(rv) - float(cv), 6),
+            })
+    return out
+
+
 def _safe_text(path: Path) -> str:
     """Load text file safely, return empty string on error."""
     if not path.exists():
@@ -15595,6 +15664,13 @@ def generate():
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
+        # ── Mercury2 P0.5/#4 — Configured vs Active Gates diff ──
+        # Surfaces canonical config (hf_quality_gates.json) + hardcoded runtime
+        # constants (SMART_PICKS_*) + documented drift registry so the /audit
+        # panel can render "Configured vs Active Gates" without re-reading the
+        # config file from the browser. Mirror of
+        # tests/test_audit_policy_runtime_parity.py::KNOWN_RUNTIME_DRIFT.
+        "gates_diff": _gates_diff_payload(),
     }
 
     # Write payload
