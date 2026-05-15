@@ -49,7 +49,16 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONUNBUFFERED: '1'
-          SKIP_FRED: '1'
+          # 2026-05-15: FRED yield-curve data wired into live bond picks.
+          # bond_data_fred.py was fully coded but bypassed by a hard
+          # SKIP_FRED=1. FRED is now ON by default; set the repo variable
+          # BOND_SKIP_FRED=1 to instantly revert with no code change.
+          # Safe: fetch_fred_series() catches every backend error and
+          # returns [] on failure (identical to the old skip path), and the
+          # keyless fredgraph_csv backend works even without FRED_API_KEY.
+          # See reports/asset_class_data_supplements_2026-05-15.md.
+          SKIP_FRED: ${{ vars.BOND_SKIP_FRED || '0' }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           # 2026-05-15: lowered 40 -> 33. The elite_scorer is crypto-calibrated;
           # low-vol BOND signals could not reach 40, so the emitter produced
           # quality=0 and BOND stayed stuck at n=11 (no path to a valid sample).
