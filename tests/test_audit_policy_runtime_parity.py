@@ -145,6 +145,11 @@ def test_per_asset_thresholds_orphan_status_matches_reality():
             continue
         if py.name == "test_audit_policy_runtime_parity.py":
             continue
+        # Skip transient `tmp_*.py` scripts — one-shot peer text-revision
+        # helpers that mention config file names without actually loading
+        # them as Python config.
+        if py.name.startswith("tmp_"):
+            continue
         try:
             txt = py.read_text(encoding="utf-8", errors="replace")
         except OSError:
