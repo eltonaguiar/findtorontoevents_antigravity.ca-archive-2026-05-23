@@ -99,6 +99,8 @@ this step returns a fail string. **YOU MUST NOT PROCEED TO STEP 5 IF THIS STEP F
 Many violators on paper accounts came from agents who ignored the fail string and
 executed the market order anyway — positions opened with no protection. **DO NOT DO THIS.**
 
+**2026-05-15 observation:** After forcing "Market" tab, some tickets show only **2 visible price inputs** (direct price mode) instead of the classic 4-input ticks structure. In that case the two visible inputs are TP price (index 0) and SL price (index 1). Always count the actual visible non-quantity inputs at runtime before deciding which indices to set.
+
 If the TP/SL inputs aren't visible, EXPAND the Exits panel first:
 ```
 mcp__tradingview-desktop__ui_click(by="text", value="Exits")
@@ -196,10 +198,89 @@ mcp__tradingview-desktop__ui_evaluate(expression=`(function() {
 ```
 
 If the audit returns "VIOLATION:", click the `button[data-name="edit-settings-cell-button"]`
-on that position's row, fill TP/SL in the Protect Position dialog, and click Confirm.
+on that position's row (or the row itself + the TP/SL cell), fill TP/SL in the Protect Position dialog / side panel, and click **Confirm**.
 
 **Never leave a market order unprotected.** This is a hard rule. Positions without TP/SL
 accumulate runaway losses on drawdown.
+
+## Protect an Already-Open Position (VERIFIED 2026-05-15, TV Desktop 3.1.0)
+
+Use this when a position is already filled but the TP/SL columns are empty.
+This procedure was verified end-to-end on a live HYROTRADER BTCUSDT Long —
+the row went from empty to `Take profit 80,500 / Stop loss 78,000`.
+
+**The #1 trap:** "Protect Position" is **NOT a modal dialog**. It renders
+**inline in the right-side trading panel** (the `Exits` section). Querying
+`[role="dialog"]` returns nothing — that wasted hours of a peer agent's time.
+**The #2 trap:** the TP/SL toggle is a React `input[role="switch"]` —
+`.click()` the input ELEMENT directly, never the `switcher-*` / `thumb`
+wrapper span (React ignores wrapper events). The price input stays **greyed /
+disabled until its toggle is ON** — so toggle BEFORE price, always.
+
+### Step P1 — open the inline Protect panel for that row
+```
+mcp__tradingview-desktop__ui_click(by="data-name", value="edit-settings-cell-button")
+```
+
+### Step P2 — enable BOTH toggles FIRST (before any price)
+```javascript
+mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
+  var cb=function(l){var b=[].slice.call(document.querySelectorAll('*')).find(function(e){
+    return !e.children.length && e.textContent.trim()===l;});
+    for(var i=0;i<6;i++){b=b.parentElement;if(b.querySelector('input[type="checkbox"]'))break;}
+    return b.querySelector('input[type="checkbox"]');};
+  ['Take profit, price','Stop loss, price'].forEach(function(l){
+    var c=cb(l); if(c && !c.checked) c.click();});
+  return 'toggles-on';
+})()`)
+```
+
+### Step P3 — set TP + SL prices via the native setter
+LONG: TP above fill, SL below. SHORT: TP below, SL above.
+```javascript
+mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
+  var num=function(l){var b=[].slice.call(document.querySelectorAll('*')).find(function(e){
+    return !e.children.length && e.textContent.trim()===l;});
+    for(var i=0;i<6;i++){b=b.parentElement;
+      if([].slice.call(b.querySelectorAll('input')).some(function(i){
+        return i.type!=='checkbox'&&i.offsetParent;}))break;}
+    return [].slice.call(b.querySelectorAll('input')).find(function(i){
+      return i.type!=='checkbox'&&i.offsetParent;});};
+  var set=function(i,v){var s=Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(i),'value').set;
+    i.focus();s.call(i,String(v));
+    i.dispatchEvent(new Event('input',{bubbles:true}));
+    i.dispatchEvent(new Event('change',{bubbles:true}));
+    i.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter'}));
+    i.blur();};
+  set(num('Take profit, price'), TP_PRICE);
+  set(num('Stop loss, price'), SL_PRICE);
+  return 'prices-set';
+})()`)
+```
+
+### Step P4 — Confirm
+```
+mcp__tradingview-desktop__ui_click(by="data-name", value="place-and-modify-button")
+```
+(`Discard` is `data-name="button-back"` — do not click that.)
+
+### Step P5 — VERIFY (mandatory)
+Re-read the position row (`[data-name="Paper.positions-table"]` → `tr.ka-row`,
+columns: Symbol, Side, Qty, AvgFill, TakeProfit, StopLoss, …). The TP and SL
+cells MUST now be non-empty. If still empty, repeat P2 (the toggle did not
+take) — do NOT trade anything else on that book until protected.
+
+### Protect-Position failure modes
+
+| Failure | Cause | Fix |
+|---|---|---|
+| `[role="dialog"]` query returns nothing | Protect Position is inline, not modal | Query the right-side trading panel; anchor by `Exits` / label text |
+| Toggle won't flip (clicking `switcher-*`/`thumb` span) | React switch ignores wrapper events | `.click()` the `input[role="switch"]` / `input[type="checkbox"]` directly |
+| Price input greyed / disabled | Toggle still OFF | Enable the toggle in P2 BEFORE P3 |
+| Confirm disabled / price silently dropped on Confirm | Value set without React `input`+`change` events, or toggle off | native-setter + `input`/`change`/Enter dispatch + toggle on |
+| No `data-name` on toggles/inputs | TV uses rotating hashed CSS classes | locate by section-label text, walk up to the field block |
+| MCP can't connect | TV on 9223, MCP defaults 9222 | `tv_health_check` → `cdp_connected:false` confirms it; CDP matches by `target_url` so this is rare |
 
 ## Closing a Position
 
