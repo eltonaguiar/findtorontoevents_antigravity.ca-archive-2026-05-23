@@ -416,7 +416,21 @@ a:hover { text-decoration: underline; }
 <script>
 // ─── Config ───
 const PICKS_DATA_URL = 'antigravity_picks_data.json';
-const BINANCE_API = 'https://api.binance.com/api/v3/ticker/price';
+const BINANCE_HOSTS = [
+  'https://api.binance.com',
+  'https://api1.binance.com',
+  'https://api2.binance.com',
+  'https://data-api.binance.vision',
+];
+async function binanceFetch(path) {
+  for (const host of BINANCE_HOSTS) {
+    try {
+      const r = await fetch(`${host}${path}`);
+      if (r.ok) return r;
+    } catch (_) {}
+  }
+  throw new Error('All Binance mirrors failed');
+}
 const SNAPSHOT_INTERVAL = 5 * 60 * 1000; // 5 min
 const PRICE_REFRESH = 10 * 1000; // 10 sec
 const LS_KEY = 'ag_picks_history_v1';
@@ -567,7 +581,7 @@ async function fetchPrices() {
 
   try {
     const promises = symbols.map(sym =>
-      fetch(`${BINANCE_API}?symbol=${sym}`).then(r => r.json())
+      binanceFetch(`/api/v3/ticker/price?symbol=${sym}`).then(r => r.json())
     );
     const results = await Promise.all(promises);
     results.forEach(r => {
