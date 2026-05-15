@@ -4993,39 +4993,51 @@
   // witness the existing Playwright spec polls.
   if (typeof window.__whenReactHydrated__ !== 'function') {
     window.__reactHydrated__ = false;
+    // Multi-subscriber hub: ONE poll loop + ONE 5 s fallback timer, with a
+    // callback queue drained exactly once on hydration. The earlier design
+    // created an independent rAF loop + timer per __whenReactHydrated__ call
+    // (3 callers => 3 concurrent loops), which raced under slow networks.
+    var _hydCbs = [];
+    var _hydArmed = false;
+    function _hydWitness() {
+      var raw = window.__RAW_EVENTS__;
+      if (!Array.isArray(raw) || raw.length === 0) return false;
+      var card = document.querySelector(
+        '[class*="glass-panel"]:not(.animate-pulse) h2, ' +
+        '[class*="event-card"] h2, [class*="EventCard"] h2'
+      );
+      return !!(card && (card.textContent || '').trim().length > 0);
+    }
+    function _hydFire() {
+      if (window.__reactHydrated__) return;
+      window.__reactHydrated__ = true;
+      var cbs = _hydCbs;
+      _hydCbs = [];
+      for (var i = 0; i < cbs.length; i++) {
+        try { cbs[i](); } catch (_) {}
+      }
+    }
+    function _hydPoll() {
+      if (window.__reactHydrated__) return;
+      if (_hydWitness()) { _hydFire(); return; }
+      requestAnimationFrame(_hydPoll);
+    }
+    function _hydArm() {
+      if (_hydArmed) return;
+      _hydArmed = true;
+      // Probe immediately, then on each rAF until hydrated.
+      _hydPoll();
+      // Hard fallback so a stalled bundle / blocked chunk doesn't strand
+      // queued callbacks forever. 5 s is conservative (peer review
+      // recommendation) — covers slow-3G React lazy-chunk loads.
+      setTimeout(_hydFire, 5000);
+    }
     window.__whenReactHydrated__ = function (cb) {
       if (window.__reactHydrated__) { try { cb(); } catch (_) {} return; }
-      var fired = false;
-      function fire() {
-        if (fired) return;
-        fired = true;
-        window.__reactHydrated__ = true;
-        try { cb(); } catch (_) {}
-      }
-      function hydrated() {
-        var raw = window.__RAW_EVENTS__;
-        if (!Array.isArray(raw) || raw.length === 0) return false;
-        var card = document.querySelector(
-          '[class*="glass-panel"]:not(.animate-pulse) h2, ' +
-          '[class*="event-card"] h2, [class*="EventCard"] h2'
-        );
-        return !!(card && (card.textContent || '').trim().length > 0);
-      }
-      function poll() {
-        if (fired) return;
-        if (hydrated()) { fire(); return; }
-        requestAnimationFrame(poll);
-      }
-      function arm() {
-        // Probe immediately, then on each rAF until hydrated.
-        poll();
-        // Hard fallback so a stalled bundle / blocked chunk doesn't strand
-        // the chip injector forever. 5 s is conservative (peer review
-        // recommendation) — covers slow-3G React lazy-chunk loads.
-        setTimeout(fire, 5000);
-      }
-      if (document.readyState === 'complete') arm();
-      else window.addEventListener('load', arm, { once: true });
+      _hydCbs.push(cb);
+      if (_hydArmed) return;
+      if (document.readyState === 'complete') _hydArm();
+      else window.addEventListener('load', _hydArm, { once: true });
     };
   }
   window.__whenReactHydrated__(function () {
@@ -5158,10 +5170,24 @@
   window.openSignInModal = openSignInModal;
   window.closeSignInModal = closeSignInModal;
   function run() { ensureSignInModal(); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
-  else run();
-  window.addEventListener('load', run);
-  setInterval(ensureSignInModal, 3000);
+  // Gate the first-paint modal injection behind React hydration.
+  // ensureSignInModal() appends #signin-modal to document.body; a body
+  // mutation during React's hydrateRoot commit triggers React #418 — the
+  // exact fault the sign-in island + nav injectors are already gated for.
+  // The recurring 3 s interval starts only after hydration too, so this
+  // script never mutates the body pre-hydration.
+  if (typeof window.__whenReactHydrated__ === 'function') {
+    window.__whenReactHydrated__(function () {
+      run();
+      setInterval(ensureSignInModal, 3000);
+    });
+  } else {
+    // Defensive fallback if the hydration helper is absent.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+    window.addEventListener('load', run);
+    setInterval(ensureSignInModal, 3000);
+  }
 })();
 </script>
 <!-- Sign-in island: button opens modal or goes to /fc/ when already logged in.
