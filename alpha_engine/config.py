@@ -262,6 +262,14 @@ MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     "FUTURES":   20,
 }
 
+# FOREX hard disable — 2026-05-15
+# Empirical: PF 0.29 / WR 46.1% / PnL -1026%. Default ON.
+# Lift condition: carry-factor backtest clears PF>1.0 + WR>45% over 30d OOS.
+# Kill-switch: set env FOREX_HARD_DISABLE=0 to re-enable.
+import os as _forex_os
+FOREX_HARD_DISABLE: bool = _forex_os.environ.get("FOREX_HARD_DISABLE", "1") not in ("0", "false", "FALSE", "False")
+del _forex_os
+
 
 def min_elite_score_for(asset_class: str | None) -> int:
     """Return the per-asset-class elite-score floor, with sensible fallback.
