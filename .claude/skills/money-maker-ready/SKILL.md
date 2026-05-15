@@ -11,6 +11,21 @@ description: Use when user wants to audit findtorontoevents.ca/audit (+ /audit/h
 
 **Every performance claim must be labeled `(asset_class | n | timeframe)`.** Reject any claim missing any of these. Cite source path + line number from actual data files (`audit_dashboard/data/dashboard_data.json::path.to.field`).
 
+**`n`-citation discipline (added v1.1, 2026-05-15).** The verdict-grade count is
+`asset_class_health.<CLASS>.n` (= `resolved_n` = `wins + losses` after the
+`_is_valid_resolved_pick` filter). It is a deterministic pure-function output —
+proven reproducible (`tools/_verify_n_reproducible.py`, 3 identical SHA256 runs;
+see `reports/asset_class_verification_2026-05-15.md`). Do NOT cite raw `closed`
+(`by_asset_class.<CLASS>.closed`) as `n` — it is 1.5-3× larger (it includes
+corrupted / blocked-history / pip-confused / `pnl==0` rows). Reports that quote
+raw `closed` as the verdict `n` are the source of every "n drift" complaint.
+Always say which one you mean.
+
+**Plan-staleness rule.** `FOOLPROOF_ACTION_PLAN.md` and the 90-day plans carry
+snapshot numbers that go stale within days and have shipped self-contradictions
+(BOND PF 0.66 vs 1.72). NEVER quote a plan's PF/WR/n as current — re-read
+`asset_class_health` live and treat the plan only as intent/direction.
+
 ## Inputs (read, never invent)
 
 | Source | What | Status to verify |
@@ -24,8 +39,13 @@ description: Use when user wants to audit findtorontoevents.ca/audit (+ /audit/h
 | `alpha_engine/config.py::BLACKLISTED_STRATEGIES` | Per-strategy blocks at pick-intake | live |
 | `audit_dashboard/template.html` | Real dashboard HTML — UI/filter buttons | DO NOT edit `audit_dashboard/index.html` (auto-generated) |
 | `audit_dashboard/template.html` (hyrotrader section) | hyrotrader-specific tabs/filters | locate `hyrotrader` mentions |
-| `mysql.50webs.com::ejaguiar1_stocks` | Live primary DB | needs `DB_STOCKS_PASSWORD` from `live-monitor/api/.env` |
-| `mysql.50webs.com::ejaguiar1_backtests` | Backtest history DB | needs `DB_BACKTESTS_PASSWORD` |
+| `mysql.50webs.com::ejaguiar1_stocks` | Live primary DB (322 tables) | creds in **Windows env** `DB_NAME_STOCKS` / `DB_PASS_STOCKS` (NOT `live-monitor/api/.env`) |
+| `mysql.50webs.com::ejaguiar1_backtests` | Backtest history DB (6 tables) | Windows env `DB_NAME_BACKTESTS` / `DB_PASS_BACKTESTS` |
+| `docs/DB_SCHEMA_stocks_backtests_2026-05-15.md` | Up-to-date DB schema doc | regenerate via `tools/_db_schema_doc.py` (reads env creds) |
+| `FOOLPROOF_ACTION_PLAN.md` | Master action plan (amended 2026-05-15) | intent only — verify numbers live |
+| `reports/asset_class_action_items_2026-05-15.md` | Per-class action items (graphify cross-ref) | latest verified action list |
+| `reports/asset_class_verification_2026-05-15.md` | Verification deep-dive + method/evidence | the proof layer |
+| `reports/SUPREME_PLAN_90days.md` + `reports/asset_class_90day_plan_*_2026-05-15.md` | 90-day plans per class | intent only — verify numbers live |
 | `audit_dashboard/data/dashboard_data.json::walkforward.by_class` | Walk-forward OOS per class | freshness check |
 | `audit_dashboard/data/dashboard_data.json::fwd_vs_bt_divergence.rows` | Backtest-overfit detector | live |
 | `audit_dashboard/data/dashboard_data.json::hf_stats` | Sharpe/MDD/Calmar per class | check freshness |
@@ -198,17 +218,28 @@ Final output P0-P5 ranked list:
 | Priority | Action | Asset class impact | Effort (hr) | Risk | Reversibility | Expected lift |
 ```
 
-Starter kit (refine per current state):
-- P0: Quarantine confirmed draggers (e.g. kimi_signal_tracking, baby_strats:crypto_soc_*)
-- P0: Verify suspicious-PF systems via DB query (data integrity)
-- P1: Drift auto-pause logic (KS D > 0.10)
-- P1: Mark dead systems INACTIVE (last_signal >30d)
-- P2: Add walk-forward for missing classes (e.g. COMMODITY + BOND)
-- P2: Scale ETF emitter to n≥200 if best OOS per walk-forward
-- P3: Integrate Riskfolio-Lib for risk-cap layer
-- P3: UI/filter consistency fixes
-- P4: External data wires (FRED, Kalshi)
-- P5: Pilot paper-trade real-time variance test
+Starter kit (current verified state, 2026-05-15 — per
+`reports/asset_class_action_items_2026-05-15.md` + verification):
+- P0: Re-derive COMMODITY PF/WR on post-PR-#994 (COT-dedup) picks — headline
+  PF 2.37 / n=326 carries pre-dedup over-emission; do NOT make a Tier-1 claim
+  on it first.
+- P0: Add a class-wide `PENNY_STOCK` + `MEMECOIN` gate — `PENNY_STOCK` is
+  entirely absent from `quality_gates.py` (zero gating today).
+- P0: Fix the `quan_engine` cap desync — `per_source_volume_cap.py`=5% vs
+  `quarantine_manifest.json` + tests=12%; pin one.
+- P1: Cap `luxalgo_filters` CRYPTO volume (uncapped, PF 1.12, ~17.5% vol) +
+  give `enforce_cap()` a `production_scanner.py` caller (one caller today).
+- P1: Debug the ETF sector emitter — it is default-ON but emits 0 picks
+  (silent failure), not "opt-in".
+- P1: Drift auto-pause logic (KS D > 0.10); mark dead systems INACTIVE.
+- P2: Wire the FOREX directional gate (LONG bias is the drag — `BLOCKED_ASSET_STRATEGY_TRIPLES` has no FOREX rows).
+- P2: Lower `BOND_ELITE_FLOOR` (default 40) to unblock the BOND emitter (n=11).
+- P2: Fix FUTURES `=F`→COMMODITY misclassification + `conf_floor` 0.50→0.40.
+- P3: Wire `kill_gate.evaluate_kill()` into `quality_gates.passes_active_gate`
+  (it is wired into the kill switches but not the active gate).
+- P3: Standardize the cited verdict metric on `resolved_n`; UI/filter fixes.
+- P4: Set `FRED_API_KEY` (unblocks macro data for BOND + EQUITY + COMMODITY).
+- P5: Pilot paper-trade real-time variance test.
 
 ## Output destination + persistence
 
@@ -259,7 +290,14 @@ When deep investigation needed:
 
 ## Versioning
 
-Skill version 1.0 (shipped 2026-05-11 from `docs/proposals/money-maker-ready_skill_proposal_2026-05-10.md`). After each run, capture lessons learned + refine.
+Skill version **1.1** (2026-05-15). v1.0 shipped 2026-05-11 from
+`docs/proposals/money-maker-ready_skill_proposal_2026-05-10.md`.
+v1.1 changes: `n`-citation discipline + plan-staleness rule; DB creds moved to
+Windows env (`DB_PASS_STOCKS` / `DB_PASS_BACKTESTS`); inputs now include the
+amended `FOOLPROOF_ACTION_PLAN.md`, the 2026-05-15 action-items + verification
+reports, and the 90-day plans; starter recommendations re-based on the verified
+action stack; kill_gate / volume-cap / graphify rows added. After each run,
+capture lessons learned + refine.
 
 ## Acceptance criteria (v1.0)
 
@@ -279,6 +317,10 @@ Skill version 1.0 (shipped 2026-05-11 from `docs/proposals/money-maker-ready_ski
 | HF metrics (drift) | `audit_dashboard/data/dashboard_data.json::hf_stats` | check freshness |
 | System list | `audit_dashboard/data/dashboard_data.json::systems` | live |
 | Tier thresholds | `docs/PERFORMANCE_CHARTER.md` v1.0 | canonical 2026-04-28 |
-| BLOCKED list | `audit_trail/quality_gates.py:1499 BLOCKED_ASSET_STRATEGY_PAIRS` | live |
+| BLOCKED pairs | `audit_trail/quality_gates.py BLOCKED_ASSET_STRATEGY_PAIRS` (~:1933) | live — pairs only, no class-wide gate |
+| BLOCKED triples | `audit_trail/quality_gates.py BLOCKED_ASSET_STRATEGY_TRIPLES` (~:2045) | live — direction axis; no FOREX rows yet |
 | Blacklist | `alpha_engine/config.py BLACKLISTED_STRATEGIES` | live |
+| Kill gate (M-055) | `audit_trail/kill_gate.py` | wired into `commodity_kill_switch.py` / `fx_kill_switch.py` / `policy_backtest.py`; NOT in `passes_active_gate` |
+| Volume caps | `alpha_engine/per_source_volume_cap.py` + `quarantine_manifest.json` | desynced (5% vs 12%) — verify both |
 | Live dashboard HTML | `audit_dashboard/template.html` | live |
+| Codebase knowledge graph | `graphify-out/graph.json` via `/graphify-ask` | query for "which module feeds X" |
