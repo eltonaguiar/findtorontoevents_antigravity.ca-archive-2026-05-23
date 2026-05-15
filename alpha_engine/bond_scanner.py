@@ -98,6 +98,9 @@ STRATEGIES = [
     # Uses FRED T10Y2Y (2s10s spread): inverted→BUY TLT, steep→SELL TLT + BUY IEF
     # Academic basis: Fama-Bliss 1987, Estrella-Mishkin 1996
     ("bond_yield_curve_slope", bond_yield_curve_slope),
+    # 2026-05-15: Wire-Up Rule compliance — these were imported but not registered
+    ("bond_connors_rsi2", bond_connors_rsi2),
+    ("bond_credit_spread_mean_reversion", bond_credit_spread_mean_reversion),
 ]
 
 

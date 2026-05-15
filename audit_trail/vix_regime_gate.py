@@ -145,7 +145,7 @@ def should_reject_combined(pick: dict) -> bool:
     Better risk-adjusted than VIX-only or YC-only.
 
     Returns True iff:
-      - env `YC_REGIME_GATE_ENABLED=1` (default 0)
+      - env `YC_REGIME_GATE_ENABLED=1` (default 1 — enabled; set to 0 to disable)
       - asset_class in (EQUITY, ETF)
       - current YC < threshold OR current VIX > threshold (either bad)
 

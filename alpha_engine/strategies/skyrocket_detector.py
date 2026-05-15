@@ -399,6 +399,7 @@ def _save_picks(picks: list[dict]) -> None:
         logger.info("Saved %d picks to %s", len(picks), _OUTPUT_FILE)
     except Exception as exc:
         logger.error("Failed to save picks: %s", exc)
+        raise
 
 
 # ---------------------------------------------------------------------------

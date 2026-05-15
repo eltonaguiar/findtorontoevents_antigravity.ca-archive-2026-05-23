@@ -4902,10 +4902,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
     # ── Phase J: ML Calibration Auto-Quarantine (all asset classes, 2026-05-15) ──
     # High raw confidence (≥0.9) is in the inverted tail — empirical WR drops to ~14%.
-    # Kill-switch: ML_CONFIDENCE_QUARANTINE_ENABLED=0.
+    # OPT-IN: default OFF pending a linked evidence report (set ML_CONFIDENCE_QUARANTINE_ENABLED=1).
     try:
         import os as _os_mlq
-        if (_os_mlq.environ.get("ML_CONFIDENCE_QUARANTINE_ENABLED", "1")
+        if (_os_mlq.environ.get("ML_CONFIDENCE_QUARANTINE_ENABLED", "0")
                 not in ("0", "false", "FALSE", "False")):
             _conf_mlq = _normalize_confidence(pick.get("confidence", 0))
             if _conf_mlq >= 0.90:
