@@ -50,7 +50,13 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONUNBUFFERED: '1'
           SKIP_FRED: '1'
-          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '40' }}
+          # 2026-05-15: lowered 40 -> 33. The elite_scorer is crypto-calibrated;
+          # low-vol BOND signals could not reach 40, so the emitter produced
+          # quality=0 and BOND stayed stuck at n=11 (no path to a valid sample).
+          # 33 unblocks shadow emission so n can accrue. BOND sizing is still
+          # gated separately (thin_sample -> sizing_allowed=False) — this does
+          # not put BOND capital at risk, it only lets picks be tracked.
+          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '33' }}
           # Wire the 2026-04-28 strategy bond_credit_spread_mean_reversion
           # (alpha_engine/bond_strategies.py:462). Previously the strategy
           # was imported + invoked but its own gate kept returning [] because
@@ -74,7 +80,7 @@ jobs:
               bond_yield_curve_slope,
           )
           from elite_scorer import compute_elite_score
-          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "40") or 40)
+          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "33") or 33)
 
           # ── fetch data ────────────────────────────────────────────────────
           # Bond strategies need ZN=F + ZB=F for yield-curve signals
