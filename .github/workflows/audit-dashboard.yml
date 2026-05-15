@@ -894,6 +894,13 @@ jobs:
               # Main dashboard
               ftp_upload(ftp, "audit_dashboard/index.html", f"/{SITE_ROOT}/audit", "index.html", label)
               ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", f"/{SITE_ROOT}/audit", "dashboard_enhancements.js", label)
+              # template.html line ~2287 loads these two JS modules; without them
+              # /audit/ throws 404 + applyMoneyReady() / hc_filter init fail silently.
+              # Mercury2 P0.1 fix 2026-05-14 — deploy-time asset verifier follow-up
+              # in tests/test_audit_static_assets.py.
+              ftp_upload(ftp, "audit_dashboard/money_ready_filter.js", f"/{SITE_ROOT}/audit", "money_ready_filter.js", label)
+              ftp_upload(ftp, "audit_dashboard/hc_filter.js", f"/{SITE_ROOT}/audit", "hc_filter.js", label)
+              ftp_upload(ftp, "audit_dashboard/validation_metrics.js", f"/{SITE_ROOT}/audit", "validation_metrics.js", label)
               ftp_upload(ftp, "audit_dashboard/funds.html", f"/{SITE_ROOT}/audit", "funds.html", label)
 
               # Apache config: gzip + cache-control. Without mod_deflate the
@@ -990,6 +997,11 @@ jobs:
 
               # Main dashboard
               ftp_upload(ftp, "audit_dashboard/index.html", "/audit", "index.html", label)
+              # Mercury2 P0.1 — mirror site2 JS deploys to fix /audit 404s
+              ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", "/audit", "dashboard_enhancements.js", label)
+              ftp_upload(ftp, "audit_dashboard/money_ready_filter.js", "/audit", "money_ready_filter.js", label)
+              ftp_upload(ftp, "audit_dashboard/hc_filter.js", "/audit", "hc_filter.js", label)
+              ftp_upload(ftp, "audit_dashboard/validation_metrics.js", "/audit", "validation_metrics.js", label)
 
               # Data folder
               ensure_dir(ftp, "data")
@@ -1055,6 +1067,11 @@ jobs:
 
               # Main dashboard + HTML pages
               ftp_upload(ftp, "audit_dashboard/index.html", f"/{SITE_ROOT}/audit", "index.html", label)
+              # Mercury2 P0.1 — mirror site3 (tdotevent.ca) JS deploys to fix /audit 404s
+              ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", f"/{SITE_ROOT}/audit", "dashboard_enhancements.js", label)
+              ftp_upload(ftp, "audit_dashboard/money_ready_filter.js", f"/{SITE_ROOT}/audit", "money_ready_filter.js", label)
+              ftp_upload(ftp, "audit_dashboard/hc_filter.js", f"/{SITE_ROOT}/audit", "hc_filter.js", label)
+              ftp_upload(ftp, "audit_dashboard/validation_metrics.js", f"/{SITE_ROOT}/audit", "validation_metrics.js", label)
               for page in ["funds.html", "claudes_test.html", "trading_blueprint.html",
                            "paper_pilot.html", "anti_overfit.html", "edge_stability.html",
                            "real_money.html", "research_sidecars.html", "research_index.html"]:
