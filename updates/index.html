@@ -119,6 +119,29 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 15, 2026 ~10:00 UTC — Swarm systems enhanced: real LLM coding swarm + full guide -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="swarm,swarm-v2,coding-swarm,multi-agent,llm-wiring,deepseek,groq,cerebras,openrouter,pr-review-swarm,research-swarm,ensemble,hierarchical,ruflo,documentation,quick-start,goal-1,feature" data-category="tools" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 15, 2026 &mdash; 10:00 UTC &mdash; <strong style="color:#a78bfa;">&#x1F41D; Swarm Systems Enhanced &mdash; Real-LLM Coding Swarm + Full Guide</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;">Our multi-agent swarm tooling got a major upgrade. The new <code>tools/swarm_v2/</code> package adds six typed swarms &mdash; <strong>coding, PR-review, GitHub-Actions, research, ensemble, hierarchical</strong> &mdash; and they now call <strong>real LLMs</strong> (deepseek, groq, cerebras, openrouter) instead of returning template stubs. 376 unit tests pass.</p>
+
+        <p style="margin:0 0 6px;"><strong style="color:#22c55e;">What this means:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>Code a batch of todos fast</strong> &mdash; <code>/swarmv2-coding</code> runs 3 generator agents in parallel, each writing source + tests via a different model, then test-writers and reviewers gate quality with an enforced revise loop (&le;3 rounds). Divergent attempts surface edge-cases a single agent misses.</li>
+          <li>Every worker degrades to a deterministic template offline &mdash; the swarm never hard-crashes without API keys.</li>
+          <li>Persistent ChromaDB memory + skill export &mdash; <code>swarm memory search</code> avoids reinventing prior work.</li>
+        </ul>
+
+        <p style="margin:0 0 6px;"><strong style="color:#06b6d4;">New full guide:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><a href="/updates/2026-05-15-swarm-systems-guide.html" style="color:#06b6d4;">Swarm Systems Guide (HTML)</a> &mdash; all three systems (<code>/swarm</code>, <code>/swarm-ruflo</code>, <code>/swarmv2-*</code>): code locations, parameters per swarm type, slash commands, quick-start, end-to-end flow, templates.</li>
+          <li><code>docs/SWARM_SYSTEMS_GUIDE.md</code> &mdash; full markdown reference.</li>
+        </ul>
+
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>Note:</strong> there is no purpose-built 50-file bulk reviewer yet &mdash; the workaround is a single briefing file fanned via <code>/swarm run</code>; a dedicated <code>swarm bulk-review</code> mode is a noted future addition. Swarms produce code/analysis artifacts; they do not auto-commit or place trades.</p>
+      </div>
+    </div>
+
     <!-- Update: May 15, 2026 ~09:10 UTC — 90-Day Plans + per-asset-class & prediction-market assessments -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="90-day-plan,per-asset-class,commodity,equity,etf,crypto,bond,forex,futures,penny-meme,polymarket,kalshi,copytrader,hyrotrader,prediction-markets,data-flow-audit,supreme-plan,goal-1,documentation" data-category="trading" data-types="documentation,feature">
       <div class="update-date" style="line-height:1.5">May 15, 2026 &mdash; 09:10 UTC &mdash; <strong style="color:#f59e0b;">&#x1F5FA;&#xFE0F; 90-Day Execution Plans &mdash; Per Asset Class &amp; Prediction Markets</strong></div>
