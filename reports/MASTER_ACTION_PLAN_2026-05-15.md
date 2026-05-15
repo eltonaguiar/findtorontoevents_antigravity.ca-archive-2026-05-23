@@ -665,3 +665,25 @@ Grok's evaluation passes the drop-list filter — zero items conflict with prior
 ### 21.6 — Status
 
 `STATUS: pending operator triage — 5 new IDs M-055..M-059 ready for prioritization`
+
+### 21.7 — Grok Part-2 PR bodies (2026-05-15T05Z relay)
+
+**Grok's 5 PRs are now drafted (bodies + partial code) but NOT yet implemented.** Mapping to master IDs already exists; this subsection adds implementation status.
+
+| Grok PR | Master IDs covered | Code status | Wire-up status | Next blocker |
+|---|---|---|---|---|
+| PR-A (Grok's #1, COT lag) | M-021 + M-008 | Grok provided `tools/cot_lag_corrector.py` skeleton + `quality_gates.py` snippet | needs `passes_active_gate` integration | swarm-second-opinion (Grok-recommended) |
+| PR-B (Grok's #2, Piotroski) | M-009 | Grok provided 2-of-9 F-Score logic only — INCOMPLETE | needs API failover (FRED + yfinance + Alpha Vantage) | finish 9-point logic + failover wrap |
+| PR-C (Grok's #3, DB Guardian) | M-002 + M-005 | same as M-055 above | needs `.github/workflows/db-freshness-guardian.yml` | none (high-priority cross-cutting) |
+| PR-D (Grok's #4, PCG-5) | M-003 + M-006 + M-014 | unspecified | shadow → enforce path | dashboard JS filter coupling |
+| PR-E (Grok's #5, quarantine) | M-004 + M-007 | unspecified | env flag + auto-quarantine on PF<1 + vol>40% | none |
+
+**Implementation order Grok recommends (data-gate driven, not date driven):**
+1. PR-A first (unblocks cotton — highest leverage)
+2. PR-B second (strengthens existing T2 EQUITY)
+3. PR-C/D/E parallelizable (cross-cutting infra)
+
+**Operator-decision points BEFORE any of these gets implemented:**
+- Run swarm-second-opinion on PR-A's COT lag correction methodology — 3-day lag claim needs verification against CFTC's actual publication schedule
+- Decide whether Piotroski full 9-point logic should be hand-coded or pulled from `finquant` / `yfinance.PiotroskiFScore` library
+- Confirm `db_freshness_check.py` is greenlit before adding a new GHA workflow (currently 178 workflows use `GH_PAT` — adding another should be low-friction)

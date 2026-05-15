@@ -163,3 +163,79 @@ If at any point real-money diverges from paper by >15% PF or >20% WR, hard-stop 
 - **PR E** — trust_score swap to primary rank + confidence 0-1 normalizer + DSR cell on /audit → M-059
 
 Cotton/CT=F is the flagship real-money candidate. Needs M-008 + M-021 + walkforward_validator (M-020) before micro real $ at 0.1-0.25% sizing per pick.
+
+## Part 2 — PR bodies + source code (2026-05-15T05Z relay)
+
+**5 PRs Grok proposes (ranked, ready-to-create):**
+
+| Rank | Title | M-IDs | Statistical edge | Wire-Up status |
+|---|---|---|---|---|
+| 1 | feat(comm): COT lag correction + MATCH + friction-adjusted DSR | M-021 + M-008 | unlocks cotton CT=F pilot | needs production caller in `passes_active_gate` for COMMODITY |
+| 2 | feat(equity): Piotroski F-Score + PEAD 2d post-earnings sleeve | M-009 | adds quality factor orthogonal to momentum/ML | calls into `equity_factor_sleeves.calculate_smart_score` |
+| 3 | infra: DB Freshness Guardian GHA + cross-DB consistency | M-002 + M-005 | foundational data hygiene | GHA workflow cron + `tools/db_freshness_check.py` |
+| 4 | gate: PCG-5 full wire + trust_score swap + confidence normalizer | M-003 + M-006 + M-014 | safety architecture | shadow → enforce in `quality_gates.py` |
+| 5 | risk: CRYPTO drag quarantine + FOREX_HARD_DISABLE | M-004 + M-007 | stops bleed | env flag + auto-quarantine on PF<1 + vol>40% |
+
+**Grok's reference source code (NOT YET COMMITTED — pending swarm-second-opinion per Grok's own recommendation):**
+
+### `tools/cot_lag_corrector.py` (proposed by Grok)
+
+```python
+import pandas as pd
+from datetime import timedelta, datetime
+import pymysql
+import os
+
+DB_CONFIG = {
+    'stocks': {'host': 'mysql.50webs.com', 'user': 'ejaguiar1_stocks', 'password': os.getenv('DB_PASS_STOCKS'), 'db': 'ejaguiar1_stocks'},
+    'backtests': {'host': 'mysql.50webs.com', 'user': 'ejaguiar1_backtests', 'password': os.getenv('DB_PASS_BACKTESTS'), 'db': 'ejaguiar1_backtests'}
+}
+
+def fetch_cot_raw():
+    conn = pymysql.connect(**DB_CONFIG['stocks'])
+    df = pd.read_sql("SELECT * FROM cot_reports WHERE symbol IN ('CT=F', 'ZS=F', 'CL=F') ORDER BY report_date", conn)
+    conn.close()
+    return df
+
+def apply_lag_correction(df):
+    """Apply 3-day publication lag + friction adjustment"""
+    df['report_date'] = pd.to_datetime(df['report_date'])
+    df['effective_date'] = df['report_date'] + timedelta(days=3)  # CFTC lag
+    df['friction_adj_dsr'] = df['dsr_raw'] * 0.92  # conservative 8% friction
+    df['match_verdict'] = (df['commercial_net_long_pct'] > 55) & (df['speculator_net_short_pct'] > 50)
+    return df
+```
+
+### `alpha_engine/strategies/pead_piotroski.py` (proposed by Grok)
+
+```python
+import yfinance as yf
+from datetime import datetime, timedelta
+
+def calculate_piotroski_fscore(ticker):
+    """Piotroski F-Score: 9-point quality score"""
+    stock = yf.Ticker(ticker)
+    bs = stock.balance_sheet
+    is_ = stock.income_stmt
+    cf = stock.cashflow
+    f_score = 0
+    if is_.loc['Net Income'].iloc[0] > 0: f_score += 1
+    if cf.loc['Operating Cash Flow'].iloc[0] > 0: f_score += 1
+    # ... full 9-point logic
+    return f_score / 9.0
+
+def pead_window_signal(ticker, earnings_date):
+    """2-day post-earnings drift window"""
+    end = earnings_date + timedelta(days=2)
+    data = yf.download(ticker, start=earnings_date, end=end, progress=False)
+    return data['Close'].pct_change().sum()
+```
+
+**Caveats per CLAUDE.md + memories:**
+
+1. **DB creds in code** — Grok's `cot_lag_corrector.py` references `DB_PASS_STOCKS` / `DB_PASS_BACKTESTS` from env. OK as-is. Do NOT inline plaintext creds.
+2. **Wire-Up Rule** — both files need a production caller before merge. Grok flags this correctly: "passes_active_gate for COMMODITY" + "equity_factor_sleeves.calculate_smart_score".
+3. **Swarm review** — Grok explicitly says "Run swarm-second-opinion on #1031 and #1032 first." Don't merge without that.
+4. **API Failover Rule** — Grok's Piotroski file uses single `yfinance` call. Per CLAUDE.md API Failover Rule (originally crypto-Binance), equity fundamentals should also have a fallback (FRED + yfinance + Alpha Vantage). Grok's spec needs an explicit failover wrap before production deploy.
+5. **Piotroski F-Score code is INCOMPLETE** — Grok wrote only 2 of 9 points; full 9-point logic noted as "omitted for brevity". Cannot ship as-is.
+
