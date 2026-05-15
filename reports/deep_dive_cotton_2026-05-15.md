@@ -88,18 +88,26 @@ cotton_verdict:
       kill_data_valid = False   # <-- THIS CASE (8.3% cited vs 66.7% actual)
 
   # Step 2 — if kill data was invalid, the kill is void but revival is gated
+  # n_eff = effective INDEPENDENT sample, NOT raw trade count. Picks sharing a
+  # weekly signal source collapse to ~1 independent obs per signal-release.
   if not kill_data_valid:
-      if n_clean >= 100 and PF > 1.5 net-of-cost and not single-direction-only:
+      if n_eff >= 100 and PF > 1.5 net-of-cost and not single-direction-only:
           verdict = REVIVE_LIVE
-      elif n_clean >= 20 and PF > 1.5:
-          verdict = REVIVE_SHADOW   # emit, tag, do NOT size; accrue to n>=100
+      elif n_eff >= 20 and PF > 1.5 and regime_decomposition_passed:
+          verdict = REVIVE_SHADOW   # emit, tag, do NOT size; accrue to n_eff>=100
       else:
           verdict = HOLD_KILLED_PENDING_DATA
   else:
       verdict = KILL_STANDS
 ```
 
-**Applying the rule:** kill_data_valid = False (8.3% cited, 66.7% actual — 58pp gap). n_clean = 41 (≥20, <100). PF = 7.24 (>1.5). → **verdict = REVIVE_SHADOW.**
+**Applying the rule (revised post swarm review — see Swarm Verdict section):**
+kill_data_valid = False (8.3% cited, 66.7% actual — 58pp gap).
+raw n = 41 BUT **n_eff ≈ 3-4**: 39/41 picks derive from COT data (`cot_positioning` + `cftc_cot_commercial_signal`); CFTC publishes COT once weekly; the 3-week window yields only ~3-4 independent signal-releases. PF 7.24 on n_eff≈4 is statistically meaningless.
+regime_decomposition_passed = unknown (not run — all 41 picks SHORT in one downtrend window).
+→ **verdict = HOLD_KILLED_PENDING_DATA.**
+
+The original draft of this autopsy concluded REVIVE_SHADOW using raw n=41. A 3-engine swarm review (DeepSeek high-confidence + Cerebras medium-confidence; xAI failed to return parseable output) flagged the `n>=20` threshold as using the WRONG sample-size metric — raw trade count instead of effective independent observations. Corrected above.
 
 ## Recommendation
 
@@ -110,11 +118,33 @@ cotton_verdict:
 5. **Add a kill-floor rule** to the Phase 2-D protocol: no kill on n<50 clean resolved trades. The cotton kill fired on n=12.
 6. **Verify the SHORT-only concern** — pull cotton (CT=F) price history for the window; if it was a clean downtrend, discount the WR for regime survivorship before any sizing.
 
-## Verdict
+## Verdict (post swarm review)
 
-**The cotton kill was data-flawed and should be re-examined — but cotton is NOT immediately real-money ready.** The defensible action is REVIVE_SHADOW: correct the bad kill, re-emit cotton picks in shadow mode, accrue to charter-floor n≥100, and confirm the edge survives a non-downtrend regime before any capital.
+**HOLD_KILLED_PENDING_DATA.** The Phase 2-D cotton kill *was* data-flawed (8.3% cited vs 66.7% actual on the same n=12) — that finding stands. But the kill being flawed does NOT make cotton revivable. The raw 41-pick record collapses to **n_eff ≈ 3-4 independent observations** once you account for the shared weekly COT signal source. PF 7.24 on n_eff≈4, all in one 3-week SHORT-only downtrend, is not evidence of edge — it is a small-sample regime artifact.
 
-The 5-AI "cotton = real-money pilot" consensus was wrong on timing (cotton is gated NOW) but the underlying data is better than the kill implied. Both the consensus AND the kill were reading bad inputs — opposite directions, same root cause: nobody recomputed against the resolver-v2 ledger.
+**Two separate things are both true:**
+1. The kill verdict used bad numbers (likely unresolved picks / ghost MySQL). The kill *reasoning* is invalid.
+2. Cotton still should NOT trade real money, or even shadow-mode, until: (a) effective-n ≥ 20 by signal-cluster count, (b) regime decomposition shows the SHORT edge survives a non-downtrend window, (c) transaction-cost haircut applied, (d) survivorship check on never-entered SHORT setups.
+
+**Required before ANY revival** (swarm-mandated additions):
+- Cluster the 41 picks by COT-release week; recompute WR/PF per independent cluster.
+- Pull CT=F spot/continuous price path for 2026-04-23..05-14 — confirm or rule out "pure downtrend = pure luck".
+- Friction-adjusted DSR on the clustered series (use PR #1058's `cot_lag_corrector` machinery, FRICTION_RATE=0.0008).
+- Out-of-sample test on a different 3-week window if any cotton history predates the sample.
+
+The 5-AI "cotton = real-money pilot" consensus was wrong, and the original draft of this autopsy (REVIVE_SHADOW) was *also* wrong — both over-weighted raw trade count. The kill, the consensus, and the first-draft revival all share one root error: **nobody computed the effective independent sample size.** That is the meta-lesson.
+
+## Swarm Verdict (methodology review, 3-engine)
+
+The decision rule above was submitted to a 3-engine swarm (DeepSeek / xAI / Cerebras) for adversarial review.
+
+| Engine | Verdict | Key point |
+|---|---|---|
+| DeepSeek | HOLD_KILLED_PENDING_DATA (high confidence) | `n>=20` threshold uses raw count; 39/41 share weekly COT signal → true independent n ≈ 3-4 weeks. PF 7.24 on that sample "highly suspect, likely overfits the 3-week downtrend." |
+| Cerebras | HOLD_KILLED (medium confidence) | "Strong short-term win outweighed by lack of independent data, regime risk, and missing cost/risk analyses." |
+| xAI | (no parseable output — transport failure) | — |
+
+**2/3 engines independently rejected REVIVE_SHADOW.** Both flagged the same flaw: the decision rule conflated raw n with effective independent n. The methodology was corrected accordingly (Step 2 of the decision rule now uses `n_eff` + a `regime_decomposition_passed` gate). This is the methodology working as intended — the swarm caught a real logical error before it could drive a bad revival.
 
 ## Reproducer
 
@@ -139,3 +169,4 @@ s(ct,'ALL'); s(pre,'PRE-kill 12')
 - Data: `audit_dashboard/data/dashboard_data.json::picks.recent_closed` (resolver-v2)
 - Triggered by: PR #1060 (`ideas/cotton-kill-reversal-2026-05-15`, MERGED)
 - Memory: `project_cotton_blacklisted_2026_05_15`
+- Methodology swarm review: `swarm_runs/cotton-vet-*/` (DeepSeek + Cerebras + xAI), 2026-05-15
