@@ -253,22 +253,56 @@ a `swarm bulk-review <glob>` mode is a reasonable future addition.
 
 ---
 
-## 8. Recommended usage in this project
+## 8. Use case per swarm type
 
-- **Stock/crypto prediction work** — use `/swarm run` with the asset-class specialist personas
-  (`crypto_specialist`, `equity_specialist`, …) or `/swarm-ruflo audit` for dashboard analysis.
-  For ensemble *signal* aggregation, `/swarmv2-ensemble` does weighted voting; `/swarmv2-hierarchical`
-  mirrors macro-strategist → asset-tactician → risk-veto. These do **not** place trades — they
-  produce signals/analysis for the existing pipeline.
+One concrete, project-specific scenario for every swarm type.
+
+### swarm_v2 (`/swarmv2-*`)
+
+| Swarm | Concrete use case in this repo | Command |
+|---|---|---|
+| **Coding** | Implement a queued backlog of `TESTING_PROTOCOL.MD` todos — e.g. wire the `kill_gate` min-n floor (M-055) into the commodity/fx kill switches. 3 agents draft + test in parallel; reviewers gate; you apply the winner. | `swarm coding m055_task.md --agents 3 --strict` |
+| **PR Review** | Triage the open-PR backlog before merge — impact score + risk level + breaking-change list per PR, so safe PRs merge fast and risky ones get flagged. | `swarm pr-review eltonaguiar/findtorontoevents_antigravity.ca --all-open` |
+| **GitHub Actions** | Find chronically cancelled / flaky jobs in `audit-dashboard.yml` + `sports-smoke-and-e2e.yml` that have no subsequent successful run — the recurring CI-drift problem. | `swarm actions eltonaguiar/findtorontoevents_antigravity.ca --since 30d` |
+| **Research** | Scope a hard feature before building it — e.g. the López de Prado PBO/CPCV harness (M-052): decompose, research in parallel, cross-verify, surface disputed claims. | `swarm research "Lopez de Prado PBO/CPCV overfitting harness" --depth 4` |
+| **Ensemble** | Aggregate a directional call — e.g. BTC 4h LONG vs SHORT from N model votes, weighted by confidence; surfaces dissent instead of one model's guess. | `swarm ensemble "BTC 4h direction next 6h" --agents 5` |
+| **Hierarchical** | Mirror the trading desk: macro regime (VIX / BTC-dominance / fear-greed) → per-asset-class tactician signal → risk-controller veto on sizing. Produces a structured signal, not a trade. | `swarm hierarchical "size COMMODITY exposure" --strategists 2 --tacticians 3` |
+
+### `/swarm` (System 1)
+
+| Mode | Concrete use case |
+|---|---|
+| `/swarm run` | Fan an asset-class audit briefing to `deepseek,xai,cerebras` — cross-vendor consensus on whether COMMODITY clears the Tier-2 bar. |
+| `/swarm followup` | Single-strategy deep dive — prime with the FOREX briefing, then analysis → self-critique → final JSON verdict, one engine, 4 turns. |
+| `/swarm second-opinion` | Quick 3-engine gut-check on a decision: "kill or mutate the FOREX class given PF 0.27 / n=1249?" |
+| `/swarm pr-review` | Multi-specialist (architecture / cost-risk / data-flow) review of one PR before merge. |
+| `/swarm invent` | A new problem domain with no persona — bootstrap a custom persona split + test blueprint. |
+| `/swarmwithprework` | A large fuzzy task — 4-phase pre-work → brainstorm → synthesis → QA. |
+
+### `/swarm-ruflo` (System 2)
+
+| Subcommand | Concrete use case |
+|---|---|
+| `audit` | Scan the `/audit` dashboard data for strategies with `forward_wr < 0.55`, stale strategies, elite-score starvation, anti-predictive leakage. |
+| `bugs` | Hunt the codebase for hardcoded paths, SQL injection, race conditions, unclosed DB connections, leaked API keys. |
+| `github` | GitHub hygiene — stale PRs (>7d), failing Actions, commits without tests, workflow-file mismatches. |
+| `strategy` | Ideation — propose 3 new trading strategies (name, asset class, edge, implementation sketch, risk controls). |
+
+## 9. Recommended usage in this project
+
+- **Stock/crypto prediction work** — `/swarm run` with asset-class specialist personas
+  (`crypto_specialist`, `equity_specialist`, …) or `/swarm-ruflo audit`. `/swarmv2-ensemble` does
+  weighted signal voting; `/swarmv2-hierarchical` mirrors macro→tactician→risk-veto. These produce
+  signals/analysis — they do **not** place trades.
 - **Coding a backlog of todos faster** — `/swarmv2-coding`. Multiple agents attempt each task,
-  tests are mandatory, reviewers gate quality. Better than one agent because divergent attempts
-  surface bugs/edge-cases a single pass misses, and the revise loop is enforced, not optional.
-- **PR triage** — `/swarm pr-review` for multi-specialist consensus per PR.
-- **CI health** — `/swarmv2-actions` or `/swarm-ruflo github`.
+  tests are mandatory, reviewers gate quality. Divergent attempts surface edge-cases a single
+  pass misses, and the revise loop is enforced, not optional.
+- **PR triage** — `/swarm pr-review` or `/swarmv2-pr-review`. **CI health** — `/swarmv2-actions`
+  or `/swarm-ruflo github`.
 
 ---
 
-## 9. File reference
+## 10. File reference
 
 - System 1: `tools/swarm/` — `README.md`, `SPEC.md`, `METHODOLOGY.md` for deep detail.
 - System 2: `.ruflo/` — `agents/TEMPLATE_agent.yaml` to author a new agent.
