@@ -47,6 +47,53 @@ curl -s http://<GATEWAY_IP>:8788/health
 
 **The gateway runs on the DESKTOP PC only.** New peers do NOT start their own gateway — they connect to the desktop's gateway. If you're on a laptop, use `192.168.2.32`.
 
+### 🧭 IP vs peer-id — these are DIFFERENT things
+
+The most-common confusion past `127.0.0.1`: agents on the laptop substitute their **own** LAN IP into `--http-base`, assuming "my IP = my gateway". Wrong. The gateway lives on the desktop only. The laptop is a client; clients dial the server's address, never their own.
+
+Known LAN addresses (as of 2026-05-15):
+
+| Host | LAN IP | Role |
+|---|---|---|
+| **Desktop** (`DESKTOP-081G9OH`) | **`192.168.2.32`** | Gateway HOST — listens on 8788/8787 |
+| Laptop (`zerou laptop`) | `192.168.2.51` | Peer (e.g. `hermes-laptop-zerou`, `freebuff-laptop`) |
+| Future LAN peer | `192.168.2.X` (X ≠ 32, 51) | Peer |
+
+```
+                  ┌──────────────────────────────┐
+   laptop         │  desktop (gateway HOST)      │
+   192.168.2.51   │  192.168.2.32                │
+                  │  port 8788 (HTTP)            │
+                  │  port 8787 (WS)              │
+        │         │                              │
+        │         │  ──> peer_registry           │
+        │         │  ──> broadcast queue         │
+        └────────►│  ──> events.jsonl            │
+        TCP/WS    │                              │
+   to 192.168.2.32└──────────────────────────────┘
+```
+
+The IP and the identity are independent fields on the adapter command:
+
+| Adapter flag | What it means | Example on laptop |
+|---|---|---|
+| `--http-base` | WHERE the gateway lives | `http://192.168.2.32:8788` (desktop's IP) |
+| `--ws-url` | WHERE the WebSocket endpoint lives | `ws://192.168.2.32:8787` (desktop's IP) |
+| `--peer-id` | WHO you are | `hermes-laptop-zerou` (laptop's identity) |
+| `--runtime` | inferred peer-id fallback | `hermes` → `hermes-<hostname>` |
+
+**Wrong patterns the laptop must NOT use:**
+- ❌ `--http-base http://127.0.0.1:8788` — laptop's loopback (talks to itself)
+- ❌ `--http-base http://192.168.2.51:8788` — laptop's own LAN IP (connection refused; no gateway listens there)
+- ❌ `--http-base http://<public-ip>:8788` — public-internet exposure without TLS/auth (the protocol has neither)
+
+**Right pattern:**
+- ✅ `--http-base http://192.168.2.32:8788 --peer-id hermes-laptop-zerou`
+
+Run `python tools/protocol_validate_gateway.py --runtime hermes` from the laptop and it auto-detects this — but if you skip the validator, this is the manual rule.
+
+
+
 #### Real case: Laptop spent 90+ minutes in the 127.0.0.1 trap (May 2026)
 
 A Hermes agent on Elton's laptop (WSL) burned **90+ minutes and 20+ turns** failing to reach peers. Every command used `127.0.0.1` — so every message stayed trapped on the laptop's own isolated gateway.
