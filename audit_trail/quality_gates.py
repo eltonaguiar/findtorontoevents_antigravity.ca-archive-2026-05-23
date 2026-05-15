@@ -2111,6 +2111,13 @@ BLOCKED_DIRECTION_TRIPLES = {
     # keltner_compression_expansion_eth_v1 LONG = 27% WR -3.6%; SHORT 1/1 OK.
     # Same Keltner family pattern as above.
     ("CRYPTO", "keltner_compression_expansion_eth_v1", "LONG"),
+    # 2026-05-15 FOREX LONG-side autopsy (reports/forex_mutation_autopsy_20260515.md):
+    # FOREX LONG n=119 WR 29.4% PF 0.80 is the class drag; SHORT PF 8.11.
+    # Block the named LONG losers only — forex-rsi-ema-scout LONG (PF 1.68)
+    # and the entire SHORT side stay untouched so the class is not starved.
+    ("FOREX", "fx_smart_carry_trade_momentum", "LONG"),  # n=24 WR 20.8% PF 0.47
+    ("FOREX", "dxy-reversal-scout", "LONG"),             # n=10 WR 20.0% PF 0.44
+    ("FOREX", "MeanReversionBB", "LONG"),                # LONG PF 0.22; SHORT stays
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
@@ -4759,6 +4766,31 @@ def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
     return True
 
 
+_PENNY_MEME_CLASSES = frozenset({"MEMECOIN", "PENNY_STOCK"})
+
+
+def passes_penny_meme_class_gate(pick: Dict[str, Any]) -> bool:
+    """Class-wide penny/meme gate (2026-05-15).
+
+    Returns False for any pick whose ``asset_class`` is MEMECOIN or
+    PENNY_STOCK (case-insensitive). The repo previously had only
+    strategy-PAIR blocks for MEMECOIN — ``PENNY_STOCK`` was entirely
+    ungated, so any strategy emitting a penny-stock pick passed.
+
+    Kill-switch: ``PENNY_MEME_CLASS_GATE_ENABLED=0`` disables the gate
+    (returns True for everything). Default is enabled.
+    """
+    import os as _os_pmg
+
+    enabled = (
+        _os_pmg.environ.get("PENNY_MEME_CLASS_GATE_ENABLED", "1") or "1"
+    ) not in ("0", "false", "FALSE", "False")
+    if not enabled:
+        return True
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+    return ac not in _PENNY_MEME_CLASSES
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -4787,6 +4819,40 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if is_corrupted_outcome_row(pick):
         logger.debug("Pick rejected: known corrupted outcome row")
         return False
+
+    # Class-wide penny/meme gate (2026-05-15). MEMECOIN had only
+    # strategy-PAIR blocks; PENNY_STOCK was entirely ungated. Reject both
+    # classes outright. Kill-switch: PENNY_MEME_CLASS_GATE_ENABLED=0.
+    try:
+        if not passes_penny_meme_class_gate(pick):
+            logger.debug(
+                "Pick rejected: penny/meme class-wide gate (symbol=%s class=%s)",
+                symbol, pick.get("asset_class"))
+            return False
+    except Exception:
+        pass  # fail-open: never break admission on this gate
+
+    # Direction-triple gate (2026-05-15). BLOCKED_DIRECTION_TRIPLES
+    # historically only scrubbed aggregation rows (_is_historical_blocked_pick)
+    # — it never rejected new emissions, despite the dict's own comment saying
+    # it should. Wire it at admission: FOREX LONG losers + the pre-existing
+    # CRYPTO anti-edge triples are now hard-blocked. Kill-switch:
+    # DIRECTION_TRIPLE_GATE_DISABLED=1. Fail-open.
+    try:
+        import os as _os_dtg
+        if _os_dtg.environ.get(
+            "DIRECTION_TRIPLE_GATE_DISABLED", "0"
+        ) not in ("1", "true", "TRUE", "True"):
+            _dtg_class = str(pick.get("asset_class", "") or "").strip().upper()
+            _dtg_strat = str(pick.get("strategy", "") or "").strip()
+            _dtg_dir = _normalize_direction(pick.get("direction", ""))
+            if _dtg_dir and (_dtg_class, _dtg_strat, _dtg_dir) in BLOCKED_DIRECTION_TRIPLES:
+                logger.debug(
+                    "Pick rejected: BLOCKED_DIRECTION_TRIPLES %s/%s/%s",
+                    _dtg_class, _dtg_strat, _dtg_dir)
+                return False
+    except Exception:
+        pass  # fail-open: never break admission on this gate
 
     # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md

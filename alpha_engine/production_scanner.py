@@ -5906,6 +5906,26 @@ def main():
     # 6n. Write enriched active picks back to active_picks.json
     #     Runs AFTER kill list enforcement so killed picks don't persist on disk.
     if active:
+        # Enforce per-source CRYPTO volume caps on the scanner emit path too.
+        # smart_picks_engine already calls enforce_cap; production_scanner
+        # previously bypassed it (2026-05-15 fix). Pure filter — trims the
+        # lowest-scored excess from over-represented (source, class) cohorts.
+        try:
+            try:
+                from per_source_volume_cap import enforce_cap as _enforce_volume_cap
+            except ImportError:
+                from alpha_engine.per_source_volume_cap import (
+                    enforce_cap as _enforce_volume_cap,
+                )
+            _pre_cap = len(active)
+            active = _enforce_volume_cap(active)
+            if len(active) != _pre_cap:
+                print(
+                    f"  [VOLUME-CAP] Trimmed {_pre_cap - len(active)} picks "
+                    f"(per-source CRYPTO share cap)"
+                )
+        except Exception as _vc_err:
+            print(f"  [VOLUME-CAP] skipped (non-fatal): {_vc_err}")
         try:
             from forward_validator import save_active_picks
 
