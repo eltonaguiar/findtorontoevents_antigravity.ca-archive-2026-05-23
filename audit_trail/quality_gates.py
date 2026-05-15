@@ -4455,8 +4455,18 @@ _SOURCE_SYSTEM_SCORES = {
     # 2026-05-09: NEW source distinct from blocked mercury2_fast.
     # n=74, WR 16.2%, PF 2.34, sum +116.5% — paradoxical low WR + high PF =
     # asymmetric wins (few big wins outweigh many small losses). Worth +12.
-    "mercury2": 12,
+    # 2026-05-15: DOWNGRADED +12→0. Live audit n=144, WR=38.2%, avg_pnl=+0.15%.
+    # Low WR despite positive avg_pnl (asymmetric wins) — neutral routing weight.
+    # Original n=74 was too thin; n=144 is verdict-grade and shows WR well below 50%.
+    "mercury2": 0,
     "contrarian_consensus": 8,  # NEW: BNBUSDT SHORT +3.96% (biggest single active winner, score was 0!)
+    # 2026-05-15: NEW DRAG SOURCES identified from n=2891 CRYPTO closed audit.
+    # copy_trader_highscore: n=99, WR=30.3%, avg_pnl=-0.23% — was not in dict (default 0).
+    # Heavy WR drag: -22pp below system average. Adding penalty to reduce routing weight.
+    "copy_trader_highscore": -18,
+    # regime_terminal: n=65, WR=32.3%, avg_pnl=-0.05% — was not in dict (default 0).
+    # Low WR across 65 CRYPTO trades. Adding penalty.
+    "regime_terminal": -15,
     # Underperformers / Drains (penalty)
     "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
     "quan_engine": -15,  # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
