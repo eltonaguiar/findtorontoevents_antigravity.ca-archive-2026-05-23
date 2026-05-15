@@ -1317,5 +1317,47 @@ This session demonstrates the most dangerous failure mode of multi-AI consensus:
 - Before trusting an AI's "convergent" finding, ask: did all AIs read the same input file? If yes, that's correlated noise, not independent signal.
 - M-053 (4-AI stat-validation cross-check) must **rotate the input file** per engine to avoid this trap.
 
+## 2026-05-15 — REVERSAL 3: FUTURES is also a deliberate kill, not unwired. Only BOND survives.
+
+Verified actions #2 (FUTURES gate) and #3 (BOND scanner) directly via grep of `audit_trail/quality_gates.py`:
+
+### FUTURES — 0/14 emitting is DELIBERATE (drain kill)
+
+| Line | Entry | Meaning |
+|---|---|---|
+| `quality_gates.py:1317` | `BLOCKED_ASSET_CLASSES = set()` | class-level block removed 2026-04-16 (caused data starvation) |
+| `quality_gates.py:1611-1617` | 7 `(strategy, "FUTURES")` pairs blocked | connors_rsi2, hyperopt_connors_rsi2, mean_reversion_bollinger, extreme_oversold_bounce, vix_reversal, futures_mean_reversion, ema_stack_momentum — all 0% WR |
+| `quality_gates.py:1916` | `("FUTURES", "futures_momentum")` | 7d WR 4% vs 42% baseline |
+| `quality_gates.py:2006-2013` | `("FUTURES", "multi_asset_copytrader")` | "n=157, WR=2.5% → critical drain, surgical block" |
+
+⇒ FUTURES isn't unwired by accident — **every emitter (strategy + source) is individually blocked because the class genuinely drained at 2.5% WR.** Matches memory `project_futures_kill_without_replacement`. Action #2 ("wire FUTURES gate") is **invalid** — the gate works fine, FUTURES needs **NEW strategies**, not gate-wiring. Rollback note already at `:2010-2013`: run `tools/mutation_analysis.py` first if FUTURES is rebuilt.
+
+### BOND — 2/14 emitting IS a genuine scanner-coverage gap (action #3 SURVIVES)
+
+| Line | Entry | Meaning |
+|---|---|---|
+| `quality_gates.py:1987` | `("BOND", "alpha_engine_fast")` | only ONE strategy-pair blocked |
+| — | no `BOND` in `BLOCKED_ASSET_CLASSES` | class is alive |
+| `quality_gates.py:5218` | `_is_bond_etf_exempt` | BOND/ETF given thin-sample exemption (Phase 3, PF 1.72/WR 50%) |
+
+⇒ BOND class is alive and even exempted for being thin. Only `alpha_engine_fast` is blocked for BOND. So **only TLT/HYG emitting (2/14) is a real scanner gap, not a kill.** Action #3 (expand `bond_scanner.py` to the full 14-symbol roster) is the **one genuinely actionable code item** from the original shortlist.
+
+**Caveat before editing bond_scanner:** adding 12 untested BOND symbols floods the system with picks that have n=0 history. The Tier-2 n≥100 floor means they won't size up, but they WILL consume scan budget. Expansion should be **staged** — add 3-4 symbols, accrue n≥50, then add the rest. Not a one-shot 14-symbol dump.
+
+### Final session tally — 3 reversals, 1 survivor
+
+| Original action | Verdict | Why |
+|---|---|---|
+| 1. CT=F emitter unblock | ❌ REVERSED | deliberately blacklisted (Phase 2-D, WR 8.3%/n=12) |
+| 2. realized_pnl_pct schema fix | ❌ DEMOTED | dead-code fallback chain, no data bug |
+| 2b. FUTURES gate wiring | ❌ REVERSED | every emitter deliberately blocked (2.5% WR drain) |
+| 3. bond_scanner expansion | ✅ SURVIVES | genuine scanner gap; class alive + exempted |
+| 4. COMMODITY blacklist audit | ✅ VALID | Phase 2-D killed 7/7 — if cotton kill wrong, others may be |
+| 5. MySQL ghost purge | ✅ VALID | hygiene, separate from local resolver |
+
+**The deepest meta-finding of the session:** the "thin/dead asset class" framing — repeated by Grok, the master plan, and this session's own first-pass analysis — is **mostly wrong**. CRYPTO/EQUITY/ETF/FOREX have healthy universes. COMMODITY and FUTURES are *deliberately* shrunk by kill protocols that already ran. The system is not leaking from un-wired gates; it is doing exactly what its kill protocols told it to do. **The real gap is kill-WITHOUT-replacement** — when a class drains, the protocol kills the bad strategies but no process generates new ones. That is the M-052 (PBO/CPCV harness) + strategy-generation gap, not a wiring bug.
+
+**Single highest-leverage next action:** build a **strategy-replacement pipeline** that triggers when a class/strategy gets killed — auto-spawn a deep-dive subagent that proposes 3 replacement strategies (from the free-data + academic-signal library in the Phase-2 table above), backtests them, and queues survivors. Without this, every kill permanently shrinks the tradeable universe and the system slowly starves. This is why the project has been "stuck in paper trading for months": kills outpace births.
+
 
 
