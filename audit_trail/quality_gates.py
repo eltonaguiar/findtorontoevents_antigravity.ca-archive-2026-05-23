@@ -340,7 +340,7 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
 #   but must now pass additional quality gates beyond score
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
 SMART_PICKS_MIN_SCORE_FOREX = 40  # LOWERED 55->40 (2026-05-03): Phase 1 remediation — proven strategies score 30-45, floor was unreachable without crypto boosters
-SMART_PICKS_MIN_SCORE_COMMODITY = 40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — achievable range 30-55, floor=60 was silent zero
+SMART_PICKS_MIN_SCORE_COMMODITY = 30  # LOWERED 60->30 (2026-05-15): Align with MIN_ELITE_SCORE_BY_CLASS["COMMODITY"]=30. Achievable range 30-55.
 # Antigravity P2 diagnosis. Floor=60 was unreachable: commodity strategies
 # can't accumulate score booster enrichment (score_booster has crypto-only
 # guards in MTF + ensemble gates), so achievable score range is ~30-55.
@@ -362,7 +362,7 @@ ASSET_CLASS_SMART_THRESHOLDS = {
     "CRYPTO": {"min_score": 65.0, "min_fwr": 0.62, "min_trades": 10},
     "EQUITY": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 5},
     "FOREX": {"min_score": 40.0, "min_fwr": 0.46, "min_trades": 3},
-    "COMMODITY": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 0},
+    "COMMODITY": {"min_score": 30.0, "min_fwr": 0.50, "min_trades": 0},
     "FUTURES": {"min_score": 45.0, "min_fwr": 0.50, "min_trades": 0},
     "BOND": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
     "ETF": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 0},
@@ -1902,6 +1902,22 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "crypto_soc_proxy_decoupling"),
     ("CRYPTO", "crypto_soc_delta_divergence"),
     ("CRYPTO", "crypto_soc_orderflow_absorption"),
+    # ── 2026-05-15 baby_strats overfit quarantine (9 remaining, user-approved) ──
+    # fwd_vs_bt_divergence flags + money-maker-ready audit (20260515T211949Z):
+    # backtest WR 49-66% vs forward WR 33-41% across all 9. Severity scores 4.15-4.87.
+    # Base-name blocks above catch future emissions without the _aXX_v1 suffix;
+    # these explicit variants block currently-live suffixed picks.
+    # Refs: reports/money_maker_ready_20260515T211949Z.md §5,
+    #       reports/baby_strats_overfit_quarantine_proposal_2026_05_10.md
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a04_v1"),  # severity 4.87
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a03_v1"),  # severity 4.86
+    ("CRYPTO", "crypto_adx_pullback_trendresume_v1"),       # severity 4.84, WR 14.3%
+    ("CRYPTO", "crypto_soc_delta_divergence_a02_v1"),       # severity 4.73
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a08_v1"),   # severity 4.71
+    ("CRYPTO", "crypto_soc_proxy_decoupling_a07_v1"),       # severity 4.64
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a02_v1"),   # severity 4.37
+    ("CRYPTO", "crypto_choppiness_regime_switch_v1"),        # severity 4.35
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a09_v1"),   # severity 4.15
     # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
     # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
     #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
@@ -4854,6 +4870,46 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on this gate
 
+    # ── FOREX class-wide hard disable (2026-05-15) ──
+    # Empirical: PF 0.29 / WR 46.1% / PnL -1026%. Block all new FOREX emissions.
+    # Lift condition: carry-factor backtest clears PF>1.0 + WR>45% over 30d OOS.
+    # Kill-switch: FOREX_HARD_DISABLE=0
+    try:
+        import os as _os_fhd
+        if _os_fhd.environ.get("FOREX_HARD_DISABLE", "1") not in ("0", "false", "FALSE", "False"):
+            _ac_fhd = str(pick.get("asset_class", "") or "").strip().upper()
+            if _ac_fhd == "FOREX":
+                logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (class-wide halt)")
+                return False
+    except Exception:
+        pass  # fail-open
+
+    # ── CRYPTO dynamic quarantine (2026-05-15) ──
+    # Loads audit_dashboard/data/crypto_quarantine.json for runtime-added strategy blocks.
+    # Complements static BLOCKED_ASSET_STRATEGY_PAIRS for strategies identified via
+    # dashboard cron (>40% CRYPTO volume share + PF<1.0). Kill-switch: CRYPTO_QUARANTINE=0
+    try:
+        import os as _os_cq
+        if _os_cq.environ.get("CRYPTO_QUARANTINE", "1") not in ("0", "false", "FALSE", "False"):
+            _ac_cq = str(pick.get("asset_class", "") or "").strip().upper()
+            if _ac_cq == "CRYPTO":
+                import json as _json_cq
+                _cq_path = os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "audit_dashboard", "data", "crypto_quarantine.json",
+                )
+                if os.path.exists(_cq_path):
+                    with open(_cq_path, "r", encoding="utf-8") as _cqf:
+                        _cq_data = _json_cq.load(_cqf)
+                    _cq_strategies = set(str(s).lower() for s in _cq_data.get("quarantined", []))
+                    _strat_cq = str(pick.get("strategy", "") or "").strip().lower()
+                    if _strat_cq and _strat_cq in _cq_strategies:
+                        logger.debug(
+                            "Pick rejected: CRYPTO dynamic quarantine strategy=%s", _strat_cq)
+                        return False
+    except Exception:
+        pass  # fail-open
+
     # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
     # reproduces a directional inversion on CRYPTO:
@@ -4882,6 +4938,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     return False
     except Exception:
         # Fail-open: if the guard itself errors, do not block picks.
+        pass
+
+    # ── Phase J: ML Calibration Auto-Quarantine (all asset classes, 2026-05-15) ──
+    # High raw confidence (≥0.9) is in the inverted tail — empirical WR drops to ~14%.
+    # OPT-IN: default OFF pending a linked evidence report (set ML_CONFIDENCE_QUARANTINE_ENABLED=1).
+    try:
+        import os as _os_mlq
+        if (_os_mlq.environ.get("ML_CONFIDENCE_QUARANTINE_ENABLED", "0")
+                not in ("0", "false", "FALSE", "False")):
+            _conf_mlq = _normalize_confidence(pick.get("confidence", 0))
+            if _conf_mlq >= 0.90:
+                logger.debug(
+                    "Pick rejected: confidence=%.3f >= 0.90 (Phase J quarantine)",
+                    _conf_mlq)
+                return False
+    except Exception:
         pass
 
     # ── KS concept-drift auto-pause gate (2026-05-14) ──
@@ -5733,12 +5805,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 )
                 return False
 
-    # NS-E: FOREX hard-disable until carry-factor (Edge #14) rehab.
-    # Class PF=0.29 / -1026% PnL on n=1355. FOREX_MIN_SCORE=70 admission
-    # gate already raised; this is the belt-and-suspenders disable.
-    # Off-by-default to preserve current sizing; user flips env to enable.
+    # NS-E / M-007: FOREX hard-disable until carry-factor (Edge #14) rehab.
+    # PF=0.87 / sizing_allowed bug fixed 2026-05-15 (dashboard_generator:5455).
+    # Default flipped ON (was "0") per user approval 2026-05-15: no FOREX
+    # emissions until carry backtest achieves PF>1.0 / WR>45 / n>30.
+    # Override: FOREX_HARD_DISABLE=0 to re-enable after carry ships.
     if str(asset_class).upper() == "FOREX" and _truthy(
-        os.environ.get("FOREX_HARD_DISABLE"), "0"
+        os.environ.get("FOREX_HARD_DISABLE"), "1"
     ):
         pick["_hf_quality_gate_reason"] = "ns_e_forex_hard_disable"
         logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (NS-E rehab gate)")
@@ -6523,6 +6596,43 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             return False
     except Exception:
         pass  # fail-open: never break smart gate on PCG-5 error
+
+    # ── per_class_trainer shadow mode (2026-05-15, Wire-Up Rule compliance) ──
+    # Predicts per-asset-class pick quality using ML model trained on closed picks.
+    # SHADOW ONLY: never rejects; logs prediction to ml_gatekeeper/data/per_class_gates.json
+    # for 30-day data collection. Enforce after 30d with PER_CLASS_ML_ENFORCE=1.
+    # Individual try/except — failure here never masks pcg5_gates below.
+    try:
+        if os.environ.get("PER_CLASS_ML_SHADOW", "1") == "1":
+            from ml_gatekeeper.per_class_trainer import predict_quality as _pct_predict
+            _pct_ac = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+            _pct_result = _pct_predict(pick, _pct_ac)
+            pick["_ml_per_class_score"] = _pct_result.get("ml_per_class_score")
+            pick["_ml_per_class_pass"] = _pct_result.get("ml_per_class_pass")
+            pick["_ml_per_class_status"] = _pct_result.get("ml_per_class_status", "shadow")
+            if os.environ.get("PER_CLASS_ML_ENFORCE", "0") == "1":
+                if _pct_result.get("ml_per_class_pass") is False:
+                    pick["_hf_quality_gate_reason"] = "per_class_ml_gate"
+                    logger.debug(
+                        "Smart gate: per_class_ml_gate REJECT ac=%s score=%.3f thr=%.3f",
+                        _pct_ac,
+                        _pct_result.get("ml_per_class_score", 0) or 0,
+                        _pct_result.get("ml_per_class_threshold", 0) or 0,
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: shadow only — no pick ever rejected on import failure
+
+    # ── pcg5_gates shadow log (2026-05-15, wire-up via pcg5_gates.py) ──
+    # Evaluates G1-G5 portfolio gates and writes to pcg5_log.json without rejecting.
+    # Individual try/except so pcg5 failure never masks per_class_trainer above.
+    try:
+        from audit_trail.pcg5_gates import passes_pcg5_gate as _pcg5_shadow
+        _pcg5_shadow_result = _pcg5_shadow(pick)
+        pick["_pcg5_verdict"] = _pcg5_shadow_result.get("verdict", "APPROVE")
+        pick["_pcg5_gates_triggered"] = _pcg5_shadow_result.get("gates_triggered", [])
+    except Exception:
+        pass  # fail-open: shadow only
 
     return True
 

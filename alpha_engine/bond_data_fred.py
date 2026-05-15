@@ -281,6 +281,8 @@ def fetch_fred_series(
 def fetch_bond_bundle(lookback_days: int = 365,
                       series: Optional[list[str]] = None) -> dict[str, list[dict]]:
     """Pull the full curated BOND series bundle for the last N days."""
+    if os.environ.get("SKIP_FRED", "0").strip() == "1":
+        return {sid: [] for sid in (series or list(FRED_SERIES.keys()))}
     end = datetime.utcnow().date()
     start = end - timedelta(days=lookback_days)
     ids = series or list(FRED_SERIES.keys())

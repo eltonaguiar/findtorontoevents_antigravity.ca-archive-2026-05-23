@@ -9,6 +9,9 @@ on:
 env:
   PYTHONUNBUFFERED: 1
 
+permissions:
+  contents: write
+
 jobs:
   health-check:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
@@ -274,6 +277,8 @@ jobs:
           fi
       
       - name: Commit health reports
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config --local user.email "health-bot@github.com"
           git config --local user.name "Health Check Bot"

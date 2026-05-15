@@ -93,7 +93,7 @@ def main():
     print("=== SAFE ORPHAN RESOLVER (dry-run) ===")
     conn = pymysql.connect(
         host="mysql.50webs.com", user="ejaguiar1_stocks",
-        password="stocks", db="ejaguiar1_stocks",
+        password="stocks123", db="ejaguiar1_stocks",
         connect_timeout=15, read_timeout=180,
     )
     cur = conn.cursor()

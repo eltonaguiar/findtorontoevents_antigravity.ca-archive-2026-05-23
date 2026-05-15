@@ -74,6 +74,8 @@ v = evaluate_pick(my_pick, all_positions=cross_account_positions)
 
 5 gates run: REGIME_DIRECTIONAL (Gate 1), CROSS_ACCOUNT_NET_POSITION (Gate 2), CONCENTRATION_REJECT (Gate 3), PROFIT_LOCK_SCAN (Gate 4), CROSS_CLASS_CORRELATION_DEMOTE (Gate 5). Full spec: `DAILY_IDEAS.MD` 2026-05-12 PCG-5 entry.
 
+**Canonical PCG-5 implementation (2026-05-15):** `audit_trail/pcg5_gates.py` — `passes_pcg5_gate()`. Shadow mode active (`PCG5_SHADOW_MODE=1`). Log: `audit_dashboard/data/pcg5_log.json`. Activate live mode: `PCG5_SHADOW_MODE=0` after 30-day observation confirms gate logic is sound.
+
 ### Step 2: Set Order Type to Market
 ```
 mcp__tradingview-desktop__ui_click(by="text", value="Market")

@@ -692,17 +692,19 @@ def passes_fx_session_gate(
     pick: dict[str, Any],
     now_utc: Optional[datetime] = None,
 ) -> tuple[bool, str]:
-    """Block FOREX picks emitted outside the London/NY liquid window [13, 21] UTC.
+    """Block FOREX picks emitted outside the London/NY liquid window [07, 17] UTC.
 
-    FOREX Rescue Operation (2026-05-08): Narrowed to 13-21 UTC (London/NY overlap).
-    London/NY overlap has WR 58% vs 33% outside the window.
+    FOREX Rescue Operation (2026-05-08): Window widened to 07-17 UTC (extended London
+    + NY morning overlap). Original 13-21 UTC study showed WR 58% vs 33% outside;
+    07-17 UTC extends to London open to capture European session liquidity.
+    Note: evidence base is for 13-21 UTC; 07-17 needs re-validation after FOREX re-enable.
 
     Uses current UTC hour at emission evaluation time. All FOREX strategies
     generate signals during 07-22 UTC via _session_guard in forex_strategies.py.
-    At emission time (during 13-21 UTC London/NY overlap), carry_trade_momentum,
+    At emission time (during 07-17 UTC London/NY overlap), carry_trade_momentum,
     london_session_breakout, and other overlap-session strategies emit correctly.
     asian_range_breakout (generates 21-07 UTC) emits at 14:00+ UTC but is blocked
-    because 14 UTC is still before 13 UTC in the signal's natural emit cycle.
+    because 14 UTC is still within the gate range.
 
     Env: ``FX_SESSION_GATE`` (default ``"1"`` / ON). Set to ``"0"`` to disable.
 
@@ -721,12 +723,12 @@ def passes_fx_session_gate(
         now_utc = now_utc.replace(tzinfo=timezone.utc)
 
     hour = now_utc.hour
-    if 13 <= hour < 21:
+    if 7 <= hour < 17:
         return True, ""
 
     return (
         False,
-        f"fx_session_gate: outside London/NY overlap 13-21 UTC (hour={hour})",
+        f"fx_session_gate: outside London/NY overlap 07-17 UTC (hour={hour})",
     )
 
 

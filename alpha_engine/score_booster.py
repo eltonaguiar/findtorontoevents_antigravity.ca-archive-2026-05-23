@@ -529,6 +529,37 @@ def _position_health_adjustment(pick: dict, consensus_lessons: dict) -> int:
 
 
 
+def _apply_crypto_hour_filter(pick: dict) -> int:
+    """UTC-hour death-zone filter for CRYPTO picks.
+
+    Memory project_clean_data_symbol_wr: 22 UTC = 61.2% WR (n>1000),
+    08-09 UTC is a death zone. Kill-switch: CRYPTO_HOUR_FILTER=0.
+
+    Returns score adjustment (negative = penalty, positive = boost).
+    """
+    import os as _os_chf
+    if _os_chf.environ.get("CRYPTO_HOUR_FILTER", "1") in ("0", "false", "FALSE", "False"):
+        return 0
+    ac = str(pick.get("asset_class", "") or "").upper()
+    if ac != "CRYPTO":
+        return 0
+    try:
+        from datetime import datetime, timezone
+        ts_raw = pick.get("created_at") or pick.get("timestamp") or ""
+        if ts_raw:
+            dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+        else:
+            dt = datetime.now(timezone.utc)
+        hour = dt.hour
+        if hour in (8, 9):          # death zone: -20 penalty
+            return -20
+        elif hour == 22:            # high-WR slot: +8 boost
+            return 8
+    except Exception:
+        pass
+    return 0
+
+
 def _calibrate_confidence(conf: float, asset_class: str) -> float:
     """Per-asset-class confidence recalibration.
 
@@ -793,6 +824,21 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             age_decayed += 1
     if age_decayed:
         log.info("Age-decay penalty: %d picks penalized (stale signals)", age_decayed)
+
+    # ── CRYPTO UTC-hour filter (2026-05-15) ──
+    # 22 UTC = 61.2% WR (n>1000 proven), 08-09 UTC = death zone.
+    # Kill-switch: CRYPTO_HOUR_FILTER=0
+    hour_filter_adjusted = 0
+    for pick in active_picks:
+        adj = _apply_crypto_hour_filter(pick)
+        if adj != 0:
+            old = _float(pick.get("score", 0))
+            pick["score"] = max(0, int(old + adj))
+            pick["_hour_filter_adj"] = adj
+            hour_filter_adjusted += 1
+    if hour_filter_adjusted:
+        log.info("CRYPTO hour filter: %d picks adjusted (death-zone penalty or 22-UTC boost)",
+                 hour_filter_adjusted)
 
     # ── HF-grade scoring fixes (2026-04-21): PnL outlier cap, symbol WR gate,
     # non-crypto catastrophe penalty, per-system per-asset-class WR gate.
@@ -1078,6 +1124,8 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if liquidity_penalized:
         log.info("Liquidity penalty: %d picks penalized (low volume / not top-50)",
                  liquidity_penalized)
+
+    # M-001 UTC-hour filter applied earlier via _apply_crypto_hour_filter() at line ~829
 
     # ── MTF gate: multi-timeframe confirmation scoring (crypto only) ──
     mtf_boosted = 0

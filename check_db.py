@@ -1,6 +1,6 @@
 import pymysql
 try:
-    c=pymysql.connect(host='mysql.50webs.com', user='ejaguiar1_stocks', password='stocks', database='ejaguiar1_stocks')
+    c=pymysql.connect(host='mysql.50webs.com', user='ejaguiar1_stocks', password='stocks123', database='ejaguiar1_stocks')
     cur=c.cursor()
     cur.execute('SELECT source_system, COUNT(*) FROM trading_picks GROUP BY source_system')
     print("Database Contents by Source System:")

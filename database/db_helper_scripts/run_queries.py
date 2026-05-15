@@ -5,7 +5,7 @@ import json
 def q(sql, params=()):
     conn = pymysql.connect(
         host='mysql.50webs.com', database='ejaguiar1_backtests',
-        user='ejaguiar1_backtests', password='backtests',
+        user='ejaguiar1_backtests', password='backtests123',
         cursorclass=pymysql.cursors.DictCursor,
         read_timeout=15, connect_timeout=10
     )

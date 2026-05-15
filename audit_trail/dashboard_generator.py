@@ -5452,7 +5452,9 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "thin_sample": "thin",
             "candidate": "candidate",
         }.get(status, "stable")
-        sizing_allowed = status in ("stable", "watch")
+        # PF<1.0 means gross losses exceed gross wins; never allow sizing
+        # regardless of "watch" status (2026-05-15, M-048 FOREX cold-start gap).
+        sizing_allowed = status in ("stable", "watch") and (pf is None or pf >= 1.0)
         out[ac] = {
             "status": status,
             "sample_tier": sample_tier,

@@ -430,6 +430,10 @@ The `audit-dashboard.yml` workflow has a **push trigger on main** that auto-depl
 | `.github/scripts/assert_no_conflict_markers.sh` | Conflict marker safety check |
 | `.github/scripts/safe_push.sh` | Safe git push helper |
 | `paper_trading/strategies/**` | Walk-forward elite & paper trading strategies |
+| `tools/db_freshness_check.py` | DB freshness guardian (live picks / resolver / backtests) |
+| `tools/cross_db_consistency.py` | Cross-DB strategy key consistency audit |
+| `.github/workflows/db-freshness-guardian.yml` | Hourly DB freshness CI gate |
+| `.github/workflows/cross-db-audit.yml` | Daily cross-DB consistency audit |
 | `.github/workflows/audit-dashboard.yml` | The workflow file itself |
 
 > **Note:** All workflow-invoked scripts are now listed above. Previously some were covered only by the hourly cron; as of 2026-04-17 all pipeline scripts are in `push.paths` so changes auto-deploy on push to main.

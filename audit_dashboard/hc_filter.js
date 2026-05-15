@@ -25,8 +25,8 @@ var HC_GATE_PARAMS_EMBEDDED = {
   scoreCompoundFloor: 45,  // 2026-04-30: lowered 50->45 per reports/EDGE_ANALYSIS_2026_04_30.md
   scoreCompoundTrustMin: 8,
   trustTierBlacklist: ['SANDBOX', 'UNPROVEN', 'PROBATION', 'DEMOTED'],
-  trustScoreMinCrypto: 4,
-  trustScoreMinOther: 5,
+  trustScoreMinCrypto: 6,   // 2026-05-15: raised 4→6 — confidence anti-predictive on CRYPTO (IC=-0.14); trust_score is the correct signal
+  trustScoreMinOther: 6,    // 2026-05-15: raised 5→6 — TRUSTED tier floor (0-10 scale); 6 = institutional minimum conviction
   forwardTradesMin: 5,
   forwardWRMinPct: 55,
   // 2026-05-01: FIXED impossible FWD WR floors per asset-class reality check.
