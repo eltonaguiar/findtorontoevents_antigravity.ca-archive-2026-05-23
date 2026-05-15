@@ -379,7 +379,13 @@ def scan(watchlist: Optional[list[str]] = None,
 
     logger.info("Scan complete: %d picks from %d symbols", len(picks), len(data))
 
-    if save and picks:
+    # Always write the output file when save is requested — including the
+    # 0-pick case. A 0-pick cycle (all symbols delisted, or no setups) must
+    # still produce a valid {count: 0, picks: []} file: the runner workflow
+    # `git add`s this path and hard-fails (exit 128 "did not match any
+    # files") if it is absent, and downstream readers get a fresh empty
+    # result instead of stale data.
+    if save:
         _save_picks(picks)
 
     return picks
