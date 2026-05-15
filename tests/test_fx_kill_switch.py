@@ -123,7 +123,7 @@ class TestCheckStrategyForKill(unittest.TestCase):
         self.assertIn('Not a FOREX', reason)
 
     def test_zero_wr_kill_rule(self):
-        stats = {'n_closed': 20, 'win_rate': 0, 'profit_factor': 0, 'decay_pp': 0}
+        stats = {'n_closed': 30, 'win_rate': 0, 'profit_factor': 0, 'decay_pp': 0}
         should_kill, reason = check_strategy_for_kill('some_forex_strategy', stats)
         self.assertTrue(should_kill)
         self.assertIn('Zero WR', reason)
@@ -143,4 +143,4 @@ class TestKnownToxicStrategies(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()
+    unittest.main()
