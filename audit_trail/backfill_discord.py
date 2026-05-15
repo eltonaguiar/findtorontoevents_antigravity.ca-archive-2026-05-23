@@ -47,11 +47,16 @@ def derive_asset_class(s):
 
 
 def main():
-    conn = pymysql.connect(
-        host="mysql.50webs.com", user="ejaguiar1_stocks",
-        password="stocks123", database="ejaguiar1_stocks",
-        connect_timeout=15, autocommit=True,
-    )
+    try:
+        from tools.db_env import get_stocks_creds
+        _creds = get_stocks_creds()
+    except Exception:
+        import logging as _lg
+        _lg.getLogger(__name__).warning("get_stocks_creds() failed — check DB_PASS_STOCKS env var")
+        _creds = dict(host="mysql.50webs.com", user="ejaguiar1_stocks",
+                      password="", database="ejaguiar1_stocks",
+                      connect_timeout=15, autocommit=True)
+    conn = pymysql.connect(**{**_creds, "autocommit": True})
     cur = conn.cursor()
     total_inserted = 0
 

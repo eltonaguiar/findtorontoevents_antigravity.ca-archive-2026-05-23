@@ -291,19 +291,20 @@ def backfill_predictions(cur):
 
 def main():
     # Resolve credentials via tools.db_env so the 2026-05-13 rotation
-    # (DB_PASS_STOCKS) is picked up. Previous hardcoded password="stocks"
+    # (DB_PASS_STOCKS) is picked up. Previous hardcoded password="stocks123"
     # broke after the secret rotation and caused
     # "Packet sequence number wrong - got 4 expected 2" on the auth handshake.
     # See docs/DB_ROTATION_RUNBOOK_2026-05-13.md.
     try:
         from tools.db_env import get_stocks_creds
         creds = get_stocks_creds()
-    except Exception:
-        # Defensive fallback so local one-off runs still work even if env vars
-        # are missing — same shape as the pre-rotation literal.
+    except Exception as _e:
+        import logging as _lg2
+        _lg2.getLogger(__name__).warning(
+            "get_stocks_creds() failed (%s) — set DB_PASS_STOCKS env var; proceeding without password", _e)
         creds = dict(
             host="mysql.50webs.com", user="ejaguiar1_stocks",
-            password="stocks123", database="ejaguiar1_stocks",
+            password="", database="ejaguiar1_stocks",
         )
     creds.setdefault("connect_timeout", 30)
     creds.setdefault("read_timeout", 30)
