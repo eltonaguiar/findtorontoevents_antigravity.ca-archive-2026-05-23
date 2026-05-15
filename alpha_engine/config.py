@@ -209,6 +209,17 @@ TRAILING_STOP: dict[str, float] = {
 TRAIL_ACTIVATE_PCT = 0.04
 
 # ---------------------------------------------------------------------------
+# COT publication-lag correction + MATCH gate (M-008 / M-021)
+# 2026-05-15: 3-calendar-day CFTC publication lag applied to multi_asset_cot
+# effective_date to eliminate look-ahead bias. COT_MATCH_REQUIRED gates
+# COMMODITY picks on commercial-vs-speculator directional opposition.
+# Both flags default ON for COMMODITY; wire-up in quality_gates.passes_active_gate.
+# Env overrides: COT_MATCH_GATE_ENABLED=shadow|1|0, COT_LAG_CORRECTION=1|0.
+# ---------------------------------------------------------------------------
+COT_LAG_CORRECTION: int = 1    # 1 = apply 3-day effective_date lag (default ON)
+COT_MATCH_REQUIRED: int = 1    # 1 = require MATCH verdict for COMMODITY (default ON)
+
+# ---------------------------------------------------------------------------
 # Priority 1: Stop the Bleeding - Junk Signal Filters
 # ---------------------------------------------------------------------------
 # binance_smart_money: 45.8% WR, -0.21% PnL — net loser

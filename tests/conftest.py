@@ -46,3 +46,7 @@ os.environ.setdefault("DRIFT_PAUSE_GATE_ENABLED", "0")  # KS concept-drift auto-
 os.environ.setdefault("BTC_BEAR_LONG_REJECT", "0")  # BTC-bear-regime LONG block
 os.environ.setdefault("ML_CRYPTO_PRED_LONG_REJECT", "0")  # ml_crypto_pred LONG anti-edge
 os.environ.setdefault("CRYPTO_UTC_HOUR_FILTER", "0")  # 08-09 UTC death-zone
+# COT lag-correction + MATCH gate (M-008/M-021). New admission-time gate added
+# with the cot_lag_corrector wiring. Default-disabled in tests; the gate's own
+# tests in tests/test_cot_lag_corrector.py set their own env explicitly.
+os.environ.setdefault("COT_MATCH_GATE_ENABLED", "0")
