@@ -5037,6 +5037,10 @@
       _hydCbs.push(cb);
       if (_hydArmed) return;
       if (document.readyState === 'complete') _hydArm();
+      // _hydArm is passed by reference intentionally — the browser
+      // deduplicates identical (type, callback, capture) listener tuples,
+      // so N callers before `load` fires still yield exactly one _hydArm
+      // invocation. Do NOT wrap _hydArm in an arrow function here.
       else window.addEventListener('load', _hydArm, { once: true });
     };
   }
@@ -5334,7 +5338,16 @@
   // Auth fetch + DOM update gated behind hydration (same reason as above).
   window.__whenReactHydrated__(init);
   window.addEventListener('load', function() { alignWithGear(); });
-  setInterval(function() { ensureSignInIsland(); alignWithGear(); }, 5000);
+  // ensureSignInIsland() -> getRoot() does document.body.appendChild(); the
+  // _signInIslandReady guard (set true only inside the __whenReactHydrated__
+  // callback above) keeps this recurring interval from mutating the body
+  // before hydration — on slow networks the 5 s tick can otherwise race
+  // React's hydrateRoot commit and re-trigger #418. alignWithGear() only
+  // reads/positions an existing node, so it stays ungated.
+  setInterval(function() {
+    if (_signInIslandReady) ensureSignInIsland();
+    alignWithGear();
+  }, 5000);
 })();
 </script>
 <!-- Sign-in in nav (sidebar): button opens same modal -->
