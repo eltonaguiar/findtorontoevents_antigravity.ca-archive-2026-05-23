@@ -14637,6 +14637,82 @@ def generate():
     except Exception as e:  # noqa: BLE001 — fail-open: drift gate never breaks dashboard generation
         log.warning("  Drift-freshness gate failed (non-fatal): %s", e)
 
+    # ── Mercury2 P1/#6 — class lifecycle state machine ──
+    # States: blocked → rehab → candidate → shadow → micro_live → scaled.
+    # Each card gets `lifecycle_state` + `next_gate` (text describing what's
+    # needed to advance) + `lifecycle_reason` (why this state today).
+    #
+    # Mapping is derived from existing fields (status, sizing_allowed, n,
+    # win_rate, profit_factor, max_drawdown, circuit_breaker, drift_decision)
+    # so no new data sources required. Future PRs can override on a per-class
+    # basis from `config/class_lifecycle_state.json` if/when that exists.
+    #
+    # micro_live and scaled are RESERVED — no class is on real money yet;
+    # operator must explicitly opt-in via class_lifecycle_state.json. The
+    # auto-classifier here caps at "shadow" pending that operator step.
+    try:
+        T2_PF = 1.5
+        T2_WR = 50.0
+        T2_MDD = 20.0
+        T2_N = 100
+        for _ac, _card in asset_class_health.items():
+            if not isinstance(_card, dict):
+                continue
+            _status = _card.get("status")
+            _sa = bool(_card.get("sizing_allowed"))
+            _n = _card.get("n") or 0
+            _wr = _card.get("win_rate") or 0
+            _pf = _card.get("profit_factor")
+            _mdd = _card.get("max_drawdown")
+            _cb_breached = bool((_card.get("circuit_breaker") or {}).get("breached"))
+            _drift_paused = bool((_card.get("drift_decision") or {}).get("auto_paused"))
+
+            _state = "unknown"
+            _reason = ""
+            _next_gate = ""
+
+            if _status == "insufficient_data" or _n < 20:
+                _state = "blocked"
+                _reason = f"n={_n} below minimum data floor (need >=20 to enter rehab)"
+                _next_gate = f"accumulate {max(20 - _n, 1)} more closed picks"
+            elif _cb_breached or _drift_paused or _status == "stressed" or not _sa:
+                _state = "rehab"
+                _bits = []
+                if _cb_breached: _bits.append("circuit-breaker breached")
+                if _drift_paused: _bits.append("drift auto-pause active")
+                if _status == "stressed": _bits.append("status=stressed")
+                if not _sa: _bits.append("sizing not allowed")
+                _reason = "; ".join(_bits) or "sizing not yet permitted"
+                _next_gate = "clear breaker + drift + status>=watch"
+            elif _n < T2_N:
+                _state = "candidate"
+                _reason = f"n={_n} below {T2_N}-pick T2 floor (CHARTER s10)"
+                _next_gate = f"accumulate {T2_N - _n} more closed picks"
+            else:
+                # n >= T2_N + not paused — check T2 charter thresholds
+                _t2_pf_ok = isinstance(_pf, (int, float)) and _pf >= T2_PF
+                _t2_wr_ok = isinstance(_wr, (int, float)) and _wr >= T2_WR
+                _t2_mdd_ok = (_mdd is None) or (isinstance(_mdd, (int, float)) and _mdd <= T2_MDD)
+                if _t2_pf_ok and _t2_wr_ok and _t2_mdd_ok:
+                    _state = "shadow"
+                    _reason = f"Tier-2 charter met (PF={_pf}, WR={_wr}, MDD={_mdd}, n={_n})"
+                    _next_gate = "30-pick shadow run with realized Sharpe>=0.7x backtest"
+                else:
+                    _state = "candidate"
+                    _missing = []
+                    if not _t2_pf_ok: _missing.append(f"PF<{T2_PF}")
+                    if not _t2_wr_ok: _missing.append(f"WR<{T2_WR}")
+                    if not _t2_mdd_ok: _missing.append(f"MDD>{T2_MDD}")
+                    _reason = f"n>=100 but T2 thresholds unmet: {', '.join(_missing)}"
+                    _next_gate = "improve PF/WR/MDD to Tier-2 floors or accept Tier-3 sizing cap"
+
+            _card["lifecycle_state"] = _state
+            _card["lifecycle_reason"] = _reason
+            _card["next_gate"] = _next_gate
+        log.info("  asset_class_health lifecycle_state stamped")
+    except Exception as e:  # noqa: BLE001 — fail-open: lifecycle never breaks dashboard
+        log.warning("  Lifecycle state stamping failed (non-fatal): %s", e)
+
     # ── Opt B: Tier-1 walk-forward promotion gate ──
     # Per reports/tradingview_backtest_benchmark_2026-05-11.md. Re-tier any
     # tier2_proven_strategies card that earned "Tier 1" from classic thresholds
