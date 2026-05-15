@@ -7,6 +7,17 @@
 **Core Principle:**  
 One production-grade, diversified asset class with trustworthy forward results beats seven half-baked ones. Cotton (CT=F) is promising but **one symbol**. We must diversify or explicitly cap risk.
 
+## Latest Update (2026-05-15, post deep_dive_cotton_2026-05-15.md + PRs #1060/#1061/#1065/#1068 + swarm)
+
+- The Phase 2-D kill of CT=F was data-flawed: the panel cited 8.3% WR / n=12, but the actual PRE-kill 12 picks resolved to 66.7% WR / PF 3.50 / +32.30% in the resolver-v2 ledger.
+- **Verdict: HOLD_KILLED_PENDING_DATA** (corrected from an earlier REVIVE_SHADOW draft after 3-engine swarm review). Raw n=41 collapses to effective independent n ≈ 3-4 — 39/41 picks share weekly COT signals. 100% SHORT in a downtrend = regime-survivorship risk. No revival until: effective-n ≥ 20 by signal-cluster, regime decomposition passes, friction-adjusted DSR, survivorship check. See `reports/deep_dive_cotton_2026-05-15.md`.
+- The Phase 2-D panel's cited sample sizes do not reconcile with the resolver-v2 ledger at all (GC=F cited n=91 → ledger n=3; CT=F/KC=F cite identical "n=12 WR 8.3%"). Kill verdicts are not reproducible. See `reports/phase2d_kill_audit_2026-05-15.md`.
+- **Real root cause (swarm + peer consensus): kill-threshold mis-calibration** — small-n rolling-window kills with no statistical guardrail; thresholds tuned on in-sample dead strategies → a self-reinforcing ratchet that destroys evidence faster than it accumulates.
+- **M-055 shipped (PR #1068):** `audit_trail/kill_gate.py` — a statistical kill-gate (min-n + binomial p-value + Wilson 95% CI). Replayed against the Phase 2-D kills it blocks 4 of 5 (CL=F/CT=F/KC=F on min-n, SI=F on non-significance). Opt-in sidecar; wire-in is the next step.
+- Correct sequence: **M-055 (done) → wire kill_gate into quality_gates → M-056 incubator → M-057 decouple score_booster from crypto-gating → M-058 auto-spawn last.**
+- Priority shift: EQUITY (VIX-regime 12-1 momentum on clean large-caps) + ETF (sector rotation + VIX gate) as near-term primary pilots. COMMODITY secondary (data hygiene + diversify beyond CT=F; cotton stays HOLD_KILLED). BOND scanner gap (2/14 symbols, TLT 75% concentration) is genuinely actionable.
+- Meta-lesson: 5 senior-quant AIs converged on "cotton = real-money pilot" — all wrong, all reading the same stale inputs. Convergence ≠ verification.
+
 ---
 
 ## 1. Current State Snapshot (Verified, Not Trusted from Old Reports)
