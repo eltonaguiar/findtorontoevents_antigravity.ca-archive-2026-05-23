@@ -5172,6 +5172,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # See ROOT_CAUSE_ANALYSIS_NON_CRYPTO.md Root Cause #6.
     _ac_grade = (pick.get("asset_class") or pick.get("category") or "").upper().strip()
     _is_bond_etf_exempt = _ac_grade in ("BOND", "ETF")
+    # COMMODITY + FUTURES exemption (2026-05-14): COT-based and institutional commodity
+    # strategies naturally score grade D because the elite scoring is calibrated for
+    # crypto momentum picks (requires crypto boosters, Binance liquidity data, etc.).
+    # HG=F (n=168, WR=47%) and PL=F (n=138, WR=44.9%) are Phase 2-D KEEP symbols;
+    # COMMODITY_BLACKLIST already blocks all toxic symbols. The PF=4.03 system-wide
+    # edge is real and these grade-D picks drive it.
+    _is_commodity_futures_exempt = _ac_grade in ("COMMODITY", "COMMODITIES", "FUTURES") and str(
+        pick.get("source_system", "") or ""
+    ).lower() in {
+        "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
+        "cta_replicator",
+    }
+    _is_bond_etf_exempt = _is_bond_etf_exempt or _is_commodity_futures_exempt
     if _pick_grade == "F" and not _is_bond_etf_exempt:
         logger.debug(
             "Pick rejected: elite_grade=%s hard-blocked (%s %s)",
@@ -6078,9 +6091,20 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         "multi_asset_copytrader",  # COMMODITY n=96, WR=93.8% (same audit)
         "commodity_cot_contrarian",  # CFTC COT commercial signal — institutionally validated
     })
+    # COMMODITY_NON_BLACKLIST: symbols that are NOT in COMMODITY_BLACKLIST.
+    # HG=F (n=168 WR=47% KEEP) and PL=F (n=138 WR=44.9% KEEP) — Phase 2-D panel.
+    _COMMODITY_NON_BLACKLIST_SYMBOLS = frozenset({"HG=F", "PL=F"})
+    _sym_for_bypass = str(pick.get("symbol", "") or "").upper()
+    _source_for_bypass = str(pick.get("source_system", "") or "").lower()
     _source_trust_bypass = (
-        _ac == "COMMODITY"
-        and str(pick.get("source_system", "") or "").lower() in _COMMODITY_TRUSTED_SOURCES
+        # COMMODITY class from trusted source
+        (_ac == "COMMODITY" and _source_for_bypass in _COMMODITY_TRUSTED_SOURCES)
+        # OR: FUTURES-classified pick for a known COMMODITY non-blacklisted symbol
+        or (
+            _ac == "FUTURES"
+            and _sym_for_bypass in _COMMODITY_NON_BLACKLIST_SYMBOLS
+            and _source_for_bypass in _COMMODITY_TRUSTED_SOURCES
+        )
     )
 
     if score < _min_score and not _forward_bypass and not _pair_exc_active and not _source_trust_bypass:
