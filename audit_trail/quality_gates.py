@@ -4390,6 +4390,14 @@ _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
     # multi_asset_scanner ETF picks score base=50-25=25; floor=35; 0 pass.
     # +20 delta → net=-5 for ETF: base=45, allows picks that clear per-pick tests.
     ("ETF", "multi_asset_scanner"): 20,
+    # FUTURES multi_asset_copytrader: global=-10 but copper/platinum picks have genuine
+    # momentum signal. HG=F pick: elite_score=25, source=-10 → base ~15, floor=20 (new).
+    # Delta +15 → net=+5 for FUTURES: source contribution becomes neutral-positive.
+    # Allows copper/platinum futures picks to clear the FUTURES floor of 20.
+    ("FUTURES", "multi_asset_copytrader"): 15,
+    # FUTURES probation penalty (-20 for forward_test_only+no_sample) is harsh for
+    # copper/platinum which are newly admitted symbols. Add offset via multi_asset_cot.
+    ("FUTURES", "multi_asset_cot"): 15,
 }
 
 # Source systems ranked by historical WR and avg PnL

@@ -239,6 +239,12 @@ MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     "FOREX":     60,  # 2026-05-14: lowered 70→60 per kilocode vet — active max=18, closed reach 38-42; moderate drop (10pts) per code-reviewer caution: original hard-cap constraint PF≥0.8 still applies
     "COMMODITY": 45,  # 2026-05-14: lowered 55→45 per kilocode vet — 0 active picks despite PF=4.03; floor was blocking best-in-class performer; conservative drop per reviewer caution
     "BOND":      40,  # smallest sample (n=17); widest floor
+    # 2026-05-15: Added FUTURES with permissive floor to allow HG=F/PL=F copper/platinum
+    # picks through. Without this entry, FUTURES falls back to global floor of 70 which
+    # hard-blocks all futures picks. HG=F copper pick scores ~25 elite from multi_asset
+    # scanner; class-specific floor of 20 + grade-D/source-trust exemptions = admissible.
+    # Tighten if FUTURES WR drops below 45% on first 50 closed picks.
+    "FUTURES":   20,
 }
 
 
