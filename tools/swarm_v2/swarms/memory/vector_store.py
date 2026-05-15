@@ -128,21 +128,31 @@ class VectorStore:
         self.persist_dir = persist_dir
         os.makedirs(persist_dir, exist_ok=True)
 
+        self.client = None
+        self.collection = None
         if _HAS_CHROMA:
-            self.client = chromadb.Client(
-                Settings(
-                    chroma_db_impl="duckdb+parquet",
-                    persist_directory=persist_dir,
-                    anonymized_telemetry=False,
+            # Modern chromadb (>=0.5) uses PersistentClient; the legacy
+            # Settings(chroma_db_impl="duckdb+parquet", ...) API raises a
+            # deprecation ValueError. Fall back to in-memory on any failure.
+            try:
+                self.client = chromadb.PersistentClient(path=persist_dir)
+                self.collection = self.client.get_or_create_collection(
+                    collection_name
                 )
-            )
-            self.collection = self.client.get_or_create_collection(collection_name)
-        else:
-            logger.warning(
-                "chromadb unavailable — VectorStore using in-memory fallback "
-                "(no cross-run persistence). Install chromadb for persistence."
-            )
-            self.client = None
+            except Exception as exc:  # noqa: BLE001 - degrade, never crash
+                logger.warning(
+                    "chromadb init failed (%s) — VectorStore using in-memory "
+                    "fallback.",
+                    exc,
+                )
+                self.client = None
+                self.collection = None
+        if self.collection is None:
+            if not _HAS_CHROMA:
+                logger.warning(
+                    "chromadb unavailable — VectorStore using in-memory "
+                    "fallback (no cross-run persistence)."
+                )
             self.collection = _InMemoryCollection()
 
         if _HAS_ST:
