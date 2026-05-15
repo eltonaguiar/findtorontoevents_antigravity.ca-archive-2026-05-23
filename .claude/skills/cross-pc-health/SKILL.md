@@ -33,10 +33,21 @@ echo "Core files OK"
 python tools/protocol_inspect.py health
 ```
 
+## Gateway address (IMPORTANT)
+
+**This desktop's gateway binds on the LAN IP, not loopback.**
+Always use `192.168.2.32:8788` as the primary address. `127.0.0.1:8788` only works if the gateway process is running *in this exact shell session* — it is not reliable and will silently fail when the gateway is running as a background service.
+
+| Context | Address to use |
+|---------|---------------|
+| This desktop (primary) | `http://192.168.2.32:8788` |
+| Laptop / other LAN peer reaching this desktop | `http://192.168.2.32:8788` |
+| Loopback (only if gateway started in same shell) | `http://127.0.0.1:8788` |
+
 ## Raw HTTP probe
 
 ```bash
-curl -s -m 3 http://127.0.0.1:8788/health | python -c "
+curl.exe -s -m 3 http://192.168.2.32:8788/health | python -c "
 import sys, json
 d = json.load(sys.stdin)
 print('ok           :', d.get('ok'))
@@ -66,7 +77,7 @@ python tools/protocol_inspect.py health
 
 ## Interpretation
 
-- `ok=False` or curl fails → gateway down. Start: `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a` (see `cross-pc-protocol-debug-first`).
+- `ok=False` or curl fails → first retry with `192.168.2.32:8788` before concluding gateway is down. If both fail, start: `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a` (see `cross-pc-protocol-debug-first`).
 - `pending_acks > 0` → some `require_ack=true` DM still retrying (backoff 1s,2s,4s,8s,16s, cap 60s, until TTL). Check log for the message_id; ACK or let it expire.
 - `offline_queues.all > 0` → unread broadcasts; `/cross-pc-checkmsg` drains.
 - `offline_queues.<peer> > 0` → DMs queued for an offline peer.

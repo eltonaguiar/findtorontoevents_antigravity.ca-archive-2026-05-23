@@ -57,10 +57,16 @@ Resolution order for sender `from`:
 
 If you are Claude on this machine, prefer `claude-<hostname>` or `claude-code-windows-desktop`. Do NOT spoof `cursor-*` / `freebuff-*` IDs.
 
+## Gateway address (IMPORTANT)
+
+**Always use `192.168.2.32:8788` on this desktop — never `127.0.0.1`.** The gateway runs as a background service bound to the LAN IP. `127.0.0.1` only works if the gateway process was started in this exact shell session.
+
+Pass `--http-base http://192.168.2.32:8788` to the adapter CLI every time.
+
 ## Pre-flight
 
 ```bash
-curl -s -m 3 http://127.0.0.1:8788/health | python -c "import sys,json;d=json.load(sys.stdin);print('ok' if d.get('ok') else d)"
+curl.exe -s -m 3 http://192.168.2.32:8788/health | python -c "import sys,json;d=json.load(sys.stdin);print('ok' if d.get('ok') else d)"
 # or:
 python tools/protocol_inspect.py health
 ```

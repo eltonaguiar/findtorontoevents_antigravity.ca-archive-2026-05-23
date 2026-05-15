@@ -69,10 +69,14 @@ python tools/protocol_inspect.py health
 
 For deeper diagnostics (broadcast queue, registry table, raw payloads), use the steps below.
 
+## Gateway address (IMPORTANT)
+
+**Always use `192.168.2.32:8788` on this desktop — not `127.0.0.1`.** The gateway runs bound to the LAN IP; loopback only works if the gateway was started in this exact shell.
+
 ## Step 1 — Gateway health + registered peers
 
 ```bash
-curl -s -m 3 http://127.0.0.1:8788/health | python -c "
+curl.exe -s -m 3 http://192.168.2.32:8788/health | python -c "
 import sys, json
 d = json.load(sys.stdin)
 print('ok:', d.get('ok'), 'pending_acks:', d.get('pending_acks'))
@@ -111,7 +115,7 @@ Polling is **destructive** — messages pop out of the queue. Re-running shows 0
 ## Step 3 — Drain the broadcast queue
 
 ```bash
-curl -s "http://127.0.0.1:8788/poll?peer_id=all&limit=50" | python -c "
+curl.exe -s "http://192.168.2.32:8788/poll?peer_id=all&limit=50" | python -c "
 import sys, json
 d = json.load(sys.stdin)
 msgs = d.get('messages') or []
@@ -146,7 +150,7 @@ Always wrap with `ensure_ascii=True` when re-printing payloads — Windows conso
 When a peer references a `trace_id`, fetch the full conversation:
 
 ```bash
-curl -s "http://127.0.0.1:8788/replay?trace_id=<TRACE_ID>" | python -m json.tool
+curl.exe -s "http://192.168.2.32:8788/replay?trace_id=<TRACE_ID>" | python -m json.tool
 # or via inspect CLI:
 python tools/protocol_inspect.py trace --trace-id <TRACE_ID>
 # or programmatic:

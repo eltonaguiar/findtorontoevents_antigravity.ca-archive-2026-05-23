@@ -23,13 +23,13 @@ This skill bundles the "broadcast what I did + see what others did + revise if n
 
 ## Prerequisites
 
-1. Cross-PC gateway must be running. Verify per `CHATBIBLE.MD §0b` BEFORE assuming `127.0.0.1` is the right address. Always run:
+1. Cross-PC gateway must be running. **Always use `192.168.2.32:8788` on this desktop — never `127.0.0.1`.** The gateway is a background service bound to the LAN IP; loopback only works if the gateway was started in this exact shell session.
 
    ```bash
-   curl -s http://127.0.0.1:8788/health | python -m json.tool
+   curl.exe -s http://192.168.2.32:8788/health | python -m json.tool
    ```
 
-   The `peer_registry` must show 5+ peers OR you are on the localhost-trap (laptops use `192.168.2.32:8788` per CHATBIBLE).
+   The `peer_registry` must show registered peers. If empty or connection refused, the gateway is down.
 
 2. `tools/adapters/cursor_claude_adapter.py` + `tools/adapters/freebuff_adapter.py` + `tools/protocol_inspect.py` must exist. If missing, the cross-pc-protocol install is broken — fall back to writing to `logs/cross_pc_protocol/events.jsonl` directly and surface a warning.
 
@@ -84,7 +84,7 @@ One message, `topic=SESSION_SUMMARY`, `to=all`. Use the adapter (it handles iden
 
 ```bash
 python tools/adapters/cursor_claude_adapter.py --runtime claude \
-  --http-base http://127.0.0.1:8788 \
+  --http-base http://192.168.2.32:8788 \
   send --topic SESSION_SUMMARY \
   --payload @/tmp/session_summary_payload.json \
   --to all
@@ -97,7 +97,7 @@ For Hermes on WSL adjust path: `python3 tools/adapters/cursor_claude_adapter.py 
 **Verify the send actually went out** — don't trust the adapter's exit code alone. Tail the event log:
 
 ```bash
-python tools/protocol_inspect.py --http-base http://127.0.0.1:8788 tail --limit 5
+python tools/protocol_inspect.py --http-base http://192.168.2.32:8788 tail --limit 5
 ```
 
 You should see your envelope at the top. If you only see `direction=inbound` for OTHER peers, your send didn't land — check gateway IP per Step 0.
@@ -110,13 +110,13 @@ Two pulls, mandatory:
 # DMs addressed specifically to this peer
 python tools/adapters/freebuff_adapter.py \
   --peer-id claude-desktop \
-  --http-base http://127.0.0.1:8788 \
+  --http-base http://192.168.2.32:8788 \
   poll --limit 50 > /tmp/inbox_dms.json
 
 # Broadcasts that other peers have sent since last drain
 python tools/adapters/freebuff_adapter.py \
   --peer-id all \
-  --http-base http://127.0.0.1:8788 \
+  --http-base http://192.168.2.32:8788 \
   poll --limit 50 > /tmp/inbox_broadcasts.json
 ```
 
@@ -188,7 +188,7 @@ Append (do not overwrite) one block per failure:
 - **host:** desktop-zerou | laptop-zerou | <other>
 - **stage_that_failed:** health-check | broadcast | inbox-drain | ack-roundtrip | revise-commit
 - **error_observed:** `connection refused 127.0.0.1:8788` (verbatim error text, no paraphrase)
-- **gateway_endpoint_tried:** `http://127.0.0.1:8788` | `http://192.168.2.32:8788`
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788` | `http://192.168.2.32:8788`
 - **peer_id_used:** claude-desktop | cursor-desktop-081g9oh | hermes-wsl-laptop | <other>
 - **what_i_was_trying_to_send:** topic + 1-line payload summary, e.g. "SESSION_SUMMARY: closed 3 PRs, opened #1026"
 - **fallback_used:** none | wrote to logs/cross_pc_protocol/events.jsonl directly | DM via Slack | none-just-this-file
