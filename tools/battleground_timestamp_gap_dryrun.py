@@ -59,7 +59,7 @@ def main():
     try:
         conn = pymysql.connect(
             host="mysql.50webs.com", user="ejaguiar1_stocks",
-            password="stocks", db="ejaguiar1_stocks",
+            password="stocks123", db="ejaguiar1_stocks",
             connect_timeout=15, read_timeout=60, charset="utf8mb4",
         )
         cur = conn.cursor()

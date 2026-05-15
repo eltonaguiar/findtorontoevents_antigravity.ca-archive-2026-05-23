@@ -3,7 +3,7 @@ import mysql.connector
 conn = mysql.connector.connect(
     host="mysql.50webs.com",
     user="ejaguiar1_stocks",
-    password="stocks",
+    password="stocks123",
     database="ejaguiar1_stocks"
 )
 cur = conn.cursor(dictionary=True)

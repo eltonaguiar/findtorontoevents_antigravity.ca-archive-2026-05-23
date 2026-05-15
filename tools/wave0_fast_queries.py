@@ -3,7 +3,7 @@
 import pymysql, sys
 
 DB = dict(host="mysql.50webs.com", port=3306, user="ejaguiar1_stocks",
-          password="stocks", database="ejaguiar1_stocks",
+          password="stocks123", database="ejaguiar1_stocks",
           connect_timeout=15, read_timeout=60, charset="utf8mb4")
 
 def run(label, sql):

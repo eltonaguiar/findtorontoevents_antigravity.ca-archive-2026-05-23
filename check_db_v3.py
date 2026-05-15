@@ -1,6 +1,6 @@
 import pymysql
 try:
-    c = pymysql.connect(host='mysql.50webs.com', user='ejaguiar1_stocks', password='stocks', database='ejaguiar1_stocks')
+    c = pymysql.connect(host='mysql.50webs.com', user='ejaguiar1_stocks', password='stocks123', database='ejaguiar1_stocks')
     cur = c.cursor()
     
     # Check for multi_asset_copytrader picks
