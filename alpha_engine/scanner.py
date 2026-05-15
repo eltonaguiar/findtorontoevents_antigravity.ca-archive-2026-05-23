@@ -2056,8 +2056,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     # Antigravity (Google Gemini): VWAP-RSI institutional, liquidation cascade, regime sentinel, RSI pairs
     if strategy_filter in ("all", "crypto") and ANTIGRAVITY_STRATEGIES:
         strategies.update(ANTIGRAVITY_STRATEGIES)
-    # Vibe-trading vt_* babies: LuxAlgo alts, Myfxbook sentiment, restatement short, GDX/SLV stat-arb
-    if strategy_filter in ("all", "crypto", "equity", "forex") and VT_BABY_STRATEGIES:
+    # Vibe-trading vt_* babies: LuxAlgo alts, Myfxbook sentiment, restatement short, GDX/SLV stat-arb,
+    # bond_yield_curve_momentum (BOND), copper_platinum_cot_momentum (COMMODITY)
+    if strategy_filter in ("all", "crypto", "equity", "forex", "bond", "commodity") and VT_BABY_STRATEGIES:
         strategies.update(VT_BABY_STRATEGIES)
     # Flow & Behavioral: stablecoin flow momentum + disposition effect contrarian
     if strategy_filter in ("all", "crypto") and FLOW_BEHAVIORAL_STRATEGIES:
