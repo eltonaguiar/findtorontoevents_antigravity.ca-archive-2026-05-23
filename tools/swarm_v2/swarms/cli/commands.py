@@ -10,6 +10,7 @@ from datetime import datetime
 
 import click
 
+from swarms.core.llm_client import LLMClient
 from swarms.core.memory import SwarmMemory
 from swarms.core.messaging import MessageBus
 from swarms.core.models import (
@@ -75,7 +76,9 @@ def coding_command(ctx, task_file, agents, models, strict):
 
     async def _run():
         from swarms.engines.coding_swarm import CodingSwarmOrchestrator
-        orch = CodingSwarmOrchestrator(memory=memory, bus=bus, registry=registry, safety=safety)
+        orch = CodingSwarmOrchestrator(
+            memory=memory, bus=bus, registry=registry, safety=safety, llm=LLMClient()
+        )
         task = SwarmTask(
             task_type="coding",
             description=description,

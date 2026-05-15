@@ -26,6 +26,7 @@ from swarms.core.models import (
     SwarmTask,
 )
 from swarms.core.messaging import MessageBus
+from swarms.core.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -301,6 +302,33 @@ def _render_template(template: str, identifiers: dict[str, str], task: SwarmTask
     )
 
 
+_FENCE_RE = re.compile(
+    r"```[ \t]*[A-Za-z0-9_+-]*[ \t]*\r?\n(.*?)```",
+    re.DOTALL,
+)
+
+
+def _extract_code_blocks(text: str) -> list[str]:
+    """Extract the contents of fenced ```` ``` ```` code blocks from *text*.
+
+    Parameters
+    ----------
+    text :
+        Raw LLM response text potentially containing markdown code fences.
+
+    Returns
+    -------
+    list[str]
+        One entry per fenced block, in document order. The optional
+        language tag on the opening fence is stripped. Empty/whitespace-only
+        blocks are discarded.
+    """
+    if not text:
+        return []
+    blocks = [m.group(1).strip() for m in _FENCE_RE.finditer(text)]
+    return [b for b in blocks if b]
+
+
 # ---------------------------------------------------------------------------
 # CodeGeneratorWorker
 # ---------------------------------------------------------------------------
@@ -324,12 +352,24 @@ class CodeGeneratorWorker:
         Agent configuration (role, model, temperature, …).
     bus :
         Shared :class:`MessageBus` for inter-agent communication.
+    llm :
+        Optional :class:`LLMClient`.  When supplied *and* available the worker
+        generates code via a real LLM; otherwise it falls back to the
+        deterministic template path.  ``None`` (the default) keeps the worker
+        fully hermetic — no network access.
     """
 
-    def __init__(self, agent_id: str, config: AgentConfig, bus: MessageBus) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        config: AgentConfig,
+        bus: MessageBus,
+        llm: Optional[LLMClient] = None,
+    ) -> None:
         self.agent_id: str = agent_id
         self.config: AgentConfig = config
         self.bus: MessageBus = bus
+        self.llm: Optional[LLMClient] = llm
         self.revision_count: int = 0
         self.max_revisions: int = 3
 
@@ -370,10 +410,12 @@ class CodeGeneratorWorker:
         # 2. Derive identifiers from description
         identifiers = _derive_identifiers(description)
 
-        # 3. Render source + tests from deterministic templates
+        # 3. Render source + tests — prefer a real LLM when one is wired in
+        #    and available, otherwise use the deterministic template path.
         templates = _CODE_TEMPLATES.get(language, _CODE_TEMPLATES["python"])
-        source_code = _render_template(templates["source"], identifiers, task)
-        test_code = _render_template(templates["test"], identifiers, task)
+        source_code, test_code = self._generate_code(
+            task, language, description, identifiers, templates
+        )
 
         # 4. Self-review pass (simulated)
         review_notes = await self._self_review(source_code, test_code)
@@ -632,6 +674,90 @@ class CodeGeneratorWorker:
         return None
 
     # -- internal helpers ------------------------------------------------------
+
+    def _generate_code(
+        self,
+        task: SwarmTask,
+        language: str,
+        description: str,
+        identifiers: dict[str, str],
+        templates: dict[str, str],
+    ) -> tuple[str, str]:
+        """Produce ``(source_code, test_code)`` for *task*.
+
+        Uses a real LLM when :attr:`llm` is wired in and available; on any
+        failure (no LLM, unavailable, network error, unparsable response)
+        falls back to the deterministic template path.
+
+        Returns
+        -------
+        tuple[str, str]
+            ``(source_code, test_code)``.
+        """
+        template_source = _render_template(templates["source"], identifiers, task)
+        template_tests = _render_template(templates["test"], identifiers, task)
+
+        if self.llm is not None and self.llm.available:
+            result = self._llm_generate(language, description)
+            if result is not None:
+                source_code, llm_tests = result
+                test_code = llm_tests if llm_tests is not None else template_tests
+                logger.info(
+                    "CodeGeneratorWorker[%s]: LLM path (provider=%s)",
+                    self.agent_id,
+                    self.llm.provider_name,
+                )
+                return source_code, test_code
+
+        logger.info(
+            "CodeGeneratorWorker[%s]: template fallback", self.agent_id
+        )
+        return template_source, template_tests
+
+    def _llm_generate(
+        self,
+        language: str,
+        description: str,
+    ) -> Optional[tuple[str, Optional[str]]]:
+        """Generate code via the wired-in :class:`LLMClient`.
+
+        Parameters
+        ----------
+        language :
+            Target programming language.
+        description :
+            Free-form description of the code to generate.
+
+        Returns
+        -------
+        tuple[str, str | None] or None
+            ``(source_code, test_code)`` on success — ``test_code`` is
+            ``None`` when the model returned only a single code block.
+            Returns ``None`` when the completion failed or produced no
+            usable code blocks (caller then uses the template path).
+        """
+        system = (
+            "You are a terse senior software engineer. Output production-grade "
+            "code only — no TODO/placeholder comments, no prose outside code "
+            "fences. Tests must contain real assertions, not stubs."
+        )
+        prompt = (
+            f"Write {language} code for the following task:\n\n{description}\n\n"
+            "Return EXACTLY TWO fenced code blocks and nothing else:\n"
+            f"1. The first block is the complete source file.\n"
+            f"2. The second block is a pytest test file with real assertions "
+            "covering the source.\n"
+        )
+        text = self.llm.complete(prompt, system=system)
+        if text is None:
+            return None
+
+        blocks = _extract_code_blocks(text)
+        if len(blocks) >= 2:
+            return blocks[0], blocks[1]
+        if len(blocks) == 1:
+            return blocks[0], None
+        return None
 
     def _resolve_language(self, task: SwarmTask) -> str:
         """Determine the target programming language from task inputs."""
