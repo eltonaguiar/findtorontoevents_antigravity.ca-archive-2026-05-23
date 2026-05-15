@@ -101,12 +101,44 @@ def _normalize_pick(raw: dict, source_system: str = "etf_sector_rotation") -> di
     }
 
 
+def _check_vix_gate() -> tuple[bool, float | None]:
+    """Return (gate_open, vix_value). gate_open=False means skip emission.
+
+    Threshold: VIX<25 (ETF backtest: PF 3.22 / Sharpe 1.63 with VIX<25 vs
+    PF 2.05 baseline per reports/etf_vix_regime_breakthrough_20260513.md).
+    Fail-open: if VIX fetch fails, gate_open=True (permissive).
+    Disable entirely with ETF_VIX_GATE_ENABLED=0.
+    """
+    if os.environ.get("ETF_VIX_GATE_ENABLED", "1").strip() == "0":
+        return True, None
+    threshold = float(os.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
+    try:
+        from audit_trail.vix_regime_gate import is_vix_above_threshold, get_cached_vix  # type: ignore
+        vix = get_cached_vix()
+        above = is_vix_above_threshold(threshold)
+        return not above, vix
+    except Exception as e:
+        print(f"[etf_sector_emitter] VIX gate fetch failed (fail-open): {e}", file=sys.stderr)
+        return True, None
+
+
 def run(dry_run: bool = False) -> dict:
     """Run the ETF sector rotation emitter. Returns output dict."""
     enabled = os.environ.get(ENABLED_FLAG, "1").strip()
     if enabled == "0":
         print(f"[etf_sector_emitter] {ENABLED_FLAG}: OFF — skipping emission")
         return {"status": "disabled", "picks": []}
+
+    gate_open, vix_val = _check_vix_gate()
+    vix_str = f"{vix_val:.1f}" if vix_val is not None else "unknown"
+    if not gate_open:
+        threshold = float(os.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
+        print(
+            f"[etf_sector_emitter] VIX={vix_str} > {threshold} — "
+            "high-vol regime gate engaged, skipping rotation picks"
+        )
+        return {"status": "vix_gate_engaged", "picks": [], "vix": vix_val, "threshold": threshold}
+    print(f"[etf_sector_emitter] VIX={vix_str} — gate clear, proceeding with rotation")
 
     try:
         from etf_strategies import etf_sector_momentum, ETF_SYMBOLS  # type: ignore
