@@ -6,6 +6,7 @@ artifacts.  Enforces a minimum 80% coverage threshold.
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import logging
 import os
@@ -24,6 +25,7 @@ from swarms.core.models import (
     SwarmTask,
 )
 from swarms.core.messaging import MessageBus
+from swarms.core.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +92,37 @@ class TestIntegration:
 
 
 # ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+_FENCE_RE = re.compile(
+    r"```[ \t]*[A-Za-z0-9_+-]*[ \t]*\r?\n(.*?)```",
+    re.DOTALL,
+)
+
+
+def _extract_code_blocks(text: str) -> list[str]:
+    """Extract the contents of fenced ```` ``` ```` code blocks from *text*.
+
+    Parameters
+    ----------
+    text :
+        Raw LLM response text potentially containing markdown code fences.
+
+    Returns
+    -------
+    list[str]
+        One entry per fenced block, in document order. The optional
+        language tag on the opening fence is stripped. Empty/whitespace-only
+        blocks are discarded.
+    """
+    if not text:
+        return []
+    blocks = [m.group(1).strip() for m in _FENCE_RE.finditer(text)]
+    return [b for b in blocks if b]
+
+
+# ---------------------------------------------------------------------------
 # TestWriterWorker
 # ---------------------------------------------------------------------------
 
@@ -113,12 +146,24 @@ class TestWriterWorker:
         Agent configuration (role, model, temperature, …).
     bus :
         Shared :class:`MessageBus` for inter-agent communication.
+    llm :
+        Optional :class:`LLMClient`.  When supplied *and* available the worker
+        writes tests via a real LLM; otherwise it falls back to the
+        deterministic template path.  ``None`` (the default) keeps the worker
+        fully hermetic — no network access.
     """
 
-    def __init__(self, agent_id: str, config: AgentConfig, bus: MessageBus) -> None:
+    def __init__(
+        self,
+        agent_id: str,
+        config: AgentConfig,
+        bus: MessageBus,
+        llm: Optional[LLMClient] = None,
+    ) -> None:
         self.agent_id: str = agent_id
         self.config: AgentConfig = config
         self.bus: MessageBus = bus
+        self.llm: Optional[LLMClient] = llm
         self.min_coverage: float = 80.0
 
     # -- public API ------------------------------------------------------------
@@ -154,6 +199,24 @@ class TestWriterWorker:
                 f"# Language: {artifact.language}\n"
                 f"# TODO: implement tests for {artifact.language}\n"
             )
+
+        # Prefer a real LLM when one is wired in and available; on any
+        # failure (no LLM, unavailable, network error, unparsable response)
+        # fall back to the deterministic template path below.
+        if self.llm is not None and self.llm.available:
+            llm_tests = self._llm_write_tests(artifact)
+            if llm_tests is not None:
+                logger.info(
+                    "TestWriterWorker[%s]: LLM path (provider=%s, %d lines)",
+                    self.agent_id,
+                    self.llm.provider_name,
+                    len(llm_tests.splitlines()),
+                )
+                return llm_tests
+
+        logger.info(
+            "TestWriterWorker[%s]: template fallback", self.agent_id
+        )
 
         # 1. Parse source to discover API surface
         api_surface = self._extract_api_surface(artifact.source_code)
@@ -434,6 +497,43 @@ class TestWriterWorker:
         return None
 
     # -- internal helpers ------------------------------------------------------
+
+    def _llm_write_tests(self, artifact: CodeArtifact) -> Optional[str]:
+        """Write a pytest test file for *artifact* via the wired-in LLM.
+
+        Parameters
+        ----------
+        artifact :
+            The code artifact whose source code should be tested.
+
+        Returns
+        -------
+        str or None
+            The complete pytest test file as a string on success.  Returns
+            ``None`` when the completion failed or produced no usable code
+            block (caller then uses the deterministic template path).
+        """
+        system = (
+            "You are a terse senior test engineer. Output a single pytest "
+            "test file inside one fenced code block — real assertions only, "
+            "no stubs, no prose outside the fence."
+        )
+        prompt = (
+            f"Write a pytest test file for the following {artifact.language} "
+            f"source file ({artifact.filepath}).\n"
+            "Return EXACTLY ONE fenced code block containing the complete "
+            "test file and nothing else. Tests must contain real assertions "
+            "covering the public API surface.\n\n"
+            f"```{artifact.language}\n{artifact.source_code}\n```"
+        )
+        text = self.llm.complete(prompt, system=system)
+        if text is None:
+            return None
+
+        blocks = _extract_code_blocks(text)
+        if blocks:
+            return blocks[0]
+        return None
 
     def _extract_api_surface(self, source_code: str) -> dict[str, list[str]]:
         """Extract function and class names from Python source via AST.

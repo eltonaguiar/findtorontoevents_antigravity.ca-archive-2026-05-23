@@ -110,7 +110,9 @@ def pr_review_command(ctx, repo, pr, all_open):
 
     async def _run():
         from swarms.engines.pr_review_swarm import PRReviewSwarmOrchestrator
-        orch = PRReviewSwarmOrchestrator(memory=memory, bus=bus, registry=registry, safety=safety)
+        orch = PRReviewSwarmOrchestrator(
+            memory=memory, bus=bus, registry=registry, safety=safety, llm=LLMClient()
+        )
         task = SwarmTask(
             task_type="pr_review",
             description=f"Review PR in {repo}",
@@ -148,7 +150,9 @@ def actions_command(ctx, repo, since, notify):
 
     async def _run():
         from swarms.engines.github_actions_swarm import GitHubActionsSwarmOrchestrator
-        orch = GitHubActionsSwarmOrchestrator(memory=memory, bus=bus, registry=registry, safety=safety)
+        orch = GitHubActionsSwarmOrchestrator(
+            memory=memory, bus=bus, registry=registry, safety=safety, llm=LLMClient()
+        )
         task = SwarmTask(
             task_type="gh_actions",
             description=f"Monitor GitHub Actions for {repo}",
@@ -188,7 +192,9 @@ def research_command(ctx, topic, depth, route):
 
     async def _run():
         from swarms.engines.research_swarm import ResearchSwarmOrchestrator
-        orch = ResearchSwarmOrchestrator(memory=memory, bus=bus, registry=registry, safety=safety)
+        orch = ResearchSwarmOrchestrator(
+            memory=memory, bus=bus, registry=registry, safety=safety, llm=LLMClient()
+        )
         task = SwarmTask(
             task_type="research",
             description=f"Research: {topic}",

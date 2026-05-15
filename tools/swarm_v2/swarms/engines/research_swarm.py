@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
+from typing import Any, Optional
 
 from swarms.core.base_orchestrator import BaseOrchestrator
+from swarms.core.llm_client import LLMClient
+from swarms.core.memory import SwarmMemory
+from swarms.core.messaging import MessageBus
 from swarms.core.models import (
+    AgentConfig,
     AgentRole,
     MemoryEntry,
     MessageType,
@@ -17,6 +21,9 @@ from swarms.core.models import (
     SwarmTask,
     TaskStatus,
 )
+from swarms.core.registry import AgentRegistry
+from swarms.core.safety import SafetyEnforcer
+from swarms.workers.researcher import ResearcherWorker
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +40,17 @@ class ResearchSwarmOrchestrator(BaseOrchestrator):
         4. Phase 3 — Synthesize into ResearchResult.
         5. Store findings in memory.
     """
+
+    def __init__(
+        self,
+        memory: SwarmMemory,
+        bus: MessageBus,
+        registry: AgentRegistry,
+        safety: SafetyEnforcer,
+        llm: Optional[LLMClient] = None,
+    ) -> None:
+        super().__init__(memory, bus, registry, safety)
+        self.llm: Optional[LLMClient] = llm
 
     def get_required_agents(self) -> list[AgentRole]:
         """Return [RESEARCHER x4] (one per sub-question + verifier)."""
@@ -56,7 +74,7 @@ class ResearchSwarmOrchestrator(BaseOrchestrator):
 
         # Step 2: Phase 1 — Fan-out research
         researchers = agent_ids[:depth]
-        findings_list = await self._run_research(sub_questions, researchers)
+        findings_list = await self._run_research(topic, sub_questions, researchers)
 
         # Step 3: Phase 2 — Cross-verify
         contradictions = self._cross_verify(findings_list)
@@ -94,23 +112,31 @@ class ResearchSwarmOrchestrator(BaseOrchestrator):
         return templates[:depth]
 
     async def _run_research(
-        self, sub_questions: list[str], researchers: list[str]
+        self, topic: str, sub_questions: list[str], researchers: list[str]
     ) -> list[ResearchFinding]:
-        """Fan-out research to researcher agents."""
+        """Fan-out research to :class:`ResearcherWorker` agents.
+
+        Each worker investigates one sub-question via a real LLM when
+        :attr:`llm` is wired in, otherwise via the deterministic
+        knowledge-base path.
+        """
         async def _research(question: str, researcher_id: str) -> ResearchFinding:
-            msg = SwarmMessage(
-                msg_type=MessageType.RESEARCH_FINDING,
-                sender="orchestrator",
-                recipients=[researcher_id],
-                payload={"question": question},
+            config = AgentConfig(
+                role=AgentRole.RESEARCHER,
+                model=self.llm.model if self.llm else "template",
+                system_prompt=f"You are a {AgentRole.RESEARCHER.value} agent.",
             )
-            await self.bus.publish(msg)
-            await asyncio.sleep(0.001)
+            worker = ResearcherWorker(researcher_id, config, self.bus, llm=self.llm)
+            findings = await worker.research(
+                topic=topic, dimension=question, depth=3
+            )
+            if findings:
+                return findings[0]
             return ResearchFinding(
                 source=f"researcher_{researcher_id}",
-                confidence=0.85,
-                claim=f"Finding about: {question}",
-                evidence=[f"Evidence from {researcher_id}"],
+                confidence=0.5,
+                claim=f"No findings for: {question}",
+                evidence=[],
             )
 
         findings = await asyncio.gather(
