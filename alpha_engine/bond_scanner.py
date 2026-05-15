@@ -52,6 +52,8 @@ try:
         bond_duration_rotation,
         bond_mean_reversion,
         bond_yield_curve_slope,
+        bond_connors_rsi2,
+        bond_credit_spread_mean_reversion,
     )
 except ImportError:
     from bond_strategies import (
@@ -59,6 +61,8 @@ except ImportError:
         bond_duration_rotation,
         bond_mean_reversion,
         bond_yield_curve_slope,
+        bond_connors_rsi2,
+        bond_credit_spread_mean_reversion,
     )
 
 # Import FRED data fetcher

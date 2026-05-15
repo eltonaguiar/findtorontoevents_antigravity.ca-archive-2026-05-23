@@ -35,6 +35,8 @@ jobs:
           echo "=== Backfill complete ==="
 
       - name: Commit any updated tracking files
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "Audit Trail Bot"
           git config user.email "audit-bot@findtorontoevents.ca"
