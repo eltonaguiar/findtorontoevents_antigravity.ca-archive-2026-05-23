@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "last_updated": "2026-03-03",
+  "version": "1.1.0",
+  "last_updated": "2026-05-15",
   "description": "Strategies with toxic performance - DISABLED from production",
   "disable_reason": "Negative expectancy, low win rate, or breakeven performance",
   "killed_strategies": [
@@ -74,6 +74,172 @@
       "reason": "0% WR zombie — 39 closed picks with zero wins",
       "action": "disable_immediately",
       "date_killed": "2026-04-02"
+    },
+    {
+      "id": "ml_crypto_predictor",
+      "name": "ML Crypto Predictor",
+      "family": "ML Enhanced",
+      "win_rate": 0.526,
+      "expectancy_percent": -5.72,
+      "trades": 175,
+      "reason": "Despite 52.6% WR, average return is -5.72% — catastrophically bad R:R. 175 trades dragging CRYPTO portfolio by -10% total.",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15",
+      "evidence": "ASSET_CLASS_DEEP_ANALYSIS_REPORT.md — ml_crypto_predictor system analysis"
+    },
+    {
+      "id": "signal_validation",
+      "name": "Signal Validation",
+      "family": "Signal Engine",
+      "win_rate": 0.0,
+      "expectancy_percent": -1.84,
+      "trades": 10,
+      "reason": "0% WR across 10 trades — no edge detected",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_etf_masters",
+      "name": "ETF Masters (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0602,
+      "expectancy_percent": -5.87,
+      "trades": 349,
+      "reason": "6% WR, -5.87% avg — worst learning scan algorithm by volume",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15",
+      "evidence": "algorithm_performance_analysis.json"
+    },
+    {
+      "id": "learning_scan_alpha_factor_low_vol",
+      "name": "Alpha Factor Low Vol (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0337,
+      "expectancy_percent": -7.87,
+      "trades": 326,
+      "reason": "3.4% WR, -7.87% avg — anti-predictive",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_safe_bets",
+      "name": "Alpha Factor Safe Bets (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0382,
+      "expectancy_percent": -8.07,
+      "trades": 314,
+      "reason": "3.8% WR, -8.07% avg — ironically named",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_composite",
+      "name": "Alpha Factor Composite (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0415,
+      "expectancy_percent": -8.93,
+      "trades": 313,
+      "reason": "4.2% WR, -8.93% avg — worst expectancy in the set",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_blue_chip_growth",
+      "name": "Blue Chip Growth (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0705,
+      "expectancy_percent": -6.42,
+      "trades": 298,
+      "reason": "7% WR, -6.42% avg — systematic loser",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_sector_rotation",
+      "name": "Sector Rotation (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0727,
+      "expectancy_percent": -4.52,
+      "trades": 275,
+      "reason": "7.3% WR, -4.52% avg — no edge",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_earnings",
+      "name": "Alpha Factor Earnings (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0599,
+      "expectancy_percent": -8.30,
+      "trades": 284,
+      "reason": "6% WR, -8.30% avg — negative edge",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_momentum",
+      "name": "Alpha Factor Momentum (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0559,
+      "expectancy_percent": -7.56,
+      "trades": 322,
+      "reason": "5.6% WR, -7.56% avg — momentum factor doesn't work here",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_quality",
+      "name": "Alpha Factor Quality (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0724,
+      "expectancy_percent": -7.89,
+      "trades": 304,
+      "reason": "7.2% WR, -7.89% avg — quality factor misfiring",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_value",
+      "name": "Alpha Factor Value (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0451,
+      "expectancy_percent": -6.82,
+      "trades": 266,
+      "reason": "4.5% WR, -6.82% avg — value trap",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    },
+    {
+      "id": "learning_scan_alpha_factor_growth",
+      "name": "Alpha Factor Growth (Learning Scan)",
+      "family": "Learning Scan",
+      "win_rate": 0.0945,
+      "expectancy_percent": -7.76,
+      "trades": 307,
+      "reason": "9.5% WR, -7.76% avg — growth factor broken",
+      "action": "disable_immediately",
+      "date_killed": "2026-05-15"
+    }
+  ],
+  "blacklisted_symbols": [
+    {
+      "symbol": "MATICUSDT",
+      "reason": "553 trades, 0.0% WR — zero winners out of 553 attempts",
+      "total_loss_pct": -82.95,
+      "date_blacklisted": "2026-05-15",
+      "evidence": "ASSET_CLASS_DEEP_DIVE.md — Part 2 Symbol-Level Edge"
+    },
+    {
+      "symbol": "KASUSDT",
+      "reason": "230 trades, 32.2% WR, -0.312% avg — consistent loser",
+      "total_loss_pct": -71.70,
+      "date_blacklisted": "2026-05-15"
+    },
+    {
+      "symbol": "ICPUSDT",
+      "reason": "148 trades, 29.1% WR, -0.231% avg — toxic",
+      "total_loss_pct": -34.18,
+      "date_blacklisted": "2026-05-15"
     }
   ],
   "auto_kill_conditions": {
