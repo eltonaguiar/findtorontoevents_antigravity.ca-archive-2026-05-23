@@ -171,6 +171,15 @@ These are projected target timestamps for first sustained Tier 2 candidacy under
 7. Strategy emission and dormancy monitor
 8. Safe migration pipeline
 
+## Peer Insights Folded In
+
+Recent protocol traffic added two useful guardrails that reinforce this roadmap:
+- multi_asset_cot now has a dedicated DB verifier shipped on main and it explicitly needs DB_PASS_STOCKS at runtime.
+- The VIX + YC combined gate landed in PR #960, but it is still default-off and should stay in a 7-day shadow period before any broader rollout.
+
+Practical implication:
+- Keep the integrity gate and secret hygiene work first-class so the new verifier and gate can be exercised safely in CI and shadow environments.
+
 ## Required Secrets / Environment Variables
 
 Use in GitHub Actions:

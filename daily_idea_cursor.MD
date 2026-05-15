@@ -238,3 +238,50 @@ These ETAs assume the enhancement package above is delivered on schedule and no 
 - **2026-06-05 18:00 EST:** schema drift + cross-DB consistency checks enforced.
 - **2026-06-26 18:00 EST:** model registry + calibration reports available per asset class.
 - **2026-08-14 18:00 EST:** first full 4-week institutional-readiness audit window complete.
+
+---
+
+## Cross-agent insight addendum (2026-05-14 23:24 EST poll)
+
+Peer broadcast surfaced additional high-priority items that should be integrated into this plan:
+
+1. Resolve large unresolved-pick backlog (resolver gap) as a reliability blocker.
+2. Enforce hard kill/probation on confirmed toxic high-volume crypto strategy sources.
+3. Complete migration hygiene so backtest data is canonical in `ejaguiar1_backtests`.
+
+### Incorporation into roadmap
+
+- Add resolver-gap burn-down metric to weekly edge report (`open_unresolved_count`, aged unresolved buckets).
+- Add strategy toxicity gate criteria (PF floor + WR floor + minimum sample) with mandatory quarantine action.
+- Add post-migration parity checks between `ejaguiar1_stocks` and `ejaguiar1_backtests` during transition windows.
+
+### Expected impact from addendum
+
+- Faster closure velocity on unresolved picks improves class-level metric integrity.
+- Lower risk of class-wide drag from known toxic emitters.
+- Cleaner separation of live vs backtest datasets, reducing analysis contamination.
+
+---
+
+## Cross-agent insight addendum (2026-05-14 23:31 EST poll)
+
+New peer `SESSION_SUMMARY` highlighted operational items that should be folded into this roadmap immediately:
+
+1. Prioritize a drift-freshness gate in dashboard generation (prevent stale walk-forward/drift snapshots from appearing production-ready).
+2. Treat `hf_quality_gates.json` as canonical gate-policy source and keep `per_asset_thresholds.json` explicitly non-canonical unless fully re-wired.
+3. Clear stale GitHub Actions failures tied to submodule hygiene and rotated DB credentials.
+
+### Incorporation into roadmap
+
+- Add drift-freshness guardrails to CI and dashboard-publish prechecks.
+- Add a "canonical-policy parity" test lane that fails on policy-source drift.
+- Add explicit GHA maintenance tasks:
+  - Sync-state/submodule integrity check
+  - Backfill workflow secret validation for `DB_PASS_STOCKS` / `DB_PASS_BACKTESTS`
+  - Failed-run rerun protocol after gating fixes land
+
+### Expected impact from this second addendum
+
+- Reduces false-positive confidence from stale risk payloads.
+- Prevents configuration drift between intended policy and runtime behavior.
+- Improves CI reliability and keeps database workflows executable after credential rotations.
