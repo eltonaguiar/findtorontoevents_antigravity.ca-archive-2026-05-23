@@ -14637,6 +14637,45 @@ def generate():
     except Exception as e:  # noqa: BLE001 — fail-open: drift gate never breaks dashboard generation
         log.warning("  Drift-freshness gate failed (non-fatal): %s", e)
 
+    # ── Mercury2 P1/#7 — net-of-cost slippage gate ──
+    # Stamps cost_bps + net_total_pnl_pct on each card so the next
+    # lifecycle-state block can gate shadow promotion on NET (not gross)
+    # profitability. Cost table matches Foolproof v2.1 / Mercury 2 §4
+    # round-trip basis points per asset class.
+    try:
+        _COST_BPS_BY_CLASS = {
+            "CRYPTO": 23.0,
+            "MEME": 53.0,
+            "FOREX": 3.0,
+            "EQUITY": 3.0,
+            "BOND": 5.0,
+            "COMMODITY": 10.0,
+            "FUTURES": 8.0,
+            "ETF": 3.0,
+            "INDEX_STOCK": 3.0,
+        }
+        _DEFAULT_COST_BPS = 10.0
+        for _ac, _card in asset_class_health.items():
+            if not isinstance(_card, dict):
+                continue
+            cost_bps = _COST_BPS_BY_CLASS.get(_ac.upper(), _DEFAULT_COST_BPS)
+            # Convert basis points → percent. Cost is round-trip (one
+            # cost_bps per trade covers entry+exit) per Foolproof v2.1.
+            cost_pct = cost_bps / 100.0
+            n = _card.get("n") or 0
+            gross_total = _card.get("total_pnl_pct") or 0
+            total_cost_pct = n * cost_pct
+            net_total = round(gross_total - total_cost_pct, 4)
+            net_avg = round(net_total / n, 6) if n > 0 else 0.0
+            _card["cost_bps"] = cost_bps
+            _card["total_cost_pct"] = round(total_cost_pct, 4)
+            _card["net_total_pnl_pct"] = net_total
+            _card["net_avg_pnl_pct"] = net_avg
+            _card["net_promotion_pass"] = bool(net_total > 0)
+        log.info("  asset_class_health net-of-cost slippage stamped")
+    except Exception as e:  # noqa: BLE001 — fail-open
+        log.warning("  Net-of-cost stamping failed (non-fatal): %s", e)
+
     # ── Mercury2 P1/#6 — class lifecycle state machine ──
     # States: blocked → rehab → candidate → shadow → micro_live → scaled.
     # Each card gets `lifecycle_state` + `next_gate` (text describing what's
@@ -14693,9 +14732,14 @@ def generate():
                 _t2_pf_ok = isinstance(_pf, (int, float)) and _pf >= T2_PF
                 _t2_wr_ok = isinstance(_wr, (int, float)) and _wr >= T2_WR
                 _t2_mdd_ok = (_mdd is None) or (isinstance(_mdd, (int, float)) and _mdd <= T2_MDD)
-                if _t2_pf_ok and _t2_wr_ok and _t2_mdd_ok:
+                _net_pass = bool(_card.get("net_promotion_pass"))
+                if _t2_pf_ok and _t2_wr_ok and _t2_mdd_ok and _net_pass:
                     _state = "shadow"
-                    _reason = f"Tier-2 charter met (PF={_pf}, WR={_wr}, MDD={_mdd}, n={_n})"
+                    _reason = (
+                        f"Tier-2 charter met + net-of-cost positive "
+                        f"(PF={_pf}, WR={_wr}, MDD={_mdd}, n={_n}, "
+                        f"net_total={_card.get('net_total_pnl_pct')}%)"
+                    )
                     _next_gate = "30-pick shadow run with realized Sharpe>=0.7x backtest"
                 else:
                     _state = "candidate"
@@ -14703,8 +14747,12 @@ def generate():
                     if not _t2_pf_ok: _missing.append(f"PF<{T2_PF}")
                     if not _t2_wr_ok: _missing.append(f"WR<{T2_WR}")
                     if not _t2_mdd_ok: _missing.append(f"MDD>{T2_MDD}")
-                    _reason = f"n>=100 but T2 thresholds unmet: {', '.join(_missing)}"
-                    _next_gate = "improve PF/WR/MDD to Tier-2 floors or accept Tier-3 sizing cap"
+                    if not _net_pass:
+                        _missing.append(
+                            f"net_total={_card.get('net_total_pnl_pct')}%<=0"
+                        )
+                    _reason = f"n>=100 but promotion thresholds unmet: {', '.join(_missing)}"
+                    _next_gate = "improve PF/WR/MDD + cover transaction costs or accept Tier-3 sizing cap"
 
             _card["lifecycle_state"] = _state
             _card["lifecycle_reason"] = _reason
