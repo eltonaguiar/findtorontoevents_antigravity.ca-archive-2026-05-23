@@ -1257,8 +1257,8 @@ a:hover { text-decoration: underline; }
 <div class="filter-bar" id="filter-bar-advanced" style="margin-top:6px;flex-wrap:wrap;">
   <label>PnL:</label>
   <select id="f-pnl"><option value="">All</option><option value="pos">Profitable (>0%)</option><option value="neg">Losing (<0%)</option><option value="gt5">PnL > 5%</option><option value="gt10">PnL > 10%</option></select>
-  <label>Conf:</label>
-  <select id="f-conf"><option value="">All</option><option value="0.5">&ge; 0.50</option><option value="0.65">&ge; 0.65</option><option value="0.75">&ge; 0.75</option><option value="0.85">&ge; 0.85</option></select>
+  <label title="M-006: filters by trust_score (0-10) — confidence is anti-correlated with WR in CRYPTO (conf≥0.9 = 14.4% WR; trust_score is the correct gate)">Trust:</label>
+  <select id="f-conf" title="Filter by trust_score (0-10). ELITE≥8 / TRUSTED≥7 / PROBATION 5-6 / WATCH&lt;5. Replaces confidence filter (M-006): confidence is anti-predictive (IC=-0.140)."><option value="">All</option><option value="5">Trust &ge; 5 (Probation+)</option><option value="6">Trust &ge; 6 (Probation+)</option><option value="7">Trust &ge; 7 (Trusted+)</option><option value="8">Trust &ge; 8 (Elite)</option></select>
   <label>Age:</label>
   <select id="f-age"><option value="" selected>All</option><option value="1">&le; 1h</option><option value="2">&le; 2h</option><option value="4">&le; 4h</option><option value="12">&le; 12h</option><option value="24">&le; 24h</option><option value="48">&le; 48h</option></select>
   <label>TP Rem:</label>
@@ -5467,7 +5467,7 @@ function renderSummary() {
       if (f.dir) tags.push('<span class="filter-tag">' + f.dir + '</span>');
       if (f.status) tags.push('<span class="filter-tag">' + f.status + '</span>');
       if (f.pnl) tags.push('<span class="filter-tag">PnL: ' + f.pnl + '</span>');
-      if (f.conf) tags.push('<span class="filter-tag">Conf &ge; ' + f.conf + '</span>');
+      if (f.conf) tags.push('<span class="filter-tag">Trust &ge; ' + f.conf + '</span>');
       if (f.age) tags.push('<span class="filter-tag">Age &le; ' + f.age + 'h</span>');
       if (f.tpRem) tags.push('<span class="filter-tag">TP rem &le; ' + f.tpRem + '%</span>');
       if (f.search) tags.push('<span class="filter-tag">Search: ' + f.search + '</span>');
@@ -7038,7 +7038,8 @@ function matchFilter(pick, f) {
   if (f.pnl === 'neg' && pnl >= 0) return false;
   if (f.pnl === 'gt5' && pnl <= 5) return false;
   if (f.pnl === 'gt10' && pnl <= 10) return false;
-  if (f.conf && (pick.confidence || 0) < parseFloat(f.conf)) return false;
+  // M-006: filter by trust_score (0-10), not confidence (confidence is anti-correlated with WR)
+  if (f.conf && (Number(pick.trust_score) || 0) < parseFloat(f.conf)) return false;
   if (f.age) { if (pick.age_hours == null || pick.age_hours > parseFloat(f.age)) return false; }
   if (f.tpRem) { if (pick.tp_remaining_pct == null || pick.tp_remaining_pct > parseFloat(f.tpRem)) return false; }
   // Conflict filter
@@ -10007,7 +10008,7 @@ function renderPicks() {
   // Show active filters summary with NAMES of active filters
   const activeFilters = [];
   if (f.pnl) activeFilters.push({name: 'PnL', val: f.pnl === 'pos' ? '>0%' : f.pnl === 'neg' ? '<0%' : f.pnl === 'gt5' ? '>5%' : '>10%'});
-  if (f.conf) activeFilters.push({name: 'Conf', val: '?' + f.conf});
+  if (f.conf) activeFilters.push({name: 'Trust', val: '>=' + f.conf});
   if (f.age) activeFilters.push({name: 'Age', val: '?' + f.age + 'h'});
   if (f.tpRem) activeFilters.push({name: 'TP Rem', val: '?' + f.tpRem + '%'});
   if (f.sort) activeFilters.push({name: 'Sort', val: f.sort.replace(/_/g,' ')});
