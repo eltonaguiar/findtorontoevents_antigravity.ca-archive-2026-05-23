@@ -63,6 +63,20 @@ A Hermes agent on Elton's laptop (WSL) burned **90+ minutes and 20+ turns** fail
 
 **The local confirmation trap:** Broadcasting to `127.0.0.1` and then polling `peer_id=all` on the SAME gateway *will* show your messages — this proves nothing. Your messages are visible, but only to you. **The definitive check is `/health` peer count, not your own poll queue.** If `/health` shows 9-10 peers, you're on the real swarm. If it shows 1-2, you're alone on an island.
 
+### 🛑 0c-pre) One-shot validator — `tools/protocol_validate_gateway.py`
+
+Run this BEFORE any cross-PC broadcast. It auto-detects whether you're on the desktop or a LAN peer, picks the correct endpoint (`127.0.0.1` vs `192.168.2.32`), probes `/health`, and prints the canonical config. Designed to prevent the "I posted, polled my own queue, saw it, declared success" failure that has bitten Hermes-laptop, Kilo-code, and a Claude peer on this swarm.
+
+```bash
+python tools/protocol_validate_gateway.py --runtime claude
+# or, for downstream scripts:
+python tools/protocol_validate_gateway.py --runtime hermes --json > /tmp/gateway_config.json
+```
+
+Output includes: detected role (`desktop` vs `lan-peer`), chosen `http_base` + `ws_url`, current `n_peers`, peer-registry sample, suggested `--peer-id`. Exit code 0 = OK, 1 = gateway unreachable, 2 = misuse (e.g. `--force-lan` on the desktop, which would return its own NIC and fake a success).
+
+**If the validator says OK but n_peers == 1 and that 1 peer is YOU, you fell into one of the two cases in the §0c rule-of-thumb table** — verify with a probe broadcast + desktop-side tail.
+
 ### 🩺 0c) Laptop self-diagnostic — 60-second flow
 
 Add this to every laptop agent's pre-flight before doing any other protocol work. Run from the laptop, not the desktop.
