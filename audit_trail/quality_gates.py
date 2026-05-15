@@ -76,6 +76,27 @@ except ImportError:
     def _is_rehab_variant_strategy(strategy_name: str) -> bool:
         return False
 
+# Protocol state machine (gate-to-money tracking per asset class)
+try:
+    from audit_trail.protocol_state import (
+        get_protocol_machine,
+        evaluate_asset_class,
+        STATE_BLOCKED,
+        STATE_OOS_READY,
+    )
+    _PROTOCOL_STATE_AVAILABLE = True
+except ImportError:
+    _PROTOCOL_STATE_AVAILABLE = False
+
+    def get_protocol_machine():
+        return None
+
+    def evaluate_asset_class(*a, **kw):
+        return {}
+
+    STATE_BLOCKED = "BLOCKED"
+    STATE_OOS_READY = "OOS_READY"
+
 # Anti-overfit validator (CPCV/PBO + DSR) — OPT-IN wire-in.
 # Flag default-OFF (Kimi P1 wire-up 2026-05-12). Flip
 # ``ANTI_OVERFIT_VALIDATOR_ENABLED=1`` to engage. When engaged, picks whose
@@ -5703,9 +5724,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     if not passes_active_gate(pick):
         return False
 
-    # ── Anti-overfit validator (DSR/PBO) — OPT-IN, default-OFF ──
-    # Kimi P1 wire-up 2026-05-12. Engage with ANTI_OVERFIT_VALIDATOR_ENABLED=1.
-    # Rejects when DSR < 0.95 OR PBO > 0.50 given pick.returns_history.
+    # ── Anti-overfit validator (DSR/PBO) — OPT-IN, default-ON ──
+    # Enhanced 2026-05-14: flipped default from OFF→ON per post-resolver-v2
+    # hardening protocol. DSR < 0.95 OR PBO > 0.50 = reject.
+    # Kill-switch: ANTI_OVERFIT_VALIDATOR_ENABLED=0 to bypass in emergencies.
     if _anti_overfit_reject(pick):
         return False
 
@@ -5834,6 +5856,16 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _pair_exc_active = _PAIR_EXCEPTIONS_AVAILABLE and should_pair_exception_pass(pick)
     if _pair_exc_active:
         pick["exception_carve_out"] = True
+
+    # ── Weighted AI Consensus Gate (REVERTED 2026-05-15) ──
+    # Kilo Code session 2026-05-14 added a `_compute_consensus_score(pick)` call
+    # here, but the function lives in alpha_engine/score_booster.py and is NOT
+    # imported into quality_gates. Any pick reaching this point crashed
+    # passes_smart_gate with NameError. Audit:
+    # reports/portfolio_review_2026-05-14/kilo_code_audit.md (P0).
+    # To reintroduce: either import _compute_consensus_score from score_booster
+    # (creates a circular dep with score_booster importing config) or hoist the
+    # helper into a shared utils module first. Until then, this block is gone.
 
     # Primary: score threshold (all quality signals already baked in)
     # EQUITY uses a lower threshold — score 30-50 = 66.7% WR PF 2.61 (different distribution from crypto)

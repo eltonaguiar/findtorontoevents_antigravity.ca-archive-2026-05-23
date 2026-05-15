@@ -528,6 +528,122 @@ def _position_health_adjustment(pick: dict, consensus_lessons: dict) -> int:
     return max(-6, min(8, adjustment))
 
 
+
+def _calibrate_confidence(conf: float, asset_class: str) -> float:
+    """Per-asset-class confidence recalibration.
+
+    Addresses systematic confidence inversion discovered in the audit:
+      CRYPTO: conf>=0.9 -> 14.4%% WR, conf 0.5-0.6 -> 60.3%% WR
+      EQUITY: 0.85-0.90 -> 20%% WR (WORST), >0.90 -> 67%% WR
+      FOREX: peak 0.75-0.80 (49%% WR), 0.70-0.75 = DANGER (25%% WR)
+      COMMODITY: peak 0.70-0.75 (48%% WR)
+
+    Returns score adjustment (can be negative to penalize overconfidence).
+    """
+    if conf <= 0 or conf > 1.0:
+        return 0.0
+
+    if asset_class == "CRYPTO":
+        # Penalize high confidence strongly; reward moderate
+        if conf > 0.85:
+            return -12
+        elif conf > 0.80:
+            return -6
+        elif conf >= 0.60:
+            return 0
+        elif conf >= 0.50:
+            return 3
+        else:
+            return 2
+
+    elif asset_class == "EQUITY":
+        # Bipolar: 0.85-0.90 is worst, >0.90 recovers
+        if 0.85 <= conf <= 0.90:
+            return -15
+        elif conf > 0.90:
+            return 5
+        elif conf >= 0.70:
+            return 0
+        elif conf >= 0.55:
+            return 3
+        else:
+            return 1
+
+    elif asset_class == "FOREX":
+        # Low ceiling; trust moderate confidence only
+        if conf >= 0.85:
+            return -10
+        elif conf >= 0.75:
+            return 0
+        elif conf >= 0.65:
+            return 3
+        elif conf >= 0.55:
+            return 5  # Sweet spot shift lower for forex
+        else:
+            return 0
+
+    elif asset_class == "COMMODITY":
+        if conf >= 0.85:
+            return -8
+        elif conf >= 0.70:
+            return 0
+        elif conf >= 0.55:
+            return 3
+        else:
+            return 1
+
+    return 0
+
+
+
+
+def _compute_consensus_score(pick: dict) -> int:
+    """Compute weighted AI consensus score (0-100) for a pick.
+
+    Weights derived from 68.2% WR golden combo analysis:
+    - alpha_engine elite_score: 35% weight (best predictor, IC=+0.012)
+    - kimi_signal_tracking: 25% weight (dedicated crypto signals)
+    - copy_trader verified: 20% weight (proven trader edge)
+    - prediction_market: 10% weight (auditable edge)
+    - momentum/technical: 10% weight
+    """
+    score = 0.0
+    total_weight = 0.0
+
+    # alpha_engine elite_score (0-100, scaled to 0-100)
+    elite = _float(pick.get("elite_score", 0))
+    score += elite * 0.35
+    total_weight += 0.35
+
+    # Kimi tracking score (0-100)
+    kimi = _float(pick.get("kimi_score", 0))
+    if kimi > 0:
+        score += kimi * 0.25
+        total_weight += 0.25
+
+    # Copy trader score (0-100)
+    ct = _float(pick.get("copy_trader_score", 0))
+    if ct > 0:
+        score += ct * 0.20
+        total_weight += 0.20
+
+    # Prediction market confidence (0-100)
+    pm = _float(pick.get("pm_confidence", 0))
+    if pm > 0:
+        score += pm * 0.10
+        total_weight += 0.10
+
+    # Momentum/technical (0-100)
+    momentum = _float(pick.get("momentum_score", 0))
+    if momentum > 0:
+        score += momentum * 0.10
+        total_weight += 0.10
+
+    if total_weight == 0:
+        return 0
+
+    return int(score / total_weight)
+
 def run_score_booster(payload_path: Path | None = None) -> dict:
     """
     Main entry point. Loads dashboard payload, applies score boosts,
@@ -1141,6 +1257,28 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if short_edge_boosted:
         log.info("SHORT direction edge bonus: %d picks boosted (+3 score, proven 38.7%% WR edge)",
                  short_edge_boosted)
+
+    # ── Confidence recalibration per asset class (2026-05-14) ──
+    # Per-system analysis shows confidence is INVERTED for some classes:
+    #   CRYPTO: conf>=0.9 -> 14.4%% WR, conf 0.5-0.6 -> 60.3%% WR
+    #   EQUITY: 0.85-0.90 -> 20%% WR (WORST band), >0.90 -> 67%% WR
+    #   FOREX: peak 0.75-0.80 (49%% WR), 0.70-0.75 = DANGER (25%% WR)
+    #   COMMODITY: peak 0.70-0.75 (48%% WR)
+    recalibrated_count = 0
+    for pick in active_picks:
+        raw_conf = _float(pick.get("confidence", 0))
+        asset_class = str(pick.get("asset_class", "CRYPTO")).upper()
+        old_score = _float(pick.get("score", 0))
+        cal = _calibrate_confidence(raw_conf, asset_class)
+        if abs(cal) > 0.01:
+            pick["_conf_calibration"] = round(cal, 3)
+            new_score = max(0, min(100, int(old_score + cal)))
+            if new_score != int(old_score):
+                pick["score"] = new_score
+                recalibrated_count += 1
+    if recalibrated_count:
+        log.info("Confidence recalibration: %d picks adjusted (per-class inversion fix)",
+                 recalibrated_count)
 
     # ── Late verified-alpha floor ──
     # Apply after all major penalties so audited PM / pro-trader rows that still
