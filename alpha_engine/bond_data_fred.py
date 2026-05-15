@@ -208,12 +208,16 @@ def fetch_fred_series(
     Returns:
         list of {"date": "YYYY-MM-DD", "value": float}, asc by date
     """
+    # 2026-05-14: SKIP_FRED env var to bypass FRED API in headless/GitHub Actions runs.
+    if os.environ.get("SKIP_FRED", "0") == "1":
+        logger.debug("[bond_data_fred] SKIP_FRED=1 - skipping fetch for %s", series_id)
+        return []
     cache_file = _cache_path(series_id, start, end)
     if use_cache:
         cached = _cache_read(cache_file, max_age_hours)
         if cached is not None:
             logger.debug("cache hit %s [%s..%s]", series_id, start, end)
-            return cached
+
 
     last_err: Optional[Exception] = None
     for backend_name, backend in (("fredapi", _fetch_via_fredapi),
