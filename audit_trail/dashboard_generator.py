@@ -14476,6 +14476,98 @@ def generate():
     except Exception as e:
         log.warning("  60d-window enrichment failed (non-fatal): %s", e)
 
+    # ── Mercury2 P0.3: drift freshness + concept-drift override on sizing_allowed ──
+    # Mirrors the runtime drift gate in audit_trail/quality_gates.py
+    # (_passes_drift_auto_pause_gate) at the payload-generation layer so dashboard
+    # cards reflect the same decision the pick-time gate enforces.
+    #
+    # Per 3/3 swarm consensus 2026-05-15T03:13Z (swarm_runs/canonical-config-* +
+    # /second-opinion-20260514T233053Z): threshold = D > 2 * ks_critical_05
+    # per-class; system-wide override only at D > 3 * critical.
+    # Fail-open on stale (>36h) or missing hf_stats payload.
+    #
+    # Decision is stamped onto each card under `drift_decision` so the UI can
+    # surface provenance (drift_source_timestamp, drift_window_n,
+    # breaker_decision_mode) per Mercury2 P0.3 freshness requirement.
+    try:
+        _hf_stats_data = _hf_stats_summary() or {}
+        _cd = _hf_stats_data.get("concept_drift") or {}
+        _hf_gen_at = _hf_stats_data.get("generated_at")
+        _by_class_drift = _hf_stats_data.get("by_asset_class") or {}
+
+        from datetime import datetime as _dt2, timezone as _tz2
+        _hf_age_h = None
+        try:
+            if _hf_gen_at:
+                _dt_gen = _dt2.fromisoformat(str(_hf_gen_at).replace("Z", "+00:00"))
+                if _dt_gen.tzinfo is None:
+                    _dt_gen = _dt_gen.replace(tzinfo=_tz2.utc)
+                _hf_age_h = (_dt2.now(_tz2.utc) - _dt_gen).total_seconds() / 3600.0
+        except Exception:  # noqa: BLE001
+            _hf_age_h = None
+
+        _drift_max_age_h = 36.0
+        _drift_threshold_mult = 2.0
+        _drift_system_severe_mult = 3.0
+
+        # System-wide drift
+        _sys_d = _cd.get("ks_D")
+        _sys_crit = _cd.get("ks_critical_05")
+        _sys_breached = False
+        _sys_severe = False
+        if isinstance(_sys_d, (int, float)) and isinstance(_sys_crit, (int, float)) and _sys_crit > 0:
+            _sys_breached = _sys_d > _drift_threshold_mult * _sys_crit
+            _sys_severe = _sys_d > _drift_system_severe_mult * _sys_crit
+
+        _stale = _hf_age_h is not None and _hf_age_h > _drift_max_age_h
+        _decision_mode = "fail_open_stale" if _stale else ("enforced" if isinstance(_sys_d, (int, float)) else "fail_open_missing")
+
+        for _ac, _card in asset_class_health.items():
+            _class_drift = _by_class_drift.get(_ac, {}).get("concept_drift") if isinstance(_by_class_drift, dict) else None
+            _class_breached = False
+            _class_d = _class_crit = None
+            if isinstance(_class_drift, dict):
+                _class_d = _class_drift.get("ks_D")
+                _class_crit = _class_drift.get("ks_critical_05")
+                if isinstance(_class_d, (int, float)) and isinstance(_class_crit, (int, float)) and _class_crit > 0:
+                    _class_breached = _class_d > _drift_threshold_mult * _class_crit
+
+            _should_pause = False
+            _pause_reason = None
+            if not _stale:
+                if _sys_severe:
+                    _should_pause = True
+                    _pause_reason = "drift_auto_pause_system_severe"
+                elif _class_breached:
+                    _should_pause = True
+                    _pause_reason = f"drift_auto_pause_class_{_ac.lower()}"
+
+            if _should_pause and _card.get("sizing_allowed"):
+                _card["sizing_allowed"] = False
+
+            _card["drift_decision"] = {
+                "decision_mode": _decision_mode,
+                "drift_source_timestamp": _hf_gen_at,
+                "drift_window_n": _cd.get("late_n"),
+                "ks_D_class": _class_d,
+                "ks_critical_05_class": _class_crit,
+                "ks_D_system": _sys_d if isinstance(_sys_d, (int, float)) else None,
+                "system_breached": _sys_breached,
+                "system_severe": _sys_severe,
+                "class_breached": _class_breached,
+                "auto_paused": _should_pause,
+                "pause_reason": _pause_reason,
+                "hf_stats_age_hours": round(_hf_age_h, 2) if isinstance(_hf_age_h, (int, float)) else None,
+                "threshold_mult": _drift_threshold_mult,
+                "system_severe_mult": _drift_system_severe_mult,
+            }
+        log.info(
+            "  asset_class_health drift_decision stamped (mode=%s sys_breached=%s sys_severe=%s age_h=%s)",
+            _decision_mode, _sys_breached, _sys_severe, _hf_age_h,
+        )
+    except Exception as e:  # noqa: BLE001 — fail-open: drift gate never breaks dashboard generation
+        log.warning("  Drift-freshness gate failed (non-fatal): %s", e)
+
     # ── Opt B: Tier-1 walk-forward promotion gate ──
     # Per reports/tradingview_backtest_benchmark_2026-05-11.md. Re-tier any
     # tier2_proven_strategies card that earned "Tier 1" from classic thresholds
