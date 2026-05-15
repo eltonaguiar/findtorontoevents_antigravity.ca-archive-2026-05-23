@@ -83,6 +83,7 @@ jobs:
           python -m alpha_engine.bond_scanner $MERGE_FLAG
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SKIP_FRED: '1'
           PYTHONPATH: ${{ github.workspace }}
 
       - name: Upload Bond picks

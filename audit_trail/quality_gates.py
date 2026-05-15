@@ -3005,6 +3005,21 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif _ac_quality == "EQUITY" and _sfwd_wr >= 0.60 and _sfwd_pf >= 1.5:
         score += 10
         penalties.append(f"equity_quality_filter(wr>=60,pf>=1.5):+10")
+    elif _ac_quality == "COMMODITY":
+        # 2026-05-14 Grok audit: COT commercial positioning is the COMMODITY edge.
+        # COT z-score > +1.0 + direction alignment → +2.8pp WR lift, PF > 4.5.
+        # Check if pick has COT data and directionally aligns with commercial positioning.
+        _cot_z = _float(pick.get("cot_net_z") or 0)
+        _cot_direction = str(pick.get("cot_commercial_direction", "") or "").upper()
+        if _cot_z > 1.0 and _cot_direction == _dir_up:
+            score += 10
+            penalties.append(f"commodity_cot_aligned(z={_cot_z:.1f},dir={_cot_direction}):+10")
+        elif _cot_z > 0.5:
+            score += 5
+            penalties.append(f"commodity_cot_moderate(z={_cot_z:.1f}):+5")
+        elif _cot_z < -1.0 and _cot_direction and _cot_direction != _dir_up:
+            score -= 8
+            penalties.append(f"commodity_cot_inverse(z={_cot_z:.1f}):-8")
 
     # 2026-04-05: Asset-class-specific rr_ratio gating (from factor deep-dive).
     # CRYPTO: rr_ratio>=2.0 -> 68.4% WR n=177 vs 43% baseline (massive edge cliff).
@@ -3019,6 +3034,24 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif _ac_quality == "EQUITY" and _rr > 2.0:
         score -= 5
         penalties.append(f"equity_rr_inverted(rr={_rr:.1f}):-5")
+
+    # 2026-05-14 Grok audit: FOREX SHORT bias — SHORT direction across all FOREX
+    # strategies has 46-60% WR vs LONG at 10-35%. Surgically favor SHORT, penalize
+    # LONG unless the strategy has proven WR >= 50% on LONG direction.
+    if _ac_quality == "FOREX":
+        if _dir_up in ("SHORT", "SELL"):
+            score += 10
+            penalties.append("forex_short_bias:+10")
+        elif _dir_up in ("LONG", "BUY"):
+            _fwd_wr_long = _float(pick.get("strat_fwd_wr") or 0)
+            if _fwd_wr_long > 1.5:
+                _fwd_wr_long = _fwd_wr_long / 100.0
+            if _fwd_wr_long >= 0.50:
+                score += 3
+                penalties.append(f"forex_long_proven(wr={_fwd_wr_long:.0%}):+3")
+            else:
+                score -= 15
+                penalties.append("forex_long_unproven:-15")
 
     # 2026-04-05: EQUITY tp_dist_pct>8% HARD BLOCK - 18% WR, -3.4% avg PnL n=89.
     # Greedy TPs are disaster on equities (factor deep-dive P3).
@@ -3035,6 +3068,27 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     if _ac_quality == "CRYPTO" and 0 < _wf_p < 0.01:
         score += 8
         penalties.append(f"crypto_wf_significant(p={_wf_p:.4f}):+8")
+
+    # 2026-05-14 Grok audit: CRYPTO Tuesday institutional flow edge.
+    # Tuesday has +18% WR lift vs other weekdays due to institutional rebalancing
+    # flows after weekend. Boost Tuesday picks, cap known volume-drag sources.
+    _entry_ts = str(pick.get("entry_time", pick.get("generated_at", "")) or "")
+    _is_tuesday = False
+    if _entry_ts:
+        try:
+            from datetime import datetime
+            _dt = datetime.fromisoformat(_entry_ts.replace("Z", "+00:00"))
+            _is_tuesday = _dt.weekday() == 1
+        except Exception:
+            pass
+    if _ac_quality == "CRYPTO" and _is_tuesday:
+        score += 8
+        penalties.append("crypto_tuesday_flow:+8")
+    # Cap quan_engine picks to prevent volume-drag dominance
+    _src_sys = str(pick.get("source_system", "") or "").lower()
+    if "quan_engine" in _src_sys and _ac_quality == "CRYPTO":
+        score -= 5
+        penalties.append("quan_engine_volume_cap:-5")
 
     # 15m anti-predictive models
     if _is_15m_model(strategy) and not is_profitable_short_strategy(pick):
@@ -4903,6 +4957,24 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             symbol, _jpy_dir,
         )
         return False
+    # ---- FOREX SHORT-only gate ---- Phase 2-F, 2026-05-14 ----
+    # FOREX LONG has 21% WR vs SHORT 57% WR -- massive asymmetric edge.
+    # Block all FOREX LONG picks regardless of strategy.
+    # Default-on. Rollback: FOREX_SHORT_ONLY_GATE_DISABLED=1
+    _fx_smart_ac = str(pick.get("asset_class", "") or "").upper()
+    _fx_smart_dir = str(pick.get("direction", "") or "").upper()
+    if (
+        _fx_smart_ac == "FOREX"
+        and _fx_smart_dir in ("BUY", "LONG", "BULLISH")
+        and os.environ.get("FOREX_SHORT_ONLY_GATE_DISABLED", "0") != "1"
+    ):
+        logger.debug(
+            "Smart gate: forex_short_only_blocked (%s %s) -- FOREX LONG anti-edge (21%% WR vs 57%% SHORT)",
+            pick.get("symbol", "?"), _fx_smart_dir,
+        )
+        return False
+
+
 
     # ── ETF surgical blacklist — IWM + GLD (Phase 2-E 6/6 unanimous, 2026-04-29) ──
     # See ETF_BLACKLIST docstring above. IWM (small-cap, n=16, sum -11.67%) +

@@ -1080,6 +1080,12 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             _HAS_ENSEMBLE_GATE = True
         except ImportError:
             _HAS_ENSEMBLE_GATE = False
+    try:
+        from audit_trail.non_crypto_smart_score import calculate_non_crypto_smart_score as _calc_nc_score
+        _HAS_NON_CRYPTO_SCORE = True
+    except ImportError:
+        _HAS_NON_CRYPTO_SCORE = False
+
 
     # Skip ensemble gate in CI or when Binance circuit breaker is open —
     # it makes 100+ Binance futures API calls per symbol that always fail
@@ -1129,6 +1135,34 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         else:
             reason = "ensemble_gate module not available"
         log.info("Ensemble gate: skipped (%s)", reason)
+
+    # ---- Non-Crypto Smart Score boost ---- Phase 2-G, 2026-05-14 ----
+    # Equivalent to MTF/ensemble gates for non-crypto asset classes.
+    # Uses VIX regime, elite score, freshness, TP potential, timeframe
+    # alignment, earnings gate, and sector momentum to compute a smart score.
+    # No API calls needed - uses existing pick fields only.
+    if _HAS_NON_CRYPTO_SCORE:
+        nc_boosted = 0
+        for pick in active_picks:
+            _ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _ac in ("FOREX", "EQUITY", "COMMODITY", "ETF", "BOND", "FUTURES"):
+                _old = _float(pick.get("score", 0))
+                _old = max(0, _old)
+                _nc_result = _calc_nc_score(pick)
+                _smart = int(_nc_result.get("smart_score", 0))
+                if _smart > _old + 5:
+                    # Smart score significantly higher: blend upward
+                    pick["score"] = min(95, int(_old + (_smart - _old) * 0.5))
+                    nc_boosted += 1
+                elif _smart < _old * 0.5 and _old > 20:
+                    # Smart score much lower than current: small penalty
+                    pick["score"] = max(0, int(_old * 0.85))
+                pick["_non_crypto_smart_score"] = _smart
+                pick["_non_crypto_smart_breakdown"] = _nc_result.get("breakdown", {})
+        if nc_boosted:
+            log.info("Non-crypto smart score boost: %d picks boosted (non-crypto only)", nc_boosted)
+    else:
+        log.debug("Non-crypto smart score boost: skipped (module not available)")
 
     # ── SHORT direction edge bonus (2026-04-22) ──
     # Deep asset-class edge analysis found SHORT picks have 38.7% WR with

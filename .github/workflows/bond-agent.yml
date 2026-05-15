@@ -49,6 +49,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
           PYTHONUNBUFFERED: '1'
+          SKIP_FRED: '1'
           BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '40' }}
           # Wire the 2026-04-28 strategy bond_credit_spread_mean_reversion
           # (alpha_engine/bond_strategies.py:462). Previously the strategy
