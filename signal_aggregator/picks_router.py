@@ -616,12 +616,14 @@ class PicksRouter:
         if not self._is_valid_signal(signal):
             return 'sandbox'
 
-        # Symbol block gate — reject globally blacklisted symbols
+        # Symbol block gate — reject globally blacklisted symbols.
+        # Return distinct token 'symbol_blocked' for observability so block
+        # events don't collide with the 12 other paths that return 'sandbox'.
         symbol = signal.get('symbol', 'UNKNOWN')
         allowed, reason = _validate_symbol(symbol)
         if not allowed:
             logger.warning("Blocked symbol %s: %s", symbol, reason)
-            return 'sandbox'
+            return 'symbol_blocked'
 
         # Freshness SLA: skip stale signals
         if not self._is_signal_fresh(signal):

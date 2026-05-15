@@ -1,11 +1,12 @@
 -- Symbol blocking trigger — final safety net for at_raw_picks (MySQL)
 -- Paired with Python gate: tools/block/symbol_blocker.py
--- Injected into the main database via migration in alpha_engine/mysql_trading_sync.py
-
--- NOTE: MySQL triggers do not support the SQLite-flavoured `WHEN ... BEGIN ... END`
--- shape. Use `IF ... THEN ... END IF;` inside a `BEGIN ... END` block. The trigger
--- name + statement-delimiter dance is required because the trigger body itself
--- contains semicolons.
+-- Injected into the main database via tools/admin/deploy_mysql_trigger.py
+--
+-- BLOCKLIST REVISION 2026-05-14 (swarm 2nd-opinion):
+--   Removed CT=F (PF 10.94 winner), AUDJPY=X / NZDJPY=X / CADJPY=X / GBPJPY=X (net positive PF),
+--   and 10 EQUITY symbols with n=0 evidence in recent_closed.
+--   See reports/portfolio_review_2026-05-14/swarm_pr1024_opinion.md for full rationale.
+--   KEEP IN SYNC with symbol_blocker.py.
 
 DROP TRIGGER IF EXISTS block_at_raw_picks_insert;
 
@@ -17,17 +18,13 @@ FOR EACH ROW
 BEGIN
     DECLARE msg VARCHAR(255);
     IF NEW.symbol IN (
-        -- CRYPTO bleeders
+        -- CRYPTO (unverified at recent_closed — keep pending second-surface check)
         'TRXUSDT',
         'MATICUSDT',
-        -- COMMODITY bleeders
-        'CT=F','KC=F','CL=F','SI=F','GC=F',
-        -- FOREX JPY-cross bleeders
-        'USDJPY=X','EURJPY=X','GBPJPY=X','AUDJPY=X','NZDJPY=X','CADJPY=X',
-        -- ETF misalignments
-        'IWM','GLD',
-        -- EQUITY divergences
-        'CENC','GFI','BTU','AGQC','VER','MGM','CHW','OPRA','PLTR','PCRX'
+        -- FOREX (PF < 1 in recent_closed)
+        'EURJPY=X','USDJPY=X',
+        -- ETF (PF < 1 in recent_closed)
+        'IWM','GLD'
     ) THEN
         SET msg = CONCAT('Blocked symbol insert: ', NEW.symbol);
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = msg;

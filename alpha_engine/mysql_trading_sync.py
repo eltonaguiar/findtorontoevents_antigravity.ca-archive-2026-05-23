@@ -479,9 +479,13 @@ def sync(dry_run=False):
         pid = pick.get("id", "")
         if not pid or pid in seen_ids:
             continue
+        # Block gate runs BEFORE seen_ids.add() so a blocked pick doesn't
+        # consume the within-run dedup slot for a future legitimate pick
+        # with the same id.
+        if _is_symbol_blocked(pick.get('symbol', '')):
+            continue
         seen_ids.add(pid)
         try:
-            if _is_symbol_blocked(pick.get('symbol', '')): continue  # Symbol block gate
             rows.append(pick_to_row(pick))
         except Exception as e:
             continue
