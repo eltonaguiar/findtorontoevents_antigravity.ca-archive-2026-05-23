@@ -9,6 +9,12 @@ linked from `findtorontoevents.ca/updates/index.html`.
 Live performance source: `audit_dashboard/data/dashboard_data.json::performance.asset_class_health`
 (verdict-grade, post-noise-filter).
 
+> **✅ VERIFIED 2026-05-15.** Every claim below was independently re-checked
+> against primary code + JSON by 3 adversarial subagents (forbidden from citing
+> plan docs) plus a main-thread reproduction. Corrections applied inline.
+> Full method + evidence: `reports/asset_class_verification_2026-05-15.md`
+> (incl. a deterministic-reproduction proof, `tools/_verify_n_reproducible.py`).
+
 ## Scoreboard vs the plans
 
 | Class | Live PF / WR / n | Plan headline | Drift |
@@ -29,10 +35,13 @@ Live performance source: `audit_dashboard/data/dashboard_data.json::performance.
    `policy_backtest.py`. Gap: `quality_gates.passes_active_gate` does not
    consult it. Wire `evaluate_kill()` there so no strategy block fires below
    the per-class min-n floor.
-2. **`n` is unreproducible** — FOREX `n` drifts 148/342/1033/1169 across tools;
-   COMMODITY/BOND carry legacy mis-tagged-futures rows. Pin ONE resolved-pick
-   definition in `audit_trail/dashboard_generator.py`. Every verdict depends on
-   this; the plans treat it as a footnote — it is a P0.
+2. **`n` is reproducible — but two metrics get conflated** (corrected
+   2026-05-15). The verdict `n` (`asset_class_health.n` = `wins+losses`,
+   post-`_is_valid_resolved_pick` filter) is a deterministic pure-function
+   output — proven: 3 identical SHA256 runs (`tools/_verify_n_reproducible.py`).
+   What drifts is reports citing raw `closed` (e.g. COMMODITY closed=513) as if
+   it were the verdict `n` (326). Fix is naming discipline: cite `resolved_n`
+   everywhere; stop quoting raw `closed`. Not a reproducibility crisis.
 3. **`FOOLPROOF_ACTION_PLAN.md` is out of sync** with the eight 90-day plans —
    wrong on FUTURES ("no strategies"), BOND ("meets T2"), CRYPTO ("cap
    quan_engine" already done), ETF ("scanner wired" but emits 0). Reconcile or
@@ -46,6 +55,12 @@ Live performance source: `audit_dashboard/data/dashboard_data.json::performance.
 
 WR 60.7% already clears the Tier-1 55% floor. The plans frame COMMODITY as
 "not production-grade" — the real remaining gap is **MDD verification + de-concentration**, not edge.
+
+> **⚠ Verified caveat (2026-05-15):** the headline PF 2.37 / n=326 is itself
+> suspect. The `cot_positioning` dedup ledger only landed PR #994 (2026-05-14) —
+> `n=326` carries pre-dedup COT over-emission. The COT pilot's own code comments
+> record WR 90.1%→40% and n=101→5 once de-duplicated. **Re-derive COMMODITY
+> PF/WR on post-PR-#994 picks before any Tier-1 / real-money claim.**
 
 **Top action items**
 1. Re-aggregate COT over-emission on historical reads — `cot_positioning::CT=F`
@@ -94,9 +109,11 @@ PF fell 0.15 below the plan's 1.48 baseline — the "clear path to T2" framing i
 now over-optimistic.
 
 **Top action items**
-1. Enable `ETF_SECTOR_EMITTER_ENABLED=1` by default + schedule it —
-   `tools/etf_sector_emitter.py:36` is opt-in and emitted 0 picks 2026-05-15,
-   despite `FOOLPROOF` marking it "wired".
+1. Debug the ETF sector emitter's **zero-pick output** — corrected 2026-05-15:
+   `tools/etf_sector_emitter.py:98` defaults `ETF_SECTOR_EMITTER_ENABLED="1"`
+   (**already ON**, not opt-in). It ran 2026-05-15 and wrote
+   `etf_sector_picks.json` with `picks:[]`. This is a silent failure — the fix
+   is diagnosing why it emits nothing, not "enabling" it.
 2. Enforce a VIX<25 gate on the ETF emit path — `vix_regime_gate.py` supports
    ETF but isn't default-on; backtest PF 2.05→3.22 with it.
 3. Add a per-symbol concentration cap (<25%) — XLE is 20.55% share / 53.74% PnL.
@@ -115,8 +132,12 @@ fully blocked. The live drag has shifted.
 
 **Top action items**
 1. Cap `luxalgo_filters` CRYPTO volume share — `per_source_volume_cap.py:24-25`
-   caps only `quan_engine`; `luxalgo_filters` is the bigger drag (~23% vol, PF
-   ~1.0) and is uncapped. Add `{"luxalgo_filters": {"CRYPTO": 0.10}}`.
+   caps only `quan_engine`; `luxalgo_filters` is uncapped. **Verified live
+   numbers (2026-05-15):** PF **1.12**, WR 44.3%, 1,421 resolved ≈ **17.5%** of
+   CRYPTO `n` — marginally profitable but dilutive (below class PF 1.29). Add
+   `{"luxalgo_filters": {"CRYPTO": 0.10}}`. _(Earlier "~23% vol / PF ~1.0" was
+   overstated.)_ Also fix the `quan_engine` cap desync: `per_source_volume_cap.py`
+   says 5%, `quarantine_manifest.json` + tests say 12% — pin one value.
 2. Give `enforce_cap()` a second caller — it is INTAKE-only, called only from
    `smart_picks_engine.py`; picks via `production_scanner.py` bypass it. Wire it
    into `production_scanner.py`.
@@ -201,9 +222,12 @@ unified tile `FUTURES_CTA` for honesty; per-gate rejection-reason telemetry in
 
 ## PENNY/MEME — folded into EQUITY/CRYPTO (leaky quarantine)
 
-Not a separate `asset_class_health` key. `quality_gates.py:1919-1956` has a
-MEMECOIN quarantine but it is **strategy-pair-only** — there is NO class-wide
-gate, despite the 90-day plan describing one as if it exists.
+Not a separate `asset_class_health` key. `quality_gates.py:1933-1974` has a
+MEMECOIN quarantine but it is **strategy-pair-only** (exact `(MEMECOIN,strategy)`
+tuples, no wildcard) — there is NO class-wide gate, despite the 90-day plan
+describing one as if it exists. **Verified worse (2026-05-15):** the string
+`PENNY_STOCK` does not appear in `quality_gates.py` **at all** — penny stocks
+have zero gating, not even leaky pair-blocks.
 
 **Top action items**
 1. Add a class-wide gate — `class in ("MEMECOIN","PENNY_STOCK") → fail` in
@@ -223,8 +247,9 @@ for float<10M).
 
 ## Priority stack (ranked, cross-class)
 
-1. **Pin the resolved-pick `n` definition** — `dashboard_generator.py`. Every
-   verdict is unreproducible without it.
+1. **Standardize the cited verdict metric** — name it `resolved_n` everywhere;
+   stop reports quoting raw `closed`. The metric is already deterministic; this
+   is a citation-discipline fix, not a reproducibility fix.
 2. **Merge the EQUITY VIX-regime gate** — biggest single PF lever, branch ready.
 3. **Cap `luxalgo_filters` + second `enforce_cap()` caller** — CRYPTO's real drag.
 4. **Lower `BOND_ELITE_FLOOR`** — one-line change that makes BOND solvable.

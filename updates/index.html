@@ -119,6 +119,29 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 15, 2026 ~16:30 UTC — Verification deep-dive: action-items report corrected + master plan amended -->
+    <div class="update-entry" style="--dot-color: #38bdf8;" data-tags="verification,reproducibility,deep-dive,methodology,evidence,foolproof-amended,master-plan,asset-class,convergence-trap,self-correction,commodity,etf,crypto,bond,futures,penny-meme,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 15, 2026 &mdash; 16:30 UTC &mdash; <strong style="color:#38bdf8;">&#x1F50D; Verification Deep-Dive &mdash; Action-Items Report Corrected, Master Plan Amended</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 12px;"><a href="../reports/asset_class_verification_2026-05-15.html" style="display:inline-block;background:#38bdf8;color:#0b0f17;font-weight:700;padding:9px 18px;border-radius:8px;text-decoration:none;">&#x1F50D; Open the Verification Deep-Dive &rarr;</a> <span style="color:#9ca3af;font-size:0.9em;">&mdash; methodology, evidence, and a deterministic-reproduction proof.</span></p>
+
+        <p style="margin:0 0 10px;">The prior entry's per-asset-class report was itself audited. Three adversarial subagents (forbidden from citing plan docs) plus a main-thread code reproduction re-checked every claim against primary sources. <strong>Several were wrong &mdash; corrections shipped.</strong></p>
+
+        <p style="margin:0 0 6px;"><strong style="color:#f59e0b;">What was corrected:</strong></p>
+        <ul style="margin:0 0 12px;padding-left:22px;">
+          <li><strong>"Every verdict is unreproducible" &mdash; refuted.</strong> The verdict <code>n</code> (<code>asset_class_health.n</code>) is a deterministic pure-function output &mdash; proven by 3 byte-identical SHA256 runs (<code>tools/_verify_n_reproducible.py</code>). The real issue is reports citing raw <code>closed</code> (e.g. COMMODITY 513) as if it were the verdict <code>n</code> (326) &mdash; a citation-discipline fix, not a reproducibility crisis.</li>
+          <li><strong>COMMODITY PF 2.37 is itself suspect</strong> &mdash; <code>n=326</code> carries pre-PR-#994 COT over-emission; must be re-derived on post-dedup picks before any Tier-1 claim.</li>
+          <li><strong><code>luxalgo_filters</code> numbers</strong> &mdash; real PF <strong>1.12</strong> / ~17.5% volume (the report had overstated "~1.0 / 23%").</li>
+          <li><strong>ETF sector emitter</strong> &mdash; it is default-ON producing 0 picks (a silent failure), not "opt-in".</li>
+          <li><strong><code>PENNY_STOCK</code> has zero gating</strong> &mdash; the string is absent from <code>quality_gates.py</code> entirely.</li>
+        </ul>
+
+        <p style="margin:0 0 6px;"><strong style="color:#22c55e;">Master plan amended:</strong> <code>FOOLPROOF_ACTION_PLAN.md</code> carried two self-contradictory health tables (BOND PF 0.66 vs 1.72; FUTURES "no strategies" vs "n=2 Donchian"). Both were replaced with the live verdict-grade <code>asset_class_health</code> snapshot.</p>
+
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">The <a href="../reports/asset_class_action_items_2026-05-15.html" style="color:#38bdf8;">Asset-Class Action Items report</a> now carries inline VERIFIED corrections. Method counters the multi-AI convergence trap &mdash; the original 4-analyst pass had propagated stale numbers from the plan docs.</p>
+      </div>
+    </div>
+
     <!-- Update: May 15, 2026 ~15:30 UTC — Graphify whole-repo knowledge graph + per-asset-class action items -->
     <div class="update-entry" style="--dot-color: #34d399;" data-tags="graphify,knowledge-graph,codebase-map,asset-class,action-items,commodity,equity,etf,crypto,bond,forex,futures,penny-meme,plan-cross-reference,supreme-plan,foolproof,goal-1,documentation,feature" data-category="trading" data-types="documentation,feature">
       <div class="update-date" style="line-height:1.5">May 15, 2026 &mdash; 15:30 UTC &mdash; <strong style="color:#34d399;">&#x1F5FA;&#xFE0F; Graphify Codebase Map &mdash; Per-Asset-Class Action Items</strong></div>

@@ -1,22 +1,19 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Asset-Class Action Items — Graphify Cross-Reference — findtorontoevents.ca</title>
-<style>body{background:#0b0f17;color:#d1d5db;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;line-height:1.65;margin:0}
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>asset_class_action_items_2026-05-15 — findtorontoevents.ca</title><style>body{background:#0b0f17;color:#d1d5db;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;line-height:1.65;margin:0}
 .wrap{max-width:960px;margin:0 auto;padding:32px 22px 80px}
 a{color:#60a5fa;text-decoration:none}a:hover{text-decoration:underline}
 h1,h2,h3,h4{color:#f3f4f6;line-height:1.3;margin:1.6em 0 .5em}
-h1{font-size:1.7em;border-bottom:2px solid #f59e0b;padding-bottom:.3em;margin-top:0}
+h1{font-size:1.7em;border-bottom:2px solid #34d399;padding-bottom:.3em;margin-top:0}
 h2{font-size:1.3em;border-bottom:1px solid #1f2937;padding-bottom:.2em}
 h3{font-size:1.08em;color:#cbd5e1}
 code{background:#1f2937;color:#fbbf24;padding:1px 6px;border-radius:4px;font-size:.88em}
 pre{background:#111827;border:1px solid #1f2937;border-radius:8px;padding:14px;overflow-x:auto}
+pre code{background:none;color:#d1d5db;padding:0}
 table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.9em}
 th,td{border:1px solid #1f2937;padding:7px 11px;text-align:left}
 th{background:#1f2937;color:#f3f4f6}tr:nth-child(even){background:#0f1623}
+blockquote{border-left:3px solid #34d399;margin:1em 0;padding:.3em 1em;color:#9ca3af;background:#0f1623}
 ul,ol{padding-left:24px}hr{border:none;border-top:1px solid #1f2937;margin:2em 0}
-.nav{font-size:.85em;color:#9ca3af;margin-bottom:24px}</style></head><body><div class="wrap">
-<div class="nav"><a href="/updates/">&larr; Updates feed</a> &nbsp;|&nbsp; <a href="/audit">/audit dashboard</a></div>
-<h1>Asset-Class Action Items — Graphify Cross-Reference (2026-05-15)</h1>
+.nav{font-size:.85em;color:#9ca3af;margin-bottom:24px}</style></head><body><div class="wrap"><div class="nav"><a href="/updates/">&larr; Updates feed</a> &nbsp;|&nbsp; <a href="/audit">/audit dashboard</a></div><h1>Asset-Class Action Items — Graphify Cross-Reference (2026-05-15)</h1>
 <p>Top action items per asset class, derived by querying the 200K-node Graphify
 knowledge graph (whole-repo code + docs) and cross-referencing against the
 <strong>May-15-2026 master plans</strong>: <code>reports/SUPREME_PLAN_90days.md</code>,
@@ -24,6 +21,13 @@ knowledge graph (whole-repo code + docs) and cross-referencing against the
 linked from <code>findtorontoevents.ca/updates/index.html</code>.</p>
 <p>Live performance source: <code>audit_dashboard/data/dashboard_data.json::performance.asset_class_health</code>
 (verdict-grade, post-noise-filter).</p>
+<blockquote>
+<p><strong>✅ VERIFIED 2026-05-15.</strong> Every claim below was independently re-checked
+against primary code + JSON by 3 adversarial subagents (forbidden from citing
+plan docs) plus a main-thread reproduction. Corrections applied inline.
+Full method + evidence: <code>reports/asset_class_verification_2026-05-15.md</code>
+(incl. a deterministic-reproduction proof, <code>tools/_verify_n_reproducible.py</code>).</p>
+</blockquote>
 <h2>Scoreboard vs the plans</h2>
 <table>
 <thead>
@@ -92,10 +96,13 @@ linked from <code>findtorontoevents.ca/updates/index.html</code>.</p>
    <code>policy_backtest.py</code>. Gap: <code>quality_gates.passes_active_gate</code> does not
    consult it. Wire <code>evaluate_kill()</code> there so no strategy block fires below
    the per-class min-n floor.</li>
-<li><strong><code>n</code> is unreproducible</strong> — FOREX <code>n</code> drifts 148/342/1033/1169 across tools;
-   COMMODITY/BOND carry legacy mis-tagged-futures rows. Pin ONE resolved-pick
-   definition in <code>audit_trail/dashboard_generator.py</code>. Every verdict depends on
-   this; the plans treat it as a footnote — it is a P0.</li>
+<li><strong><code>n</code> is reproducible — but two metrics get conflated</strong> (corrected
+   2026-05-15). The verdict <code>n</code> (<code>asset_class_health.n</code> = <code>wins+losses</code>,
+   post-<code>_is_valid_resolved_pick</code> filter) is a deterministic pure-function
+   output — proven: 3 identical SHA256 runs (<code>tools/_verify_n_reproducible.py</code>).
+   What drifts is reports citing raw <code>closed</code> (e.g. COMMODITY closed=513) as if
+   it were the verdict <code>n</code> (326). Fix is naming discipline: cite <code>resolved_n</code>
+   everywhere; stop quoting raw <code>closed</code>. Not a reproducibility crisis.</li>
 <li><strong><code>FOOLPROOF_ACTION_PLAN.md</code> is out of sync</strong> with the eight 90-day plans —
    wrong on FUTURES ("no strategies"), BOND ("meets T2"), CRYPTO ("cap
    quan_engine" already done), ETF ("scanner wired" but emits 0). Reconcile or
@@ -107,6 +114,13 @@ linked from <code>findtorontoevents.ca/updates/index.html</code>.</p>
 <h2>COMMODITY — PF 2.37 / WR 60.7% / n=326 (pushing Tier-1)</h2>
 <p>WR 60.7% already clears the Tier-1 55% floor. The plans frame COMMODITY as
 "not production-grade" — the real remaining gap is <strong>MDD verification + de-concentration</strong>, not edge.</p>
+<blockquote>
+<p><strong>⚠ Verified caveat (2026-05-15):</strong> the headline PF 2.37 / n=326 is itself
+suspect. The <code>cot_positioning</code> dedup ledger only landed PR #994 (2026-05-14) —
+<code>n=326</code> carries pre-dedup COT over-emission. The COT pilot's own code comments
+record WR 90.1%→40% and n=101→5 once de-duplicated. <strong>Re-derive COMMODITY
+PF/WR on post-PR-#994 picks before any Tier-1 / real-money claim.</strong></p>
+</blockquote>
 <p><strong>Top action items</strong>
 1. Re-aggregate COT over-emission on historical reads — <code>cot_positioning::CT=F</code>
    still fires one weekly CFTC signal ~20×/cycle; headline PF carries inflated
@@ -146,9 +160,11 @@ accurate but unused as a gate).</p>
 <p>PF fell 0.15 below the plan's 1.48 baseline — the "clear path to T2" framing is
 now over-optimistic.</p>
 <p><strong>Top action items</strong>
-1. Enable <code>ETF_SECTOR_EMITTER_ENABLED=1</code> by default + schedule it —
-   <code>tools/etf_sector_emitter.py:36</code> is opt-in and emitted 0 picks 2026-05-15,
-   despite <code>FOOLPROOF</code> marking it "wired".
+1. Debug the ETF sector emitter's <strong>zero-pick output</strong> — corrected 2026-05-15:
+   <code>tools/etf_sector_emitter.py:98</code> defaults <code>ETF_SECTOR_EMITTER_ENABLED="1"</code>
+   (<strong>already ON</strong>, not opt-in). It ran 2026-05-15 and wrote
+   <code>etf_sector_picks.json</code> with <code>picks:[]</code>. This is a silent failure — the fix
+   is diagnosing why it emits nothing, not "enabling" it.
 2. Enforce a VIX&lt;25 gate on the ETF emit path — <code>vix_regime_gate.py</code> supports
    ETF but isn't default-on; backtest PF 2.05→3.22 with it.
 3. Add a per-symbol concentration cap (&lt;25%) — XLE is 20.55% share / 53.74% PnL.
@@ -163,8 +179,12 @@ dashboard PF-reconciliation tile (rotation vs mixed).</p>
 fully blocked. The live drag has shifted.</p>
 <p><strong>Top action items</strong>
 1. Cap <code>luxalgo_filters</code> CRYPTO volume share — <code>per_source_volume_cap.py:24-25</code>
-   caps only <code>quan_engine</code>; <code>luxalgo_filters</code> is the bigger drag (~23% vol, PF
-   ~1.0) and is uncapped. Add <code>{"luxalgo_filters": {"CRYPTO": 0.10}}</code>.
+   caps only <code>quan_engine</code>; <code>luxalgo_filters</code> is uncapped. <strong>Verified live
+   numbers (2026-05-15):</strong> PF <strong>1.12</strong>, WR 44.3%, 1,421 resolved ≈ <strong>17.5%</strong> of
+   CRYPTO <code>n</code> — marginally profitable but dilutive (below class PF 1.29). Add
+   <code>{"luxalgo_filters": {"CRYPTO": 0.10}}</code>. <em>(Earlier "~23% vol / PF ~1.0" was
+   overstated.)</em> Also fix the <code>quan_engine</code> cap desync: <code>per_source_volume_cap.py</code>
+   says 5%, <code>quarantine_manifest.json</code> + tests say 12% — pin one value.
 2. Give <code>enforce_cap()</code> a second caller — it is INTAKE-only, called only from
    <code>smart_picks_engine.py</code>; picks via <code>production_scanner.py</code> bypass it. Wire it
    into <code>production_scanner.py</code>.
@@ -234,9 +254,12 @@ job (<code>new_strategies/futures_regime_report.json</code> is empty-bodied); re
 unified tile <code>FUTURES_CTA</code> for honesty; per-gate rejection-reason telemetry in
 <code>curate_quality_picks</code>.</p>
 <h2>PENNY/MEME — folded into EQUITY/CRYPTO (leaky quarantine)</h2>
-<p>Not a separate <code>asset_class_health</code> key. <code>quality_gates.py:1919-1956</code> has a
-MEMECOIN quarantine but it is <strong>strategy-pair-only</strong> — there is NO class-wide
-gate, despite the 90-day plan describing one as if it exists.</p>
+<p>Not a separate <code>asset_class_health</code> key. <code>quality_gates.py:1933-1974</code> has a
+MEMECOIN quarantine but it is <strong>strategy-pair-only</strong> (exact <code>(MEMECOIN,strategy)</code>
+tuples, no wildcard) — there is NO class-wide gate, despite the 90-day plan
+describing one as if it exists. <strong>Verified worse (2026-05-15):</strong> the string
+<code>PENNY_STOCK</code> does not appear in <code>quality_gates.py</code> <strong>at all</strong> — penny stocks
+have zero gating, not even leaky pair-blocks.</p>
 <p><strong>Top action items</strong>
 1. Add a class-wide gate — <code>class in ("MEMECOIN","PENNY_STOCK") → fail</code> in
    <code>quality_gates.py</code> + <code>non_crypto_quality_gate.py</code>. Replaces the leaky pair list.
@@ -252,8 +275,9 @@ for float&lt;10M).</p>
 <hr />
 <h2>Priority stack (ranked, cross-class)</h2>
 <ol>
-<li><strong>Pin the resolved-pick <code>n</code> definition</strong> — <code>dashboard_generator.py</code>. Every
-   verdict is unreproducible without it.</li>
+<li><strong>Standardize the cited verdict metric</strong> — name it <code>resolved_n</code> everywhere;
+   stop reports quoting raw <code>closed</code>. The metric is already deterministic; this
+   is a citation-discipline fix, not a reproducibility fix.</li>
 <li><strong>Merge the EQUITY VIX-regime gate</strong> — biggest single PF lever, branch ready.</li>
 <li><strong>Cap <code>luxalgo_filters</code> + second <code>enforce_cap()</code> caller</strong> — CRYPTO's real drag.</li>
 <li><strong>Lower <code>BOND_ELITE_FLOOR</code></strong> — one-line change that makes BOND solvable.</li>
@@ -266,5 +290,4 @@ for float&lt;10M).</p>
 </ol>
 <p><em>Generated 2026-05-15 from the Graphify whole-repo knowledge graph + 4-agent
 plan cross-reference. Source plans: SUPREME_PLAN_90days.md, FOOLPROOF_ACTION_PLAN.md,
-asset_class_90day_plan</em>*<em>2026-05-15.md.</em></p>
-</div></body></html>
+asset_class_90day_plan</em>*<em>2026-05-15.md.</em></p></div></body></html>

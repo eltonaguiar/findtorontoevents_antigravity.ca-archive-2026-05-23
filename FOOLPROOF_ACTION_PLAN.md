@@ -1,24 +1,33 @@
 # FOOLPROOF ACTION PLAN — Live Trading Protocol v1
 
-**Date:** 2026-05-14
+**Date:** 2026-05-14 · **Amended 2026-05-15** (verified correction — see banner)
 **Source:** Grok quant audit of findtorontoevents.ca/audit + 55k resolved trades
 **Goal:** Break out of the backtesting trap and reach real-money deployment on COMMODITY within 30 days
 
+> **⚠ AMENDMENT 2026-05-15.** This plan previously carried two mutually
+> contradictory health tables (BOND PF 0.66 vs 1.72; FUTURES "no strategies"
+> vs "n=2 Donchian"). Both are replaced with the live, verdict-grade
+> `asset_class_health` snapshot below. Verification method + evidence:
+> `reports/asset_class_verification_2026-05-15.md`. The `n` column is
+> resolved `n` (= wins + losses, post-filter) — the only verdict-grade count;
+> raw `closed` is shown separately and is **not** the verdict metric.
+
 ---
 
-## System Health Snapshot (2026-05-14T01:22Z)
+## System Health Snapshot (live `asset_class_health`, 2026-05-15)
 
-| Class | PF | Active | Closed | Status | Edge Assessment |
-|-------|-----|--------|--------|--------|-----------------|
-| CRYPTO | 1.34 | 30 | 2,911 | stable | Volume drag, confidence inversion |
-| EQUITY | 1.55 | 4 | 269 | stable | ML accuracy 83%+, low volume |
-| COMMODITY | 4.03 | 0 | 59 | stable | **BEST EDGE** — DSR 1.0 on cot_positioning |
-| FOREX | 0.81 | 2 | 145 | stressed | SHORT bias documented (57%+ WR) |
-| ETF | 1.41 | 3 | 104 | stable | VIX gate activated, 84 symbols |
-| BOND | 0.66 | 0 | 12 | thin_sample | FRED timeout blocker |
-| FUTURES | None | 0 | — | insufficient | No strategies, no scanner |
+| Class | PF | resolved n | raw closed | WR % | Status | Edge Assessment |
+|-------|-----|-----------|-----------|------|--------|-----------------|
+| CRYPTO | 1.29 | 8108 | 26375 | 46.1 | stable | Volume drag — uncapped `luxalgo_filters` (PF 1.12, ~17.5% vol) is the live dilutant; `quan_engine` already capped |
+| EQUITY | 1.56 | 423 | 1054 | 51.8 | stable | T2 candidate — VIX-regime gate branch unmerged |
+| COMMODITY | 2.37 | 326 | 513 | 60.7 | stable | **BEST EDGE** — but headline carries pre-PR-#994 COT over-emission; re-derive on post-dedup picks before any Tier-1 claim |
+| FOREX | 0.79 | 347 | 1099 | 51.6 | watch | Sub-floor; LONG bias is the drag — directional gate unwired |
+| ETF | 1.33 | 108 | 120 | 57.4 | stable | Borderline T2; sector emitter default-ON but emits 0 picks (silent failure) |
+| BOND | 0.66 | 11 | 13 | 54.5 | thin_sample | n=11 — emitter gated by an unreachable elite-score floor |
+| FUTURES | — | 0 | 4 | — | insufficient_data | 4 strategies coded + wired (`futures_strategies.py` → `non_crypto_agent/main.py:388-391`); tile starved by `=F`→COMMODITY classification |
 
-**Overall:** 55k+ resolved trades, -3.56% avg return, 11.13% WR, PF 0.46 — **system is still negative expectancy.**
+**Overall:** system remains net-negative on full history; the verdict-grade
+per-class numbers above are the actionable basis.
 
 ---
 
@@ -193,15 +202,19 @@ Any strategy failing these is killed immediately:
 
 **Gap to world-class hedge fund — per asset class:**
 
-| Class | Live PF | Gap to PF>2 | Action |
+_Numbers below corrected 2026-05-15 to live verdict-grade `asset_class_health`
+(see amendment banner). Prior figures (COMMODITY 2.08, BOND 1.72, ETF 1.20,
+FOREX 0.27) were stale snapshots and are superseded._
+
+| Class | Live PF / resolved n | Gap to PF>2 | Action |
 |---|---|---|---|
-| COMMODITY | 2.08 (resolved-v2 n=816) | already there | **REAL MONEY CANDIDATE** — cotton (CT=F) sub-class PF 10.94 on n=39 confirmed; awaiting Stage F real-money pilot per 6-Level Gate-to-Money |
-| EQUITY | 1.42 (T2 candidate, n=428) | needs +0.58 PF or n→1000 | factor sleeves + extended OOS |
-| ETF | 1.20 (borderline, n=88) | needs n→200 + PF→1.5 | wait for accrual |
-| CRYPTO | 1.26 (sub-T2, n=8162) | needs −20% volume share on `quan_engine` drag (PF 0.66, 21% vol) | quan_engine quarantine pending |
-| BOND | 1.72 (meets T2 thresholds, n=18) | needs n→100 floor | thin data — keep accruing |
-| FOREX | 0.27 (genuine sub-floor, n=1249) | requires mutation-before-kill cycle | deep-dive gate open |
-| FUTURES | n=2 | needs accumulation 90d | Donchian breakout system |
+| COMMODITY | 2.37 / n=326 | already above PF 2 | **re-derive on post-PR-#994 (COT-dedup) picks before any real-money claim** — headline n=326 carries pre-dedup over-emission; cotton (CT=F) remains blacklisted (Phase 2-D) |
+| EQUITY | 1.56 / n=423 | needs +0.44 PF or n→1000 | merge VIX-regime gate; split large-cap vs penny universe |
+| ETF | 1.33 / n=108 | needs PF→1.5 | debug why the default-ON sector emitter produces 0 picks |
+| CRYPTO | 1.29 / n=8108 | needs volume cap on `luxalgo_filters` (PF 1.12, ~17.5% vol) | `quan_engine` already capped (code 5%; fix manifest/test desync at 12%) |
+| BOND | 0.66 / n=11 | n is the blocker, not edge | lower `BOND_ELITE_FLOOR` (default 40) to unblock the emitter |
+| FOREX | 0.79 / n=347 | sub-floor | wire the directional gate (LONG bias is the drag) — small PR, mutate-before-kill |
+| FUTURES | — / n=0 | tile starved | fix `=F`→COMMODITY classification + lower `conf_floor` 0.50→0.40 |
 
 **5 prioritized enhancements to bridge to world-class:**
 
