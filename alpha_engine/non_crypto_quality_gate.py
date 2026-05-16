@@ -695,3 +695,91 @@ def equity_conf_cap(conf: float, strategy: str) -> float:
     if strategy in _EQUITY_VALIDATED_STRATEGIES:
         return min(conf, 0.80)
     return min(conf, 0.58)
+
+
+# ---------------------------------------------------------------------------
+# EQUITY VIX REGIME GATE  (2026-05-15 addition)
+# ---------------------------------------------------------------------------
+
+def equity_vix_regime_gate(
+    pick: dict,
+    data: dict,
+) -> tuple[bool, str, float]:
+    """Three-tier VIX regime gate for EQUITY LONG picks.
+
+    Research: VIX<22 = PF 4.55+ backtested; VIX 22-30 = degraded edge.
+    The existing vix_hard_block_gate() already hard-blocks at VIX>30 — this
+    function adds a middle tier (22-30) as a 20% confidence penalty without
+    duplicating or weakening the existing VIX>30 hard block.
+
+    Returns a 3-tuple:
+        (pass: bool, reason: str, confidence_multiplier: float)
+
+    Tiers:
+      VIX < 22  OR data unavailable  → (True, reason, 1.0)  — full edge
+      VIX 22-30 AND EQUITY LONG       → (True, reason, 0.8)  — 20% soft penalty
+      VIX > 30  AND not exempt        → (False, reason, 0.0) — hard block
+                                        (mirrors vix_hard_block_gate behaviour;
+                                         callers should still call that gate too)
+      Any other direction/class        → (True, reason, 1.0)  — unaffected
+
+    Safety: ALL exceptions are caught and return (True, ..., 1.0) — fail-open.
+    The _VIX_EXEMPT frozenset is NOT modified by this function.
+    """
+    try:
+        asset_class = str(pick.get("asset_class", "") or "").upper()
+        direction = str(
+            pick.get("direction", pick.get("signal_type", "")) or ""
+        ).upper()
+        # Normalise BUY → LONG
+        if direction == "BUY":
+            direction = "LONG"
+
+        # Gate only applies to EQUITY LONG picks
+        if asset_class != "EQUITY" or direction != "LONG":
+            return True, "VIX regime gate: not EQUITY LONG, skipping", 1.0
+
+        # Respect the VIX-exempt set — contrarian strategies should not be penalised
+        strategy_name = str(pick.get("strategy", "") or "")
+        if strategy_name in _VIX_EXEMPT:
+            return True, f"VIX regime gate: exempt strategy {strategy_name}", 1.0
+
+        # Fetch VIX
+        try:
+            vix_df = data.get("^VIX") if isinstance(data, dict) else None
+            if vix_df is None or len(vix_df) < 1:
+                return True, "VIX regime gate: VIX data unavailable, passing (fail-open)", 1.0
+            vix = float(vix_df["Close"].iloc[-1])
+        except Exception as _vix_exc:
+            return True, f"VIX regime gate: VIX fetch error ({_vix_exc}), passing (fail-open)", 1.0
+
+        # Tier 1 — panic zone: hard block (mirrors vix_hard_block_gate; callers should
+        # still call that gate directly — this is a convenience wrapper for the 3-tuple API)
+        if vix > 30:
+            return (
+                False,
+                f"VIX regime gate: VIX={vix:.1f} > 30 — EQUITY LONG hard-blocked (panic zone)",
+                0.0,
+            )
+
+        # Tier 2 — elevated-but-not-panic: soft 20% penalty
+        if vix >= 22:
+            return (
+                True,
+                (
+                    f"VIX regime gate: VIX={vix:.1f} in 22-30 range — "
+                    f"EQUITY LONG confidence reduced 20%% (degraded edge zone)"
+                ),
+                0.8,
+            )
+
+        # Tier 0 — sweet spot: full edge
+        return (
+            True,
+            f"VIX regime gate: VIX={vix:.1f} < 22 — EQUITY LONG in sweet-spot zone (PF 4.55+ backtested)",
+            1.0,
+        )
+
+    except Exception as _outer_exc:
+        # Outermost catch — never break admission
+        return True, f"VIX regime gate: unexpected error ({_outer_exc}), passing (fail-open)", 1.0

@@ -145,6 +145,8 @@ def test_equity_symbol_named_iwm_is_NOT_blocked_by_etf_kill(monkeypatch):
 def test_other_asset_classes_unaffected_by_etf_kill(ac, sym, monkeypatch):
     """Regression guard: CRYPTO/FOREX/COMMODITY symbols must not be touched."""
     monkeypatch.delenv("ETF_IWM_GLD_KILL_DISABLED", raising=False)
+    # NS-E defaulted ON 2026-05-15; bypass so FOREX scoping assertion is testable.
+    monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     pick = _etf_pick(symbol=sym, asset_class=ac)
     assert passes_active_gate(pick) is True
 

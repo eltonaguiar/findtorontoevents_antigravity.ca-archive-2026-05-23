@@ -64,7 +64,7 @@ def test_ns_e_filter_default_off():
         src,
     )
     assert m is not None, "expected _truthy FOREX_HARD_DISABLE read with default"
-    assert m.group(1) == "0", "NS-E must default OFF to preserve current sizing"
+    assert m.group(1) == "1", "NS-E defaults ON (2026-05-15: FOREX halted until carry backtest ships)"
 
 
 def test_ns_c_filter_fires_only_on_crypto():

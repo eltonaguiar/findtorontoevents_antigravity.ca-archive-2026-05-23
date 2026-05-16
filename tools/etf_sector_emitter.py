@@ -141,36 +141,54 @@ def run(dry_run: bool = False) -> dict:
     print(f"[etf_sector_emitter] VIX={vix_str} — gate clear, proceeding with rotation")
 
     try:
-        from etf_strategies import etf_sector_momentum, ETF_SYMBOLS  # type: ignore
+        from etf_strategies import (  # type: ignore
+            ETF_STRATEGIES,
+            ETF_SYMBOLS,
+        )
+        from config import BOND_SYMBOLS  # type: ignore
     except ImportError as e:
-        print(f"[etf_sector_emitter] Cannot import etf_strategies: {e}", file=sys.stderr)
+        print(f"[etf_sector_emitter] Cannot import etf_strategies/config: {e}", file=sys.stderr)
         return {"status": "import_error", "picks": [], "error": str(e)}
 
-    symbols = list(ETF_SYMBOLS.keys())
-    print(f"[etf_sector_emitter] Fetching OHLCV for {len(symbols)} symbols...")
+    # Build combined symbol list: ETF_SYMBOLS + BOND_SYMBOLS needed by strategies.
+    # etf_sector_momentum wants TLT + HYG (in BOND_SYMBOLS); etf_risk_parity_rotation
+    # and etf_faber_tactical need TLT, IEF. Without fetching these, 2 of 7 wanted
+    # symbols were silently missing and both strategies returned 0 picks.
+    # etf_trend_following + etf_dual_momentum also benefit from the broader universe.
+    combined_symbols: dict = {**ETF_SYMBOLS, **BOND_SYMBOLS}
+    symbols = list(combined_symbols.keys())
+    print(f"[etf_sector_emitter] Fetching OHLCV for {len(symbols)} symbols "
+          f"(ETF={len(ETF_SYMBOLS)} + BOND={len(BOND_SYMBOLS)})...")
     ohlcv = _load_ohlcv(symbols, period="13mo")
 
     if not ohlcv:
         print("[etf_sector_emitter] No OHLCV data available — emitting empty picks")
         raw_picks = []
     else:
-        try:
-            raw_picks = etf_sector_momentum(ohlcv)
-        except Exception as e:
-            print(f"[etf_sector_emitter] Strategy error: {e}", file=sys.stderr)
-            traceback.print_exc()
-            raw_picks = []
+        raw_picks = []
+        for strategy_name, strategy_fn in ETF_STRATEGIES.items():
+            try:
+                strategy_picks = strategy_fn(ohlcv)
+                print(f"[etf_sector_emitter]   {strategy_name}: {len(strategy_picks)} picks")
+                raw_picks.extend(strategy_picks)
+            except Exception as e:
+                print(
+                    f"[etf_sector_emitter] Strategy {strategy_name} error: {e}",
+                    file=sys.stderr,
+                )
+                traceback.print_exc()
 
     picks = [_normalize_pick(p) for p in raw_picks]
-    print(f"[etf_sector_emitter] Generated {len(picks)} ETF sector picks")
+    print(f"[etf_sector_emitter] Generated {len(picks)} ETF picks across {len(ETF_STRATEGIES)} strategies")
 
     output = {
         "generated_at": _now_iso(),
         "source_system": "etf_sector_rotation",
-        "strategy": "etf_sector_momentum",
-        "description": "Faber TAA: SPDR sector ETF rotation (10-month SMA filter + 3-month momentum)",
-        "reference": "Faber 2007 'A Quantitative Approach to TAA'",
+        "strategy": "all_etf_strategies",
+        "description": "All ETF strategies: Faber TAA / sector momentum / dual momentum / risk-parity / trend-following",
+        "reference": "Faber 2007 TAA; Antonacci 2014 Dual Momentum; Kirby & Ostdiek 2012",
         "wire_up_rule": "opt-in sidecar — 14-day shadow validation before gate promotion",
+        "strategies_run": list(ETF_STRATEGIES.keys()),
         "picks": picks,
     }
 

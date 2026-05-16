@@ -253,7 +253,7 @@ MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     # copytrader override(+30) − COMMODITY probation(−16, no_sample) − concentration(−4) = 35.
     # Floor must be ≤35 to admit the first copper pick. Set to 30 for headroom.
     # Tighten to 40 once HG=F accumulates ≥10 live trades (probation penalty drops).
-    "BOND":      40,  # smallest sample (n=17); widest floor
+    "BOND":      33,  # 2026-05-15: lowered 40→33 to match bond-agent.yml default + unblock n accrual (n=11, need 100 for T2). Floor 33 lets TIPS/curve-carry pilots emit; tighten to 40 when n≥50.
     # 2026-05-15: Added FUTURES with permissive floor to allow HG=F/PL=F copper/platinum
     # picks through. Without this entry, FUTURES falls back to global floor of 70 which
     # hard-blocks all futures picks. HG=F copper pick scores ~25 elite from multi_asset
@@ -618,6 +618,36 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "COIN": {"name": "Coinbase",  "cat": "stock"},
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
 }
+
+# Large-cap equity filter — institutional-quality names only (2026-05-15)
+# Splits EQUITY into liquid large-cap vs speculative. Use is_liquid_equity(symbol)
+# before sizing to avoid penny/gap-risk names dragging EQUITY PF.
+# Source: CLAUDE.md Goal #1 + Cursor institutional plan E2.
+LARGE_CAP_EQUITY_SYMBOLS: frozenset[str] = frozenset({
+    "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "BRK-B",
+    "JPM", "JNJ", "V", "PG", "UNH", "HD", "MA", "DIS", "PYPL", "ADBE",
+    "NFLX", "CRM", "ORCL", "IBM", "INTC", "AMD", "QCOM", "TXN", "AVGO",
+    "BAC", "WFC", "GS", "MS", "C", "AXP", "BLK", "SCHW",
+    "XOM", "CVX", "COP", "SLB", "MPC",
+    "LLY", "MRK", "ABT", "TMO", "DHR", "PFE", "AMGN", "GILD",
+    "SPY", "QQQ", "IWM",  # broad ETFs sometimes scored as equity
+})
+
+GAP_RISK_EQUITY_SYMBOLS: frozenset[str] = frozenset({
+    "NIO", "LCID", "RIVN", "GME", "AMC", "BBBY", "SPCE", "CLOV", "WISH",
+    "PLTR",  # high volatility / low float
+})
+
+
+def is_liquid_equity(symbol: str) -> bool:
+    """Return True if symbol is an institutional-quality large-cap equity."""
+    return symbol.upper() in LARGE_CAP_EQUITY_SYMBOLS
+
+
+def is_gap_risk_equity(symbol: str) -> bool:
+    """Return True if symbol has elevated gap-risk (low float, meme-adjacent)."""
+    return symbol.upper() in GAP_RISK_EQUITY_SYMBOLS
+
 
 # -- Commodities (yfinance tickers) --
 COMMODITY_SYMBOLS: dict[str, dict] = {

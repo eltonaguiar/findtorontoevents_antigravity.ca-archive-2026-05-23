@@ -201,8 +201,15 @@ def futures_connors_rsi2(data: dict[str, pd.DataFrame]) -> list[dict]:
         rsi2_val = float(rsi2.iloc[-1])
         rsi14_val = float(rsi14.iloc[-1])
 
-        # ConnorsRSI2 entry: deeply oversold in uptrend
-        if rsi2_val >= 5 or rsi14_val < 25:
+        # ConnorsRSI2 entry: deeply oversold in uptrend.
+        # Skip if RSI-2 is NOT deeply oversold (>= 5) OR if RSI-14 is NOT
+        # in generally-oversold territory (> 50).  Original bug (2026-04-07
+        # Copilot commit b5827459ef): condition was `rsi14_val < 25` which
+        # killed the BEST signals (those where both RSI-2 and RSI-14 were
+        # deeply depressed) because the `or` logic turned a confirmation
+        # filter into a kill switch.  Fix: invert the RSI-14 threshold so
+        # we skip only when RSI-14 is above 50 (not oversold at all).
+        if rsi2_val >= 5 or rsi14_val > 50:
             continue
 
         # Rate the signal by how oversold
@@ -376,22 +383,36 @@ def futures_vol_regime_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
             continue
 
-        # Donchian channel (20-day)
+        # Donchian channel (20-day).
+        # The channel ceiling/floor are derived from high/low series (standard
+        # Donchian definition), but the BREAKOUT comparison uses the PRIOR bar's
+        # channel values (shifted by 1) so today's close can meaningfully breach
+        # them.  Original bug (2026-04-07 Copilot commit b5827459ef): compared
+        # `close.iloc[-1] >= dc_high.iloc[-1]` where dc_high is `high.rolling(20).max()`.
+        # Since close < high by definition, this condition was structurally
+        # impossible — the strategy never fired.  Fix: compare close against
+        # the prior bar's channel top/bottom (shift=1), which is the canonical
+        # Donchian breakout definition (close > yesterday's 20-day high = breakout).
         dc_high = high_ser.rolling(20).max()
         dc_low = low_ser.rolling(20).min()
-        if pd.isna(dc_high.iloc[-1]) or pd.isna(dc_low.iloc[-1]):
+        # Shift by 1 so today's close is compared against the channel that was
+        # established as of yesterday's close (no look-ahead, achievable threshold).
+        dc_high_prev = dc_high.shift(1)
+        dc_low_prev = dc_low.shift(1)
+        if pd.isna(dc_high_prev.iloc[-1]) or pd.isna(dc_low_prev.iloc[-1]):
             continue
 
         price = float(close.iloc[-1])
-        dc_h = float(dc_high.iloc[-1])
-        dc_l = float(dc_low.iloc[-1])
+        dc_h = float(dc_high_prev.iloc[-1])   # yesterday's 20d high-of-highs
+        dc_l = float(dc_low_prev.iloc[-1])    # yesterday's 20d low-of-lows
 
-        # Breakout check
-        prev_high = float(dc_high.iloc[-2]) if len(dc_high) > 1 else dc_h
-        prev_low = float(dc_low.iloc[-2]) if len(dc_low) > 1 else dc_l
+        # Breakout check: close breaks above/below prior channel boundary
+        prev_close = float(close.iloc[-2]) if len(close) > 1 else price
+        prev_dc_h = float(dc_high_prev.iloc[-2]) if len(dc_high_prev) > 1 else dc_h
+        prev_dc_l = float(dc_low_prev.iloc[-2]) if len(dc_low_prev) > 1 else dc_l
 
-        new_20d_high = price >= dc_h and float(close.iloc[-2]) < prev_high
-        new_20d_low = price <= dc_l and float(close.iloc[-2]) > prev_low
+        new_20d_high = price >= dc_h and prev_close < prev_dc_h
+        new_20d_low = price <= dc_l and prev_close > prev_dc_l
 
         if not new_20d_high and not new_20d_low:
             continue

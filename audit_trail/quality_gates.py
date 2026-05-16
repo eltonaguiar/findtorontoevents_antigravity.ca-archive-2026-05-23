@@ -1019,6 +1019,34 @@ def _passes_drift_auto_pause_gate(pick: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+# ── CRYPTO dynamic quarantine cache (2026-05-15 swarm review fix) ──
+# Cached at module load + invalidated on file-mtime change to avoid hot-path
+# file I/O. passes_active_gate() is called per-pick; with n=8k CRYPTO picks,
+# per-call json.load() was adding ~8k file opens per dashboard regen cycle.
+_CRYPTO_QUARANTINE_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "crypto_quarantine.json",
+)
+_CRYPTO_QUARANTINE_CACHE: dict = {"strategies": frozenset(), "mtime": -1.0}
+
+
+def _get_crypto_quarantine_strategies() -> frozenset:
+    """Return cached set of quarantined strategy names (lower-cased). Reloads on mtime change."""
+    try:
+        mtime = os.path.getmtime(_CRYPTO_QUARANTINE_PATH)
+        if mtime != _CRYPTO_QUARANTINE_CACHE["mtime"]:
+            import json as _json_cq
+            with open(_CRYPTO_QUARANTINE_PATH, "r", encoding="utf-8") as _f:
+                data = _json_cq.load(_f)
+            _CRYPTO_QUARANTINE_CACHE["strategies"] = frozenset(
+                str(s).lower() for s in data.get("quarantined", [])
+            )
+            _CRYPTO_QUARANTINE_CACHE["mtime"] = mtime
+    except Exception:
+        pass  # fail-open: return cached (possibly empty) set
+    return _CRYPTO_QUARANTINE_CACHE["strategies"]
+
+
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
 # UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
 # 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
@@ -4870,6 +4898,50 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on this gate
 
+    # ── Kill gate (2026-05-15): statistically-justified strategy kill at admission ──
+    # Previously only called from commodity_kill_switch.py + fx_kill_switch.py.
+    # Wired here so any pick carrying embedded strategy stats (wins, n, asset_class)
+    # is blocked at the central admission gate when evidence clearly warrants a kill.
+    # Fail-open: missing stats or any exception skips the gate (thin classes like
+    # BOND n=11 / FUTURES n=0 will always get INSUFFICIENT_EVIDENCE — safe).
+    # Kill-switch: KILL_GATE_ENABLED=0
+    try:
+        import os as _os_kg
+        if _os_kg.environ.get("KILL_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            from audit_trail.kill_gate import evaluate_kill as _evaluate_kill
+            _stats_kg = pick.get("stats") or {}
+            _wins_kg = _stats_kg.get("wins") if _stats_kg else pick.get("wins")
+            _n_kg = _stats_kg.get("n") if _stats_kg else pick.get("n")
+            _ac_kg = str(pick.get("asset_class", "") or "").strip().upper()
+            if _wins_kg is not None and _n_kg is not None:
+                _allow_kill, _verdict_kg, _detail_kg = _evaluate_kill(
+                    int(_wins_kg), int(_n_kg), _ac_kg
+                )
+                if _allow_kill:
+                    logger.info(
+                        "Pick rejected: kill gate %s — %s (symbol=%s strategy=%s)",
+                        _verdict_kg, _detail_kg, symbol, pick.get("strategy", ""),
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never break admission on kill gate error
+
+    # ── CRYPTO dynamic quarantine (2026-05-15) ──
+    # Uses module-level cache (_get_crypto_quarantine_strategies) to avoid hot-path
+    # file I/O. Cache invalidated on file mtime change. Kill-switch: CRYPTO_QUARANTINE=0
+    try:
+        if os.environ.get("CRYPTO_QUARANTINE", "1") not in ("0", "false", "FALSE", "False"):
+            _ac_cq = str(pick.get("asset_class", "") or "").strip().upper()
+            if _ac_cq == "CRYPTO":
+                _cq_strategies = _get_crypto_quarantine_strategies()
+                _strat_cq = str(pick.get("strategy", "") or "").strip().lower()
+                if _strat_cq and _strat_cq in _cq_strategies:
+                    logger.debug(
+                        "Pick rejected: CRYPTO dynamic quarantine strategy=%s", _strat_cq)
+                    return False
+    except Exception:
+        pass  # fail-open
+
     # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
     # reproduces a directional inversion on CRYPTO:
@@ -6556,6 +6628,43 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             return False
     except Exception:
         pass  # fail-open: never break smart gate on PCG-5 error
+
+    # ── per_class_trainer shadow mode (2026-05-15, Wire-Up Rule compliance) ──
+    # Predicts per-asset-class pick quality using ML model trained on closed picks.
+    # SHADOW ONLY: never rejects; logs prediction to ml_gatekeeper/data/per_class_gates.json
+    # for 30-day data collection. Enforce after 30d with PER_CLASS_ML_ENFORCE=1.
+    # Individual try/except — failure here never masks pcg5_gates below.
+    try:
+        if os.environ.get("PER_CLASS_ML_SHADOW", "1") == "1":
+            from ml_gatekeeper.per_class_trainer import predict_quality as _pct_predict
+            _pct_ac = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
+            _pct_result = _pct_predict(pick, _pct_ac)
+            pick["_ml_per_class_score"] = _pct_result.get("ml_per_class_score")
+            pick["_ml_per_class_pass"] = _pct_result.get("ml_per_class_pass")
+            pick["_ml_per_class_status"] = _pct_result.get("ml_per_class_status", "shadow")
+            if os.environ.get("PER_CLASS_ML_ENFORCE", "0") == "1":
+                if _pct_result.get("ml_per_class_pass") is False:
+                    pick["_hf_quality_gate_reason"] = "per_class_ml_gate"
+                    logger.debug(
+                        "Smart gate: per_class_ml_gate REJECT ac=%s score=%.3f thr=%.3f",
+                        _pct_ac,
+                        _pct_result.get("ml_per_class_score", 0) or 0,
+                        _pct_result.get("ml_per_class_threshold", 0) or 0,
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: shadow only — no pick ever rejected on import failure
+
+    # ── pcg5_gates shadow log (2026-05-15, wire-up via pcg5_gates.py) ──
+    # Evaluates G1-G5 portfolio gates and writes to pcg5_log.json without rejecting.
+    # Individual try/except so pcg5 failure never masks per_class_trainer above.
+    try:
+        from audit_trail.pcg5_gates import passes_pcg5_gate as _pcg5_shadow
+        _pcg5_shadow_result = _pcg5_shadow(pick)
+        pick["_pcg5_verdict"] = _pcg5_shadow_result.get("verdict", "APPROVE")
+        pick["_pcg5_gates_triggered"] = _pcg5_shadow_result.get("gates_triggered", [])
+    except Exception:
+        pass  # fail-open: shadow only
 
     return True
 

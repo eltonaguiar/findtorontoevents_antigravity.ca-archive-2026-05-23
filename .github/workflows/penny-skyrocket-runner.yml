@@ -71,6 +71,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Defensive: if the detector wrote no file this cycle, no-op
+          # instead of failing `git add` with exit 128 "did not match
+          # any files". The detector now always writes on save, so this
+          # is belt-and-suspenders.
+          if [ ! -f alpha_engine/data/skyrocket_picks.json ]; then
+            echo "No skyrocket_picks.json produced this cycle — nothing to commit"
+            exit 0
+          fi
           git add alpha_engine/data/skyrocket_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"

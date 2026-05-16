@@ -53,7 +53,10 @@ def test_active_gate_uses_final_score_not_stale_elite_score(monkeypatch) -> None
     assert passes_active_gate(pick) is False
 
 
-def test_active_gate_blocks_low_trust_non_crypto_rows() -> None:
+def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
+    # NS-E defaulted ON 2026-05-15 (FOREX class-wide halt); bypass so the
+    # trust-score path under test is reachable.
+    monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -154,7 +157,10 @@ def test_active_gate_keeps_equity_marginal_forward_wr_above_class_floor() -> Non
     assert passes_active_gate(pick) is True
 
 
-def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good() -> None:
+def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monkeypatch) -> None:
+    # NS-E defaulted ON 2026-05-15 (FOREX class-wide halt); bypass so the
+    # forward-WR sampling path under test is reachable.
+    monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
@@ -725,6 +731,9 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
     # Isolate from HF gate (PR #495 flipped default-on); this test exercises the
     # smart-gate forward_wr alias path, not HF banned-symbol behavior.
     monkeypatch.setenv("HF_QUALITY_GATE_ENABLED", "0")
+    # NS-E defaulted ON 2026-05-15 (FOREX class-wide halt); disable here so
+    # the forward_wr threshold logic under test is reachable.
+    monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",

@@ -51,6 +51,10 @@ def _forex_pick(**overrides):
 def _clear_rollback_flag(monkeypatch):
     """Ensure each test starts with the kill ENABLED (default-on) unless flipped."""
     monkeypatch.delenv("JPY_CROSS_BUY_KILL_DISABLED", raising=False)
+    # NS-E defaulted ON 2026-05-15 (FOREX class-wide halt). This file tests
+    # the JPY-cross BUY rule specifically; bypass the class-wide halt so
+    # rule-specific assertions are reachable.
+    monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     yield
 
 

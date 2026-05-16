@@ -28,7 +28,15 @@ from commodities_strategies import (  # noqa: E402
     oil_inventory_momentum,
     seasonal_momentum,
 )
-from config import COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS, FOREX_SYMBOLS, FUTURES_SYMBOLS  # noqa: E402
+from bond_strategies import (  # noqa: E402
+    bond_connors_rsi2,
+    bond_credit_spread_mean_reversion,
+    bond_duration_rotation,
+    bond_mean_reversion,
+    bond_yield_curve_slope,
+    bond_yield_momentum,
+)
+from config import BOND_SYMBOLS, COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS, FOREX_SYMBOLS, FUTURES_SYMBOLS  # noqa: E402
 from elite_scorer import compute_elite_score  # noqa: E402
 from non_crypto_quality_gate import mtf_rsi_confluence_gate, vix_hard_block_gate  # noqa: E402
 from equity_strategies import (  # noqa: E402
@@ -67,7 +75,7 @@ from futures_strategies import (  # noqa: E402
 )
 
 
-NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS, **ETF_SYMBOLS, **FUTURES_SYMBOLS}
+NON_CRYPTO_SYMBOLS = {**EQUITY_SYMBOLS, **FOREX_SYMBOLS, **COMMODITY_SYMBOLS, **ETF_SYMBOLS, **FUTURES_SYMBOLS, **BOND_SYMBOLS}
 
 
 def _pick_direction(pick: dict) -> str:
@@ -362,6 +370,16 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += intermarket_risk_on(data)
     picks += support_resistance_bounce(data)
 
+    # PEAD equity strategy (opt-in via PEAD_EQUITY_ENABLED=1)
+    # Default OFF: needs real earnings dates to be useful; backtest gate not yet cleared.
+    try:
+        import os as _os_pead
+        if _os_pead.environ.get("PEAD_EQUITY_ENABLED", "0") not in ("0", "false"):
+            from alpha_engine.strategies.pead_equity import generate_pead_signals
+            picks += generate_pead_signals(data.get("earnings_events", []))
+    except Exception as _pead_exc:
+        pass  # fail-open: earnings data may not be available
+
     picks += carry_trade(data)
     picks += asian_range_breakout(data)
     picks += orb_breakout(data)
@@ -389,6 +407,16 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += futures_connors_rsi2(data)
     picks += futures_cross_asset_momentum(data)
     picks += futures_vol_regime_breakout(data)
+
+    # Bond strategies — wired 2026-05-15 to grow BOND n from 11 toward T2 charter (100).
+    # conf_floor=0.40 (matching futures low floor) in curate_quality_picks to unstarve tile.
+    # bond_credit_spread_mean_reversion is opt-in (env BOND_ENABLE_CREDIT_SPREAD=1).
+    picks += bond_yield_momentum(data)
+    picks += bond_duration_rotation(data)
+    picks += bond_mean_reversion(data)
+    picks += bond_connors_rsi2(data)
+    picks += bond_credit_spread_mean_reversion(data)
+    picks += bond_yield_curve_slope(data)
 
     return picks
 
@@ -434,6 +462,7 @@ def curate_quality_picks(picks: list[dict],
         "forex": 0.50,
         "etf": 0.50,
         "futures": 0.40,  # 2026-05-15: lowered 0.50->0.40 to unstarve the n=0 tile
+        "bond": 0.40,     # 2026-05-15: low floor to grow BOND n from 11 toward T2 charter (100)
         "commodity": 0.50,
         "equity": 0.55,
         "stock": 0.55,

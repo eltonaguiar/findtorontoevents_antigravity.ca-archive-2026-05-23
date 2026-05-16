@@ -1260,6 +1260,50 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if abs(entry - live_price) / live_price > 0.4:
         return {"_filter": "bad_data_price"}
 
+    # per_class_trainer shadow quality check (2026-05-15)
+    # PER_CLASS_ML_SHADOW=1: logs prediction but never rejects.
+    # After 30d of shadow data, evaluate whether to set PER_CLASS_ML_ENFORCE=1.
+    _ml_quality_shadow = None
+    try:
+        import os as _os_pct
+        if _os_pct.environ.get("PER_CLASS_ML_SHADOW", "1") not in ("0", "false", "FALSE"):
+            from ml_gatekeeper.per_class_trainer import predict_quality as _pct_predict_quality
+            _pct_result = _pct_predict_quality(pick)
+            if _pct_result is not None:
+                _ml_quality_shadow = _pct_result.get("ml_per_class_score")
+                if _ml_quality_shadow is not None:
+                    _ml_quality_shadow = float(_ml_quality_shadow)
+                if (
+                    _ml_quality_shadow is not None
+                    and _ml_quality_shadow < 0.3
+                    and _os_pct.environ.get("PER_CLASS_ML_ENFORCE", "0") not in ("0", "false", "FALSE")
+                ):
+                    return {"_filter": "per_class_ml_low_quality"}  # enforce mode: reject low-quality picks
+    except Exception:
+        pass  # fail-open: shadow mode never blocks on error
+
+    # Net-of-cost estimate (2026-05-15)
+    # Rough transaction cost model: bid/ask spread + commission per class.
+    # These are pessimistic estimates — the real edge is at least this good.
+    _net_pnl_est = None
+    _tc_pct = None
+    try:
+        _TC_BY_CLASS = {
+            "CRYPTO": 0.001,    # 0.1% round-trip (typical CEX taker fee)
+            "EQUITY": 0.0005,   # 0.05% round-trip (liquid equities)
+            "ETF": 0.0003,      # 0.03% round-trip (highly liquid)
+            "COMMODITY": 0.002, # 0.2% round-trip (futures spread)
+            "FUTURES": 0.002,   # 0.2% round-trip
+            "FOREX": 0.0003,    # 0.03% round-trip (major pairs)
+            "BOND": 0.001,      # 0.1% round-trip (treasury ETFs)
+        }
+        _ac_cost = _TC_BY_CLASS.get(str(pick.get("asset_class", "") or "").upper(), 0.001)
+        _avg_pnl_pct = float(pick.get("avg_pnl_pct") or pick.get("expected_pnl_pct") or 0.0)
+        _net_pnl_est = round(_avg_pnl_pct - (_ac_cost * 100), 4)  # cost in same % units
+        _tc_pct = round(_ac_cost * 100, 4)
+    except Exception:
+        pass  # fail-open: net-of-cost calc never breaks pick generation
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -1285,6 +1329,9 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "strat_fwd_wr": _strat_fwd_wr,
         "strat_fwd_trades": _strat_fwd_trades,
         "strat_fwd_pf": _strat_fwd_pf,
+        "ml_quality_shadow": _ml_quality_shadow,
+        "net_pnl_estimate_pct": _net_pnl_est,
+        "transaction_cost_pct": _tc_pct,
     }
 
 

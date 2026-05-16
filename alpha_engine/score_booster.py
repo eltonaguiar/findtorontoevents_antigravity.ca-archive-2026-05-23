@@ -1319,6 +1319,59 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if sys_capped:
         log.info("System score cap: %d picks capped to prevent Q5 inversion", sys_capped)
 
+    # ── COMMODITY CT=F concentration guard (2026-05-15) ──
+    # CT=F (Cotton) is ~73% of COMMODITY PnL — single-contract risk.
+    # Penalty: -8 to elite_score (mapped to score field here) when symbol is
+    # CT=F, to reduce its relative volume vs other commodities and diversify
+    # class PnL share. Does NOT block — just de-prioritizes.
+    # Lift this penalty when CT=F concentration drops below 30% of class PnL share.
+    ctf_penalized = 0
+    try:
+        for pick in active_picks:
+            try:
+                if (str(pick.get("asset_class", "") or "").upper() == "COMMODITY"
+                        and str(pick.get("symbol", "") or "").upper() in ("CT=F", "CT")):
+                    _current_score = float(pick.get("score", 0) or 0)
+                    pick["score"] = max(0, int(_current_score - 8))
+                    pick["concentration_penalty"] = "CT=F -8 (single-contract >70% PnL share)"
+                    ctf_penalized += 1
+            except Exception:
+                pass  # fail-open: never break admission for a single pick
+    except Exception as _ctf_exc:
+        log.warning("CT=F concentration guard failed (fail-open): %s", _ctf_exc)
+    if ctf_penalized:
+        log.info(
+            "CT=F concentration guard: %d COMMODITY picks penalized (-8 score, "
+            "single-contract >70%% PnL share)",
+            ctf_penalized,
+        )
+
+    # ── EQUITY gap-risk de-prioritize (2026-05-15) ──
+    # Symbols in GAP_RISK_EQUITY_SYMBOLS (NIO, LCID, RIVN, GME, AMC, PLTR, etc.)
+    # drag EQUITY PF via low-float gap events. Penalty: -6 to score to de-prioritize
+    # without hard-blocking. Does NOT apply to non-EQUITY asset classes.
+    # Lift penalty when GAP_RISK names are removed from EQUITY_SYMBOLS entirely.
+    gap_risk_penalized = 0
+    try:
+        from alpha_engine.config import GAP_RISK_EQUITY_SYMBOLS as _GAP_RISK_SYMS
+        for pick in active_picks:
+            try:
+                if (str(pick.get("asset_class", "") or "").upper() == "EQUITY"
+                        and str(pick.get("symbol", "") or "").upper() in _GAP_RISK_SYMS):
+                    _current_score = float(pick.get("score", 0) or 0)
+                    pick["score"] = max(0, int(_current_score - 6))
+                    pick["gap_risk_penalty"] = "gap-risk de-prioritize -6"
+                    gap_risk_penalized += 1
+            except Exception:
+                pass  # fail-open: never block admission for a single pick
+    except Exception as _gr_exc:
+        log.warning("EQUITY gap-risk penalty failed (fail-open): %s", _gr_exc)
+    if gap_risk_penalized:
+        log.info(
+            "EQUITY gap-risk penalty: %d picks penalized (-6 score, low-float/meme symbols)",
+            gap_risk_penalized,
+        )
+
     # ── Final [0, 100] clamp (safety net) ──
     # Every boost/penalty above may push scores outside the valid range.
     # This MUST be the last scoring operation before the payload is saved.
@@ -1372,6 +1425,7 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         "noncrypto_catastrophe_penalized": noncrypto_penalized,
         "sys_ac_wr_capped": sys_ac_capped,
         "short_edge_boosted": short_edge_boosted,
+        "ctf_concentration_penalized": ctf_penalized,
     }
 
     BOOST_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
