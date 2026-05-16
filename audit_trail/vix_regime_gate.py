@@ -151,7 +151,9 @@ def should_reject_combined(pick: dict) -> bool:
 
     Otherwise False (don't gate).
     """
-    flag = os.environ.get("YC_REGIME_GATE_ENABLED", "0").strip().lower()
+    # 2026-05-16: Default changed to "1" (enabled). Combined VIX+YC delivers
+    # PF 4.98 / Sharpe 2.08 vs VIX-only PF 4.55 per equity_vix_yc_combined_super_breakthrough_20260513.md.
+    flag = os.environ.get("YC_REGIME_GATE_ENABLED", "1").strip().lower()
     if flag not in ("1", "true", "yes", "on", "t", "y"):
         return False
     ac = str(pick.get("asset_class", "") or "").strip().upper()

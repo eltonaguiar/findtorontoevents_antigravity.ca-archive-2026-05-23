@@ -4002,6 +4002,49 @@ def main():
     except Exception as _inv_err:
         print(f"  [INVERSE_LOSER] Failed (non-fatal): {_inv_err}")
 
+    # 3b-IED. Inverse Earnings Drift sidecar (2026-05-16, opt-in)
+    #   Strategy: scan_earnings_gap_reversal() from alpha_engine.calendar_anomalies.
+    #   BUY after gap-DOWN ≥4% on ≥2× avg volume (earnings reaction proxy, ETF universe).
+    #   Inverse of blocked ("Earnings Drift", "EQUITY") which had WR 15.8% PF 0.30, n=19.
+    #   Backtest note: inverse confirmed PF 2.07 per quality_gates.py line ~1819 comment.
+    #   Default OFF. Set INVERSE_EARNINGS_DRIFT_ENABLED=1 to add picks to active.
+    #   Set INVERSE_EARNINGS_DRIFT_ENABLED=shadow to log without emitting (default shadow).
+    #   Wire-Up Rule: opt-in sidecar. Promote to default-on after ≥100 picks + PF≥1.5.
+    _IED_FLAG = os.environ.get("INVERSE_EARNINGS_DRIFT_ENABLED", "shadow").strip().lower()
+    if _IED_FLAG in ("1", "true", "yes", "on", "shadow", "log_only"):
+        try:
+            from alpha_engine.calendar_anomalies import scan_earnings_gap_reversal as _ied_scan
+
+            _ied_signals = _ied_scan(verbose=False)
+            for _ied_s in _ied_signals:
+                _ied_s["strategy"] = "inverse_earnings_drift"
+                _ied_s["source_system"] = "inverse_earnings_drift_sidecar"
+                _ied_s.setdefault("asset_class", "EQUITY")
+                _ied_s.setdefault("direction", _ied_s.get("signal_type", "BUY"))
+
+            if _ied_signals:
+                if _IED_FLAG in ("shadow", "log_only"):
+                    print(
+                        f"  [IED_SHADOW] {len(_ied_signals)} inverse_earnings_drift signals "
+                        f"(NOT added to active — shadow mode). "
+                        f"Set INVERSE_EARNINGS_DRIFT_ENABLED=1 to enable."
+                    )
+                else:
+                    _ied_keys = {
+                        (p.get("symbol"), p.get("direction") or p.get("signal_type"))
+                        for p in active
+                    }
+                    _ied_added = 0
+                    for _ied_s in _ied_signals:
+                        _k = (_ied_s.get("symbol"), _ied_s.get("direction") or _ied_s.get("signal_type"))
+                        if _k not in _ied_keys:
+                            active.append(_ied_s)
+                            _ied_keys.add(_k)
+                            _ied_added += 1
+                    print(f"  [IED] Added {_ied_added} inverse_earnings_drift picks to active pipeline")
+        except Exception as _ied_err:
+            print(f"  [IED] Skipped (non-fatal): {_ied_err}")
+
     # 3b-MUT. DNA Mutation Engine: apply registered mutations to candidate picks.
     #   Reads alpha_engine/data/dna_mutations.json (status="active") and emits
     #   mutated variants alongside originals so they can be tracked independently
