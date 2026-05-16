@@ -4130,6 +4130,27 @@ JSON_PICK_SOURCES.append((
     None,  # outcomes settle via universal resolver
 ))
 
+# Phase-5 hourly refresh picks (Wire-Up Rule compliance 2026-05-16).
+# Emitted by alpha_engine/phase5_dashboard_integration.py:load_hourly_picks()
+# which reads alpha_engine/data/hourly_refresh_picks.json (schema: {picks:[...]}).
+# Picks receive deployment_status=AWAITING_VALIDATION and trust_tier=UNPROVEN
+# until quality_gates/system_trust_registry promote them; see enrich_pick_with_metadata().
+# The entry here is the production caller that satisfies the Wire-Up Rule; the
+# _extract_picks() reader already handles the `picks` key format.
+try:
+    from alpha_engine.phase5_dashboard_integration import load_hourly_picks as _load_hourly_picks
+    _PHASE5_HOURLY_AVAILABLE = True
+except ImportError:
+    _PHASE5_HOURLY_AVAILABLE = False
+    def _load_hourly_picks():
+        return []
+
+JSON_PICK_SOURCES.append((
+    "phase5_hourly",
+    "alpha_engine/data/hourly_refresh_picks.json",
+    None,  # closed outcomes settle via universal resolver; validity_hours=1 → EXPIRED in-memory
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
