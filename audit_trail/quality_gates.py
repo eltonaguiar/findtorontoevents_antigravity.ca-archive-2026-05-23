@@ -2328,6 +2328,11 @@ BLOCKED_DIRECTION_TRIPLES = {
     ("FOREX", "fx_smart_carry_trade_momentum", "LONG"),  # n=24 WR 20.8% PF 0.47
     ("FOREX", "dxy-reversal-scout", "LONG"),             # n=10 WR 20.0% PF 0.44
     ("FOREX", "MeanReversionBB", "LONG"),                # LONG PF 0.22; SHORT stays
+    # 2026-05-16 cta_cross_asset_tsmom direction autopsy (closed_picks.json):
+    # LONG = NZDUSD=X n=60, WR=42%, PF=1.07 (sub-45% charter floor)
+    # SHORT = USDJPY=X n=109, WR=71%, PF=3.61 (T1 edge — keep)
+    # Direction gap: 29pp WR difference with n=60 LONG confirms mutation block.
+    ("FOREX", "cta_cross_asset_tsmom", "LONG"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
