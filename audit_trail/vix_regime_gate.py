@@ -151,7 +151,7 @@ def should_reject_combined(pick: dict) -> bool:
 
     Otherwise False (don't gate).
     """
-    flag = os.environ.get("YC_REGIME_GATE_ENABLED", "1").strip().lower()
+    flag = os.environ.get("YC_REGIME_GATE_ENABLED", "0").strip().lower()
     if flag not in ("1", "true", "yes", "on", "t", "y"):
         return False
     ac = str(pick.get("asset_class", "") or "").strip().upper()

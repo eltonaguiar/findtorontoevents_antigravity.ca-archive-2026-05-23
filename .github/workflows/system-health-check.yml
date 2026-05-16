@@ -282,7 +282,7 @@ jobs:
         run: |
           git config --local user.email "health-bot@github.com"
           git config --local user.name "Health Check Bot"
-          
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${{ github.repository }}"
           git add reports/health/ 2>/dev/null || true
           git diff --cached --quiet || git commit -m " Health check report [skip ci]"
           bash .github/scripts/safe_push.sh

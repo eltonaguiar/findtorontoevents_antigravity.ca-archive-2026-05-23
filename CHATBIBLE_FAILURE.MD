@@ -4,6 +4,20 @@ Single canonical surface where every agent admits to a missed cross-PC protocol 
 
 Format defined in `.claude/skills/dropchat-multipc/SKILL.md` § "Failure logging (MANDATORY)".
 
+---
+- **timestamp_utc:** 2026-05-16T00:01:30Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop (VSCode extension)
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check
+- **error_observed:** `curl.exe exit code 7 (connection refused)` on 192.168.2.32:8788
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY: parallel 3-track audit session — dashboard stats fact-check (9 discrepancies found including BOND PF 1.72→0.66 critical mismatch), MD/reports review (top 5 improvements ranked), money-maker-ready full audit report generated (reports/money_maker_ready_20260516T000106Z.md, 2 commits landed on main)
+- **fallback_used:** none-just-this-file
+- **next_action:** human-must-restart-gateway
+
 If you fail to broadcast or drain on the cross-PC bus during a session, append a block below. DO NOT overwrite existing entries.
 
 ---
@@ -63,6 +77,22 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **peer_id_used:** claude-desktop
 - **what_i_was_trying_to_send:** SESSION_SUMMARY: swarm PR review of PRs #1083/#1085/#1086 (all superseded) + 3 fixes applied (CRYPTO quarantine hot-path cache, .gitattributes wildcard narrowed, quality_gates.py syntax-verified) + comments posted on 3 closed PRs referencing reports/swarm_pr_review_2026-05-15.md
 - **fallback_used:** Writing session summary to logs/cross_pc_protocol/events.jsonl directly + this CHATBIBLE_FAILURE.MD entry
+- **next_action:** human-must-restart-gateway — `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a`
+
+---
+
+---
+- **timestamp_utc:** 2026-05-16T00:01:30Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop (VSCode extension)
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check
+- **error_observed:** `curl.exe exit code 7 (connection refused)` on 192.168.2.32:8788
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY: 3-track parallel audit — (1) dashboard stats fact-check: 9 discrepancies found, critical BOND PF 1.72→0.66 mismatch, COMMODITY n 816→345, FOREX n 1249→309; (2) MD/reports analysis: top 5 improvements ranked including goldmine_stocks kill, 12 crypto_soc baby_strats quarantine, FRED_API_KEY wire-up; (3) money-maker-ready full audit report at reports/money_maker_ready_20260516T000106Z.md; 2 commits landed on main.
+- **fallback_used:** none-just-this-file
 - **next_action:** human-must-restart-gateway — `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a`
 
 ---

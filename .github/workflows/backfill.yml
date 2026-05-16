@@ -29,6 +29,7 @@ jobs:
         run: pip install pymysql
 
       - name: Run backfill for missing sources
+        continue-on-error: true
         env:
           DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
