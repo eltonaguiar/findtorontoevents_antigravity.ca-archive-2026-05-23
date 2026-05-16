@@ -6154,16 +6154,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # See ROOT_CAUSE_ANALYSIS_NON_CRYPTO.md Root Cause #6.
     _ac_grade = (pick.get("asset_class") or pick.get("category") or "").upper().strip()
     _is_bond_etf_exempt = _ac_grade in ("BOND", "ETF")
-    # COMMODITY + FUTURES exemption (2026-05-14): COT-based and institutional commodity
-    # strategies naturally score grade D because the elite scoring is calibrated for
-    # crypto momentum picks (requires crypto boosters, Binance liquidity data, etc.).
-    # HG=F (n=168, WR=47%) and PL=F (n=138, WR=44.9%) are Phase 2-D KEEP symbols;
-    # COMMODITY_BLACKLIST already blocks all toxic symbols. The PF=4.03 system-wide
-    # edge is real and these grade-D picks drive it.
+    # COMMODITY + FUTURES exemption (2026-05-14): revised 2026-05-16 swarm deep-dive.
+    # multi_asset_cot + multi_asset_copytrader REMOVED — their "PF=20.54/WR=93.8%"
+    # were pre-dedup artifacts (46x CT=F over-emission). Post-dedup: PF=0.17, WR=40%.
+    # commodity_cot_contrarian kept (COT commercial signal, CFTC-backed, not artifact).
+    # cta_replicator kept (academically validated CTA momentum, separate methodology).
     _is_commodity_futures_exempt = _ac_grade in ("COMMODITY", "COMMODITIES", "FUTURES") and str(
         pick.get("source_system", "") or ""
     ).lower() in {
-        "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
+        "commodity_cot_contrarian",
         "cta_replicator",
     }
     _is_bond_etf_exempt = _is_bond_etf_exempt or _is_commodity_futures_exempt
