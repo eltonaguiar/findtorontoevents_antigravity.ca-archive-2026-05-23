@@ -5,8 +5,9 @@ and orphaned backtest strategies (no live picks).
 
 Output: audit_dashboard/data/cross_db_audit.json
 
-Environment variables:
-  Same as db_freshness_check.py (DB_STOCKS_PASSWORD, DB_BACKTESTS_PASSWORD, etc.)
+Environment variables: resolved via tools.db_env (supports all naming
+conventions: DB_PASS_STOCKS, DB_PASS_BACKTESTS, MYSQL_PASSWORD, legacy names).
+See tools/db_env.py for full priority chain.
 
 Wire: called by .github/workflows/cross-db-audit.yml (daily 06:00 UTC).
 """
@@ -21,41 +22,63 @@ from typing import Any, Dict, List, Optional, Set
 
 log = logging.getLogger(__name__)
 
-
-def _get_env(key: str, fallback: Optional[str] = None) -> Optional[str]:
-    return os.environ.get(key, fallback)
+# ── DB credential resolution (supports all naming conventions) ─────────────────
+try:
+    from tools.db_env import get_stocks_creds, get_backtests_creds as _get_backtests_creds
+    _USE_DB_ENV = True
+except ImportError:
+    _USE_DB_ENV = False
 
 
 def _connect(db_type: str) -> Any:
-    """Connect to 'stocks' or 'backtests' DB."""
+    """Connect to 'stocks' or 'backtests' DB via unified credential resolution."""
     try:
         import pymysql
     except ImportError:
         raise RuntimeError("pymysql not installed — pip install pymysql")
 
+    if _USE_DB_ENV:
+        if db_type == "stocks":
+            creds = get_stocks_creds()
+        elif db_type == "backtests":
+            creds = _get_backtests_creds()
+        else:
+            raise ValueError(f"Unknown db_type: {db_type}")
+        return pymysql.connect(**{k: creds[k] for k in
+                                  ("host", "user", "password", "database", "port",
+                                   "connect_timeout", "read_timeout")})
+
+    # Fallback: legacy direct env lookup (used when tools.db_env unavailable)
+    def _e(key: str, fallback: Optional[str] = None) -> Optional[str]:
+        return os.environ.get(key, fallback)
+
     if db_type == "stocks":
-        password = _get_env("DB_STOCKS_PASSWORD")
-        if not password:
-            raise RuntimeError("DB_STOCKS_PASSWORD not set — never hardcode credentials")
+        pw = _e("DB_PASS_STOCKS") or _e("MYSQL_PASSWORD") or _e("DB_STOCKS_PASSWORD")
+        if not pw:
+            raise RuntimeError(
+                "No stocks DB password found — set DB_PASS_STOCKS or MYSQL_PASSWORD"
+            )
         return pymysql.connect(
-            host=_get_env("DB_STOCKS_HOST", "mysql.50webs.com"),
-            user=_get_env("DB_STOCKS_USER", "ejaguiar1_stocks"),
-            password=password,
-            database=_get_env("DB_STOCKS_NAME", "ejaguiar1_stocks"),
-            port=int(_get_env("DB_STOCKS_PORT", "3306")),
+            host=_e("DB_HOST_STOCKS", _e("DB_STOCKS_HOST", "mysql.50webs.com")),
+            user=_e("DB_USER_STOCKS", _e("DB_STOCKS_USER", "ejaguiar1_stocks")),
+            password=pw,
+            database=_e("DB_NAME_STOCKS", _e("DB_STOCKS_NAME", "ejaguiar1_stocks")),
+            port=int(_e("DB_PORT_STOCKS", _e("DB_STOCKS_PORT", "3306"))),
             connect_timeout=20,
             read_timeout=30,
         )
     elif db_type == "backtests":
-        password = _get_env("DB_BACKTESTS_PASSWORD")
-        if not password:
-            raise RuntimeError("DB_BACKTESTS_PASSWORD not set — never hardcode credentials")
+        pw = _e("DB_PASS_BACKTESTS") or _e("MYSQL_PASSWORD") or _e("DB_BACKTESTS_PASSWORD")
+        if not pw:
+            raise RuntimeError(
+                "No backtests DB password found — set DB_PASS_BACKTESTS or MYSQL_PASSWORD"
+            )
         return pymysql.connect(
-            host=_get_env("DB_BACKTESTS_HOST", "mysql.50webs.com"),
-            user=_get_env("DB_BACKTESTS_USER", "ejaguiar1_backtests"),
-            password=password,
-            database=_get_env("DB_BACKTESTS_NAME", "ejaguiar1_backtests"),
-            port=int(_get_env("DB_BACKTESTS_PORT", "3306")),
+            host=_e("DB_HOST_BACKTESTS", _e("DB_BACKTESTS_HOST", "mysql.50webs.com")),
+            user=_e("DB_USER_BACKTESTS", _e("DB_BACKTESTS_USER", "ejaguiar1_backtests")),
+            password=pw,
+            database=_e("DB_NAME_BACKTESTS", _e("DB_BACKTESTS_NAME", "ejaguiar1_backtests")),
+            port=int(_e("DB_PORT_BACKTESTS", _e("DB_BACKTESTS_PORT", "3306"))),
             connect_timeout=20,
             read_timeout=30,
         )
