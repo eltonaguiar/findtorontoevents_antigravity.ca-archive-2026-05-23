@@ -124,6 +124,8 @@ try:
         ASSET_CLASS_SMART_THRESHOLDS,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
+        COMMODITY_BLACKLIST,
+        ETF_BLACKLIST,
     )
 
     _QUALITY_GATES_AVAILABLE = True
@@ -136,6 +138,8 @@ except ImportError as _qge:
     CRYPTO_MAX_AGE_HOURS = 168
     NON_CRYPTO_MAX_AGE_HOURS = 240
     ASSET_CLASS_SMART_THRESHOLDS = {}
+    COMMODITY_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
+    ETF_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
@@ -14198,10 +14202,40 @@ def generate():
     # also accumulate per-strategy share so we can answer
     # "WHICH strategy within COMMODITY drives the 75% CT=F dominance?"
     ac_strat_pnl: dict = {}
+    # 2026-05-16 P0 fix: exclude blacklisted symbols from asset_class_health stats.
+    # The COMMODITY_BLACKLIST / ETF_BLACKLIST in quality_gates.py blocks NEW picks
+    # at emit-time, but historical closed picks for those symbols (e.g. CT=F with
+    # WR 81.4% / PF 6.33) remained in the ac_breakdown accumulator, inflating the
+    # headline stats. CT=F alone drove 75% of COMMODITY PnL mass, producing a
+    # phantom PF 2.57 / WR 62.6% (T1 reading) when the true tradeable COMMODITY
+    # universe (HG=F + PL=F only) is PF ~0.12-0.33, sub-floor.
+    # Rollback: COMMODITY_SUBCLASS_KILL_DISABLED=1 / ETF_IWM_GLD_KILL_DISABLED=1
+    _comm_blacklist_active = (
+        os.environ.get("COMMODITY_SUBCLASS_KILL_DISABLED", "0") != "1"
+    )
+    _etf_blacklist_active = (
+        os.environ.get("ETF_IWM_GLD_KILL_DISABLED", "0") != "1"
+    )
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
         ac = p["asset_class"]
+        _ac_upper = str(ac or "").upper().strip()
+        _sym_upper = str(p.get("symbol") or "").upper().strip()
+        # Skip blacklisted COMMODITY symbols (CT=F, GC=F, SI=F, CL=F, etc.)
+        if (
+            _comm_blacklist_active
+            and _ac_upper in ("COMMODITY", "COMMODITIES")
+            and _sym_upper in COMMODITY_BLACKLIST
+        ):
+            continue
+        # Skip blacklisted ETF symbols (IWM, GLD)
+        if (
+            _etf_blacklist_active
+            and _ac_upper == "ETF"
+            and _sym_upper in ETF_BLACKLIST
+        ):
+            continue
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
                 "active": 0,
