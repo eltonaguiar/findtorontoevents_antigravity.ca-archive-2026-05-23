@@ -5605,9 +5605,37 @@ def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dic
         except Exception:
             by_class[str(ac).upper()] = {}
 
+    # VIX snapshot — M-031 extension (2026-05-16)
+    # Gate logic: equity picks blocked only when BOTH gate is active AND regime is HIGH_VOL.
+    _vix_level = None
+    _vix_regime = "UNKNOWN"
+    try:
+        from audit_trail.vix_regime_gate import get_cached_vix
+        _vix_raw = get_cached_vix()
+        if _vix_raw is not None:
+            _vix_level = round(float(_vix_raw), 4)
+            _vix_threshold = 22.0
+            _vix_regime = "LOW_VOL" if _vix_level < _vix_threshold else "HIGH_VOL"
+    except Exception:
+        pass
+
+    _vix_threshold = 22.0
+    _gate_active = os.environ.get("VIX_REGIME_GATE_ENABLED", "0") == "1"
+    # Picks allowed: always allowed when gate is off; blocked only on HIGH_VOL when gate is on
+    _equity_picks_allowed = not (_gate_active and _vix_regime == "HIGH_VOL")
+
+    vix_snapshot = {
+        "vix_level": _vix_level,
+        "vix_threshold": _vix_threshold,
+        "regime": _vix_regime,
+        "equity_gate_active": _gate_active,
+        "equity_picks_allowed": _equity_picks_allowed,
+    }
+
     return {
         "generated_at": generated_at,
         "by_class": by_class,
+        "vix_snapshot": vix_snapshot,
     }
 
 
