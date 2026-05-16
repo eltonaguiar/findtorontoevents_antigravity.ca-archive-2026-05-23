@@ -1449,3 +1449,32 @@ This is right: filtering CLOSED picks off the dashboard would **hide the very ev
 
 
 
+
+---
+
+## 2026-05-15 — Operator idea: research_index broken links + per-AI pick attribution
+
+> in parallel get the broken links within https://findtorontoevents.ca/audit/research_index.html fixed.
+> e.g. for one of the runs I see a bunch of local files, likely you could find the most relevant ..
+>
+>     E:\findtorontoevents_antigravity.ca\research\asset_class\bond\run_2026-05-11T19-34-52Z
+>     E:\findtorontoevents_antigravity.ca_deepdive_pr\research\asset_class\bond\run_2026-05-11T19-34-52Z
+>     E:\swarmv2-wt\research\asset_class\bond\run_2026-05-11T19-34-52Z
+>     E:\tmp\dailyidea-main-push\research\asset_class\bond\run_2026-05-11T19-34-52Z
+>     E:\tmp\ghcopilot-main-20260514-1\research\asset_class\bond\run_2026-05-11T19-34-52Z
+>
+> I believe the purpose is to find out our performance per asset class or something like that?
+> or to see our research process and swarm picks per asset class and the reason why each AI made
+> a pick, and then individually we should be able to track which AI is great at guessing picks,
+> for short-term vs long-term and which asset class, and what are they doing differently.
+
+**Interpretation / action items:**
+- `research_index.html` links point to absolute local Windows paths (`E:\...`) — broken on the live
+  site. Fix: rewrite to repo-relative web paths (`research/asset_class/<class>/run_*/...`), or
+  publish the referenced run artifacts under `/audit/research/`.
+- The 5 paths above are the *same run* (`run_2026-05-11T19-34-52Z`) duplicated across 5 worktrees/
+  clones — canonical copy is `research/asset_class/bond/run_2026-05-11T19-34-52Z` in the main repo.
+- North-star feature: per-AI pick attribution — track which engine/persona made each pick, its
+  rationale, horizon (short vs long), asset class, and realized outcome → leaderboard of
+  "which AI is best at which asset class / horizon". Candidate home: extend the swarm
+  pick-provenance work (M-051) + `research_index.html` as the UI surface.
