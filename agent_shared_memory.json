@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-16T15:36:25Z",
+    "last_updated": "2026-05-16T21:24:27Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -740,6 +740,46 @@
       "learned_at": "2026-05-16T15:36:25Z",
       "pc": "Elton2026",
       "tags": []
+    },
+    {
+      "id": "8dbcfbe7c019",
+      "lesson": "EQUITY smart picks gate fixes 2026-05-16: (1) transaction_cost_gate treated active/open picks with mark-to-market pnl_pct as closed — fixed by checking pick.status. (2) EQUITY_BANNED_SYMBOLS={AAPL} was n=15 sub-charter ban — removed. Result: EQUITY smart picks 0→1 (AAPL rs-breakout-scout fwd_wr=73%).",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T20:40:29Z",
+      "pc": "Elton2026",
+      "tags": []
+    },
+    {
+      "id": "8752aa9496e1",
+      "lesson": "COMMODITY COT picks fix 2026-05-16: commodity_cot_contrarian had 4 gate defects: (1) missing entry_price, (2) forward_validated=False hard-block bypassed for COT trusted sources, (3) edge_trades<5 bypassed for COT, (4) confidence 0-100 normalized to 1.0 causing max-conf rejection — fixed to emit 0-1 scale. Result: HG=F copper SHORT (100th pct) + ZM=F soy meal SHORT (98th pct) reach smart picks.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T20:40:29Z",
+      "pc": "Elton2026",
+      "tags": []
+    },
+    {
+      "id": "464f6478c240",
+      "lesson": "EQUITY 2026-05-16 deep-dive: kimi_riseoftheclaw EQUITY re-exempt (_NC_SCORE_EQUITY_EXEMPT) — global prune correct for CRYPTO(WR=8.3%) wrong for EQUITY(rs-breakout WR=75%). stocksunify2 _EQUITY_FV_EXEMPT for cold-start bypass. 192 active picks 0 smart. VIX+YC OOS WR=76.6% not wired yet.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T21:09:43Z",
+      "pc": "Elton2026",
+      "tags": [
+        "equity"
+      ]
+    },
+    {
+      "id": "d33a93c3d451",
+      "lesson": "EQUITY score bonus: VIX<22 AND YC>0 regime → +12 pts in _apply_score_penalties() (quality_gates.py). Backtest n=79, WR=75.95%, PF=4.98, Sharpe=2.08, MDD=16.8% vs baseline WR=64.75%, PF=2.82. Env: VIX_YC_SCORE_BONUS_ENABLED=1 (default ON), VIX_YC_SCORE_BONUS_SIZE=12. Commit 4a3e3b0080. 2026-05-16.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T21:24:27Z",
+      "pc": "Elton2026",
+      "tags": [
+        "equity"
+      ]
     }
   ],
   "context": {

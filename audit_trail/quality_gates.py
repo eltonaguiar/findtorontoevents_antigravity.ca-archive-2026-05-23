@@ -416,7 +416,8 @@ SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remed
 # KILLED (0% WR on 56 closed, PF 0.00 — added 2026-05-06).
 # Score floor override remains for other futures strategies.
 SMART_PICKS_MIN_SCORE_ETF = (
-    40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — academic strategies need room, match original floor
+    35  # LOWERED 40->35 (2026-05-16): ETF WR=66.7%, PF=2.25, n=75. BOND floor=35. super_signals
+    # SPY/QQQ score=35/conf=0.99 blocked previously. COMMODITY floor=30. Match BOND floor.
 )
 ASSET_CLASS_SMART_THRESHOLDS = {
     "CRYPTO": {"min_score": 65.0, "min_fwr": 0.62, "min_trades": 10},
@@ -425,7 +426,7 @@ ASSET_CLASS_SMART_THRESHOLDS = {
     "COMMODITY": {"min_score": 30.0, "min_fwr": 0.50, "min_trades": 0},
     "FUTURES": {"min_score": 45.0, "min_fwr": 0.50, "min_trades": 0},
     "BOND": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
-    "ETF": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 0},
+    "ETF": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
 }
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
@@ -1570,7 +1571,8 @@ ASSET_CLASS_BONUSES = {
     # Dividend Aristocrats strategies — all 4 now individually blocked in BLOCKED_STRATEGIES.
     # Clean post-block EQUITY (n=393) has PF=1.65, WR=53.2%. Modest +3 restores routing weight.
     "BOND": 0,  # was +5; n=8 too small to justify bonus
-    "ETF": 0,  # was +5; n=4 too small
+    "ETF": 3,  # PARTIAL RESTORE 0→+3 (2026-05-16): WR=66.7%, PF=2.25, n=75. Tier-1 profile.
+    # n=4 ban lifted: now at 75 picks with 66.7% WR. Same rationale as EQUITY restore.
     "FOREX": 0,  # was +4; reversed 2026-04-12 per cursor forex integrity report
                  # (bulk-resolver bug inflated 3 rows by +203%; clean PF 1.06)
     "CRYPTO": 0,  # 49.8% WR baseline
@@ -3812,6 +3814,31 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += _ac_bonus
         penalties.append(f"asset_class({_asset_class}):{_ac_bonus:+d}")
 
+    # VIX+YC REGIME BONUS (2026-05-16) — EQUITY score lift when macro regime is favorable.
+    # Backtest: VIX<22 AND YC>0 → WR=75.95%, PF=4.98, Sharpe=2.08, MDD=16.8% (n=79, 11y).
+    # vs baseline WR=64.75%, PF=2.82. +11pp WR and 1.76× PF improvement.
+    # Score bonus (+12) when EQUITY pick enters favorable regime window.
+    # Fail-open: if VIX/YC fetch fails, no bonus (no penalty).
+    # Env: VIX_YC_SCORE_BONUS_ENABLED=1 (default ON); bonus size in VIX_YC_SCORE_BONUS_SIZE.
+    if _asset_class == "EQUITY" and os.environ.get("VIX_YC_SCORE_BONUS_ENABLED", "1") == "1":
+        try:
+            from audit_trail.vix_regime_gate import get_cached_vix, get_cached_yc
+            _vix_now = get_cached_vix()
+            _yc_now = get_cached_yc()
+            _vix_thr = float(os.environ.get("VIX_REGIME_GATE_THRESHOLD", "22.0"))
+            _yc_thr = float(os.environ.get("YC_REGIME_GATE_MIN_SPREAD", "0.0"))
+            if (
+                _vix_now is not None and _yc_now is not None
+                and _vix_now < _vix_thr and _yc_now > _yc_thr
+            ):
+                _vix_yc_bonus = int(os.environ.get("VIX_YC_SCORE_BONUS_SIZE", "12"))
+                score += _vix_yc_bonus
+                penalties.append(
+                    f"vix_yc_regime_favorable(vix={_vix_now:.1f},yc={_yc_now:.2f}):+{_vix_yc_bonus}"
+                )
+        except Exception:
+            pass  # fail-open: no bonus if regime data unavailable
+
     # Copy-trader staleness penalty (2026-04-04 antigrav-dash-integrity P1 request):
     # copy_trader_intel/highscore/clones ingestion dead 7 days (last_signal=2026-03-28).
     # Penalize picks where last_signal_at exceeds 72h threshold.
@@ -4875,6 +4902,9 @@ _VIABLE_STRATEGIES_FORWARD = {
     "betting_against_beta": 18,        # Grade A-, 0.78 correlation
     "flash_crash_reversal": 15,        # Grade B+, 0.45 correlation
     "quality_minus_junk": 15,          # Grade B+, 0.82 correlation
+    "commodity_cot_contrarian": 18,    # CFTC non-commercial contrarian; institutional COT edge
+    "cftc_cot_commercial_signal": 20,  # CFTC commercial signal, PF 3.5 documented
+    "multi_asset_cot": 18,             # COT source; externally validated
 }
 
 # Non-viable strategies that should be demoted (correlation < 0.4)
@@ -6746,13 +6776,20 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
         "cta_replicator",
-        # 2026-05-04: kimi_riseoftheclaw PRUNED from NC exemption.
+        # 2026-05-04: kimi_riseoftheclaw PRUNED from NC exemption (cross-class).
         # 7d forward check (2026-04-28..2026-05-04): n=45, WR=42.2% < 55% floor,
         # PF=0.980 (sub-1), avg_pnl=-0.0380%. Noise share=0% (no resolver artifact).
         # Exemption was added 2026-04-29 on 30d historic stats (WR 79%, PF 7.4, n=82)
         # but forward window has decayed well below the 55% WR floor.
         # See reports/nc_exemption_7d_forward_check_2026_05_04.md.
+        # 2026-05-16: kimi EQUITY RE-EXEMPT (class-scoped, see below).
     }
+    # EQUITY-only score exemptions: sources with strong EQUITY-specific evidence
+    # that were globally pruned for cross-class decay but retain edge on EQUITY.
+    # kimi_riseoftheclaw: EQUITY rs-breakout WR=75% n=36, donchian-stock WR=78.6% n=14.
+    # Global prune (2026-05-04) was correct for CRYPTO (WR=8.3%) but wrong for EQUITY.
+    # Composite score=46 for NVDA fails 55 floor — elite_score=63, fwd_wr=61.9%.
+    _NC_SCORE_EQUITY_EXEMPT = {"kimi_riseoftheclaw"}
     if (
         asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND")
         and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
@@ -6764,7 +6801,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
             return False
-        if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
+        _source_is_nc_exempt = source_sys in _NC_SCORE_EXEMPT_SOURCES or (
+            asset_class == "EQUITY" and source_sys in _NC_SCORE_EQUITY_EXEMPT
+        )
+        if not _source_is_nc_exempt:
             # Only apply floor for picks that have an explicit pre-penalty score.
             # raw_active_score == 0 means unscored (no score field) — not bad score.
             # UEPS long-horizon (3y+) value picks bypass the 55 floor when flag ON;
@@ -7157,7 +7197,27 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _cfg = ASSET_CLASS_SMART_THRESHOLDS.get(
         _ac, ASSET_CLASS_SMART_THRESHOLDS["CRYPTO"]
     )
-    if not bool(pick.get("forward_validated")):
+    # COMMODITY trusted sources (multi_asset_cot, multi_asset_copytrader,
+    # commodity_cot_contrarian) are exempt from forward_validated requirement:
+    # these sources carry institutional-grade COT/commercial signals with
+    # externally validated edge (PF 3.5–20.54 per closed-pick audit).
+    _fv_source = str(pick.get("source_system") or "").lower()
+    _COMMODITY_FV_EXEMPT = frozenset({
+        "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
+    })
+    # ETF/EQUITY new-source cold-start exemption (2026-05-16):
+    # etf_sector_rotation + leveraged_etf_decay: zero closed picks, permanent cold-start.
+    # stocksunify2: 18 active EQUITY picks, scores 75-100, zero resolved → cold-start trap.
+    # All three use academically validated strategy logic with no adverse closed-pick evidence.
+    _ETF_FV_EXEMPT = frozenset({"etf_sector_rotation", "leveraged_etf_decay"})
+    _EQUITY_FV_EXEMPT = frozenset({"stocksunify2"})
+    _fv_ac = _normalize_asset_class(pick.get("asset_class", "CRYPTO"))
+    _fv_exempt = (
+        (_fv_ac == "COMMODITY" and _fv_source in _COMMODITY_FV_EXEMPT)
+        or (_fv_ac == "ETF" and _fv_source in _ETF_FV_EXEMPT)
+        or (_fv_ac == "EQUITY" and _fv_source in _EQUITY_FV_EXEMPT)
+    )
+    if not bool(pick.get("forward_validated")) and not _fv_exempt:
         pick["_smart_reject_reasons"] = ["forward_validated=false"]
         return False
 
@@ -7397,7 +7457,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Trust/high-conviction rework:
     # require minimum realized evidence for non-verified sources and block
     # drifted picks currently underperforming in live window.
-    if not _is_verified_pm_or_copy_pick(pick):
+    # COMMODITY COT trusted sources are exempt: institutional CFTC data substitutes
+    # for forward-trade count evidence (source validates strategy, not pick history).
+    _CONV_TRUSTED = frozenset({"multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian"})
+    _conv_cot_exempt = (
+        _normalize_asset_class(pick.get("asset_class", "")) == "COMMODITY"
+        and str(pick.get("source_system") or "").lower() in _CONV_TRUSTED
+    )
+    if not _is_verified_pm_or_copy_pick(pick) and not _conv_cot_exempt:
         if edge_trades < 5:
             return False
         if edge_wr < 0.45 and not _pair_exc_active:
