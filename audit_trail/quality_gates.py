@@ -1446,7 +1446,8 @@ COMMODITY_BLACKLIST = frozenset({
     # Energy
     "CL=F", "BZ=F", "HO=F", "RB=F", "NG=F",
     # Agro
-    "ZC=F", "ZS=F", "ZW=F", "LE=F", "HE=F", "KC=F", "CT=F",
+    "ZC=F", "ZS=F", "ZW=F", "LE=F", "HE=F", "KC=F",
+    # CT=F removed 2026-05-16 — PROBATION (n=43, WR 81.4%, PF 6.33); see PENDING_UNBLOCK_REVIEW
     # Silver + Gold
     "SI=F", "GC=F",
 })
@@ -3167,6 +3168,78 @@ def is_profitable_short_strategy(pick: Dict[str, Any]) -> bool:
     return strategy in PROFITABLE_SHORT_STRATEGIES
 
 
+def _evaluate_forex_carry_ema_filter(pick: dict) -> tuple[int, list[str]]:
+    """Return (score_delta, penalty_labels) for FOREX carry+EMA alignment check.
+
+    Returns (0, []) for non-FOREX picks or if the kill-switch is set.
+    Only penalizes — never boosts. Penalty logic:
+      - Both carry AND EMA misaligned → -20 (forex_carry_ema_both_fail)
+      - Carry only misaligned        → -10 (forex_carry_against)
+      - EMA only misaligned          → -10 (forex_ema_misaligned)
+    Fail-open: missing data fields → skip that check (no penalty).
+    """
+    if os.environ.get("FOREX_CARRY_EMA_FILTER_DISABLED", "0").strip() == "1":
+        return 0, []
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+    if ac != "FOREX":
+        return 0, []
+
+    direction = str(pick.get("direction") or pick.get("signal_type") or "").strip().upper()
+    is_long = direction in ("LONG", "BUY")
+    is_short = direction in ("SHORT", "SELL")
+    if not (is_long or is_short):
+        return 0, []
+
+    symbol = str(pick.get("symbol") or pick.get("ticker") or "").strip()
+
+    # ── carry check ──────────────────────────────────────────────────────
+    carry_fail = False
+    try:
+        from alpha_engine import config as _ae_cfg
+        fx_symbols = getattr(_ae_cfg, "FOREX_SYMBOLS", {})
+        sym_cfg = fx_symbols.get(symbol) or fx_symbols.get(symbol.replace("=X", ""))
+        if sym_cfg:
+            carry_diff = sym_cfg.get("carry_yield_diff")
+            if carry_diff is not None:
+                carry_diff = float(carry_diff)
+                if is_long and carry_diff < 0:
+                    carry_fail = True  # longing the low-yielder
+                elif is_short and carry_diff > 0:
+                    carry_fail = True  # shorting the high-yielder
+    except Exception:
+        pass  # fail-open: missing config → skip carry check
+
+    # ── EMA trend check ──────────────────────────────────────────────────
+    ema_fail = False
+    try:
+        extra = pick.get("extra") or {}
+        ema20 = (
+            pick.get("ema_20") or pick.get("ema20")
+            or extra.get("ema_20") or extra.get("ema20")
+        )
+        price = (
+            pick.get("entry_price") or pick.get("price") or pick.get("close")
+        )
+        if ema20 is not None and price:
+            ema20 = float(ema20)
+            price = float(price)
+            if price > 0 and ema20 > 0:
+                if is_long and price < ema20:
+                    ema_fail = True  # longing below EMA20 (downtrend)
+                elif is_short and price > ema20:
+                    ema_fail = True  # shorting above EMA20 (uptrend)
+    except Exception:
+        pass  # fail-open
+
+    if carry_fail and ema_fail:
+        return -20, ["forex_carry_ema_both_fail:-20"]
+    if carry_fail:
+        return -10, ["forex_carry_against:-10"]
+    if ema_fail:
+        return -10, ["forex_ema_misaligned:-10"]
+    return 0, []
+
+
 def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     """
     Apply score penalties/bonuses to a pick based on quality signals.
@@ -3411,6 +3484,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             else:
                 score -= 15
                 penalties.append("forex_long_unproven:-15")
+
+    # 2026-05-16: FOREX carry+EMA alignment filter. Penalizes picks that trade
+    # against the interest-rate differential AND/OR the EMA20 trend. Data-driven
+    # draft per updates/2026-05-16-FOREX-carry-ema-filter-draft.md.
+    _forex_carry_delta, _forex_carry_labels = _evaluate_forex_carry_ema_filter(pick)
+    if _forex_carry_delta != 0:
+        score += _forex_carry_delta
+        penalties.extend(_forex_carry_labels)
 
     # 2026-04-05: EQUITY tp_dist_pct>8% HARD BLOCK - 18% WR, -3.4% avg PnL n=89.
     # Greedy TPs are disaster on equities (factor deep-dive P3).
