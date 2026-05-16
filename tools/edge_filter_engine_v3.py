@@ -102,6 +102,36 @@ def compute_filter_metrics(picks: List[dict]) -> dict:
     return {"n": n, "wr": wr, "pf": pf, "expectancy": expectancy, "avg_pnl": avg_pnl, "total_pnl": total_pnl, "avg_win": avg_win, "avg_loss": avg_loss}
 
 
+def compute_concentration_risk(filtered_picks: List[dict]) -> dict:
+    """Compute strategy concentration risk metrics for a set of filtered picks."""
+    if not filtered_picks:
+        return {
+            "max_strategy_share": 0.0,
+            "top_strategy_name": None,
+            "hhi": 0.0,
+            "warning": None,
+        }
+    counts: Dict[str, int] = defaultdict(int)
+    for p in filtered_picks:
+        counts[p.get("strategy", "unknown")] += 1
+    n = len(filtered_picks)
+    sorted_counts = sorted(counts.items(), key=lambda x: x[1], reverse=True)
+    top_strategy_name, top_count = sorted_counts[0]
+    max_strategy_share = top_count / n
+    hhi = sum((count / n) ** 2 for _strategy, count in counts.items())
+    warning = None
+    if max_strategy_share > 0.40:
+        warning = f"Concentration warning: {top_strategy_name!r} dominates {max_strategy_share:.1%} of picks"
+    elif hhi > 0.25:
+        warning = f"Concentration warning: HHI={hhi:.3f} exceeds 0.25 threshold"
+    return {
+        "max_strategy_share": max_strategy_share,
+        "top_strategy_name": top_strategy_name,
+        "hhi": hhi,
+        "warning": warning,
+    }
+
+
 def simulate_balance_kelly(picks: List[dict], kelly_pct: float, initial: float = 10000.0) -> dict:
     """Simulate using Kelly fraction of account per trade."""
     balance = initial
@@ -323,6 +353,11 @@ def run_engine() -> dict:
         m = compute_filter_metrics(filtered)
         print(f"  FILTER APPLIED: n={m['n']} WR={m['wr']:.2%} PF={m['pf']:.2f}")
 
+        conc = compute_concentration_risk(filtered)
+        print(f"  CONC  max_share={conc['max_strategy_share']:.1%} top='{conc['top_strategy_name']}' HHI={conc['hhi']:.3f}")
+        if conc["warning"]:
+            print(f"  ⚠️  {conc['warning']}")
+
         # Walk-forward: use 14d for classes where all data is recent (COMMODITY), else 30d
         wf_days = 14 if ac in {"COMMODITY", "FUTURES"} else 30
         is_picks, oos_picks = walk_forward_split(filtered, days=wf_days)
@@ -352,6 +387,7 @@ def run_engine() -> dict:
                 {"symbol": p.get("symbol"), "direction": p.get("direction"), "score": p.get("score"), "confidence": p.get("confidence"), "strategy": p.get("strategy")}
                 for p in matches[:10]
             ],
+            "concentration": conc,
         }
 
     return results
@@ -418,6 +454,16 @@ def write_weekly_report(results: dict):
         lines.append(f"- In-Sample: PF={ism['pf']:.2f}, WR={ism['wr']:.1%}, n={ism['n']}")
         lines.append(f"- Out-of-Sample (last 30d): PF={oosm['pf']:.2f}, WR={oosm['wr']:.1%}, n={oosm['n']}")
         lines.append("")
+        conc = r.get("concentration")
+        if conc:
+            lines.append("### Concentration Risk")
+            lines.append(f"- Max strategy share: **{conc['max_strategy_share']:.1%}** (`{conc['top_strategy_name']}`)")
+            lines.append(f"- Herfindahl-Hirschman Index: **{conc['hhi']:.3f}**")
+            if conc.get("warning"):
+                lines.append(f"- ⚠️ {conc['warning']}")
+            else:
+                lines.append("- ✅ Concentration within acceptable limits")
+            lines.append("")
         lines.append("### Current Open Picks Matching Filter")
         lines.append(f"Count: **{r['active_matches']}**")
         if r["active_match_list"]:
@@ -500,6 +546,9 @@ def write_decision_log(results: dict):
             lines.append(f"  - ⚠️ Filter warning: {f['warning']}")
         if f.get("note"):
             lines.append(f"  - 📝 {f['note']}")
+        conc = r.get("concentration")
+        if conc and conc.get("warning"):
+            lines.append(f"  - ⚠️ {conc['warning']}")
     lines.append("")
     log_path.write_text("\n".join(lines), encoding="utf-8")
     print(f"Decision log written: {log_path}")
