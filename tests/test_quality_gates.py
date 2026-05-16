@@ -1073,3 +1073,83 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
     assert any(
         s == "forex_rsi2_mean_reversion" and ac == "FOREX" for s, ac in calls
     ), f"passes_smart_gate did not consult get_effective_min_score; calls={calls}"
+
+
+# ── M-049: Kill-switch RED/STOP state CI tests (2026-05-15) ──
+# Prove that safety_status STOP verdict prevents passes_active_gate from
+# emitting picks. Uses synthetic state injection via monkeypatch so tests
+# do not depend on live DB or filesystem.
+
+def _good_pick(**overrides):
+    """Valid pick that would normally pass passes_active_gate."""
+    p = {
+        "id": "pick-m049",
+        "symbol": "BTCUSDT",
+        "asset_class": "CRYPTO",
+        "source_system": "pm_whale_signals",
+        "strategy": "pm_whale_0xeee92f",
+        "status": "OPEN",
+        "direction": "LONG",
+        "entry_price": 50000.0,
+        "take_profit": 55000.0,
+        "stop_loss": 48000.0,
+        "score": 70,
+        "elite_score": None,
+        "trust_score": 7,
+        "trust_label": "TRUSTED",
+        "confidence": 0.55,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source_tier": "PROVEN",
+        "strat_fwd_wr": 0.62,
+        "strat_fwd_trades": 8,
+    }
+    p.update(overrides)
+    return p
+
+
+def test_m049_safety_stop_blocks_pick_at_active_gate(monkeypatch):
+    """M-049: When safety_status returns STOP, passes_active_gate must return False."""
+    import audit_trail.quality_gates as _qg
+
+    # Inject synthetic STOP verdict directly into the cached helper
+    monkeypatch.setattr(_qg, "_get_safety_status_verdict", lambda: "STOP")
+    # Reset the cache so the patched function is called
+    _qg._SAFETY_STATUS_CACHE["ts"] = 0.0
+
+    pick = _good_pick()
+    result = _qg.passes_active_gate(pick)
+
+    assert result is False, (
+        "M-049 VIOLATION: passes_active_gate must return False when safety_status=STOP. "
+        "Every pick must be blocked during a system halt."
+    )
+
+
+def test_m049_safety_go_allows_pick_at_active_gate(monkeypatch):
+    """M-049: When safety_status returns GO, a valid pick should pass active gate."""
+    import audit_trail.quality_gates as _qg
+    import audit_trail.safety_status as _ss
+
+    def _fake_go_status():
+        return {"verdict": "GO", "color": "green", "issues": []}
+
+    monkeypatch.setattr(_ss, "get_safety_status", _fake_go_status)
+
+    pick = _good_pick()
+    result = _qg.passes_active_gate(pick)
+    # This pick should still pass all other gates — a GO state must not block valid picks
+    assert result is True, "GO safety_status must not block a valid high-trust pick"
+
+
+def test_m049_safety_status_module_returns_correct_structure():
+    """M-049: Verify safety_status module returns expected fields."""
+    from audit_trail.safety_status import get_safety_status
+    status = get_safety_status()
+    assert "verdict" in status, "safety_status must have verdict field"
+    assert "color" in status, "safety_status must have color field"
+    assert status["verdict"] in ("GO", "CAUTION", "STOP"), (
+        f"verdict must be GO/CAUTION/STOP, got {status['verdict']}"
+    )
+    assert status["color"] in ("green", "yellow", "red"), (
+        f"color must be green/yellow/red, got {status['color']}"
+    )

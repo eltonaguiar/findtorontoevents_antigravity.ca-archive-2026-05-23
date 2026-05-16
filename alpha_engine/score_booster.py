@@ -123,6 +123,12 @@ logging.basicConfig(
 )
 log = logging.getLogger("score_booster")
 
+# Systems with consistently low forward WR that drag elite scores down.
+# Exported so safety_status.py can reference without re-defining.
+WEAK_SYSTEMS_SET: frozenset[str] = frozenset({
+    "luxalgo_filters", "crypto_winners", "baby_strats_forward", "claude_gainer_st",
+})
+
 # ──────────────────────────────────────────────────────────────────────
 # Strategy family classification
 # ──────────────────────────────────────────────────────────────────────
@@ -956,7 +962,6 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     # 2026-03-24: Added baby_strats_forward (39.8% WR, 150 Q5 losers) and
     # claude_gainer_st (28.3% WR, 104 Q5 losers). These systems get high scores
     # but lose consistently, dragging Q5 performance below Q4.
-    WEAK_SYSTEMS_SET = {"luxalgo_filters", "crypto_winners", "baby_strats_forward", "claude_gainer_st"}
     low_wr_penalized = 0
     for pick in active_picks:
         fwd_status = str(pick.get("forward_status", "")).lower()

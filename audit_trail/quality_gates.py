@@ -270,6 +270,26 @@ _STREAK_CACHE = _load_streak_cache()
 _ACTIVE_PICKS_CACHE: Dict[str, Any] = {"ts": 0.0, "picks": []}
 _ACTIVE_PICKS_CACHE_TTL_SEC = 30.0
 
+# M-049: safety_status verdict cache — checked at most once per 60s to avoid
+# calling get_safety_status() on every pick (it reads dashboard_data.json).
+_SAFETY_STATUS_CACHE: Dict[str, Any] = {"ts": 0.0, "verdict": None}
+_SAFETY_STATUS_CACHE_TTL_SEC = 60.0
+
+
+def _get_safety_status_verdict() -> str | None:
+    """Return safety_status verdict ('GO'/'CAUTION'/'STOP'), cached 60s. Fail-open → None."""
+    import time as _time_ss
+    now = _time_ss.time()
+    if (now - _SAFETY_STATUS_CACHE["ts"]) < _SAFETY_STATUS_CACHE_TTL_SEC:
+        return _SAFETY_STATUS_CACHE.get("verdict")
+    try:
+        from audit_trail.safety_status import get_safety_status as _gss
+        _SAFETY_STATUS_CACHE["verdict"] = _gss().get("verdict")
+        _SAFETY_STATUS_CACHE["ts"] = now
+        return _SAFETY_STATUS_CACHE["verdict"]
+    except Exception:
+        return None  # fail-open: never block picks on safety_status import error
+
 
 def _cached_active_picks_snapshot() -> list:
     """Return active picks list, refreshing once per TTL window."""
@@ -4845,6 +4865,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
+    # ── M-049: Safety status STOP gate (2026-05-15) ──
+    # When safety_status verdict == STOP (Binance CB open, severe drift, etc.),
+    # reject ALL picks — no fills should be emitted during a system halt.
+    # Kill-switch: SAFETY_HALT_GATE_ENABLED=0 (default 1 = ON). Fail-open.
+    try:
+        if os.environ.get("SAFETY_HALT_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            _safety_verdict = _get_safety_status_verdict()
+            if _safety_verdict == "STOP":
+                logger.info("Pick rejected: safety_status=STOP (symbol=%s)", pick.get("symbol", "?"))
+                return False
+    except Exception:
+        pass  # fail-open: never block picks on safety gate error
+
     if not _passes_dow_gate(pick):
         return False
     # Auto-generate ID if missing

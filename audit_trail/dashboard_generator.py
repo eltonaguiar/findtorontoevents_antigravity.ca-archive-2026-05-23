@@ -5494,6 +5494,102 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
     return out
 
 
+def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dict:
+    """M-031: Build readiness.by_class payload from asset_class_health.
+
+    Derives per-class gate_state, sample_tier, sizing_allowed, and a human-
+    readable tier_vs_charter assessment.  Fail-open: any per-class error
+    returns an empty dict for that class so the rest of the payload is intact.
+
+    gate_state logic:
+      - "DISABLED": FOREX_HARD_DISABLE env is "1" (or not set, default ON)
+      - "BLOCKED":  class is in quality_gates.BLOCKED_ASSET_CLASSES
+      - "ACTIVE":   sizing_allowed == True (T2 or better)
+      - "MONITORING": everything else (below T2 but not blocked/disabled)
+
+    sample_tier / sizing thresholds (CLAUDE.md charter):
+      T1:         PF>=2.0, WR>=55, n>=200
+      T2:         PF>=1.5, WR>=50, n>=100
+      T3:         PF>=1.2, WR>=45, n>=100
+      BELOW_T2:   anything else
+    """
+    # Read FOREX kill-switch (default ON per alpha_engine/config.py line 270)
+    _forex_disabled = os.environ.get("FOREX_HARD_DISABLE", "1") not in (
+        "0", "false", "FALSE", "False"
+    )
+
+    # Read blocked classes from quality_gates (fail-open)
+    _blocked_classes: set = set()
+    try:
+        from audit_trail.quality_gates import BLOCKED_ASSET_CLASSES
+        _blocked_classes = set(str(ac).upper() for ac in (BLOCKED_ASSET_CLASSES or set()))
+    except Exception:
+        pass
+
+    by_class: dict = {}
+    for ac, health in (asset_class_health or {}).items():
+        try:
+            ac_upper = str(ac).upper()
+            n = int(health.get("n") or health.get("resolved_n") or 0)
+            pf_raw = health.get("profit_factor")
+            pf = float(pf_raw) if pf_raw is not None else None
+            wr = float(health.get("win_rate") or 0)
+
+            # Determine sample_tier per CLAUDE.md charter thresholds
+            if pf is not None and pf >= 2.0 and wr >= 55.0 and n >= 200:
+                sample_tier = "T1"
+            elif pf is not None and pf >= 1.5 and wr >= 50.0 and n >= 100:
+                sample_tier = "T2"
+            elif pf is not None and pf >= 1.2 and wr >= 45.0 and n >= 100:
+                sample_tier = "T3"
+            else:
+                sample_tier = "BELOW_T2"
+
+            # sizing_allowed: T2 or better (re-derived; circuit_breaker may
+            # have already forced it False on the health dict — honour that)
+            _base_sizing = sample_tier in ("T1", "T2")
+            sizing_allowed = _base_sizing and health.get("sizing_allowed", True)
+
+            # gate_state
+            if ac_upper == "FOREX" and _forex_disabled:
+                gate_state = "DISABLED"
+            elif ac_upper in _blocked_classes:
+                gate_state = "BLOCKED"
+            elif sizing_allowed:
+                gate_state = "ACTIVE"
+            else:
+                gate_state = "MONITORING"
+
+            # tier_vs_charter: human-readable assessment
+            if sample_tier == "T1":
+                tier_vs_charter = "RENAISSANCE_TIER"
+            elif sample_tier == "T2":
+                tier_vs_charter = "T2_CHARTER_MET"
+            elif sample_tier == "T3":
+                tier_vs_charter = "T3_ELIGIBLE"
+            elif n < 100:
+                tier_vs_charter = "INSUFFICIENT_SAMPLE"
+            else:
+                tier_vs_charter = "SUB_T2"
+
+            by_class[ac_upper] = {
+                "n": n,
+                "pf": round(pf, 2) if pf is not None else None,
+                "wr": round(wr, 1),
+                "gate_state": gate_state,
+                "sizing_allowed": sizing_allowed,
+                "sample_tier": sample_tier,
+                "tier_vs_charter": tier_vs_charter,
+            }
+        except Exception:
+            by_class[str(ac).upper()] = {}
+
+    return {
+        "generated_at": generated_at,
+        "by_class": by_class,
+    }
+
+
 def enrich_health_with_recent_window(
     asset_class_health: dict,
     recent_closed: list,
@@ -15512,6 +15608,13 @@ def generate():
             "by_class": _wf_by_class,
             "generated_at": _wf_results_generated_at,
         },
+
+        # ── M-031: Per-class real-money readiness payload ──
+        # Derives gate_state / sizing_allowed / sample_tier / tier_vs_charter
+        # from asset_class_health (post circuit-breaker enrichment).
+        # Consumers: /audit dashboard readiness panel, money-maker-ready skill.
+        # Fail-open: missing source data → empty dict for that class.
+        "readiness": _build_readiness_payload(asset_class_health, now),
 
         # ── HF-Grade Statistical Toolbox ──
         "hf_stats": _hf_stats_summary(),
