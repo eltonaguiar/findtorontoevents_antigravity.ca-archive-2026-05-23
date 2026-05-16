@@ -2,12 +2,12 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-07T02:43:24Z",
-    "updated_by": "sync"
+    "last_updated": "2026-05-16T10:15:02Z",
+    "updated_by": "unknown"
   },
   "swarm": {
-    "plan": "Phase 1: Cross-PC agent communication bridge + structured shared memory",
-    "phase": "holographic-memory-layer",
+    "plan": "Phase 2: Asset-class statistical edge PRs (CRYPTO UTC-hour filter + trust_score HIGH_CONVICTION gate + edge_filter_engine_v3 wiring) using swarmv2-coding on validated items from 2026-05-16 DAILY_IDEAS review; Goal#1 /audit Tier improvements; holographic memory for continuity across Hermes/Grok/Claude sessions",
+    "phase": "asset-edge-pr-execution",
     "priority": "Establish cross-PC agent communication",
     "status": "active"
   },
@@ -77,6 +77,21 @@
       "discovered_at": "2026-05-07T02:43:23Z",
       "verified_by": [],
       "tags": []
+    },
+    {
+      "key": "asset_class_health_2026-05-16",
+      "value": "CRYPTO: PF1.32 WR46.9% n7815 sizing=True; EQUITY PF1.65 WR53.2% n393 sizing=True (only strict ready); FOREX PF0.85 WR57.8% n251 sizing=False watch; ETF PF2.25 WR66.7% n75 candidate; from live dashboard_data.json 08:37Z",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:11:19Z",
+      "verified_by": [],
+      "tags": [
+        "audit",
+        "dashboard",
+        "asset_class",
+        "2026-05-16"
+      ]
     }
   ],
   "decisions": [
@@ -115,6 +130,39 @@
       "closed_at": "2026-05-07T02:43:23Z",
       "closed_by": "unknown",
       "resolution": "Test completed successfully"
+    },
+    {
+      "id": "crypto-hour-filter-20260516",
+      "what": "Implement CRYPTO UTC-hour filter for statistical edge",
+      "rationale": "Reject 08-09 UTC death zone (low WR), boost 22 UTC (61.2% WR n>1000 per project_clean_data_symbol_wr); env gate in quality_gates.py passes_* and score_booster; use swarmv2-coding to implement+test; PR to main with updates/ doc; leverages DAILY_IDEAS review 2026-05-16 for Goal#1 asset class edge on CRYPTO",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:11:17Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "e9936faee696",
+      "what": "ct-f-probation-20260516",
+      "rationale": "CT=F promoted from COMMODITY_BLACKLIST to PROBATION 2026-05-16. n=43, WR=81.4%, PF=6.33, 22d. max_strat_share=56% blocks full unblock. COT_DEDUP_GATE (72h) active. Review date 2026-06-06. Doc: updates/2026-05-16-CTF-rehab-probation.md",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:14:52Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "f535d6949709",
+      "what": "equity-conf-inversion-20260516",
+      "rationale": "EQUITY confidence inversion penalty added 2026-05-16 in quality_gates.py: -15 score for confidence>0.70. LOW-conf EQUITY WR=70.2% vs HIGH-conf 38.1% (n=252). Kill-switch: EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:15:02Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -168,6 +216,29 @@
         "windows",
         "redis"
       ]
+    },
+    {
+      "id": "d6c7bde6b316",
+      "lesson": "From 2026-05-16 DAILY_IDEAS_GROK + KIMICLI + edge reports: edge_filter_engine_v3.py produces production-ready weekly filters with CRYPTO LONG specific families PF=3.15/64% (n=305), EQUITY elite_score>=45 PF=2.77/61% (n=125), COMMODITY SHORT PF=2.10. Strict filter only EQUITY passes full charter for small sizing. Holographic record for cross-agent recall.",
+      "context": "review of 14 daily_ideas MDs + 2 reports for Goal#1 /audit statistical edge; to be used for PR via swarmv2-coding on CRYPTO hour gate + trust_score UI fix",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:11:14Z",
+      "pc": "Elton2026",
+      "tags": [
+        "asset_edge",
+        "weekly_filter",
+        "edge_filter_v3",
+        "2026-05-16"
+      ]
+    },
+    {
+      "id": "3a007e395a6d",
+      "lesson": "asset_class casing bug fixed 2026-05-16: universal_pick_resolver.py stored lowercase 'crypto' for 3376/5000 picks. Fixed with .upper() at write time + backfilled JSON. All consumers expect UPPERCASE.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:14:35Z",
+      "pc": "Elton2026",
+      "tags": []
     }
   ],
   "context": {
