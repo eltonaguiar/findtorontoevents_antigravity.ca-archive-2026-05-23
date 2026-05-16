@@ -649,6 +649,26 @@ def is_gap_risk_equity(symbol: str) -> bool:
     return symbol.upper() in GAP_RISK_EQUITY_SYMBOLS
 
 
+# ---------------------------------------------------------------------------
+# M-032: FRED macro data config (2026-05-15)
+# Set FRED_API_KEY env var to enable. Free key: https://fred.stlouisfed.org/docs/api/api_key.html
+# When enabled, unblocks tools/fred_data_fetcher.py for BOND + ETF + EQUITY macro context.
+# ---------------------------------------------------------------------------
+import os as _os_fred
+FRED_API_KEY: str = _os_fred.environ.get("FRED_API_KEY", "")
+FRED_CACHE_TTL_HOURS: int = int(_os_fred.environ.get("FRED_CACHE_TTL_HOURS", "6"))
+FRED_ENABLED: bool = bool(FRED_API_KEY)
+FRED_SERIES: dict[str, str] = {
+    "DGS10":    "10-Year Treasury Constant Maturity Rate",
+    "DGS2":     "2-Year Treasury Constant Maturity Rate",
+    "T10Y2Y":   "10-Year minus 2-Year Treasury Yield Spread",
+    "VIXCLS":   "CBOE Volatility Index (VIX)",
+    "DTWEXBGS": "US Dollar Broad Index",
+    "UNRATE":   "Unemployment Rate",
+    "FEDFUNDS": "Federal Funds Effective Rate",
+}
+
+
 # -- Commodities (yfinance tickers) --
 COMMODITY_SYMBOLS: dict[str, dict] = {
     "GC=F":  {"name": "Gold",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 8, 9]},

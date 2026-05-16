@@ -1271,3 +1271,59 @@ class TestM044GateParity:
                 f"M-044 PARITY DRIFT: DEFAULT_CAPS_PCT[{cls}] = {actual}, "
                 f"expected {expected_cap}. Update snapshot after verifying the change is intentional."
             )
+
+
+class TestM017PositionSizer:
+    """M-017: Volatility-target + per-name cap position sizer unit tests."""
+
+    def test_class_default_sizing_crypto(self):
+        """CRYPTO class default: 0.5% of equity per pick."""
+        from alpha_engine.vol_target_sizer import compute_position_size
+        pick = {"asset_class": "CRYPTO", "symbol": "BTCUSDT"}
+        result = compute_position_size(pick, portfolio_equity=10_000.0)
+        assert result["position_size_pct"] == 0.5
+        assert result["position_size_usd"] == 50.0
+        assert result["sizing_method"] == "class_default"
+        assert result["cap_applied"] is False
+
+    def test_class_default_sizing_bond(self):
+        """BOND class default: 1.5% of equity per pick (low vol, size up)."""
+        from alpha_engine.vol_target_sizer import compute_position_size
+        pick = {"asset_class": "BOND", "symbol": "TLT"}
+        result = compute_position_size(pick, portfolio_equity=10_000.0)
+        assert result["position_size_pct"] == 1.5
+        assert result["position_size_usd"] == 150.0
+        assert result["sizing_method"] == "class_default"
+
+    def test_vol_target_sizing_reduces_for_high_vol(self):
+        """vol_target / pick_vol gives smaller position when pick vol is high."""
+        from alpha_engine.vol_target_sizer import compute_position_size
+        pick = {"asset_class": "EQUITY", "symbol": "AAPL"}
+        # EQUITY vol_target=0.008; pick vol=0.80 (80%) → raw=0.008/0.80=1.0%
+        result = compute_position_size(pick, portfolio_equity=10_000.0, pick_volatility_pct=0.80)
+        assert result["sizing_method"] == "vol_target"
+        assert result["position_size_pct"] == round(0.008 / 0.80 * 100, 3)
+
+    def test_per_name_cap_applied(self):
+        """Position capped at 2% max per name regardless of vol_target math."""
+        from alpha_engine.vol_target_sizer import compute_position_size, _MAX_PER_NAME_PCT
+        pick = {"asset_class": "BOND", "symbol": "TLT"}
+        # BOND vol_target=1.5%; pick vol=0.03 → raw=0.015/0.03=50% → must cap at 2%
+        result = compute_position_size(pick, portfolio_equity=10_000.0, pick_volatility_pct=0.03)
+        assert result["cap_applied"] is True
+        assert result["position_size_pct"] == round(_MAX_PER_NAME_PCT * 100, 3)
+
+    def test_unknown_class_falls_back_to_crypto_default(self):
+        """Unknown asset class uses CRYPTO default (0.5%)."""
+        from alpha_engine.vol_target_sizer import compute_position_size
+        pick = {"asset_class": "UNKNOWN_XYZ", "symbol": "FOO"}
+        result = compute_position_size(pick, portfolio_equity=20_000.0)
+        assert result["position_size_pct"] == 0.5
+        assert result["position_size_usd"] == 100.0
+
+    def test_fallback_on_bad_pick(self):
+        """Exception in compute_position_size returns safe fallback (0.5%, sizing_method=fallback)."""
+        from alpha_engine.vol_target_sizer import compute_position_size
+        result = compute_position_size(None, portfolio_equity=10_000.0)  # type: ignore
+        assert result["sizing_method"] == "fallback"
+        assert result["position_size_pct"] == 0.5
