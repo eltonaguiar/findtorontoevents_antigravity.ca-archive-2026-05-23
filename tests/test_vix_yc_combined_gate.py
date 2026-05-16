@@ -35,8 +35,11 @@ def _isolate_env(monkeypatch):
     reset_yc_cache()
 
 
-def test_combined_default_off_does_not_reject():
-    """YC_REGIME_GATE_ENABLED=0 (default) => combined gate no-op."""
+def test_combined_default_off_does_not_reject(monkeypatch):
+    """YC_REGIME_GATE_ENABLED=0 => combined gate no-op (gate defaults to ON; must be explicit)."""
+    monkeypatch.setenv("YC_REGIME_GATE_ENABLED", "0")
+    reset_cache()
+    reset_yc_cache()
     pick = {"asset_class": "EQUITY", "symbol": "AAPL"}
     with patch.object(vix_regime_gate, "_fetch_vix_now", return_value=99.0):
         with patch.object(vix_regime_gate, "_fetch_yc_now", return_value=-5.0):

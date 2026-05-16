@@ -4383,7 +4383,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
-        if combo_strat in strategy_l and combo_sym == _sym and combo_dir == direction:
+        if combo_strat in strategy_l and (combo_sym is None or combo_sym == _sym) and combo_dir == direction:
             score += combo_boost
             penalties.append(
                 f"100pct_wr_combo({combo_strat[:20]}+{combo_sym}+{combo_dir}):+{combo_boost}"
@@ -4907,6 +4907,9 @@ _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
     # FUTURES probation penalty (-20 for forward_test_only+no_sample) is harsh for
     # copper/platinum which are newly admitted symbols. Add offset via multi_asset_cot.
     ("FUTURES", "multi_asset_cot"): 15,
+    # --- EQUITY source boosts (2026-05-16) ---
+    # signal_validation EQUITY WR=56% vs 50.2% cross-asset — small boost to lift T2→T1.
+    ("EQUITY", "signal_validation"): 5,
     # --- FOREX source penalties (2026-05-15 autopsy: reports/forex_mutation_autopsy_20260515.md) ---
     # multi_asset_scanner FOREX: WR=0%, n=11 — 0 wins in 11 picks. Net global+class = -50,
     # well below FOREX floor=60. Prevents scanner-routed FOREX picks from scoring through.
@@ -6154,16 +6157,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # See ROOT_CAUSE_ANALYSIS_NON_CRYPTO.md Root Cause #6.
     _ac_grade = (pick.get("asset_class") or pick.get("category") or "").upper().strip()
     _is_bond_etf_exempt = _ac_grade in ("BOND", "ETF")
-    # COMMODITY + FUTURES exemption (2026-05-14): COT-based and institutional commodity
-    # strategies naturally score grade D because the elite scoring is calibrated for
-    # crypto momentum picks (requires crypto boosters, Binance liquidity data, etc.).
-    # HG=F (n=168, WR=47%) and PL=F (n=138, WR=44.9%) are Phase 2-D KEEP symbols;
-    # COMMODITY_BLACKLIST already blocks all toxic symbols. The PF=4.03 system-wide
-    # edge is real and these grade-D picks drive it.
+    # COMMODITY + FUTURES exemption (2026-05-14): revised 2026-05-16 swarm deep-dive.
+    # multi_asset_cot + multi_asset_copytrader REMOVED — their "PF=20.54/WR=93.8%"
+    # were pre-dedup artifacts (46x CT=F over-emission). Post-dedup: PF=0.17, WR=40%.
+    # commodity_cot_contrarian kept (COT commercial signal, CFTC-backed, not artifact).
+    # cta_replicator kept (academically validated CTA momentum, separate methodology).
     _is_commodity_futures_exempt = _ac_grade in ("COMMODITY", "COMMODITIES", "FUTURES") and str(
         pick.get("source_system", "") or ""
     ).lower() in {
-        "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
+        "commodity_cot_contrarian",
         "cta_replicator",
     }
     _is_bond_etf_exempt = _is_bond_etf_exempt or _is_commodity_futures_exempt

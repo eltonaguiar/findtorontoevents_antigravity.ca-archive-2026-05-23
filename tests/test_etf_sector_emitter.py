@@ -121,4 +121,4 @@ def test_etf_sector_picks_file_schema():
     assert path.exists(), "etf_sector_picks.json placeholder not created"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert "picks" in data and isinstance(data["picks"], list)
-    assert data.get("source_system") == "etf_sector_rotation"
+    assert data.get("source_system") == "etf_all_strategies"

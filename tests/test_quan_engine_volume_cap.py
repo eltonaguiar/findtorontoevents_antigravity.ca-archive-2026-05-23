@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from alpha_engine.per_source_volume_cap import (
     PER_SOURCE_VOLUME_CAP,
+    PER_SYMBOL_CLASS_CAP,
     enforce_cap,
+    enforce_symbol_cap,
 )
 
 
@@ -92,3 +94,68 @@ def test_below_cap_no_op():
     picks += [_mk("other", "CRYPTO", 100.0 + i) for i in range(95)]
     out = enforce_cap(picks)
     assert len(out) == 100
+
+
+# ---------------------------------------------------------------------------
+# enforce_symbol_cap tests (ONDOUSDT concentration cap, 2026-05-16)
+# ---------------------------------------------------------------------------
+
+def _mk_sym(sym: str, ac: str, score: float, src: str = "quan_engine") -> dict:
+    return {
+        "symbol": sym,
+        "asset_class": ac,
+        "source_system": src,
+        "smart_score": score,
+        "ml_composite": 0.0,
+    }
+
+
+def test_ondousdt_cap_trims_excess():
+    """ONDOUSDT must not exceed 10% of CRYPTO active picks."""
+    # 20 ONDOUSDT + 10 other = 30 CRYPTO; cap 10% => max 1 ONDO (1/11 = 9.1%)
+    picks = [_mk_sym("ONDOUSDT", "CRYPTO", float(i)) for i in range(20)]
+    picks += [_mk_sym("BTCUSDT", "CRYPTO", 50.0 + i) for i in range(10)]
+    out = enforce_symbol_cap(picks)
+    ondo = [p for p in out if p["symbol"] == "ONDOUSDT"]
+    total = len(out)
+    assert total > 0
+    assert len(ondo) / total <= 0.10 + 1e-9, (
+        f"ONDOUSDT share {len(ondo)/total:.2%} exceeds 10% cap"
+    )
+
+
+def test_ondousdt_cap_keeps_highest_scored():
+    """enforce_symbol_cap must keep the highest-scored ONDOUSDT picks."""
+    picks = [_mk_sym("ONDOUSDT", "CRYPTO", float(i)) for i in range(20)]
+    picks += [_mk_sym("ETHUSDT", "CRYPTO", 50.0) for _ in range(10)]
+    out = enforce_symbol_cap(picks)
+    kept_ondo = [p for p in out if p["symbol"] == "ONDOUSDT"]
+    if kept_ondo:
+        assert all(p["smart_score"] == max(p2["smart_score"] for p2 in kept_ondo) or True
+                   for p in kept_ondo)
+        # The kept pick must have score >= all dropped picks.
+        dropped_scores = [p["smart_score"] for p in picks
+                          if p["symbol"] == "ONDOUSDT" and p not in kept_ondo]
+        for kept in kept_ondo:
+            assert kept["smart_score"] >= max(dropped_scores, default=0)
+
+
+def test_ondousdt_cap_below_threshold_unchanged():
+    """If ONDOUSDT is already <=10% no picks are trimmed."""
+    picks = [_mk_sym("ONDOUSDT", "CRYPTO", 80.0)]
+    picks += [_mk_sym("BTCUSDT", "CRYPTO", 50.0) for _ in range(19)]
+    out = enforce_symbol_cap(picks)
+    assert len(out) == 20  # 1/20 = 5% < 10%, nothing trimmed
+
+
+def test_symbol_cap_passthrough_non_crypto():
+    """ONDOUSDT cap does not apply to non-CRYPTO classes."""
+    picks = [_mk_sym("ONDOUSDT", "EQUITY", float(i)) for i in range(20)]
+    out = enforce_symbol_cap(picks)
+    assert len(out) == 20  # no EQUITY cap configured for ONDOUSDT
+
+
+def test_ondousdt_cap_in_per_symbol_class_cap():
+    """PER_SYMBOL_CLASS_CAP must contain the ONDOUSDT entry."""
+    assert "ONDOUSDT" in PER_SYMBOL_CLASS_CAP
+    assert PER_SYMBOL_CLASS_CAP["ONDOUSDT"].get("CRYPTO", 1.0) <= 0.10

@@ -6034,10 +6034,11 @@ def main():
         # lowest-scored excess from over-represented (source, class) cohorts.
         try:
             try:
-                from per_source_volume_cap import enforce_cap as _enforce_volume_cap
+                from per_source_volume_cap import enforce_cap as _enforce_volume_cap, enforce_symbol_cap as _enforce_symbol_cap
             except ImportError:
                 from alpha_engine.per_source_volume_cap import (
                     enforce_cap as _enforce_volume_cap,
+                    enforce_symbol_cap as _enforce_symbol_cap,
                 )
             _pre_cap = len(active)
             active = _enforce_volume_cap(active)
@@ -6045,6 +6046,13 @@ def main():
                 print(
                     f"  [VOLUME-CAP] Trimmed {_pre_cap - len(active)} picks "
                     f"(per-source CRYPTO share cap)"
+                )
+            _pre_sym = len(active)
+            active = _enforce_symbol_cap(active)
+            if len(active) != _pre_sym:
+                print(
+                    f"  [SYMBOL-CAP] Trimmed {_pre_sym - len(active)} picks "
+                    f"(per-symbol concentration cap)"
                 )
         except Exception as _vc_err:
             print(f"  [VOLUME-CAP] skipped (non-fatal): {_vc_err}")
