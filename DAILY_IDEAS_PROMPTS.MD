@@ -1073,3 +1073,100 @@ Every prompt is copy-paste ready for your IDE agents. Each includes acceptance c
 
 .. SEE ALSO 
 "C:\Users\zerou\Downloads\AGENT_PROMPT_LIBRARY.md"
+
+---
+
+## Comet Browser arena.ai Prompt — 2026-05-16
+
+Source: Comet browser deep-inspection of repo. Use in arena.ai Battle Mode (compare outputs from multiple top models). See `DAILY_IDEAS.MD` → "2026-05-16 Comet Browser" for full context and diagnosed failure modes.
+
+**Paste this into arena.ai's chat input:**
+
+```
+You are a quantitative engineer with 15+ years at Two Sigma, DE Shaw, and AQR. I need you to architect and implement the SINGLE most impactful fix that transforms this failing crypto prediction system into something that belongs at a world-class hedge fund.
+
+REPO: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca (branch: main)
+
+CURRENT STATE (diagnosed from 28-agent audit + 3,500 closed trades):
+- 1,927 closed picks, 41% WR, -0.12% avg PnL
+- Backtest↔forward correlation = -0.91 (system is ANTI-predictive)
+- 96.5% strategies fail OOS; only 1/260 survives walk-forward
+- 78.9% trades hit SL (stops too tight for 15m noise)
+- DNA live WR = 14.3%
+- elite_score ρ = +0.012 (zero predictive power)
+- Cost model subtracts fees on EVERY bar, not just trade bars → all DSR invalid
+- 14 signal weights (IC-calibrated) exist but system picks kill strategies
+- 35+ strategies cataloged, 5-agent ensemble, LightGBM/XGBoost/HMM present
+
+CORE INFRASTRUCTURE THAT ACTUALLY WORKS:
+- antigravity_quant_engine.py: 6-stage pipeline (StrategyEvaluator, RegimeDetector, AgreementAlpha, SignalWeightedScorer, KellySizer, FinalGate)
+- RegimeDetector: live 6-regime classification from BTC/ETH 4h Binance klines
+- AgreementAlpha: family deduplication, MIN 2 diverse models with 55% confidence
+- SignalWeightedScorer: 14 IC-weighted signals (bb_squeeze=10, volume_surge=8, ema_cross=7...)
+- KellySizer: half-Kelly with score/regime/chop caps
+- FinalGate: MIN_SCORE=65, MIN_RR=1.5, max 8/day, CRYPTO_ONLY
+
+THE SINGLE MOST IMPACTFUL FIX TASK:
+
+Design and write a complete, self-contained Python module called `edge_concentrator.py` that:
+
+1. IMPLEMENTS A ROLLING INFORMATION COEFFICIENT (IC) MONITOR
+   - Compute daily IC for each strategy/symbol pair using (pred_direction × actual_return)
+   - Bayesian shrinkage toward zero for strategies with <30 observations
+   - Auto-pause any strategy where rolling 30-day IC falls below 0.05
+   - Output: ordered list of surviving strategy×symbol pairs ranked by IC
+
+2. IMPLEMENTS ATR-BASED DYNAMIC TP/SL
+   - SL = entry ± (ATR_14 × multiplier), where multiplier adapts to regime
+   - TP = entry ∓ (ATR_14 × targeting_ratio) with targeting_ratio by regime:
+     STRONG_BULL: 2.5, BULL: 2.0, LEANING_BULL: 1.8, CHOP: 1.5, LEANING_BEAR: 1.2, BEAR: 0.8
+   - This directly addresses the 78.9% SL hit rate
+
+3. IMPLEMENTS SYMBOL TIER FILTERING
+   - Tier 1 (always allow): BTC, ETH, SOL, BNB (> $10B mcap, high volume)
+   - Tier 2 (require IC > 0.10): XRP, ADA, AVAX, DOT, LINK, MATIC, UNI
+   - Tier 3 (require IC > 0.15 + ATR check): all others
+   - Kill list: UNI, APT, OP permanently banned until IC prove-out
+
+4. IMPLEMENTS REGIME-ROUTED STRATEGY ALLOCATION
+   - Each strategy must declare which regime(s) it performs best in
+   - In CHOP: only mean-reversion strategies (BB squeeze, RSI divergence)
+   - In STRONG_BULL: only trend-following + breakout
+   - In BEAR: only short-biased + funding rate extreme
+   - Cross-reference against the RegimeDetector output
+
+5. OUTPUTS A SINGLE ENRICHED PICK STRUCTURE:
+   {
+     "symbol": str, "direction": "BUY"|"SELL",
+     "strategy": str, "confidence": float,
+     "entry_price": float,
+     "sl_atr_dynamic": float,
+     "tp_atr_dynamic": float,
+     "position_size_pct": float,
+     "ic_score": float,
+     "symbol_tier": 1|2|3,
+     "regime_fit": bool,
+     "paused_reason": str | null,
+     "forward_wr_estimate": float,
+     "expected_edge_bps": float,
+   }
+
+CONSTRAINTS:
+- Standard library + numpy + pandas only (no sklearn/tensorflow for this module)
+- Must be able to run as: python edge_concentrator.py --demo
+- Must integrate with existing RegimeDetector class from antigravity_quant_engine.py
+- Must read strategy stats from alpha_engine/data/strategy_symbol_edge_registry.json
+- Include a 200-line demo that synthesizes signals and shows the filtering pipeline in action
+- Every function must have docstrings with type hints and a one-line hedge-fund-purpose comment
+- This module should be able to drop into the existing pipeline between AgreementAlpha and FinalGate
+
+The goal: Reduce 110 active picks → 5-10/week, project WR from 41% → 70%+, move from negative to positive expectancy. If you can do that, this system goes from a broken side-project to something that belongs at a quant fund.
+```
+
+**Why this prompt is maximally efficient:**
+1. Feeds context upfront — model skips clarifying questions
+2. Single bounded deliverable (`edge_concentrator.py`) not a vague "improvement"
+3. Leverages existing infrastructure (RegimeDetector, edge registry, KellySizer)
+4. Addresses 3 critical failure modes simultaneously: signal quality (IC monitor + tier filter), transaction costs (ATR dynamic SL vs tight fixed stops), infrastructure enforcement (auto-pause + regime routing)
+5. Demo requirement lets you verify immediately
+6. Measurable success criterion (110 → 5-10 picks, 41% → 70%+ WR)

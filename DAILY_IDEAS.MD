@@ -1555,3 +1555,63 @@ Full vetted doc: [EXACT_FILTERS_FOR_UI_minimax_2026-05-16.md](docs/EXACT_FILTERS
 
 Statistical claims (COMMODITY 89.8%, ETF 57.4%) still from dashboard not OOS — see [minimax_ultimate_edge_2026-05-16_VETTED.md](reports/peer_notes/minimax_ultimate_edge_2026-05-16_VETTED.md)
 
+---
+
+## 2026-05-16 — Comet Browser deep-inspect: repo audit + critical path findings
+
+Source: Comet browser deep-inspection of https://github.com/eltonaguiar/findtorontoevents_antigravity.ca (141,651 commits). Captured for swarm prioritisation + next-sprint planning.
+
+### What exists and is actually strong
+
+- `antigravity_quant_engine.py` — well-architected 6-stage pipeline: StrategyEvaluator → RegimeDetector → AgreementAlpha → SignalWeightedScorer → KellySizer → FinalGate. IC-weighted signals, family deduplication, live Binance fallback.
+- 5-agent ensemble with ML scoring (Spearman rho +0.33 on ml_score).
+- 1,927 closed picks with decile analysis (top 20% decile: WR 60%, avg PnL +4.2%).
+- 28 dedicated researcher agent reports in `CRYPTO_ML_WORLDCLASS_RESEARCH/` that already audited the system; `FINAL_SYNTHESIS_REPORT.md` is the synthesis.
+- `DEFINITIVE_HEDGE_FUND_PIPELINE.md` has a working reduction plan: 110 picks/week → 5-10/week, projected WR 41% → 85-94%.
+- RegimeDetector: live 6-regime classification from BTC/ETH 4h Binance klines (STRONG_BULL / BULL / LEANING_BULL / CHOP / LEANING_BEAR / BEAR).
+- AgreementAlpha: family deduplication, MIN 2 diverse models with 55% confidence floor.
+- SignalWeightedScorer: 14 IC-weighted signals (bb_squeeze=10, volume_surge=8, ema_cross=7…).
+- KellySizer: half-Kelly with score/regime/chop caps.
+
+### Critical path — what is broken
+
+| Issue | Evidence |
+|---|---|
+| Backtest↔forward correlation = **−0.91** | System is anti-predictive — higher backtest score → worse live result |
+| **78.9% of trades hit SL** | Stops too tight for 15m noise level |
+| **96.5% of strategies fail OOS** | Only 1 in 260 survives walk-forward |
+| DNA live WR = **14.3%** | DNA mutations generating junk |
+| `elite_score` ρ = **+0.012** | Essentially zero predictive power — should be retired |
+| Banned strategies (PF < 1.0) **still making picks** | Graveyard not enforced at generation time |
+| **43 memories, 0 embeddings** in agentmemory | Semantic search non-functional |
+| Cost model subtracts fees **on every bar**, not just trade bars | All DSR computations invalid |
+
+The 28-agent audit's Three Laws (from `FINAL_SYNTHESIS_REPORT.md`): (1) fix signal quality first, (2) reduce transaction costs, (3) enforce existing infrastructure.
+
+### Proposed next module: `edge_concentrator.py`
+
+Target: drop between AgreementAlpha and FinalGate. Four components:
+
+1. **Rolling IC monitor** — daily IC per strategy×symbol pair, Bayesian shrinkage toward zero for n<30, auto-pause if rolling 30-day IC < 0.05.
+2. **ATR-based dynamic TP/SL** — SL = entry ± (ATR_14 × multiplier), TP targeting_ratio by regime (STRONG_BULL 2.5, BULL 2.0, LEANING_BULL 1.8, CHOP 1.5, LEANING_BEAR 1.2, BEAR 0.8). Directly addresses 78.9% SL hit rate.
+3. **Symbol tier filtering** — Tier 1 (always: BTC/ETH/SOL/BNB), Tier 2 (IC>0.10: XRP/ADA/AVAX/DOT/LINK/MATIC/UNI), Tier 3 (IC>0.15 + ATR check). Kill list: UNI/APT/OP until IC prove-out.
+4. **Regime-routed strategy allocation** — CHOP: only mean-reversion (BB squeeze, RSI divergence). STRONG_BULL: only trend + breakout. BEAR: only short-biased + funding-rate extreme.
+
+Reads from `alpha_engine/data/strategy_symbol_edge_registry.json`. Integrates with existing `RegimeDetector`. Standard lib + numpy + pandas only. Success criterion: 110 picks → 5-10/week, 41% → 70%+ WR.
+
+See `DAILY_IDEAS_PROMPTS.MD` → "Comet Browser arena.ai Prompt 2026-05-16" for the full arena.ai Battle Mode prompt.
+
+### Claude audit of Minimax's edge claims (same session)
+
+Run against `picks.recent_closed` (n=3,500) and `hf_stats.by_asset_class`:
+
+| Minimax Claim | Reality | Verdict |
+|---|---|---|
+| cot_positioning_CT_locked LONG WR=89.8%, n=49, PF=13.1 | COT LONG: n=3, WR=33.3%, PF=0.14; strategy name not in data | ❌ Fabricated |
+| COT is LONG-side edge | COT SHORT: `cot_positioning` SHORT WR=62.1%/PF=1.85, `cftc_cot_commercial_signal` SHORT WR=56.2%/PF=2.41 | ❌ Direction wrong |
+| ml_enhanced INJ/FET/DYDX/RENDER 85-100% WR | DYDX n=10 WR=100% (tiny); overall ml_enhanced n=261, WR=48.7%, PF=1.19 | ⚠️ Cherry-picked |
+| Confidence 0.85-0.90 WR=82%, PF=11.8 | Actual: n=12, WR=50%, PF=4.76 | ❌ 4× inflated |
+| AuditEnsemble_LONG WR=94.7% | Recent: n=9, WR=33.3%, PF=0.99 (losing) | ❌ Stale |
+
+**Real institutional edges (recent_closed, verified):** `mega_mutation/macd_rsi_m048` (n=45, WR=71%, PF=4.95), `baby_strats_forward/vwap_deviation_reversion_eth` (n=59, WR=61%, PF=2.53), `kimi_riseoftheclaw/rs-breakout-scout` (n=36, WR=75%, PF=4.38), `dna_winner_picks/claude_ml_moderate_mut` (n=101, WR=61%, PF=2.49), COT SHORT strategies (WR=56-62%, PF=1.85-2.41).
+
