@@ -416,7 +416,8 @@ SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remed
 # KILLED (0% WR on 56 closed, PF 0.00 — added 2026-05-06).
 # Score floor override remains for other futures strategies.
 SMART_PICKS_MIN_SCORE_ETF = (
-    40  # LOWERED 60->40 (2026-05-03): Phase 1 remediation — academic strategies need room, match original floor
+    35  # LOWERED 40->35 (2026-05-16): ETF WR=66.7%, PF=2.25, n=75. BOND floor=35. super_signals
+    # SPY/QQQ score=35/conf=0.99 blocked previously. COMMODITY floor=30. Match BOND floor.
 )
 ASSET_CLASS_SMART_THRESHOLDS = {
     "CRYPTO": {"min_score": 65.0, "min_fwr": 0.62, "min_trades": 10},
@@ -425,7 +426,7 @@ ASSET_CLASS_SMART_THRESHOLDS = {
     "COMMODITY": {"min_score": 30.0, "min_fwr": 0.50, "min_trades": 0},
     "FUTURES": {"min_score": 45.0, "min_fwr": 0.50, "min_trades": 0},
     "BOND": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
-    "ETF": {"min_score": 40.0, "min_fwr": 0.50, "min_trades": 0},
+    "ETF": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
 }
 SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
@@ -1570,7 +1571,8 @@ ASSET_CLASS_BONUSES = {
     # Dividend Aristocrats strategies — all 4 now individually blocked in BLOCKED_STRATEGIES.
     # Clean post-block EQUITY (n=393) has PF=1.65, WR=53.2%. Modest +3 restores routing weight.
     "BOND": 0,  # was +5; n=8 too small to justify bonus
-    "ETF": 0,  # was +5; n=4 too small
+    "ETF": 3,  # PARTIAL RESTORE 0→+3 (2026-05-16): WR=66.7%, PF=2.25, n=75. Tier-1 profile.
+    # n=4 ban lifted: now at 75 picks with 66.7% WR. Same rationale as EQUITY restore.
     "FOREX": 0,  # was +4; reversed 2026-04-12 per cursor forex integrity report
                  # (bulk-resolver bug inflated 3 rows by +203%; clean PF 1.06)
     "CRYPTO": 0,  # 49.8% WR baseline
@@ -7168,8 +7170,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _COMMODITY_FV_EXEMPT = frozenset({
         "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
     })
+    # ETF new-source cold-start exemption (2026-05-16): etf_sector_rotation and
+    # leveraged_etf_decay have zero closed picks (permanent cold-start — forward_validated
+    # can never become True until picks close). Scores 44-64, conf 0.63-0.85, 12 active picks
+    # blocked. Same rationale as COMMODITY COT exemption — academically validated strategy
+    # logic (Faber tactical, dual-momentum) with no adverse closed-pick evidence.
+    _ETF_FV_EXEMPT = frozenset({"etf_sector_rotation", "leveraged_etf_decay"})
     _fv_ac = _normalize_asset_class(pick.get("asset_class", "CRYPTO"))
-    _fv_exempt = _fv_ac == "COMMODITY" and _fv_source in _COMMODITY_FV_EXEMPT
+    _fv_exempt = (
+        (_fv_ac == "COMMODITY" and _fv_source in _COMMODITY_FV_EXEMPT)
+        or (_fv_ac == "ETF" and _fv_source in _ETF_FV_EXEMPT)
+    )
     if not bool(pick.get("forward_validated")) and not _fv_exempt:
         pick["_smart_reject_reasons"] = ["forward_validated=false"]
         return False
