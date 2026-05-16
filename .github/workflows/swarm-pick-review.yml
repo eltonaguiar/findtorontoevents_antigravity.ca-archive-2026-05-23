@@ -43,6 +43,12 @@ jobs:
       - name: Validate store
         run: python tools/swarm/swarm_pick_schema.py
 
+      - name: Build AI leaderboard
+        # Read-only aggregator over swarm_picks.json (post-resolution above).
+        # Per-AI pick attribution — design in
+        # reports/design_per_ai_pick_attribution_2026-05-15.md.
+        run: python tools/ai_attribution/build_ai_leaderboard.py
+
       - name: Commit refresh if changed
         run: |
           git config user.name "github-actions[bot]"
@@ -50,6 +56,7 @@ jobs:
           git add audit_dashboard/data/swarm_picks.json \
                   audit_dashboard/data/swarm_leaderboard.json \
                   audit_dashboard/data/swarm_pattern_tags.json \
+                  audit_dashboard/data/ai_leaderboard/ \
                   reports/swarm_review/
           if ! git diff --cached --quiet; then
             git commit -m "chore(swarm-review): nightly resolver + leaderboard + patterns [skip ci]"
