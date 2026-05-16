@@ -87,6 +87,14 @@ CREATE TABLE IF NOT EXISTS trading_picks (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 """
 
+CREATE_INDEXES_SQL = """
+CREATE INDEX IF NOT EXISTS idx_tp_strategy_status ON trading_picks(strategy, status);
+CREATE INDEX IF NOT EXISTS idx_tp_asset_status    ON trading_picks(category, status);
+CREATE INDEX IF NOT EXISTS idx_tp_created         ON trading_picks(created_at);
+CREATE INDEX IF NOT EXISTS idx_tp_closed          ON trading_picks(closed_at);
+CREATE INDEX IF NOT EXISTS idx_tp_confidence      ON trading_picks(confidence);
+"""
+
 # ── Upsert SQL ───────────────────────────────────────────────────────────────
 UPSERT_SQL = """
 INSERT INTO trading_picks
@@ -557,6 +565,17 @@ def sync(dry_run=False):
         log_err(f"Failed to create table: {e}")
         conn.close()
         return 1
+
+    # Create composite indexes for query performance
+    try:
+        for stmt in CREATE_INDEXES_SQL.strip().split(";"):
+            stmt = stmt.strip()
+            if stmt:
+                cursor.execute(stmt)
+        conn.commit()
+        log_ok("Composite indexes ensured on `trading_picks`")
+    except pymysql.Error as e:
+        log_err(f"Index creation warning (non-fatal): {e}")
 
     # Upsert rows in batches
     inserted = 0
