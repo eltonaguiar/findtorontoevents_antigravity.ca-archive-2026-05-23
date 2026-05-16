@@ -1542,3 +1542,16 @@ This is right: filtering CLOSED picks off the dashboard would **hide the very ev
 
 MiniMax is **directionally correct** but used the wrong dataset (55,510 live dashboard picks vs our 5,000-pick pre-registered OOS split). Their "Proven ML Combo" at 79.4% WR is actually our **kimi_signal_tracking** (76.6% WR, PF=7.7) and **aggregated_picks** (77.9% WR, PF=6.94). Full vetting: [minimax_ultimate_edge_2026-05-16_VETTED.md](reports/peer_notes/minimax_ultimate_edge_2026-05-16_VETTED.md)
 
+
+### MiniMax Session 2 — EXACT_FILTERS_FOR_UI (2026-05-16, HIGH CREDIBILITY)
+
+MiniMax read the actual KIMI codebase and all code references verified 100% accurate. Key filters confirmed in code:
+- `win_probability >= 0.65` — `KIMI_FEB172026/live_scanner.py:306` ✅
+- `MIN_CONFIDENCE=65, MIN_RR=2.0` — `KIMI_RISEOFTHECLAW/alpha_engine_v2.py:76-78` ✅
+- `ELIMINATION_RULES: danger=25, promotion=55, champions=75` — `KIMI_FEB172026/elimination_engine.py:20-28` ✅
+- 24-feature ML ranker — `KIMI_FEB172026/ml_signal_ranker.py:99-108` ✅
+
+Full vetted doc: [EXACT_FILTERS_FOR_UI_minimax_2026-05-16.md](docs/EXACT_FILTERS_FOR_UI_minimax_2026-05-16.md)
+
+Statistical claims (COMMODITY 89.8%, ETF 57.4%) still from dashboard not OOS — see [minimax_ultimate_edge_2026-05-16_VETTED.md](reports/peer_notes/minimax_ultimate_edge_2026-05-16_VETTED.md)
+
