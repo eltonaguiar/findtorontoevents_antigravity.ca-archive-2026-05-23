@@ -6751,13 +6751,20 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # pipeline (per claude-copytrader-merge investigation, docs/COPYTRADER_MERGE_BUG_20260405.md).
         "multi_asset_copytrader",
         "cta_replicator",
-        # 2026-05-04: kimi_riseoftheclaw PRUNED from NC exemption.
+        # 2026-05-04: kimi_riseoftheclaw PRUNED from NC exemption (cross-class).
         # 7d forward check (2026-04-28..2026-05-04): n=45, WR=42.2% < 55% floor,
         # PF=0.980 (sub-1), avg_pnl=-0.0380%. Noise share=0% (no resolver artifact).
         # Exemption was added 2026-04-29 on 30d historic stats (WR 79%, PF 7.4, n=82)
         # but forward window has decayed well below the 55% WR floor.
         # See reports/nc_exemption_7d_forward_check_2026_05_04.md.
+        # 2026-05-16: kimi EQUITY RE-EXEMPT (class-scoped, see below).
     }
+    # EQUITY-only score exemptions: sources with strong EQUITY-specific evidence
+    # that were globally pruned for cross-class decay but retain edge on EQUITY.
+    # kimi_riseoftheclaw: EQUITY rs-breakout WR=75% n=36, donchian-stock WR=78.6% n=14.
+    # Global prune (2026-05-04) was correct for CRYPTO (WR=8.3%) but wrong for EQUITY.
+    # Composite score=46 for NVDA fails 55 floor — elite_score=63, fwd_wr=61.9%.
+    _NC_SCORE_EQUITY_EXEMPT = {"kimi_riseoftheclaw"}
     if (
         asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND")
         and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
@@ -6769,7 +6776,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
             return False
-        if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
+        _source_is_nc_exempt = source_sys in _NC_SCORE_EXEMPT_SOURCES or (
+            asset_class == "EQUITY" and source_sys in _NC_SCORE_EQUITY_EXEMPT
+        )
+        if not _source_is_nc_exempt:
             # Only apply floor for picks that have an explicit pre-penalty score.
             # raw_active_score == 0 means unscored (no score field) — not bad score.
             # UEPS long-horizon (3y+) value picks bypass the 55 floor when flag ON;
@@ -7170,16 +7180,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _COMMODITY_FV_EXEMPT = frozenset({
         "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
     })
-    # ETF new-source cold-start exemption (2026-05-16): etf_sector_rotation and
-    # leveraged_etf_decay have zero closed picks (permanent cold-start — forward_validated
-    # can never become True until picks close). Scores 44-64, conf 0.63-0.85, 12 active picks
-    # blocked. Same rationale as COMMODITY COT exemption — academically validated strategy
-    # logic (Faber tactical, dual-momentum) with no adverse closed-pick evidence.
+    # ETF/EQUITY new-source cold-start exemption (2026-05-16):
+    # etf_sector_rotation + leveraged_etf_decay: zero closed picks, permanent cold-start.
+    # stocksunify2: 18 active EQUITY picks, scores 75-100, zero resolved → cold-start trap.
+    # All three use academically validated strategy logic with no adverse closed-pick evidence.
     _ETF_FV_EXEMPT = frozenset({"etf_sector_rotation", "leveraged_etf_decay"})
+    _EQUITY_FV_EXEMPT = frozenset({"stocksunify2"})
     _fv_ac = _normalize_asset_class(pick.get("asset_class", "CRYPTO"))
     _fv_exempt = (
         (_fv_ac == "COMMODITY" and _fv_source in _COMMODITY_FV_EXEMPT)
         or (_fv_ac == "ETF" and _fv_source in _ETF_FV_EXEMPT)
+        or (_fv_ac == "EQUITY" and _fv_source in _EQUITY_FV_EXEMPT)
     )
     if not bool(pick.get("forward_validated")) and not _fv_exempt:
         pick["_smart_reject_reasons"] = ["forward_validated=false"]
