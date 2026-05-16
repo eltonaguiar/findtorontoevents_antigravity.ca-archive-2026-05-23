@@ -4921,6 +4921,35 @@ def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
 
 _PENNY_MEME_CLASSES = frozenset({"MEMECOIN", "PENNY_STOCK"})
 
+# Per-class symbol kill list (2026-05-17). FOREX entries from the 2026-05-15
+# mutation autopsy Axis 1 (reports/forex_mutation_autopsy_20260515.md):
+# NZDUSD=X (16.7% WR / PF 0.32), EURJPY=X (PF 0.20), USDCHF=X (0 wins).
+# These pairs drag class PF below 1 despite a 52% WR headline. Symbol-axis
+# "pure mutation" companion to the FOREX directional gate.
+BLOCKED_SYMBOLS_BY_CLASS: Dict[str, frozenset] = {
+    "FOREX": frozenset({"NZDUSD=X", "EURJPY=X", "USDCHF=X"}),
+}
+
+
+def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
+    """Return False for a FOREX pick on an autopsy-killed symbol.
+
+    Kill-switch: ``FOREX_SYMBOL_GATE_ENABLED=0`` disables (returns True for
+    everything). Default enabled. Case-insensitive on the symbol; only FOREX
+    is affected — other classes always pass.
+    """
+    import os as _os_fsg
+
+    if (_os_fsg.environ.get("FOREX_SYMBOL_GATE_ENABLED", "1") or "1") in (
+        "0", "false", "FALSE", "False"
+    ):
+        return True
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+    if ac != "FOREX":
+        return True
+    sym = str(pick.get("symbol", "") or "").strip().upper()
+    return sym not in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset())
+
 
 def passes_penny_meme_class_gate(pick: Dict[str, Any]) -> bool:
     """Class-wide penny/meme gate (2026-05-15).
@@ -4988,6 +5017,18 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                         "(elite=%.1f conf=%.2f symbol=%s)",
                         _fdg_elite, _fdg_conf, pick.get("symbol", "?"))
                     return False
+    except Exception:
+        pass  # fail-open
+
+    # ── 2026-05-17: FOREX Symbol Gate (design in tools/swarm_v2/_task_forex_symbol_gate.md) ──
+    # Autopsy 2026-05-15 Axis 1: NZDUSD=X / EURJPY=X / USDCHF=X drag the class
+    # PF below 1. Symbol-axis companion to the directional gate. Fail-open.
+    try:
+        if not passes_forex_symbol_gate(pick):
+            logger.info(
+                "Pick rejected: FOREX symbol gate (symbol=%s) — 2026-05-15 autopsy kill",
+                pick.get("symbol", "?"))
+            return False
     except Exception:
         pass  # fail-open
 
