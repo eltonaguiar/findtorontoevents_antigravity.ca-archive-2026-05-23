@@ -167,6 +167,14 @@ def build(picks_path: Path) -> dict[str, Any]:
         / max(1, sum(c["wins"] + c["losses"] for c in class_pool.values()))
     ) if class_pool else 0.5
 
+    if total_resolved == 0:
+        import logging as _lg
+        _lg.getLogger(__name__).warning(
+            "ai-leaderboard: no resolved picks found — leaderboard will be empty. "
+            "Check that swarm_picks.json contains resolved outcomes and that "
+            "models_consulted[].underlying_model field is present."
+        )
+
     out_engines: list[dict[str, Any]] = []
     for engine, e in sorted(engines.items()):
         overall_m = _metrics(e["overall"])
