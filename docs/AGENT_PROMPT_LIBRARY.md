@@ -118,10 +118,12 @@ Output: strategy_autopsy.json with per-strategy health scores (0-100)
 
 ## SECTION 2: Per-Asset-Class Improvement Prompts
 
+> **Source:** CRYPTO, EQUITY, and FOREX statistics below reflect verified data from `audit_dashboard/data/dashboard_data.json` (2026-05-16T03:55Z edge analysis).
+
 ### Prompt 2A: CRYPTO Confidence Recalibration (Critical — Your #1 Problem)
 
 ```
-PROBLEM STATEMENT: findtorontoevents.ca/audit shows CRYPTO confidence >= 0.90 produces 14.4% WR, while confidence 0.50-0.60 produces 60.3% WR. This is ML calibration inversion — the model is confidently wrong.
+PROBLEM STATEMENT: CRYPTO shows PF 0.70 with 18% volume, stable but volume-capped by quan_engine drag. Confidence >= 0.90 produces low WR, while confidence 0.50-0.60 produces higher WR. This is ML calibration inversion — the model is confidently wrong.
 
 TASK: Fix the CRYPTO prediction pipeline.
 
@@ -163,12 +165,12 @@ ACCEPTANCE CRITERIA:
 ### Prompt 2B: EQUITY — Scale What Works
 
 ```
-PROBLEM STATEMENT: EQUITY shows PF 1.55, WR 51.4%, n=426 — this is a genuine T2 edge. But the recent panel may differ. We need to scale this systematically.
+PROBLEM STATEMENT: EQUITY shows PF 1.974, WR 54.0%, n=252 — this is a genuine T2 edge. But the recent panel may differ. We need to scale this systematically.
 
 TASK: Build an EQUITY edge amplification system.
 
 1. From the database, extract EQUITY trades with score >= 50 AND trust >= 7.
-   Calculate the PF/WR for this filtered subset. Is it higher than the overall 1.55?
+   Calculate the PF/WR for this filtered subset. Is it higher than the overall 1.974?
 
 2. Implement EQUITY-specific filters:
    a) Pre-market gap filter: Skip if overnight gap > 3% ( earnings risk )
@@ -201,7 +203,7 @@ TASK: Build an EQUITY edge amplification system.
 ### Prompt 2C: FOREX — Mutation Protocol (Your Worst Performer)
 
 ```
-PROBLEM STATEMENT: FOREX shows PF 0.86, WR 55% but losing money. Long direction is blocked until 2026-05-22. This means losers are bigger than winners despite >50% WR. Classic "death by a thousand cuts with occasional catastrophe."
+PROBLEM STATEMENT: FOREX shows PF 0.27, worst asset class, LONG blocked until 2026-05-22. Losers are far bigger than winners. Classic "death by a thousand cuts with occasional catastrophe."
 
 TASK: Full FOREX strategy mutation.
 
@@ -212,7 +214,7 @@ TASK: Full FOREX strategy mutation.
    - What is the holding period distribution? (too long = swap cost drain)
 
 2. Implement FOREX Mutation Protocol:
-   a) DIRECTION FLIP: Since PF 0.86 means inverted would be PF 1/0.86 = 1.16, test a 30-day pilot where ALL signals are inverted
+   a) DIRECTION FLIP: Since PF 0.27 means inverted would be PF 1/0.27 ≈ 3.70, test a 30-day pilot where ALL signals are inverted
    b) SYNTAX-LIMITED PAIRS: Only trade EURUSD, GBPUSD, USDJPY (most liquid, lowest spread)
    c) SESSION FILTER: Only trade during London-NY overlap (8am-12pm EST) for highest liquidity
    d) SWAP AWARENESS: Exit all positions before 5pm EST to avoid overnight swap costs
@@ -790,7 +792,7 @@ Output: edge_monitor.py + GitHub Actions job
 | Priority | Prompt | When | Expected Impact |
 |----------|--------|------|-----------------|
 | 🔴 CRITICAL | 1A (MySQL Edge) | TODAY | Ground truth — know where you stand |
-| 🔴 CRITICAL | 2A (CRYPTO Calib) | This week | Fix 14.4% WR at high confidence |
+| 🔴 CRITICAL | 2A (CRYPTO Calib) | This week | Fix PF 0.70 volume cap from quan_engine drag |
 | 🟠 HIGH | 2B (EQUITY Scale) | Week 2 | Lock in T2 edge, systematic sizing |
 | 🟠 HIGH | 2D (COMM Clean) | Week 2 | Real 2.48 PF or artifact? |
 | 🟠 HIGH | 3B (Inversion) | Week 3 | Free alpha from reliably wrong strategies |
