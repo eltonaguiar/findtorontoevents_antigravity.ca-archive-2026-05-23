@@ -7,6 +7,23 @@ from pathlib import Path
 
 sys.path.insert(0, '.')
 
+# These tests require a parquet engine (pyarrow or fastparquet).
+# Skip the entire module when neither is installed.
+try:
+    import pyarrow  # noqa: F401
+    _PARQUET_AVAILABLE = True
+except ImportError:
+    try:
+        import fastparquet  # noqa: F401
+        _PARQUET_AVAILABLE = True
+    except ImportError:
+        _PARQUET_AVAILABLE = False
+
+pytestmark = pytest.mark.skipif(
+    not _PARQUET_AVAILABLE,
+    reason="pyarrow or fastparquet required for parquet support",
+)
+
 
 def test_ingest_pair_with_mock(monkeypatch, tmp_path):
     """Ingest should write Parquet and return new bar count."""

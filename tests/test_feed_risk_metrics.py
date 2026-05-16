@@ -5,6 +5,10 @@ import random
 import sys
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("arch", reason="arch package not installed; pip install arch")
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 

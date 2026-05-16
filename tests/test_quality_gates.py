@@ -1068,9 +1068,8 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
             "stop_loss": 1.083,
             "rr": 2.0,
             "rr_ratio": 2.0,
-            # PR #644: smart gate now short-circuits on forward_validated=false
-            # before reaching the score-floor path get_effective_min_score gates.
-            "forward_validated": True,
+            # forward_validated omitted so the gate reaches get_effective_min_score
+            # (if forward_validated=True, passes_smart_gate short-circuits before scoring).
             "forward_wr": 0.55,
             "forward_wr_ratio": 0.55,
             "forward_trades": 35,
