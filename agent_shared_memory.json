@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-16T10:15:02Z",
+    "last_updated": "2026-05-16T10:23:20Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -92,6 +92,26 @@
         "asset_class",
         "2026-05-16"
       ]
+    },
+    {
+      "key": "forex_carry_ema_filter_status",
+      "value": "ACTIVE since 2026-05-16 — wired in _apply_score_penalties; both fail=-20; kill-switch: FOREX_CARRY_EMA_FILTER_DISABLED=1",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:23:20Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "ct_f_rehab_stage",
+      "value": "PROBATION since 2026-05-16, review 2026-06-06. n=43, WR 81.4%, PF 6.33. Removed from COMMODITY_BLACKLIST.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:23:20Z",
+      "verified_by": [],
+      "tags": []
     }
   ],
   "decisions": [
@@ -159,6 +179,17 @@
       "rationale": "EQUITY confidence inversion penalty added 2026-05-16 in quality_gates.py: -15 score for confidence>0.70. LOW-conf EQUITY WR=70.2% vs HIGH-conf 38.1% (n=252). Kill-switch: EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1",
       "made_by": "unknown",
       "made_at": "2026-05-16T10:15:02Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "64a1f710076f",
+      "what": "FOREX carry+EMA filter wired into _apply_score_penalties",
+      "rationale": "Both carry+EMA fail=-20; either alone=-10. Kill-switch: FOREX_CARRY_EMA_FILTER_DISABLED=1. Targeting FOREX PF lift from 0.27.",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:23:09Z",
       "agreed_by": [
         "unknown"
       ],
@@ -239,6 +270,28 @@
       "learned_at": "2026-05-16T10:14:35Z",
       "pc": "Elton2026",
       "tags": []
+    },
+    {
+      "id": "4c0b16838cc1",
+      "lesson": "ML-enhanced source system removed from M034 CRYPTO inversion gate 2026-05-16. INJ/FET/DYDX/RENDER show 85-100% WR on live site — M034 targets super_signals/luxalgo_filters only.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:23:20Z",
+      "pc": "Elton2026",
+      "tags": [
+        "crypto"
+      ]
+    },
+    {
+      "id": "4861db85c439",
+      "lesson": "CRYPTO confidence guard threshold raised 0.85->0.90 in quality_gates.py 2026-05-16. Sub-band 0.85-0.90 has WR 82% (edge). Only >0.90 is anti-predictive (14% WR). Env: CRYPTO_HIGH_CONF_GUARD_THRESHOLD.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:23:20Z",
+      "pc": "Elton2026",
+      "tags": [
+        "crypto"
+      ]
     }
   ],
   "context": {

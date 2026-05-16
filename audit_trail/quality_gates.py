@@ -4478,6 +4478,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 score += 8
                 penalties.append(f"forex_liquidity_bonus(h={_utc_hour}):+8")
 
+        # 2026-05-16: CRYPTO UTC-hour edge per holographic-memory decision
+        # crypto-hour-filter-20260516: 22 UTC → 61.2% WR n>1000 (strong edge)
+        # 08-09 UTC → CRYPTO death zone, low WR. 08 already hit by dead_zone_morning;
+        # 09 needs explicit CRYPTO penalty. Kill-switch: CRYPTO_HOUR_FILTER_DISABLED=1
+        if "CRYPTO" in _ac_val and os.environ.get("CRYPTO_HOUR_FILTER_DISABLED", "0") != "1":
+            if _utc_hour == 22:
+                score += 8
+                penalties.append(f"crypto_22utc_edge(h={_utc_hour}):+8")
+            elif _utc_hour == 9:
+                score -= 10
+                penalties.append(f"crypto_09utc_death_zone(h={_utc_hour}):-10")
+
         # Penalize "Morning Noise" (06-12 UTC) - Identified as -$125 PnL drain
         if 6 <= _utc_hour <= 12 and not ("EQUITY" in _ac_val or "STOCK" in _ac_val):
             score -= 5
