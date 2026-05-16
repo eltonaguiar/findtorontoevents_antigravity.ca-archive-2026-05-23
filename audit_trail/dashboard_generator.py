@@ -6940,6 +6940,21 @@ def stamp_after_cost_fields(pick: dict, index: dict) -> None:
         pick["is_ac_survivor"] = None
 
 
+def _classify_contract_safe(symbol) -> str:
+    """Fail-soft wrapper around alpha_engine.contract_type.classify_contract.
+
+    Returns the finer contract_type label (commodity_future / index_future /
+    rates_future / currency_future / crypto / forex / equity / unknown).
+    Any import/runtime error degrades to "unknown" — must never break the
+    dashboard build.
+    """
+    try:
+        from alpha_engine.contract_type import classify_contract
+        return classify_contract(str(symbol or ""))
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -7462,6 +7477,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         ),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
+        # Additive contract-type tag (2026-05-16). Distinguishes
+        # commodity_future / index_future / rates_future / currency_future so
+        # the FUTURES tile can show honest n — most `=F` symbols route to the
+        # COMMODITY asset_class, starving FUTURES. Does NOT change asset_class
+        # routing; purely a finer label for downstream tiles/filters.
+        "contract_type": _classify_contract_safe(symbol),
         "source_subsystem": raw.get("source_system")
         if dashboard_source_system != source_system
         else raw.get("source_subsystem"),
