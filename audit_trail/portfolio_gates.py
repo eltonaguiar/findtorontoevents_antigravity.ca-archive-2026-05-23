@@ -293,15 +293,136 @@ def evaluate_pick(pick: dict, all_positions: list[dict] | None = None) -> dict:
 
 
 def _append_log(verdict: dict) -> None:
-    """Append verdict to pcg5_log.json. Idempotent on (pick_id, evaluated_at)."""
-    log = _load_json(PCG5_LOG_PATH, [])
-    if not isinstance(log, list):
-        log = []
-    log.append(verdict)
+    """Append verdict to pcg5_log.json. Keeps last 1000 entries and caps at 5MB."""
+    existing = _load_json(PCG5_LOG_PATH, [])
+    # Support both list (legacy portfolio_gates format) and dict (pcg5_gates format)
+    if isinstance(existing, dict):
+        entries = existing.get("entries", [])
+    elif isinstance(existing, list):
+        entries = existing
+    else:
+        entries = []
+    entries.append(verdict)
+    # Rotate: keep last 1000 entries
+    entries = entries[-1000:]
+    out = {"shadow_mode": not PCG5_ENFORCE, "entries": entries}
     PCG5_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(out, indent=2, default=str)
+    # Cap at 5MB — drop oldest half if over limit
+    if len(serialized.encode("utf-8")) > 5 * 1024 * 1024:
+        entries = entries[len(entries) // 2:]
+        out["entries"] = entries
+        serialized = json.dumps(out, indent=2, default=str)
     tmp = PCG5_LOG_PATH.with_suffix(PCG5_LOG_PATH.suffix + ".tmp")
-    tmp.write_text(json.dumps(log, indent=2), encoding="utf-8")
+    tmp.write_text(serialized, encoding="utf-8")
     os.replace(tmp, PCG5_LOG_PATH)
+
+
+def evaluate_portfolio_gates(picks: list, context: dict | None = None) -> dict:
+    """Batch-evaluate all 5 PCG gates across a list of picks.
+
+    Shadow mode (PCG5_ENFORCE=0, default): logs verdicts but never filters.
+    Enforce mode (PCG5_ENFORCE=1): caller should honor 'would_reject' list.
+
+    Args:
+        picks: list of pick dicts (same schema as active_picks.json)
+        context: optional dict with keys:
+            - 'all_positions': list of current open positions for gate2/gate4
+            - 'regime': str override (skips file read)
+            - 'concentration': dict override (skips file read)
+            - 'corr_data': dict override (skips file read)
+
+    Returns:
+        {
+            "gate_results": [list of per-pick verdict dicts],
+            "would_reject": [list of pick symbols that failed at least one gate],
+            "shadow_mode": True/False,
+            "evaluated_at": ISO timestamp,
+            "n_picks": int,
+            "n_would_reject": int,
+        }
+    """
+    if context is None:
+        context = {}
+    all_positions = context.get("all_positions", picks)  # use picks as positions if not provided
+    regime = context.get("regime", None)
+    concentration = context.get("concentration", None)
+    corr_data = context.get("corr_data", None)
+
+    # Pre-load shared data once (avoid repeated file reads per pick)
+    if regime is None:
+        regime = _load_regime()
+    if concentration is None:
+        concentration = _load_concentration()
+    if corr_data is None:
+        corr_data = _load_correlation()
+
+    gate_results = []
+    would_reject = []
+
+    for pick in picks:
+        try:
+            results = [
+                gate1_regime(pick, regime=regime),
+                gate2_cross_account(pick, all_positions),
+                gate3_concentration(pick, concentration=concentration),
+                gate4_profit_lock(pick, all_positions),
+                gate5_correlation_demote(pick, corr_data=corr_data),
+            ]
+            rejects = [r for r in results if r["verdict"] == "REJECT"]
+            nets = [r for r in results if r["verdict"] == "NET"]
+            demotes = [r for r in results if r["verdict"] == "DEMOTE"]
+            if rejects:
+                action = "REJECT"
+            elif nets:
+                action = "NET"
+            elif demotes:
+                action = "APPROVE_HALF"
+            else:
+                action = "APPROVE"
+            verdict = {
+                "pick_id": pick.get("pick_id", pick.get("id", "")),
+                "symbol": pick.get("symbol", ""),
+                "account": pick.get("account", ""),
+                "direction": pick.get("direction", ""),
+                "action": action,
+                "enforce_mode": PCG5_ENFORCE,
+                "shadow_mode": not PCG5_ENFORCE,
+                "gate_results": results,
+                "reasons": [r["reason"] for r in (rejects or nets or demotes or results[:1])],
+                "evaluated_at": datetime.now(timezone.utc).isoformat(),
+            }
+            gate_results.append(verdict)
+            if action == "REJECT":
+                would_reject.append(pick.get("symbol", pick.get("pick_id", "")))
+        except Exception as _e:
+            # Fail-open: never let a gate error crash the caller
+            gate_results.append({
+                "pick_id": pick.get("pick_id", pick.get("id", "")),
+                "symbol": pick.get("symbol", ""),
+                "action": "APPROVE",
+                "error": str(_e),
+                "shadow_mode": True,
+            })
+
+    summary = {
+        "gate_results": gate_results,
+        "would_reject": would_reject,
+        "shadow_mode": not PCG5_ENFORCE,
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "n_picks": len(picks),
+        "n_would_reject": len(would_reject),
+    }
+    # Log the batch summary as a single entry (avoid flooding the log with per-pick rows)
+    _append_log({
+        "type": "batch_summary",
+        "n_picks": len(picks),
+        "n_would_reject": len(would_reject),
+        "would_reject_symbols": would_reject[:20],  # cap to avoid huge log entries
+        "shadow_mode": not PCG5_ENFORCE,
+        "evaluated_at": summary["evaluated_at"],
+    })
+    return summary
 
 
 if __name__ == "__main__":

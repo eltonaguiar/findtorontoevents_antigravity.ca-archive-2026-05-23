@@ -15630,6 +15630,29 @@ def generate():
     _last_policy_change_at = (_risk_policy.get("non_crypto") or {}).get("last_policy_change_at")
     _payload_lag_seconds = _compute_payload_lag_seconds(now, _last_code_change_at)
 
+    # ── PCG-5 Portfolio Gate Stack — shadow-mode hook ──────────────────────────
+    # Runs all 5 portfolio gates (regime, cross-account, concentration,
+    # profit-lock, correlation) across active picks. Shadow mode (PCG5_ENFORCE=0,
+    # default) logs results to audit_dashboard/data/pcg5_log.json but does NOT
+    # filter picks. Set PCG5_ENFORCE=1 in env to enable live blocking.
+    # Wrapped in try/except: never let PCG-5 break the dashboard build.
+    _pcg5_shadow_summary: dict = {}
+    try:
+        from audit_trail.portfolio_gates import evaluate_portfolio_gates as _pcg5_batch
+        _pcg5_shadow_summary = _pcg5_batch(
+            final_active_picks,
+            context={"all_positions": final_active_picks},
+        )
+        log.info(
+            "  PCG-5 shadow gate: n_picks=%d would_reject=%d shadow=%s",
+            _pcg5_shadow_summary.get("n_picks", 0),
+            _pcg5_shadow_summary.get("n_would_reject", 0),
+            _pcg5_shadow_summary.get("shadow_mode", True),
+        )
+    except Exception as _pcg5_err:
+        log.debug("PCG-5 shadow hook failed (non-critical): %s", _pcg5_err)
+    # ──────────────────────────────────────────────────────────────────────────
+
     payload = {
         "generated_at": now,
         "metadata": {
@@ -15814,6 +15837,7 @@ def generate():
         "smart_picks_snapshot_summary": smart_picks_snapshot_summary,
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
+        "pcg5_shadow_summary": _pcg5_shadow_summary,
     }
 
     # Write payload
