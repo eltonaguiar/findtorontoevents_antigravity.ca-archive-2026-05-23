@@ -5989,6 +5989,16 @@ def main():
         try:
             from forward_validator import save_active_picks
 
+            # Enrich trust_score before writing — HC filter gate 7 requires trust_score >= 6.
+            # Without this, all active picks have trust_score=0 and HC filter returns 0 passes.
+            # dashboard_generator.py already does this for display; this writes it to the source file.
+            try:
+                from trust_score import enrich_picks_with_trust_score
+                enrich_picks_with_trust_score(active)
+                print(f"  [TRUST-SCORE] Enriched {len(active)} picks with trust_score")
+            except Exception as _ts_err:
+                print(f"  [TRUST-SCORE] Skipped (non-fatal): {_ts_err}")
+
             save_active_picks(active)
             print(
                 f"  [WRITEBACK] Saved {len(active)} enriched picks to active_picks.json"
