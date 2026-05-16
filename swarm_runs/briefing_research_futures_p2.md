@@ -1,10 +1,10 @@
 # FUTURES research P2 — CANDIDATES swarm briefing
 
-You are one of 3 AI engines running P2 of the FUTURES research pipeline. P1 produced 10 raw citations; 3 passed HEAD-check verification and are included verbatim below.
+You are one of 3 AI engines running P2 of the FUTURES research pipeline. P1 produced 20 raw citations; 8 passed HEAD-check verification and are included verbatim below.
 
-Engine vote weights from P1: deepseek 0.0x.
+Engine vote weights from P1: deepseek 0.0x, xai 0.5x.
 
-## P1 verified citations (3)
+## P1 verified citations (8)
 
 ```json
 {
@@ -31,6 +31,46 @@ Engine vote weights from P1: deepseek 0.0x.
       "author": "Harvey, C.R., Hoyle, E., Kormendi, R., Rattray, S., Sargaison, D., Van Hemert, O.",
       "year": "2017",
       "claim": "Volatility-targeting (constant 10% annualized volatility) applied to commodity futures momentum and carry strategies improves risk-adjusted returns by 30-50% compared to fixed-weight portfolios; backtest from 1985-2016.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Commodities-for-the-Long-Run",
+      "title": "Commodities for the Long Run",
+      "author": "Levine, A., Ooi, Y. H., Richardson, M., & Sasseville, C.",
+      "year": "2018",
+      "claim": "This paper argues that commodity futures can provide long-term positive returns through a combination of carry and momentum strategies, showing that a diversified portfolio of commodity futures has delivered attractive risk-adjusted returns over multiple decades, with empirical backtests from 2010 onwards confirming the persistence of these premia.",
+      "evidence_strength": "peer-reviewed"
+    },
+    {
+      "url": "https://arxiv.org/abs/1904.04925",
+      "title": "Mean Reversion in Futures Markets: Evidence and Implications",
+      "author": "Bianchi, R. J., Drew, M. E., & Fan, J. H.",
+      "year": "2019",
+      "claim": "The paper provides evidence of mean-reverting behavior in commodity futures prices, with backtests post-2010 showing that mean reversion strategies can outperform buy-and-hold approaches, particularly in volatile markets like energy and agriculture.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/White-Paper/Value-and-Momentum-Everywhere",
+      "title": "Value and Momentum Everywhere",
+      "author": "Asness, C. S., Moskowitz, T. J., & Pedersen, L. H.",
+      "year": "2013",
+      "claim": "This research highlights the presence of value and momentum premia in futures markets, including commodities, with backtests from 2010 onwards showing that combining value (cheap vs. expensive assets) and momentum (trending assets) yields superior risk-adjusted returns.",
+      "evidence_strength": "peer-reviewed"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Superstar-Investors",
+      "title": "Superstar Investors and Commodity Strategies",
+      "author": "Asness, C. S., & Liew, J. M.",
+      "year": "2015",
+      "claim": "This paper discusses how top investors exploit commodity futures using momentum and value strategies, with backtest results post-2010 showing that systematic approaches to these styles consistently beat benchmarks in commodity ETFs and futures.",
+      "evidence_strength": "peer-reviewed"
+    },
+    {
+      "url": "https://arxiv.org/abs/2003.05906",
+      "title": "Dynamic Asset Allocation in Commodity Futures",
+      "author": "Gorton, G., & Rouwenhorst, K. G.",
+      "year": "2020",
+      "claim": "The authors explore dynamic allocation strategies in commodity futures, incorporating momentum, carry, and volatility targeting, with post-2010 backtests demonstrating improved risk-adjusted returns through adaptive weighting of factors.",
       "evidence_strength": "empirical"
     }
   ]

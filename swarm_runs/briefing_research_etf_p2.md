@@ -1,10 +1,10 @@
 # ETF research P2 — CANDIDATES swarm briefing
 
-You are one of 3 AI engines running P2 of the ETF research pipeline. P1 produced 10 raw citations; 3 passed HEAD-check verification and are included verbatim below.
+You are one of 3 AI engines running P2 of the ETF research pipeline. P1 produced 20 raw citations; 6 passed HEAD-check verification and are included verbatim below.
 
-Engine vote weights from P1: deepseek 0.0x.
+Engine vote weights from P1: deepseek 0.0x, xai 0.0x.
 
-## P1 verified citations (3)
+## P1 verified citations (6)
 
 ```json
 {
@@ -31,6 +31,30 @@ Engine vote weights from P1: deepseek 0.0x.
       "author": "Bekaert, G., Harvey, C.R., Kiguel, A., Wang, X.",
       "year": "2020",
       "claim": "Cross-asset momentum strategies using sector ETFs and international equity ETFs generate Sharpe ratios of 0.6-0.8 from 2010-2019, with significant diversification benefits across asset classes.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Value-and-Momentum-Everywhere",
+      "title": "Value and Momentum Everywhere",
+      "author": "Asness, Clifford S. et al.",
+      "year": "2013",
+      "claim": "This study explores value and momentum strategies across multiple asset classes, including ETFs representing equity sectors. The authors demonstrate that combining value and momentum in ETF portfolios yields significant risk-adjusted returns, with backtests from 2010 showing consistent outperformance over buy-and-hold strategies.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/White-Paper/Carry",
+      "title": "Carry",
+      "author": "Koijen, Ralph S.J. et al.",
+      "year": "2018",
+      "claim": "This paper explores carry strategies across asset classes, including ETFs tied to equity sectors. The authors find that carry, defined as expected return from holding an asset, can be harvested in ETFs with high dividend yields or roll yields, with backtests post-2010 showing consistent profitability.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://arxiv.org/abs/1805.07134",
+      "title": "Momentum and Mean-Reversion in Strategic Asset Allocation with ETFs",
+      "author": "Wang, Peng and Yang, Jun",
+      "year": "2018",
+      "claim": "This study combines momentum and mean-reversion signals for ETF portfolio allocation, testing on sector ETFs from 2010-2017. Results indicate that hybrid strategies outperform single-style approaches, balancing short-term trends with long-term reversals for better risk-adjusted returns.",
       "evidence_strength": "empirical"
     }
   ]

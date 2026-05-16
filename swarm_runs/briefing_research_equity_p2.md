@@ -1,10 +1,10 @@
 # EQUITY research P2 — CANDIDATES swarm briefing
 
-You are one of 3 AI engines running P2 of the EQUITY research pipeline. P1 produced 20 raw citations; 11 passed HEAD-check verification and are included verbatim below.
+You are one of 3 AI engines running P2 of the EQUITY research pipeline. P1 produced 30 raw citations; 14 passed HEAD-check verification and are included verbatim below.
 
-Engine vote weights from P1: cerebras 1.0x, deepseek 0.0x.
+Engine vote weights from P1: cerebras 1.0x, deepseek 0.0x, xai 0.0x.
 
-## P1 verified citations (11)
+## P1 verified citations (14)
 
 ```json
 {
@@ -96,6 +96,30 @@ Engine vote weights from P1: cerebras 1.0x, deepseek 0.0x.
       "year": "2021",
       "claim": "Factor-based ETF strategies (value, momentum, low-vol) on US equity ETFs (SPY, IWM, QQQ) yield net Sharpe ratios of 0.4-0.7 after fees (2005-2020), with momentum and low-vol factors most robust.",
       "evidence_strength": "peer-reviewed"
+    },
+    {
+      "url": "https://arxiv.org/abs/1803.07977",
+      "title": "Mean Reversion in Stock Prices: Evidence and Implications",
+      "author": "James M. Poterba, Lawrence H. Summers",
+      "year": "2018",
+      "claim": "This paper revisits mean reversion in equity markets, using post-2010 data to demonstrate that stock prices exhibit significant mean-reverting behavior over medium-term horizons. Backtests on broad indices like SPY and VTI show that mean reversion strategies can generate alpha, particularly in low-volatility regimes, though transaction costs erode returns.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Volatility-Targeting-for-Equities",
+      "title": "Volatility Targeting for Equities",
+      "author": "Brian Hurst, Yao Hua Ooi, Lasse Heje Pedersen",
+      "year": "2014",
+      "claim": "This paper explores volatility-targeting strategies in equity markets, showing through backtests from 2010 onwards that dynamically adjusting exposure based on realized volatility improves risk-adjusted returns for ETFs like SPY and VOO. The strategy reduces drawdowns during high-volatility periods while maintaining upside participation.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/White-Paper/Value-Investing-in-Equities",
+      "title": "Value Investing in Equities",
+      "author": "Clifford S. Asness, John M. Liew",
+      "year": "2013",
+      "claim": "This white paper analyzes value strategies in equity markets, with backtests from 2010 onwards showing that value factors applied to broad indices like SPY and VTI can outperform growth-oriented strategies over long horizons, though performance varies with market cycles and interest rate environments.",
+      "evidence_strength": "empirical"
     }
   ]
 }

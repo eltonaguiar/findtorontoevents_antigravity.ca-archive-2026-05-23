@@ -1,10 +1,10 @@
 # COMMODITY research P2 — CANDIDATES swarm briefing
 
-You are one of 3 AI engines running P2 of the COMMODITY research pipeline. P1 produced 10 raw citations; 5 passed HEAD-check verification and are included verbatim below.
+You are one of 3 AI engines running P2 of the COMMODITY research pipeline. P1 produced 20 raw citations; 6 passed HEAD-check verification and are included verbatim below.
 
-Engine vote weights from P1: deepseek 0.5x.
+Engine vote weights from P1: deepseek 0.5x, xai 0.0x.
 
-## P1 verified citations (5)
+## P1 verified citations (6)
 
 ```json
 {
@@ -47,6 +47,14 @@ Engine vote weights from P1: deepseek 0.5x.
       "author": "Hamilton, J.D. and Wu, J.C.",
       "year": "2018",
       "claim": "Commodity index roll yield (carry) explains 40% of commodity futures returns from 2000-2016, with backwardation providing positive returns and contango negative returns.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Superstar-Investors",
+      "title": "Superstar Investors",
+      "author": "Cliff Asness, Antti Ilmanen, Thomas Maloney",
+      "year": "2017",
+      "claim": "This article discusses various investment styles, including momentum and value in commodities, with backtests from 2010 to 2016. The authors highlight that commodity momentum strategies consistently outperform passive benchmarks, driven by persistent price trends in metals and energy.",
       "evidence_strength": "empirical"
     }
   ]

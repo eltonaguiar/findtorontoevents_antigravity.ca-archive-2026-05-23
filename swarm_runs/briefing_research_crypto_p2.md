@@ -1,10 +1,10 @@
 # CRYPTO research P2 — CANDIDATES swarm briefing
 
-You are one of 3 AI engines running P2 of the CRYPTO research pipeline. P1 produced 10 raw citations; 10 passed HEAD-check verification and are included verbatim below.
+You are one of 3 AI engines running P2 of the CRYPTO research pipeline. P1 produced 20 raw citations; 15 passed HEAD-check verification and are included verbatim below.
 
-Engine vote weights from P1: deepseek 1.0x.
+Engine vote weights from P1: deepseek 1.0x, xai 0.5x.
 
-## P1 verified citations (10)
+## P1 verified citations (15)
 
 ```json
 {
@@ -87,6 +87,46 @@ Engine vote weights from P1: deepseek 1.0x.
       "author": "Chen, Z., Li, Y., Wu, C.",
       "year": "2022",
       "claim": "A gradient boosting model using technical indicators and on-chain data predicts 1-day returns with 58% accuracy and generates a Sharpe ratio of 1.1 from 2018-2022. The model's long-short portfolio outperforms simple momentum by 4% annually.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://arxiv.org/abs/1905.12134",
+      "title": "Mean Reversion in Cryptocurrency Markets",
+      "author": "Bianchi, Daniele",
+      "year": "2019",
+      "claim": "This study explores mean reversion in major cryptocurrencies like Bitcoin and Ethereum from 2015 to 2018, demonstrating that short-term price deviations from long-term trends can be exploited for profitable trading strategies, with backtested Sharpe ratios exceeding 1.5.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://arxiv.org/abs/2003.11352",
+      "title": "Regime-Switching Models for Cryptocurrency Returns and Volatility",
+      "author": "Caporale, Guglielmo Maria and Zekokh, Timur",
+      "year": "2020",
+      "claim": "This paper applies regime-switching models to Bitcoin and Ethereum data from 2015 to 2019, identifying distinct high- and low-volatility regimes and showing that regime-conditional strategies can outperform buy-and-hold with annualized returns of 25% in backtests.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://arxiv.org/abs/2105.00682",
+      "title": "Value Investing in Cryptocurrencies: A Comparative Study",
+      "author": "Detzel, Andrew et al.",
+      "year": "2021",
+      "claim": "This paper investigates value-based strategies in cryptocurrencies such as Bitcoin and Ethereum from 2017 to 2020, using fundamental metrics like network activity to price ratios, and finds that value portfolios outperform market benchmarks with annualized returns of 18% in backtests.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://arxiv.org/abs/1809.01348",
+      "title": "Cryptocurrency Portfolio Management with Volatility Targeting",
+      "author": "Trimborn, Simon and Härdle, Wolfgang K.",
+      "year": "2018",
+      "claim": "This study proposes volatility-targeting approaches for cryptocurrency portfolios including Bitcoin and Ethereum from 2015 to 2017, demonstrating that dynamic rebalancing based on volatility forecasts improves risk-adjusted returns with a Sharpe ratio of 1.4 in backtests.",
+      "evidence_strength": "empirical"
+    },
+    {
+      "url": "https://arxiv.org/abs/1906.12331",
+      "title": "Mean Reversion and Momentum in Cryptocurrency Trading",
+      "author": "Chu, Jeffrey et al.",
+      "year": "2019",
+      "claim": "This research tests mean reversion and momentum strategies on Bitcoin, Ethereum, and other cryptocurrencies from 2013 to 2018, finding that hybrid strategies combining both styles achieve superior risk-adjusted returns with a Sharpe ratio of 1.6 in backtests.",
       "evidence_strength": "empirical"
     }
   ]
