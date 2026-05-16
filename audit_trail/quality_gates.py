@@ -1769,10 +1769,11 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     "RENDERUSDT": "2026-05-15",  # blocked 2026-04-15 (n=45, WR 31.1%, PF 0.40)
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
-    "CT=F":    "2026-05-23",  # COMMODITY/COT: post n=43, WR 81.4%, PF 6.33 — PROBATION.
-                              # Was blacklisted for CT=F COT over-emission. Post-PR-#994 dedup
-                              # shows n=43 clean trades over 22d. Move to SHADOW immediately;
-                              # full unblock needs 30 clean deduped trades + 14d confirmed.
+    "CT=F":    "2026-06-06",  # [PROBATION ACTIVE 2026-05-16] COMMODITY/COT: n=43, WR 81.4%, PF 6.33.
+                              # Wilson_LB=69.9%, cal_days=22. Removed from COMMODITY_BLACKLIST today.
+                              # COT_DEDUP_GATE (72h) remains. max_strat_share=56% > 40% cap.
+                              # Full unblock 2026-06-06 IF max_strat_share drops ≤ 40%.
+                              # Doc: updates/2026-05-16-CTF-rehab-probation.md
     "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
                               # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
                               # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
