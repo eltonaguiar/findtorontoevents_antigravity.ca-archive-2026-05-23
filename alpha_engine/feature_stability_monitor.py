@@ -766,5 +766,179 @@ def run_full_analysis():
     }
 
 
+# ===========================================================================
+# Section 5: KS-test Feature Distribution Drift (A6.1)
+# ===========================================================================
+
+def check_feature_distribution_drift(
+    current_features: "pd.DataFrame",
+    reference_features: "pd.DataFrame",
+    alpha: float = 0.05,
+) -> dict:
+    """Detect feature distribution drift via the two-sample Kolmogorov–Smirnov test.
+
+    Parameters
+    ----------
+    current_features:
+        pd.DataFrame where each column is a feature and each row is an
+        observation from the *current* (recent) window.
+    reference_features:
+        pd.DataFrame with the same column layout from a *reference* (historical)
+        window.
+    alpha:
+        Significance level for the KS test.  A feature is flagged as drifted
+        when p_value < alpha.  Default 0.05.
+
+    Returns
+    -------
+    dict
+        ``{feature_name: {"ks_stat": float, "p_value": float, "drifted": bool}}``
+        Only features that appear in *both* DataFrames are included.
+        Features with fewer than 5 observations in either window return
+        ``ks_stat=None, p_value=None, drifted=False`` with a warning logged.
+
+    Notes
+    -----
+    - Requires ``scipy`` (already a project dependency — ``data_validator.py``
+      imports ``scipy.stats``).
+    - This function is **additive only** — it does not modify any existing
+      function in this module.
+    """
+    try:
+        from scipy.stats import ks_2samp
+    except ImportError as exc:
+        raise ImportError(
+            "[feature_stability] check_feature_distribution_drift requires scipy. "
+            "Install it via: pip install scipy"
+        ) from exc
+
+    try:
+        import pandas as _pd  # lazy import — keeps module importable without pandas
+    except ImportError as exc:
+        raise ImportError(
+            "[feature_stability] check_feature_distribution_drift requires pandas."
+        ) from exc
+
+    if current_features is None or reference_features is None:
+        return {}
+
+    common_cols = [
+        c for c in current_features.columns if c in reference_features.columns
+    ]
+    if not common_cols:
+        print(
+            "[feature_stability] check_feature_distribution_drift: no common columns "
+            "between current and reference DataFrames."
+        )
+        return {}
+
+    results: dict = {}
+    for col in common_cols:
+        cur_vals = current_features[col].dropna().tolist()
+        ref_vals = reference_features[col].dropna().tolist()
+
+        if len(cur_vals) < 5 or len(ref_vals) < 5:
+            print(
+                f"[feature_stability] WARNING: '{col}' has too few observations "
+                f"(current={len(cur_vals)}, reference={len(ref_vals)}) — skipping KS test."
+            )
+            results[col] = {"ks_stat": None, "p_value": None, "drifted": False}
+            continue
+
+        try:
+            ks_stat, p_value = ks_2samp(cur_vals, ref_vals)
+            drifted = bool(p_value < alpha)
+            results[col] = {
+                "ks_stat": round(float(ks_stat), 6),
+                "p_value": round(float(p_value), 8),
+                "drifted": drifted,
+            }
+        except Exception as exc:  # noqa: BLE001
+            print(
+                f"[feature_stability] WARNING: KS test failed for '{col}': {exc}"
+            )
+            results[col] = {"ks_stat": None, "p_value": None, "drifted": False}
+
+    n_drifted = sum(1 for v in results.values() if v.get("drifted"))
+    print(
+        f"[feature_stability] Distribution drift: {len(results)} features checked, "
+        f"{n_drifted} drifted (alpha={alpha})"
+    )
+    return results
+
+
+def generate_drift_report(results: dict) -> str:
+    """Summarise KS-test drift results as a human-readable string.
+
+    Parameters
+    ----------
+    results:
+        Output of ``check_feature_distribution_drift``.
+
+    Returns
+    -------
+    str
+        Multi-line report listing drifted and stable features with their
+        KS statistics and p-values.
+
+    Notes
+    -----
+    - This function is **additive only**.
+    """
+    if not results:
+        return "[feature_stability] Drift report: no results to display."
+
+    drifted = {
+        k: v for k, v in results.items()
+        if v.get("drifted") is True
+    }
+    stable = {
+        k: v for k, v in results.items()
+        if v.get("drifted") is False
+    }
+    skipped = {
+        k: v for k, v in results.items()
+        if v.get("ks_stat") is None
+    }
+
+    lines = [
+        "=" * 65,
+        "FEATURE DISTRIBUTION DRIFT REPORT (KS-test)",
+        "=" * 65,
+        f"Features checked : {len(results)}",
+        f"Drifted          : {len(drifted)}",
+        f"Stable           : {len(stable) - len(skipped)}",
+        f"Skipped (n<5)    : {len(skipped)}",
+        "",
+    ]
+
+    if drifted:
+        lines.append("DRIFTED FEATURES (p < alpha):")
+        for feat, stats in sorted(drifted.items(), key=lambda x: x[1].get("p_value") or 1.0):
+            lines.append(
+                f"  {feat:<40s}  KS={stats['ks_stat']:.4f}  p={stats['p_value']:.6f}"
+            )
+        lines.append("")
+
+    if stable:
+        non_skipped_stable = {k: v for k, v in stable.items() if v.get("ks_stat") is not None}
+        if non_skipped_stable:
+            lines.append("STABLE FEATURES:")
+            for feat, stats in sorted(non_skipped_stable.items()):
+                lines.append(
+                    f"  {feat:<40s}  KS={stats['ks_stat']:.4f}  p={stats['p_value']:.6f}"
+                )
+            lines.append("")
+
+    if skipped:
+        lines.append("SKIPPED (insufficient observations):")
+        for feat in sorted(skipped):
+            lines.append(f"  {feat}")
+        lines.append("")
+
+    lines.append("=" * 65)
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     run_full_analysis()
