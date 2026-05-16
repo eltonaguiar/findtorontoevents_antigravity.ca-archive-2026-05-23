@@ -4383,7 +4383,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
-        if combo_strat in strategy_l and combo_sym == _sym and combo_dir == direction:
+        if combo_strat in strategy_l and (combo_sym is None or combo_sym == _sym) and combo_dir == direction:
             score += combo_boost
             penalties.append(
                 f"100pct_wr_combo({combo_strat[:20]}+{combo_sym}+{combo_dir}):+{combo_boost}"
@@ -4907,6 +4907,9 @@ _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
     # FUTURES probation penalty (-20 for forward_test_only+no_sample) is harsh for
     # copper/platinum which are newly admitted symbols. Add offset via multi_asset_cot.
     ("FUTURES", "multi_asset_cot"): 15,
+    # --- EQUITY source boosts (2026-05-16) ---
+    # signal_validation EQUITY WR=56% vs 50.2% cross-asset — small boost to lift T2→T1.
+    ("EQUITY", "signal_validation"): 5,
     # --- FOREX source penalties (2026-05-15 autopsy: reports/forex_mutation_autopsy_20260515.md) ---
     # multi_asset_scanner FOREX: WR=0%, n=11 — 0 wins in 11 picks. Net global+class = -50,
     # well below FOREX floor=60. Prevents scanner-routed FOREX picks from scoring through.
