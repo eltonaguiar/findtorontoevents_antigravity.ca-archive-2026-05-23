@@ -40,6 +40,7 @@ from config import BOND_SYMBOLS, COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS,
 from elite_scorer import compute_elite_score  # noqa: E402
 from non_crypto_quality_gate import mtf_rsi_confluence_gate, vix_hard_block_gate  # noqa: E402
 from equity_strategies import (  # noqa: E402
+    equity_two_bar_rsi_reversal,
     intermarket_risk_on,
     meme_social_velocity,
     momentum_factor_12m,
@@ -369,6 +370,7 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += quality_value_composite(data)
     picks += intermarket_risk_on(data)
     picks += support_resistance_bounce(data)
+    picks += equity_two_bar_rsi_reversal(data)  # opt-in EQUITY_RSI2_TWOBAR_ENABLED=1
 
     # PEAD equity strategy (opt-in via PEAD_EQUITY_ENABLED=1)
     # Default OFF: needs real earnings dates to be useful; backtest gate not yet cleared.

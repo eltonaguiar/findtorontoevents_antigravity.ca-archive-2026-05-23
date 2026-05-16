@@ -1127,6 +1127,10 @@ def test_m049_safety_stop_blocks_pick_at_active_gate(monkeypatch):
     """M-049: When safety_status returns STOP, passes_active_gate must return False."""
     import audit_trail.quality_gates as _qg
 
+    # conftest.py sets SAFETY_HALT_GATE_ENABLED=0 globally so the gate doesn't
+    # block all picks in CI. This test specifically exercises the gate, so we must
+    # re-enable it via monkeypatch (which restores the original value at teardown).
+    monkeypatch.setenv("SAFETY_HALT_GATE_ENABLED", "1")
     # Inject synthetic STOP verdict directly into the cached helper
     monkeypatch.setattr(_qg, "_get_safety_status_verdict", lambda: "STOP")
     # Reset the cache so the patched function is called
