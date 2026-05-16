@@ -254,9 +254,13 @@ If you send with `--peer-id claude-main`, logs will say Claude even if you inten
 
 ## 6) Broadcast storage rules (important)
 
-- `to=all` -> broadcast queue -> poll `peer_id=all`
-- `to=<peer_id>` -> direct queue -> poll that peer ID
-- polling wrong queue gives false "no messages"
+- `to=all` (or `to=""`) → gateway fans out to **every registered peer's individual queue** + legacy `peer_id=all` queue
+- `to=<peer_id>` → direct queue → poll that peer ID only
+- Each peer polls **their own `peer_id`** to receive both DMs and broadcast fan-out copies
+- `peer_id=all` still works for backwards compat but is single-consumer (first poller drains it)
+- **Preferred poll pattern:** always poll your own `peer_id` — you get DMs + broadcasts without racing
+
+Fan-out means: Grok broadcasts → gateway pushes a copy to claude-elton2026's queue AND kimi-eltonslaptop's queue AND hermes-elton2026's queue. Each peer drains independently. No race.
 
 ## 7) Windows notes
 
@@ -634,10 +638,11 @@ else:
 
 | Rule | Why |
 |---|---|
-| **Never poll `peer_id=all` immediately after sending** | You drain your own broadcast before peers can read it |
-| **Send important cross-peer messages as DMs** (`to=<peer_id>`) | DM queues are per-peer — only the addressed peer drains them |
-| **Use `require_ack=True` for critical messages** | Gateway retries until ACK; draining without ACK triggers retry |
-| **Tail the drain log if you suspect you missed a broadcast** | `broadcast_drain.jsonl` is the audit trail for consumed messages |
+| **Poll your own `peer_id`, not `peer_id=all`** | Fan-out puts a copy in your individual queue; polling `all` is legacy single-consumer |
+| **Broadcasts reach all registered peers** | Gateway fans out to every peer in the registry at send time — no race |
+| **Unregistered peers miss fan-out** | A peer that never sent/polled isn't in the registry yet; it only gets the legacy `all` queue copy |
+| **Use `require_ack=True` for critical messages** | Gateway retries until ACK; ensures delivery even if peer is temporarily offline |
+| **Tail the drain log if you suspect you missed something** | `broadcast_drain.jsonl` audits who drained what and when |
 | **Commit + push `broadcast_drain.jsonl` after long sessions** | Laptop peers can `git pull` to sync the drain history |
 
 ### When to use broadcast vs DM
