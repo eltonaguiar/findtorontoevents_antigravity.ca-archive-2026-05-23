@@ -11,7 +11,8 @@ Caps (verdict-grade live numbers, `asset_class_health` / `systems`):
   - ``copy_trader_highscore``-> 2% (2026-05-16: PF 0.80 WR 30.3% n=99)
   - ``regime_terminal``     -> 2%  (2026-05-16: PF 0.95 WR 32.3% n=65)
   - ``rapid_fire``          -> 5%  (2026-05-16: PF 0.81 WR 37.1% n=570 CRYPTO+FOREX)
-  - ``super_signals``       -> 5%  (2026-05-16: PF 0.86 WR 36.8% n=161 CRYPTO)
+  - ``super_signals``       -> 5%  (2026-05-16: PF 0.86 WR 36.8% CRYPTO; WR 36.8% EQUITY)
+  - ``regime_terminal``     -> 2%/5% CRYPTO/EQUITY+FOREX (2026-05-16: WR 34.3% drag)
 
 This is an INTAKE cap only — it does not change scoring or sizing. It
 filters the active pick list AFTER scoring + tier selection but BEFORE
@@ -41,7 +42,9 @@ PER_SOURCE_VOLUME_CAP: dict[str, dict[str, float]] = {
     # 2026-05-16 CRYPTO+FOREX autopsy: rapid_fire filtered by score>=10 but still PF<1.
     # super_signals bypasses smart_picks_engine (see quality_gates.py:3795) — cap on intake.
     "rapid_fire":           {"CRYPTO": 0.05, "FOREX": 0.05},  # PF 0.81 WR 37.1% n=570
-    "super_signals":        {"CRYPTO": 0.05},                 # PF 0.86 WR 36.8% n=161
+    "super_signals":        {"CRYPTO": 0.05, "EQUITY": 0.05},# PF 0.86 WR 36.8% n=161; EQUITY WR 36.8%
+    # regime_terminal: sub-50% WR across all classes; already 2% CRYPTO; extend to EQUITY+FOREX.
+    "regime_terminal":      {"CRYPTO": 0.02, "EQUITY": 0.05, "FOREX": 0.05},  # WR 34.3%
 }
 
 
