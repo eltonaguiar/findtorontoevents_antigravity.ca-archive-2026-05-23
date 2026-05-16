@@ -396,6 +396,32 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += metals_mean_reversion(data)
     picks += agricultural_spread(data)
 
+    # Commodity carry+momentum double-sort sidecar (Fuertes/Miffre/Rallis 2010, opt-in
+    # via COMMODITY_CARRY_MOMO_ENABLED=1). Long top-quintile both mom+carry, short bottom.
+    # All picks tagged paper_trade=True — COMMODITY_FORCE_MONITOR=1 blocks real capital.
+    try:
+        import os as _os_ccm
+        if _os_ccm.environ.get("COMMODITY_CARRY_MOMO_ENABLED", "0") not in ("0", "false", "FALSE", "False"):
+            import sys as _sys_ccm
+            from pathlib import Path as _Path_ccm
+            _ccm_path = str(_Path_ccm(__file__).resolve().parent.parent / "tools" / "research")
+            if _ccm_path not in _sys_ccm.path:
+                _sys_ccm.path.insert(0, _ccm_path)
+            from commodity_carry_momo import fetch_momentum_carry, double_sort_basket, DEFAULT_SYMBOLS as _CCM_SYMS
+            _ccm_rows = fetch_momentum_carry(_CCM_SYMS)
+            _ccm_basket = double_sort_basket(_ccm_rows, quintile=3)
+            for _sym in _ccm_basket.get("longs", []):
+                picks.append({"symbol": _sym, "direction": "LONG", "asset_class": "COMMODITY",
+                              "strategy": "commodity_carry_momo_double_sort", "source_system": "carry_momo_sidecar",
+                              "confidence": 0.55, "paper_trade": True})
+            for _sym in _ccm_basket.get("shorts", []):
+                picks.append({"symbol": _sym, "direction": "SHORT", "asset_class": "COMMODITY",
+                              "strategy": "commodity_carry_momo_double_sort", "source_system": "carry_momo_sidecar",
+                              "confidence": 0.55, "paper_trade": True})
+    except Exception as _ccm_exc:
+        import logging as _log_ccm
+        _log_ccm.getLogger(__name__).debug("commodity_carry_momo sidecar skipped: %s", _ccm_exc)
+
     # ETF strategies (new — previously had no dedicated scanner, only 12 trades)
     picks += etf_dual_momentum(data)
     picks += etf_sector_momentum(data)
