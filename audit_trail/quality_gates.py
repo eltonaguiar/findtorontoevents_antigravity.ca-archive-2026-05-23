@@ -2236,6 +2236,54 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # blocked in BLOCKED_STRATEGIES). All 37 picks are LONG; still actively
     # emitting as of 2026-05-16. n=37 exceeds kill threshold (n>=30).
     ("EQUITY", "stocks_rsi2_pullback"),
+
+    # ── 2026-05-16 CRYPTO WR lift: sub-floor strategy quarantine ──
+    # Dashboard audit 2026-05-16T02:47Z: CRYPTO WR=46.5%, PF=1.31, n=7885.
+    # Blocks below target WR<45%, n>=30, PF<1.0 — mutation-protocol gate (n>=30) satisfied.
+    # Strategy-level blocks; no source-specific carve-outs needed (all sources drag).
+    # Expected impact: ~1,281 bad trades removed, estimated WR lift to ~48.5%.
+
+    # bollinger_squeeze: n=107, WR=26.2%, PF=0.21 — severe drag, 79 losses vs 28 wins
+    ("CRYPTO", "bollinger_squeeze"),  # n=107, WR=26.2%, PF=0.21 — sub-floor CRYPTO drag
+
+    # gainer_compression_relaxed_mut: n=48, WR=18.8%, PF=0.51 — extreme drag
+    ("CRYPTO", "gainer_compression_relaxed_mut"),  # n=48, WR=18.8%, PF=0.51 — sub-floor CRYPTO drag
+
+    # rapid_momentum_filter_mut: n=34, WR=29.4%, PF=0.67 — dna_rapid_fire_mutations source
+    ("CRYPTO", "rapid_momentum_filter_mut"),  # n=34, WR=29.4%, PF=0.67 — sub-floor CRYPTO drag
+
+    # multi_period_rsi_confluence_doge: n=46, WR=33.3%, PF=0.0 — zero PF, dead strategy
+    ("CRYPTO", "multi_period_rsi_confluence_doge"),  # n=46, WR=33.3%, PF=0.0 — sub-floor CRYPTO drag
+
+    # crypto_shortterm_nr_er_cci_ignition_v1: n=128, WR=34.4%, PF=0.0 — 128 trades, zero PF
+    ("CRYPTO", "crypto_shortterm_nr_er_cci_ignition_v1"),  # n=128, WR=34.4%, PF=0.0 — sub-floor CRYPTO drag
+
+    # crypto_shortterm_nr_er_adx_ignition_v1: n=132, WR=34.8%, PF=0.91 — 132 trades, no edge
+    ("CRYPTO", "crypto_shortterm_nr_er_adx_ignition_v1"),  # n=132, WR=34.8%, PF=0.91 — sub-floor CRYPTO drag
+
+    # crypto_shortterm_nr_er_bbands_ignition_v1: n=94, WR=41.5%, PF=None — PF unresolved, sub-floor
+    ("CRYPTO", "crypto_shortterm_nr_er_bbands_ignition_v1"),  # n=94, WR=41.5%, PF=None — sub-floor CRYPTO drag
+
+    # crypto_soc_delta_divergence_a05_v1: n=61, WR=37.7%, PF=0.0 — soc family, zero PF
+    ("CRYPTO", "crypto_soc_delta_divergence_a05_v1"),  # n=61, WR=37.7%, PF=0.0 — sub-floor CRYPTO drag
+
+    # crypto_soc_delta_divergence_a09_v1: n=84, WR=38.1%, PF=0.0 — soc family, zero PF
+    ("CRYPTO", "crypto_soc_delta_divergence_a09_v1"),  # n=84, WR=38.1%, PF=0.0 — sub-floor CRYPTO drag
+
+    # crypto_soc_delta_divergence_a06_v1: n=129, WR=39.5%, PF=0.11 — soc family, near-zero PF
+    ("CRYPTO", "crypto_soc_delta_divergence_a06_v1"),  # n=129, WR=39.5%, PF=0.11 — sub-floor CRYPTO drag
+
+    # crypto_soc_orderflow_absorption_a05_v1: n=125, WR=40.0%, PF=None — PF unresolved, sub-floor
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a05_v1"),  # n=125, WR=40.0%, PF=None — sub-floor CRYPTO drag
+
+    # crypto_soc_orderflow_absorption_a06_v1: n=199, WR=41.2%, PF=0.37 — largest volume drag
+    ("CRYPTO", "crypto_soc_orderflow_absorption_a06_v1"),  # n=199, WR=41.2%, PF=0.37 — sub-floor CRYPTO drag
+
+    # crypto-fear-reversal-scout: n=32, WR=40.6%, PF=0.85 — kimi_riseoftheclaw source
+    ("CRYPTO", "crypto-fear-reversal-scout"),  # n=32, WR=40.6%, PF=0.85 — sub-floor CRYPTO drag
+
+    # multi_period_rsi_confluence_sol: n=62, WR=41.9%, PF=0.88 — baby_strats_forward source
+    ("CRYPTO", "multi_period_rsi_confluence_sol"),  # n=62, WR=41.9%, PF=0.88 — sub-floor CRYPTO drag
 }
 
 
