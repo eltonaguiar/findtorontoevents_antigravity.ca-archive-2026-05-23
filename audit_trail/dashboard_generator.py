@@ -4103,6 +4103,17 @@ JSON_PICK_SOURCES.append((
     None,  # outcomes settle via universal resolver
 ))
 
+# 20 academically-backed equity/commodity strategies (opt-in sidecar 2026-05-16).
+# Emitted by tools/new_strategies_emitter.py (Wire-Up Rule: production caller).
+# 10 equity/ETF + 10 commodity strategies; gated through passes_active_gate().
+# 14-day shadow validation recommended before gate promotion.
+# Guard: NEW_STRATS_RUNNER_ENABLED env var (default "1").
+JSON_PICK_SOURCES.append((
+    "new_equity_commodity_strategies_20",
+    "alpha_engine/data/scanner_output/new_strategies_picks.json",
+    None,  # outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
