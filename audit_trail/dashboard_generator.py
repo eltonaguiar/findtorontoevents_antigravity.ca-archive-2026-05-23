@@ -9851,6 +9851,7 @@ def collect_system_stats(active, closed, all_closed=None):
                 "sell_f1": sell_f1,
                 "asset_classes": sorted(s["asset_classes"]),
                 "last_signal_at": s["last_ts"],
+                "last_signal_date": (s["last_ts"] or "")[:10] or None,  # M-030: plain YYYY-MM-DD for UI staleness badge
                 "is_stale": _is_stale,
                 "stale_days": _stale_days,
                 "status": _compute_system_status(s, total),

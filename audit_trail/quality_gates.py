@@ -5143,6 +5143,33 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass
 
+    # ── M-034: CRYPTO confidence-inversion gate (2026-05-15) ──
+    # Empirical: for CRYPTO picks from cloud-agent / super_signals source systems,
+    # confidence ≥ 0.85 is anti-correlated with WR (WR drops ~14% at 0.85-0.95 band).
+    # Gate: block CRYPTO picks from known anti-correlated sources when confidence ≥ 0.85.
+    # Enable: CRYPTO_CONF_INVERSION_GATE=1 (default OFF — shadow first, enable after 30d live verify).
+    # Affected sources: super_signals, ml_enhanced (these are the primary inverted-confidence emitters).
+    try:
+        import os as _os_m034
+        if (_os_m034.environ.get("CRYPTO_CONF_INVERSION_GATE", "0")
+                not in ("0", "false", "FALSE", "False")):
+            _m034_ac = str(pick.get("asset_class", "") or "").upper()
+            if _m034_ac == "CRYPTO":
+                _m034_src = str(pick.get("source_system", "") or "").lower()
+                _M034_INVERSION_SOURCES = frozenset({
+                    "super_signals", "ml_enhanced", "luxalgo_filters",
+                })
+                if _m034_src in _M034_INVERSION_SOURCES:
+                    _conf_m034 = _normalize_confidence(pick.get("confidence", 0))
+                    if _conf_m034 >= 0.85:
+                        logger.info(
+                            "M-034 confidence-inversion gate: CRYPTO/%s conf=%.3f >= 0.85 — rejected",
+                            _m034_src, _conf_m034,
+                        )
+                        return False
+    except Exception:
+        pass
+
     # ── KS concept-drift auto-pause gate (2026-05-14) ──
     # When KS_D > DRIFT_PAUSE_RATIO × critical, CRYPTO and FOREX emissions are
     # paused. Current live state: KS_D/critical = 6.6× (SEVERE). Fail-open.
