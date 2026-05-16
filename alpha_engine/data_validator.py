@@ -264,3 +264,98 @@ def normalize_all_directions(picks: list[dict]) -> int:
         if result.normalized:
             changes += 1
     return changes
+
+
+# ── A1.2: Ingestion-time outlier detection ────────────────────────────────
+
+def check_return_outliers(
+    df: pd.DataFrame,
+    threshold: float = 5.0,
+    return_col: str = "Close",
+    flag_col: str = "outlier_flag",
+) -> ValidationResult:
+    """Detect extreme return outliers in OHLCV data using z-score gating.
+
+    Computes 1-period log returns on *return_col*, then flags any bar whose
+    |z-score| exceeds *threshold* (default 5.0 sigma).  A z-score this large
+    is economically implausible for most assets on a single bar and usually
+    indicates a data error, bad split-adjustment, or bad feed.
+
+    The check is ADDITIVE — it does NOT modify the DataFrame.  Callers decide
+    what to do with flagged rows (drop, clip, or quarantine).
+
+    Args:
+        df:           DataFrame that must contain *return_col*.  A DatetimeIndex
+                      is assumed but not required.
+        threshold:    |z-score| above which a bar is flagged.  Default 5.0.
+        return_col:   Column used to compute returns.  Default "Close".
+        flag_col:     Unused in output — documents the intended downstream
+                      column name callers should add when writing flags back.
+
+    Returns:
+        ValidationResult where:
+          - valid=True  iff no flagged bars exist.
+          - errors list contains one entry per flagged bar:
+              "Outlier at <index>: z=<z> (return=<ret>)"
+          - warnings list is populated when fewer than 10 bars exist
+            (z-score unreliable on micro-samples).
+
+    Example::
+
+        result = check_return_outliers(ohlcv_df)
+        if not result.valid:
+            logger.warning("Return outliers found: %s", result.errors)
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if df is None or df.empty:
+        return ValidationResult(valid=False, errors=["check_return_outliers: empty DataFrame"])
+
+    if return_col not in df.columns:
+        return ValidationResult(
+            valid=False,
+            errors=[f"check_return_outliers: column '{return_col}' not found in DataFrame"],
+        )
+
+    series = df[return_col].dropna()
+
+    if len(series) < 2:
+        return ValidationResult(
+            valid=True,
+            warnings=["check_return_outliers: fewer than 2 non-null bars — skipping z-score check"],
+        )
+
+    if len(series) < 10:
+        warnings.append(
+            f"check_return_outliers: only {len(series)} bars — z-score may be unreliable"
+        )
+
+    log_returns = np.log(series / series.shift(1)).dropna()
+
+    if log_returns.empty:
+        return ValidationResult(valid=True, warnings=warnings)
+
+    mean = log_returns.mean()
+    std = log_returns.std(ddof=1)
+
+    if std == 0 or np.isnan(std):
+        return ValidationResult(
+            valid=True,
+            warnings=warnings + ["check_return_outliers: zero std — constant price series"],
+        )
+
+    z_scores = (log_returns - mean) / std
+    flagged = z_scores[np.abs(z_scores) > threshold]
+
+    for idx, z in flagged.items():
+        ret = log_returns.loc[idx]
+        errors.append(
+            f"Outlier at {idx}: z={z:.2f} (log_return={ret:.6f})"
+        )
+
+    return ValidationResult(
+        valid=len(errors) == 0,
+        errors=errors,
+        warnings=warnings,
+    )

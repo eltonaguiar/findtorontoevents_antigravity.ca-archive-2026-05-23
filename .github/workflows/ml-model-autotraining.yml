@@ -237,7 +237,7 @@ jobs:
           import json
           import os
           from datetime import datetime
-          
+
           report = {
               'generated_at': datetime.now().isoformat(),
               'total_resolved_signals': int(os.environ.get('TOTAL_RESOLVED', 0)),
@@ -245,52 +245,124 @@ jobs:
               'training_triggered': True,
               'models': {}
           }
-          
+
           # Check consensus model
           if os.path.exists('signal_aggregator/models/training_report.json'):
               with open('signal_aggregator/models/training_report.json') as f:
                   report['models']['consensus'] = json.load(f)
-          
+
           # Check quality model
           if os.path.exists('forward_testing/models/training_report.json'):
               with open('forward_testing/models/training_report.json') as f:
                   report['models']['quality'] = json.load(f)
-          
+
           # Save report
           os.makedirs('reports', exist_ok=True)
           with open('reports/ml_training_report.json', 'w') as f:
               json.dump(report, f, indent=2)
-          
+
           print("\n=== ML Training Report ===")
           print(json.dumps(report, indent=2))
           PYEOF
         env:
           TOTAL_RESOLVED: ${{ steps.check.outputs.total_resolved }}
           NEW_SIGNALS: ${{ steps.check.outputs.new_signals }}
-      
-      - name: Commit trained models
+
+      # A4.1 — Write standardised model metadata JSON so downstream gates
+      # (A3.1 regression check) have a stable, machine-readable metrics record.
+      - name: Write model metadata (A4.1)
         if: steps.check.outputs.needs_training == 'true'
+        run: |
+          echo "Writing model metadata (A4.1)..."
+          python3 << 'PYEOF'
+          import json, os, sys
+          sys.path.insert(0, '.')
+
+          # Pull win_rate / accuracy from the training reports written above
+          def extract_metrics(report_path):
+              if not os.path.exists(report_path):
+                  return {}
+              with open(report_path) as f:
+                  data = json.load(f)
+              stats = data.get('stats', {})
+              return {
+                  'win_rate': stats.get('win_rate') or stats.get('wr'),
+                  'accuracy': stats.get('accuracy') or stats.get('acc'),
+                  'sharpe':   stats.get('sharpe'),
+              }
+
+          try:
+              from tools.write_model_metadata import write_metadata
+
+              # Consensus model metadata
+              metrics = extract_metrics('signal_aggregator/models/training_report.json')
+              write_metadata(
+                  model_name='ml_consensus',
+                  metrics=metrics,
+                  dataset_path='forward_tracking.db',
+                  output_dir='alpha_engine/data',
+              )
+
+              # Signal quality model metadata
+              metrics_q = extract_metrics('forward_testing/models/training_report.json')
+              write_metadata(
+                  model_name='signal_quality',
+                  metrics=metrics_q,
+                  dataset_path='forward_tracking.db',
+                  output_dir='alpha_engine/data',
+              )
+              print("Model metadata written successfully.")
+          except Exception as e:
+              print(f"Warning: could not write model metadata: {e}")
+              # Non-fatal — metadata write failure does not block the commit
+          PYEOF
+
+      # A3.1 — Regression gate: compare new model metrics against committed
+      # version.  Exits 1 if win_rate or accuracy regressed > 5%.
+      # Uses --allow-missing so the first-ever training run always passes.
+      - name: Model regression gate (A3.1)
+        id: regression_gate
+        if: steps.check.outputs.needs_training == 'true'
+        run: |
+          echo "Running model regression gate (A3.1)..."
+          python3 tools/model_regression_check.py \
+            --model-name ml_consensus \
+            --threshold 0.05 \
+            --metadata-dir alpha_engine/data \
+            --allow-missing && echo "regression_passed=true" >> "$GITHUB_OUTPUT" \
+            || echo "regression_passed=false" >> "$GITHUB_OUTPUT"
+          # Always exit 0 here so the workflow continues to the commit step;
+          # the commit step checks regression_passed itself and skips on failure.
+          exit 0
+
+      - name: Commit trained models
+        # A3.1: skip commit if regression gate detected a regression
+        if: >
+          steps.check.outputs.needs_training == 'true' &&
+          steps.regression_gate.outputs.regression_passed != 'false'
         run: |
           git config --local user.email "ml-bot@github.com"
           git config --local user.name "ML Training Bot"
-          
-          # Add all model files and reports
+
+          # Add all model files, metadata, and reports
           git add signal_aggregator/models/ 2>/dev/null || true
           git add forward_testing/models/ 2>/dev/null || true
           git add risk_management/models/ 2>/dev/null || true
+          git add alpha_engine/data/model_metadata_*.json 2>/dev/null || true
           git add reports/ 2>/dev/null || true
-          
+
           # Commit with detailed message
           TOTAL="${{ steps.check.outputs.total_resolved }}"
           NEW="${{ steps.check.outputs.new_signals }}"
-          
-          git diff --cached --quiet || git commit -m " Auto-retrain ML models
-          
+
+          git diff --cached --quiet || git commit -m "Auto-retrain ML models
+
           - Resolved signals: $TOTAL
           - New signals (6h): $NEW
           - Models: Consensus, Quality Predictor
+          - Regression gate (A3.1): passed
           - Triggered by: ${{ steps.check.outputs.reasons }}
-          
+
           [skip ci]"
           
           # Push with retry
