@@ -2531,6 +2531,25 @@ def apply_quality_gates(
     rejected = []
     _forex_gate_closed_picks = closed_picks or []
 
+    # --- COMMODITY_BLACKLIST pre-write enforcement (2026-05-16 swarm deep-dive) ---
+    # passes_active_gate has a display-time blacklist check, but production_scanner
+    # was writing blacklisted COMMODITY picks (ZW=F, ZS=F, NG=F) directly to
+    # active_picks.json before that gate could filter them. This pre-write check
+    # mirrors quality_gates.COMMODITY_BLACKLIST so the blacklist enforces at source.
+    try:
+        from audit_trail.quality_gates import COMMODITY_BLACKLIST as _COMM_BL
+        _pre_write_filtered = []
+        for _pw_pick in picks:
+            _pw_ac = str(_pw_pick.get("asset_class") or "").upper().strip()
+            _pw_sym = str(_pw_pick.get("symbol") or "").upper().strip()
+            if _pw_ac in ("COMMODITY", "COMMODITIES") and _pw_sym in _COMM_BL:
+                rejected.append({**_pw_pick, "_rejected_reason": f"commodity_blacklist_pre_write({_pw_sym})"})
+            else:
+                _pre_write_filtered.append(_pw_pick)
+        picks = _pre_write_filtered
+    except Exception:
+        pass  # fail-open: never let this block picks
+
     # --- ML Pipeline Health Gate (Hedge Fund Sprint Mar 2026) ---
     # Fetch once per scan to avoid repeated disk reads.
     _ml_trading_enabled = True
