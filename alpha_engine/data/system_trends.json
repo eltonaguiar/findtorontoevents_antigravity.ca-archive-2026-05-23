@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-05-16T08:44:38.950351+00:00",
+  "generated_at": "2026-05-16T09:40:59.771229+00:00",
   "total_systems_analyzed": 28,
-  "alert_count": 4,
+  "alert_count": 5,
   "systems": {
     "aggregated_picks": {
       "4h": {
+        "trades": 1,
+        "wr": 0.0,
+        "pnl": -1.0
+      },
+      "8h": {
         "trades": 2,
         "wr": 0.0,
         "pnl": -3.0
-      },
-      "8h": {
-        "trades": 3,
-        "wr": 0.0,
-        "pnl": -8.54
       },
       "24h": {
         "trades": 6,
@@ -24,8 +24,8 @@
         "wr": 50.0,
         "pnl": 36.18
       },
-      "trend": "COLD_STREAK",
-      "trend_detail": "Currently 0.0% WR (4h) vs 50.0% all-time = -50.0pp decline. Struggling!"
+      "trend": "NEWLY_BROKEN",
+      "trend_detail": "Was 50.0% all-time but only 16.7% in last 24h (6 trades). Something changed!"
     },
     "alpha_engine": {
       "4h": {
@@ -34,9 +34,9 @@
         "pnl": 0.0
       },
       "8h": {
-        "trades": 1,
+        "trades": 0,
         "wr": 0.0,
-        "pnl": -2.0
+        "pnl": 0.0
       },
       "24h": {
         "trades": 2,
@@ -77,24 +77,24 @@
     },
     "baby_strats_forward": {
       "4h": {
-        "trades": 4,
+        "trades": 2,
         "wr": 100.0,
-        "pnl": 2.35
+        "pnl": 1.51
       },
       "8h": {
-        "trades": 7,
+        "trades": 6,
         "wr": 100.0,
-        "pnl": 5.76
+        "pnl": 5.87
       },
       "24h": {
-        "trades": 8,
+        "trades": 7,
         "wr": 100.0,
-        "pnl": 6.56
+        "pnl": 6.67
       },
       "all": {
-        "trades": 547,
+        "trades": 544,
         "wr": 52.8,
-        "pnl": 104.27
+        "pnl": 103.7
       },
       "trend": "HOT_STREAK",
       "trend_detail": "Currently 100.0% WR (4h) vs 52.8% all-time = +47.2pp improvement. On fire!"
@@ -308,12 +308,12 @@
         "pnl": 0.0
       },
       "all": {
-        "trades": 453,
-        "wr": 55.4,
-        "pnl": 485.87
+        "trades": 452,
+        "wr": 55.3,
+        "pnl": 485.07
       },
       "trend": "STABLE",
-      "trend_detail": "0.0% (4h) vs 55.4% all-time — no significant trend"
+      "trend_detail": "0.0% (4h) vs 55.3% all-time — no significant trend"
     },
     "luxalgo_filters": {
       "4h": {
@@ -413,9 +413,9 @@
     },
     "ml_crypto_pred": {
       "4h": {
-        "trades": 1,
+        "trades": 0,
         "wr": 0.0,
-        "pnl": -2.0
+        "pnl": 0.0
       },
       "8h": {
         "trades": 1,
@@ -533,27 +533,27 @@
     },
     "quan_engine": {
       "4h": {
-        "trades": 2,
-        "wr": 50.0,
-        "pnl": 1.5
+        "trades": 3,
+        "wr": 0.0,
+        "pnl": -3.1
       },
       "8h": {
-        "trades": 4,
-        "wr": 75.0,
-        "pnl": 5.61
+        "trades": 6,
+        "wr": 50.0,
+        "pnl": 4.98
       },
       "24h": {
-        "trades": 9,
-        "wr": 44.4,
-        "pnl": 1.49
+        "trades": 12,
+        "wr": 41.7,
+        "pnl": 2.89
       },
       "all": {
-        "trades": 334,
+        "trades": 337,
         "wr": 34.4,
-        "pnl": 82.06
+        "pnl": 83.46
       },
-      "trend": "STABLE",
-      "trend_detail": "50.0% (4h) vs 34.4% all-time — no significant trend"
+      "trend": "COLD_STREAK",
+      "trend_detail": "Currently 0.0% WR (4h) vs 34.4% all-time = -34.4pp decline. Struggling!"
     },
     "regime_terminal": {
       "4h": {
@@ -668,24 +668,29 @@
         "pnl": -1.76
       },
       "all": {
-        "trades": 2,
+        "trades": 3,
         "wr": 0.0,
-        "pnl": -4.95
+        "pnl": -8.73
       },
-      "trend": "INSUFFICIENT_DATA",
-      "trend_detail": "Too few trades for trend detection"
+      "trend": "STABLE",
+      "trend_detail": "0.0% (4h) vs 0.0% all-time — no significant trend"
     }
   },
   "alerts": [
+    {
+      "system": "aggregated_picks",
+      "type": "NEWLY_BROKEN",
+      "msg": "Was 50.0% all-time but only 16.7% in last 24h (6 trades). Something changed!"
+    },
     {
       "system": "multi_asset_cot",
       "type": "NEWLY_BROKEN",
       "msg": "Was 60.0% all-time but only 0.0% in last 24h (3 trades). Something changed!"
     },
     {
-      "system": "aggregated_picks",
+      "system": "quan_engine",
       "type": "COLD_STREAK",
-      "msg": "Currently 0.0% WR (4h) vs 50.0% all-time = -50.0pp decline. Struggling!"
+      "msg": "Currently 0.0% WR (4h) vs 34.4% all-time = -34.4pp decline. Struggling!"
     },
     {
       "system": "baby_strats_forward",
