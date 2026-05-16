@@ -36,6 +36,22 @@ ELITE_SYSTEMS: dict[str, dict] = {
     "mega_mutation": {"pf": 2.43, "wr": 58.8, "mdd": 44.59, "classes": ["CRYPTO"]},
 }
 
+# Elite strategies WITHIN aggregated_picks — OOS verified (5,000-pick pre-registered split)
+# Source: reports/peer_notes/minimax_corrected_VERIFIED_2026-05-16.md
+ELITE_STRATEGIES: dict[str, dict] = {
+    "AuditEnsemble_LONG":              {"n": 104, "wr": 94.2, "pf": 37.79},
+    "Multi-Timeframe Trend Alignment": {"n": 76,  "wr": 90.8, "pf": 21.2},
+    "VWAP Deviation Scalp":            {"n": 35,  "wr": 97.1, "pf": 119.0},
+    "RSI Divergence Scalp":            {"n": 24,  "wr": 83.3, "pf": 9.86},
+}
+
+# Strategies to block regardless of source_system passing
+# Source: HC filter OOS backtest 2026-05-16 (below 50% WR floor)
+BLOCKED_STRATEGIES: set[str] = {
+    "Bollinger Band Squeeze Breakout",   # WR=42.1%, PF=1.31 — below floor
+    "enhanced_ml_A_xgboost",            # WR=35.9% within alpha_engine cluster
+}
+
 # Systems confirmed sub-floor — exclude from weekly filter
 SUB_FLOOR_SYSTEMS = {
     "alpha_engine_fast",
@@ -126,9 +142,26 @@ def score_pick(pick: dict[str, Any], spy_return: float | None) -> dict[str, Any]
     if source not in ELITE_SYSTEMS:
         return None
 
+    # Blocked strategy gate (even if source_system passes)
+    strategy = pick.get("strategy", "")
+    if strategy in BLOCKED_STRATEGIES:
+        return None
+
+    # Strategy-level boost for aggregated_picks: prefer elite strategies
+    # (non-elite strategies from aggregated_picks still pass but get lower alloc)
+    is_elite_strategy = source == "aggregated_picks" and strategy in ELITE_STRATEGIES
+
+    # CRYPTO SHORT block: OOS shows WR=30.3%, PF=0.90 — net negative after costs
+    if asset_class == "CRYPTO" and direction == "SHORT":
+        return None
+
     # Confidence gate (tighter for CRYPTO)
     min_conf = MIN_CONFIDENCE_CRYPTO if asset_class == "CRYPTO" else MIN_CONFIDENCE
     if confidence < min_conf:
+        return None
+
+    # Confidence anti-overfit gate: 0.80-0.90 is the actual danger zone (OOS PF=0.96)
+    if 0.80 <= confidence <= 0.90:
         return None
 
     # RR gate
@@ -152,14 +185,20 @@ def score_pick(pick: dict[str, Any], spy_return: float | None) -> dict[str, Any]
         size_adj = 0.33
     elif mdd > 20:
         size_adj = 0.5
+    # Boost for elite strategies within aggregated_picks (WR 90-97%)
+    if is_elite_strategy:
+        size_adj = min(size_adj * 1.5, 1.0)
 
     alloc_pct = max_alloc * size_adj
 
+    strat_info = ELITE_STRATEGIES.get(strategy, {})
     return {
         "symbol": symbol,
         "asset_class": asset_class,
         "direction": direction,
         "source_system": source,
+        "strategy": strategy,
+        "is_elite_strategy": is_elite_strategy,
         "confidence": confidence,
         "risk_reward": rr,
         "entry_price": pick.get("entry_price"),
@@ -169,6 +208,8 @@ def score_pick(pick: dict[str, Any], spy_return: float | None) -> dict[str, Any]
         "system_pf": system_info["pf"],
         "system_wr": system_info["wr"],
         "system_mdd": mdd,
+        "strategy_wr": strat_info.get("wr"),
+        "strategy_pf": strat_info.get("pf"),
         "real_money_class": asset_class in REAL_MONEY_CLASSES,
         "timestamp": pick.get("timestamp", pick.get("signal_timestamp")),
     }

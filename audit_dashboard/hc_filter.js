@@ -47,7 +47,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   scoreFloorBond: 40,        // new per-class floor
   scoreFloorETF: 50,         // new per-class floor
   forexRelaxedWRMinPct: 40, // lowered from 65 -> 40 to match FOREX reality
-  confidenceMax: 0.90,
+  confidenceMax: 0.80,  // 2026-05-16: lowered 0.90→0.80 — OOS backtest shows 0.80-0.90 is the actual danger zone (PF=0.96, WR collapses); >0.90 was already blocked but 0.80-0.90 band is worse than random
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
   confidenceExtremeFwdTradesMax: 30,
