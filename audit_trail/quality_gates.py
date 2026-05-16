@@ -1830,6 +1830,10 @@ COT_DEDUP_SYSTEMS = frozenset({
     "multi_asset_cot",
     "cot_positioning",
     "cftc_cot_commercial_signal",
+    # 2026-05-16 swarm deep-dive: multi_asset_copytrader emits cftc_cot_commercial_signal
+    # picks on blacklisted grains (ZW=F, ZS=F active NOW) without dedup protection.
+    # Adding here enforces 72h dedup window on its COMMODITY COT signals.
+    "multi_asset_copytrader",
 })
 COT_DEDUP_WINDOW_HOURS = 72
 
@@ -4868,12 +4872,13 @@ _DEMOTED_STRATEGIES_FORWARD = {
 # Format: {(asset_class_upper, source_system_lower): delta}
 # Evidence threshold: n >= 30, WR >= 60% post-resolver-v2 for a positive delta.
 _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
-    # multi_asset_copytrader: global=-10, but COMMODITY n=96 WR=93.8% is T1-grade real edge.
-    # Delta = +30 → net score = (-10+30) = +20 for COMMODITY picks only.
-    # Source: quality_gates.py line 1887 AA-6 cavecrew-investigator decomposition 2026-05-13.
-    ("COMMODITY", "multi_asset_copytrader"): 30,
-    # multi_asset_cot: not in global dict (treated as 0). COMMODITY COT PF=20.54 — add explicit boost.
-    ("COMMODITY", "multi_asset_cot"): 20,
+    # 2026-05-16 COMMODITY swarm deep-dive: multi_asset_copytrader COMMODITY n=96 WR=93.8%
+    # was PRE-DEDUP artifact (46x over-emission on CT=F cotton). Post-dedup: WR=40%, PF=0.17.
+    # Also emits ZW=F/ZS=F (blacklisted grains) bypassing blacklist check. REMOVED +30 boost.
+    # ("COMMODITY", "multi_asset_copytrader"): 30,  # REMOVED — pre-dedup artifact
+    # multi_asset_cot: COMMODITY COT PF=20.54 was pre-dedup artifact (see multi_asset_cot audit).
+    # Post-dedup after COT_DEDUP_GATE: PF=0.17, WR=40%. REMOVED +20 boost.
+    # ("COMMODITY", "multi_asset_cot"): 20,  # REMOVED — pre-dedup artifact
     # commodity_cot_contrarian: proven edge (COT commercial signal, CFTC data-backed).
     # Not in global dict. Provide positive routing weight.
     ("COMMODITY", "commodity_cot_contrarian"): 18,
