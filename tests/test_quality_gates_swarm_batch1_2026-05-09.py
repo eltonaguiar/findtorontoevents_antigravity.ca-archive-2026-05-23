@@ -21,8 +21,10 @@ from audit_trail.quality_gates import _SOURCE_SYSTEM_SCORES
 
 
 def test_battleground_upsized_to_15():
-    """Top alpha by sum_pnl 30d (+418.2%); was undersized at +8."""
-    assert _SOURCE_SYSTEM_SCORES.get("battleground") == 15
+    """Top alpha by sum_pnl 30d (+418.2%); was undersized at +8.
+    2026-05-16: downsized 15→5 after CRYPTO autopsy (PF 0.65, sub-floor drag).
+    Test updated to reflect the current score."""
+    assert _SOURCE_SYSTEM_SCORES.get("battleground") == 5
 
 
 def test_mega_mutation_added_at_15():
