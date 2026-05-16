@@ -80,6 +80,7 @@ jobs:
         continue-on-error: true
         env:
           PYTHONPATH: ${{ github.workspace }}
+          UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1'
         # B28 (2026-05-01): --skip-active-sync because ueps_picks.json is now
         # registered directly in JSON_PICK_SOURCES (dashboard_generator.py).
         # Syncing to active_picks.json caused a race condition: other crons

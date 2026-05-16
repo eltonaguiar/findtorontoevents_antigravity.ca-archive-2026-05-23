@@ -911,6 +911,82 @@ def _evaluate_entry_quality(
     }
 
 
+def _insider_confidence_score(profile: dict) -> dict:
+    """
+    Compute an insider-trading confidence score from an existing wallet profile.
+
+    Uses heuristics derived from the polymarket-insider-tracker project
+    (github.com/pselamy/polymarket-insider-tracker) — adapted to work
+    entirely from fields already present in the scored profile dict so that
+    no additional API calls or external dependencies are required.
+
+    Returns
+    -------
+    dict with keys:
+        insider_confidence : "HIGH" | "MEDIUM" | "LOW" | "NONE"
+        insider_score      : float in [0.0, 1.0]
+        flags              : list[str]  — triggered signal names
+    """
+    score: float = 0.0
+    flags: list[str] = []
+
+    # --- Signal 1: fresh wallet proxy ---
+    # crypto_recent_decisions_30d == 0 AND wallet address looks like an on-chain address
+    recent_30d = int(profile.get("crypto_recent_decisions_30d") or 0)
+    wallet_addr = str(profile.get("wallet") or "")
+    if recent_30d == 0 and wallet_addr.startswith("0x"):
+        score += 0.30
+        flags.append("fresh_wallet")
+
+    # --- Signal 2: thin lifetime history ---
+    # crypto_decisions < 10 → potentially new / purpose-built wallet
+    crypto_decisions = int(profile.get("crypto_decisions") or 0)
+    if crypto_decisions < 10:
+        score += 0.20
+        flags.append("thin_history")
+
+    # --- Signal 3: suspicious entry timing ---
+    # High latency_arb_score correlates with wallets that front-run short windows,
+    # matching the "sniper" pattern in the reference tracker.
+    latency_arb_score = float(profile.get("latency_arb_score") or 0.0)
+    if latency_arb_score > 0.4:
+        score += 0.20
+        flags.append("latency_arb")
+
+    # --- Signal 4: single-market concentration (niche market proxy) ---
+    # A wallet that puts >80 % of its PnL into one market behaves like an
+    # insider who only has an edge in one niche event.
+    top_pnl_share = float(profile.get("crypto_top_symbol_pnl_share") or 0.0)
+    if top_pnl_share > 0.80:
+        score += 0.15
+        flags.append("niche_market_concentration")
+
+    # --- Signal 5: suspiciously high win rate ---
+    # Bayes-smoothed WR > 80 % over a thin sample is a strong anomaly signal.
+    win_rate_bayes = float(profile.get("crypto_win_rate_bayes") or 0.0)
+    if win_rate_bayes > 0.80:
+        score += 0.15
+        flags.append("high_win_rate")
+
+    # Cap at 1.0
+    score = min(round(score, 4), 1.0)
+
+    if score >= 0.70:
+        confidence = "HIGH"
+    elif score >= 0.40:
+        confidence = "MEDIUM"
+    elif score >= 0.20:
+        confidence = "LOW"
+    else:
+        confidence = "NONE"
+
+    return {
+        "insider_confidence": confidence,
+        "insider_score": score,
+        "flags": flags,
+    }
+
+
 def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
     wallet = str(row.get("proxyWallet") or "").lower()
     if not wallet:
@@ -995,7 +1071,7 @@ def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
     base_profile_score = _profile_rank_score(wins=total_wins, decisions=total_decisions)
     adjusted_profile_score = base_profile_score * (1.0 - _safe_float(concentration.get("crypto_concentration_penalty")))
 
-    return {
+    base_profile: dict[str, Any] = {
         "wallet": wallet,
         "user_name": str(row.get("userName") or wallet),
         "alias": alias,
@@ -1022,6 +1098,8 @@ def _score_wallet(row: dict[str, Any]) -> dict[str, Any] | None:
         **copyability,
         "qualified_symbols": qualified_symbols,
     }
+    insider = _insider_confidence_score(base_profile)
+    return {**base_profile, **insider}
 
 
 def _fetch_spot_price(symbol: str) -> float | None:

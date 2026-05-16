@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import re
 import ssl
 import sys
@@ -73,6 +74,7 @@ _SSL_CTX.verify_mode = ssl.CERT_NONE
 
 GAMMA_MARKETS_URL = "https://gamma-api.polymarket.com/markets"
 DATA_TRADES_URL = "https://data-api.polymarket.com/trades"
+CLOB_TRADES_URL = "https://clob.polymarket.com/trades"
 
 # Minimum USD notional for a trade to count a wallet as active in that market
 _MIN_TRADE_NOTIONAL = 5.0
@@ -98,6 +100,11 @@ _SPOT_CACHE: dict[str, float | None] = {}
 DATA_DIR = Path(__file__).parent / "data"
 OUTPUT_FILE = DATA_DIR / "whale_tracker.json"
 WHALE_SIGNALS_FILE = DATA_DIR / "whale_signals.json"
+WHALE_ALERTS_FILE = DATA_DIR / "whale_alerts.json"
+
+# Kill-switch: set WHALE_SCANNER_ENABLED=0 in env to disable scan_large_trades.
+# Default is ON (analytics only — no auto-trading ever).
+_WHALE_SCANNER_ENABLED = os.environ.get("WHALE_SCANNER_ENABLED", "1").strip() not in ("0", "false", "no", "off")
 
 
 def _fetch_json(url: str, params: dict[str, Any] | None = None) -> Any:
@@ -703,6 +710,223 @@ def _discover_crypto_traders(max_wallets: int = _MAX_DISCOVERY_WALLETS) -> list[
         hft_excluded,
     )
     return profiles
+
+
+def scan_large_trades(threshold_usdc: float = 5000.0) -> list[dict[str, Any]]:
+    """Scan the Polymarket CLOB API for recent large trades above *threshold_usdc*.
+
+    This is a **read-only, analytics-only** function.  No keys, no signing,
+    no auto-trading.  Controlled by the ``WHALE_SCANNER_ENABLED`` env-var
+    (default ON).
+
+    Alert tiers
+    -----------
+    WHALE   : usdc_value > 50 000
+    SHARK   : usdc_value > 10 000
+    DOLPHIN : usdc_value > threshold_usdc (default 5 000)
+
+    A wallet is flagged ``is_fresh_wallet=True`` when it appears fewer than
+    10 times across *all* trades returned in the same response.
+
+    Returns
+    -------
+    list[dict]
+        Each entry has the schema documented in the task brief.
+        Writes results to ``prediction_market_agents/data/whale_alerts.json``.
+        On API failure (403 / 429 / network error) returns an empty list and
+        writes ``{"status": "api_unavailable", ...}`` to the JSON file instead
+        of raising.
+    """
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    def _write_unavailable(reason: str) -> list[dict[str, Any]]:
+        payload: dict[str, Any] = {
+            "status": "api_unavailable",
+            "reason": reason,
+            "generated_at": now_iso,
+            "threshold_usdc": threshold_usdc,
+            "alerts": [],
+        }
+        _save_json(WHALE_ALERTS_FILE, payload)
+        logger.warning("scan_large_trades: api_unavailable — %s", reason)
+        return []
+
+    if not _WHALE_SCANNER_ENABLED:
+        logger.info("scan_large_trades: disabled via WHALE_SCANNER_ENABLED=0")
+        _save_json(WHALE_ALERTS_FILE, {
+            "status": "disabled",
+            "generated_at": now_iso,
+            "alerts": [],
+        })
+        return []
+
+    # ------------------------------------------------------------------
+    # Fetch from CLOB trades endpoint.
+    # We request without auth; the endpoint is public for recent trades.
+    # The CLOB API does not support a server-side size_gt filter reliably,
+    # so we fetch the last page and filter client-side.
+    # ------------------------------------------------------------------
+    raw_trades: list[dict[str, Any]] | None = None
+    endpoints = [
+        CLOB_TRADES_URL,
+        "https://data-api.polymarket.com/trades",  # fallback mirror
+    ]
+    last_error = "no endpoints tried"
+    for endpoint in endpoints:
+        try:
+            params = {
+                "limit": "500",
+                "taker_order_id": "",
+                "maker_order_id": "",
+                "market": "",
+                "maker": "",
+                "taker": "",
+            }
+            url_with_params = f"{endpoint}?{urllib.parse.urlencode({k: v for k, v in params.items() if v != ''})}&limit=500"
+            req = urllib.request.Request(url_with_params, headers=_REQUEST_HEADERS)
+            with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT, context=_SSL_CTX) as resp:
+                status_code = resp.status
+                if status_code in (403, 429):
+                    last_error = f"HTTP {status_code} from {endpoint}"
+                    logger.warning("scan_large_trades: %s", last_error)
+                    continue
+                body = resp.read().decode("utf-8")
+                parsed = json.loads(body)
+                # CLOB wraps in {"data": [...]} or returns a bare list
+                if isinstance(parsed, dict) and isinstance(parsed.get("data"), list):
+                    raw_trades = parsed["data"]
+                elif isinstance(parsed, list):
+                    raw_trades = parsed
+                else:
+                    last_error = f"unexpected response shape from {endpoint}"
+                    logger.warning("scan_large_trades: %s", last_error)
+                    continue
+                break  # success
+        except urllib.error.HTTPError as exc:
+            last_error = f"HTTP {exc.code} from {endpoint}"
+            logger.warning("scan_large_trades: %s", last_error)
+            if exc.code in (403, 429):
+                continue  # try fallback
+        except urllib.error.URLError as exc:
+            last_error = f"URLError from {endpoint}: {exc.reason}"
+            logger.warning("scan_large_trades: %s", last_error)
+        except Exception as exc:
+            last_error = f"fetch error from {endpoint}: {exc}"
+            logger.warning("scan_large_trades: %s", last_error)
+
+    if raw_trades is None:
+        return _write_unavailable(last_error)
+
+    # ------------------------------------------------------------------
+    # Count wallet appearances across all returned trades (freshness heuristic)
+    # ------------------------------------------------------------------
+    wallet_counts: dict[str, int] = {}
+    for t in raw_trades:
+        for field in ("taker", "maker", "transactorAddress", "proxyWallet"):
+            w = str(t.get(field) or "").lower().strip()
+            if len(w) >= 10:
+                wallet_counts[w] = wallet_counts.get(w, 0) + 1
+
+    # ------------------------------------------------------------------
+    # Filter & classify large trades
+    # ------------------------------------------------------------------
+    alerts: list[dict[str, Any]] = []
+    for t in raw_trades:
+        try:
+            # Normalise field names — CLOB uses camelCase; Data API uses snake_case
+            size = _safe_float(
+                t.get("size") or t.get("outcomeTokensTraded") or t.get("amount")
+            )
+            price = _safe_float(
+                t.get("price") or t.get("outcomePrice")
+            )
+            usdc_value = size * price
+            if usdc_value < threshold_usdc:
+                continue  # below threshold
+
+            # Determine alert tier
+            if usdc_value > 50_000:
+                alert_level = "WHALE"
+            elif usdc_value > 10_000:
+                alert_level = "SHARK"
+            else:
+                alert_level = "DOLPHIN"
+
+            # Wallet: prefer taker (aggressor), fall back to maker / proxy
+            wallet = str(
+                t.get("taker") or t.get("maker")
+                or t.get("transactorAddress") or t.get("proxyWallet") or ""
+            ).lower().strip()
+
+            # Market ID
+            market_id = str(
+                t.get("market") or t.get("marketId")
+                or t.get("condition_id") or t.get("conditionId") or ""
+            )
+
+            # Side: CLOB uses "BUY"/"SELL"; Data API uses "YES"/"NO" sometimes
+            side_raw = str(t.get("side") or t.get("type") or "").upper()
+            if side_raw in ("BUY", "SELL"):
+                side = side_raw
+            elif side_raw in ("YES", "LONG"):
+                side = "BUY"
+            elif side_raw in ("NO", "SHORT"):
+                side = "SELL"
+            else:
+                side = "BUY"  # default — CLOB taker is usually buyer
+
+            # Timestamp
+            ts_raw = (
+                t.get("timestamp") or t.get("createdAt")
+                or t.get("matchTime") or t.get("created_at") or ""
+            )
+            if ts_raw:
+                try:
+                    ts_val = float(ts_raw)
+                    # Unix seconds or millis
+                    if ts_val > 1e12:
+                        ts_val /= 1000.0
+                    timestamp = datetime.fromtimestamp(ts_val, tz=timezone.utc).isoformat()
+                except (ValueError, TypeError, OSError):
+                    timestamp = str(ts_raw)
+            else:
+                timestamp = now_iso
+
+            is_fresh_wallet = wallet_counts.get(wallet, 0) < 10
+
+            alerts.append({
+                "wallet": wallet,
+                "market_id": market_id,
+                "side": side,
+                "size": round(size, 6),
+                "price": round(price, 6),
+                "usdc_value": round(usdc_value, 2),
+                "timestamp": timestamp,
+                "alert_level": alert_level,
+                "is_fresh_wallet": is_fresh_wallet,
+            })
+
+        except Exception as exc:
+            logger.debug("scan_large_trades: skipping trade record — %s", exc)
+            continue
+
+    # Highest value first
+    alerts.sort(key=lambda a: a["usdc_value"], reverse=True)
+
+    payload = {
+        "status": "ok",
+        "generated_at": now_iso,
+        "threshold_usdc": threshold_usdc,
+        "total_raw_trades": len(raw_trades),
+        "total_alerts": len(alerts),
+        "alerts": alerts,
+    }
+    _save_json(WHALE_ALERTS_FILE, payload)
+    logger.info(
+        "scan_large_trades: %d large trades (>$%.0f) found from %d raw trades; written to %s",
+        len(alerts), threshold_usdc, len(raw_trades), WHALE_ALERTS_FILE,
+    )
+    return alerts
 
 
 def scan_whales(top_n: int = 20) -> dict[str, Any]:
