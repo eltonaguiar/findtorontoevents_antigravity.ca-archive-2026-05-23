@@ -2229,6 +2229,13 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "ml_bg_system_b"),
 
     # END Dragger Quarantine
+
+    # ── 2026-05-16 stocks_rsi2_pullback EQUITY: RSI(2) dead on live stocks ──
+    # Closed-ledger: n=37, WR=38%, PF=0.97 (sub-45% charter floor, PF<1.0).
+    # Same RSI(2) Connors/Alvarez pattern as forex_rsi2_mean_reversion (already
+    # blocked in BLOCKED_STRATEGIES). All 37 picks are LONG; still actively
+    # emitting as of 2026-05-16. n=37 exceeds kill threshold (n>=30).
+    ("EQUITY", "stocks_rsi2_pullback"),
 }
 
 
