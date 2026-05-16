@@ -1304,6 +1304,35 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     except Exception:
         pass  # fail-open: net-of-cost calc never breaks pick generation
 
+    # ── ETF QUALITY FILTERS (2026-05-16, opt-in) ─────────────────────────────
+    # Filter 1 — RS vs SPY:  ETF pick must show >= ETF_RS_THRESHOLD (default 2%)
+    #             20-day outperformance vs SPY.  Kill-switch: ETF_RS_FILTER_ENABLED=0
+    # Filter 2 — Volume Surge: volume_ratio must be >= ETF_VOLUME_SURGE_MIN (1.3).
+    #             Kill-switch: ETF_VOLUME_SURGE_ENABLED=0
+    # Both filters fail-open (missing data → pass).  On rejection, score is
+    # zeroed and _etf_quality_filtered=True is tagged — no exception is raised.
+    _etf_quality_filtered = False
+    _etf_quality_reasons: list = []
+    if asset_class == "etf":
+        try:
+            from alpha_engine.etf_quality_filters import apply_etf_quality_filters as _etf_qf
+        except ImportError:
+            try:
+                from etf_quality_filters import apply_etf_quality_filters as _etf_qf
+            except ImportError:
+                _etf_qf = None
+        if _etf_qf is not None:
+            try:
+                score, _etf_quality_filtered, _etf_quality_reasons = _etf_qf(pick, score)
+                if _etf_quality_filtered:
+                    log.info(
+                        "[etf_quality_filters] %s zeroed by ETF quality filters: %s",
+                        sym, "; ".join(_etf_quality_reasons),
+                    )
+            except Exception as _etf_exc:
+                log.warning("[etf_quality_filters] apply_etf_quality_filters error "
+                            "(fail-open): %s", _etf_exc)
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -1332,6 +1361,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "ml_quality_shadow": _ml_quality_shadow,
         "net_pnl_estimate_pct": _net_pnl_est,
         "transaction_cost_pct": _tc_pct,
+        "_etf_quality_filtered": _etf_quality_filtered,
+        "_etf_quality_reasons": _etf_quality_reasons if _etf_quality_reasons else None,
     }
 
 

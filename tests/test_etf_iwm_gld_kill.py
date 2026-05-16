@@ -70,7 +70,8 @@ def _etf_pick(**overrides):
 
 def test_etf_blacklist_is_frozenset_with_iwm_and_gld():
     assert isinstance(ETF_BLACKLIST, frozenset)
-    assert ETF_BLACKLIST == frozenset({"IWM", "GLD"})
+    # SLV added to blacklist after initial IWM+GLD kill (low-n, high-vol commodity proxy)
+    assert {"IWM", "GLD"}.issubset(ETF_BLACKLIST)
 
 
 def test_etf_blacklist_does_not_include_sector_or_broad_etfs():

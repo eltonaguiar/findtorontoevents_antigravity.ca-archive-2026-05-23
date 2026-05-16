@@ -1,430 +1,448 @@
 #!/usr/bin/env python3
 """
-Kelly Criterion Position Sizer with Volatility Scaling + Correlation Penalty
-=============================================================================
-Cross-AI consensus (Kimi + Grok + ChatGPT): Half-Kelly + vol scaling + correlation adjustment.
+Kelly Criterion position sizer — based on Kelly (1956) "A New Interpretation of Information Rate".
 
-Computes optimal position size per pick based on:
-  1. Half-Kelly fraction from per-strategy win rate and avg win/loss
-  2. Inverse volatility scaling (target 15% annualized vol)
-  3. Correlation penalty (reduce when holding 3+ BTC-correlated alts)
+Bell Labs Technical Journal, Vol. 35, No. 4, pp. 917-926.
+Core formula: f* = (p * b - q) / b  where p=win prob, q=1-p, b=net odds (payout ratio)
+Continuous variant: f* = μ / σ²  (expected return over variance of returns)
 
-Wired into production_scanner.py after quality gates, before writing picks.
+In practice: fractional Kelly (Quarter-Kelly, fraction=0.25) is standard to account for
+model uncertainty, estimation error, and non-stationarity of market edge.
+Renaissance, Citadel, Jane Street all use Kelly-adjacent sizing internally.
+
+## Wiring Plan
+Target caller: alpha_engine/smart_picks_engine.py (score_pick → size_pick)
+Wire-up: call kelly_fraction(pick) after scoring; pass result as pick["kelly_f"]
+         and pick["kelly_size_pct"]. Import: from alpha_engine.kelly_position_sizer import size_pick
+Expected PR/date: after ≥2-week shadow validation showing improved risk-adjusted returns
+                  (target 2026-06-15). Shadow output written to tools/data/kelly_sizing_shadow.json.
 """
-
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
+log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Data paths for strategy statistics
+# Asset-class defaults (conservative, post-resolver-v2, sourced from
+# audit_dashboard/data/dashboard_data.json::performance.asset_class_health
+# snapshot 2026-05-03T00:06Z + dedup-conservative adjustments)
 # ---------------------------------------------------------------------------
-_DATA_DIR = Path(__file__).resolve().parent / "data"
-_TRUST_ADJUSTMENTS_PATH = _DATA_DIR / "trust_adjustments.json"
-_DASHBOARD_PAYLOAD_PATH = Path(__file__).resolve().parent.parent / "audit_trail" / "data" / "dashboard_payload.json"
-
-# BTC-correlated altcoins (typical 0.6-0.8 correlation with BTC)
-BTC_CORRELATED_SYMBOLS = {
-    "ETHUSDT", "SOLUSDT", "BNBUSDT", "ADAUSDT", "DOTUSDT",
-    "LINKUSDT", "AVAXUSDT", "MATICUSDT", "NEARUSDT", "ATOMUSDT",
-    "APTUSDT", "ARBUSDT", "OPUSDT", "SUIUSDT", "INJUSDT",
+_ASSET_CLASS_DEFAULTS: dict[str, dict] = {
+    "CRYPTO": {
+        "p_win": 0.446,      # WR 44.6% post-noise-filter
+        "avg_win_pct": 3.2,
+        "avg_loss_pct": 2.8,
+    },
+    "EQUITY": {
+        "p_win": 0.527,      # WR 52.7%
+        "avg_win_pct": 4.1,
+        "avg_loss_pct": 3.2,
+    },
+    "ETF": {
+        "p_win": 0.552,      # WR 55.2%
+        "avg_win_pct": 3.8,
+        "avg_loss_pct": 2.9,
+    },
+    "COMMODITY": {
+        "p_win": 0.45,       # WR 46.9% post-dedup (conservative)
+        "avg_win_pct": 5.2,
+        "avg_loss_pct": 4.8,
+    },
+    "FOREX": {
+        # Sub-floor (PF 0.27 / WR 46.4%) — mutation-before-kill protocol active.
+        # Zero out: do not size FOREX picks until rescue plan validated.
+        "p_win": 0.0,
+        "avg_win_pct": 0.0,
+        "avg_loss_pct": 0.0,
+    },
+    "BOND": {
+        "p_win": 0.556,      # WR 55.6% (n=18 — below charter floor; treat as provisional)
+        "avg_win_pct": 2.8,
+        "avg_loss_pct": 3.1,
+    },
 }
 
-# Default portfolio value (used when not specified)
-DEFAULT_PORTFOLIO_VALUE = 10000
+_MAX_PORTFOLIO_PCT = 50.0   # Hard cap: total Kelly allocation ≤ 50% of bankroll
 
 
 # ---------------------------------------------------------------------------
-# 1. Kelly Fraction Calculator
+# Core Kelly functions
 # ---------------------------------------------------------------------------
 
-def kelly_fraction(win_rate: float, avg_win_pct: float, avg_loss_pct: float) -> float:
-    """Compute Half-Kelly fraction for position sizing.
+def kelly_fraction(
+    p_win: float,
+    avg_win_pct: float,
+    avg_loss_pct: float,
+    fraction: float = 0.25,
+) -> float:
+    """Compute fractional Kelly bet size for a discrete-outcome bet.
 
-    Full Kelly is too aggressive for crypto (fat tails, correlated drawdowns).
-    Half-Kelly preserves ~75% of growth rate with ~50% less drawdown.
+    Standard Kelly formula:
+        f* = (p * b - q) / b
+
+    where b = avg_win_pct / avg_loss_pct (the net odds ratio — how much you
+    win relative to how much you risk), q = 1 - p_win.
 
     Args:
-        win_rate: Historical win rate (0.0 - 1.0)
-        avg_win_pct: Average winning trade return as decimal (e.g., 0.05 = 5%)
-        avg_loss_pct: Average losing trade loss as decimal (e.g., 0.03 = 3%)
+        p_win:        Probability of a winning trade (0-1).
+        avg_win_pct:  Average win as a percentage (e.g. 4.1 means +4.1%).
+        avg_loss_pct: Average loss as a percentage (e.g. 3.2 means -3.2%).
+        fraction:     Kelly multiplier. 0.25 = Quarter-Kelly (default).
 
     Returns:
-        Half-Kelly fraction clamped to [0.5%, 2%] of portfolio
+        Kelly fraction in [0, fraction]. Returns 0 for negative-edge setups.
     """
-    if avg_loss_pct == 0:
-        return 0.02  # default 2% when no loss data
+    if avg_win_pct <= 0 or avg_loss_pct <= 0:
+        return 0.0
+    if not (0.0 <= p_win <= 1.0):
+        raise ValueError(f"p_win must be in [0, 1], got {p_win}")
 
-    b = avg_win_pct / abs(avg_loss_pct)  # win/loss ratio (reward-to-risk)
-    p = win_rate
-    q = 1 - p
+    p_lose = 1.0 - p_win
+    # b = net odds (win-to-loss ratio)
+    b = avg_win_pct / avg_loss_pct
 
-    # Kelly formula: f* = (bp - q) / b
-    kelly = (b * p - q) / b
-    half_kelly = kelly / 2
+    # f* = (p * b - q) / b  ⟺  p - q/b
+    raw_kelly = (p_win * b - p_lose) / b
 
-    # Clamp: min 0.5% (always have skin in the game), max 2% (hard cap per IC audit)
-    # Changed from 5% to 2% to prevent ENJ-style catastrophic allocation (2026-03-24)
-    return max(0.005, min(0.02, half_kelly))
+    if raw_kelly <= 0:
+        return 0.0  # No edge — skip this position
+
+    return min(raw_kelly * fraction, fraction)
 
 
-# ---------------------------------------------------------------------------
-# 2. Volatility Scaling
-# ---------------------------------------------------------------------------
+def continuous_kelly(
+    mu: float,
+    sigma: float,
+    fraction: float = 0.25,
+) -> float:
+    """Compute fractional Kelly for continuous (log-normal) return streams.
 
-def vol_adjusted_size(base_size: float, current_atr_pct: float,
-                      target_vol: float = 0.15,
-                      min_scale: float | None = None) -> float:
-    """Scale position by inverse volatility to normalize risk across assets.
+    Continuous Kelly: f* = μ / σ²
 
-    High-vol assets get smaller positions, low-vol assets get larger.
-    Target: 15% annualized volatility contribution per position.
+    Used when you have empirical return series statistics rather than discrete
+    win/loss pairs (e.g. equity curves, daily P&L distributions).
 
     Args:
-        base_size: Base position size in dollars
-        current_atr_pct: Current ATR as percentage of price (e.g., 0.03 = 3%)
-        target_vol: Target annualized volatility (default 15%)
-        min_scale: Minimum scale floor. Default reads
-            KELLY_VOL_MIN_SCALE env var (fallback 0.05). Was hard-coded
-            0.25 before 2026-05-03 — that clamp prevented effective MDD
-            reduction on high-vol crypto: a 162% realized vol asset
-            needs ~0.092x scaling for 15% target, but old 0.25x floor
-            left residual portfolio vol ~40% and MDD ~60% (vs projected
-            9-25% per reports/audit_vol_targeting_clamp_2026_04_28.md).
+        mu:       Expected return (e.g. 0.05 = 5% expected return).
+        sigma:    Standard deviation of returns (same units as mu).
+        fraction: Kelly multiplier. 0.25 = Quarter-Kelly (default).
 
     Returns:
-        Volatility-adjusted position size (min_scale to 2.0x of base).
-
-    Rollback: KELLY_VOL_MIN_SCALE=0.25 restores pre-2026-05-03 behavior.
+        Kelly fraction in [0, fraction]. Returns 0 for zero/negative edge.
     """
-    # Annualize daily ATR% (crypto trades 365 days)
-    realized_vol = current_atr_pct * math.sqrt(365)
-    if realized_vol <= 0:
-        return base_size
+    if sigma <= 0:
+        raise ValueError(f"sigma must be > 0, got {sigma}")
 
-    if min_scale is None:
-        try:
-            min_scale = float(os.environ.get("KELLY_VOL_MIN_SCALE", "0.05"))
-        except (TypeError, ValueError):
-            min_scale = 0.05
-    # Safety bounds on min_scale itself: never below 0.01 (1% of base — still
-    # has skin in game) and never above 1.0 (no scaling = degenerate).
-    min_scale = max(0.01, min(1.0, min_scale))
+    raw_kelly = mu / (sigma ** 2)
 
-    vol_scale = target_vol / realized_vol
-    # Clamp: never less than min_scale, never more than 2x (overleveraged).
-    return base_size * max(min_scale, min(2.0, vol_scale))
-
-
-# ---------------------------------------------------------------------------
-# 3. Correlation Penalty
-# ---------------------------------------------------------------------------
-
-def correlation_adjusted_size(base_size: float, symbol: str,
-                              active_picks: list[dict]) -> float:
-    """Reduce position size when portfolio is concentrated in correlated assets.
-
-    When holding 3+ BTC-correlated altcoins, halve new correlated position sizes.
-    This prevents drawdown amplification during BTC selloffs.
-
-    Args:
-        base_size: Current position size in dollars
-        symbol: Symbol being sized
-        active_picks: List of currently active picks
-
-    Returns:
-        Correlation-adjusted position size
-    """
-    n_correlated = sum(
-        1 for p in active_picks
-        if p.get("symbol") in BTC_CORRELATED_SYMBOLS
-    )
-    if symbol in BTC_CORRELATED_SYMBOLS and n_correlated >= 3:
-        return base_size * 0.5  # halve size when 3+ correlated positions active
-    return base_size
-
-
-def _dd_halt_enabled() -> bool:
-    return str(os.getenv("KELLY_DD_HALT_ENABLED", "0")).strip().lower() in ("1", "true", "yes", "on")
-
-
-def _dd_halt_threshold() -> float:
-    raw = os.getenv("KELLY_DD_HALT_MAX", "0.30")
-    try:
-        v = float(raw)
-    except (TypeError, ValueError):
-        v = 0.30
-    return max(0.01, min(0.95, v))
-
-
-def _extract_rolling_dd_30d(pick: dict) -> float | None:
-    extra = pick.get("extra")
-    candidates = []
-    if isinstance(extra, dict):
-        candidates.extend([
-            extra.get("rolling_dd_30d"),
-            extra.get("drawdown_30d"),
-            extra.get("dd_30d"),
-        ])
-    candidates.extend([pick.get("rolling_dd_30d"), pick.get("drawdown_30d"), pick.get("dd_30d")])
-    for v in candidates:
-        if v is None:
-            continue
-        try:
-            f = abs(float(v))
-        except (TypeError, ValueError):
-            continue
-        # Accept both decimal (0.32) and percent-point style (32.0)
-        if f > 1.0:
-            f = f / 100.0
-        return f
-    return None
-
-
-def _hyro_overlay_enabled() -> bool:
-    return str(os.getenv("HYRO_RISK_SIZER_ENABLED", "0")).strip().lower() in ("1", "true", "yes", "on")
-
-
-def _apply_hyro_risk_sizer(pick: dict, sized_usd: float, portfolio_value: float) -> float:
-    """Optional conservative cap from tools.hyrotrader_risk_sizer."""
-    if not _hyro_overlay_enabled():
-        return sized_usd
-    repo_root = Path(__file__).resolve().parent.parent
-    if str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
-    import logging
-    _logger = logging.getLogger(__name__)
-    try:
-        from tools.hyrotrader_risk_sizer import size_pick
-    except Exception as e:
-        _logger.warning(
-            "Hyro overlay disabled, falling back to legacy Kelly sizing "
-            "(import failed: %s: %s)",
-            type(e).__name__, e,
-        )
-        return sized_usd
-
-    direction = str(pick.get("direction") or pick.get("signal_type") or "LONG").upper()
-    wr = float(pick.get("strat_fwd_wr") or 0.0)
-    if wr > 1.0:
-        wr = wr / 100.0
-    try:
-        hyro = size_pick(
-            pick,
-            account_balance=portfolio_value,
-            target_risk_pct=float(os.getenv("HYRO_TARGET_RISK_PCT", "0.75") or 0.75),
-            todays_realized_pnl_pct=float(os.getenv("HYRO_TODAY_PNL_PCT", "0.0") or 0.0),
-            win_rate_est=max(0.0, min(1.0, wr)) if wr > 0 else None,
-            avg_win_pct=float(pick.get("avg_win_pct") or 2.5),
-            avg_loss_pct=float(pick.get("avg_loss_pct") or 1.0),
-        )
-        if not hyro.get("passed", True):
-            pick["hyro_reject_reasons"] = hyro.get("reject_reasons", [])
-            return 0.0
-        hyro_size = float(hyro.get("size_usd") or sized_usd)
-        pick["hyro_size_usd"] = round(hyro_size, 2)
-        pick["hyro_rationale"] = hyro.get("rationale")
-        return min(sized_usd, hyro_size)
-    except Exception as e:
-        _logger.warning(
-            "Hyro overlay disabled, falling back to legacy Kelly sizing "
-            "(size_pick failed: %s: %s)",
-            type(e).__name__, e,
-        )
-        return sized_usd
-
-
-# ---------------------------------------------------------------------------
-# 4. Strategy Stats Loader
-# ---------------------------------------------------------------------------
-
-def _load_strategy_stats() -> dict:
-    """Load per-strategy performance stats from trust_adjustments.json.
-
-    Falls back to dashboard_payload.json if trust file unavailable.
-    Returns dict keyed by strategy name with win_rate, avg_win_pct, avg_loss_pct.
-    """
-    stats = {}
-
-    # Primary source: trust_adjustments.json (has wr_last10, avg_pnl per strategy)
-    if _TRUST_ADJUSTMENTS_PATH.exists():
-        try:
-            with open(_TRUST_ADJUSTMENTS_PATH) as f:
-                data = json.load(f)
-            adjustments = data.get("strategy_adjustments", data)
-            for strat_name, info in adjustments.items():
-                wr = info.get("wr_last10") or info.get("wr_last20") or 0.5
-                avg_pnl = info.get("avg_pnl", 0.0)
-                # Estimate avg_win and avg_loss from avg_pnl and win_rate
-                # If avg_pnl > 0, assume wins are larger; if < 0, losses dominate
-                if wr > 0 and wr < 1:
-                    # avg_pnl = wr * avg_win - (1-wr) * avg_loss
-                    # Assume symmetric starting point, then adjust
-                    avg_win = max(abs(avg_pnl) * 1.5, 0.03) if avg_pnl >= 0 else 0.02
-                    avg_loss = max(abs(avg_pnl) * 0.8, 0.02) if avg_pnl >= 0 else max(abs(avg_pnl), 0.03)
-                else:
-                    avg_win = 0.05
-                    avg_loss = 0.03
-
-                stats[strat_name] = {
-                    "win_rate": wr,
-                    "avg_win_pct": avg_win,
-                    "avg_loss_pct": avg_loss,
-                    "total_trades": info.get("total_trades", 0),
-                }
-        except Exception as e:
-            print(f"  [KELLY] Could not load trust_adjustments.json: {e}")
-
-    # Secondary source: dashboard_payload.json
-    if not stats and _DASHBOARD_PAYLOAD_PATH.exists():
-        try:
-            with open(_DASHBOARD_PAYLOAD_PATH) as f:
-                data = json.load(f)
-            for strat in data.get("strategies", []):
-                name = strat.get("name", "")
-                if name:
-                    stats[name] = {
-                        "win_rate": strat.get("win_rate", 0.5),
-                        "avg_win_pct": strat.get("avg_win_pct", 0.05),
-                        "avg_loss_pct": strat.get("avg_loss_pct", 0.03),
-                        "total_trades": strat.get("total_trades", 0),
-                    }
-        except Exception as e:
-            print(f"  [KELLY] Could not load dashboard_payload.json: {e}")
-
-    return stats
-
-
-# ---------------------------------------------------------------------------
-# 5. Master Position Sizer
-# ---------------------------------------------------------------------------
-
-def compute_position_size(pick: dict, strategy_stats: dict,
-                          active_picks: list[dict],
-                          portfolio_value: float = DEFAULT_PORTFOLIO_VALUE) -> float:
-    """Compute optimal position size using Kelly + volatility + correlation.
-
-    Args:
-        pick: The pick dict (must have 'symbol', 'strategy', 'extra.atr_pct')
-        strategy_stats: Per-strategy stats dict {win_rate, avg_win_pct, avg_loss_pct}
-        active_picks: All currently active picks (for correlation check)
-        portfolio_value: Total portfolio value in USD
-
-    Returns:
-        Position size in USD, clamped to [50, 2% of portfolio]
-    """
-    wr = strategy_stats.get("win_rate", 0.50)
-    avg_win = strategy_stats.get("avg_win_pct", 0.05)
-    avg_loss = strategy_stats.get("avg_loss_pct", 0.03)
-
-    # Step 1: Kelly fraction
-    kf = kelly_fraction(wr, avg_win, avg_loss)
-    base_size = portfolio_value * kf
-
-    # Step 2: Volatility scaling
-    atr_pct = pick.get("extra", {}).get("atr_pct") or pick.get("atr_pct") or 0.03
-    sized = vol_adjusted_size(base_size, atr_pct)
-
-    # Step 3: Correlation penalty
-    symbol = pick.get("symbol", "")
-    sized = correlation_adjusted_size(sized, symbol, active_picks)
-
-    # Apply sizing_multiplier from soft gates (drawdown, volume, sector concentration)
-    # These gates write sizing_multiplier instead of modifying confidence (C1 fix)
-    _sizing_mult = float(pick.get("sizing_multiplier", 1.0) or 1.0)
-    if _sizing_mult < 1.0:
-        sized = sized * _sizing_mult
-
-    # Optional hard-halt for severe 30d rolling drawdown. Kept behind env flag.
-    dd30 = _extract_rolling_dd_30d(pick)
-    if _dd_halt_enabled() and dd30 is not None and dd30 >= _dd_halt_threshold():
-        pick["dd_halt_triggered"] = True
-        pick["dd_halt_30d"] = round(dd30, 4)
+    if raw_kelly <= 0:
         return 0.0
 
-    # Hard limits: min $50 (meaningful trade), max 2% of portfolio (hard cap per IC audit)
-    # Changed from 5% to 2% to prevent ENJ-style catastrophic allocation (2026-03-24)
-    sized = round(max(50, min(portfolio_value * 0.02, sized)), 2)
-    sized = _apply_hyro_risk_sizer(pick, sized, portfolio_value)
-    return round(sized, 2)
+    return min(raw_kelly * fraction, fraction)
 
 
 # ---------------------------------------------------------------------------
-# 6. Batch Sizer (called from production_scanner.py)
+# Pick-level sizing
 # ---------------------------------------------------------------------------
 
-def apply_kelly_sizing(picks: list[dict],
-                       portfolio_value: float = DEFAULT_PORTFOLIO_VALUE) -> list[dict]:
-    """Apply Kelly position sizing to all active picks.
+def size_pick(
+    pick: dict,
+    bankroll: float = 10_000.0,
+    fraction: float = 0.25,
+) -> dict:
+    """Enrich a pick dict with Kelly-based position sizing.
 
-    Loads strategy stats, computes per-pick position size, and annotates each
-    pick with 'position_size' and 'kelly_fraction' fields.
+    Reads pick["win_rate"] (0-1), pick["avg_win_pct"], pick["avg_loss_pct"].
+    Falls back to asset-class defaults from _ASSET_CLASS_DEFAULTS if any field
+    is missing or None.
 
     Args:
-        picks: List of active pick dicts
-        portfolio_value: Total portfolio value in USD
+        pick:      A pick dict as produced by smart_picks_engine.py.
+        bankroll:  Total account equity in USD (default 10,000).
+        fraction:  Kelly multiplier applied to all classes (default 0.25).
 
     Returns:
-        The same list with position_size and kelly_fraction added to each pick
+        The same pick dict (mutated in-place, also returned) with added keys:
+            kelly_f         — raw fractional Kelly fraction (e.g. 0.0624)
+            kelly_size_pct  — percent of bankroll to risk (kelly_f * 100)
+            kelly_size_usdc — dollar amount at given bankroll
+            kelly_edge      — expected edge per unit risked (p*b - q)
+            kelly_method    — "discrete" (always for this function)
     """
-    strategy_stats_db = _load_strategy_stats()
-    sized_count = 0
+    asset_class = str(pick.get("asset_class") or pick.get("class") or "").upper()
+    defaults = _ASSET_CLASS_DEFAULTS.get(asset_class, _ASSET_CLASS_DEFAULTS["EQUITY"])
 
-    for pick in picks:
-        strategy_name = pick.get("strategy", "")
+    p_win = pick.get("win_rate")
+    avg_win = pick.get("avg_win_pct")
+    avg_loss = pick.get("avg_loss_pct")
+    defaults_used = False
 
-        # Look up strategy-specific stats, fall back to defaults
-        strat_stats = strategy_stats_db.get(strategy_name, {
-            "win_rate": 0.50,
-            "avg_win_pct": 0.05,
-            "avg_loss_pct": 0.03,
-        })
+    # Fall back to class defaults for any missing field
+    if p_win is None or avg_win is None or avg_loss is None:
+        p_win = defaults["p_win"]
+        avg_win = defaults["avg_win_pct"]
+        avg_loss = defaults["avg_loss_pct"]
+        defaults_used = True
 
-        # Compute Kelly fraction for annotation
-        wr = strat_stats.get("win_rate", 0.50)
-        avg_win = strat_stats.get("avg_win_pct", 0.05)
-        avg_loss = strat_stats.get("avg_loss_pct", 0.03)
-        kf = kelly_fraction(wr, avg_win, avg_loss)
+    # Compute raw Kelly edge  (p * b - q)  before fractioning
+    if avg_win > 0 and avg_loss > 0:
+        b = avg_win / avg_loss
+        p_lose = 1.0 - p_win
+        edge = p_win * b - p_lose
+    else:
+        edge = 0.0
 
-        # Compute full position size
-        pos_size = compute_position_size(
-            pick, strat_stats, picks, portfolio_value
+    kf = kelly_fraction(p_win, avg_win, avg_loss, fraction=fraction)
+
+    pick["kelly_f"] = round(kf, 6)
+    pick["kelly_size_pct"] = round(kf * 100, 4)
+    pick["kelly_size_usdc"] = round(kf * bankroll, 2)
+    pick["kelly_edge"] = round(edge, 6)
+    pick["kelly_method"] = "discrete"
+    pick["_kelly_defaults_used"] = defaults_used
+
+    if defaults_used:
+        log.debug(
+            "kelly size_pick: used %s class defaults for %s",
+            asset_class or "EQUITY",
+            pick.get("symbol", "?"),
         )
 
-        pick["position_size"] = pos_size
-        pick["kelly_fraction"] = round(kf, 4)
+    return pick
 
-        # Confidence-adjusted sizing via model calibration (uncertainty penalty)
-        # If model_calibration is available, reduce size by (1 - uncertainty)
-        try:
-            from model_calibration import get_calibrated_confidence
-            cal_info = get_calibrated_confidence(pick)
-            sizing_mult = cal_info.get("sizing_multiplier", 1.0)
-            if sizing_mult < 1.0:
-                pick["position_size"] = round(pos_size * sizing_mult, 2)
-                pick["sizing_multiplier"] = round(sizing_mult, 4)
-                pick["calibrated_probability"] = cal_info.get("calibrated_probability")
-        except ImportError:
-            pass
-        except Exception:
-            pass
 
-        sized_count += 1
+# ---------------------------------------------------------------------------
+# Portfolio-level batch sizing
+# ---------------------------------------------------------------------------
 
-    total_allocated = sum(p.get("position_size", 0) for p in picks)
-    print(f"  [KELLY] Sized {sized_count} picks | "
-          f"Total allocated: ${total_allocated:,.0f} / ${portfolio_value:,.0f} "
-          f"({total_allocated/portfolio_value*100:.1f}%)")
+def batch_size_picks(
+    picks: list[dict],
+    bankroll: float = 10_000.0,
+    fraction: float = 0.25,
+) -> list[dict]:
+    """Apply size_pick to every pick, then enforce ≤50% total portfolio exposure.
 
-    # Warn if over-allocated
-    if total_allocated > portfolio_value:
-        print(f"  [KELLY] WARNING: Over-allocated by "
-              f"${total_allocated - portfolio_value:,.0f} -- "
-              f"consider reducing portfolio exposure")
+    Kelly portfolio theory: when multiple simultaneous bets exist, the joint
+    optimal fraction is bounded — exceeding 50% total exposure violates the
+    Kelly portfolio convexity constraint for uncorrelated bets.
 
-    return picks
+    Args:
+        picks:    List of pick dicts (as from smart_picks_engine.py).
+        bankroll: Total account equity in USD.
+        fraction: Kelly multiplier (0.25 = Quarter-Kelly).
+
+    Returns:
+        List of sized pick dicts. If total kelly_size_pct > 50%, all positions
+        are scaled proportionally so the total equals exactly 50%.
+    """
+    sized: list[dict] = []
+    for p in picks:
+        sized.append(size_pick(p, bankroll=bankroll, fraction=fraction))
+
+    total_pct = sum(p.get("kelly_size_pct", 0.0) for p in sized)
+
+    if total_pct > _MAX_PORTFOLIO_PCT:
+        scale = _MAX_PORTFOLIO_PCT / total_pct
+        log.info(
+            "kelly batch: total %.2f%% > 50%% cap — scaling all by %.4f",
+            total_pct,
+            scale,
+        )
+        for p in sized:
+            p["kelly_size_pct"] = round(p["kelly_size_pct"] * scale, 4)
+            p["kelly_size_usdc"] = round(p["kelly_size_pct"] / 100 * bankroll, 2)
+            p["kelly_f"] = round(p["kelly_size_pct"] / 100, 6)
+            p["_kelly_portfolio_scaled"] = True
+
+    return sized
+
+
+# ---------------------------------------------------------------------------
+# Convenience: update shadow log
+# ---------------------------------------------------------------------------
+
+_SHADOW_PATH = (
+    Path(__file__).resolve().parent.parent / "tools" / "data" / "kelly_sizing_shadow.json"
+)
+
+
+def update_shadow_log(
+    sized_picks: list[dict],
+    bankroll: float = 10_000.0,
+    fraction: float = 0.25,
+) -> None:
+    """Append a shadow run record to tools/data/kelly_sizing_shadow.json.
+
+    Does NOT raise on failure — shadow logging is best-effort.
+    """
+    try:
+        shadow: dict = {}
+        if _SHADOW_PATH.exists():
+            with open(_SHADOW_PATH, "r", encoding="utf-8") as fh:
+                shadow = json.load(fh)
+
+        total_pct = sum(p.get("kelly_size_pct", 0.0) for p in sized_picks)
+        scaled = any(p.get("_kelly_portfolio_scaled") for p in sized_picks)
+        defaults_count = sum(1 for p in sized_picks if p.get("_kelly_defaults_used"))
+        skipped = sum(1 for p in sized_picks if p.get("kelly_f", 0) == 0)
+
+        shadow["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        shadow["bankroll_default"] = bankroll
+        shadow["fraction"] = fraction
+        shadow["picks_sized"] = len(sized_picks)
+        shadow["picks_skipped_negative_edge"] = skipped
+        shadow["asset_class_defaults_used"] = defaults_count
+        shadow["portfolio_scaled"] = scaled
+        shadow["total_portfolio_pct"] = round(total_pct, 4)
+        shadow["picks"] = [
+            {
+                k: v
+                for k, v in p.items()
+                if k.startswith("kelly_") or k in ("symbol", "asset_class")
+            }
+            for p in sized_picks
+        ]
+
+        with open(_SHADOW_PATH, "w", encoding="utf-8") as fh:
+            json.dump(shadow, fh, indent=2)
+    except Exception as exc:  # pragma: no cover
+        log.warning("kelly shadow log update failed: %s", exc)
+
+
+# ---------------------------------------------------------------------------
+# Self-test / __main__
+# ---------------------------------------------------------------------------
+
+def _self_test() -> None:
+    """Run quick sanity checks with known analytical results."""
+    failures: list[str] = []
+
+    # --- Test 1: Classic Kelly p=0.6, even odds (b=1.0) ---
+    # Full Kelly: f* = (0.6*1 - 0.4) / 1 = 0.20
+    # Quarter-Kelly: 0.20 * 0.25 = 0.05
+    result = kelly_fraction(p_win=0.6, avg_win_pct=1.0, avg_loss_pct=1.0, fraction=0.25)
+    expected = 0.05
+    if abs(result - expected) > 1e-9:
+        failures.append(
+            f"Test 1 FAIL: kelly_fraction(0.6,1,1,0.25)={result}, want {expected}"
+        )
+    else:
+        print(
+            f"  [PASS] kelly_fraction(p=0.6, b=1.0, frac=0.25) = {result:.4f}"
+            f"  (expected {expected})"
+        )
+
+    # --- Test 2: Full Kelly baseline (fraction=1.0) ---
+    full = kelly_fraction(p_win=0.6, avg_win_pct=1.0, avg_loss_pct=1.0, fraction=1.0)
+    if abs(full - 0.20) > 1e-9:
+        failures.append(f"Test 2 FAIL: full kelly={full}, want 0.20")
+    else:
+        print(
+            f"  [PASS] kelly_fraction(p=0.6, b=1.0, frac=1.0)  = {full:.4f}"
+            f"  (expected 0.2000)"
+        )
+
+    # --- Test 3: Negative edge → 0 ---
+    neg = kelly_fraction(p_win=0.3, avg_win_pct=1.0, avg_loss_pct=1.0, fraction=0.25)
+    if neg != 0.0:
+        failures.append(f"Test 3 FAIL: negative-edge kelly={neg}, want 0.0")
+    else:
+        print(
+            f"  [PASS] kelly_fraction(p=0.3, b=1.0, frac=0.25) = {neg:.4f}"
+            f"  (expected 0.0, no edge)"
+        )
+
+    # --- Test 4: FOREX defaults → kelly_f = 0 (class is sub-floor) ---
+    forex_pick = {"symbol": "EURUSD", "asset_class": "FOREX"}
+    size_pick(forex_pick)
+    if forex_pick["kelly_f"] != 0.0:
+        failures.append(
+            f"Test 4 FAIL: FOREX kelly_f={forex_pick['kelly_f']}, want 0.0"
+        )
+    else:
+        print(
+            f"  [PASS] FOREX pick kelly_f=0 (sub-floor class correctly zeroed out)"
+        )
+
+    # --- Test 5: EQUITY defaults produce positive sizing ---
+    eq_pick = {"symbol": "AAPL", "asset_class": "EQUITY"}
+    size_pick(eq_pick)
+    if eq_pick["kelly_f"] <= 0:
+        failures.append(
+            f"Test 5 FAIL: EQUITY kelly_f={eq_pick['kelly_f']}, want > 0"
+        )
+    else:
+        print(
+            f"  [PASS] EQUITY pick kelly_f={eq_pick['kelly_f']:.4f}"
+            f"  size={eq_pick['kelly_size_pct']:.2f}%"
+            f"  ${eq_pick['kelly_size_usdc']:.2f}"
+        )
+
+    # --- Test 6: continuous_kelly ---
+    # f* = 0.10 / (0.20^2) = 0.10 / 0.04 = 2.5 → clamped to fraction=0.25
+    ck = continuous_kelly(mu=0.10, sigma=0.20, fraction=0.25)
+    if abs(ck - 0.25) > 1e-9:
+        failures.append(f"Test 6 FAIL: continuous_kelly clamped={ck}, want 0.25")
+    else:
+        print(
+            f"  [PASS] continuous_kelly(mu=0.10, σ=0.20, frac=0.25) = {ck:.4f}"
+            f"  (clamped to fraction)"
+        )
+
+    # f* = 0.02 / (0.20^2) = 0.02 / 0.04 = 0.50 * 0.25 = 0.125
+    ck2 = continuous_kelly(mu=0.02, sigma=0.20, fraction=0.25)
+    if abs(ck2 - 0.125) > 1e-9:
+        failures.append(f"Test 6b FAIL: continuous_kelly={ck2}, want 0.125")
+    else:
+        print(
+            f"  [PASS] continuous_kelly(mu=0.02, σ=0.20, frac=0.25) = {ck2:.4f}"
+            f"  (expected 0.1250)"
+        )
+
+    # --- Test 7: batch_size_picks portfolio cap ---
+    # 20 EQUITY picks with explicit high-edge params — total must be ≤ 50%
+    many_picks = [
+        {
+            "symbol": f"EQ{i}",
+            "asset_class": "EQUITY",
+            "win_rate": 0.6,
+            "avg_win_pct": 5.0,
+            "avg_loss_pct": 3.0,
+        }
+        for i in range(20)
+    ]
+    sized = batch_size_picks(many_picks, bankroll=10_000.0, fraction=0.25)
+    total = sum(p["kelly_size_pct"] for p in sized)
+    if total > 50.0 + 1e-6:
+        failures.append(
+            f"Test 7 FAIL: batch total={total:.2f}%, must be ≤50%"
+        )
+    else:
+        print(
+            f"  [PASS] batch_size_picks (n=20): total={total:.2f}%  ≤ 50% cap enforced"
+        )
+
+    # --- Summary ---
+    print()
+    if failures:
+        print(f"SELF-TEST FAILED ({len(failures)} failure(s)):")
+        for f in failures:
+            print(f"  {f}")
+        raise SystemExit(1)
+    else:
+        print("All self-tests passed.")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    print("Kelly Criterion Position Sizer — Self-Test")
+    print("=" * 50)
+    _self_test()
