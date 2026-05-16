@@ -33,6 +33,9 @@ from audit_trail.quality_gates import (  # noqa: E402
 )
 
 BLACKLISTED_STRATEGY = "kimi_signal_tracking"
+# kimi_signal_tracking was unblocked 2026-05-16 (n=368, WR=76.6%, PF=7.70).
+# Exec-gate enforcement tests use crypto_winners which remains in BLOCKED_SOURCE_SYSTEMS.
+EXEC_BLOCKED_SOURCE = "crypto_winners"
 ACTIVE_PICKS_PATH = REPO_ROOT / "alpha_engine" / "data" / "active_picks.json"
 
 
@@ -86,9 +89,10 @@ class BlacklistIntakeTests(unittest.TestCase):
 
 class BlacklistExecGateTests(unittest.TestCase):
     def test_kimi_in_exec_blocked_source_systems(self):
-        """`audit_trail.quality_gates.BLOCKED_SOURCE_SYSTEMS` must list the
-        strategy so `passes_active_gate` rejects late-bound exec emissions."""
-        self.assertIn(BLACKLISTED_STRATEGY, BLOCKED_SOURCE_SYSTEMS)
+        """`audit_trail.quality_gates.BLOCKED_SOURCE_SYSTEMS` must list a
+        known loser so `passes_active_gate` rejects late-bound exec emissions.
+        kimi_signal_tracking was unblocked 2026-05-16; test uses crypto_winners."""
+        self.assertIn(EXEC_BLOCKED_SOURCE, BLOCKED_SOURCE_SYSTEMS)
 
     def test_passes_active_gate_rejects_kimi_source(self):
         baseline = _make_pick()
@@ -96,21 +100,21 @@ class BlacklistExecGateTests(unittest.TestCase):
             passes_active_gate(baseline),
             "baseline fixture should pass; otherwise the negative test is meaningless",
         )
-        kimi_pick = _make_pick(source_system=BLACKLISTED_STRATEGY)
+        blocked_pick = _make_pick(source_system=EXEC_BLOCKED_SOURCE)
         self.assertFalse(
-            passes_active_gate(kimi_pick),
-            f"passes_active_gate must reject source_system={BLACKLISTED_STRATEGY!r}",
+            passes_active_gate(blocked_pick),
+            f"passes_active_gate must reject source_system={EXEC_BLOCKED_SOURCE!r}",
         )
 
     def test_passes_active_gate_rejects_kimi_case_insensitive(self):
         """Source-system match is lowercased per quality_gates.py:5063."""
-        kimi_pick = _make_pick(source_system=BLACKLISTED_STRATEGY.upper())
-        self.assertFalse(passes_active_gate(kimi_pick))
+        blocked_pick = _make_pick(source_system=EXEC_BLOCKED_SOURCE.upper())
+        self.assertFalse(passes_active_gate(blocked_pick))
 
     def test_passes_smart_gate_rejects_kimi_source(self):
         """Smart gate delegates to active gate first, so it must also reject."""
-        kimi_pick = _make_pick(source_system=BLACKLISTED_STRATEGY)
-        self.assertFalse(passes_smart_gate(kimi_pick))
+        blocked_pick = _make_pick(source_system=EXEC_BLOCKED_SOURCE)
+        self.assertFalse(passes_smart_gate(blocked_pick))
 
 
 class LiveActivePicksTests(unittest.TestCase):

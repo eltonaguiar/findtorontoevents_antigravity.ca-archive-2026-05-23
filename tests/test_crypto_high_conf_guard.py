@@ -36,7 +36,8 @@ class CryptoHighConfGuardTests(TestCase):
 
     def test_crypto_high_conf_rejected(self):
         from audit_trail.quality_gates import passes_active_gate
-        pick = self._mkpick(confidence=0.90)
+        # Gate is strictly > 0.90; use 0.91 to trigger rejection.
+        pick = self._mkpick(confidence=0.91)
         self.assertFalse(passes_active_gate(pick))
 
     def test_crypto_at_boundary_passes(self):
