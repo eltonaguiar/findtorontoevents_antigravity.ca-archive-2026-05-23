@@ -317,6 +317,34 @@ jobs:
               # Non-fatal — metadata write failure does not block the commit
           PYEOF
 
+      # A8.1 — SHAP summary plot: install lightweight deps, generate the plot,
+      # and upload as a CI artifact.  continue-on-error + || true ensure this
+      # step can NEVER fail the workflow regardless of environment.
+      - name: Install SHAP + matplotlib (A8.1)
+        if: steps.check.outputs.needs_training == 'true'
+        continue-on-error: true
+        run: |
+          pip install --no-cache-dir shap matplotlib || true
+
+      - name: Generate SHAP report (A8.1)
+        if: steps.check.outputs.needs_training == 'true'
+        continue-on-error: true
+        run: |
+          python tools/generate_shap_report.py --model ml_consensus || echo "SHAP generation skipped"
+
+      - name: Upload SHAP artifact (A8.1)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: shap-report-${{ github.run_number }}
+          path: |
+            reports/shap_summary_*.png
+            reports/shap_summary_*.txt
+            reports/shap_summary_*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
       # A3.1 — Regression gate: compare new model metrics against committed
       # version.  Exits 1 if win_rate or accuracy regressed > 5%.
       # Uses --allow-missing so the first-ever training run always passes.
