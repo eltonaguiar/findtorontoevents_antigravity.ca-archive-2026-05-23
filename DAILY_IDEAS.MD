@@ -1478,3 +1478,62 @@ This is right: filtering CLOSED picks off the dashboard would **hide the very ev
   rationale, horizon (short vs long), asset class, and realized outcome → leaderboard of
   "which AI is best at which asset class / horizon". Candidate home: extend the swarm
   pick-provenance work (M-051) + `research_index.html` as the UI surface.
+
+---
+
+## 2026-05-16 — Debate Swarm: PROVEN Statistical Edge Per Asset Class
+
+**Saved at:** 2026-05-16T07:30Z
+**Requested by:** operator (Claude Code session)
+
+### Prompt (saved verbatim — for cloud agents / Kimi swarm):
+
+> Once done create a "debate swarm" and have them debate in multiple rounds until each and every cloud model we have that is able to respond. They will debate the topic of what are the top actions we can take on our github repository and/or database / github actions jobs, backtesting protocol and other code pieces / such as strategies... what are the top priority action items that can take us from a theoretical "it might maybe work" to a "PROVEN statistical edge" per asset class. An edge strong enough that we can actually trust to spend our own REAL money on it... and we have more winners than losers, or bigger winners than losers... and a proven statistical edge.
+>
+> The swarm will also debate a prompt that we can provide to cloud agents, or a Kimi cloud swarm of agents etc, where they will be able to go through the prompt and provide us extreme value-add and action items where if implemented will ensure we get world-class hedge-fund level performance per asset class (or at least narrow down which asset classes are predictable and worthy to put real money into it... and look into other stuff such as DNA mutation or inverse of failing strategies, or expansion to penny stocks / meme coins / no or low-fee mutual funds etc).
+>
+> Run some other swarms also related to the perspectives of a hedge fund manager, and a Quant, risk manager, etc... and then review all swarm_runs output (including earlier output) and recent .MD files over the past week especially and look for action items and check each one against our code base.
+>
+> The swarm will review this prompt / skill along with our reports/MASTER_ACTION_PLAN_2026-05-15.md / money-maker-readyv2 along with our 90day plans etc.
+
+### Swarm debate questions:
+
+1. **"Proven edge" gate**: What is the minimum statistical bar (n, WR, PF, CI-lower, AC1, DSR) before we can trust real money on each asset class? Where are we today vs that bar?
+
+2. **Pipeline integrity**: Elite systems (aggregated_picks OOS PF=7.02, kimi_signal_tracking OOS PF=15.94) absent from active_picks.json. What is the P0 fix path?
+
+3. **Kill list vs mutation**: mutation_lab (PF=0.19), battleground (PF=0.00), alpha_engine (PF=0.67) — kill, mutate, or isolate? What does the DNA mutation protocol say?
+
+4. **EQUITY mislabeling**: signal_validation tags crypto tokens as EQUITY. Does fixing this change EQUITY verdict from "promising" to "unproven"?
+
+5. **COMMODITY pipeline**: multi_asset_cot n=0 in OOS dataset despite dashboard PF=4.72. Pipeline bug or dead system?
+
+6. **Cloud agent mega-prompt**: Design a prompt that a Kimi/Gemini/GPT-5 cloud swarm can use to independently verify our edge claims and propose highest-ROI next actions.
+
+7. **Expansion**: penny stocks, meme coins, low-fee mutual funds — which has the most accessible edge given our current tooling?
+
+8. **Inverse/DNA mutation**: Which failing strategies have the highest potential for inversion or mutation?
+
+### Personas for debate rounds:
+- **Hedge Fund Manager**: Risk-adjusted returns, Sharpe/Sortino, MDD, institutional credibility
+- **Quantitative Analyst**: Statistical rigor, multiple-testing correction, walk-forward, regime changes
+- **Risk Manager**: Tail risk, correlation clustering, position sizing, circuit breakers
+- **Data Engineer**: Pipeline integrity, data quality, resolver accuracy, ghost systems
+- **Devil's Advocate**: Challenge every positive claim; higher bars; survivorship bias, look-ahead bias
+
+### Reference files for swarm context:
+- `reports/MASTER_ACTION_PLAN_2026-05-15.md`
+- `reports/money_maker_ready_20260516T060000Z.md`
+- `reports/oos_validation_2026-05-16.md`
+- `reports/asset_class_90day_plan_*.md` (all 8 classes)
+- `ASSET_CLASS_DEEP_ANALYSIS_REPORT.md`
+- `ASSET_CLASS_DEEP_DIVE.md`
+- All `reports/asset_class_*` files
+
+### Expected deliverables from swarm:
+1. Per-class verdict: REAL MONEY READY / ACCUMULATING / BLOCKED / KILL
+2. Top 10 highest-ROI code actions (with file + function targets)
+3. Cloud agent mega-prompt (copy-paste ready for Kimi/Gemini/GPT)
+4. Mutation candidates with specific hypothesis for each failing strategy
+5. Expansion roadmap (penny/meme/mutual fund) with effort estimate
+

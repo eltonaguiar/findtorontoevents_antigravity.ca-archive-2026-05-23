@@ -137,7 +137,16 @@ def strat_family(strategy: str) -> str:
 def analyze_picks(picks: list) -> dict:
     """Analyze active picks and find patterns."""
     if not picks:
-        return {"error": "No active picks found"}
+        return {
+            "error": "No active picks found",
+            "overall": {"winners": 0, "losers": 0, "flat": 0, "wr": 0.0, "total_pnl": 0.0, "avg_pnl": 0.0},
+            "patterns": {},
+            "winner_vs_loser": {},
+            "system_ranking": [],
+            "tldr": "No active picks to analyze.",
+            "trust_ranking": [],
+            "avoid_list": [],
+        }
 
     now = datetime.now(timezone.utc)
 
@@ -419,7 +428,8 @@ def main():
 
     print(f"[what_worked] Saved to {OUTPUT_PATH}")
     print(f"[what_worked] TLDR: {result.get('tldr', 'N/A')}")
-    print(f"[what_worked] Overall WR: {result['overall']['wr']}% | Winners: {result['overall']['winners']} | Losers: {result['overall']['losers']}")
+    ov = result.get("overall", {})
+    print(f"[what_worked] Overall WR: {ov.get('wr', 0)}% | Winners: {ov.get('winners', 0)} | Losers: {ov.get('losers', 0)}")
 
     if result.get("patterns", {}).get("best_strategies"):
         top = result["patterns"]["best_strategies"][0]
