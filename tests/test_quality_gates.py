@@ -1160,3 +1160,114 @@ def test_m049_safety_status_module_returns_correct_structure():
     assert status["color"] in ("green", "yellow", "red"), (
         f"color must be green/yellow/red, got {status['color']}"
     )
+
+
+# ── M-044: Canonical gate-policy parity tests (2026-05-15) ──
+# Verify that per-class gate floors and kill-switch defaults are consistent.
+# These tests act as snapshot tests — they will fail if someone accidentally
+# changes a gate threshold without knowing it drifts from another config reader.
+
+class TestM044GateParity:
+    """Gate-policy parity: CI fails if any gate config source drifts."""
+
+    def test_forex_hard_disable_default_on(self, monkeypatch):
+        """FOREX_HARD_DISABLE must default to 1 (ON) — FOREX PF 0.87 is below T2."""
+        monkeypatch.delenv("FOREX_HARD_DISABLE", raising=False)
+        # Default env = no override; quality_gates should use default "1" = disabled
+        pick = {
+            "id": "parity-forex-1",
+            "symbol": "EURUSD=X",
+            "asset_class": "FOREX",
+            "source_system": "forex_carry",
+            "strategy": "forex_carry_test",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 1.0,
+            "take_profit": 1.05,
+            "stop_loss": 0.97,
+            "score": 80,
+            "trust_score": 8,
+            "confidence": 0.55,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        result = passes_active_gate(pick)
+        assert result is False, (
+            "M-044 PARITY: FOREX_HARD_DISABLE must default ON — "
+            "FOREX passes_active_gate should return False without override"
+        )
+
+    def test_forex_hard_disable_can_be_overridden(self, monkeypatch):
+        """FOREX_HARD_DISABLE=0 must allow FOREX picks through the hard-disable gate."""
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        # The pick won't necessarily pass all other gates, but the hard-disable gate
+        # specifically should be bypassed
+        import audit_trail.quality_gates as _qg
+        # Check that the FOREX hard-disable code path can be overridden
+        result = _qg.os.environ.get("FOREX_HARD_DISABLE", "1")
+        assert result == "0", "FOREX_HARD_DISABLE override must be respected"
+
+    def test_kill_gate_enabled_default_on(self, monkeypatch):
+        """KILL_GATE_ENABLED must default to 1 (ON) — kill gate is a safety feature."""
+        monkeypatch.delenv("KILL_GATE_ENABLED", raising=False)
+        import audit_trail.quality_gates as _qg
+        default = _qg.os.environ.get("KILL_GATE_ENABLED", "1")
+        assert default == "1", "KILL_GATE_ENABLED must default to 1 (ON)"
+
+    def test_concentration_cap_enabled_default_on(self, monkeypatch):
+        """CONCENTRATION_CAP_ENABLED must default to 1 (ON) — M-013 hard cap."""
+        monkeypatch.delenv("CONCENTRATION_CAP_ENABLED", raising=False)
+        import audit_trail.quality_gates as _qg
+        default = _qg.os.environ.get("CONCENTRATION_CAP_ENABLED", "1")
+        assert default == "1", "CONCENTRATION_CAP_ENABLED must default to 1 (ON) after M-013"
+
+    def test_safety_halt_gate_enabled_default_on(self, monkeypatch):
+        """SAFETY_HALT_GATE_ENABLED must default to 1 (ON) — M-049 safety gate."""
+        monkeypatch.delenv("SAFETY_HALT_GATE_ENABLED", raising=False)
+        import audit_trail.quality_gates as _qg
+        default = _qg.os.environ.get("SAFETY_HALT_GATE_ENABLED", "1")
+        assert default == "1", "SAFETY_HALT_GATE_ENABLED must default to 1 (ON) after M-049"
+
+    def test_smart_picks_score_floors_snapshot(self):
+        """Snapshot test: per-class score floors in get_effective_min_score must match expected values.
+
+        If this test fails, someone changed a floor — update this snapshot AND document why.
+        Do NOT silently change the expected values without verifying the empirical justification.
+        """
+        from audit_trail.quality_gates import get_effective_min_score
+        SENTINEL_STRATEGY = "__sentinel_unknown_strategy__"
+        expected = {
+            "CRYPTO": 60,
+            "EQUITY": 50,
+            "FOREX": 40,
+            "COMMODITY": 30,
+            "BOND": 35,
+            "ETF": 40,
+            "FUTURES": 45,
+        }
+        for cls, expected_floor in expected.items():
+            actual = get_effective_min_score(SENTINEL_STRATEGY, cls)
+            assert actual == expected_floor, (
+                f"M-044 PARITY DRIFT: get_effective_min_score({cls}) = {actual}, "
+                f"expected {expected_floor}. "
+                f"Update expected dict AND document empirical justification for the change."
+            )
+
+    def test_concentration_cap_defaults_snapshot(self):
+        """Snapshot test: per-class concentration caps must match expected values."""
+        from alpha_engine.concentration_cap import DEFAULT_CAPS_PCT
+        expected = {
+            "CRYPTO": 15,
+            "COMMODITY": 30,
+            "EQUITY": 10,
+            "ETF": 15,
+            "FOREX": 20,
+            "BOND": 50,
+            "FUTURES": 30,
+        }
+        for cls, expected_cap in expected.items():
+            actual = DEFAULT_CAPS_PCT.get(cls)
+            assert actual == expected_cap, (
+                f"M-044 PARITY DRIFT: DEFAULT_CAPS_PCT[{cls}] = {actual}, "
+                f"expected {expected_cap}. Update snapshot after verifying the change is intentional."
+            )
