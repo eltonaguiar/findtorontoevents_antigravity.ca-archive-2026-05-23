@@ -1561,7 +1561,10 @@ def active_non_crypto_forward_wr_floor(asset_class: str) -> float:
 #
 # Small-n classes (BOND n=8, ETF n=4) also zeroed until n ≥ 50 gives real signal.
 ASSET_CLASS_BONUSES = {
-    "EQUITY": 0,  # was +8; reversed 2026-04-11 per hyro edge report (-395% cum)
+    "EQUITY": 3,  # PARTIAL RESTORE 0→+3 (2026-05-16): OOS WR=66.1%, 100% fold consistency.
+    # April-11 drain (-395% cum) was driven by Value+Quality, Consecutive Beats, Earnings Drift,
+    # Dividend Aristocrats strategies — all 4 now individually blocked in BLOCKED_STRATEGIES.
+    # Clean post-block EQUITY (n=393) has PF=1.65, WR=53.2%. Modest +3 restores routing weight.
     "BOND": 0,  # was +5; n=8 too small to justify bonus
     "ETF": 0,  # was +5; n=4 too small
     "FOREX": 0,  # was +4; reversed 2026-04-12 per cursor forex integrity report
@@ -2328,6 +2331,13 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "ml_bg_system_b"),
 
     # END Dragger Quarantine
+
+    # ── 2026-05-16 EQUITY dragger quarantine (swarm deep-dive 2026-05-16) ──
+    # regime_terminal EQUITY: n=72, WR=34.7%, PF=1.06. strategy "unknown" dominates.
+    # Below 45% WR charter floor. Mutation: no profitable direction/symbol subset found (n=72 satisfies threshold).
+    ("EQUITY", "regime_terminal"),
+    # skyrocket-breakout-scalper EQUITY: n=14, WR=28.6%, PnL=-7.0% — kimi EQUITY loser.
+    ("EQUITY", "skyrocket-breakout-scalper"),
 
     # ── 2026-05-16 stocks_rsi2_pullback EQUITY: RSI(2) dead on live stocks ──
     # Closed-ledger: n=37, WR=38%, PF=0.97 (sub-45% charter floor, PF<1.0).
@@ -4380,6 +4390,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("vwap deviation scalp", None, "LONG"): 20,     # n=35, WR=97.1%, PF=119
         ("multi-timeframe trend alignment", None, "LONG"): 15,  # n=76, WR=90.8%, PF=21.20
         ("rsi divergence scalp", None, "LONG"): 12,     # n=25, WR=80.0%, PF=8.62
+        # MomentumEMA EQUITY LONG: n=55, WR=69.1% — signal_validation star strategy
+        ("momentumema", None, "LONG"): 12,
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -4907,9 +4919,15 @@ _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
     # FUTURES probation penalty (-20 for forward_test_only+no_sample) is harsh for
     # copper/platinum which are newly admitted symbols. Add offset via multi_asset_cot.
     ("FUTURES", "multi_asset_cot"): 15,
-    # --- EQUITY source boosts (2026-05-16) ---
-    # signal_validation EQUITY WR=56% vs 50.2% cross-asset — small boost to lift T2→T1.
-    ("EQUITY", "signal_validation"): 5,
+    # --- EQUITY source boosts (2026-05-16, swarm deep-dive) ---
+    # signal_validation EQUITY WR=59.5%, MomentumEMA=69.1% WR n=55 — raised +5→+10.
+    ("EQUITY", "signal_validation"): 10,
+    # kimi_riseoftheclaw EQUITY: rs-breakout WR=75% n=36, donchian-stock WR=78.6% n=14,
+    # vol-contraction WR=64.7% n=17. Global +15 mixed with crypto; EQUITY-specific +8 delta.
+    ("EQUITY", "kimi_riseoftheclaw"): 8,
+    # super_signals EQUITY: picks are mislabeled CRYPTO (ZROUSDT, TIAUSDT, CHZUSDT).
+    # These are killing EQUITY WR — strong penalize to route them out.
+    ("EQUITY", "super_signals"): -20,
     # --- FOREX source penalties (2026-05-15 autopsy: reports/forex_mutation_autopsy_20260515.md) ---
     # multi_asset_scanner FOREX: WR=0%, n=11 — 0 wins in 11 picks. Net global+class = -50,
     # well below FOREX floor=60. Prevents scanner-routed FOREX picks from scoring through.
@@ -5071,6 +5089,15 @@ _STRATEGY_SCORES = {
     "bollinger mr": 10,  # 53.8% WR, 80 trades, +59.7% cumPnL (source: stocks_competition)
     "stocks_rsi2_pullback": 8,  # 90.0% WR, 10 trades, +12.9% cumPnL
     "donchian-stock-breakout": 8,  # 80.0% WR, 5 trades, +33.3% cumPnL (small n)
+    # 2026-05-16 swarm EQUITY deep-dive — kimi_riseoftheclaw EQUITY stars missing from dict:
+    "ema-ribbon-momentum-scout": 12,  # n=15, WR=73.3%, PnL=+31.6%
+    "vol-contraction-scout": 10,      # n=17, WR=64.7%, PnL=+44.0%
+    "price-accel-scout": 10,          # n=16, WR=62.5%, PnL=+46.7%
+    "gap-and-go-stocks": 8,           # n=9, WR=66.7%, PnL=+57.1% (small n, caution)
+    # kimi EQUITY losers — penalize:
+    "skyrocket-breakout-scalper": -15,  # n=14, WR=28.6%, PnL=-7.0%
+    "ema-ribbon": -15,                  # n=5, WR=20.0%, PnL=-9.7%
+    "pairs-trading": -12,               # n=5, WR=20.0%, PnL=-4.1%
         "macd_rsi_confluence": 6,  # 58.3% WR, 12 trades, +8.2% cumPnL
     # ── 2026-04-15: Missing strategy entries added (edge audit P1 fix) ──
     # Proven winners (WR >= 50% + positive PnL)

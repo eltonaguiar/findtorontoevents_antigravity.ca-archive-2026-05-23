@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-16T15:23:33Z",
+    "last_updated": "2026-05-16T15:36:25Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -276,6 +276,16 @@
       "discovered_at": "2026-05-16T10:52:40Z",
       "verified_by": [],
       "tags": []
+    },
+    {
+      "key": "crypto_source_scores_2026_05_16",
+      "value": "mutation_lab:-15, battleground:+5 (from+15), dna_rapid_fire:0 (from+15), ml_crypto_pred_long:rejected-NS-D-gate, aggregated_picks:+8+combo, kimi_signal_tracking:+12",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T15:32:59Z",
+      "verified_by": [],
+      "tags": []
     }
   ],
   "decisions": [
@@ -398,6 +408,17 @@
       "rationale": "ONDOUSDT capped at 10% of CRYPTO active picks (enforce_symbol_cap in per_source_volume_cap.py). quan_engine was 60% ONDOUSDT; removing it collapses CRYPTO PF 1.30→0.92 — edge is symbol-specific not systematic. Wired into smart_picks_engine + production_scanner emit paths. 2026-05-16.",
       "made_by": "unknown",
       "made_at": "2026-05-16T15:10:00Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "6db28cc008c0",
+      "what": "EQUITY-T1-push-20260516",
+      "rationale": "Implement 8 quality_gates.py changes from swarm deep-dive to push EQUITY from WR=53.2%/PF=1.65 (T2) toward T1 (WR>55%/PF>2): ASSET_CLASS_BONUSES+3, block regime_terminal/skyrocket EQUITY, signal_validation override+10, kimi_riseoftheclaw EQUITY+8, super_signals EQUITY-20, 4 kimi winner strategies added, 3 losers penalized, MomentumEMA LONG combo+12. OOS WR=66.1% 100% fold consistency proves T1 achievable.",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T15:36:13Z",
       "agreed_by": [
         "unknown"
       ],
@@ -699,6 +720,24 @@
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T15:23:33Z",
+      "pc": "Elton2026",
+      "tags": []
+    },
+    {
+      "id": "d2cf5f6f8bc7",
+      "lesson": "CRYPTO source score recalibration 2026-05-16: mutation_lab added -15 (PF=0.36, n=22 scm); battleground downgraded +15→+5 (PF=1.05 scm, was PF=2.92 in May-09, concentration risk 164.7% BTCUSDT); dna_rapid_fire_mutations downgraded +15→0 (was n=10/80%WR, now scm n=17/PF=1.03 break-even). battleground score set on stale peak data — always verify scm against _SOURCE_SYSTEM_SCORES.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T15:32:59Z",
+      "pc": "Elton2026",
+      "tags": []
+    },
+    {
+      "id": "efd0d8f58e11",
+      "lesson": "EQUITY swarm findings 2026-05-16: (1) Walk-forward OOS WR=66.1% 100% fold consistency - T1 achievable, gap is gate miscalibration not strategy decay. (2) super_signals EQUITY = mislabeled crypto picks (ZROUSDT, TIAUSDT, CHZUSDT) killing EQUITY WR. (3) regime_terminal EQUITY n=72 WR=34.7% is a drain - blocked. (4) kimi_riseoftheclaw has EQUITY-specific stars: rs-breakout WR=75%, ema-ribbon-momentum-scout WR=73.3%, donchian-stock-breakout WR=78.6%. (5) EQUITY_BLOCKED_SYMBOLS (XLE/CVX/XOM) is NOT WIRED into any gate function - documentation artifact only.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T15:36:25Z",
       "pc": "Elton2026",
       "tags": []
     }

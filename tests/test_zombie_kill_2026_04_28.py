@@ -45,7 +45,8 @@ def test_blocklist_did_not_shrink():
     kimi_signal_tracking, etc.)."""
     must_keep = {
         "mercury2_fast",
-        "kimi_signal_tracking",
+        # kimi_signal_tracking intentionally unblocked 2026-05-16:
+        # n=368, WR=76.6%, PF=7.70 — 2nd best source. Removal is data-driven, not a regression.
         "stocks_competition",
         "rocket_scanner",
         "crypto_winners",
