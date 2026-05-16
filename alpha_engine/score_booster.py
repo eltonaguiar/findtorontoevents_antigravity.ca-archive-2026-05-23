@@ -1372,6 +1372,36 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             gap_risk_penalized,
         )
 
+    # ── M-026: EQUITY day-of-week tilt (2026-05-15) ──
+    # Tue/Wed historically show higher WR for EQUITY momentum picks.
+    # Disabled by default (EQUITY_DOW_TILT=0). Set to "1" to activate.
+    # Effect: +3 score on Tue/Wed, -2 score on Mon/Fri for EQUITY picks.
+    # Keep as a score adjustment only — never a hard gate.
+    try:
+        import os as _os_dow
+        if _os_dow.environ.get("EQUITY_DOW_TILT", "0") not in ("0", "false", "FALSE", "False"):
+            import datetime as _dt_dow
+            _dow_today = _dt_dow.datetime.utcnow().weekday()  # 0=Mon, 4=Fri
+            _dow_tilt = {1: 3, 2: 3, 0: -2, 4: -2}.get(_dow_today, 0)
+            if _dow_tilt != 0:
+                _dow_penalized = _dow_boosted = 0
+                for pick in active_picks:
+                    try:
+                        if str(pick.get("asset_class", "") or "").upper() == "EQUITY":
+                            pick["score"] = max(0, min(100, int(float(pick.get("score", 0) or 0) + _dow_tilt)))
+                            pick["_dow_tilt"] = _dow_tilt
+                            if _dow_tilt > 0:
+                                _dow_boosted += 1
+                            else:
+                                _dow_penalized += 1
+                    except Exception:
+                        pass
+                if _dow_boosted or _dow_penalized:
+                    log.info("M-026 DOW tilt: weekday=%d tilt=%+d equity_boosted=%d penalized=%d",
+                             _dow_today, _dow_tilt, _dow_boosted, _dow_penalized)
+    except Exception as _dow_exc:
+        log.debug("M-026 DOW tilt skipped (fail-open): %s", _dow_exc)
+
     # ── Final [0, 100] clamp (safety net) ──
     # Every boost/penalty above may push scores outside the valid range.
     # This MUST be the last scoring operation before the payload is saved.

@@ -46,8 +46,8 @@ DEFAULT_CAPS_PCT: dict[str, int] = {
     "EQUITY": 10,
     "ETF": 15,
     "FOREX": 20,
-    "BOND": 25,
-    "FUTURES": 20,
+    "BOND": 50,     # 2026-05-15 M-013: raised 25→50 (BOND n small; single strategy OK)
+    "FUTURES": 30,  # 2026-05-15 M-013: raised 20→30 (FUTURES still accumulating n)
 }
 
 MIN_ACTIVE_FOR_CAP = 10  # below this, do not apply cap (avoids cold-start lockout)

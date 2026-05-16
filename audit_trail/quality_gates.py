@@ -5010,13 +5010,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on drift gate
 
-    # Concentration cap (opt-in, default OFF). Wire-Up Rule: caller is
-    # this function — `audit_trail/quality_gates.py::passes_active_gate`.
-    # Activation: env flag `CONCENTRATION_CAP_ENABLED=1`. Uses module-level
-    # 30s TTL cache (swarm round 2 verdict: APPROVE 4/4 with cache).
+    # M-013: Concentration cap (default ON, 2026-05-15). Per-symbol share cap:
+    # CRYPTO≤15%, COMMODITY≤30%, EQUITY≤10%, ETF≤15%, FOREX≤20%, BOND≤50%, FUTURES≤30%.
+    # MIN_ACTIVE_FOR_CAP=10 prevents cold-start lockout for low-n classes.
+    # Kill-switch: CONCENTRATION_CAP_ENABLED=0. Caller: passes_active_gate.
     try:
         import os as _os_cc
-        if _os_cc.environ.get("CONCENTRATION_CAP_ENABLED", "0") == "1":
+        if _os_cc.environ.get("CONCENTRATION_CAP_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
             _active_pc = _cached_active_picks_snapshot()
             from alpha_engine.concentration_cap import passes_concentration_cap as _pcc
             _cc_ok, _cc_why = _pcc(
