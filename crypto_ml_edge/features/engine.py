@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (17).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (20).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -18,17 +18,22 @@ Design contract
   fully-valid (NaN-free) feature row.  Callers should slice ``df[WARMUP_BARS:]``
   if they need a clean matrix without ``dropna()``.
 
-Feature budget: 10-20 per FEAT-06.  Current count: 17.
+Feature budget: 10-20 per FEAT-06.  Current count: 20.
 
 References
 ----------
 FEAT-01  Momentum : ret_1h, ret_4h, ret_24h, ret_7d
 FEAT-02  Funding  : funding_rate, funding_zscore, funding_momentum
 FEAT-03  Volume   : vol_ratio_20, vol_momentum
-FEAT-04  Volatility: atr_14, vol_percentile_90
+FEAT-04  Volatility: atr_14, vol_percentile_90, gk_vol_14, gk_vol_30, gk_atr_ratio_14
 FEAT-05  S/R      : sr_dist_high, sr_dist_low
 FEAT-06  FracDiff : close_ffd (Lopez de Prado AFML Ch.5, d=0.4)
          Extra    : rsi_14, bb_percentb, obv_slope
+
+Gap-02 (2026-05-16): Garman-Klass volatility estimator added.
+  gk_vol_14, gk_vol_30 — more efficient than ATR (uses open price info).
+  gk_atr_ratio_14 — decorrelated ratio for multicollinearity reduction.
+  Ref: Garman & Klass (1980) "On the Estimation of Security Price Volatilities"
 """
 
 from __future__ import annotations
@@ -57,9 +62,12 @@ FEATURE_NAMES: list[str] = [
     # FEAT-03: Volume
     "vol_ratio_20",
     "vol_momentum",
-    # FEAT-04: Volatility
+    # FEAT-04: Volatility (ATR + Garman-Klass)
     "atr_14",
     "vol_percentile_90",
+    "gk_vol_14",        # Gap-02: Garman-Klass 14-bar
+    "gk_vol_30",        # Gap-02: Garman-Klass 30-bar
+    "gk_atr_ratio_14",  # Gap-02: GK/ATR ratio (decorrelated)
     # Extra oscillators (stationary, well-researched)
     "rsi_14",
     # FEAT-05: Support / Resistance
@@ -207,6 +215,40 @@ def _swing_low(low: pd.Series, lookback: int = 20) -> pd.Series:
     return low.rolling(lookback, min_periods=lookback).min()
 
 
+def _garman_klass_vol(
+    high: pd.Series,
+    low: pd.Series,
+    close: pd.Series,
+    open_: pd.Series,
+    window: int = 14,
+) -> pd.Series:
+    """
+    Garman-Klass (1980) volatility estimator.
+
+    GK = sqrt( 0.5 * ln(H/L)^2 - (2*ln2 - 1) * ln(C/O)^2 )
+
+    More efficient than ATR because it uses the full OHLC information set.
+    ATR only uses H-L and close-to-close; GK also incorporates the open,
+    which captures overnight/session gaps and intra-bar dynamics.
+
+    The constant ``2*ln(2) - 1 ≈ 0.3863`` is derived analytically
+    from the asymptotic bias correction in Garman-Klass (1980).
+
+    Output is a rolling mean of the per-bar GK estimate over ``window`` bars,
+    normalised like ATR (same scale family — no raw prices).
+    """
+    log_hl = np.log(high / (low + 1e-10))
+    log_co = np.log(close / (open_ + 1e-10))
+
+    # Per-bar variance contribution
+    gk_bar = 0.5 * (log_hl ** 2) - (2.0 * np.log(2.0) - 1.0) * (log_co ** 2)
+    gk_bar = gk_bar.clip(lower=0.0)  # numerical guard — tiny negatives possible
+
+    return np.sqrt(
+        gk_bar.rolling(window, min_periods=max(1, window // 2)).mean()
+    )
+
+
 # ---------------------------------------------------------------------------
 # Funding-rate helpers
 # ---------------------------------------------------------------------------
@@ -289,7 +331,7 @@ def build_features(
     Returns
     -------
     pd.DataFrame
-        Shape ``(len(ohlcv_df), 17)``.  Columns match ``FEATURE_NAMES``
+        Shape ``(len(ohlcv_df), 20)``.  Columns match ``FEATURE_NAMES``
         exactly.  Rows within the warm-up window contain ``NaN``;
         callers should slice ``result.iloc[WARMUP_BARS:]`` or call
         ``.dropna()`` before passing to a model.
@@ -358,6 +400,16 @@ def build_features(
     feat["atr_14"]          = _atr(h, l, c, 14)
     feat["vol_percentile_90"] = _realized_vol_percentile(c, short_window=20,
                                                           rank_window=90)
+
+    # Gap-02 (2026-05-16): Garman-Klass volatility estimator
+    # GK uses log(H/L) and log(C/O) — captures intra-bar dynamics that ATR
+    # misses (overnight gaps, session opens).  Two rolling windows give the
+    # model both short-term and medium-term volatility regime signals.
+    # gk_atr_ratio_14: decorrelated combination; GK >> ATR signals large opens
+    # (institutional activity), GK ≈ ATR signals normal session behaviour.
+    feat["gk_vol_14"]      = _garman_klass_vol(h, l, c, o, window=14)
+    feat["gk_vol_30"]      = _garman_klass_vol(h, l, c, o, window=30)
+    feat["gk_atr_ratio_14"] = feat["gk_vol_14"] / (feat["atr_14"] + 1e-10)
 
     # -- RSI (bounded oscillator — stationary) ---------------------------------
     feat["rsi_14"] = _rsi(c, 14)
