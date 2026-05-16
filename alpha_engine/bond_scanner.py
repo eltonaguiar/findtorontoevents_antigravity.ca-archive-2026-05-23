@@ -88,7 +88,10 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 OUTPUT_DIR = DATA_DIR / "scanner_output"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-BOND_PICKS_PATH = OUTPUT_DIR / "active_picks_bond.json"
+# dashboard_generator.py reads from DATA_DIR/active_picks_bond.json (line 3944).
+# Primary write goes there so picks appear in /audit without a separate merge step.
+BOND_PICKS_PATH = DATA_DIR / "active_picks_bond.json"
+_BOND_PICKS_SCANNER_PATH = OUTPUT_DIR / "active_picks_bond.json"  # secondary audit copy
 
 STRATEGIES = [
     ("bond_yield_momentum", bond_yield_momentum),
@@ -250,6 +253,12 @@ def _save_bond_picks(signals: list[dict]) -> None:
     with open(BOND_PICKS_PATH, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2, default=str)
     logger.info(f"Saved {len(signals)} bond picks to {BOND_PICKS_PATH}")
+    try:
+        _BOND_PICKS_SCANNER_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(_BOND_PICKS_SCANNER_PATH, "w", encoding="utf-8") as _sf:
+            json.dump(output, _sf, indent=2, default=str)
+    except Exception as _e:
+        logger.debug("Secondary scanner_output write failed (non-fatal): %s", _e)
 
 
 def _merge_into_active_picks(signals: list[dict]) -> None:
