@@ -1,14 +1,18 @@
-"""Per-source volume share cap (PR-H, 2026-05-12; updated 2026-05-15).
+"""Per-source volume share cap (PR-H, 2026-05-12; updated 2026-05-16).
 
 Caps the CRYPTO active-pick volume share of low-PF source systems that
 dilute the CRYPTO aggregate. Trim excess by lowest ``smart_score`` /
 ``ml_composite``.
 
 Caps (verdict-grade live numbers, `asset_class_health` / `systems`):
-  - ``quan_engine``    -> 5%  (legacy drag; fully blocked elsewhere too)
-  - ``luxalgo_filters`` -> 10% (2026-05-15: PF 1.12, ~17.5% of CRYPTO n —
-    marginally profitable but dilutive vs class PF 1.29; verified in
-    reports/asset_class_verification_2026-05-15.md)
+  - ``quan_engine``         -> 5%  (legacy drag; fully blocked elsewhere too)
+  - ``luxalgo_filters``     -> 10% (PF 1.12, ~17.5% of CRYPTO n; 2026-05-15)
+  - ``battleground``        -> 2%  (2026-05-16: PF 0.65, sub-floor drag)
+  - ``copy_trader_highscore``-> 2% (2026-05-16: PF 0.80 WR 30.3% n=99)
+  - ``regime_terminal``     -> 2%  (2026-05-16: PF 0.95 WR 32.3% n=65)
+  - ``rapid_fire``          -> 5%  (2026-05-16: PF 0.81 WR 37.1% n=570 CRYPTO+FOREX)
+  - ``super_signals``       -> 5%  (2026-05-16: PF 0.86 WR 36.8% CRYPTO; WR 36.8% EQUITY)
+  - ``regime_terminal``     -> 2%/5% CRYPTO/EQUITY+FOREX (2026-05-16: WR 34.3% drag)
 
 This is an INTAKE cap only — it does not change scoring or sizing. It
 filters the active pick list AFTER scoring + tier selection but BEFORE
@@ -28,8 +32,19 @@ log = logging.getLogger("per_source_volume_cap")
 
 # {source_system: {asset_class: max_share_fraction}}
 PER_SOURCE_VOLUME_CAP: dict[str, dict[str, float]] = {
-    "quan_engine": {"CRYPTO": 0.05},
-    "luxalgo_filters": {"CRYPTO": 0.10},
+    "quan_engine":          {"CRYPTO": 0.05},
+    "luxalgo_filters":      {"CRYPTO": 0.10},
+    # 2026-05-16 CRYPTO autopsy: these sources have sub-floor PF and drag class WR below 50%.
+    # Soft caps (2%) reduce dilution without hard-blocking — user approval needed for full block.
+    "battleground":         {"CRYPTO": 0.02},   # PF 0.65, severe drag
+    "copy_trader_highscore":{"CRYPTO": 0.02},   # PF 0.80, WR 30.3%, n=99
+    "regime_terminal":      {"CRYPTO": 0.02},   # PF 0.95, WR 32.3%, n=65
+    # 2026-05-16 CRYPTO+FOREX autopsy: rapid_fire filtered by score>=10 but still PF<1.
+    # super_signals bypasses smart_picks_engine (see quality_gates.py:3795) — cap on intake.
+    "rapid_fire":           {"CRYPTO": 0.05, "FOREX": 0.05},  # PF 0.81 WR 37.1% n=570
+    "super_signals":        {"CRYPTO": 0.05, "EQUITY": 0.05},# PF 0.86 WR 36.8% n=161; EQUITY WR 36.8%
+    # regime_terminal: sub-50% WR across all classes; already 2% CRYPTO; extend to EQUITY+FOREX.
+    "regime_terminal":      {"CRYPTO": 0.02, "EQUITY": 0.05, "FOREX": 0.05},  # WR 34.3%
 }
 
 

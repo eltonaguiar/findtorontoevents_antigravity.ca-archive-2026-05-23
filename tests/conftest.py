@@ -56,3 +56,22 @@ os.environ.setdefault("COT_MATCH_GATE_ENABLED", "0")
 # ETF scoping, etc.) and would fail spuriously. Gates' own tests set env explicitly.
 os.environ.setdefault("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
 os.environ.setdefault("FOREX_SYMBOL_GATE_ENABLED", "0")
+# Concentration cap reads live DB state. In CI (and local runs with active picks),
+# the cap fires on BTCUSDT/EURUSD=X etc. and breaks tests that fixture those symbols
+# for OTHER gates. Tests that specifically exercise the cap (test_quality_gates.py,
+# test_cot_dedup_guard.py, test_audit_enhancements_wireup_2026_05_13.py) set
+# CONCENTRATION_CAP_ENABLED=1 explicitly via monkeypatch, so this default is safe.
+os.environ.setdefault("CONCENTRATION_CAP_ENABLED", "0")
+# Safety-halt gate (M-049, 2026-05-15) reads live safety_status from DB.
+# In CI/local, the safety_status can be STOP (Binance CB open, etc.) and would
+# block ALL picks — breaking every test that expects a pick to pass. Tests that
+# specifically test the safety halt should set SAFETY_HALT_GATE_ENABLED=1 explicitly.
+os.environ.setdefault("SAFETY_HALT_GATE_ENABLED", "0")
+# Anti-overfit validator (DSR/PBO) defaults ON since 2026-05-13. Pre-existing tests
+# use strategy fixtures that have real closed-trade history (e.g. forex_rsi2_mean_reversion
+# n>=20) whose DSR/PBO may fail the gate, causing tests written to exercise OTHER gates
+# (e.g. test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto) to
+# short-circuit before reaching the gate under test. Tests that specifically exercise
+# the anti-overfit gate (test_anti_overfit_validator.py, already ignored in CI) manage
+# this env themselves.
+os.environ.setdefault("ANTI_OVERFIT_VALIDATOR_ENABLED", "0")

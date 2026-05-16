@@ -735,6 +735,97 @@ def connors_rsi2_short_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # =========================================================================
+# STRATEGY 7b: Two-Bar RSI(2) Reversal (BACKTEST: PF=1.54-1.83 WR=51-57%)
+# =========================================================================
+# Connors-style: 2 consecutive red bars + RSI(2) < 25 + price above EMA200.
+# More permissive RSI threshold than connors_rsi2_scanner (25 vs 5) but adds
+# the 2-consecutive-down-bars confirmation filter — reduces false triggers.
+# Backtest (baby_strategies/backtest_unwired_non_crypto.py 2026-05-15):
+#   META: PF=1.83 WR=51% n=243  ADBE: PF=1.66 WR=57% n=173
+#   MSFT: PF=1.54 WR=52% n=230  → all above T2 floor (n>=100)
+# Opt-in: EQUITY_RSI2_TWOBAR_ENABLED=1 (default OFF — in 14-day shadow period).
+# =========================================================================
+
+def equity_two_bar_rsi_reversal(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Two consecutive red bars + RSI(2) < 25 + above EMA200 → LONG.
+
+    Backtest-validated on MSFT/META/ADBE (PF=1.54-1.83, WR=51-57%, n≥173).
+    Opt-in via EQUITY_RSI2_TWOBAR_ENABLED=1. Default OFF for shadow monitoring.
+    """
+    import os as _os_tbar
+    if _os_tbar.environ.get("EQUITY_RSI2_TWOBAR_ENABLED", "0") in ("0", "false", "FALSE", "False"):
+        return []
+
+    signals = []
+    targets = [
+        "MSFT", "META", "ADBE", "AAPL", "GOOGL", "AMZN", "NVDA",
+        "SPY", "QQQ", "IWM",
+    ]
+    for symbol in targets:
+        df = data.get(symbol)
+        if df is None or len(df) < 210:
+            continue
+        close = df["Close"]
+        if len(close) < 3:
+            continue
+        c0 = float(close.iloc[-1])
+        c1 = float(close.iloc[-2])
+        c2 = float(close.iloc[-3])
+        if not (np.isfinite(c0) and c0 > 0):
+            continue
+
+        # Two consecutive down closes
+        if not (c0 < c1 < c2):
+            continue
+
+        # RSI(2) < 25 (oversold, but more permissive than connors_rsi2)
+        rsi2_val = float(rsi(close, 2).iloc[-1])
+        if pd.isna(rsi2_val) or rsi2_val >= 25.0:
+            continue
+
+        # Above EMA200 (bull trend only — no short-side version)
+        ema200 = close.ewm(span=200, adjust=False).mean()
+        ema200_val = float(ema200.iloc[-1])
+        if pd.isna(ema200_val) or c0 < ema200_val:
+            continue
+
+        atr_val = float(atr(df["High"], df["Low"], close).iloc[-1])
+        if not np.isfinite(atr_val) or atr_val <= 0:
+            continue
+
+        tp = c0 + 1.8 * atr_val
+        sl = c0 - 1.0 * atr_val
+        rr = (tp - c0) / (c0 - sl) if c0 > sl else 0
+        if rr < 1.5:
+            continue
+
+        # Confidence: deeper RSI oversold = higher conviction (max 0.72)
+        confidence = round(min(0.72, 0.58 + (25.0 - rsi2_val) / 100.0), 2)
+
+        signals.append({
+            "strategy": "equity_two_bar_rsi_reversal",
+            "symbol": symbol,
+            "category": "stock",
+            "signal_type": "BUY",
+            "entry_price": round(c0, 2),
+            "take_profit": round(tp, 2),
+            "stop_loss": round(sl, 2),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"2 red bars ({c2:.2f}→{c1:.2f}→{c0:.2f}) + RSI(2)={rsi2_val:.1f} (<25) "
+                f"above EMA200={ema200_val:.2f} — backtest PF=1.54-1.83 WR=51-57% n≥173"
+            ),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi2_val, 2),
+            "extra": {"rsi2": rsi2_val, "ema200": round(ema200_val, 2),
+                      "proof": "META n=243 PF=1.83, MSFT n=230 PF=1.54, ADBE n=173 PF=1.66"},
+            "timestamp": _now_iso(),
+        })
+    return signals
+
+
+# =========================================================================
 # STRATEGY 8: Triple RSI (PUBLISHED: 90% WR, PF=5.0 over 20yr SPY)
 # =========================================================================
 # Source: QuantifiedStrategies.com -- "Triple RSI Trading Strategy"
@@ -1239,6 +1330,7 @@ _RAW_EQUITY_STRATEGIES = {
     "support_resistance_bounce":      support_resistance_bounce,
     "connors_rsi2_scanner":           connors_rsi2_scanner,
     "connors_rsi2_short_scanner":     connors_rsi2_short_scanner,
+    "equity_two_bar_rsi_reversal":    equity_two_bar_rsi_reversal,
     "triple_rsi_scanner":             triple_rsi_scanner,
     "vix_spike_reversal_scanner":     vix_spike_reversal_scanner,
     "turn_of_month_scanner":          turn_of_month_scanner,

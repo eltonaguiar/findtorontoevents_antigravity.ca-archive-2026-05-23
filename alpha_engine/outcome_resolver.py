@@ -2192,6 +2192,7 @@ def _preserve_score_fields(source: dict, target: dict) -> None:
 ACTIVE_PICKS_FILE = DATA_DIR / "active_picks.json"
 MULTI_ASSET_PICKS = Path(__file__).resolve().parent.parent / "multi_asset" / "data" / "active_picks.json"
 FOREX_FUTURES_FILE = Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "forex_futures_picks.json"
+BOND_SCANNER_FILE = DATA_DIR / "scanner_output" / "active_picks_bond.json"
 
 
 def resolve_active_non_crypto(dry_run: bool = False) -> dict:
@@ -2207,7 +2208,7 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
 
     # Load active picks from multiple sources
     active_non_crypto = []
-    for source_file in [ACTIVE_PICKS_FILE, MULTI_ASSET_PICKS, FOREX_FUTURES_FILE]:
+    for source_file in [ACTIVE_PICKS_FILE, MULTI_ASSET_PICKS, FOREX_FUTURES_FILE, BOND_SCANNER_FILE]:
         if not source_file.exists():
             continue
         try:

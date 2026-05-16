@@ -1068,9 +1068,8 @@ def test_smart_gate_uses_strategy_score_overrides_for_proven_non_crypto():
             "stop_loss": 1.083,
             "rr": 2.0,
             "rr_ratio": 2.0,
-            # PR #644: smart gate now short-circuits on forward_validated=false
-            # before reaching the score-floor path get_effective_min_score gates.
-            "forward_validated": True,
+            # forward_validated omitted so the gate reaches get_effective_min_score
+            # (if forward_validated=True, passes_smart_gate short-circuits before scoring).
             "forward_wr": 0.55,
             "forward_wr_ratio": 0.55,
             "forward_trades": 35,
@@ -1127,6 +1126,10 @@ def test_m049_safety_stop_blocks_pick_at_active_gate(monkeypatch):
     """M-049: When safety_status returns STOP, passes_active_gate must return False."""
     import audit_trail.quality_gates as _qg
 
+    # conftest.py sets SAFETY_HALT_GATE_ENABLED=0 globally so the gate doesn't
+    # block all picks in CI. This test specifically exercises the gate, so we must
+    # re-enable it via monkeypatch (which restores the original value at teardown).
+    monkeypatch.setenv("SAFETY_HALT_GATE_ENABLED", "1")
     # Inject synthetic STOP verdict directly into the cached helper
     monkeypatch.setattr(_qg, "_get_safety_status_verdict", lambda: "STOP")
     # Reset the cache so the patched function is called

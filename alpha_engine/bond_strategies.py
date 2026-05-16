@@ -26,6 +26,14 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _col(df: pd.DataFrame, col: str) -> pd.Series:
+    """Extract a single-column Series from df[col], handling yfinance multi-level headers."""
+    c = df[col]
+    if isinstance(c, pd.DataFrame):
+        c = c.iloc[:, 0]
+    return c.squeeze()
+
+
 # ---------------------------------------------------------------------------
 # ATR-based TP/SL for Bonds (low volatility)
 # ---------------------------------------------------------------------------
@@ -71,8 +79,8 @@ def bond_yield_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         if df is None or len(df) < 60:
             continue
 
-        close = df["Close"]
-        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+        close = _col(df, "Close")
+        if pd.isna(float(close.iloc[-1])) or float(close.iloc[-1]) <= 0:
             continue
 
         sma20 = sma(close, 20)
@@ -121,7 +129,7 @@ def bond_yield_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         confidence = round(min(0.75, 0.55 + 0.10 * (abs(rsi_val - 50) / 50)), 2)
 
         entry, tp, sl = _bond_tp_sl(
-            close, df["High"], df["Low"], direction=direction, tp_mult=2.5, sl_mult=1.2
+            close, _col(df, "High"), _col(df, "Low"), direction=direction, tp_mult=2.5, sl_mult=1.2
         )
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
 
@@ -170,7 +178,7 @@ def bond_duration_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
     if tlt_df is None or len(tlt_df) < 210:
         return signals
 
-    tlt_close = tlt_df["Close"]
+    tlt_close = _col(tlt_df, "Close")
     tlt_sma50 = sma(tlt_close, 50)
     tlt_sma200 = sma(tlt_close, 200)
 
@@ -187,7 +195,7 @@ def bond_duration_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
         if meta.get("duration") == target_duration:
             df = data.get(symbol)
             if df is not None and len(df) >= 21:
-                mom_1m = float(df["Close"].iloc[-1] / df["Close"].iloc[-21] - 1)
+                mom_1m = float(_col(df, "Close").iloc[-1] / _col(df, "Close").iloc[-21] - 1)
                 candidates.append((symbol, mom_1m, df, meta))
 
     if not candidates:
@@ -198,9 +206,9 @@ def bond_duration_rotation(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     # Only fire if momentum aligns with target
     if best_mom > 0:
-        close = best_df["Close"]
+        close = _col(best_df, "Close")
         entry, tp, sl = _bond_tp_sl(
-            close, best_df["High"], best_df["Low"], direction="BUY", tp_mult=2.0, sl_mult=1.0
+            close, _col(best_df, "High"), _col(best_df, "Low"), direction="BUY", tp_mult=2.0, sl_mult=1.0
         )
         rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
 
@@ -251,10 +259,11 @@ def bond_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
         if df is None or len(df) < 30:
             continue
 
-        close = df["Close"]
+        close = _col(df, "Close")
         vol_ser = df.get("Volume")
+        if isinstance(vol_ser, pd.DataFrame): vol_ser = vol_ser.iloc[:, 0]
 
-        if pd.isna(close.iloc[-1]) or vol_ser is None or len(vol_ser) < 21:
+        if pd.isna(float(close.iloc[-1])) or vol_ser is None or len(vol_ser) < 21:
             continue
 
         bb = bollinger_bands(close, period=20, num_std=2.0)
@@ -285,7 +294,7 @@ def bond_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         # Mean reversion usually calls for tighter TP (mid band) and tight SL
         entry, tp, sl = _bond_tp_sl(
-            close, df["High"], df["Low"], direction=direction, tp_mult=1.5, sl_mult=0.75
+            close, _col(df, "High"), _col(df, "Low"), direction=direction, tp_mult=1.5, sl_mult=0.75
         )
 
         # Override TP to aim for the mean (mid band) if within bounds
@@ -366,7 +375,7 @@ def bond_connors_rsi2(data: dict[str, pd.DataFrame]) -> list[dict]:
         if df is None or len(df) < 210:  # need full SMA(200) window + buffer
             continue
 
-        close = df["Close"]
+        close = _col(df, "Close")
         if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
             continue
 
@@ -469,8 +478,8 @@ def bond_credit_spread_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dic
     if len(hyg_df) < 80 or len(lqd_df) < 80:
         return []
 
-    hyg = hyg_df["Close"]
-    lqd = lqd_df["Close"]
+    hyg = _col(hyg_df, "Close")
+    lqd = _col(lqd_df, "Close")
     if pd.isna(hyg.iloc[-1]) or pd.isna(lqd.iloc[-1]) or hyg.iloc[-1] <= 0 or lqd.iloc[-1] <= 0:
         return []
 
@@ -490,8 +499,8 @@ def bond_credit_spread_mean_reversion(data: dict[str, pd.DataFrame]) -> list[dic
 
     entry, tp, sl = _bond_tp_sl(
         hyg,
-        hyg_df["High"],
-        hyg_df["Low"],
+        _col(hyg_df, "High"),
+        _col(hyg_df, "Low"),
         direction=direction,
         tp_mult=1.8,
         sl_mult=0.9,
@@ -560,8 +569,8 @@ def bond_yield_curve_slope(data: dict[str, pd.DataFrame], fred_data: dict | None
         tlt_df = data.get("TLT")
         shy_df = data.get("SHY")
         if tlt_df is not None and shy_df is not None and len(tlt_df) >= 20 and len(shy_df) >= 20:
-            tlt_ret = float(tlt_df["Close"].pct_change(20).iloc[-1])
-            shy_ret = float(shy_df["Close"].pct_change(20).iloc[-1])
+            tlt_ret = float(_col(tlt_df, "Close").pct_change(20).iloc[-1])
+            shy_ret = float(_col(shy_df, "Close").pct_change(20).iloc[-1])
             # TLT underperforming SHY → rates rising faster at long end → steepening
             spread_proxy = shy_ret - tlt_ret  # positive = steepening (TLT lagging)
             spread_now = spread_proxy * 100  # rough scale to match bp units
@@ -577,7 +586,7 @@ def bond_yield_curve_slope(data: dict[str, pd.DataFrame], fred_data: dict | None
         # Yield curve inverted → recession signal → BUY long-duration
         tlt_df = data.get("TLT")
         if tlt_df is not None and len(tlt_df) >= 20:
-            entry, tp, sl = _bond_tp_sl(tlt_df["Close"], tlt_df["High"], tlt_df["Low"], "BUY", tp_mult=2.5, sl_mult=1.2)
+            entry, tp, sl = _bond_tp_sl(_col(tlt_df, "Close"), _col(tlt_df, "High"), _col(tlt_df, "Low"), "BUY", tp_mult=2.5, sl_mult=1.2)
             rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
             if rr >= 1.5:
                 confidence = round(min(0.78, 0.58 + min(abs(spread_now), 2.0) * 0.10), 2)
@@ -602,7 +611,7 @@ def bond_yield_curve_slope(data: dict[str, pd.DataFrame], fred_data: dict | None
         tlt_df = data.get("TLT")
         ief_df = data.get("IEF")
         if tlt_df is not None and len(tlt_df) >= 20:
-            entry, tp, sl = _bond_tp_sl(tlt_df["Close"], tlt_df["High"], tlt_df["Low"], "SELL", tp_mult=2.0, sl_mult=1.0)
+            entry, tp, sl = _bond_tp_sl(_col(tlt_df, "Close"), _col(tlt_df, "High"), _col(tlt_df, "Low"), "SELL", tp_mult=2.0, sl_mult=1.0)
             rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
             if rr >= 1.5:
                 confidence = round(min(0.74, 0.54 + min(spread_now - 1.5, 1.5) * 0.08), 2)
@@ -622,7 +631,7 @@ def bond_yield_curve_slope(data: dict[str, pd.DataFrame], fred_data: dict | None
                     "timestamp": _now_iso(),
                 })
         if ief_df is not None and len(ief_df) >= 20:
-            entry, tp, sl = _bond_tp_sl(ief_df["Close"], ief_df["High"], ief_df["Low"], "BUY", tp_mult=1.8, sl_mult=0.9)
+            entry, tp, sl = _bond_tp_sl(_col(ief_df, "Close"), _col(ief_df, "High"), _col(ief_df, "Low"), "BUY", tp_mult=1.8, sl_mult=0.9)
             rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
             if rr >= 1.3:
                 confidence = round(min(0.68, 0.50 + min(spread_now - 1.5, 1.5) * 0.06), 2)

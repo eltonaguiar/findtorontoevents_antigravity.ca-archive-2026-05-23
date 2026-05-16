@@ -71,6 +71,9 @@ def test_cpcv_pbo_higher_on_noise_than_on_real_edge():
 # ---------------------------------------------------------------------------
 # Reality Check / SPA
 # ---------------------------------------------------------------------------
+arch = pytest.importorskip("arch", reason="arch package not installed; pip install arch")
+
+
 def test_reality_check_high_pvalue_on_noise():
     """Pure-noise returns vs zero benchmark -> p-value not significant."""
     rng = np.random.default_rng(RNG_SEED + 2)

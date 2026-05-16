@@ -170,19 +170,19 @@ FUTURES_SYMBOLS = {
     "NQ=F": {"name": "Nasdaq 100 E-mini", "category": "index", "asset_class": "FUTURES"},
     "YM=F": {"name": "Dow E-mini", "category": "index", "asset_class": "FUTURES"},
     "RTY=F": {"name": "Russell 2000 E-mini", "category": "index", "asset_class": "FUTURES"},
-    "CL=F": {"name": "Crude Oil WTI", "category": "commodity", "asset_class": "FUTURES"},
-    "GC=F": {"name": "Gold", "category": "commodity", "asset_class": "FUTURES"},
-    "SI=F": {"name": "Silver", "category": "commodity", "asset_class": "FUTURES"},
-    "ZN=F": {"name": "10-Year T-Note", "category": "bond", "asset_class": "FUTURES"},
-    "NG=F": {"name": "Natural Gas", "category": "commodity", "asset_class": "FUTURES"},
-    "HG=F": {"name": "Copper", "category": "commodity", "asset_class": "FUTURES"},
-    "ZW=F": {"name": "Wheat", "category": "commodity", "asset_class": "FUTURES"},
-    "ZC=F": {"name": "Corn", "category": "commodity", "asset_class": "FUTURES"},
-    "ZS=F": {"name": "Soybeans", "category": "commodity", "asset_class": "FUTURES"},
-    "KC=F": {"name": "Coffee", "category": "commodity", "asset_class": "FUTURES"},
-    "SB=F": {"name": "Sugar", "category": "commodity", "asset_class": "FUTURES"},
-    "CT=F": {"name": "Cotton", "category": "commodity", "asset_class": "FUTURES"},
-    "PL=F": {"name": "Platinum", "category": "commodity", "asset_class": "FUTURES"},
+    "CL=F": {"name": "Crude Oil WTI", "category": "commodity", "asset_class": "COMMODITY"},
+    "GC=F": {"name": "Gold", "category": "commodity", "asset_class": "COMMODITY"},
+    "SI=F": {"name": "Silver", "category": "commodity", "asset_class": "COMMODITY"},
+    "ZN=F": {"name": "10-Year T-Note", "category": "bond", "asset_class": "BOND"},
+    "NG=F": {"name": "Natural Gas", "category": "commodity", "asset_class": "COMMODITY"},
+    "HG=F": {"name": "Copper", "category": "commodity", "asset_class": "COMMODITY"},
+    "ZW=F": {"name": "Wheat", "category": "commodity", "asset_class": "COMMODITY"},
+    "ZC=F": {"name": "Corn", "category": "commodity", "asset_class": "COMMODITY"},
+    "ZS=F": {"name": "Soybeans", "category": "commodity", "asset_class": "COMMODITY"},
+    "KC=F": {"name": "Coffee", "category": "commodity", "asset_class": "COMMODITY"},
+    "SB=F": {"name": "Sugar", "category": "commodity", "asset_class": "COMMODITY"},
+    "CT=F": {"name": "Cotton", "category": "commodity", "asset_class": "COMMODITY"},
+    "PL=F": {"name": "Platinum", "category": "commodity", "asset_class": "COMMODITY"},
     "NKD=F": {"name": "Nikkei 225", "category": "index", "asset_class": "FUTURES"},
 }
 
@@ -815,8 +815,10 @@ def scan_futures_connors_rsi2(data_cache):
             tp = current + 3.0 * atr_val
             sl = current - 1.5 * atr_val
             conf = 0.65 + (5 - rsi2) * 0.04
+            fut_info = FUTURES_SYMBOLS.get(symbol, {})
             picks.append(_make_pick(
-                "futures_connors_rsi2", symbol, "futures", "FUTURES",
+                "futures_connors_rsi2", symbol, fut_info.get("category", "futures"),
+                fut_info.get("asset_class", "FUTURES"),
                 "LONG", current, tp, sl, conf,
                 f"RSI(2)={rsi2:.1f} extreme oversold, above 200d SMA. "
                 f"Connors RSI-2: 75.7% WR on SPY (p=6x10^-6, Sharpe 4.84).",
@@ -830,7 +832,8 @@ def scan_futures_connors_rsi2(data_cache):
             sl = current + 1.5 * atr_val
             conf = 0.65 + (rsi2 - 95) * 0.04
             picks.append(_make_pick(
-                "futures_connors_rsi2", symbol, "futures", "FUTURES",
+                "futures_connors_rsi2", symbol, fut_info.get("category", "futures"),
+                fut_info.get("asset_class", "FUTURES"),
                 "SHORT", current, tp, sl, conf,
                 f"RSI(2)={rsi2:.1f} extreme overbought, below 200d SMA. "
                 f"Connors RSI-2 SHORT variant.",
@@ -870,7 +873,7 @@ def scan_futures_mean_reversion(data_cache):
             conf = min(0.75, 0.50 + (30 - rsi14) * 0.01)
             picks.append(_make_pick(
                 "futures_bb_mean_reversion", symbol, info.get("category", "futures"),
-                "FUTURES", "LONG", current, tp, sl, conf,
+                info.get("asset_class", "FUTURES"), "LONG", current, tp, sl, conf,
                 f"Below lower BB ({lower:.2f}), RSI={rsi14:.0f}. "
                 f"Mean reversion to {middle:.2f}. {info['name']}.",
                 extra={"bb_lower": round(lower, 4), "bb_middle": round(middle, 4),
@@ -888,7 +891,7 @@ def scan_futures_mean_reversion(data_cache):
             conf = min(0.75, 0.50 + (rsi14 - 70) * 0.01)
             picks.append(_make_pick(
                 "futures_bb_mean_reversion", symbol, info.get("category", "futures"),
-                "FUTURES", "SHORT", current, tp, sl, conf,
+                info.get("asset_class", "FUTURES"), "SHORT", current, tp, sl, conf,
                 f"Above upper BB ({upper:.2f}), RSI={rsi14:.0f}. "
                 f"Mean reversion to {middle:.2f}. {info['name']}.",
                 extra={"bb_upper": round(upper, 4), "bb_middle": round(middle, 4),
@@ -937,7 +940,7 @@ def scan_futures_trend_follow(data_cache):
             conf = 0.65
             picks.append(_make_pick(
                 "futures_ema_stack_momentum", symbol,
-                cat, "FUTURES",
+                cat, info.get("asset_class", "FUTURES"),
                 "LONG", current, tp, sl, conf,
                 f"EMA 9>21>50>200 bullish stack aligned, RSI={rsi14:.0f}. {info['name']}.",
                 extra={"ema9": round(ema9, 4), "ema21": round(ema21, 4),
@@ -953,7 +956,7 @@ def scan_futures_trend_follow(data_cache):
             conf = 0.65
             picks.append(_make_pick(
                 "futures_ema_stack_momentum", symbol,
-                cat, "FUTURES",
+                cat, info.get("asset_class", "FUTURES"),
                 "SHORT", current, tp, sl, conf,
                 f"EMA 9<21<50<200 bearish stack aligned, RSI={rsi14:.0f}. {info['name']}.",
                 extra={"ema9": round(ema9, 4), "ema21": round(ema21, 4),
@@ -1040,7 +1043,7 @@ def scrape_futures_momentum(data_cache):
 
             conf = min(0.75, 0.55 + abs(mom_20d) * 2 + (0.05 if vol_confirmed else 0))
             picks.append(_make_pick(
-                "futures_momentum", symbol, fut_cat, "FUTURES",
+                "futures_momentum", symbol, fut_cat, info.get("asset_class", "FUTURES"),
                 "LONG", current, tp, sl, conf,
                 f"20d momentum={mom_20d * 100:.1f}%, above 50d SMA, "
                 f"volume {current_vol / avg_vol_20:.1f}x avg. {info['name']}.",
@@ -1062,7 +1065,7 @@ def scrape_futures_momentum(data_cache):
 
             conf = min(0.75, 0.55 + abs(mom_20d) * 2 + (0.05 if vol_confirmed else 0))
             picks.append(_make_pick(
-                "futures_momentum", symbol, fut_cat, "FUTURES",
+                "futures_momentum", symbol, fut_cat, info.get("asset_class", "FUTURES"),
                 "SHORT", current, tp, sl, conf,
                 f"20d momentum={mom_20d * 100:.1f}%, below 50d SMA, "
                 f"volume {current_vol / avg_vol_20:.1f}x avg. {info['name']}.",

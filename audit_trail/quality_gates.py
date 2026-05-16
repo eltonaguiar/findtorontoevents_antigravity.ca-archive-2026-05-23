@@ -101,6 +101,36 @@ except Exception:
     _PCT_TRAINER_AVAILABLE = False
 
 
+_STRATEGY_RETURNS_CACHE: "dict[str, list[float]] | None" = None
+
+
+def _load_strategy_returns_cache() -> "dict[str, list[float]]":
+    """Lazily build strategy→[pnl_pct, ...] map from closed_picks.json."""
+    global _STRATEGY_RETURNS_CACHE
+    if _STRATEGY_RETURNS_CACHE is not None:
+        return _STRATEGY_RETURNS_CACHE
+    cache: "dict[str, list[float]]" = {}
+    try:
+        import json as _json
+        from pathlib import Path as _Path
+        cp = _Path(__file__).resolve().parent.parent / "alpha_engine" / "data" / "closed_picks.json"
+        if cp.exists():
+            raw = _json.loads(cp.read_text(encoding="utf-8"))
+            picks = raw if isinstance(raw, list) else raw.get("picks", [])
+            for p in picks:
+                strat = str(p.get("strategy") or p.get("source") or "")
+                pnl = p.get("pnl_pct")
+                if strat and pnl is not None:
+                    try:
+                        cache.setdefault(strat, []).append(float(pnl))
+                    except (TypeError, ValueError):
+                        pass
+    except Exception:
+        pass
+    _STRATEGY_RETURNS_CACHE = cache
+    return cache
+
+
 def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
     """Return True iff opt-in anti-overfit validator says reject.
 
@@ -108,10 +138,8 @@ def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
     Set ``ANTI_OVERFIT_VALIDATOR_ENABLED=0`` to bypass. Reads the
     strategy's per-period return history from ``pick`` keys
     ``returns_history`` / ``strategy_returns`` / ``forward_returns``.
+    Falls back to closed_picks.json cache for strategies with >=20 closed trades.
     Missing/short history => no opinion (False, falls through to legacy gate).
-    Empirical safety: 0/152 active picks currently carry any of those
-    history keys, so the flip is a no-op today. Real-money strategies
-    that start populating returns_history will then be CPCV/PBO-checked.
     """
     if os.environ.get("ANTI_OVERFIT_VALIDATOR_ENABLED", "1") != "1":
         return False
@@ -121,8 +149,11 @@ def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
         pick.get("returns_history")
         or pick.get("strategy_returns")
         or pick.get("forward_returns")
-        or []
     )
+    if not history:
+        strat = str(pick.get("strategy") or pick.get("source") or "")
+        history = _load_strategy_returns_cache().get(strat, [])
+    history = history or []
     try:
         history_list = [float(x) for x in history]
     except (TypeError, ValueError):
@@ -4666,7 +4697,11 @@ _SOURCE_SYSTEM_SCORES = {
     # Low WR across 65 CRYPTO trades. Adding penalty.
     "regime_terminal": -15,
     # Underperformers / Drains (penalty)
-    "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
+    # 2026-05-16 recalibration: claude_gainer now shows PF=2.23 WR=56.2% n=965 in verdict-grade
+    # dashboard (post claude_gainer_st blacklist, 2026-05-01). The stale -50 was calibrated on
+    # early ~10-pick data. With n=965 at T1-quality PF, the penalty actively suppresses good picks.
+    # Resetting to +8 (conservative; matches aggregated_picks tier). Re-evaluate after 30-day tape.
+    "claude_gainer": 8,   # 2026-05-16: PF=2.23 WR=56.2% n=965 (recalibrated from stale -50)
     "quan_engine": -15,  # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
     "quan_engine_scalp": -15,  # Same system, dominant volume, drags everything down
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
