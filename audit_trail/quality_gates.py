@@ -4967,7 +4967,9 @@ _SOURCE_SYSTEM_SCORES = {
     # n=107, WR 68.2%, PF 2.92, sum +418.2% — top alpha source by sum_pnl. Volume
     # is criminally underweight (107 trades vs luxalgo_filters 746). Higher score
     # → routing prioritizes battleground signals first.
-    "battleground": 15,
+    # 2026-05-16: DOWNGRADED +15→+5: scm n=151, PF=1.05 (decayed from PF 2.92 in May-09 snapshot).
+    # 164.7% concentration in BTCUSDT; ex-BTCUSDT pnl=-2.3%. Concentration risk HIGH.
+    "battleground": 5,
     # 2026-05-09: NEW source — top alpha by sum_pnl 30d.
     # n=151, WR 67.5%, PF 3.45, sum +383.3%. Was missing from _SOURCE_SYSTEM_SCORES
     # so picks router treated as default-0. Adding +15 weight.
@@ -5005,8 +5007,10 @@ _SOURCE_SYSTEM_SCORES = {
     # demote so the router prefers any other CRYPTO source over it.
     "luxalgo_filters": -8,
     # ── 2026-04-15: Missing source_system entries added (edge audit P1 fix) ──
+    # 2026-05-16: DOWNGRADED mutation_lab +0→-15: scm n=22, PF=0.36, pnl=-18.6%. Loser.
+    "mutation_lab": -15,
     # Proven winners
-    "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
+    "dna_rapid_fire_mutations": 0,  # DOWNGRADED +15→0: was n=10, WR=80% (thin). scm n=17, PF=1.03 (break-even).
     "signal_engine_mutations": 12,  # 63.6% WR, +0.96% avg PnL, n=11
     "super_signals": 8,  # 55.7% WR, +0.72% avg PnL, n=122
     "aggregated_picks": 8,  # RAISED 6->8: n=389, WR=77.6%, PF=6.90 (validate_resolved 2026-05-16).
