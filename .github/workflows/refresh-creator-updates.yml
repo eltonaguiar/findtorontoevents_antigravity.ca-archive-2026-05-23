@@ -58,9 +58,12 @@ jobs:
               sys.exit(0)
 
           if http_code != '200':
-              if 'mod_fcgid: read data timeout' in body or '<h1>Server error!</h1>' in body:
-                  print(f"::warning::Creator refresh skipped due upstream shared-host timeout (HTTP {http_code}).")
-                  print('Server returned Apache timeout HTML; marking non-fatal to avoid stale failure noise.')
+              if (http_code.startswith('5')
+                      or 'mod_fcgid' in body
+                      or 'Server error' in body
+                      or 'Error 500' in body):
+                  print(f"::warning::Creator refresh skipped due upstream shared-host error (HTTP {http_code}).")
+                  print('50webs shared host returned a server-side error; marking non-fatal.')
                   sys.exit(0)
               print(f"Creator content refresh failed: HTTP {http_code}, content-type={content_type}")
               print(body[:2000])
