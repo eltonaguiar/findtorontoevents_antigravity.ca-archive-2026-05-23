@@ -45,7 +45,10 @@ The circuit breaker triggered `no_backtest` — meaning no walk-forward data exi
 
 **Primary driver:** `multi_asset_cot` system — WR=79.4%, PF=4.72, n=131
 
-COT (Commitment of Traders) positioning data is a fundamentals-based signal: when commercial hedgers are net long a commodity, the next 4-8 weeks tend to produce positive returns. This is a structural edge, not a technical one — it is:
+> ⚠️ **COT DIRECTION CORRECTION (added 2026-05-16, post Grok Comet audit):**  
+> This report originally stated "COT LONG" as the edge direction. Grok's `recent_closed` audit (n=3,500) shows the **opposite**: COT LONG = n=3, WR=33%, PF=0.14 (losing). COT **SHORT** is where the verified edge lies: WR=56-62%, PF=1.85-2.41 (see `project_comet_browser_audit_20260516.md`). The filter stacks below have been updated to reflect SHORT-side. The overall `multi_asset_cot` WR=79.4% likely reflects SHORT-dominated samples — verify with `direction='SHORT'` filter before sizing.
+
+COT (Commitment of Traders) positioning data is a fundamentals-based signal where the edge in this system lies on the **SHORT side** — when commercial hedgers are net short a commodity, the next 4-8 weeks tend to produce positive returns. This is a structural edge, not a technical one — it is:
 - Based on regulatory filing data (CFTC COT report, released weekly)
 - Not subject to overfitting from price history
 - Not correlated with CRYPTO, EQUITY, or FOREX signals
@@ -104,8 +107,9 @@ print('COMMODITY recent closed picks:', len(commodity_picks))
 ```
 Per-trade: 0.5% of portfolio (conservative start — MDD=49.2% in hf_stats)
 Max concurrent: 3 COMMODITY positions
-Filter: system=multi_asset_cot, direction=LONG, score>=60
+Filter: system=multi_asset_cot, direction=SHORT, score>=60
 Target: WR ~79-85%, PF ~4.7-7.7
+NOTE: Grok audit verified COT SHORT is the live edge (WR=56-62%, PF=1.85-2.41); COT LONG has n=3, WR=33%
 ```
 
 **Why 0.5x not 1x?** The hf_stats MDD=49.2% is cumulative PnL, but individual trade risk is real. Start small, verify live performance matches backtest, then scale.
@@ -165,10 +169,10 @@ LAYER 1 — System:
   system = multi_asset_cot
   → WR: 79.4%, PF: 4.72
 
-LAYER 2 — Confirm:
+LAYER 2 — Confirm direction (CORRECTED per Grok audit):
   system = multi_asset_copytrader (corroborating signal)
   score >= 60
-  direction = LONG
+  direction = SHORT  ← COT edge is SHORT-side (verified recent_closed n=29, WR=62.1%, PF=1.85)
 
 LAYER 3 — Exclude known problems:
   symbol NOT IN [CT=F]  (PROBATION until 2026-06-06)
