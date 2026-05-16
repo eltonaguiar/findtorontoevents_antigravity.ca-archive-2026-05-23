@@ -126,15 +126,15 @@ def classify_strategy_asset_class(name: str, top_symbol: Optional[str]) -> str:
 
 def compute_filter_metrics(picks: List[dict]) -> dict:
     if not picks:
-        return {"n": 0, "wr": 0.0, "pf": 0.0, "expectancy": 0.0, "avg_pnl": 0.0, "total_pnl": 0.0, "avg_win": 0.0, "avg_loss": 0.0}
+        return {"n": 0, "wr": 0.0, "pf": 0.0, "expectancy": 0.0, "avg_pnl": 0.0, "total_pnl": 0.0, "avg_win": 0.0, "avg_loss": 0.0, "sharpe": 0.0, "sortino": 0.0}
     wins = [p for p in picks if p.get("status") == "WON"]
     losses = [p for p in picks if p.get("status") == "LOST"]
     n = len(picks)
     wr = len(wins) / n if n else 0.0
-    gross_win = sum(p.get("pnl_pct", 0) for p in wins)
-    gross_loss = abs(sum(p.get("pnl_pct", 0) for p in losses))
+    gross_win = sum((p.get("pnl_pct") or 0) for p in wins)
+    gross_loss = abs(sum((p.get("pnl_pct") or 0) for p in losses))
     pf = gross_win / gross_loss if gross_loss > 0 else (99.99 if gross_win > 0 else 0.0)
-    total_pnl = sum(p.get("pnl_pct", 0) for p in picks)
+    total_pnl = sum((p.get("pnl_pct") or 0) for p in picks)
     avg_pnl = total_pnl / n
     avg_win = gross_win / len(wins) if wins else 0.0
     avg_loss = gross_loss / len(losses) if losses else 0.0
@@ -147,22 +147,50 @@ def compute_sharpe_sortino(picks: List[dict]) -> tuple:
     """Return (sharpe_ratio, sortino_ratio) from pick pnl_pct series."""
     if not picks:
         return 0.0, 0.0
-    returns = [p.get("pnl_pct", 0) for p in picks]
+    returns = [(p.get("pnl_pct") or 0) for p in picks]
     mean_r = sum(returns) / len(returns)
     # Sharpe: mean / std(all returns)
     variance = sum((r - mean_r) ** 2 for r in returns) / len(returns)
     std = variance ** 0.5
     sharpe = mean_r / std if std > 0 else 0.0
-    # Sortino: mean / std(negative returns only)
-    neg_returns = [r for r in returns if r < 0]
-    if neg_returns:
-        neg_mean = sum(neg_returns) / len(neg_returns)
-        neg_variance = sum((r - neg_mean) ** 2 for r in neg_returns) / len(neg_returns)
-        downside_std = neg_variance ** 0.5
+    # Sortino: mean / downside deviation (std of returns below 0, not std of negative returns around their mean)
+    downside_sq = [r ** 2 for r in returns if r < 0]
+    if downside_sq:
+        downside_std = (sum(downside_sq) / len(returns)) ** 0.5
     else:
         downside_std = 0.0
     sortino = mean_r / downside_std if downside_std > 0 else 0.0
     return sharpe, sortino
+
+
+def compute_concentration_risk(filtered_picks: List[dict]) -> dict:
+    """Compute strategy concentration risk metrics for a set of filtered picks."""
+    if not filtered_picks:
+        return {
+            "max_strategy_share": 0.0,
+            "top_strategy_name": None,
+            "hhi": 0.0,
+            "warning": None,
+        }
+    counts: Dict[str, int] = defaultdict(int)
+    for p in filtered_picks:
+        counts[p.get("strategy", "unknown")] += 1
+    n = len(filtered_picks)
+    sorted_counts = sorted(counts.items(), key=lambda x: x[1], reverse=True)
+    top_strategy_name, top_count = sorted_counts[0]
+    max_strategy_share = top_count / n
+    hhi = sum((count / n) ** 2 for _strategy, count in counts.items())
+    warning = None
+    if max_strategy_share > 0.40:
+        warning = f"Concentration warning: {top_strategy_name!r} dominates {max_strategy_share:.1%} of picks"
+    elif hhi > 0.25:
+        warning = f"Concentration warning: HHI={hhi:.3f} exceeds 0.25 threshold"
+    return {
+        "max_strategy_share": max_strategy_share,
+        "top_strategy_name": top_strategy_name,
+        "hhi": hhi,
+        "warning": warning,
+    }
 
 
 def simulate_balance_kelly(picks: List[dict], kelly_pct: float, initial: float = 10000.0) -> dict:
@@ -389,6 +417,11 @@ def run_engine() -> dict:
         m = compute_filter_metrics(filtered)
         print(f"  FILTER APPLIED: n={m['n']} WR={m['wr']:.2%} PF={m['pf']:.2f}")
 
+        conc = compute_concentration_risk(filtered)
+        print(f"  CONC  max_share={conc['max_strategy_share']:.1%} top='{conc['top_strategy_name']}' HHI={conc['hhi']:.3f}")
+        if conc["warning"]:
+            print(f"  ⚠️  {conc['warning']}")
+
         # Walk-forward: use 14d for classes where all data is recent (COMMODITY), else 30d
         wf_days = 14 if ac in {"COMMODITY", "FUTURES"} else 30
         is_picks, oos_picks = walk_forward_split(filtered, days=wf_days)
@@ -418,6 +451,7 @@ def run_engine() -> dict:
                 {"symbol": p.get("symbol"), "direction": p.get("direction"), "score": p.get("score"), "confidence": p.get("confidence"), "strategy": p.get("strategy")}
                 for p in matches[:10]
             ],
+            "concentration": conc,
         }
 
     return results
@@ -487,6 +521,16 @@ def write_weekly_report(results: dict):
         lines.append(f"- In-Sample: PF={ism['pf']:.2f}, WR={ism['wr']:.1%}, n={ism['n']}")
         lines.append(f"- Out-of-Sample (last 30d): PF={oosm['pf']:.2f}, WR={oosm['wr']:.1%}, n={oosm['n']}")
         lines.append("")
+        conc = r.get("concentration")
+        if conc:
+            lines.append("### Concentration Risk")
+            lines.append(f"- Max strategy share: **{conc['max_strategy_share']:.1%}** (`{conc['top_strategy_name']}`)")
+            lines.append(f"- Herfindahl-Hirschman Index: **{conc['hhi']:.3f}**")
+            if conc.get("warning"):
+                lines.append(f"- ⚠️ {conc['warning']}")
+            else:
+                lines.append("- ✅ Concentration within acceptable limits")
+            lines.append("")
         lines.append("### Current Open Picks Matching Filter")
         lines.append(f"Count: **{r['active_matches']}**")
         if r["active_match_list"]:
@@ -568,6 +612,11 @@ def write_decision_log(results: dict):
             lines.append(f"  - ⚠️ Max DD {r['simulation']['max_drawdown_pct']:.1f}% exceeds {MAX_MDD_PCT}% threshold — reduce position size or tighten stops.")
         else:
             lines.append(f"  - ✅ Max DD {r['simulation']['max_drawdown_pct']:.1f}% within {MAX_MDD_PCT}% threshold.")
+        conc = r.get("concentration")
+        if conc and conc.get("warning"):
+            lines.append(f"  - ⚠️ Concentration: {conc['warning']}")
+        elif conc:
+            lines.append(f"  - ✅ Concentration healthy (max_share={conc['max_strategy_share']:.1%}, HHI={conc['hhi']:.3f})")
         if f.get("warning"):
             lines.append(f"  - ⚠️ Filter warning: {f['warning']}")
         if f.get("note"):

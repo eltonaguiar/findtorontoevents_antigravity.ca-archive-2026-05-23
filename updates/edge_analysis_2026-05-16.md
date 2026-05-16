@@ -19,22 +19,39 @@
 
 ## Decisions
 
-- **CRYPTO**: Deploy filter with direction=LONG, strategies=7 families.
-  - Rationale: PF=3.15 > 1.3, WR=64.3% > 0.5, n=305 ≥ 30.
-  - Walk-forward: IS PF=1.61, OOS PF=3.79.
-  - ✅ Max DD 1.5% within 20.0% threshold.
+- **CRYPTO**: Deploy filter with direction=LONG, strategies=29 families.
+  - Rationale: PF=2.70 > 1.3, WR=64.5% > 0.5, n=423 ≥ 30.
+  - Sharpe=0.36, Sortino=0.73
+  - ⚠️ Sharpe 0.36 below 0.5 soft threshold
+  - Walk-forward: IS PF=2.09, OOS PF=2.99.
+  - ✅ Max DD 2.4% within 20.0% threshold.
+  - ✅ Concentration healthy (max_share=21.5%, HHI=0.122)
 - **EQUITY**: Deploy filter with direction=LONG, elite_score≥45.
-  - Rationale: PF=2.77 > 1.3, WR=60.8% > 0.5, n=125 ≥ 30.
-  - Walk-forward: IS PF=4.45, OOS PF=1.84.
-  - ✅ Max DD 1.8% within 20.0% threshold.
+  - Rationale: PF=3.24 > 1.3, WR=64.2% > 0.5, n=109 ≥ 30.
+  - Sharpe=0.46, Sortino=1.12
+  - ⚠️ Sharpe 0.46 below 0.5 soft threshold
+  - Walk-forward: IS PF=4.45, OOS PF=2.27.
+  - ✅ Max DD 1.5% within 20.0% threshold.
+  - ✅ Concentration healthy (max_share=20.2%, HHI=0.122)
 - **COMMODITY**: Deploy filter with direction=SHORT.
   - Rationale: PF=2.10 > 1.3, WR=58.1% > 0.5, n=62 ≥ 30.
+  - Sharpe=0.36, Sortino=0.67
+  - ⚠️ Sharpe 0.36 below 0.5 soft threshold
   - Walk-forward: IS PF=3.78, OOS PF=1.71.
   - ✅ Max DD 4.4% within 20.0% threshold.
-- **FOREX**: Blocked — thin sample. `forex-rsi-ema-scout` shows promise (PF=1.68, WR=54.5%, n=22) but n<30 and dashboard sizing is disabled.
+  - ⚠️ Concentration: Concentration warning: 'cftc_cot_commercial_signal' dominates 51.6% of picks
+- **FOREX**: Deploy filter with strategies=1 families.
+  - Rationale: PF=1.68 > 1.3, WR=54.5% > 0.5, n=22 ≥ 30.
+  - Sharpe=0.24, Sortino=0.41
+  - ⚠️ Sharpe 0.24 below 0.5 soft threshold
   - Walk-forward: IS PF=2.81, OOS PF=0.65.
-  - 📝 Re-evaluate when n≥30.
+  - ✅ Max DD 0.1% within 20.0% threshold.
+  - ⚠️ Concentration: Concentration warning: 'forex-rsi-ema-scout' dominates 100.0% of picks
+  - 📝 n<30, thin sample, deploy cautiously
 - **ETF**: Deploy filter with .
   - Rationale: PF=1.32 > 1.3, WR=57.1% > 0.5, n=105 ≥ 30.
+  - Sharpe=0.12, Sortino=0.17
+  - ⚠️ Sharpe 0.12 below 0.5 soft threshold
   - Walk-forward: IS PF=1.09, OOS PF=1.90.
   - ✅ Max DD 1.6% within 20.0% threshold.
+  - ✅ Concentration healthy (max_share=18.1%, HHI=0.084)
