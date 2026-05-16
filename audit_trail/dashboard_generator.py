@@ -3297,6 +3297,15 @@ def _derive_asset_class(
         "=F"
     )
 
+    # 2026-05-16: Additive contract_type tag (from alpha_engine/contract_type.py)
+    # takes precedence for true futures. This makes the FUTURES tile actually
+    # populate (index/rates/currency futures) without breaking historical
+    # COMMODITY numbers for energy/metal/grain =F symbols.
+    # See tools/swarm_v2/_task_futures_tile_from_contract_type.md.
+    _ct = str(raw.get("contract_type") or "").strip().lower()
+    if _ct in ("index_future", "rates_future", "currency_future"):
+        return "FUTURES"
+
     # Strip common venue suffixes before applying the symbol heuristics.
     for suffix in ("=X", "=F", ".TO", ".L", ".AX"):
         if stripped_symbol.endswith(suffix):

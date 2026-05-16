@@ -16,6 +16,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from cross_pc_protocol.client import ProtocolClient
+from cross_pc_protocol.inbox_drain import startup_inbox_check
 
 
 def _runtime_default() -> str:
@@ -94,6 +95,16 @@ async def _run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    # Auto-drain inbox on every adapter invocation (startup + every send/heartbeat).
+    # This makes send-only agents impossible and fixes the multi-hour coordination loops.
+    # Fail-soft: never let inbox drain break the adapter.
+    try:
+        peer = os.environ.get("CROSS_PC_PEER_ID") or ""
+        if peer:
+            startup_inbox_check(peer)
+    except Exception:
+        pass  # fail soft
+
     parser = argparse.ArgumentParser(description="Cursor/Claude protocol adapter")
     parser.add_argument(
         "--peer-id",
