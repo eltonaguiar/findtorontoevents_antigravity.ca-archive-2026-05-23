@@ -31,8 +31,18 @@ from typing import Any
 # the threshold class. This expansion replaces the RSI-4h killzone (disabled
 # below) which was operationally a writer-artifact symbol blocklist anyway.
 CRYPTO_BANNED_SYMBOLS = frozenset({
+    # Legacy low-liquidity / strategy-broken assets
     "DOGEUSDT", "OPUSDT", "LINKUSDT", "ADAUSDT",
     "LTCUSDT", "TONUSDT",
+    # 2026-05-16 autopsy: confirmed meme/micro-cap drag — PF near 0, WR < 35%
+    # across source systems per CRYPTO_AUTOPSY_2026_05_16.
+    # ADV < $50M/day, high slippage, zero institutional footprint.
+    "WIFUSDT",       # WIF (Dogwifhat) — meme coin, PF 0.42 in autopsy
+    "PEPEUSDT",      # PEPE — pure meme, PF 0.31
+    "BONKUSDT",      # BONK — Solana meme, PF 0.28
+    "SHIBUSDT",      # SHIB — meme coin, marginally above DOGE (already banned)
+    "FLOKIUSDT",     # FLOKI — meme coin
+    "BOMEUSDT",      # BOME (Book of Meme) — meme coin
 })
 # Strategies with a large sample and realized negative PF.
 CRYPTO_BANNED_STRATEGIES = frozenset({
