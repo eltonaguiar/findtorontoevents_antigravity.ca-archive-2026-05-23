@@ -108,5 +108,52 @@ def test_winrate_already_in_percent(tmp_path):
     assert res.returncode == 1, res.stdout + res.stderr
 
 
+# ── diff-aware gate (--diff-base) ───────────────────────────────────────
+
+
+def _run_args(extra: list[str], env_extra: dict | None = None) -> subprocess.CompletedProcess:
+    """Run the gate with arbitrary extra CLI args."""
+    env = os.environ.copy()
+    env.pop("WALKFORWARD_GATE_DISABLED", None)
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *extra],
+        capture_output=True, text=True, env=env, cwd=str(REPO_ROOT),
+    )
+
+
+def test_diff_base_no_changed_files_passes(tmp_path):
+    # A gated strategy in a tmp backtest file. With --diff-base HEAD the gate
+    # diffs incubator/backtest_results/ HEAD...HEAD (empty) — the tmp file is
+    # not under that path, so 0 changed files => gate not applicable => PASS.
+    bt = _write_backtest(tmp_path, [{"strategy_name": "gamma", "win_rate": 0.99}])
+    wf = _write_walkforward(tmp_path, [])
+    res = _run_args(["--backtest", str(bt), "--walkforward", str(wf),
+                     "--diff-base", "HEAD"])
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "no changed backtest files" in res.stdout
+
+
+def test_diff_base_bad_ref_falls_back_to_full_eval(tmp_path):
+    # An unresolvable ref makes `git diff` exit non-zero. Fail-safe: fall back
+    # to full evaluation rather than skipping the gate — the gated strategy in
+    # --backtest must still block (exit 1).
+    bt = _write_backtest(tmp_path, [{"strategy_name": "delta", "win_rate": 0.97}])
+    wf = _write_walkforward(tmp_path, [{"strategy": "delta", "verdict": "FAILING"}])
+    res = _run_args(["--backtest", str(bt), "--walkforward", str(wf),
+                     "--diff-base", "nonexistent-ref-zzz-9999"])
+    assert res.returncode == 1, res.stdout + res.stderr
+    assert "falling back to full evaluation" in res.stdout
+
+
+def test_no_diff_base_unchanged_behavior(tmp_path):
+    # Without --diff-base the gate evaluates everything passed via --backtest.
+    bt = _write_backtest(tmp_path, [{"strategy_name": "eps", "win_rate": 0.98}])
+    wf = _write_walkforward(tmp_path, [{"strategy": "eps", "verdict": "FAILING"}])
+    res = _run_args(["--backtest", str(bt), "--walkforward", str(wf)])
+    assert res.returncode == 1, res.stdout + res.stderr
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
