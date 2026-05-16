@@ -161,25 +161,24 @@ def test_asset_class_health_has_resolved_n(cls):
     )
 
 
+_ALIAS_SOURCE = {"wr_pct": "win_rate", "pf": "profit_factor", "pnl_pct": "total_pnl_pct"}
+
+
 @pytest.mark.parametrize("field", ["wr_pct", "pf", "pnl_pct"])
-@pytest.mark.xfail(
-    reason=(
-        "Known null-payload bug: asset_class_health.{wr_pct,pf,pnl_pct} "
-        "ship as None even when live data exists in sibling keys "
-        "(win_rate/profit_factor/total_pnl_pct). Tracked by Mercury2 "
-        "follow-up; see memory/feedback_dashboard_data_local_staleness "
-        "and the CRYPTO/EQUITY/FOREX null-triple repro on 2026-05-14."
-    ),
-    strict=False,
-)
 def test_asset_class_health_wr_pf_pnl_populated(field):
+    # dashboard_generator.py emits wr_pct/pf/pnl_pct aliases (fix 2026-05-16).
+    # Skip classes where the source field itself is None (legitimate edge, e.g. 0-loss PF=inf).
     ach = PAYLOAD["performance"]["asset_class_health"]
+    source = _ALIAS_SOURCE[field]
     failing = [
         cls for cls in CANONICAL_CLASSES
-        if isinstance(ach.get(cls), dict) and ach[cls].get(field) is None
+        if isinstance(ach.get(cls), dict)
+        and ach[cls].get(source) is not None  # source has a value
+        and ach[cls].get(field) is None        # but alias is missing
     ]
     assert not failing, (
-        f"asset_class_health[{field}] is None for classes={failing}"
+        f"asset_class_health[{field}] is None for classes={failing} "
+        f"even though source field '{source}' is populated"
     )
 
 

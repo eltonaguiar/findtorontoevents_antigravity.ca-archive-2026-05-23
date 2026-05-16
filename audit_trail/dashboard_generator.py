@@ -5527,6 +5527,10 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "win_rate": wr,
             "total_pnl_pct": round(pnl, 2),
             "profit_factor": pf,
+            # Aliases expected by template.html and hc_filter.js (contract fix 2026-05-16)
+            "wr_pct": wr,
+            "pf": pf,
+            "pnl_pct": round(pnl, 2),
             "min_display_n": min_display_n,
             "min_candidate_n": min_candidate_n,
             "min_stable_n": min_stable_n,
