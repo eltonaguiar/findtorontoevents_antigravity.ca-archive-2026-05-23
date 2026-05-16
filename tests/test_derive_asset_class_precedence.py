@@ -118,6 +118,55 @@ def test_iwm_no_category_stays_etf() -> None:
 
 
 # ---------------------------------------------------------------------------
+# contract_type precedence: the additive tag routes true index/rates/currency
+# futures into the FUTURES tile (shipped 2026-05-16). See
+# tools/swarm_v2/_task_futures_tile_from_contract_type.md.
+# ---------------------------------------------------------------------------
+
+
+def test_contract_type_index_future_routes_to_futures() -> None:
+    """A pick tagged `contract_type="index_future"` routes to FUTURES."""
+    assert dg._derive_asset_class("ES=F", {"contract_type": "index_future"}) == "FUTURES"
+
+
+def test_contract_type_rates_future_routes_to_futures() -> None:
+    """`contract_type="rates_future"` routes to FUTURES even with bond hint."""
+    assert (
+        dg._derive_asset_class("ZN=F", {"contract_type": "rates_future",
+                                        "category": "bond"})
+        == "FUTURES"
+    )
+
+
+def test_contract_type_currency_future_routes_to_futures() -> None:
+    """`contract_type="currency_future"` (e.g. 6E=F) routes to FUTURES."""
+    assert (
+        dg._derive_asset_class("6E=F", {"contract_type": "currency_future"})
+        == "FUTURES"
+    )
+
+
+def test_contract_type_commodity_future_does_not_override() -> None:
+    """`commodity_future` is NOT in the override set — CL=F stays COMMODITY.
+
+    This is the guard that keeps historical energy/metal/grain numbers
+    in the COMMODITY tile; only index/rates/currency futures get promoted.
+    """
+    assert (
+        dg._derive_asset_class("CL=F", {"contract_type": "commodity_future"})
+        == "COMMODITY"
+    )
+
+
+def test_contract_type_override_is_case_insensitive() -> None:
+    """The tag match lowercases the raw value before comparison."""
+    assert (
+        dg._derive_asset_class("ES=F", {"contract_type": "INDEX_FUTURE"})
+        == "FUTURES"
+    )
+
+
+# ---------------------------------------------------------------------------
 # Module-level hoist guard: BOND_SYMBOLS / ETF_SYMBOLS imported once at top
 # ---------------------------------------------------------------------------
 
