@@ -42,8 +42,16 @@ jobs:
           DB_NAME: ejaguiar1_stocks
           TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
+          success=false
           for i in 1 2 3; do
-            python alpha_engine/mysql_trading_sync.py && break
+            if python alpha_engine/mysql_trading_sync.py; then
+              success=true
+              break
+            fi
             echo "Attempt $i failed, retrying..."
             sleep $((i * 10))
           done
+          if [ "$success" != "true" ]; then
+            echo "DB sync failed after 3 attempts" >&2
+            exit 1
+          fi

@@ -297,6 +297,12 @@ CRYPTO_UTC_HOUR_FILTER: bool = os.environ.get("CRYPTO_UTC_HOUR_FILTER", "1") not
 # Set EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1 to disable.
 EQUITY_CONFIDENCE_INVERSION_PENALTY: bool = os.environ.get("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0") not in ("1", "true", "TRUE", "True")
 
+# Quarter-Kelly position sizing for EQUITY (hedge-fund risk discipline)
+# Full Kelly = edge/odds; quarter-Kelly = F* / 4 (reduces risk of ruin)
+EQUITY_KELLY_FRACTION = 0.25  # quarter-Kelly
+EQUITY_MAX_POSITION_PCT = 0.02  # 2% account max per pick ($200 per $10k)
+EQUITY_DD_HALT_THRESHOLD = 0.30  # pause all sizing if 30-day drawdown > 30%
+
 def min_elite_score_for(asset_class: str | None) -> int:
     """Return the per-asset-class elite-score floor, with sensible fallback.
 
