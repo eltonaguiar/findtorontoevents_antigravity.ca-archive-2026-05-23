@@ -4967,6 +4967,30 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on safety gate error
 
+    # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
+    # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /
+    # PF 0.80 is the class drag; SHORT has real edge (PF 8.11). Highest-leverage
+    # mutation — block low-conviction FOREX LONGs. Env FOREX_DIRECTIONAL_GATE_ENABLED=1
+    # (default). Fail-open.
+    try:
+        import os as _os_fdg
+        if _os_fdg.environ.get(
+            "FOREX_DIRECTIONAL_GATE_ENABLED", "1"
+        ) not in ("0", "false", "FALSE", "False"):
+            _fdg_ac = str(pick.get("asset_class", "")).upper().strip()
+            _fdg_dir = str(pick.get("direction", pick.get("side", ""))).lower().strip()
+            if _fdg_ac == "FOREX" and _fdg_dir in ("long", "buy"):
+                _fdg_elite = float(pick.get("elite_score", pick.get("score", 0)) or 0)
+                _fdg_conf = float(pick.get("confidence", 0) or 0)
+                if _fdg_elite < 75 or _fdg_conf < 0.75:
+                    logger.info(
+                        "FOREX LONG rejected by directional gate "
+                        "(elite=%.1f conf=%.2f symbol=%s)",
+                        _fdg_elite, _fdg_conf, pick.get("symbol", "?"))
+                    return False
+    except Exception:
+        pass  # fail-open
+
     if not _passes_dow_gate(pick):
         return False
     # Auto-generate ID if missing
