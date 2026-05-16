@@ -3906,6 +3906,66 @@ def main():
     except Exception as _sports_err:
         print(f"  [SPORTS_BETTING] Skipped (non-fatal): {_sports_err}")
 
+    # 3b-PEAD. PEAD Equity Shadow Wiring (2026-05-16, unlocked by equity_walkforward_validation_2026-05-16.md)
+    #   PEAD equity strategy: 2-day post-earnings drift, EQUITY top-100 universe.
+    #   WF verdict: T2 WF-VERIFIED (OOS WR 62.2%, fold consistency 100%, 8 folds).
+    #   Shadow mode: PEAD_EQUITY_ENABLED=1 generates signals and logs them but does NOT
+    #   add to `active` — shadow PnL must validate against live EQUITY cohort for 2+ weeks
+    #   before promotion. Kill-switch: PEAD_EQUITY_ENABLED=0 (default OFF).
+    #   Wire-Up Rule: opt-in sidecar. Target caller: production_scanner._run_equity_scanner()
+    #   Target promotion PR: after ≥100 shadow picks + paper PF ≥ 1.5 / WR ≥ 50%.
+    #   Ref: reports/equity_walkforward_validation_2026-05-16.md, CLAUDE.md Wire-Up Rule.
+    _PEAD_ENABLED = os.environ.get("PEAD_EQUITY_ENABLED", "0") == "1"
+    if _PEAD_ENABLED:
+        try:
+            from strategies.pead_equity import generate_pead_signals  # type: ignore
+
+            # Load earnings events from incubator_picks.json (earnings calendar source)
+            _pead_events_path = Path(__file__).resolve().parent / "data" / "incubator_picks.json"
+            _pead_events: list[dict] = []
+            if _pead_events_path.exists():
+                try:
+                    with open(_pead_events_path, "r", encoding="utf-8") as _pf:
+                        _pead_raw = json.load(_pf)
+                    if isinstance(_pead_raw, list):
+                        _pead_events = [e for e in _pead_raw if isinstance(e, dict)]
+                    elif isinstance(_pead_raw, dict):
+                        _pead_events = _pead_raw.get("events", []) or _pead_raw.get("picks", [])
+                except Exception as _pead_load_err:
+                    print(f"  [PEAD_SHADOW] Failed to load incubator_picks.json: {_pead_load_err}")
+
+            if _pead_events:
+                _pead_signals = generate_pead_signals(_pead_events, dry_run=True)
+                if _pead_signals:
+                    _pead_shadow_path = Path(__file__).resolve().parent / "data" / "pead_shadow_picks.json"
+                    try:
+                        with open(_pead_shadow_path, "w", encoding="utf-8") as _psf:
+                            json.dump(
+                                {
+                                    "generated_at": datetime.now(timezone.utc).isoformat(),
+                                    "count": len(_pead_signals),
+                                    "wf_verdict": "T2_WF_VERIFIED",
+                                    "shadow_only": True,
+                                    "picks": _pead_signals,
+                                },
+                                _psf,
+                                indent=2,
+                            )
+                    except Exception as _pead_write_err:
+                        print(f"  [PEAD_SHADOW] Failed to write shadow log: {_pead_write_err}")
+                    # Shadow mode: log, do NOT extend `active`
+                    print(
+                        f"  [PEAD_SHADOW] Generated {len(_pead_signals)} PEAD shadow signals "
+                        f"(T2 WF-VERIFIED, NOT added to active — shadow validation in progress). "
+                        f"See alpha_engine/data/pead_shadow_picks.json"
+                    )
+                else:
+                    print("  [PEAD_SHADOW] No PEAD signals generated (no qualifying earnings events)")
+            else:
+                print("  [PEAD_SHADOW] No earnings events loaded from incubator_picks.json — skipping")
+        except Exception as _pead_err:
+            print(f"  [PEAD_SHADOW] Skipped (non-fatal): {_pead_err}")
+
     # 3b-INV. Inverse Loser Mutations (Mar 29 2026)
     #   Flipps consistent losers into potential winners.
     #   Audit finding: ADA/RENDER experiment showed +42% PnL on inverted signals.
