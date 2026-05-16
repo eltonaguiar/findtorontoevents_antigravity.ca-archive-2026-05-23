@@ -3814,6 +3814,31 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score += _ac_bonus
         penalties.append(f"asset_class({_asset_class}):{_ac_bonus:+d}")
 
+    # VIX+YC REGIME BONUS (2026-05-16) — EQUITY score lift when macro regime is favorable.
+    # Backtest: VIX<22 AND YC>0 → WR=75.95%, PF=4.98, Sharpe=2.08, MDD=16.8% (n=79, 11y).
+    # vs baseline WR=64.75%, PF=2.82. +11pp WR and 1.76× PF improvement.
+    # Score bonus (+12) when EQUITY pick enters favorable regime window.
+    # Fail-open: if VIX/YC fetch fails, no bonus (no penalty).
+    # Env: VIX_YC_SCORE_BONUS_ENABLED=1 (default ON); bonus size in VIX_YC_SCORE_BONUS_SIZE.
+    if _asset_class == "EQUITY" and os.environ.get("VIX_YC_SCORE_BONUS_ENABLED", "1") == "1":
+        try:
+            from audit_trail.vix_regime_gate import get_cached_vix, get_cached_yc
+            _vix_now = get_cached_vix()
+            _yc_now = get_cached_yc()
+            _vix_thr = float(os.environ.get("VIX_REGIME_GATE_THRESHOLD", "22.0"))
+            _yc_thr = float(os.environ.get("YC_REGIME_GATE_MIN_SPREAD", "0.0"))
+            if (
+                _vix_now is not None and _yc_now is not None
+                and _vix_now < _vix_thr and _yc_now > _yc_thr
+            ):
+                _vix_yc_bonus = int(os.environ.get("VIX_YC_SCORE_BONUS_SIZE", "12"))
+                score += _vix_yc_bonus
+                penalties.append(
+                    f"vix_yc_regime_favorable(vix={_vix_now:.1f},yc={_yc_now:.2f}):+{_vix_yc_bonus}"
+                )
+        except Exception:
+            pass  # fail-open: no bonus if regime data unavailable
+
     # Copy-trader staleness penalty (2026-04-04 antigrav-dash-integrity P1 request):
     # copy_trader_intel/highscore/clones ingestion dead 7 days (last_signal=2026-03-28).
     # Penalize picks where last_signal_at exceeds 72h threshold.
