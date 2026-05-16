@@ -1407,6 +1407,39 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     except Exception as _dow_exc:
         log.debug("M-026 DOW tilt skipped (fail-open): %s", _dow_exc)
 
+    # ── M-027: FUTURES Thursday short momentum tilt (2026-05-15) ──
+    # Thursdays show +2.56% avg edge on short momentum FUTURES picks (n=9 live).
+    # Disabled by default (FUTURES_DOW_TILT=0). Requires n>30 before production use.
+    # Short-bias: +3 score on SHORT direction on Thursdays; -2 on non-Thursday SHORT.
+    try:
+        import os as _os_fut_dow
+        if _os_fut_dow.environ.get("FUTURES_DOW_TILT", "0") not in ("0", "false", "FALSE", "False"):
+            import datetime as _dt_fut
+            _fut_weekday = _dt_fut.datetime.utcnow().weekday()  # 3=Thursday
+            _fut_boosted = _fut_penalized = 0
+            for pick in active_picks:
+                try:
+                    if str(pick.get("asset_class", "") or "").upper() != "FUTURES":
+                        continue
+                    _is_short = str(pick.get("direction", "") or "").upper() == "SHORT"
+                    if not _is_short:
+                        continue
+                    if _fut_weekday == 3:  # Thursday
+                        pick["score"] = max(0, min(100, int(float(pick.get("score", 0) or 0) + 3)))
+                        pick["_futures_dow_tilt"] = +3
+                        _fut_boosted += 1
+                    else:
+                        pick["score"] = max(0, min(100, int(float(pick.get("score", 0) or 0) - 2)))
+                        pick["_futures_dow_tilt"] = -2
+                        _fut_penalized += 1
+                except Exception:
+                    pass
+            if _fut_boosted or _fut_penalized:
+                log.info("M-027 FUTURES DOW tilt: weekday=%d boosted=%d penalized=%d",
+                         _fut_weekday, _fut_boosted, _fut_penalized)
+    except Exception as _fut_dow_exc:
+        log.debug("M-027 FUTURES DOW tilt skipped (fail-open): %s", _fut_dow_exc)
+
     # ── Final [0, 100] clamp (safety net) ──
     # Every boost/penalty above may push scores outside the valid range.
     # This MUST be the last scoring operation before the payload is saved.

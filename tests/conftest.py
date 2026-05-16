@@ -50,3 +50,20 @@ os.environ.setdefault("CRYPTO_UTC_HOUR_FILTER", "0")  # 08-09 UTC death-zone
 # with the cot_lag_corrector wiring. Default-disabled in tests; the gate's own
 # tests in tests/test_cot_lag_corrector.py set their own env explicitly.
 os.environ.setdefault("COT_MATCH_GATE_ENABLED", "0")
+# FOREX directional + symbol gates added 2026-05-17 by automated agent commits.
+# These default ON and block FOREX LONG picks with elite<75 and specific symbols.
+# Pre-existing tests use FOREX LONG fixtures for OTHER gates (trust-tier, JPY-cross,
+# ETF scoping, etc.) and would fail spuriously. Gates' own tests set env explicitly.
+os.environ.setdefault("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+os.environ.setdefault("FOREX_SYMBOL_GATE_ENABLED", "0")
+# Concentration cap reads live DB state. In CI (and local runs with active picks),
+# the cap fires on BTCUSDT/EURUSD=X etc. and breaks tests that fixture those symbols
+# for OTHER gates. Tests that specifically exercise the cap (test_quality_gates.py,
+# test_cot_dedup_guard.py, test_audit_enhancements_wireup_2026_05_13.py) set
+# CONCENTRATION_CAP_ENABLED=1 explicitly via monkeypatch, so this default is safe.
+os.environ.setdefault("CONCENTRATION_CAP_ENABLED", "0")
+# Safety-halt gate (M-049, 2026-05-15) reads live safety_status from DB.
+# In CI/local, the safety_status can be STOP (Binance CB open, etc.) and would
+# block ALL picks — breaking every test that expects a pick to pass. Tests that
+# specifically test the safety halt should set SAFETY_HALT_GATE_ENABLED=1 explicitly.
+os.environ.setdefault("SAFETY_HALT_GATE_ENABLED", "0")

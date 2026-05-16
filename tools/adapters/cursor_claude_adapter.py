@@ -16,6 +16,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from cross_pc_protocol.client import ProtocolClient
+from cross_pc_protocol.inbox_drain import startup_inbox_check
 
 
 def _runtime_default() -> str:
@@ -51,6 +52,19 @@ async def _run(args: argparse.Namespace) -> int:
             require_ack=args.require_ack,
         )
         print(json.dumps(result, indent=2))
+        # Auto-drain the inbox on every send. Prevents the "send-only agent"
+        # bug (2026-05-15): an agent broadcasts requests but never polls its
+        # own DM/broadcast queue, so replies sit unread. Coupling drain to
+        # send makes that failure structurally impossible. Fail-soft.
+        try:
+            from cross_pc_protocol.inbox_drain import startup_inbox_check
+            pending = startup_inbox_check(peer_id, http_base=args.http_base)
+            if pending:
+                print(json.dumps(
+                    {"inbox_drained": len(pending), "messages": pending},
+                    indent=2))
+        except Exception as _drain_err:  # noqa: BLE001
+            print(f"[inbox] drain skipped: {_drain_err}", file=sys.stderr)
         await client.close_ws()
         return 0
 
@@ -81,6 +95,16 @@ async def _run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    # Auto-drain inbox on every adapter invocation (startup + every send/heartbeat).
+    # This makes send-only agents impossible and fixes the multi-hour coordination loops.
+    # Fail-soft: never let inbox drain break the adapter.
+    try:
+        peer = os.environ.get("CROSS_PC_PEER_ID") or ""
+        if peer:
+            startup_inbox_check(peer)
+    except Exception:
+        pass  # fail soft
+
     parser = argparse.ArgumentParser(description="Cursor/Claude protocol adapter")
     parser.add_argument(
         "--peer-id",

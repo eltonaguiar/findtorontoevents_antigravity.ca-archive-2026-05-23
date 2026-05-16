@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,12 @@ from audit_trail import quality_gates as qg
 
 
 # ---- helpers --------------------------------------------------------------
+
+def _fresh_ts() -> str:
+    """Current UTC timestamp. Tests exercising passes_active_gate must NOT
+    hardcode a date — the crypto staleness penalty (-35 at >72h) turns a
+    fixed date into a time-bomb that fails the test days later."""
+    return datetime.now(timezone.utc).isoformat()
 
 def _pick(score=70, **extra):
     p = {
@@ -141,7 +148,12 @@ def test_smart_score_overlay_does_not_break_on_missing_module(monkeypatch):
 # ---- concentration_cap wire-up -------------------------------------------
 
 def test_concentration_cap_default_off_does_not_call_cap(monkeypatch):
-    """Default-OFF: cache must NOT be consulted (no I/O, no rejection)."""
+    """Flag-OFF: cache must NOT be consulted (no I/O, no rejection).
+
+    CONCENTRATION_CAP_ENABLED defaults to "1" (ON) in quality_gates, so the
+    OFF path must be set explicitly to exercise the no-I/O guarantee.
+    """
+    monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
     qg._reset_active_picks_cache()
     # If the cap were active, we would block here. Without the flag, allow.
     # Build a pick set: snapshot the cache deliberately so any disk read
@@ -156,7 +168,7 @@ def test_concentration_cap_default_off_does_not_call_cap(monkeypatch):
     p = _pick(asset_class="COMMODITY", symbol="CT=F", status="OPEN",
               entry_price=100.0, take_profit=110.0, stop_loss=95.0,
               trust_tier="RELIABLE", score=70.0,
-              created_at="2026-05-13T00:00:00Z",
+              created_at=_fresh_ts(),
               forward_wr=0.55, forward_trades=20)
     # Result not asserted — flag is off, just confirm spy not called.
     qg.passes_active_gate(p)
@@ -175,7 +187,7 @@ def test_concentration_cap_flag_on_blocks_ctf_over_concentration(monkeypatch):
     monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _spy)
     p = _pick(asset_class="COMMODITY", symbol="CT=F", status="OPEN",
               trust_tier="RELIABLE", score=70.0,
-              created_at="2026-05-13T00:00:00Z",
+              created_at=_fresh_ts(),
               forward_wr=0.55, forward_trades=20)
     assert qg.passes_active_gate(p) is False
 
@@ -192,7 +204,7 @@ def test_concentration_cap_flag_on_allows_diversified(monkeypatch):
     monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _spy)
     p = _pick(asset_class="CRYPTO", symbol="AVAXUSDT", status="OPEN",
               trust_tier="RELIABLE", score=70.0,
-              created_at="2026-05-13T00:00:00Z",
+              created_at=_fresh_ts(),
               forward_wr=0.55, forward_trades=20)
     # ADAUSDT new → 1/16 = 6.25%, below 15% cap → allow
     assert qg.passes_active_gate(p) is True
@@ -209,7 +221,7 @@ def test_concentration_cap_failure_never_blocks(monkeypatch):
 
     monkeypatch.setattr(qg, "_cached_active_picks_snapshot", _exploding_spy)
     p = _pick(status="OPEN", score=70.0, trust_tier="RELIABLE",
-              created_at="2026-05-13T00:00:00Z",
+              created_at=_fresh_ts(),
               forward_wr=0.55, forward_trades=20)
     # Should not throw — and decision falls through to legacy logic
     qg.passes_active_gate(p)  # no assertion; just must not raise

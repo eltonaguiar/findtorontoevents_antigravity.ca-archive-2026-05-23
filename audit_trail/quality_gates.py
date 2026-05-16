@@ -1710,6 +1710,23 @@ REQUIRES_WALKAHEAD_AUDIT = {
     "multi_asset_cot",
 }
 
+# ── COT_DEDUP_SYSTEMS / COT_DEDUP_WINDOW_HOURS (PR-#994, 2026-05-15) ──
+# COT picks repeat the same symbol every CFTC weekly release cycle, inflating n
+# and headline metrics without adding new directional information.
+# Observed artifact: multi_asset_cot CT=F (cotton) accounted for 94.3% of all
+# COMMODITY picks (toxic_concentration=true). After 1-pick-per-cycle dedup:
+# WR dropped from 79.2%→40%, PF from 4.65→0.17, PnL=-2.
+# Guard: if a pick for the same symbol from the same COT source is already active
+# and was admitted fewer than 72 hours ago, reject the duplicate.
+# 72h ≈ one CFTC report cycle (weekly releases, 3-day publication lag).
+# Env kill-switch: COT_DEDUP_GATE_ENABLED=0 (default 1 = ON). Fail-open.
+COT_DEDUP_SYSTEMS = frozenset({
+    "multi_asset_cot",
+    "cot_positioning",
+    "cftc_cot_commercial_signal",
+})
+COT_DEDUP_WINDOW_HOURS = 72
+
 # ── BLOCKED_STRATEGIES: Per-strategy blocks that are asset-class aware ──
 # Unlike BLOCKED_SOURCE_SYSTEMS (which blocks an entire source), these block
 # specific strategy names that have been proven losers via investigation.
@@ -2014,6 +2031,11 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # is the highest-leverage variant of the same broken signal source.
     # Cross-AI consensus (Kimi #689 + Claude subagent verification).
     ("EQUITY", "goldmine_6x_consensus"),
+    # goldmine_7x_consensus EQUITY: same goldmine consensus pattern; 0% WR n=1 (XOM -5.59%)
+    # in current dashboard. Source system already in BLOCKED_SOURCE_SYSTEMS — this is
+    # defense-in-depth in case the source block is ever conditionally rolled back.
+    # Confirmed by mutation analysis 2026-05-16 (reports/goldmine_stocks_mutation_analysis_2026-05-16.md).
+    ("EQUITY", "goldmine_7x_consensus"),
     # ── 2026-05-11 SUPREME EDGE P0 #3: baby_strats:crypto_soc_* overfit quarantine ──
     # fwd_vs_bt_divergence flagged ~12 strategies in this family; Antigravity audit
     # (Gemini WIP, 2026-05-11) named 3 worst by forward-decay severity:
@@ -2248,8 +2270,12 @@ BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES = {
 BLOCKED_DIRECTION_TRIPLES = {
     # 2026-05-06 FOREX mutation decisions: block LONG direction for strategies
     # that have proven edge SHORT only (anti-edge long confirmed on live data).
-    # ("FOREX", "ig_contrarian_sentiment", "LONG"),  # TEMP UNBLOCKED 2026-05-08: Sharpe 5.87, blocked on phantom data
-    # ("FOREX", "myfxbook_retail_contrarian", "LONG"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    # ── 2026-05-16 FOREX LONG-direction blocks (14d temp-unblock expired 2026-05-22) ──
+    # ig_contrarian_sentiment LONG: 15.7% WR, PF 0.35 (n=46); SHORT keeps 57.1% WR, PF 1.54
+    # myfxbook_retail_contrarian LONG: 10.6% WR, PF 0.34; SHORT keeps 46.2% WR
+    # Evidence: reports/money_maker_ready_20260516T000106Z.md §9
+    ("FOREX", "ig_contrarian_sentiment", "LONG"),
+    ("FOREX", "myfxbook_retail_contrarian", "LONG"),
     ("FOREX", "quan_engine_swing", "LONG"),
     ("CRYPTO", "ml_crypto_predictor", "SHORT"),
     # 2026-04-17 11-strategy WR-drop subagent (MUTATE recommendations).
@@ -4921,6 +4947,35 @@ def _passes_dow_gate(pick: Dict[str, Any]) -> bool:
 
 _PENNY_MEME_CLASSES = frozenset({"MEMECOIN", "PENNY_STOCK"})
 
+# Per-class symbol kill list (2026-05-17). FOREX entries from the 2026-05-15
+# mutation autopsy Axis 1 (reports/forex_mutation_autopsy_20260515.md):
+# NZDUSD=X (16.7% WR / PF 0.32), EURJPY=X (PF 0.20), USDCHF=X (0 wins).
+# These pairs drag class PF below 1 despite a 52% WR headline. Symbol-axis
+# "pure mutation" companion to the FOREX directional gate.
+BLOCKED_SYMBOLS_BY_CLASS: Dict[str, frozenset] = {
+    "FOREX": frozenset({"NZDUSD=X", "EURJPY=X", "USDCHF=X"}),
+}
+
+
+def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
+    """Return False for a FOREX pick on an autopsy-killed symbol.
+
+    Kill-switch: ``FOREX_SYMBOL_GATE_ENABLED=0`` disables (returns True for
+    everything). Default enabled. Case-insensitive on the symbol; only FOREX
+    is affected — other classes always pass.
+    """
+    import os as _os_fsg
+
+    if (_os_fsg.environ.get("FOREX_SYMBOL_GATE_ENABLED", "1") or "1") in (
+        "0", "false", "FALSE", "False"
+    ):
+        return True
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+    if ac != "FOREX":
+        return True
+    sym = str(pick.get("symbol", "") or "").strip().upper()
+    return sym not in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset())
+
 
 def passes_penny_meme_class_gate(pick: Dict[str, Any]) -> bool:
     """Class-wide penny/meme gate (2026-05-15).
@@ -4966,6 +5021,42 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 return False
     except Exception:
         pass  # fail-open: never block picks on safety gate error
+
+    # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
+    # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /
+    # PF 0.80 is the class drag; SHORT has real edge (PF 8.11). Highest-leverage
+    # mutation — block low-conviction FOREX LONGs. Env FOREX_DIRECTIONAL_GATE_ENABLED=1
+    # (default). Fail-open.
+    try:
+        import os as _os_fdg
+        if _os_fdg.environ.get(
+            "FOREX_DIRECTIONAL_GATE_ENABLED", "1"
+        ) not in ("0", "false", "FALSE", "False"):
+            _fdg_ac = str(pick.get("asset_class", "")).upper().strip()
+            _fdg_dir = str(pick.get("direction", pick.get("side", ""))).lower().strip()
+            if _fdg_ac == "FOREX" and _fdg_dir in ("long", "buy"):
+                _fdg_elite = float(pick.get("elite_score", pick.get("score", 0)) or 0)
+                _fdg_conf = float(pick.get("confidence", 0) or 0)
+                if _fdg_elite < 75 or _fdg_conf < 0.75:
+                    logger.info(
+                        "FOREX LONG rejected by directional gate "
+                        "(elite=%.1f conf=%.2f symbol=%s)",
+                        _fdg_elite, _fdg_conf, pick.get("symbol", "?"))
+                    return False
+    except Exception:
+        pass  # fail-open
+
+    # ── 2026-05-17: FOREX Symbol Gate (design in tools/swarm_v2/_task_forex_symbol_gate.md) ──
+    # Autopsy 2026-05-15 Axis 1: NZDUSD=X / EURJPY=X / USDCHF=X drag the class
+    # PF below 1. Symbol-axis companion to the directional gate. Fail-open.
+    try:
+        if not passes_forex_symbol_gate(pick):
+            logger.info(
+                "Pick rejected: FOREX symbol gate (symbol=%s) — 2026-05-15 autopsy kill",
+                pick.get("symbol", "?"))
+            return False
+    except Exception:
+        pass  # fail-open
 
     if not _passes_dow_gate(pick):
         return False
@@ -5140,6 +5231,33 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     "Pick rejected: confidence=%.3f >= 0.90 (Phase J quarantine)",
                     _conf_mlq)
                 return False
+    except Exception:
+        pass
+
+    # ── M-034: CRYPTO confidence-inversion gate (2026-05-15) ──
+    # Empirical: for CRYPTO picks from cloud-agent / super_signals source systems,
+    # confidence ≥ 0.85 is anti-correlated with WR (WR drops ~14% at 0.85-0.95 band).
+    # Gate: block CRYPTO picks from known anti-correlated sources when confidence ≥ 0.85.
+    # Enable: CRYPTO_CONF_INVERSION_GATE=1 (default OFF — shadow first, enable after 30d live verify).
+    # Affected sources: super_signals, ml_enhanced (these are the primary inverted-confidence emitters).
+    try:
+        import os as _os_m034
+        if (_os_m034.environ.get("CRYPTO_CONF_INVERSION_GATE", "0")
+                not in ("0", "false", "FALSE", "False")):
+            _m034_ac = str(pick.get("asset_class", "") or "").upper()
+            if _m034_ac == "CRYPTO":
+                _m034_src = str(pick.get("source_system", "") or "").lower()
+                _M034_INVERSION_SOURCES = frozenset({
+                    "super_signals", "ml_enhanced", "luxalgo_filters",
+                })
+                if _m034_src in _M034_INVERSION_SOURCES:
+                    _conf_m034 = _normalize_confidence(pick.get("confidence", 0))
+                    if _conf_m034 >= 0.85:
+                        logger.info(
+                            "M-034 confidence-inversion gate: CRYPTO/%s conf=%.3f >= 0.85 — rejected",
+                            _m034_src, _conf_m034,
+                        )
+                        return False
     except Exception:
         pass
 
@@ -5780,6 +5898,53 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     )
     except Exception:
         pass  # fail-open: never block picks on COT gate errors
+
+    # ── COT dedup guard (PR-#994, 2026-05-15): 1-pick-per-symbol-per-72h ──
+    # Prevents multi_asset_cot / cot_positioning from emitting repeated picks on
+    # the same symbol across consecutive CFTC weekly release cycles, which inflated
+    # COMMODITY n=130 to appear as genuine trades rather than repeated signals.
+    # Observed: CT=F (cotton) was 94.3% of COMMODITY picks; after dedup WR=40%/PF=0.17.
+    # Logic: if any pick for the same symbol from the same COT source_system is already
+    # in the active_picks cache AND was admitted within COT_DEDUP_WINDOW_HOURS, reject.
+    # Fail-open (exceptions never block picks). Kill-switch: COT_DEDUP_GATE_ENABLED=0.
+    try:
+        import os as _os_cot_dedup
+        if _os_cot_dedup.environ.get("COT_DEDUP_GATE_ENABLED", "1") not in (
+            "0", "false", "FALSE", "False"
+        ):
+            _cot_ss = str(pick.get("source_system", "") or "").lower().strip()
+            _cot_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _cot_ss in COT_DEDUP_SYSTEMS and _cot_ac in ("COMMODITY", "COMMODITIES", "FUTURES"):
+                import time as _time_cot
+                _now_cot = _time_cot.time()
+                _dedup_sym = str(pick.get("symbol", "") or "").upper().strip()
+                _active_cot = _cached_active_picks_snapshot()
+                for _ap in _active_cot:
+                    if not isinstance(_ap, dict):
+                        continue
+                    if str(_ap.get("source_system", "") or "").lower().strip() != _cot_ss:
+                        continue
+                    if str(_ap.get("symbol", "") or "").upper().strip() != _dedup_sym:
+                        continue
+                    # Same source_system + same symbol — check admission age
+                    _ap_ts = _ap.get("admitted_at") or _ap.get("timestamp") or _ap.get("created_at") or 0
+                    if isinstance(_ap_ts, str):
+                        try:
+                            import datetime as _dt_cot
+                            _ap_ts = _dt_cot.datetime.fromisoformat(
+                                _ap_ts.replace("Z", "+00:00")
+                            ).timestamp()
+                        except Exception:
+                            _ap_ts = 0
+                    _age_hours = (_now_cot - float(_ap_ts or 0)) / 3600.0
+                    if 0 < _age_hours < COT_DEDUP_WINDOW_HOURS:
+                        logger.info(
+                            "PICK_REJECTED cot_dedup symbol=%s source=%s age=%.1fh < %dh window",
+                            _dedup_sym, _cot_ss, _age_hours, COT_DEDUP_WINDOW_HOURS,
+                        )
+                        return False
+    except Exception:
+        pass  # fail-open: never block picks on COT dedup errors
 
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")

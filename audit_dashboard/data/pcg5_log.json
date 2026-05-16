@@ -1,84 +1,84 @@
-[
-  {"shadow_mode": true, "entries": [], "_doc": "PCG-5 portfolio gate evaluation log. Written by audit_trail/pcg5_gates.py::passes_pcg5_gate(). shadow_mode=true means gates observe but never block. Set PCG5_SHADOW_MODE=0 after 30-day observation. Gates: G1=correlation, G2=regime, G3=MDD circuit, G4=score percentile, G5=concentration.", "generated_at": ""}
-    "action": "APPROVE",
-    "enforce_mode": false,
-    "gate_results": [
-      {
-        "gate": "1_regime",
-        "verdict": "APPROVE",
-        "reason": "regime=UNKNOWN dir=SHORT OK"
-      },
-      {
-        "gate": "2_cross_account",
-        "verdict": "APPROVE",
-        "reason": "no conflicts for NVDA"
-      },
-      {
-        "gate": "3_concentration",
-        "verdict": "APPROVE",
-        "reason": "not the top symbol in EQUITY (top=AMD share=11.28%)"
-      },
-      {
-        "gate": "4_profit_lock",
-        "verdict": "APPROVE",
-        "reason": "all account theswarm winners locked"
-      },
-      {
-        "gate": "5_correlation",
-        "verdict": "APPROVE",
-        "reason": "no corr data for class=EQUITY"
-      }
-    ],
-    "reasons": [
-      "regime=UNKNOWN dir=SHORT OK",
-      "no conflicts for NVDA",
-      "not the top symbol in EQUITY (top=AMD share=11.28%)",
-      "all account theswarm winners locked",
-      "no corr data for class=EQUITY"
-    ],
-    "evaluated_at": "2026-05-13T05:19:50.593962+00:00"
-  },
-  {
-    "pick_id": "t1",
-    "symbol": "BINANCE:LINKUSDT",
-    "account": "theswarm",
-    "direction": "LONG",
-    "action": "APPROVE",
-    "enforce_mode": false,
-    "gate_results": [
-      {
-        "gate": "1_regime",
-        "verdict": "APPROVE",
-        "reason": "class=CRYPTO not regime-gated"
-      },
-      {
-        "gate": "2_cross_account",
-        "verdict": "APPROVE",
-        "reason": "no conflicts for LINKUSDT"
-      },
-      {
-        "gate": "3_concentration",
-        "verdict": "APPROVE",
-        "reason": "not the top symbol in CRYPTO (top=BTC share=10.89%)"
-      },
-      {
-        "gate": "4_profit_lock",
-        "verdict": "APPROVE",
-        "reason": "all account theswarm winners locked"
-      },
-      {
-        "gate": "5_correlation",
-        "verdict": "APPROVE",
-        "reason": "CRYPTO corr-to-SPY = 0.20 < 0.35; diversifier intact"
-      }
-    ],
-    "reasons": [
-      "class=CRYPTO not regime-gated",
-      "no conflicts for LINKUSDT",
-      "not the top symbol in CRYPTO (top=BTC share=10.89%)",
-      "all account theswarm winners locked",
-      "CRYPTO corr-to-SPY = 0.20 < 0.35; diversifier intact"
-    ],
-    "evaluated_at": "2026-05-13T05:20:23.422078+00:00"
-  }
-]
+{
+  "shadow_mode": true,
+  "entries": [
+    {
+      "pick_id": "",
+      "symbol": "EURUSD=X",
+      "account": "",
+      "direction": "LONG",
+      "action": "APPROVE",
+      "enforce_mode": false,
+      "gate_results": [
+        {
+          "gate": "1_regime",
+          "verdict": "APPROVE",
+          "reason": "class=FOREX not regime-gated"
+        },
+        {
+          "gate": "2_cross_account",
+          "verdict": "APPROVE",
+          "reason": "no conflicts for EURUSD=X"
+        },
+        {
+          "gate": "3_concentration",
+          "verdict": "APPROVE",
+          "reason": "not the top symbol in FOREX (top=USDJPY=X share=39.79%)"
+        },
+        {
+          "gate": "4_profit_lock",
+          "verdict": "APPROVE",
+          "reason": "all account  winners locked"
+        },
+        {
+          "gate": "5_correlation",
+          "verdict": "APPROVE",
+          "reason": "no corr data for class=FOREX"
+        }
+      ],
+      "reasons": [
+        "class=FOREX not regime-gated",
+        "no conflicts for EURUSD=X",
+        "not the top symbol in FOREX (top=USDJPY=X share=39.79%)",
+        "all account  winners locked",
+        "no corr data for class=FOREX"
+      ],
+      "evaluated_at": "2026-05-16T01:14:19.082878+00:00"
+    },
+    {
+      "symbol": "EURUSD=X",
+      "strategy": "forced_pair_exception_test",
+      "asset_class": "FOREX",
+      "shadow_mode": true,
+      "enforce_mode": false,
+      "final_passed": true,
+      "gates": [
+        {
+          "gate": "G1",
+          "passed": true,
+          "reason": "G1_PASS: no open picks to correlate"
+        },
+        {
+          "gate": "G2",
+          "passed": true,
+          "reason": "G2_PASS: direction=LONG regime="
+        },
+        {
+          "gate": "G3",
+          "passed": true,
+          "reason": "G3_PASS: MDD=0.0%"
+        },
+        {
+          "gate": "G4",
+          "passed": true,
+          "reason": "G4_PASS: no score history (warm-up)"
+        },
+        {
+          "gate": "G5",
+          "passed": true,
+          "reason": "G5_PASS: empty portfolio"
+        }
+      ],
+      "timestamp": "2026-05-16T01:14:19.085143+00:00"
+    }
+  ]
+}

@@ -3297,6 +3297,15 @@ def _derive_asset_class(
         "=F"
     )
 
+    # 2026-05-16: Additive contract_type tag (from alpha_engine/contract_type.py)
+    # takes precedence for true futures. This makes the FUTURES tile actually
+    # populate (index/rates/currency futures) without breaking historical
+    # COMMODITY numbers for energy/metal/grain =F symbols.
+    # See tools/swarm_v2/_task_futures_tile_from_contract_type.md.
+    _ct = str(raw.get("contract_type") or "").strip().lower()
+    if _ct in ("index_future", "rates_future", "currency_future"):
+        return "FUTURES"
+
     # Strip common venue suffixes before applying the symbol heuristics.
     for suffix in ("=X", "=F", ".TO", ".L", ".AX"):
         if stripped_symbol.endswith(suffix):
@@ -5550,6 +5559,18 @@ def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dic
             _base_sizing = sample_tier in ("T1", "T2")
             sizing_allowed = _base_sizing and health.get("sizing_allowed", True)
 
+            # P0 override: COMMODITY headline PF 2.52 is a COT over-emission
+            # artifact (PR #994 dedup; post-dedup real PF 0.12-0.33 per forensic
+            # report 2026-05-16). Force sizing_allowed=False until a clean 50-pick
+            # post-dedup cohort validates real edge. Override flag:
+            # COMMODITY_FORCE_MONITOR=0 disables this guard (default ON = safe).
+            if ac_upper == "COMMODITY":
+                _cmod_guard = os.environ.get("COMMODITY_FORCE_MONITOR", "1") not in (
+                    "0", "false", "FALSE", "False"
+                )
+                if _cmod_guard:
+                    sizing_allowed = False
+
             # gate_state
             if ac_upper == "FOREX" and _forex_disabled:
                 gate_state = "DISABLED"
@@ -5584,9 +5605,37 @@ def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dic
         except Exception:
             by_class[str(ac).upper()] = {}
 
+    # VIX snapshot — M-031 extension (2026-05-16)
+    # Gate logic: equity picks blocked only when BOTH gate is active AND regime is HIGH_VOL.
+    _vix_level = None
+    _vix_regime = "UNKNOWN"
+    try:
+        from audit_trail.vix_regime_gate import get_cached_vix
+        _vix_raw = get_cached_vix()
+        if _vix_raw is not None:
+            _vix_level = round(float(_vix_raw), 4)
+            _vix_threshold = 22.0
+            _vix_regime = "LOW_VOL" if _vix_level < _vix_threshold else "HIGH_VOL"
+    except Exception:
+        pass
+
+    _vix_threshold = 22.0
+    _gate_active = os.environ.get("VIX_REGIME_GATE_ENABLED", "0") == "1"
+    # Picks allowed: always allowed when gate is off; blocked only on HIGH_VOL when gate is on
+    _equity_picks_allowed = not (_gate_active and _vix_regime == "HIGH_VOL")
+
+    vix_snapshot = {
+        "vix_level": _vix_level,
+        "vix_threshold": _vix_threshold,
+        "regime": _vix_regime,
+        "equity_gate_active": _gate_active,
+        "equity_picks_allowed": _equity_picks_allowed,
+    }
+
     return {
         "generated_at": generated_at,
         "by_class": by_class,
+        "vix_snapshot": vix_snapshot,
     }
 
 
@@ -6940,6 +6989,21 @@ def stamp_after_cost_fields(pick: dict, index: dict) -> None:
         pick["is_ac_survivor"] = None
 
 
+def _classify_contract_safe(symbol) -> str:
+    """Fail-soft wrapper around alpha_engine.contract_type.classify_contract.
+
+    Returns the finer contract_type label (commodity_future / index_future /
+    rates_future / currency_future / crypto / forex / equity / unknown).
+    Any import/runtime error degrades to "unknown" — must never break the
+    dashboard build.
+    """
+    try:
+        from alpha_engine.contract_type import classify_contract
+        return classify_contract(str(symbol or ""))
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
     """Normalize a pick from any source into a common schema."""
     if not isinstance(raw, dict):
@@ -7462,6 +7526,12 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         ),
         "source_system": dashboard_source_system,
         "asset_class": asset_class,
+        # Additive contract-type tag (2026-05-16). Distinguishes
+        # commodity_future / index_future / rates_future / currency_future so
+        # the FUTURES tile can show honest n — most `=F` symbols route to the
+        # COMMODITY asset_class, starving FUTURES. Does NOT change asset_class
+        # routing; purely a finer label for downstream tiles/filters.
+        "contract_type": _classify_contract_safe(symbol),
         "source_subsystem": raw.get("source_system")
         if dashboard_source_system != source_system
         else raw.get("source_subsystem"),
@@ -7646,6 +7716,13 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             # silently and leave the pick unchanged. The flag-OFF default
             # means this code path is dormant in production unless flipped.
             pass
+
+    # M-014: confidence schema 0-1 normalizer — clamp to [0.0, 1.0] before emit.
+    # ML model outputs may produce values outside this range (e.g. raw logit
+    # probabilities, softmax scores > 1.0, or negative "confidence" from some
+    # scoring APIs). Any non-None confidence is forced into the valid schema range.
+    if _pick.get("confidence") is not None:
+        _pick["confidence"] = max(0.0, min(1.0, float(_pick.get("confidence", 0) or 0)))
 
     return _pick
 
@@ -9851,6 +9928,7 @@ def collect_system_stats(active, closed, all_closed=None):
                 "sell_f1": sell_f1,
                 "asset_classes": sorted(s["asset_classes"]),
                 "last_signal_at": s["last_ts"],
+                "last_signal_date": (s["last_ts"] or "")[:10] or None,  # M-030: plain YYYY-MM-DD for UI staleness badge
                 "is_stale": _is_stale,
                 "stale_days": _stale_days,
                 "status": _compute_system_status(s, total),

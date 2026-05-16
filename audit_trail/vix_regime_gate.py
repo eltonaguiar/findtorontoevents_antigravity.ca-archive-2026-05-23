@@ -178,11 +178,32 @@ def should_reject_equity_pick(pick: dict) -> bool:
     Per reports/etf_vix_regime_breakthrough_20260513.md, ETF sector-rotation
     delivers TIER-1 PF (3.91) + Sharpe (1.93) + MDD (8.1%) under same VIX<20
     filter that delivers EQUITY TIER-1. Pattern transfers.
+
+    Modes (VIX_REGIME_GATE_ENABLED env var):
+      "1" / "true" / "yes" / "on" / "t" / "y" — ACTIVE: picks rejected when VIX > threshold
+      "shadow" / "log_only"                     — SHADOW: logs a WARNING but returns False
+                                                    (pick not rejected; lets operators observe
+                                                    what would be blocked without live impact)
+      anything else (incl. "0" / unset default) — OFF: gate is no-op
     """
     flag = os.environ.get("VIX_REGIME_GATE_ENABLED", "1").strip().lower()
+    ac = str(pick.get("asset_class", "") or "").strip().upper()
+
+    if flag in ("shadow", "log_only"):
+        # Shadow mode: observe without enforcing
+        if ac in ("EQUITY", "ETF") and is_vix_above_threshold():
+            symbol = pick.get("symbol", pick.get("ticker", "UNKNOWN"))
+            vix_val = get_cached_vix()
+            logger.warning(
+                "VIX regime gate SHADOW: would reject pick for symbol=%s, VIX=%.2f (threshold=%.1f)",
+                symbol,
+                vix_val if vix_val is not None else float("nan"),
+                float(os.environ.get("VIX_REGIME_GATE_THRESHOLD", "22.0")),
+            )
+        return False
+
     if flag not in ("1", "true", "yes", "on", "t", "y"):
         return False
-    ac = str(pick.get("asset_class", "") or "").strip().upper()
     if ac not in ("EQUITY", "ETF"):
         return False
     if is_vix_above_threshold():

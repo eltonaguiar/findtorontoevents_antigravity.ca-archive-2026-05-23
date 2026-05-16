@@ -147,6 +147,11 @@ def test_other_asset_classes_unaffected_by_etf_kill(ac, sym, monkeypatch):
     monkeypatch.delenv("ETF_IWM_GLD_KILL_DISABLED", raising=False)
     # NS-E defaulted ON 2026-05-15; bypass so FOREX scoping assertion is testable.
     monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+    # FOREX directional gate (default ON) rejects LONG picks with elite<75;
+    # bypass so this ETF-scoping test is not confounded by it.
+    monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+    # Concentration cap fires on live DB state; disable for this scoping-only test.
+    monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
     pick = _etf_pick(symbol=sym, asset_class=ac)
     assert passes_active_gate(pick) is True
 

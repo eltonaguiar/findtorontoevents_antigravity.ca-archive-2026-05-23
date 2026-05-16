@@ -40,6 +40,7 @@ from config import BOND_SYMBOLS, COMMODITY_SYMBOLS, EQUITY_SYMBOLS, ETF_SYMBOLS,
 from elite_scorer import compute_elite_score  # noqa: E402
 from non_crypto_quality_gate import mtf_rsi_confluence_gate, vix_hard_block_gate  # noqa: E402
 from equity_strategies import (  # noqa: E402
+    equity_two_bar_rsi_reversal,
     intermarket_risk_on,
     meme_social_velocity,
     momentum_factor_12m,
@@ -369,6 +370,7 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += quality_value_composite(data)
     picks += intermarket_risk_on(data)
     picks += support_resistance_bounce(data)
+    picks += equity_two_bar_rsi_reversal(data)  # opt-in EQUITY_RSI2_TWOBAR_ENABLED=1
 
     # PEAD equity strategy (opt-in via PEAD_EQUITY_ENABLED=1)
     # Default OFF: needs real earnings dates to be useful; backtest gate not yet cleared.
@@ -396,6 +398,32 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += metals_mean_reversion(data)
     picks += agricultural_spread(data)
 
+    # Commodity carry+momentum double-sort sidecar (Fuertes/Miffre/Rallis 2010, opt-in
+    # via COMMODITY_CARRY_MOMO_ENABLED=1). Long top-quintile both mom+carry, short bottom.
+    # All picks tagged paper_trade=True — COMMODITY_FORCE_MONITOR=1 blocks real capital.
+    try:
+        import os as _os_ccm
+        if _os_ccm.environ.get("COMMODITY_CARRY_MOMO_ENABLED", "0") not in ("0", "false", "FALSE", "False"):
+            import sys as _sys_ccm
+            from pathlib import Path as _Path_ccm
+            _ccm_path = str(_Path_ccm(__file__).resolve().parent.parent / "tools" / "research")
+            if _ccm_path not in _sys_ccm.path:
+                _sys_ccm.path.insert(0, _ccm_path)
+            from commodity_carry_momo import fetch_momentum_carry, double_sort_basket, DEFAULT_SYMBOLS as _CCM_SYMS
+            _ccm_rows = fetch_momentum_carry(_CCM_SYMS)
+            _ccm_basket = double_sort_basket(_ccm_rows, quintile=3)
+            for _sym in _ccm_basket.get("longs", []):
+                picks.append({"symbol": _sym, "direction": "LONG", "asset_class": "COMMODITY",
+                              "strategy": "commodity_carry_momo_double_sort", "source_system": "carry_momo_sidecar",
+                              "confidence": 0.55, "paper_trade": True})
+            for _sym in _ccm_basket.get("shorts", []):
+                picks.append({"symbol": _sym, "direction": "SHORT", "asset_class": "COMMODITY",
+                              "strategy": "commodity_carry_momo_double_sort", "source_system": "carry_momo_sidecar",
+                              "confidence": 0.55, "paper_trade": True})
+    except Exception as _ccm_exc:
+        import logging as _log_ccm
+        _log_ccm.getLogger(__name__).debug("commodity_carry_momo sidecar skipped: %s", _ccm_exc)
+
     # ETF strategies (new — previously had no dedicated scanner, only 12 trades)
     picks += etf_dual_momentum(data)
     picks += etf_sector_momentum(data)
@@ -417,6 +445,38 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += bond_connors_rsi2(data)
     picks += bond_credit_spread_mean_reversion(data)
     picks += bond_yield_curve_slope(data)
+
+    # Sector dual-momentum sidecar (Antonacci GEM 12-1, opt-in via ETF_SECTOR_DUALMO_ENABLED=1).
+    # Emits paper_trade=True picks for top-3 SPDR sectors on positive SPY 12-1 momentum.
+    # Wire-Up Rule: explicit opt-in sidecar per CLAUDE.md — no production capital gated.
+    try:
+        import os as _os_sdm
+        if _os_sdm.environ.get("ETF_SECTOR_DUALMO_ENABLED", "0") not in ("0", "false", "FALSE", "False"):
+            import sys as _sys_sdm
+            from pathlib import Path as _Path_sdm
+            _sdm_path = str(_Path_sdm(__file__).resolve().parent.parent / "tools" / "research")
+            if _sdm_path not in _sys_sdm.path:
+                _sys_sdm.path.insert(0, _sdm_path)
+            from sector_dual_momentum import fetch_momentum_12_1, build_decision
+            _DEFAULT_UNIVERSE = ["XLE", "XLF", "XLK", "XLV", "XLI", "XLP", "XLY", "XLU", "XLB", "SPY", "AGG"]
+            _SECTORS = ["XLE", "XLF", "XLK", "XLV", "XLI", "XLP", "XLY", "XLU", "XLB"]
+            _sdm_rows = fetch_momentum_12_1(_DEFAULT_UNIVERSE)
+            _sdm_dec = build_decision(_sdm_rows, _SECTORS)
+            if _sdm_dec.get("regime") == "risk_on":
+                for _sdm_ticker in _sdm_dec.get("basket", []):
+                    picks.append({
+                        "symbol": _sdm_ticker,
+                        "direction": "LONG",
+                        "asset_class": "ETF",
+                        "strategy": "sector_dual_momentum_12_1",
+                        "source_system": "sector_dual_momentum_sidecar",
+                        "confidence": 0.55,
+                        "paper_trade": True,
+                        "note": _sdm_dec.get("note", ""),
+                    })
+    except Exception as _sdm_exc:
+        import logging as _log_sdm
+        _log_sdm.getLogger(__name__).debug("sector_dual_momentum sidecar skipped: %s", _sdm_exc)
 
     return picks
 

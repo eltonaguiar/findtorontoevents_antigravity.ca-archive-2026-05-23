@@ -504,6 +504,15 @@ jobs:
           # Scope: quality_gates.py:_ueps_long_horizon_bypass_active() ~line 2052.
           # Rollback: remove this env line; default behavior (bypass=OFF) restores.
           UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1'
+          # 2026-05-16: VIX regime gate — shadow mode (EQUITY PF lift).
+          # Backtest: EQUITY top-5 momentum + VIX<22 = PF 4.55 / Sharpe 1.98 /
+          # MDD 16.8% vs all-time PF 1.55 (reports/equity_vix_regime_breakthrough_20260513.md).
+          # Shadow mode logs WARNING("VIX regime gate SHADOW: would reject pick for
+          # symbol=X, VIX=Y") without actually rejecting picks — zero live impact.
+          # Operators monitor logs for 7d to validate signal quality, then flip to "1"
+          # (active enforcement). Gate implementation: audit_trail/vix_regime_gate.py.
+          # Rollback: set to "0" or remove this line; default behavior restores.
+          VIX_REGIME_GATE_ENABLED: shadow
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           python -m audit_trail.dashboard_generator

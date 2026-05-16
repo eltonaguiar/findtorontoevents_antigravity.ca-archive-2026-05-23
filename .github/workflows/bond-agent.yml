@@ -69,7 +69,11 @@ jobs:
           # 33 unblocks shadow emission so n can accrue. BOND sizing is still
           # gated separately (thin_sample -> sizing_allowed=False) — this does
           # not put BOND capital at risk, it only lets picks be tracked.
-          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '33' }}
+          # 2026-05-15: lowered 33 -> 25. BOND n=11 still far below the 100-pick
+          # charter floor. TLT/IEF/TLH/LQD signals being generated but blocked —
+          # further floor reduction needed to allow n to accumulate. Capital still
+          # protected via thin_sample gate (sizing_allowed=False until n>=100).
+          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '25' }}
           # Wire the 2026-04-28 strategy bond_credit_spread_mean_reversion
           # (alpha_engine/bond_strategies.py:462). Previously the strategy
           # was imported + invoked but its own gate kept returning [] because
@@ -94,7 +98,7 @@ jobs:
           )
           from elite_scorer import compute_elite_score
           from bond_data_fred import fetch_fred_series
-          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "33") or 33)
+          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "25") or 25)
 
           # ── fetch data ────────────────────────────────────────────────────
           # Bond strategies need ZN=F + ZB=F for yield-curve signals
