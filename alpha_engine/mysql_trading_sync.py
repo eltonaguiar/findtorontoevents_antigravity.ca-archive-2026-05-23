@@ -516,6 +516,43 @@ def sync(dry_run=False):
                 raise
         conn.commit()
         log_ok("Table `trading_picks` ensured")
+        # Composite indexes for query performance (IF NOT EXISTS via CREATE INDEX ... IGNORE)
+        _idx_stmts = [
+            "CREATE INDEX idx_tp_strategy_status ON trading_picks(strategy, status)",
+            "CREATE INDEX idx_tp_asset_status ON trading_picks(category, status)",
+            "CREATE INDEX idx_tp_created ON trading_picks(created_at)",
+            "CREATE INDEX idx_tp_closed ON trading_picks(closed_at)",
+            "CREATE INDEX idx_tp_confidence ON trading_picks(confidence)",
+        ]
+        for stmt in _idx_stmts:
+            try:
+                cursor.execute(stmt)
+                conn.commit()
+            except pymysql.Error as idx_err:
+                if getattr(idx_err, "args", [None])[0] != 1061:  # 1061 = duplicate key name
+                    log_warn(f"Index creation warning: {idx_err}")
+        log_ok("trading_picks indexes ensured")
+        # at_pick_outcomes — created here so resolver can write outcomes without
+        # a separate DDL migration step
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS at_pick_outcomes (
+                pick_id           CHAR(36) PRIMARY KEY,
+                symbol            VARCHAR(50),
+                strategy          VARCHAR(200),
+                asset_class       VARCHAR(20),
+                status            ENUM('OPEN','WON','LOST','EXPIRED','FLAT') NOT NULL,
+                resolution_method ENUM('TP_HIT','SL_HIT','TIME_EXPIRED','MANUAL'),
+                pnl_pct           DECIMAL(10,4),
+                resolved_at       DATETIME,
+                resolver_version  VARCHAR(20),
+                INDEX idx_po_status   (status),
+                INDEX idx_po_strategy (strategy),
+                INDEX idx_po_resolved (resolved_at),
+                INDEX idx_po_asset    (asset_class)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """)
+        conn.commit()
+        log_ok("Table `at_pick_outcomes` ensured")
     except pymysql.Error as e:
         log_err(f"Failed to create table: {e}")
         conn.close()
