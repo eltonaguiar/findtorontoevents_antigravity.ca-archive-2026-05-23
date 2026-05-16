@@ -1,7 +1,7 @@
-"""PR-H: assert quan_engine CRYPTO volume share <= 12% after enforce_cap.
+"""PR-H: assert quan_engine CRYPTO volume share <= 5% after enforce_cap.
 
 Kimi finding (2026-05-11): quan_engine 18% volume @ PF 0.70 drags CRYPTO
-aggregate metrics. Cap at 12%.
+aggregate metrics. Cap tightened from 12% -> 5% (2026-05-15 per_source_volume_cap.py).
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def test_luxalgo_filters_crypto_share_capped():
     assert len(lux) / len(crypto) <= 0.10 + 1e-9
 
 
-def test_quan_engine_crypto_share_capped_at_12pct():
+def test_quan_engine_crypto_share_capped_at_5pct():
     # 30 quan_engine CRYPTO + 70 other CRYPTO = 100 total, quan share = 30%.
     picks = []
     for i in range(30):
@@ -87,7 +87,7 @@ def test_empty_input():
 
 
 def test_below_cap_no_op():
-    # quan_engine = 5 of 100 CRYPTO = 5% < 12% — no trim.
+    # quan_engine = 5 of 100 CRYPTO = 5% == cap boundary — no trim.
     picks = [_mk("quan_engine", "CRYPTO", float(i)) for i in range(5)]
     picks += [_mk("other", "CRYPTO", 100.0 + i) for i in range(95)]
     out = enforce_cap(picks)

@@ -2248,8 +2248,12 @@ BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES = {
 BLOCKED_DIRECTION_TRIPLES = {
     # 2026-05-06 FOREX mutation decisions: block LONG direction for strategies
     # that have proven edge SHORT only (anti-edge long confirmed on live data).
-    # ("FOREX", "ig_contrarian_sentiment", "LONG"),  # TEMP UNBLOCKED 2026-05-08: Sharpe 5.87, blocked on phantom data
-    # ("FOREX", "myfxbook_retail_contrarian", "LONG"),  # TEMP UNBLOCKED 2026-05-08: Re-evaluate by 2026-05-22 or when phantom_expired < 10%.
+    # ── 2026-05-16 FOREX LONG-direction blocks (14d temp-unblock expired 2026-05-22) ──
+    # ig_contrarian_sentiment LONG: 15.7% WR, PF 0.35 (n=46); SHORT keeps 57.1% WR, PF 1.54
+    # myfxbook_retail_contrarian LONG: 10.6% WR, PF 0.34; SHORT keeps 46.2% WR
+    # Evidence: reports/money_maker_ready_20260516T000106Z.md §9
+    ("FOREX", "ig_contrarian_sentiment", "LONG"),
+    ("FOREX", "myfxbook_retail_contrarian", "LONG"),
     ("FOREX", "quan_engine_swing", "LONG"),
     ("CRYPTO", "ml_crypto_predictor", "SHORT"),
     # 2026-04-17 11-strategy WR-drop subagent (MUTATE recommendations).
