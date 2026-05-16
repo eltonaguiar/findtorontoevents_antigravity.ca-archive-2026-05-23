@@ -7647,6 +7647,13 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             # means this code path is dormant in production unless flipped.
             pass
 
+    # M-014: confidence schema 0-1 normalizer — clamp to [0.0, 1.0] before emit.
+    # ML model outputs may produce values outside this range (e.g. raw logit
+    # probabilities, softmax scores > 1.0, or negative "confidence" from some
+    # scoring APIs). Any non-None confidence is forced into the valid schema range.
+    if _pick.get("confidence") is not None:
+        _pick["confidence"] = max(0.0, min(1.0, float(_pick.get("confidence", 0) or 0)))
+
     return _pick
 
 
