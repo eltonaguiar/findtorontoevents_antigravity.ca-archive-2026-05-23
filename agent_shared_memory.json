@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-16T10:41:51Z",
+    "last_updated": "2026-05-16T10:51:38Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -370,6 +370,17 @@
         "unknown"
       ],
       "status": "active"
+    },
+    {
+      "id": "374b55d80ae0",
+      "what": "etf-deep-dive-20260516",
+      "rationale": "ETF is T1-adjacent: kimi_riseoftheclaw 94% concentration risk. Cutting 6 drag strategies → PF 2.25→2.87. Blacklist IWM+SLV. Need n=112 for T1 stat confidence. ETF gets 7.7x more capital/risk than CRYPTO per half-Kelly. Priority: diversify beyond kimi_riseoftheclaw.",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:51:38Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -572,6 +583,50 @@
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:41:51Z",
+      "pc": "Elton2026",
+      "tags": [
+        "crypto"
+      ]
+    },
+    {
+      "id": "bbb7fe965b64",
+      "lesson": "COMMODITY class deep dive 2026-05-16: The T2 headline (PF 2.37-7.71 / WR 60-85%) is entirely a COT over-emission artifact. CT=F cotton drove 73-94% of PnL via 230 duplicate SHORT signals from 5 unique CFTC releases. Ex-CT=F, ex-dedup, true COMMODITY performance is PF 0.12-0.33 / WR 5-16% -- sub-floor. HG=F and PL=F have zero picks in recent_closed despite being the two 'allowed' symbols. Blacklisted symbols ZW=F and ZS=F are leaking into active picks via multi_asset_copytrader (not in COT_DEDUP_SYSTEMS) and non_crypto_consensus (score -15, bypasses blacklist via consensus aggregator path). COT_DEDUP_GATE (PR-#994, 72h window) only applies to multi_asset_cot/cot_positioning/cftc_cot_commercial_signal source systems but NOT to multi_asset_copytrader, so blacklisted symbols still flow through.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:45:43Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
+    },
+    {
+      "id": "9f070718fd88",
+      "lesson": "COMMODITY actionable fixes: (1) Add multi_asset_copytrader to COT_DEDUP_SYSTEMS in quality_gates.py L1829-1834 -- it emits cftc_cot_commercial_signal picks on ZS=F/ZW=F without dedup; (2) Remove multi_asset_cot and multi_asset_copytrader from _COMMODITY_TRUSTED_SOURCES (L7161-7165 in passes_smart_gate) since their metrics (PF 20.54, WR 93.8%) were calculated BEFORE COT dedup fix and are inflated; (3) Add COMMODITY blacklist check to the passes_active_gate path for non_crypto_consensus source_system -- it currently bypasses symbol blacklist. Priority: fix (1) first, blocks most volume. True COMMODITY clean n is ~20 independent COT cycles, far below the 100-pick charter floor.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:45:50Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
+    },
+    {
+      "id": "544f0acd8504",
+      "lesson": "COMMODITY symbol truth table 2026-05-16: CT=F(cotton) n=41 WR=80.5% PF=5.74 -- real but pre-dedup artifact, only 5 unique CFTC cycles; ZW=F(wheat) n=13 WR=23.1% PF=0.41 -- BLACKLISTED leaking through; ZS=F(soy) n=8 WR=0% -- BLACKLISTED leaking; KC=F(coffee) n=2 WR=0% -- BLACKLISTED; HG=F(copper) and PL=F(platinum) -- ZERO picks in recent_closed despite being the two officially-allowed symbols, meaning the strategies targeting them (institutional, carry_momo sidecar) are not generating live picks. VIX/YC gate (vix_regime_gate.py:should_reject_combined) explicitly scoped to EQUITY/ETF only, does NOT apply to COMMODITY -- this is appropriate since commodity fundamentals differ. commodity_carry_momo_double_sort is wired as opt-in sidecar, has 1 active pick (OJ=F SHORT score=56) but OJ=F is not in COMMODITY_BLACKLIST.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:45:57Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
+    },
+    {
+      "id": "ca577276555a",
+      "lesson": "luxalgo_filters is CRYPTO's #1 volume drag: n=765, WR=43.5%, PF~0.77 after 0.1% cost. Need mutation protocol before block. quan_engine ONDOUSDT anomaly: 60% concentrated in one symbol, removing it collapses PF 1.30→0.92 — cap ONDOUSDT at 10% CRYPTO portfolio.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:51:38Z",
       "pc": "Elton2026",
       "tags": [
         "crypto"
