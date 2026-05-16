@@ -959,3 +959,69 @@ Delivery Notes
 
 #10 :
 consider the techniques within C:\findtorontoevents_antigravity.ca\DAILY_IDEAS_PROMPTS.MD  inspect https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/  and/or mysql.50webs.com -->eajaguiar1_stocks / ejaguiar1_backtests and look for areas where we can improve our statistical edge and prediction quality per asset class or overal with safety gates, blocked symbols, etc..  and consider what criteria to use to consider to unblock a symbol that maybe had its performance tanked and now is a suitable candiddate once more.
+
+#11 PER KIMI CODE AGENT SWARM:
+Let me create a comprehensive prompt library and strategic improvement plan for you.
+Here's your complete Agent Prompt Library — 20 production-ready prompts organized by priority.
+
+---
+
+## What I Built
+
+**1 file: `AGENT_PROMPT_LIBRARY.md`** (35 KB) — 20 copy-paste-ready prompts for your IDE agents, organized into 5 sections:
+
+---
+
+## Section Summary
+
+### SECTION 1: MySQL Edge Extraction (2 prompts) — RUN THESE FIRST
+| Prompt | What It Does | Output |
+|--------|-------------|--------|
+| **1A** `Database Edge Scanner` | Connects to `ejaguiar1_stocks` + `ejaguiar1_backtests`, calculates PF/WR/Sharpe/MDD per asset class with 95% confidence intervals, rolling decay analysis, inversion candidates | `edge_report_mysql.md` + `edge_per_class.json` |
+| **1B** `Deep Strategy Autopsy` | Per-strategy forensic analysis: streak analysis, fat tails, concentration risk, day-of-week effects, serial correlation | `strategy_autopsy.json` |
+
+### SECTION 2: Per-Asset-Class Fixes (6 prompts)
+| Class | Prompt | Problem It Solves |
+|-------|--------|-------------------|
+| **CRYPTO** | 2A Confidence Recalibration | ML inverted: conf≥0.90 → 14.4% WR. Implements isotonic regression + direction flip layer |
+| **EQUITY** | 2B Scale What Works | PF 1.55 → systematic amplification with regime filters + conviction stack |
+| **FOREX** | 2C Mutation Protocol | PF 0.86 → full mutation (invert, session filter, COT overlay, A/B test) |
+| **COMMODITY** | 2D Clean COT Artifact | Remove CT=F dedup contamination, add seasonality + clean COT |
+| **ETF** | 2E Sector Rotation | PF 1.33 → 1.5 (T2) via relative strength rotation + macro overlay |
+| **BOND** | 2F Accumulator | Paper-only until n=100, yield curve + credit spread signals |
+
+### SECTION 3: System-Wide Engines (6 prompts)
+| Prompt | Concept | What It Does |
+|--------|---------|-------------|
+| **3A** DNA Mutation Engine | Genetic algorithm for strategies | Evolves strategies via point mutation, crossover, regime switching. Weekly evolution loop with fitness scoring |
+| **3B Strategy Inversion Layer** | "Invert the losers" | Auto-detects strategies with 35-45% WR, creates inverted variants, A/B tests them |
+| **3C Swarm Research Agents** | Multi-agent per-asset research | 5 parallel research agents (Crypto/Equity/Forex/Commodity/Bond-ETF) with technical, fundamental, sentiment, and COT tools |
+| **3D The Necromancer** | Save failing strategies | Diagnoses WHY strategies fail, applies treatment (regime filter, parameter re-opt, symbol removal), resurrects via paper trading |
+| **3E Multi-Timeframe Confluence** | Require 3 timeframe agreement | 1h/1d/1w must align for signal = fewer but higher-quality trades |
+| **3F Adaptive Risk Manager** | Kelly + CPPI hybrid | Dynamic position sizing: Kelly * drawdown_factor * correlation_factor, hard CPPI floor |
+
+### SECTION 4: CI/CD Integration (2 prompts)
+| Prompt | What It Does |
+|--------|-------------|
+| **4A** Efficient GitHub Actions | Adds swarm research to existing workflows (parallel matrix, shared cache, ~2 min overhead) |
+| **4B** Automated Edge Alerts | Every 6 hours: Critical/Warning/Info alerts + auto-pause on degradation |
+
+### SECTION 5: 10-Week Roadmap
+Complete phased plan: Foundation → Amplify Winners → Fix Losers → Evolve → Swarm → Optimize
+
+---
+
+## Top 5 Prompts to Run Immediately
+
+| Rank | Prompt | Why First |
+|------|--------|-----------|
+| 1 | **1A (MySQL Edge Scanner)** | You need ground truth before any improvements |
+| 2 | **2A (CRYPTO Calibration)** | Your biggest leak: high confidence = high losses |
+| 3 | **3B (Inversion Layer)** | Free alpha: strategies with 35-45% WR become 55-65% when flipped |
+| 4 | **2B (EQUITY Scale)** | Only proven T2 edge — scale systematically |
+| 5 | **3A (DNA Mutation)** | Long-term: automated strategy evolution |
+
+Every prompt is copy-paste ready for your IDE agents. Each includes acceptance criteria, output formats, and expected impact.
+
+.. SEE ALSO 
+"C:\Users\zerou\Downloads\AGENT_PROMPT_LIBRARY.md"
