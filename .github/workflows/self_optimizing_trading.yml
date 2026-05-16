@@ -147,6 +147,8 @@ jobs:
         retention-days: 90
         
     - name:  Commit results
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "bot@self-optimizing.ai"
         git config --local user.name " Self-Optimizing Bot"

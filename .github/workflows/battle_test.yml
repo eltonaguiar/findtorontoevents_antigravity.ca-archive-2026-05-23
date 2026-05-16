@@ -113,6 +113,8 @@ jobs:
         retention-days: 90
         
     - name:  Commit battle results
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "battle@testing.ai"
         git config --local user.name " Battle Test Bot"

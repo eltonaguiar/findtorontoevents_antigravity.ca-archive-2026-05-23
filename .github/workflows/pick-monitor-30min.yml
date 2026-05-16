@@ -44,6 +44,7 @@ jobs:
       - name: Commit any fixes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

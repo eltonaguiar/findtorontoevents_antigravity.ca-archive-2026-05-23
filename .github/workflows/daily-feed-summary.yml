@@ -86,6 +86,8 @@ jobs:
 
       # Only commit to git once per hour to avoid spam (on the hour)
       - name: Commit summary (hourly only)
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           MINUTE=$(date -u '+%M')
           if [ "$MINUTE" -lt "10" ]; then

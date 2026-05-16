@@ -59,6 +59,8 @@ jobs:
           python -m breakout_arena.audit_push 2>&1 || echo "Audit push failed (non-fatal)"
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

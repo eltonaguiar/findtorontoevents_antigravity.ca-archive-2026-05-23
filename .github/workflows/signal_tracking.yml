@@ -84,6 +84,8 @@ jobs:
         retention-days: 90
         
     - name:  Commit tracking data
+      env:
+        TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
       run: |
         git config --local user.email "tracker@signal-validation.ai"
         git config --local user.name " Signal Tracker"

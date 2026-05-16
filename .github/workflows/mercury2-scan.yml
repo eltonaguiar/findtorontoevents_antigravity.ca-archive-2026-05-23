@@ -63,6 +63,8 @@ jobs:
         run: python mercury2/audit_push.py 2>&1 || echo "Mercury2 audit push failed (non-fatal)"
 
       - name: Commit results
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           git config user.name "Mercury 2 Bot"
           git config user.email "mercury2@findtorontoevents.ca"

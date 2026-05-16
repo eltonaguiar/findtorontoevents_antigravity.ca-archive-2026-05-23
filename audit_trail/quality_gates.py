@@ -92,6 +92,15 @@ except Exception:  # pragma: no cover - missing optional deps
         return {"dsr": float("nan"), "pbo": float("nan")}
 
 
+# Optional: per_class_trainer ML quality predictor (shadow mode, 30-day data collection)
+try:
+    from ml_gatekeeper.per_class_trainer import predict_quality as _pct_predict_fn
+    _PCT_TRAINER_AVAILABLE = True
+except Exception:
+    _pct_predict_fn = None
+    _PCT_TRAINER_AVAILABLE = False
+
+
 def _anti_overfit_reject(pick: Dict[str, Any]) -> bool:
     """Return True iff opt-in anti-overfit validator says reject.
 
@@ -1065,6 +1074,86 @@ def _get_crypto_quarantine_strategies() -> frozenset:
     except Exception:
         pass  # fail-open: return cached (possibly empty) set
     return _CRYPTO_QUARANTINE_CACHE["strategies"]
+
+
+# M-004: Source-system-level auto-quarantine warn cache (60s TTL).
+# Reads audit_dashboard/data/dashboard_data.json leaderboard to aggregate
+# per-(source_system, asset_class) PF, WR, and volume share.  Only CRYPTO.
+# Env flag: SOURCE_QUARANTINE_WARN_ENABLED=1 (default OFF — observational).
+_SOURCE_QUARANTINE_STATS_CACHE: dict = {"ts": 0.0, "stats": {}}
+_SOURCE_QUARANTINE_STATS_TTL_SEC = 60.0
+_DASHBOARD_DATA_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "dashboard_data.json",
+)
+
+
+def _get_source_quarantine_stats() -> dict:
+    """Return per-(source_system, asset_class) stats dict, cached 60s. Fail-open → {}.
+
+    Structure: {(source_system_lower, asset_class_upper): {"pf": float, "wr": float,
+    "n": int, "vol_share": float}}  — vol_share is fraction of class total n.
+    """
+    import time as _t_sqw
+    now = _t_sqw.time()
+    if (now - _SOURCE_QUARANTINE_STATS_CACHE["ts"]) < _SOURCE_QUARANTINE_STATS_TTL_SEC:
+        return _SOURCE_QUARANTINE_STATS_CACHE["stats"]
+    try:
+        import json as _json_sqw
+        with open(_DASHBOARD_DATA_PATH, "r", encoding="utf-8") as _f_sqw:
+            _dd = _json_sqw.load(_f_sqw)
+        leaderboard = _dd.get("leaderboard") or []
+        # Aggregate n, weighted PF numerator/denominator, wins per (source, class)
+        _agg: dict = {}  # (src, cls) -> {n, gross_win, gross_loss, wins}
+        for _row in leaderboard:
+            _src = str(_row.get("source_system") or "").strip().lower()
+            _cls = str(_row.get("asset_class") or "").strip().upper()
+            if not _src or not _cls:
+                continue
+            try:
+                _n = int(_row.get("fwd_trades") or 0)
+                _wr = float(_row.get("fwd_wr") or 0)
+                _pf = float(_row.get("fwd_pf") or 1.0)
+            except (TypeError, ValueError):
+                continue
+            if _n <= 0:
+                continue
+            _wins = int(round(_wr / 100.0 * _n))
+            _losses = _n - _wins
+            # avg_win / avg_loss not available per-strategy; use PF as gross ratio proxy
+            # gross_win / gross_loss = PF  →  gross_win = PF * gross_loss
+            # We store wins/losses counts for class-wide WR, and n for volume share.
+            _key = (_src, _cls)
+            if _key not in _agg:
+                _agg[_key] = {"n": 0, "wins": 0, "losses": 0, "pf_num": 0.0, "pf_den": 0.0}
+            _agg[_key]["n"] += _n
+            _agg[_key]["wins"] += _wins
+            _agg[_key]["losses"] += _losses
+            # weight PF by n for a volume-weighted composite
+            _agg[_key]["pf_num"] += _pf * _n
+            _agg[_key]["pf_den"] += _n
+        # Class totals for volume share
+        _class_n: dict = {}
+        for (_src, _cls), _v in _agg.items():
+            _class_n[_cls] = _class_n.get(_cls, 0) + _v["n"]
+        # Build final stats dict
+        _stats: dict = {}
+        for (_src, _cls), _v in _agg.items():
+            _tot_n = _v["n"]
+            _pf_composite = (_v["pf_num"] / _v["pf_den"]) if _v["pf_den"] > 0 else 1.0
+            _wr_composite = ((_v["wins"] / _tot_n) * 100.0) if _tot_n > 0 else 0.0
+            _vol_share = (_tot_n / _class_n[_cls]) if _class_n.get(_cls, 0) > 0 else 0.0
+            _stats[(_src, _cls)] = {
+                "pf": round(_pf_composite, 4),
+                "wr": round(_wr_composite, 2),
+                "n": _tot_n,
+                "vol_share": round(_vol_share, 4),
+            }
+        _SOURCE_QUARANTINE_STATS_CACHE["stats"] = _stats
+        _SOURCE_QUARANTINE_STATS_CACHE["ts"] = now
+        return _stats
+    except Exception:
+        return {}  # fail-open: never block picks if dashboard_data.json is missing/stale
 
 
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
@@ -4975,6 +5064,39 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open
 
+    # ── M-004: CRYPTO source-system quarantine WARN (2026-05-15) ──
+    # Stamps picks with _source_quarantine_warn=True when the source_system is:
+    #   - CRYPTO asset class
+    #   - WR < 40% (well below T2 50% target)
+    #   - volume share > 10% of CRYPTO class total (high-drag potential)
+    # Does NOT hard-reject (PF has improved above 1.0 after volume caps).
+    # Observational only — default OFF. Enable: SOURCE_QUARANTINE_WARN_ENABLED=1.
+    # Fails open: if dashboard_data.json is missing/stale the stamp is skipped.
+    # Cache: 60s TTL shared with safety_status pattern (_SOURCE_QUARANTINE_STATS_CACHE).
+    try:
+        import os as _os_sqw
+        if _os_sqw.environ.get(
+            "SOURCE_QUARANTINE_WARN_ENABLED", "0"
+        ) not in ("0", "false", "FALSE", "False"):
+            _ac_sqw = str(pick.get("asset_class", "") or "").strip().upper()
+            if _ac_sqw == "CRYPTO":
+                _src_sqw = str(pick.get("source_system") or "").strip().lower()
+                if _src_sqw:
+                    _sqw_stats = _get_source_quarantine_stats()
+                    _sqw_entry = _sqw_stats.get((_src_sqw, "CRYPTO"))
+                    if _sqw_entry is not None:
+                        _sqw_wr = _sqw_entry.get("wr", 100.0)
+                        _sqw_vol = _sqw_entry.get("vol_share", 0.0)
+                        if _sqw_wr < 40.0 and _sqw_vol > 0.10:
+                            pick["_source_quarantine_warn"] = True
+                            logger.debug(
+                                "M-004 source_quarantine_warn stamped: "
+                                "source=%s wr=%.1f%% vol_share=%.1f%%",
+                                _src_sqw, _sqw_wr, _sqw_vol * 100.0,
+                            )
+    except Exception:
+        pass  # fail-open: never break admission on source quarantine warn error
+
     # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
     # reproduces a directional inversion on CRYPTO:
@@ -5025,6 +5147,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # When KS_D > DRIFT_PAUSE_RATIO × critical, CRYPTO and FOREX emissions are
     # paused. Current live state: KS_D/critical = 6.6× (SEVERE). Fail-open.
     # Kill-switch: DRIFT_PAUSE_GATE_ENABLED=0.
+    # M-028: Dry-run mode — set DRIFT_PAUSE_DRY_RUN=1 to emit a recommendation
+    # stamp (pick["_drift_pause_recommend"]="sizing_allowed=false") WITHOUT
+    # physically blocking the fill. Default "0" = hard-reject (existing behavior).
     try:
         import os as _os_dpg
         _dpg_enabled = _os_dpg.environ.get(
@@ -5034,12 +5159,23 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             if _dpg_class in ("CRYPTO", "FOREX"):
                 _drift_ratio = _get_concept_drift_ratio()
                 if _drift_ratio > _DRIFT_PAUSE_RATIO:
-                    logger.info(
-                        "Pick rejected: concept-drift auto-pause symbol=%s "
-                        "class=%s KS_ratio=%.2f > %.1f",
-                        symbol, _dpg_class, _drift_ratio, _DRIFT_PAUSE_RATIO,
-                    )
-                    return False
+                    _dpg_dry_run = _os_dpg.environ.get(
+                        "DRIFT_PAUSE_DRY_RUN", "0") not in ("0", "false", "FALSE", "False")
+                    if _dpg_dry_run:
+                        # Dry-run: stamp recommendation but do NOT block the pick
+                        pick["_drift_pause_recommend"] = "sizing_allowed=false"
+                        logger.info(
+                            "Drift-pause DRY-RUN: sizing_allowed=false recommendation "
+                            "stamped (not blocking) symbol=%s class=%s KS_ratio=%.2f > %.1f",
+                            symbol, _dpg_class, _drift_ratio, _DRIFT_PAUSE_RATIO,
+                        )
+                    else:
+                        logger.info(
+                            "Pick rejected: concept-drift auto-pause symbol=%s "
+                            "class=%s KS_ratio=%.2f > %.1f",
+                            symbol, _dpg_class, _drift_ratio, _DRIFT_PAUSE_RATIO,
+                        )
+                        return False
     except Exception:
         pass  # fail-open: never break admission on drift gate
 
@@ -6642,7 +6778,9 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     except Exception as exc:  # pragma: no cover — outer fail-safe
         logger.debug(f"Smart gate: strict env-check raised, soft-failing: {exc}")
 
-    # ── PCG-5 Portfolio Construction Gates (shadow-mode wire-up 2026-05-14) ──
+    # ── PCG5 portfolio gates (LIVE enforcement when enforce_mode=True) ──
+    # NOTE: This call has a live hard-reject path. It is NOT shadow-only.
+    # Distinguish from the pcg5_gates shadow at lines ~6699-6708 which is shadow-only.
     # Wire-Up Rule compliance: caller = passes_smart_gate (portfolio gate runs at
     # smart-picks level, not basic active level).
     # Shadow mode: logs to pcg5_log.json but does NOT reject (PCG5_ENFORCE=0 default).
@@ -6668,10 +6806,9 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # for 30-day data collection. Enforce after 30d with PER_CLASS_ML_ENFORCE=1.
     # Individual try/except — failure here never masks pcg5_gates below.
     try:
-        if os.environ.get("PER_CLASS_ML_SHADOW", "1") == "1":
-            from ml_gatekeeper.per_class_trainer import predict_quality as _pct_predict
+        if _PCT_TRAINER_AVAILABLE and os.environ.get("PER_CLASS_ML_SHADOW", "1") == "1":
             _pct_ac = str(pick.get("asset_class", "CRYPTO") or "CRYPTO").upper()
-            _pct_result = _pct_predict(pick, _pct_ac)
+            _pct_result = _pct_predict_fn(pick, _pct_ac)
             pick["_ml_per_class_score"] = _pct_result.get("ml_per_class_score")
             pick["_ml_per_class_pass"] = _pct_result.get("ml_per_class_pass")
             pick["_ml_per_class_status"] = _pct_result.get("ml_per_class_status", "shadow")

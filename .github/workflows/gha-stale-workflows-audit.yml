@@ -19,6 +19,7 @@ jobs:
       - name: Scan workflows (30d threshold)
         env:
           GH_TOKEN: ${{ github.token }}
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
         run: |
           set -e
           python tools/find_stale_github_workflows.py 30 --summary-file "$GITHUB_STEP_SUMMARY"
