@@ -9477,8 +9477,10 @@ def _compute_system_staleness(last_ts: str) -> tuple[bool, float | None]:
     if not last_ts:
         return (True, None)
     try:
+        import re as _re
         from datetime import datetime as _dt, timezone as _tz
-        ts_str = str(last_ts).replace("Z", "+00:00")
+        ts_str = _re.sub(r"\s+[A-Z]{2,5}$", "", str(last_ts)).strip()
+        ts_str = ts_str.replace("Z", "+00:00").replace(" ", "T")
         last_dt = _dt.fromisoformat(ts_str)
         if last_dt.tzinfo is None:
             last_dt = last_dt.replace(tzinfo=_tz.utc)
@@ -9502,14 +9504,16 @@ def _compute_system_status(s: dict, total: int) -> str:
     if last_ts:
         try:
             from datetime import datetime as _dt, timezone as _tz
-            ts_str = str(last_ts).replace("Z", "+00:00")
-            last_dt = _dt.fromisoformat(ts_str) if "T" in ts_str else None
-            if last_dt is not None:
-                if last_dt.tzinfo is None:
-                    last_dt = last_dt.replace(tzinfo=_tz.utc)
-                age_days = (_dt.now(_tz.utc) - last_dt).total_seconds() / 86400
-                if age_days > DEAD_SYSTEM_DAYS:
-                    return "dead"
+            # Strip named TZ tokens (e.g. "EST") — fromisoformat rejects them
+            import re as _re
+            ts_str = _re.sub(r"\s+[A-Z]{2,5}$", "", str(last_ts)).strip()
+            ts_str = ts_str.replace("Z", "+00:00").replace(" ", "T")
+            last_dt = _dt.fromisoformat(ts_str)
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=_tz.utc)
+            age_days = (_dt.now(_tz.utc) - last_dt).total_seconds() / 86400
+            if age_days > DEAD_SYSTEM_DAYS:
+                return "dead"
         except (ValueError, TypeError):
             pass
     if total > 0:

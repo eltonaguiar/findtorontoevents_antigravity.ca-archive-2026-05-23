@@ -97,15 +97,23 @@ def _cache_path(series_id: str, start: str, end: str) -> Path:
 
 
 def _cache_read(path: Path, ttl_hours: float):
-    if not path.exists():
+    # Also check the pickle fallback path written when pyarrow is unavailable.
+    pkl_path = path.with_suffix(".pkl")
+    # Prefer .parquet; fall back to .pkl if the parquet file doesn't exist.
+    read_path = path if path.exists() else (pkl_path if pkl_path.exists() else None)
+    if read_path is None:
         return None
-    age_h = (datetime.utcnow().timestamp() - path.stat().st_mtime) / 3600
+    age_h = (datetime.utcnow().timestamp() - read_path.stat().st_mtime) / 3600
     if age_h > ttl_hours:
         return None
     try:
-        return _require_pandas().read_parquet(path)
+        if read_path.suffix == ".pkl":
+            import pickle
+            with read_path.open("rb") as f:
+                return pickle.load(f)
+        return _require_pandas().read_parquet(read_path)
     except Exception as e:  # pragma: no cover
-        logger.warning("fred cache read failed for %s: %s", path.name, e)
+        logger.warning("fred cache read failed for %s: %s", read_path.name, e)
         return None
 
 
