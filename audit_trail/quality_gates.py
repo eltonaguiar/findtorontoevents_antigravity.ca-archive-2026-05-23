@@ -3831,7 +3831,7 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 _vix_now is not None and _yc_now is not None
                 and _vix_now < _vix_thr and _yc_now > _yc_thr
             ):
-                _vix_yc_bonus = int(os.environ.get("VIX_YC_SCORE_BONUS_SIZE", "12"))
+                _vix_yc_bonus = int(os.environ.get("VIX_YC_SCORE_BONUS_SIZE", "15"))
                 score += _vix_yc_bonus
                 penalties.append(
                     f"vix_yc_regime_favorable(vix={_vix_now:.1f},yc={_yc_now:.2f}):+{_vix_yc_bonus}"
@@ -6782,14 +6782,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         # Exemption was added 2026-04-29 on 30d historic stats (WR 79%, PF 7.4, n=82)
         # but forward window has decayed well below the 55% WR floor.
         # See reports/nc_exemption_7d_forward_check_2026_05_04.md.
-        # 2026-05-16: kimi EQUITY RE-EXEMPT (class-scoped, see below).
+        # Re-add only after a fresh 7d forward-WR check >= 55% per test_kimi_promotion_unblock.py.
     }
-    # EQUITY-only score exemptions: sources with strong EQUITY-specific evidence
-    # that were globally pruned for cross-class decay but retain edge on EQUITY.
-    # kimi_riseoftheclaw: EQUITY rs-breakout WR=75% n=36, donchian-stock WR=78.6% n=14.
-    # Global prune (2026-05-04) was correct for CRYPTO (WR=8.3%) but wrong for EQUITY.
-    # Composite score=46 for NVDA fails 55 floor — elite_score=63, fwd_wr=61.9%.
-    _NC_SCORE_EQUITY_EXEMPT = {"kimi_riseoftheclaw"}
     if (
         asset_class in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "ETF", "BOND")
         and os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") == "0"
@@ -6801,10 +6795,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
             return False
-        _source_is_nc_exempt = source_sys in _NC_SCORE_EXEMPT_SOURCES or (
-            asset_class == "EQUITY" and source_sys in _NC_SCORE_EQUITY_EXEMPT
-        )
-        if not _source_is_nc_exempt:
+        if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
             # raw_active_score == 0 means unscored (no score field) — not bad score.
             # UEPS long-horizon (3y+) value picks bypass the 55 floor when flag ON;
