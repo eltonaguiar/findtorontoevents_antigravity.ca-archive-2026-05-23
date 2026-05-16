@@ -3341,9 +3341,28 @@ def _derive_asset_class(
         # `category="bond"` from upstream metadata. Fix: =F is unambiguously
         # futures-asset-class. Distinguish only between COMMODITY (oil/gold/grain)
         # and FUTURES (index/Treasury); never let upstream hints flip it to BOND.
+        #
+        # 2026-05-15 exception: if the raw pick was explicitly emitted by our own
+        # futures strategies (category="futures" or asset_class="futures" in the
+        # payload), honour that intent even for commodity-root symbols (GC, SI,
+        # HG).  Background: futures_vol_regime_breakout targets GC=F and SI=F as
+        # FUTURES picks (Donchian/ATR breakout strategy), but the COMMODITY_ROOTS
+        # heuristic was silently redirecting them to the COMMODITY tile, keeping
+        # the FUTURES tile permanently starved.  External metadata (category="bond"
+        # from yfinance) is explicitly NOT honoured here — only our own strategy
+        # output is.  The guard `category_hint in ("futures", "future")` prevents
+        # upstream metadata from abusing this escape hatch.
+        _explicit_futures_hint = False
+        for _hk in ("category", "asset_class", "assetClass"):
+            _hv = str(raw.get(_hk, "") or "").strip().lower()
+            if _hv in ("futures", "future"):
+                _explicit_futures_hint = True
+                break
         _fr = stripped_symbol[:2]
-        if _fr in _COMMODITY_ROOTS:
+        if _fr in _COMMODITY_ROOTS and not _explicit_futures_hint:
             return "COMMODITY"
+        if _fr in _COMMODITY_ROOTS and _explicit_futures_hint:
+            return "FUTURES"
         if _fr in _INDEX_FUTURES_ROOTS:
             return "FUTURES"
         # Unknown =F root → still FUTURES (never BOND/EQUITY/ETF — =F is unambiguous)
