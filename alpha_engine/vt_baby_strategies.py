@@ -539,6 +539,42 @@ def vt_equity_sector_rotation_momentum(data: dict, context: dict | None = None) 
     return out
 
 
+# ETF symbols where OOS backtest (unwired_non_crypto_backtest_results.json 2026-05-14)
+# showed WR 70-78%, PF 2.41-3.99, n 34-44 — all above Tier-2 thresholds.
+# Strategy: Fade false Bollinger Band breakouts with below-average volume (exhaustion signal).
+# Wire-Up Rule: WIRED — registered in VT_BABY_STRATEGIES below; scanner.py merges on every
+#   equity/all run. OOS evidence: SPY WR=70.6% PF=2.51 n=34; QQQ WR=71.4% PF=2.41 n=35;
+#   IWM WR=75.0% PF=3.25 n=44; XLK WR=77.8% PF=3.99 n=36; XLF WR=76.7% PF=3.29 n=43.
+_VPCR_ETF_SYMBOLS = ["SPY", "QQQ", "IWM", "XLK", "XLF", "XLE", "XLV"]
+
+
+def vt_volume_price_confirmation_reversal(data: dict, context: dict | None = None) -> list[dict]:
+    try:
+        from baby_strategies.volume_price_confirmation_reversal import (
+            VolumePriceConfirmationReversalStrategy,
+        )
+    except ImportError:
+        return []
+
+    strat = VolumePriceConfirmationReversalStrategy()
+    out: list[dict] = []
+    for sym in _VPCR_ETF_SYMBOLS:
+        raw = data.get(sym)
+        if raw is None or len(raw) < 60:
+            continue
+        df = _lower_ohlcv(raw)
+        try:
+            for sig in strat.generate_signals(df, symbol=sym):
+                d = _signal_to_dict(sig, "vt_volume_price_confirmation_reversal", "etf")
+                if d:
+                    d["symbol"] = sym
+                    d["asset_class"] = "ETF"
+                    out.append(d)
+        except Exception:
+            continue
+    return out
+
+
 VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_adx_rsi2_etf": vt_adx_rsi2_etf,
     "vt_adx_rsi2_equity": vt_adx_rsi2_equity,
@@ -554,6 +590,7 @@ VT_BABY_STRATEGIES: Dict[str, Any] = {
     "vt_commodity_trend_pullback_rsi": vt_commodity_trend_pullback_rsi,
     "vt_equity_vix_regime_momentum": vt_equity_vix_regime_momentum,
     "vt_equity_sector_rotation_momentum": vt_equity_sector_rotation_momentum,
+    "vt_volume_price_confirmation_reversal": vt_volume_price_confirmation_reversal,
 }
 
 
