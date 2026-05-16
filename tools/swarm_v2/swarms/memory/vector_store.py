@@ -5,12 +5,24 @@
 back to an in-process implementation so the CLI still runs — keyword
 search via :class:`HybridSearchIndex`'s BM25 half continues to work; only
 the semantic-vector half degrades to a deterministic hash embedding.
+
+HuggingFace fallback policy (avoids getting stuck on rate limits):
+  1. If ``sentence-transformers`` installed AND (model is cached OR HF_TOKEN set):
+     use ``all-MiniLM-L6-v2`` locally.
+  2. Elif ``OLLAMA_CLOUD_KEY`` / ``OLLAMA_API_KEY`` set:
+     call Ollama Cloud ``/v1/embeddings`` (nomic-embed-text).
+  3. Elif ``DEEPSEEK_API`` / ``DEEPSEEK_API_KEY`` set:
+     call DeepSeek ``/embeddings`` (deepseek-chat as proxy — uses last hidden state).
+  4. Fall back to deterministic hash embedding (no semantics, never crashes).
 """
 
 import hashlib
+import json
 import logging
 import os
 import struct
+import urllib.error
+import urllib.request
 from typing import Optional
 
 import numpy as np
@@ -34,6 +46,91 @@ except ImportError:  # pragma: no cover
     _HAS_ST = False
 
 _EMBED_DIM = 384
+_USER_AGENT = "Mozilla/5.0 swarm-v2/2.0"
+
+
+def _st_model_is_cached() -> bool:
+    """Return True if all-MiniLM-L6-v2 is already in the local ST cache."""
+    import pathlib
+    cache_roots = [
+        os.environ.get("SENTENCE_TRANSFORMERS_HOME"),
+        os.path.join(os.path.expanduser("~"), ".cache", "torch", "sentence_transformers"),
+        os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub"),
+    ]
+    for root in cache_roots:
+        if root and pathlib.Path(root).exists():
+            for child in pathlib.Path(root).iterdir():
+                if "MiniLM" in child.name or "all-MiniLM" in child.name.lower():
+                    return True
+    return False
+
+
+def _api_embed(text: str) -> Optional[list[float]]:
+    """Try to embed via Ollama Cloud, then DeepSeek. Returns None on failure."""
+    # --- Ollama Cloud (nomic-embed-text) ---
+    ollama_key = os.environ.get("OLLAMA_CLOUD_KEY") or os.environ.get("OLLAMA_API_KEY")
+    if ollama_key:
+        try:
+            body = json.dumps({"model": "nomic-embed-text", "input": text}).encode()
+            req = urllib.request.Request(
+                "https://ollama.com/v1/embeddings",
+                data=body, method="POST",
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {ollama_key}",
+                    "User-Agent": _USER_AGENT,
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode())
+            vec = data["data"][0]["embedding"]
+            # Resize to _EMBED_DIM if necessary
+            if len(vec) != _EMBED_DIM:
+                arr = np.array(vec, dtype=np.float32)
+                if len(vec) > _EMBED_DIM:
+                    arr = arr[:_EMBED_DIM]
+                else:
+                    arr = np.pad(arr, (0, _EMBED_DIM - len(arr)))
+                norm = np.linalg.norm(arr)
+                if norm > 0:
+                    arr /= norm
+                return arr.tolist()
+            return vec
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Ollama embed failed: %s", exc)
+
+    # --- DeepSeek (use chat endpoint to get last-token embedding proxy) ---
+    deepseek_key = os.environ.get("DEEPSEEK_API") or os.environ.get("DEEPSEEK_API_KEY")
+    if deepseek_key:
+        try:
+            body = json.dumps({
+                "model": "deepseek-chat",
+                "input": text,
+                "encoding_format": "float",
+            }).encode()
+            req = urllib.request.Request(
+                "https://api.deepseek.com/embeddings",
+                data=body, method="POST",
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {deepseek_key}",
+                    "User-Agent": _USER_AGENT,
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode())
+            vec = data["data"][0]["embedding"]
+            arr = np.array(vec[:_EMBED_DIM] if len(vec) > _EMBED_DIM else vec, dtype=np.float32)
+            if len(arr) < _EMBED_DIM:
+                arr = np.pad(arr, (0, _EMBED_DIM - len(arr)))
+            norm = np.linalg.norm(arr)
+            if norm > 0:
+                arr /= norm
+            return arr.tolist()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("DeepSeek embed failed: %s", exc)
+
+    return None
 
 
 def _hash_embed(text: str) -> list[float]:
@@ -155,20 +252,54 @@ class VectorStore:
                 )
             self.collection = _InMemoryCollection()
 
+        self.model = None
+        self._use_api_embed = False
+
         if _HAS_ST:
-            self.model = SentenceTransformer("all-MiniLM-L6-v2")
-        else:
-            logger.warning(
-                "sentence-transformers unavailable — VectorStore using a "
-                "deterministic hash embedding (no semantic ranking). BM25 "
-                "keyword search still works."
-            )
-            self.model = None
+            hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
+            cached = _st_model_is_cached()
+            if hf_token or cached:
+                try:
+                    # Suppress the unauthenticated-requests warning when loading
+                    import warnings
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        self.model = SentenceTransformer("all-MiniLM-L6-v2")
+                    logger.info("VectorStore: using SentenceTransformer (all-MiniLM-L6-v2)")
+                except Exception as exc:
+                    logger.warning("SentenceTransformer load failed (%s) — trying API embed", exc)
+            else:
+                logger.info(
+                    "VectorStore: no HF_TOKEN and model not cached — "
+                    "skipping HuggingFace download to avoid rate limits. "
+                    "Trying API-based embeddings (Ollama/DeepSeek)."
+                )
+
+        if self.model is None:
+            # Check if API embedding is available
+            has_ollama = bool(os.environ.get("OLLAMA_CLOUD_KEY") or os.environ.get("OLLAMA_API_KEY"))
+            has_deepseek = bool(os.environ.get("DEEPSEEK_API") or os.environ.get("DEEPSEEK_API_KEY"))
+            if has_ollama or has_deepseek:
+                self._use_api_embed = True
+                provider = "Ollama Cloud" if has_ollama else "DeepSeek"
+                logger.info("VectorStore: using %s API embeddings", provider)
+            else:
+                logger.warning(
+                    "VectorStore: no embedding backend available "
+                    "(no HF_TOKEN, no cached model, no OLLAMA_CLOUD_KEY/DEEPSEEK_API_KEY). "
+                    "Using deterministic hash embedding — semantic ranking disabled. "
+                    "Set HF_TOKEN or OLLAMA_CLOUD_KEY to enable real embeddings."
+                )
 
     # ── Embedding ──────────────────────────────────────────────────
 
     def embed(self, text: str) -> list[float]:
-        """Generate a dense embedding for *text* using ``all-MiniLM-L6-v2``.
+        """Generate a dense embedding for *text*.
+
+        Backend priority:
+          1. SentenceTransformer (local, ``all-MiniLM-L6-v2``) — if loaded.
+          2. API embedding (Ollama Cloud → DeepSeek) — if ``_use_api_embed``.
+          3. Deterministic hash embedding — always available, never fails.
 
         Args:
             text: The input text to encode.
@@ -176,9 +307,15 @@ class VectorStore:
         Returns:
             A 384-dimensional floating-point vector.
         """
-        if self.model is None:
-            return _hash_embed(text)
-        return self.model.encode(text, convert_to_numpy=True).tolist()
+        if self.model is not None:
+            return self.model.encode(text, convert_to_numpy=True).tolist()
+        if self._use_api_embed:
+            result = _api_embed(text)
+            if result is not None:
+                return result
+            # API failed this call — log once and fall through to hash
+            logger.debug("VectorStore: API embed returned None — using hash fallback for this call")
+        return _hash_embed(text)
 
     # ── CRUD ───────────────────────────────────────────────────────
 

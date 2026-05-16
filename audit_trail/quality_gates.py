@@ -1769,10 +1769,11 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     "RENDERUSDT": "2026-05-15",  # blocked 2026-04-15 (n=45, WR 31.1%, PF 0.40)
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
-    "CT=F":    "2026-05-23",  # COMMODITY/COT: post n=43, WR 81.4%, PF 6.33 — PROBATION.
-                              # Was blacklisted for CT=F COT over-emission. Post-PR-#994 dedup
-                              # shows n=43 clean trades over 22d. Move to SHADOW immediately;
-                              # full unblock needs 30 clean deduped trades + 14d confirmed.
+    "CT=F":    "2026-06-06",  # [PROBATION ACTIVE 2026-05-16] COMMODITY/COT: n=43, WR 81.4%, PF 6.33.
+                              # Wilson_LB=69.9%, cal_days=22. Removed from COMMODITY_BLACKLIST today.
+                              # COT_DEDUP_GATE (72h) remains. max_strat_share=56% > 40% cap.
+                              # Full unblock 2026-06-06 IF max_strat_share drops ≤ 40%.
+                              # Doc: updates/2026-05-16-CTF-rehab-probation.md
     "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
                               # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
                               # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
@@ -3251,6 +3252,20 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 f"forex_confidence_uncalibrated(conf={_fx_conf:.2f},wr={_edge_wr:.0%},n={_edge_trades}):-8"
             )
 
+    # EQUITY confidence inversion penalty (2026-05-16 validation finding).
+    # LOW-confidence EQUITY picks outperform HIGH-confidence by 32pp WR
+    # (LOW=70.2% WR / PF 4.31 vs HIGH=38.1% WR / PF 1.04). The model is
+    # systematically overconfident on losers. Penalize high-confidence EQUITY
+    # picks to correct the inversion and lift aggregate WR toward Tier 1.
+    # Rollback: EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1
+    if _asset_class == "EQUITY" and os.environ.get("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0") != "1":
+        _eq_conf = _normalize_confidence(pick.get("confidence", 0))
+        if _eq_conf > 0.70:
+            score -= 15
+            penalties.append(
+                f"equity_overconfidence_penalty(conf={_eq_conf:.2f}):-15"
+            )
+
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
     #   These are high-confidence picks from low-quality strategies — deadly combo
@@ -4228,6 +4243,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
+        # ml_enhanced live-validated combos (2026-05-16, findtorontoevents.ca/audit):
+        ("ml_enhanced_injusdt_1d_b_lightgbm", "INJUSDT", "LONG"): 30,    # n=27, 100% WR
+        ("ml_enhanced_fetusdt_1d_b_lightgbm", "FETUSDT", "LONG"): 30,    # n=25, 100% WR
+        ("ml_enhanced_dydxusdt_15m_d_ensemble_stack", "DYDXUSDT", "LONG"): 25,   # n=31, 96.8% WR
+        ("ml_enhanced_renderusdt_1h_d_ensemble_stack", "RENDERUSDT", "LONG"): 20, # n=34, 85.3% WR
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -5346,16 +5366,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on source quarantine warn error
 
-    # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
+    # P0.5-4 CRYPTO confidence-band guard (2026-05-14, threshold corrected 2026-05-16).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
     # reproduces a directional inversion on CRYPTO:
     #   bottom band (0-25% confidence) WR 53.7%
-    #   top band    (85-100% confidence) WR 34.5%
-    #   inversion ≈ 19pp (top-band n=58, bootstrap CI ±12pp)
-    # The wrong-sign on the top band means high-confidence CRYPTO picks
-    # are anti-predictive. Reject CRYPTO picks with confidence > 0.85 at
-    # admission. Kill-switch: env CRYPTO_HIGH_CONF_GUARD_ENABLED=0.
-    # Non-CRYPTO classes are unaffected (no reproduced inversion there).
+    #   top band    (85-100% confidence) WR 34.5% aggregate
+    #
+    # 2026-05-16 sub-band correction (Kimi live-site analysis, findtorontoevents.ca/audit):
+    #   0.85-0.90 band: WR 82%, PF 11.8 -- PROVEN EDGE (was incorrectly blocked)
+    #   0.90-1.00 band: WR 14%           -- anti-predictive (keep blocked)
+    # Threshold raised from 0.85 to 0.90. Tunable via CRYPTO_HIGH_CONF_GUARD_THRESHOLD.
+    # Kill-switch: env CRYPTO_HIGH_CONF_GUARD_ENABLED=0.
     try:
         import os as _os_chc
         _chc_enabled = (_os_chc.environ.get(
@@ -5367,10 +5388,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     _conf_chc = float(pick.get("confidence", 0) or 0)
                 except (TypeError, ValueError):
                     _conf_chc = 0.0
-                if _conf_chc > 0.85:
+                _chc_threshold = 0.90
+                try:
+                    _chc_threshold = float(_os_chc.environ.get(
+                        "CRYPTO_HIGH_CONF_GUARD_THRESHOLD", "0.90"))
+                except (TypeError, ValueError):
+                    _chc_threshold = 0.90
+                if _conf_chc > _chc_threshold:
                     logger.debug(
-                        "Pick rejected: CRYPTO confidence=%.3f > 0.85 (inversion guard)",
-                        _conf_chc)
+                        "Pick rejected: CRYPTO confidence=%.3f > %.2f (inversion guard)",
+                        _conf_chc, _chc_threshold)
                     return False
     except Exception:
         # Fail-open: if the guard itself errors, do not block picks.
@@ -5406,7 +5433,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             if _m034_ac == "CRYPTO":
                 _m034_src = str(pick.get("source_system", "") or "").lower()
                 _M034_INVERSION_SOURCES = frozenset({
-                    "super_signals", "ml_enhanced", "luxalgo_filters",
+                    "super_signals", "luxalgo_filters",
+                    # ml_enhanced removed 2026-05-16: INJ/FET/DYDX/RENDER show 85-100% WR on live site
                 })
                 if _m034_src in _M034_INVERSION_SOURCES:
                     _conf_m034 = _normalize_confidence(pick.get("confidence", 0))

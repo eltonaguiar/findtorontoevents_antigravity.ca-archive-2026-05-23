@@ -116,6 +116,12 @@ PROVIDERS: tuple[Provider, ...] = (
         "mercury-2",
         ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     ),
+    Provider(
+        "nous",
+        "https://inference-gateway.nousresearch.com/v1/chat/completions",
+        "hermes-3-llama-3.1-70b",
+        ("NOUS_API_KEY", "NOUS_API"),
+    ),
 )
 
 # Provider order = preference order for auto-detection.
