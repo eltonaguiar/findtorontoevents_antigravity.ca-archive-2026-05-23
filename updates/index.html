@@ -119,6 +119,24 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 16, 2026 ~07:00 UTC — Peer AI Review: Kimi + MiniMax vs OOS data — what's real, what's fake -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="peer-review,kimi,minimax,oos-validation,hc-filter,aggregated-picks,kimi-signal-tracking,strategy-breakdown,honest-assessment,fact-check,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 16, 2026 &mdash; 07:00 UTC &mdash; <strong style="color:#a78bfa;">&#x1F916; Peer AI Review: Kimi + MiniMax vs. OOS — What's Real, What's Fake</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 12px;"><a href="2026-05-16-ultimate-edge-per-asset-class/" style="display:inline-block;background:#7c3aed;color:#fff;font-weight:700;padding:9px 18px;border-radius:8px;text-decoration:none;">&#x1F4CA; Open the Full Peer Review Guide &rarr;</a> <span style="color:#9ca3af;font-size:0.9em;">&mdash; verified claims, who was right, exact filters, action items.</span></p>
+
+        <p style="margin:0 0 10px;">We sent our audit data to two external AI reviewers (Kimi and MiniMax) for peer review, then verified every claim against our pre-registered 5,000-pick OOS split (cutoff 2026-04-01). Both made major errors. Both corrected or admitted them. Here's the verdict:</p>
+
+        <p style="margin:0 0 6px;"><strong style="color:#06b6d4;">MiniMax:</strong> Used the wrong dataset initially (55,510 live dashboard picks vs our 5,000 pre-registered OOS picks) — fabricated COMMODITY n=345 and ml_enhanced 95-100% WR. <strong>After self-correction, all 8 key numbers verified ✅</strong> within rounding. Best new finding: per-strategy breakdown inside <code>aggregated_picks</code> — AuditEnsemble_LONG (WR=94.2%, n=104), Multi-Timeframe Trend Alignment (WR=90.8%, n=76), VWAP Deviation Scalp (WR=97.1%, n=35).</p>
+
+        <p style="margin:0 0 6px;"><strong style="color:#f59e0b;">Kimi:</strong> Admitted all performance claims were based on synthetic (GBM-generated) data — not connected to our system. Their claimed CRYPTO PF=16.57 vs actual PF=1.30 (12x overstate). <strong>What IS real and reusable:</strong> <code>edge_engine/backtest.py</code> (PurgedKFold, PBO, DSR, Walk-Forward Efficiency, Kelly sizing) and the dashboard HTML/CSS shells.</p>
+
+        <p style="margin:0 0 6px;"><strong style="color:#22c55e;">OOS ground truth</strong> — the real edge lives in 2 systems only: <code>kimi_signal_tracking</code> (WR=76.6%, PF=7.7) and <code>aggregated_picks</code> (WR=77.9%, PF=6.94). Compound filter (elite sources + confidence &gt;0.65) → <strong>WR=78.5%, PF=7.07</strong>. CRYPTO SHORT blocked (WR=30.3%). FOREX blocked (PF=0.86).</p>
+
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>P0 found:</strong> HC filter always returns 0 passes on active picks — <code>trust_score</code> field missing from all 135 entries in <code>active_picks.json</code>. Gate 7 defaults to 0 → every pick fails. Fix: enrich trust_score in pick-generation pipeline. &nbsp;|&nbsp; <a href="../reports/hc_filter_backtest_2026-05-16.md" style="color:#a78bfa;">HC filter backtest report</a> &nbsp;|&nbsp; <a href="../reports/peer_notes/minimax_corrected_VERIFIED_2026-05-16.md" style="color:#a78bfa;">MiniMax verified report</a></p>
+      </div>
+    </div>
+
     <!-- Update: May 15, 2026 ~16:30 UTC — Verification deep-dive: action-items report corrected + master plan amended -->
     <div class="update-entry" style="--dot-color: #38bdf8;" data-tags="verification,reproducibility,deep-dive,methodology,evidence,foolproof-amended,master-plan,asset-class,convergence-trap,self-correction,commodity,etf,crypto,bond,futures,penny-meme,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
       <div class="update-date" style="line-height:1.5">May 15, 2026 &mdash; 16:30 UTC &mdash; <strong style="color:#38bdf8;">&#x1F50D; Verification Deep-Dive &mdash; Action-Items Report Corrected, Master Plan Amended</strong></div>
