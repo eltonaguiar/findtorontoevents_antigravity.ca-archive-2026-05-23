@@ -4390,6 +4390,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("vwap deviation scalp", None, "LONG"): 20,     # n=35, WR=97.1%, PF=119
         ("multi-timeframe trend alignment", None, "LONG"): 15,  # n=76, WR=90.8%, PF=21.20
         ("rsi divergence scalp", None, "LONG"): 12,     # n=25, WR=80.0%, PF=8.62
+        # MomentumEMA EQUITY LONG: n=55, WR=69.1% — signal_validation star strategy
+        ("momentumema", None, "LONG"): 12,
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -5087,6 +5089,15 @@ _STRATEGY_SCORES = {
     "bollinger mr": 10,  # 53.8% WR, 80 trades, +59.7% cumPnL (source: stocks_competition)
     "stocks_rsi2_pullback": 8,  # 90.0% WR, 10 trades, +12.9% cumPnL
     "donchian-stock-breakout": 8,  # 80.0% WR, 5 trades, +33.3% cumPnL (small n)
+    # 2026-05-16 swarm EQUITY deep-dive — kimi_riseoftheclaw EQUITY stars missing from dict:
+    "ema-ribbon-momentum-scout": 12,  # n=15, WR=73.3%, PnL=+31.6%
+    "vol-contraction-scout": 10,      # n=17, WR=64.7%, PnL=+44.0%
+    "price-accel-scout": 10,          # n=16, WR=62.5%, PnL=+46.7%
+    "gap-and-go-stocks": 8,           # n=9, WR=66.7%, PnL=+57.1% (small n, caution)
+    # kimi EQUITY losers — penalize:
+    "skyrocket-breakout-scalper": -15,  # n=14, WR=28.6%, PnL=-7.0%
+    "ema-ribbon": -15,                  # n=5, WR=20.0%, PnL=-9.7%
+    "pairs-trading": -12,               # n=5, WR=20.0%, PnL=-4.1%
         "macd_rsi_confluence": 6,  # 58.3% WR, 12 trades, +8.2% cumPnL
     # ── 2026-04-15: Missing strategy entries added (edge audit P1 fix) ──
     # Proven winners (WR >= 50% + positive PnL)
