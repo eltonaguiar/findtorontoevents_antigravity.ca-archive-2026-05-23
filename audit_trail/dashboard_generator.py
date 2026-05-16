@@ -5550,6 +5550,18 @@ def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dic
             _base_sizing = sample_tier in ("T1", "T2")
             sizing_allowed = _base_sizing and health.get("sizing_allowed", True)
 
+            # P0 override: COMMODITY headline PF 2.52 is a COT over-emission
+            # artifact (PR #994 dedup; post-dedup real PF 0.12-0.33 per forensic
+            # report 2026-05-16). Force sizing_allowed=False until a clean 50-pick
+            # post-dedup cohort validates real edge. Override flag:
+            # COMMODITY_FORCE_MONITOR=0 disables this guard (default ON = safe).
+            if ac_upper == "COMMODITY":
+                _cmod_guard = os.environ.get("COMMODITY_FORCE_MONITOR", "1") not in (
+                    "0", "false", "FALSE", "False"
+                )
+                if _cmod_guard:
+                    sizing_allowed = False
+
             # gate_state
             if ac_upper == "FOREX" and _forex_disabled:
                 gate_state = "DISABLED"

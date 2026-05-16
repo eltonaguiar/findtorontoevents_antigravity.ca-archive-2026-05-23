@@ -50,3 +50,9 @@ os.environ.setdefault("CRYPTO_UTC_HOUR_FILTER", "0")  # 08-09 UTC death-zone
 # with the cot_lag_corrector wiring. Default-disabled in tests; the gate's own
 # tests in tests/test_cot_lag_corrector.py set their own env explicitly.
 os.environ.setdefault("COT_MATCH_GATE_ENABLED", "0")
+# FOREX directional + symbol gates added 2026-05-17 by automated agent commits.
+# These default ON and block FOREX LONG picks with elite<75 and specific symbols.
+# Pre-existing tests use FOREX LONG fixtures for OTHER gates (trust-tier, JPY-cross,
+# ETF scoping, etc.) and would fail spuriously. Gates' own tests set env explicitly.
+os.environ.setdefault("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+os.environ.setdefault("FOREX_SYMBOL_GATE_ENABLED", "0")
