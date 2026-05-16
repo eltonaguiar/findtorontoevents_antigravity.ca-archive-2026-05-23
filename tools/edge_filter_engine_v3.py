@@ -46,6 +46,46 @@ FOREX_PROVEN_STRATEGIES = {
     "forex-rsi-ema-scout",
 }
 
+# Cache for auto-discovered strategies (populated once per run)
+_AUTO_DISCOVERED_CACHE: Dict[str, set] = {}
+
+
+def auto_discover_proven_strategies(strategies_json: dict, asset_class: str, min_picks: int = 20, min_pf: float = 1.3, min_wr: float = 0.50) -> set:
+    """Auto-discover proven strategy families from strategy_performance.json."""
+    proven = set()
+    for name, metrics in strategies_json.items():
+        ac = classify_strategy_asset_class(name, metrics.get("top_symbol"))
+        if ac != asset_class:
+            continue
+        n = metrics.get("closed_picks", 0)
+        pf = metrics.get("profit_factor", 0)
+        wr = metrics.get("win_rate", 0)
+        if n >= min_picks and pf >= min_pf and wr >= min_wr:
+            proven.add(name)
+    return proven
+
+
+def get_proven_strategies(strategies_json: dict, asset_class: str) -> set:
+    """Return proven strategies with auto-discovery + hardcoded fallback."""
+    if asset_class in _AUTO_DISCOVERED_CACHE:
+        return _AUTO_DISCOVERED_CACHE[asset_class]
+    discovered = auto_discover_proven_strategies(strategies_json, asset_class)
+    # Fallback to hardcoded constants if auto-discovery is empty or too thin
+    hardcoded = {
+        "CRYPTO": CRYPTO_PROVEN_STRATEGIES,
+        "EQUITY": EQUITY_PROVEN_STRATEGIES,
+        "FOREX": FOREX_PROVEN_STRATEGIES,
+    }.get(asset_class, set())
+    if not discovered:
+        print(f"  Auto-discovery empty for {asset_class}, falling back to hardcoded {len(hardcoded)} strategies")
+        _AUTO_DISCOVERED_CACHE[asset_class] = hardcoded
+        return hardcoded
+    # Merge discovered with hardcoded to ensure we don't lose known good strategies
+    merged = discovered | hardcoded
+    print(f"  Auto-discovered {len(discovered)} proven strategies for {asset_class} (merged with {len(hardcoded)} hardcoded = {len(merged)} total)")
+    _AUTO_DISCOVERED_CACHE[asset_class] = merged
+    return merged
+
 
 def load_dashboard() -> dict:
     return json.loads(DASHBOARD_JSON.read_text(encoding="utf-8"))
@@ -99,7 +139,30 @@ def compute_filter_metrics(picks: List[dict]) -> dict:
     avg_win = gross_win / len(wins) if wins else 0.0
     avg_loss = gross_loss / len(losses) if losses else 0.0
     expectancy = (wr * avg_win) - ((1 - wr) * avg_loss) if (avg_win or avg_loss) else 0.0
-    return {"n": n, "wr": wr, "pf": pf, "expectancy": expectancy, "avg_pnl": avg_pnl, "total_pnl": total_pnl, "avg_win": avg_win, "avg_loss": avg_loss}
+    sharpe, sortino = compute_sharpe_sortino(picks)
+    return {"n": n, "wr": wr, "pf": pf, "expectancy": expectancy, "avg_pnl": avg_pnl, "total_pnl": total_pnl, "avg_win": avg_win, "avg_loss": avg_loss, "sharpe": sharpe, "sortino": sortino}
+
+
+def compute_sharpe_sortino(picks: List[dict]) -> tuple:
+    """Return (sharpe_ratio, sortino_ratio) from pick pnl_pct series."""
+    if not picks:
+        return 0.0, 0.0
+    returns = [p.get("pnl_pct", 0) for p in picks]
+    mean_r = sum(returns) / len(returns)
+    # Sharpe: mean / std(all returns)
+    variance = sum((r - mean_r) ** 2 for r in returns) / len(returns)
+    std = variance ** 0.5
+    sharpe = mean_r / std if std > 0 else 0.0
+    # Sortino: mean / std(negative returns only)
+    neg_returns = [r for r in returns if r < 0]
+    if neg_returns:
+        neg_mean = sum(neg_returns) / len(neg_returns)
+        neg_variance = sum((r - neg_mean) ** 2 for r in neg_returns) / len(neg_returns)
+        downside_std = neg_variance ** 0.5
+    else:
+        downside_std = 0.0
+    sortino = mean_r / downside_std if downside_std > 0 else 0.0
+    return sharpe, sortino
 
 
 def simulate_balance_kelly(picks: List[dict], kelly_pct: float, initial: float = 10000.0) -> dict:
@@ -155,15 +218,15 @@ def walk_forward_split(picks: List[dict], days: int = 30):
     return is_picks, oos_picks
 
 
-def derive_crypto_filter(picks: List[dict]) -> Optional[dict]:
+def derive_crypto_filter(picks: List[dict], strategies: dict) -> Optional[dict]:
     longs = [p for p in picks if p.get("direction") == "LONG"]
     m = compute_filter_metrics(longs)
     print(f"  LONG-only: n={m['n']} WR={m['wr']:.2%} PF={m['pf']:.2f}")
-    proven = [p for p in longs if p.get("strategy") in CRYPTO_PROVEN_STRATEGIES]
+    proven = [p for p in longs if p.get("strategy") in get_proven_strategies(strategies, "CRYPTO")]
     m2 = compute_filter_metrics(proven)
     print(f"  LONG + proven strategies: n={m2['n']} WR={m2['wr']:.2%} PF={m2['pf']:.2f}")
     if m2["n"] >= MIN_N_FILTER and m2["pf"] >= MIN_PF_TARGET and m2["wr"] >= MIN_WR_TARGET:
-        return {"direction": "LONG", "strategies": sorted(CRYPTO_PROVEN_STRATEGIES), "min_score": 0, "min_confidence": 0.0}
+        return {"direction": "LONG", "strategies": sorted(get_proven_strategies(strategies, "CRYPTO")), "min_score": 0, "min_confidence": 0.0}
     grade_b = [p for p in longs if p.get("grade") == "B"]
     m3 = compute_filter_metrics(grade_b)
     print(f"  LONG + Grade=B: n={m3['n']} WR={m3['wr']:.2%} PF={m3['pf']:.2f}")
@@ -179,7 +242,7 @@ def derive_crypto_filter(picks: List[dict]) -> Optional[dict]:
     return None
 
 
-def derive_equity_filter(picks: List[dict], active_picks: List[dict]) -> Optional[dict]:
+def derive_equity_filter(picks: List[dict], active_picks: List[dict], strategies: dict) -> Optional[dict]:
     longs = [p for p in picks if p.get("direction") == "LONG"]
     longs_active = [p for p in active_picks if p.get("direction") == "LONG"]
     best_proven = None
@@ -202,11 +265,11 @@ def derive_equity_filter(picks: List[dict], active_picks: List[dict]) -> Optiona
     if best_proven:
         best_proven["warning"] = "Few active picks this week; filter is statistically proven but pipeline is thin"
         return best_proven
-    proven = [p for p in longs if p.get("strategy") in EQUITY_PROVEN_STRATEGIES]
+    proven = [p for p in longs if p.get("strategy") in get_proven_strategies(strategies, "EQUITY")]
     m2 = compute_filter_metrics(proven)
     print(f"  LONG + proven strategies: n={m2['n']} WR={m2['wr']:.2%} PF={m2['pf']:.2f}")
     if m2["n"] >= MIN_N_FILTER and m2["pf"] >= MIN_PF_TARGET and m2["wr"] >= MIN_WR_TARGET:
-        return {"direction": "LONG", "strategies": sorted(EQUITY_PROVEN_STRATEGIES), "min_score": 0, "min_confidence": 0.0}
+        return {"direction": "LONG", "strategies": sorted(get_proven_strategies(strategies, "EQUITY")), "min_score": 0, "min_confidence": 0.0}
     return None
 
 
@@ -223,13 +286,13 @@ def derive_commodity_filter(picks: List[dict]) -> Optional[dict]:
     return None
 
 
-def derive_forex_filter(picks: List[dict]) -> Optional[dict]:
-    proven = [p for p in picks if p.get("strategy") in FOREX_PROVEN_STRATEGIES]
+def derive_forex_filter(picks: List[dict], strategies: dict) -> Optional[dict]:
+    proven = [p for p in picks if p.get("strategy") in get_proven_strategies(strategies, "FOREX")]
     m = compute_filter_metrics(proven)
     print(f"  proven strategies only: n={m['n']} WR={m['wr']:.2%} PF={m['pf']:.2f}")
     if m["n"] >= 20 and m["pf"] >= MIN_PF_TARGET and m["wr"] >= MIN_WR_TARGET:
         # Relaxed min_n for forex due to thin sample
-        return {"strategies": sorted(FOREX_PROVEN_STRATEGIES), "min_score": 0, "min_confidence": 0.0, "note": "n<30, thin sample, deploy cautiously"}
+        return {"strategies": sorted(get_proven_strategies(strategies, "FOREX")), "min_score": 0, "min_confidence": 0.0, "note": "n<30, thin sample, deploy cautiously"}
     shorts = [p for p in picks if p.get("direction") == "SHORT"]
     m2 = compute_filter_metrics(shorts)
     print(f"  SHORT-only: n={m2['n']} WR={m2['wr']:.2%} PF={m2['pf']:.2f}")
@@ -297,6 +360,9 @@ def run_engine() -> dict:
         "FOREX": derive_forex_filter,
         "ETF": derive_etf_filter,
     }
+    # ETF and COMMODITY don't need strategies, but we pass it for uniformity
+    derivations["ETF"] = lambda picks, _strats: derive_etf_filter(picks)
+    derivations["COMMODITY"] = lambda picks, _strats: derive_commodity_filter(picks)
 
     for ac in ["CRYPTO", "EQUITY", "COMMODITY", "FOREX", "ETF"]:
         ac_picks = [p for p in recent_closed if p.get("asset_class") == ac]
@@ -311,9 +377,9 @@ def run_engine() -> dict:
             continue
 
         if ac == "EQUITY":
-            filt = derive_equity_filter(ac_picks, active_ac)
+            filt = derive_equity_filter(ac_picks, active_ac, strategies)
         else:
-            filt = derivations[ac](ac_picks)
+            filt = derivations[ac](ac_picks, strategies)
         if not filt:
             print(f"  No proven filter found.")
             results[ac] = {"status": "no_passing_filter", "base": base}
@@ -375,8 +441,8 @@ def write_weekly_report(results: dict):
             m = r["metrics"]
             lines.append(
                 f"- **{ac}**: PF={m['pf']:.2f} | WR={m['wr']:.1%} | N={m['n']} | "
-                f"Expectancy={m['expectancy']:.3f}% | Kelly={r['kelly_pct']:.2f}% | "
-                f"Active matches={r['active_matches']}"
+                f"Expectancy={m['expectancy']:.3f}% | Sharpe={m['sharpe']:.2f} | Sortino={m['sortino']:.2f} | "
+                f"Kelly={r['kelly_pct']:.2f}% | Active matches={r['active_matches']}"
             )
     lines.append("")
 
@@ -409,6 +475,9 @@ def write_weekly_report(results: dict):
         m = r["metrics"]
         lines.append(f"- **Historical Performance**: PF={m['pf']:.2f}, WR={m['wr']:.1%}, n={m['n']}")
         lines.append(f"- **Expectancy**: {m['expectancy']:.3f}% per trade")
+        lines.append(f"- **Sharpe**: {m['sharpe']:.2f} | **Sortino**: {m['sortino']:.2f}")
+        if m['sharpe'] < 0.5:
+            lines.append(f"- ⚠️ Sharpe {m['sharpe']:.2f} < 0.5 soft threshold")
         lines.append(f"- **Kelly Size**: {r['kelly_pct']:.2f}% of account per pick")
         lines.append(f"- **Simulated Return**: {r['simulation']['total_return_pct']:.1f}% (max DD {r['simulation']['max_drawdown_pct']:.1f}%)")
         lines.append("")
@@ -491,6 +560,9 @@ def write_decision_log(results: dict):
             crits.append(f"elite_score≥{f['min_elite_score']}")
         lines.append(f"- **{ac}**: Deploy filter with {', '.join(crits)}.")
         lines.append(f"  - Rationale: PF={r['metrics']['pf']:.2f} > {MIN_PF_TARGET}, WR={r['metrics']['wr']:.1%} > {MIN_WR_TARGET}, n={r['metrics']['n']} ≥ {MIN_N_FILTER}.")
+        lines.append(f"  - Sharpe={r['metrics']['sharpe']:.2f}, Sortino={r['metrics']['sortino']:.2f}")
+        if r['metrics']['sharpe'] < 0.5:
+            lines.append(f"  - ⚠️ Sharpe {r['metrics']['sharpe']:.2f} below 0.5 soft threshold")
         lines.append(f"  - Walk-forward: IS PF={r['is_metrics']['pf']:.2f}, OOS PF={r['oos_metrics']['pf']:.2f}.")
         if r["simulation"]["max_drawdown_pct"] > MAX_MDD_PCT:
             lines.append(f"  - ⚠️ Max DD {r['simulation']['max_drawdown_pct']:.1f}% exceeds {MAX_MDD_PCT}% threshold — reduce position size or tighten stops.")
