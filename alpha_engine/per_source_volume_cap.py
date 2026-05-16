@@ -1,14 +1,15 @@
-"""Per-source volume share cap (PR-H, 2026-05-12; updated 2026-05-15).
+"""Per-source volume share cap (PR-H, 2026-05-12; updated 2026-05-16).
 
 Caps the CRYPTO active-pick volume share of low-PF source systems that
 dilute the CRYPTO aggregate. Trim excess by lowest ``smart_score`` /
 ``ml_composite``.
 
 Caps (verdict-grade live numbers, `asset_class_health` / `systems`):
-  - ``quan_engine``    -> 5%  (legacy drag; fully blocked elsewhere too)
-  - ``luxalgo_filters`` -> 10% (2026-05-15: PF 1.12, ~17.5% of CRYPTO n —
-    marginally profitable but dilutive vs class PF 1.29; verified in
-    reports/asset_class_verification_2026-05-15.md)
+  - ``quan_engine``         -> 5%  (legacy drag; fully blocked elsewhere too)
+  - ``luxalgo_filters``     -> 10% (PF 1.12, ~17.5% of CRYPTO n; 2026-05-15)
+  - ``battleground``        -> 2%  (2026-05-16: PF 0.65, sub-floor drag)
+  - ``copy_trader_highscore``-> 2% (2026-05-16: PF 0.80 WR 30.3% n=99)
+  - ``regime_terminal``     -> 2%  (2026-05-16: PF 0.95 WR 32.3% n=65)
 
 This is an INTAKE cap only — it does not change scoring or sizing. It
 filters the active pick list AFTER scoring + tier selection but BEFORE
@@ -28,8 +29,13 @@ log = logging.getLogger("per_source_volume_cap")
 
 # {source_system: {asset_class: max_share_fraction}}
 PER_SOURCE_VOLUME_CAP: dict[str, dict[str, float]] = {
-    "quan_engine": {"CRYPTO": 0.05},
-    "luxalgo_filters": {"CRYPTO": 0.10},
+    "quan_engine":          {"CRYPTO": 0.05},
+    "luxalgo_filters":      {"CRYPTO": 0.10},
+    # 2026-05-16 CRYPTO autopsy: these sources have sub-floor PF and drag class WR below 50%.
+    # Soft caps (2%) reduce dilution without hard-blocking — user approval needed for full block.
+    "battleground":         {"CRYPTO": 0.02},   # PF 0.65, severe drag
+    "copy_trader_highscore":{"CRYPTO": 0.02},   # PF 0.80, WR 30.3%, n=99
+    "regime_terminal":      {"CRYPTO": 0.02},   # PF 0.95, WR 32.3%, n=65
 }
 
 
