@@ -3251,6 +3251,20 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 f"forex_confidence_uncalibrated(conf={_fx_conf:.2f},wr={_edge_wr:.0%},n={_edge_trades}):-8"
             )
 
+    # EQUITY confidence inversion penalty (2026-05-16 validation finding).
+    # LOW-confidence EQUITY picks outperform HIGH-confidence by 32pp WR
+    # (LOW=70.2% WR / PF 4.31 vs HIGH=38.1% WR / PF 1.04). The model is
+    # systematically overconfident on losers. Penalize high-confidence EQUITY
+    # picks to correct the inversion and lift aggregate WR toward Tier 1.
+    # Rollback: EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1
+    if _asset_class == "EQUITY" and os.environ.get("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0") != "1":
+        _eq_conf = _normalize_confidence(pick.get("confidence", 0))
+        if _eq_conf > 0.70:
+            score -= 15
+            penalties.append(
+                f"equity_overconfidence_penalty(conf={_eq_conf:.2f}):-15"
+            )
+
     # CONFIDENCE TRAP — DATA 2026-04-03 (1952 closed picks):
     #   conf >= 0.65 AND elite_score < 40 = 581 trades at 9% WR
     #   These are high-confidence picks from low-quality strategies — deadly combo
