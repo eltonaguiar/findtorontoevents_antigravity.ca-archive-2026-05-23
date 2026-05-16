@@ -56,7 +56,10 @@ CRYPTO_CONFIDENCE_DEAD_BAND = (0.60, 0.70)
 # Equity SHORTs are a tiny historical sample (n=4) and went 0/3. Equity LONG
 # has realized PF 1.49, so the asymmetric rule matches the evidence.
 EQUITY_ALLOWED_DIRECTIONS = frozenset({"LONG", "BUY"})
-EQUITY_BANNED_SYMBOLS = frozenset({"AAPL"})
+# 2026-05-16: AAPL un-banned. Original n=15/PF=0.69 ban was below 30-pick charter
+# minimum. Strategy-specific evidence: rs-breakout-scout fwd_wr=73.0% (forward_validated=True).
+# Recent closed n=17, PF=1.03 — marginal but not sub-floor. Re-evaluate if n>=30 PF<0.80.
+EQUITY_BANNED_SYMBOLS = frozenset()
 EQUITY_BANNED_STRATEGIES = frozenset({"Classic Momentum"})
 
 # Confidence reject bands for EQUITY. Per 2026-04-23 ledger
