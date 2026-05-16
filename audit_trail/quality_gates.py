@@ -1685,7 +1685,9 @@ BLOCKED_SOURCE_SYSTEMS = {
     # actual equity-side losses. Full-population data shows clear negative edge.
     "stocks_competition",
     "fast_stocks_competition",
-    "kimi_signal_tracking",  # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    # "kimi_signal_tracking" UNBLOCKED 2026-05-16: was n=22, WR=18.2%, PF=0.20 (old).
+    # validated_resolved_picks 2026-05-16 now shows n=368, WR=76.6%, PF=7.70, AvgPnL=+2.13%.
+    # Massive recovery — 2nd best source system behind aggregated_picks. UNBLOCKED.
     "ml_bg_system_a",  # 19 trades, 10.5% WR, -50% PnL, PF 0.14
     "ml_bg_system_b",  # 19 trades, 5.6% WR, -55% PnL, PF 0.02
     "ml_crypto_pred_v12",  # 117 trades, 36.8% WR, -32% PnL, PF 0.55
@@ -1828,6 +1830,10 @@ COT_DEDUP_SYSTEMS = frozenset({
     "multi_asset_cot",
     "cot_positioning",
     "cftc_cot_commercial_signal",
+    # 2026-05-16 swarm deep-dive: multi_asset_copytrader emits cftc_cot_commercial_signal
+    # picks on blacklisted grains (ZW=F, ZS=F active NOW) without dedup protection.
+    # Adding here enforces 72h dedup window on its COMMODITY COT signals.
+    "multi_asset_copytrader",
 })
 COT_DEDUP_WINDOW_HOURS = 72
 
@@ -1861,6 +1867,10 @@ BLOCKED_STRATEGIES = {
     ("Short-Term Reversal", None),      # 34.2% WR, PF 1.07, n=38 -- WR < 35% gate
     ("st_bb_squeeze_expansion", None),  # 38.7% WR, PF 0.83, n=31 — net negative
     ("vix_reversal", None),             # 26.7% WR, PF 0.13 on n=30 (ALL classes; ETF-specific above)
+    # 2026-05-16: alpha_engine hs_lb_None catastrophic killer.
+    # analyze_validated_data.py: [alpha_engine] hs_lb_None n=74, WR=4.1%, PF=0.21, AvgPnL=-0.52%.
+    # hs_lb_None = "highscore_leaderboard_None" replay without any leaderboard filter.
+    ("hs_lb_None", None),               # n=74, WR=4.1%, PF=0.21 across all classes
     # 2026-04-18 FUTURES toxic strategies dragging the futures card to WR=5.9%.
     # Verified locally against current dashboard_data.json (26 futures rows).
     # `futures_momentum` was the ONE winner (4W/3L/1F = +4.94% on n=8) but is
@@ -4364,6 +4374,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("ml_enhanced_fetusdt_1d_b_lightgbm", "FETUSDT", "LONG"): 30,    # n=25, 100% WR
         ("ml_enhanced_dydxusdt_15m_d_ensemble_stack", "DYDXUSDT", "LONG"): 25,   # n=31, 96.8% WR
         ("ml_enhanced_renderusdt_1h_d_ensemble_stack", "RENDERUSDT", "LONG"): 20, # n=34, 85.3% WR
+        # aggregated_picks star strategies (2026-05-16 validate_resolved_picks):
+        # Note: combos match on strategy name substring — use lowercase fragment
+        ("auditensemble_long", None, "LONG"): 20,       # n=105, WR=94.3%, PF=38.21
+        ("vwap deviation scalp", None, "LONG"): 20,     # n=35, WR=97.1%, PF=119
+        ("multi-timeframe trend alignment", None, "LONG"): 15,  # n=76, WR=90.8%, PF=21.20
+        ("rsi divergence scalp", None, "LONG"): 12,     # n=25, WR=80.0%, PF=8.62
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -4856,12 +4872,13 @@ _DEMOTED_STRATEGIES_FORWARD = {
 # Format: {(asset_class_upper, source_system_lower): delta}
 # Evidence threshold: n >= 30, WR >= 60% post-resolver-v2 for a positive delta.
 _SOURCE_ASSET_CLASS_OVERRIDES: dict[tuple[str, str], int] = {
-    # multi_asset_copytrader: global=-10, but COMMODITY n=96 WR=93.8% is T1-grade real edge.
-    # Delta = +30 → net score = (-10+30) = +20 for COMMODITY picks only.
-    # Source: quality_gates.py line 1887 AA-6 cavecrew-investigator decomposition 2026-05-13.
-    ("COMMODITY", "multi_asset_copytrader"): 30,
-    # multi_asset_cot: not in global dict (treated as 0). COMMODITY COT PF=20.54 — add explicit boost.
-    ("COMMODITY", "multi_asset_cot"): 20,
+    # 2026-05-16 COMMODITY swarm deep-dive: multi_asset_copytrader COMMODITY n=96 WR=93.8%
+    # was PRE-DEDUP artifact (46x over-emission on CT=F cotton). Post-dedup: WR=40%, PF=0.17.
+    # Also emits ZW=F/ZS=F (blacklisted grains) bypassing blacklist check. REMOVED +30 boost.
+    # ("COMMODITY", "multi_asset_copytrader"): 30,  # REMOVED — pre-dedup artifact
+    # multi_asset_cot: COMMODITY COT PF=20.54 was pre-dedup artifact (see multi_asset_cot audit).
+    # Post-dedup after COT_DEDUP_GATE: PF=0.17, WR=40%. REMOVED +20 boost.
+    # ("COMMODITY", "multi_asset_cot"): 20,  # REMOVED — pre-dedup artifact
     # commodity_cot_contrarian: proven edge (COT commercial signal, CFTC data-backed).
     # Not in global dict. Provide positive routing weight.
     ("COMMODITY", "commodity_cot_contrarian"): 18,
@@ -4989,7 +5006,8 @@ _SOURCE_SYSTEM_SCORES = {
     "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
     "signal_engine_mutations": 12,  # 63.6% WR, +0.96% avg PnL, n=11
     "super_signals": 8,  # 55.7% WR, +0.72% avg PnL, n=122
-    "aggregated_picks": 6,  # 50.0% WR, +0.71% avg PnL, n=10
+    "aggregated_picks": 8,  # RAISED 6->8: n=389, WR=77.6%, PF=6.90 (validate_resolved 2026-05-16).
+    # AuditEnsemble_LONG n=105 WR=94.3%, VWAP Deviation n=35 WR=97.1%, Multi-TF n=76 WR=90.8%.
     # 2026-05-13: UPSIZED 4 → 15 per live /audit recompute. recent_closed
     # verdict-grade window shows kimi_riseoftheclaw is the platform's quiet
     # multi-class hero, top contributor by net pnl across 3 classes:

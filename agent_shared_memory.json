@@ -2,13 +2,13 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-16T10:28:52Z",
+    "last_updated": "2026-05-16T10:52:40Z",
     "updated_by": "unknown"
   },
   "swarm": {
     "plan": "Phase 2: Asset-class statistical edge PRs (CRYPTO UTC-hour filter + trust_score HIGH_CONVICTION gate + edge_filter_engine_v3 wiring) using swarmv2-coding on validated items from 2026-05-16 DAILY_IDEAS review; Goal#1 /audit Tier improvements; holographic memory for continuity across Hermes/Grok/Claude sessions",
-    "phase": "asset-edge-pr-execution",
-    "priority": "Establish cross-PC agent communication",
+    "phase": "post-pr-merge-cleanup",
+    "priority": "Fix pre-existing CI failures on main: test_vix_yc_combined_gate + test_crypto_high_conf_guard",
     "status": "active"
   },
   "facts": [
@@ -104,16 +104,6 @@
       "tags": []
     },
     {
-      "key": "ct_f_rehab_stage",
-      "value": "PROBATION since 2026-05-16, review 2026-06-06. n=43, WR 81.4%, PF 6.33. Removed from COMMODITY_BLACKLIST.",
-      "confidence": "medium",
-      "source": "unknown",
-      "pc": "Elton2026",
-      "discovered_at": "2026-05-16T10:23:20Z",
-      "verified_by": [],
-      "tags": []
-    },
-    {
       "key": "session_summary_20260516_claude",
       "value": "Claude session 2026-05-16: CT=F PROBATION unblock (removed from COMMODITY_BLACKLIST n=43 WR=81.4% PF=6.33); FOREX carry+EMA filter wired (_apply_score_penalties, -20/-10 penalties); CRYPTO UTC-22 boost +8 + UTC-09 death zone -10; CRYPTO conf guard 0.85->0.90; ML-enhanced removed from M034; HF vector_store fallback; Nous provider added to swarm_v2; all committed to main.",
       "confidence": "medium",
@@ -130,6 +120,160 @@
       "source": "unknown",
       "pc": "Elton2026",
       "discovered_at": "2026-05-16T10:28:52Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "swarm_phase",
+      "value": "COMMODITY deep-research 2026-05-16: post CT=F unblock, WR 46.9% -> T2 target 50%. Swarm launched.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:33:12Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "alpha_engine_hs_lb_none_verdict",
+      "value": "KILLER confirmed 2026-05-16: n=74, WR=4.1%, PF=0.21, AvgPnL=-0.52%. Source=alpha_engine, strategy=hs_lb_None. MUST BLOCK in quality_gates if not already done.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:37:24Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "aggregated_picks_trust_level",
+      "value": "UNDERSCORED: quality_gates trust=6 but validated WR=77.6% PF=6.90 n=389. AuditEnsemble_LONG n=105 WR=94.3% PF=38.21. Needs trust level raised + _100WR_COMBOS boost added.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:37:24Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "ct_f_rehab_stage",
+      "value": "PROBATION since 2026-05-16. Promoted from COMMODITY_BLACKLIST. n=43, WR=81.4%, PF=6.33. Next review: 2026-06-06. First symbol through formal 3-stage rehab protocol.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:38:30Z",
+      "verified_by": [],
+      "tags": [
+        "commodity",
+        "rehab",
+        "probation"
+      ]
+    },
+    {
+      "key": "swarm_pr_review_os_bug",
+      "value": "FIXED 2026-05-16: swarms/workers/code_reviewer.py missing 'import os' caused PRReviewSwarm to crash with NameError on every PR review. Breaks all swarm reviews. Fix: add 'import os' at line 11.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:38:37Z",
+      "verified_by": [],
+      "tags": [
+        "swarm",
+        "bugfix",
+        "pipeline"
+      ]
+    },
+    {
+      "key": "secret_scan_timeout_fix",
+      "value": "FIXED 2026-05-16: Removed push trigger from secret-scan.yml. Root cause: ~3.7 GiB repo + fetch-depth:0 checkout takes 10-18 min, exceeding 10-min timeout on every main push. Main is bot-driven. Added daily cron 04:00 UTC. Bumped timeout 10->30 min. Upgraded checkout v4->v6.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:39:00Z",
+      "verified_by": [],
+      "tags": [
+        "pipeline",
+        "ci",
+        "security"
+      ]
+    },
+    {
+      "key": "pre_existing_ci_failures_2026_05_16",
+      "value": "Two test failures exist on main and are NOT caused by recent PRs: (1) test_vix_yc_combined_gate::test_combined_default_off_does_not_reject (2) test_crypto_high_conf_guard::test_crypto_high_conf_rejected. Both need code fixes.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:39:00Z",
+      "verified_by": [],
+      "tags": [
+        "pipeline",
+        "tests",
+        "main"
+      ]
+    },
+    {
+      "key": "equity_confidence_inversion_penalty",
+      "value": "DEPLOYED 2026-05-16: EQUITY picks with confidence > 0.70 receive -15 penalty. Kill-switch: EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1. 6 tests added. Aims to push EQUITY from Tier 2 (PF 1.974, WR 54%) toward Tier 1 (>55% WR). 14-day shadow monitoring required.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:39:00Z",
+      "verified_by": [],
+      "tags": [
+        "equity",
+        "edge",
+        "quality_gates"
+      ]
+    },
+    {
+      "key": "blocked_symbol_leak_status",
+      "value": "PARTIALLY FIXED 2026-05-16: 23 blocked symbols, 13 leaking into active_picks.json via 11+ emitter files bypassing passes_active_gate(). Universal gate with kill-switch added. UEPS bypass restricted to _DATA_QUALITY_BLOCKS only. Cerebras recommends centralizing ALL active_picks.json writes through single gate-checked function.",
+      "confidence": "high",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:39:01Z",
+      "verified_by": [],
+      "tags": [
+        "security",
+        "pipeline",
+        "quality_gates"
+      ]
+    },
+    {
+      "key": "imxusdt_unblock_status",
+      "value": "PROBATION — BLOCKED from full unblock 2026-05-16. Wilson_LB=44.9% (<45% threshold) + max_strat_share=81.2% from claude_ml_moderate_mut (>40% limit). n=32, WR=59.4%, PF=2.20, span=23d. Review when strat concentration drops below 40%.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:40:13Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "etf_current_status",
+      "value": "ETF: WR=66.7%, PF=2.25, n=75 (candidate — need n=100 for stable). T1-adjacent. 2026-05-16 dashboard snapshot. Priority for deep-dive research.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:40:24Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "asset_class_dashboard_snapshot_20260516",
+      "value": "CRYPTO: PF=1.32 WR=46.9% n=7815 | EQUITY: PF=1.65 WR=53.2% n=393 | ETF: PF=2.25 WR=66.7% n=75 | FOREX: PF=0.85 WR=57.8% n=251 (sizing_off) | BOND: PF=0.66 WR=54.5% n=11 | COMMODITY: n=0 (no data)",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:40:24Z",
+      "verified_by": [],
+      "tags": []
+    },
+    {
+      "key": "commodity_true_edge",
+      "value": "FALSE ALARM: COMMODITY is NOT T2. True post-dedup WR=5-16%, PF=0.12-0.33. Three gate bugs fixed 2026-05-16. HG=F/PL=F generate zero picks. Do not size up COMMODITY until clean independent COT cycles n>=20.",
+      "confidence": "medium",
+      "source": "unknown",
+      "pc": "Elton2026",
+      "discovered_at": "2026-05-16T10:52:40Z",
       "verified_by": [],
       "tags": []
     }
@@ -210,6 +354,39 @@
       "rationale": "Both carry+EMA fail=-20; either alone=-10. Kill-switch: FOREX_CARRY_EMA_FILTER_DISABLED=1. Targeting FOREX PF lift from 0.27.",
       "made_by": "unknown",
       "made_at": "2026-05-16T10:23:09Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "8b4b575d1e2e",
+      "what": "COMMODITY is Q3 swarm-research target 2026-05-16",
+      "rationale": "PF 1.78 meets T2 PF floor but WR 46.9% < 50% T2 min. CT=F just unblocked (n=43, WR 81.4%). Research: full symbol breakdown, COT signal quality, seasonal patterns, BLACKLIST review.",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:33:12Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "centralize-active-picks-writer-20260516",
+      "what": "Centralize all active_picks.json writes through single gate-checked, lock-protected function",
+      "rationale": "Cerebras consensus (gpt-oss-120b + llama3.1-8b): 11+ emitter files write directly to active_picks.json bypassing passes_active_gate(). Root cause of blocked symbol leak. Centralized writer with atomic lock is the structural fix. Design doc in PR #1107 (merged).",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:39:01Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "374b55d80ae0",
+      "what": "etf-deep-dive-20260516",
+      "rationale": "ETF is T1-adjacent: kimi_riseoftheclaw 94% concentration risk. Cutting 6 drag strategies → PF 2.25→2.87. Blacklist IWM+SLV. Need n=112 for T1 stat confidence. ETF gets 7.7x more capital/risk than CRYPTO per half-Kelly. Priority: diversify beyond kimi_riseoftheclaw.",
+      "made_by": "unknown",
+      "made_at": "2026-05-16T10:51:38Z",
       "agreed_by": [
         "unknown"
       ],
@@ -323,6 +500,158 @@
       "tags": [
         "crypto"
       ]
+    },
+    {
+      "id": "2bced98e26b2",
+      "lesson": "aggregated_picks source system: WR=77.6%/PF=6.90/n=389 from validate_resolved_picks. Star strategies: AuditEnsemble_LONG n=105 WR=94.3% PF=38.21; VWAP Deviation Scalp n=35 WR=97.1% PF=119; Multi-TF Trend n=76 WR=90.8% PF=21.20. Trust score currently only 6 in quality_gates.py — UNDERSCORED. Should be raised.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:37:14Z",
+      "pc": "Elton2026",
+      "tags": [
+        "asset_edge",
+        "crypto"
+      ]
+    },
+    {
+      "id": "1a83c6ee9674",
+      "lesson": "kimi_signal_tracking source: WR=76.6%/PF=7.70/n=368 in validated resolved picks. Second best source system after aggregated_picks. Unknown strategy labels but all labelled 'unknown' — check if these are real picks or placeholders.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:37:14Z",
+      "pc": "Elton2026",
+      "tags": [
+        "asset_edge"
+      ]
+    },
+    {
+      "id": "c618a008fef0",
+      "lesson": "Downloads audit 2026-05-16: (1) kimi_honest_integration_guide confirms COMMODITY PF=2.48 n=345 WR=61.2%; COT artifact inflates PF but still real edge. (2) equity_earnings_drift_pead.py / vix_regime_momentum / sector_rotation / forex_carry copied to alpha_engine/ — opt-in sidecars, pending wire-up. (3) analyze_validated_data.py run: alpha_engine hs_lb_None n=74 WR=4.1% PF=0.21 is catastrophic KILLER — block this combo.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:37:14Z",
+      "pc": "Elton2026",
+      "tags": [
+        "asset_edge",
+        "pipeline"
+      ]
+    },
+    {
+      "id": "703b813a02a5",
+      "lesson": "UEPS long-horizon bypass must NOT be over-restricted in the helper function itself. When restricting BLOCKED_SYMBOLS bypass, add the restriction INLINE in the gate check only. Otherwise score-floor and grade-D bypasses break for all non-data-quality-blocked symbols.",
+      "context": "PR #1106 CI regression: _ueps_long_horizon_bypass_active() checked _DATA_QUALITY_BLOCKS, breaking AAPL and other UEPS picks. Fixed by reverting helper and adding check inline in blocked-symbol gate only.",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:39:01Z",
+      "pc": "Elton2026",
+      "tags": [
+        "swarm",
+        "pipeline",
+        "quality_gates"
+      ]
+    },
+    {
+      "id": "84387882ab48",
+      "lesson": "Swarm subagent code can introduce regressions in shared modules (e.g. quality_gates.py) that break unrelated tests. Always run the FULL test suite of affected modules before pushing, not just the new tests.",
+      "context": "PR #1106 passed new tests but broke UEPS bypass tests and commodity subclass kill tests because changes to quality_gates.py had side effects.",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:39:01Z",
+      "pc": "Elton2026",
+      "tags": [
+        "pipeline",
+        "testing",
+        "quality_gates"
+      ]
+    },
+    {
+      "id": "6aebe049b6f6",
+      "lesson": "Before changing a symbol's status (BLOCKED -> PROBATION -> ACTIVE), audit ALL tests that reference that symbol. Symbol status changes are cross-cutting and break tests in multiple files.",
+      "context": "CT=F promotion from COMMODITY_BLACKLIST to PROBATION broke tests in test_commodity_subclass_kill.py. Same pattern could affect future rehab promotions.",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:39:01Z",
+      "pc": "Elton2026",
+      "tags": [
+        "testing",
+        "commodity",
+        "rehab",
+        "protocol"
+      ]
+    },
+    {
+      "id": "a1a19d3d29df",
+      "lesson": "CRYPTO drag sources identified 2026-05-16: ml_crypto_pred (n=847,PF=0.82), alpha_engine (n=426,PF=0.81), claude_gainer_st (n=112,PF=0.71), mutation_lab (n=39,PF=0.19), battleground (n=30,PF=0.00) together = n=1454, WR=32%, PF=0.77. Removing them lifts CRYPTO PF 1.45→1.96 and WR 43.2%→48.2%. Priority: block ml_crypto_pred + alpha_engine via mutation protocol before any source kill.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:41:51Z",
+      "pc": "Elton2026",
+      "tags": [
+        "crypto"
+      ]
+    },
+    {
+      "id": "9b7ee1e38d97",
+      "lesson": "CRYPTO dedup violations: 3159 picks within 72h window (2638 within 24h). Many at 0-second gaps (hs_lb_None, enhanced_ml_A_xgboost, unknown strategies). COT_DEDUP_GATE may not be applying to these strategies. Investigate source emission logic.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:41:51Z",
+      "pc": "Elton2026",
+      "tags": [
+        "crypto"
+      ]
+    },
+    {
+      "id": "bbb7fe965b64",
+      "lesson": "COMMODITY class deep dive 2026-05-16: The T2 headline (PF 2.37-7.71 / WR 60-85%) is entirely a COT over-emission artifact. CT=F cotton drove 73-94% of PnL via 230 duplicate SHORT signals from 5 unique CFTC releases. Ex-CT=F, ex-dedup, true COMMODITY performance is PF 0.12-0.33 / WR 5-16% -- sub-floor. HG=F and PL=F have zero picks in recent_closed despite being the two 'allowed' symbols. Blacklisted symbols ZW=F and ZS=F are leaking into active picks via multi_asset_copytrader (not in COT_DEDUP_SYSTEMS) and non_crypto_consensus (score -15, bypasses blacklist via consensus aggregator path). COT_DEDUP_GATE (PR-#994, 72h window) only applies to multi_asset_cot/cot_positioning/cftc_cot_commercial_signal source systems but NOT to multi_asset_copytrader, so blacklisted symbols still flow through.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:45:43Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
+    },
+    {
+      "id": "9f070718fd88",
+      "lesson": "COMMODITY actionable fixes: (1) Add multi_asset_copytrader to COT_DEDUP_SYSTEMS in quality_gates.py L1829-1834 -- it emits cftc_cot_commercial_signal picks on ZS=F/ZW=F without dedup; (2) Remove multi_asset_cot and multi_asset_copytrader from _COMMODITY_TRUSTED_SOURCES (L7161-7165 in passes_smart_gate) since their metrics (PF 20.54, WR 93.8%) were calculated BEFORE COT dedup fix and are inflated; (3) Add COMMODITY blacklist check to the passes_active_gate path for non_crypto_consensus source_system -- it currently bypasses symbol blacklist. Priority: fix (1) first, blocks most volume. True COMMODITY clean n is ~20 independent COT cycles, far below the 100-pick charter floor.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:45:50Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
+    },
+    {
+      "id": "544f0acd8504",
+      "lesson": "COMMODITY symbol truth table 2026-05-16: CT=F(cotton) n=41 WR=80.5% PF=5.74 -- real but pre-dedup artifact, only 5 unique CFTC cycles; ZW=F(wheat) n=13 WR=23.1% PF=0.41 -- BLACKLISTED leaking through; ZS=F(soy) n=8 WR=0% -- BLACKLISTED leaking; KC=F(coffee) n=2 WR=0% -- BLACKLISTED; HG=F(copper) and PL=F(platinum) -- ZERO picks in recent_closed despite being the two officially-allowed symbols, meaning the strategies targeting them (institutional, carry_momo sidecar) are not generating live picks. VIX/YC gate (vix_regime_gate.py:should_reject_combined) explicitly scoped to EQUITY/ETF only, does NOT apply to COMMODITY -- this is appropriate since commodity fundamentals differ. commodity_carry_momo_double_sort is wired as opt-in sidecar, has 1 active pick (OJ=F SHORT score=56) but OJ=F is not in COMMODITY_BLACKLIST.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:45:57Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
+    },
+    {
+      "id": "ca577276555a",
+      "lesson": "luxalgo_filters is CRYPTO's #1 volume drag: n=765, WR=43.5%, PF~0.77 after 0.1% cost. Need mutation protocol before block. quan_engine ONDOUSDT anomaly: 60% concentrated in one symbol, removing it collapses PF 1.30→0.92 — cap ONDOUSDT at 10% CRYPTO portfolio.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:51:38Z",
+      "pc": "Elton2026",
+      "tags": [
+        "crypto"
+      ]
+    },
+    {
+      "id": "8412f6904acf",
+      "lesson": "COMMODITY T2 claim is an artifact (confirmed 2026-05-16 swarm): COT over-emission (46x ratio on CT=F), pre-dedup score boosts (+30/+20) built on inflated WR=93.8%. True clean COMMODITY: PF 0.12-0.33, WR 5-16%. Three gate bugs fixed: COT dedup, score override removal, production_scanner pre-write blacklist check. HG=F and PL=F generate ZERO signals — COMMODITY class effectively empty of real picks.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-16T10:52:40Z",
+      "pc": "Elton2026",
+      "tags": [
+        "commodity"
+      ]
     }
   ],
   "context": {
@@ -340,6 +669,11 @@
       "value": "swarm_bridge.py, holographic_memory.py, redis_bus_tick.py, agent_bus.py",
       "set_by": "unknown",
       "set_at": "2026-05-07T02:35:39Z"
+    },
+    "open_prs_count": {
+      "value": "0 as of 2026-05-16 10:30 UTC. All 7 PRs (#1104-#1110) reviewed, commented, and merged.",
+      "set_by": "unknown",
+      "set_at": "2026-05-16T10:39:10Z"
     }
   },
   "notes": {
