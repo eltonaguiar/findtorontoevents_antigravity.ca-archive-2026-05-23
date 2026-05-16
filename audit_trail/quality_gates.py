@@ -1373,7 +1373,11 @@ DIRECTION_SPECIFIC_LOSERS = {
 }
 
 # Energy stocks consistently lose — block from equity portfolios
-EQUITY_BLOCKED_SYMBOLS = {"XLE", "CVX", "XOM"}  # 0W/4L combined, -18.8% PnL
+# CVX PROBATION 2026-05-16: post-block n=12, WR=75.0%, PF=3.48. Promoted to PROBATION.
+#   Review date 2026-07-01 — if n>=20 and WR>=60% and PF>=1.5, full unblock.
+#   CVX removed from block set; XLE/XOM retained (still unproven post-goldmine).
+# XOM review 2026-07-01: n=15, WR=60%, PF=1.33 — keep blocked until n>=20 and PF>=1.5.
+EQUITY_BLOCKED_SYMBOLS = {"XLE", "XOM"}  # CVX promoted to PROBATION 2026-05-16
 
 # Per Phase 2-C FOREX panel (6/7 unanimous, 2026-04-29):
 # JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks
@@ -6020,6 +6024,24 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on this gate
 
+    # ── EQUITY_BLOCKED_SYMBOLS gate (2026-05-16) ──
+    # EQUITY_BLOCKED_SYMBOLS was defined at line ~1376 but never enforced.
+    # XLE/XOM: energy stocks confirmed 0W/4L from goldmine_stocks (now source-blocked).
+    # CVX promoted to PROBATION — blocked here only until review 2026-07-01.
+    # Kill-switch: EQUITY_SYMBOL_GATE_DISABLED=1 (default 0 = ON). Fail-open.
+    try:
+        if os.environ.get("EQUITY_SYMBOL_GATE_DISABLED", "0") not in ("1", "true", "True"):
+            _esg_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _esg_ac == "EQUITY":
+                _esg_sym = str(pick.get("symbol", "") or "").upper().strip()
+                if _esg_sym in EQUITY_BLOCKED_SYMBOLS:
+                    logger.debug(
+                        "Pick rejected: EQUITY_BLOCKED_SYMBOLS (symbol=%s)", _esg_sym
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open
+
     # ── ETF surgical blacklist — IWM + GLD (Phase 2-E 6/6 unanimous, 2026-04-29) ──
     # See ETF_BLACKLIST docstring above. IWM (small-cap, n=16, sum -11.67%) +
     # GLD (gold, n=11, WR 36.4%, sum -6.23%) drag the sector ETF (XLK/XLE/QQQ/
@@ -7079,7 +7101,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     #     cost-clearance is a CLOSED-pick verdict, not an OPEN-pick verdict)
     #   - TRANSACTION_COST_GATE_DISABLED=1 (test fixtures + opt-in rollout)
     if os.environ.get("TRANSACTION_COST_GATE_DISABLED", "0") != "1":
-        _has_realized_pnl = any(
+        # Only apply to CLOSED picks — open/active picks have mark-to-market pnl_pct
+        # (unrealized), not realized. status=OPEN or blank → skip gate (fail-open).
+        _pick_status = str(pick.get("status") or "").upper().strip()
+        _is_closed_pick = _pick_status in ("CLOSED", "RESOLVED", "EXPIRED", "STOPPED",
+                                           "TARGET_HIT", "SL_HIT", "TP_HIT", "WIN", "LOSS")
+        _has_realized_pnl = _is_closed_pick and any(
             pick.get(k) is not None for k in ("pnl_pct", "net_pnl_pct", "unrealized_pnl_pct")
         )
         if _has_realized_pnl:
