@@ -55,10 +55,17 @@ class TestEquity:
         ok, _ = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.5))
         assert ok
 
-    def test_aapl_rejected(self):
-        ok, reason = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="AAPL", signal_type="LONG"))
+    def test_aapl_passes(self):
+        # 2026-05-16: AAPL un-banned. Original ban was below 30-pick charter minimum.
+        # fwd_wr=73.0% (forward_validated=True), n=17, PF=1.03 — marginal but not sub-floor.
+        ok, _ = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="AAPL", signal_type="LONG"))
+        assert ok
+
+    def test_equity_reject_band_confidence_rejects(self):
+        # Structural: confidence [0.60, 0.65) is the active EQUITY danger zone.
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="AAPL", signal_type="LONG", confidence=0.62))
         assert not ok
-        assert "AAPL" in reason
+        assert "reject band" in reason
 
     def test_classic_momentum_rejected(self):
         ok, reason = passes_hedge_fund_gate(_p(asset_class="EQUITY", symbol="CVX", strategy="Classic Momentum"))
@@ -229,9 +236,10 @@ class TestETFAndBond:
 
 class TestAliasesAndDefensive:
     def test_stocks_alias_maps_to_equity(self):
-        # asset_class "STOCKS" should behave as EQUITY (AAPL still rejected).
-        ok, _ = passes_hedge_fund_gate(_p(asset_class="STOCKS", symbol="AAPL"))
+        # asset_class "STOCKS" should behave as EQUITY — verify via confidence reject band.
+        ok, reason = passes_hedge_fund_gate(_p(asset_class="STOCKS", symbol="CVX", signal_type="LONG", confidence=0.62))
         assert not ok
+        assert "reject band" in reason
 
     def test_etfs_alias_maps_to_etf(self):
         ok, _ = passes_hedge_fund_gate(_p(asset_class="ETFS", symbol="IWM"))
@@ -251,10 +259,11 @@ class TestAliasesAndDefensive:
 
 class TestBatch:
     def test_batch_evaluate_counts(self):
+        # 2026-05-16: AAPL un-banned; use confidence reject band to create a rejected EQUITY pick.
         picks = [
             _p(symbol="NEARUSDT", confidence=0.75),
             _p(symbol="DOGEUSDT"),
-            _p(asset_class="EQUITY", symbol="AAPL"),
+            _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG", confidence=0.62),  # reject band
             _p(asset_class="EQUITY", symbol="CVX", signal_type="LONG"),
         ]
         result = batch_evaluate(picks)

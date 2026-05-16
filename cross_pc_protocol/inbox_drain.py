@@ -12,17 +12,34 @@ on the heartbeat tick.
 
 Fail-soft by design: a down gateway returns ``[]``, never raises — checking
 your inbox must not be able to crash an agent.
+
+## Broadcast drain log
+
+Broadcast queues are destructive — the first peer that polls ``peer_id=all``
+consumes the messages. To prevent other peers from silently missing broadcasts,
+``drain_inbox`` appends every drained broadcast to a local JSONL file:
+
+    logs/cross_pc_protocol/broadcast_drain.jsonl
+
+Each line records: drainer peer_id, drain timestamp, message_id, from, topic,
+payload. Any peer can tail this file to see broadcasts they missed. The file
+is append-only and never truncated — it is the shared "what got drained and by
+whom" audit trail. Commit + push it to git after long sessions so laptop peers
+can sync via ``git pull``.
 """
 from __future__ import annotations
 
 import json
 import logging
+import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 log = logging.getLogger("cross_pc.inbox_drain")
 
 DEFAULT_HTTP_BASE = "http://127.0.0.1:8788"
+BROADCAST_DRAIN_LOG = Path("logs/cross_pc_protocol/broadcast_drain.jsonl")
 
 
 def _poll_queue(peer_id: str, http_base: str, limit: int) -> list[dict]:
@@ -39,6 +56,31 @@ def _poll_queue(peer_id: str, http_base: str, limit: int) -> list[dict]:
     return msgs if isinstance(msgs, list) else []
 
 
+def _log_drained_broadcasts(peer_id: str, broadcasts: list[dict]) -> None:
+    """Append drained broadcasts to the shared drain log (fail-soft)."""
+    if not broadcasts:
+        return
+    try:
+        BROADCAST_DRAIN_LOG.parent.mkdir(parents=True, exist_ok=True)
+        drained_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        with BROADCAST_DRAIN_LOG.open("a", encoding="utf-8") as fh:
+            for m in broadcasts:
+                record = {
+                    "drained_by": peer_id,
+                    "drained_at": drained_at,
+                    "message_id": m.get("message_id"),
+                    "from": m.get("from"),
+                    "to": m.get("to") or "*",
+                    "topic": m.get("topic"),
+                    "ts_utc": m.get("ts_utc"),
+                    "payload": m.get("payload"),
+                }
+                fh.write(json.dumps(record, ensure_ascii=True) + "\n")
+        log.debug("[inbox] logged %d drained broadcast(s) to %s", len(broadcasts), BROADCAST_DRAIN_LOG)
+    except Exception as exc:  # noqa: BLE001 — fail-soft, never crash the agent
+        log.warning("[inbox] could not write drain log: %s", exc)
+
+
 def drain_inbox(
     peer_id: str,
     http_base: str = DEFAULT_HTTP_BASE,
@@ -50,6 +92,10 @@ def drain_inbox(
     de-duplicated by ``message_id``. Polling is destructive (messages pop off
     the gateway queue); the durable event log keeps a copy.
 
+    Drained broadcasts are also appended to
+    ``logs/cross_pc_protocol/broadcast_drain.jsonl`` so other peers that
+    missed the broadcast can read what was consumed and by whom.
+
     Fail-soft: a down/unreachable gateway yields ``[]``, never raises.
     """
     if not peer_id:
@@ -57,6 +103,8 @@ def drain_inbox(
         return []
     dms = _poll_queue(peer_id, http_base, limit)
     broadcasts = _poll_queue("all", http_base, limit)
+
+    _log_drained_broadcasts(peer_id, broadcasts)
 
     out: list[dict] = []
     seen: set = set()

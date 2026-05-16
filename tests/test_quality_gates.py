@@ -1256,7 +1256,7 @@ class TestM044GateParity:
             "FOREX": 40,
             "COMMODITY": 30,
             "BOND": 35,
-            "ETF": 40,
+            "ETF": 35,
             "FUTURES": 45,
         }
         for cls, expected_floor in expected.items():

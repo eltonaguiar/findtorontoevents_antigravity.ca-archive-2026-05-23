@@ -209,6 +209,7 @@ class ProtocolGateway:
 
     async def _route_envelope(self, envelope: Dict[str, Any], transport: str) -> None:
         target = envelope.get("to", "").strip()
+        sender = str(envelope.get("from") or "").strip()
         routed = False
         if target:
             session = self._get_session(target)
@@ -223,12 +224,31 @@ class ProtocolGateway:
                 size = self.offline_queue.push(target, envelope)
                 self._log_event(envelope, transport, status="queued", note=f"queue_size={size}")
         else:
-            peers = self._all_sessions()
-            for peer_id, session in peers.items():
-                if peer_id == envelope.get("from"):
+            # Broadcast: push to live WS sessions AND fan-out to each registered
+            # peer's individual offline queue so HTTP/polling peers each get their
+            # own copy. First-poller-wins race is eliminated — draining your own
+            # queue never consumes the copy in another peer's queue.
+            # Also push to the legacy "all" queue for backwards compat.
+            live_peers: set[str] = set()
+            ws_peers = self._all_sessions()
+            for peer_id, session in ws_peers.items():
+                if peer_id == sender:
                     continue
                 await session.ws.send(json.dumps(envelope))
                 routed = True
+                live_peers.add(peer_id)
+
+            # Fan-out to offline queues for all registered peers (HTTP pollers)
+            with self._peer_registry_lock:
+                registered_peers = list(self._peer_registry.keys())
+            for peer_id in registered_peers:
+                if peer_id == sender or peer_id in live_peers:
+                    continue  # skip sender and peers already reached via WS
+                self.offline_queue.push(peer_id, envelope)
+                routed = True
+
+            # Legacy "all" queue — kept so old poll?peer_id=all clients still work
+            self.offline_queue.push("all", envelope)
             self._log_event(envelope, transport, status="broadcasted" if routed else "accepted")
 
         self.redis_bridge.publish(envelope)
