@@ -1537,3 +1537,8 @@ This is right: filtering CLOSED picks off the dashboard would **hide the very ev
 4. Mutation candidates with specific hypothesis for each failing strategy
 5. Expansion roadmap (penny/meme/mutual fund) with effort estimate
 
+
+### Vetting Notes — MiniMax "ULTIMATE_PROVEN_STATISTICAL_EDGE_2026_05_16.md"
+
+MiniMax is **directionally correct** but used the wrong dataset (55,510 live dashboard picks vs our 5,000-pick pre-registered OOS split). Their "Proven ML Combo" at 79.4% WR is actually our **kimi_signal_tracking** (76.6% WR, PF=7.7) and **aggregated_picks** (77.9% WR, PF=6.94). Full vetting: [minimax_ultimate_edge_2026-05-16_VETTED.md](reports/peer_notes/minimax_ultimate_edge_2026-05-16_VETTED.md)
+
