@@ -271,6 +271,17 @@ FOREX_HARD_DISABLE: bool = _forex_os.environ.get("FOREX_HARD_DISABLE", "1") not 
 del _forex_os
 
 
+# ---------------------------------------------------------------------------
+# Source volume cap reference (canonical values in alpha_engine/per_source_volume_cap.py).
+# quan_engine drives ~18% of CRYPTO volume at PF=0.70 — a net drag on system PF.
+# Active cap in per_source_volume_cap.py: quan_engine CRYPTO=5% (tighter than the
+# requested 12%; updated 2026-05-16).
+# This dict is informational only — not read by enforcement code.
+# ---------------------------------------------------------------------------
+SOURCE_VOLUME_CAP_DOC: dict[str, dict[str, float]] = {
+    "quan_engine": {"CRYPTO": 0.05},  # enforced in per_source_volume_cap.py
+}
+
 def min_elite_score_for(asset_class: str | None) -> int:
     """Return the per-asset-class elite-score floor, with sensible fallback.
 
