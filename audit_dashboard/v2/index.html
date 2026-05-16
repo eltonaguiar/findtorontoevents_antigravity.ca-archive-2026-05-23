@@ -632,23 +632,20 @@
             <li>Kelly size at $10k: <strong>$510/pick</strong> — cap to bound MDD=88% raw PnL risk</li>
           </ul>
         </div>
-        <div class="filter-card" style="border-color:rgba(247,147,26,0.6);background:rgba(247,147,26,0.06)">
-          <h4 style="color:var(--accent-crypto)">&#8383; CRYPTO — ULTRA FILTER &#11088; (OOS WR=94%, PF=25.97)</h4>
-          <div style="background:rgba(247,147,26,0.12);border:1px solid rgba(247,147,26,0.4);border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:13px">
-            <strong style="color:#f7931a">CRYPTO_ULTRA</strong> — Verified on 5,000 real resolved picks (84-day window).<br>
-            Full-set: n=103, WR=96.1%, PF=40.57 &nbsp;|&nbsp; <strong>OOS holdout: n=50, WR=94%, PF=25.97</strong>, bootstrap_p=1.0<br>
-            Source: <code>audit_trail/data/universal_resolved_picks.json</code>
+        <div class="filter-card">
+          <h4 style="color:var(--accent-crypto)">&#8383; CRYPTO — SYSTEM-FILTERED INVEST (aggregated_picks)</h4>
+          <div style="background:rgba(255,193,7,0.10);border:1px solid rgba(255,193,7,0.5);border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:12px">
+            <strong>&#9888; Audit correction (2026-05-16):</strong> The CRYPTO_ULTRA filter (WR=94%, n=103) was found to have severe pick duplication — 65/103 picks share one BTC entry price, 24 share another. Deduped effective n=15, WR=73.3%. The system-level evidence (aggregated_picks n=427, WR=76.3%, PF=5.35) remains valid. Paper-trade CRYPTO_ULTRA until n≥30 deduplicated trades across multiple market regimes.
           </div>
           <ul class="filter-steps">
             <li>Go to <code>/audit</code> → Asset Class: <code>CRYPTO</code></li>
             <li>Status: <code>OPEN</code></li>
-            <li><strong>Source System: <code>aggregated_picks</code> ONLY</strong></li>
-            <li>Direction: <code>LONG</code> only</li>
-            <li>Minimum Confidence: <code>0.70</code> (hard gate — tighter than class-wide)</li>
-            <li>Risk:Reward: <code>1.5 – 2.0</code> range (the precision filter that creates the edge)</li>
-            <li>Kelly size at $10k: <strong>$1,000/pick</strong> (capped — Kelly_full = 36%)</li>
-            <li><strong>Fallback (more picks):</strong> CRYPTO_ENHANCED — source=aggregated_picks, direction=LONG, RR 1.5-2.0, conf≥0.60 → OOS n=220, WR=86%, PF=11.8</li>
+            <li><strong>Source System: <code>aggregated_picks</code></strong> (system WR=76.3%, PF=5.35, n=427)</li>
+            <li>Direction: <code>LONG</code> preferred</li>
+            <li>Minimum Confidence: <code>0.65</code></li>
+            <li>Kelly size at $10k: <strong>$748/pick</strong> (class-wide approved systems)</li>
             <li><strong>DO NOT</strong> use class-wide CRYPTO filter — 18% volume @ PF=0.70 drags elites down</li>
+            <li>CRYPTO_ULTRA (RR 1.5-2.0, conf≥0.70): <strong>PAPER TRADE ONLY</strong> until deduped n≥30 across multiple regimes</li>
           </ul>
         </div>
         <div class="filter-card">
@@ -861,7 +858,7 @@ const REAL_DATA = {
 
   // Kelly sizes and tier info (from asset_class_edge_registry.py)
   registry: {
-    CRYPTO:    { tier: "ULTRA-FILTER",   kelly_pct: 10.0, kelly_10k: 1000, status: "CRYPTO_ULTRA ★", approved_systems: ["aggregated_picks"] },
+    CRYPTO:    { tier: "Below-T2",       kelly_pct: 7.5,  kelly_10k: 748, status: "SYSTEM-FILTERED", approved_systems: ["aggregated_picks"] },
     EQUITY:    { tier: "T2",            kelly_pct: 5.1,  kelly_10k: 510, status: "INVEST",           approved_systems: ["aggregated_picks", "multi_asset_copytrader", "multi_asset_institutional"] },
     COMMODITY: { tier: "T1-candidate",  kelly_pct: 10.0, kelly_10k: 500, status: "INVEST-CAVEAT",    approved_systems: ["multi_asset_cot", "multi_asset_copytrader"] },
     ETF:       { tier: "Near-T2",       kelly_pct: 6.2,  kelly_10k: 619, status: "INVEST-LIMITED",   approved_systems: ["multi_asset_institutional"] },
