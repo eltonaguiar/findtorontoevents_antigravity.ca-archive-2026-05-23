@@ -400,7 +400,7 @@ def enrich_prices(picks: list[dict[str, Any]]) -> dict[str, Any]:
 
         symbol = pick["symbol"]
         current_price: float | None = None
-        if pick["asset_class"] == "crypto" or pick["monitor_bucket"] == "derivatives":
+        if str(pick.get("asset_class", "")).upper() == "CRYPTO" or pick.get("monitor_bucket") == "derivatives":
             binance_symbol = symbol_to_binance(symbol)
             if binance_symbol:
                 current_price = fetch_binance_price(binance_symbol)

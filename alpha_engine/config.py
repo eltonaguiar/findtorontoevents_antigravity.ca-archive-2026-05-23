@@ -282,6 +282,21 @@ SOURCE_VOLUME_CAP_DOC: dict[str, dict[str, float]] = {
     "quan_engine": {"CRYPTO": 0.05},  # enforced in per_source_volume_cap.py
 }
 
+# ---------------------------------------------------------------------------
+# CRYPTO UTC-hour gate (NS-C filter) — env-var reference
+# Implemented in audit_trail/quality_gates.py passes_active_gate() ~line 6543.
+# Hours 6, 8, 9 UTC are the "death zone" — rejects picks created in those hours.
+# Set to "0" to disable (e.g. for backtesting).
+# ---------------------------------------------------------------------------
+CRYPTO_UTC_HOUR_FILTER: bool = os.environ.get("CRYPTO_UTC_HOUR_FILTER", "1") not in ("0", "false", "FALSE", "False")
+
+# EQUITY confidence inversion penalty — env-var reference
+# Implemented in audit_trail/quality_gates.py calculate_smart_score() ~line 3251.
+# Applies -15 score penalty when EQUITY pick confidence > 0.70.
+# LOW-conf EQUITY WR=70.2%/PF=4.31 vs HIGH-conf WR=38.1%/PF=1.04 (2026-05-16 audit).
+# Set EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED=1 to disable.
+EQUITY_CONFIDENCE_INVERSION_PENALTY: bool = os.environ.get("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0") not in ("1", "true", "TRUE", "True")
+
 def min_elite_score_for(asset_class: str | None) -> int:
     """Return the per-asset-class elite-score floor, with sensible fallback.
 

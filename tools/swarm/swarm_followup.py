@@ -84,10 +84,11 @@ def _load_yaml_config(path: Path, *, ts: str) -> dict:
     """Same env+TS interpolation as swarm_run._load_yaml_config."""
     os.environ["TS"] = ts
     try:
-        from tools.swarm.config_loader import load_config  # type: ignore
+        from config_loader import load_config  # type: ignore
     except ImportError:
+        # Fallback when running as a script (no `tools` package on sys.path).
         sys.path.insert(0, str(REPO))
-        from tools.swarm.config_loader import load_config  # type: ignore
+        from config_loader import load_config  # type: ignore
     try:
         return load_config(path)
     except RuntimeError as e:

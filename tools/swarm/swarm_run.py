@@ -333,7 +333,7 @@ def _load_yaml_config(path: Path, *, ts: str) -> dict:
     os.environ.setdefault("TS", ts)
     os.environ["TS"] = ts  # always overwrite with the run's stamp
     try:
-        from tools.swarm.config_loader import load_config  # type: ignore
+        from config_loader import load_config  # type: ignore
     except ImportError:
         # Fallback when running as a script (no `tools` package on sys.path).
         sys.path.insert(0, str(REPO))
@@ -608,10 +608,10 @@ def main() -> int:
     # swarm_runs/_calls.jsonl 2026-05-05 shows deepseek/cerebras/xai/nous
     # all failing with missing keys, wasting 2-10s per retry attempt.
     try:
-        from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
+        from config_loader import ENGINE_KEY_ENVS  # type: ignore
     except ImportError:
         sys.path.insert(0, str(REPO))
-        from tools.swarm.config_loader import ENGINE_KEY_ENVS  # type: ignore
+        from config_loader import ENGINE_KEY_ENVS  # type: ignore
 
     # api_engines: engines in ENGINE_KEY_ENVS that need a key to succeed.
     # Must exactly match keys present in config_loader.ENGINE_KEY_ENVS.

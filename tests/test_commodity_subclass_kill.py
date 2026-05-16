@@ -61,7 +61,7 @@ def test_commodity_blacklist_contents():
     """Every banned sub-class symbol is present; metals (HG/PL) are NOT in the blacklist."""
     expected_killed = {
         "CL=F", "BZ=F", "HO=F", "RB=F", "NG=F",            # Energy
-        "ZC=F", "ZS=F", "ZW=F", "LE=F", "HE=F", "KC=F", "CT=F",  # Agro
+        "ZC=F", "ZS=F", "ZW=F", "LE=F", "HE=F", "KC=F",        # Agro
         "SI=F", "GC=F",                                      # Silver + Gold (safety cut)
     }
     assert COMMODITY_BLACKLIST == expected_killed
@@ -73,7 +73,7 @@ def test_commodity_blacklist_contents():
 # Hard-block: blacklisted sub-class symbols are rejected
 # ────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("sym", ["CL=F", "ZW=F", "SI=F", "GC=F", "KC=F", "CT=F", "NG=F"])
+@pytest.mark.parametrize("sym", ["CL=F", "ZW=F", "SI=F", "GC=F", "KC=F", "NG=F"])
 def test_blacklisted_commodity_rejected(sym):
     pick = _baseline_commodity_pick(sym)
     assert passes_active_gate(pick) is False
@@ -132,6 +132,13 @@ def test_smart_gate_inherits_commodity_kill():
     """passes_smart_gate calls passes_active_gate first, so the kill propagates."""
     pick = _baseline_commodity_pick("CL=F")
     assert passes_smart_gate(pick) is False
+
+
+def test_ct_f_probation_passes():
+    """CT=F was promoted from COMMODITY_BLACKLIST to PROBATION_STATUS.
+    It should no longer be rejected by the commodity blacklist gate."""
+    pick = _baseline_commodity_pick("CT=F")
+    assert passes_active_gate(pick) is True
 
 
 def test_smart_gate_does_not_kill_kept_metals_via_commodity_blacklist(caplog):

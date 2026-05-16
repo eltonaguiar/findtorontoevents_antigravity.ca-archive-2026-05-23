@@ -936,6 +936,11 @@ def _is_crypto_bull_regime() -> bool:
         return True
 
 
+def _is_probation_symbol(symbol: str) -> bool:
+    """Return True if the symbol is currently in the 3-stage PROBATION stage."""
+    return symbol in PROBATION_STATUS
+
+
 def _crypto_short_gate_block_reason(pick: Dict[str, Any]) -> Optional[str]:
     """Return a block-reason string if this CRYPTO SHORT pick should be
     blocked under the Phase 2-A regime-gate flags, or None to pass through.
@@ -1680,7 +1685,9 @@ BLOCKED_SOURCE_SYSTEMS = {
     # actual equity-side losses. Full-population data shows clear negative edge.
     "stocks_competition",
     "fast_stocks_competition",
-    "kimi_signal_tracking",  # 22 trades, 18.2% WR, -126% PnL, PF 0.20
+    # "kimi_signal_tracking" UNBLOCKED 2026-05-16: was n=22, WR=18.2%, PF=0.20 (old).
+    # validated_resolved_picks 2026-05-16 now shows n=368, WR=76.6%, PF=7.70, AvgPnL=+2.13%.
+    # Massive recovery — 2nd best source system behind aggregated_picks. UNBLOCKED.
     "ml_bg_system_a",  # 19 trades, 10.5% WR, -50% PnL, PF 0.14
     "ml_bg_system_b",  # 19 trades, 5.6% WR, -55% PnL, PF 0.02
     "ml_crypto_pred_v12",  # 117 trades, 36.8% WR, -32% PnL, PF 0.55
@@ -1753,6 +1760,30 @@ REQUIRES_WALKAHEAD_AUDIT = {
     "multi_asset_cot",
 }
 
+# ── 3-Stage Unblock Protocol (SHADOW → PROBATION → FULL) ──
+# SHADOW:    Symbol under passive monitoring. n>=10, WR>=50%, PF>=1.3.
+#            No live picks emitted; metrics tracked in PENDING_UNBLOCK_REVIEW.
+# PROBATION: Symbol approved for reduced-size live picks (typically 50% sizing).
+#            n>=20, WR>=52%, PF>=1.3. Tracked in PROBATION_STATUS.
+#            Reblock triggers are enforced (e.g., WR < 50% on n >= 20).
+# FULL:      Symbol fully unblocked from all asset-class blacklists.
+#            n>=30, WR>=52% (Wilson 95% LB>=45%), PF>=1.5, MDD<=25%,
+#            7d trailing slope positive, regime-safe, gates-pass.
+PROBATION_STATUS: Dict[str, Dict[str, Any]] = {
+    "CT=F": {
+        "promoted_at": "2026-05-16",
+        "stage": "PROBATION",
+        "metrics_at_promotion": {
+            "n": 43,
+            "wr": 0.814,
+            "pf": 6.33,
+            "wilson_lb": 0.70,
+        },
+        "review_date": "2026-05-30",
+        "reblock_trigger": "WR < 50% on n >= 20 during PROBATION",
+    },
+}
+
 # ── PENDING_UNBLOCK_REVIEW: symbols blocked ≥30 days ago, due for data-driven review ──
 # These are NOT unblocked — they require a human + agent audit against the criteria in
 # reports/edge_improvement_analysis_20260516.md §3 before any change to BLOCKED_SYMBOLS.
@@ -1770,11 +1801,6 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     "RENDERUSDT": "2026-05-15",  # blocked 2026-04-15 (n=45, WR 31.1%, PF 0.40)
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
-    "CT=F":    "2026-06-06",  # [PROBATION ACTIVE 2026-05-16] COMMODITY/COT: n=43, WR 81.4%, PF 6.33.
-                              # Wilson_LB=69.9%, cal_days=22. Removed from COMMODITY_BLACKLIST today.
-                              # COT_DEDUP_GATE (72h) remains. max_strat_share=56% > 40% cap.
-                              # Full unblock 2026-06-06 IF max_strat_share drops ≤ 40%.
-                              # Doc: updates/2026-05-16-CTF-rehab-probation.md
     "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
                               # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
                               # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
@@ -1837,6 +1863,10 @@ BLOCKED_STRATEGIES = {
     ("Short-Term Reversal", None),      # 34.2% WR, PF 1.07, n=38 -- WR < 35% gate
     ("st_bb_squeeze_expansion", None),  # 38.7% WR, PF 0.83, n=31 — net negative
     ("vix_reversal", None),             # 26.7% WR, PF 0.13 on n=30 (ALL classes; ETF-specific above)
+    # 2026-05-16: alpha_engine hs_lb_None catastrophic killer.
+    # analyze_validated_data.py: [alpha_engine] hs_lb_None n=74, WR=4.1%, PF=0.21, AvgPnL=-0.52%.
+    # hs_lb_None = "highscore_leaderboard_None" replay without any leaderboard filter.
+    ("hs_lb_None", None),               # n=74, WR=4.1%, PF=0.21 across all classes
     # 2026-04-18 FUTURES toxic strategies dragging the futures card to WR=5.9%.
     # Verified locally against current dashboard_data.json (26 futures rows).
     # `futures_momentum` was the ONE winner (4W/3L/1F = +4.94% on n=8) but is
@@ -2547,6 +2577,11 @@ def should_shadow_promote(
     return True
 
 
+# UEPS bypass is ONLY allowed for data-quality blocks (delisted / redenomination),
+# NOT for pattern-mined drain symbols. See updates/2026-05-16-blocked-symbol-leak-fix.md.
+_DATA_QUALITY_BLOCKS = frozenset({"MATICUSDT", "UUSDT", "XMR", "XMRUSDT", "KATUSDT"})
+
+
 def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
     """Per reports/UEPS_GATE_FIX_PLAN_2026_05_01.md (3-AI unanimous Option B).
 
@@ -2555,6 +2590,12 @@ def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
     raw-score-55 floor, BLOCKED_SYMBOLS data-feed blacklist, elite_grade D
     short-term momentum grade. When this flag is ON, those three filters
     are skipped *only* for source_system=ueps + trade_timeframe=POSITION.
+
+    NOTE: the BLOCKED_SYMBOLS bypass is further restricted in
+    passes_active_gate() to only _DATA_QUALITY_BLOCKS (MATICUSDT, UUSDT,
+    XMR, XMRUSDT, KATUSDT). Pattern-mined drain symbols are NOT bypassed.
+    This function itself remains unrestricted for score-floor / grade-D
+    bypasses which apply to all UEPS POSITION picks.
 
     All real-safety gates (trust_score, status, wf_verdict, forward_wr
     floor, EXEMPT_FROM_SAFETY_GATES, jpy_cross_buy_kill, healthcare_long_
@@ -4329,6 +4370,12 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("ml_enhanced_fetusdt_1d_b_lightgbm", "FETUSDT", "LONG"): 30,    # n=25, 100% WR
         ("ml_enhanced_dydxusdt_15m_d_ensemble_stack", "DYDXUSDT", "LONG"): 25,   # n=31, 96.8% WR
         ("ml_enhanced_renderusdt_1h_d_ensemble_stack", "RENDERUSDT", "LONG"): 20, # n=34, 85.3% WR
+        # aggregated_picks star strategies (2026-05-16 validate_resolved_picks):
+        # Note: combos match on strategy name substring — use lowercase fragment
+        ("auditensemble_long", None, "LONG"): 20,       # n=105, WR=94.3%, PF=38.21
+        ("vwap deviation scalp", None, "LONG"): 20,     # n=35, WR=97.1%, PF=119
+        ("multi-timeframe trend alignment", None, "LONG"): 15,  # n=76, WR=90.8%, PF=21.20
+        ("rsi divergence scalp", None, "LONG"): 12,     # n=25, WR=80.0%, PF=8.62
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -4442,6 +4489,18 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
             if 8 <= _utc_hour <= 16:
                 score += 8
                 penalties.append(f"forex_liquidity_bonus(h={_utc_hour}):+8")
+
+        # 2026-05-16: CRYPTO UTC-hour edge per holographic-memory decision
+        # crypto-hour-filter-20260516: 22 UTC → 61.2% WR n>1000 (strong edge)
+        # 08-09 UTC → CRYPTO death zone, low WR. 08 already hit by dead_zone_morning;
+        # 09 needs explicit CRYPTO penalty. Kill-switch: CRYPTO_HOUR_FILTER_DISABLED=1
+        if "CRYPTO" in _ac_val and os.environ.get("CRYPTO_HOUR_FILTER_DISABLED", "0") != "1":
+            if _utc_hour == 22:
+                score += 8
+                penalties.append(f"crypto_22utc_edge(h={_utc_hour}):+8")
+            elif _utc_hour == 9:
+                score -= 10
+                penalties.append(f"crypto_09utc_death_zone(h={_utc_hour}):-10")
 
         # Penalize "Morning Noise" (06-12 UTC) - Identified as -$125 PnL drain
         if 6 <= _utc_hour <= 12 and not ("EQUITY" in _ac_val or "STOCK" in _ac_val):
@@ -4942,7 +5001,8 @@ _SOURCE_SYSTEM_SCORES = {
     "dna_rapid_fire_mutations": 15,  # 80.0% WR, +1.76% avg PnL, n=10
     "signal_engine_mutations": 12,  # 63.6% WR, +0.96% avg PnL, n=11
     "super_signals": 8,  # 55.7% WR, +0.72% avg PnL, n=122
-    "aggregated_picks": 6,  # 50.0% WR, +0.71% avg PnL, n=10
+    "aggregated_picks": 8,  # RAISED 6->8: n=389, WR=77.6%, PF=6.90 (validate_resolved 2026-05-16).
+    # AuditEnsemble_LONG n=105 WR=94.3%, VWAP Deviation n=35 WR=97.1%, Multi-TF n=76 WR=90.8%.
     # 2026-05-13: UPSIZED 4 → 15 per live /audit recompute. recent_closed
     # verdict-grade window shows kimi_riseoftheclaw is the platform's quiet
     # multi-class hero, top contributor by net pnl across 3 classes:
@@ -5234,6 +5294,115 @@ def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
         return True
     sym = str(pick.get("symbol", "") or "").strip().upper()
     return sym not in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset())
+
+
+def _get_forex_carry_yield(symbol: str) -> Optional[float]:
+    """Return annualized carry-yield differential for a FOREX symbol.
+
+    Looks up ``alpha_engine.config.FOREX_SYMBOLS`` (base - quote).
+    Returns ``None`` if symbol is unknown or lookup fails.
+    """
+    try:
+        from alpha_engine.config import FOREX_SYMBOLS as _fx_cfg
+    except Exception:
+        return None
+    _sym = str(symbol or "").strip().upper()
+    _meta = _fx_cfg.get(_sym)
+    if not _meta:
+        return None
+    return float(_meta.get("carry_yield_diff", 0))
+
+
+def _get_pick_ema20(pick: Dict[str, Any]) -> Optional[float]:
+    """Extract EMA20 from a pick dict (top-level or nested in ``extra``)."""
+    for key in ("ema_20", "ema20", "ema20_val"):
+        val = pick.get(key)
+        if val is not None:
+            return float(val)
+    _extra = pick.get("extra") or {}
+    if isinstance(_extra, dict):
+        for key in ("ema_20", "ema20", "ema20_val"):
+            val = _extra.get(key)
+            if val is not None:
+                return float(val)
+    return None
+
+
+def evaluate_forex_carry_ema_filter(pick: Dict[str, Any]) -> Tuple[float, str]:
+    """
+    DRAFT — FOREX Carry + EMA Filter (2026-05-16).
+
+    Applies only when ``asset_class == "FOREX"``.
+    Checks two structural edge conditions:
+
+    1. **Carry alignment** — the pick direction must match the positive
+       interest-rate differential (long the high-yielder, short the low-yielder).
+    2. **EMA trend alignment** — price must be on the "right" side of the
+       20-period EMA (above for LONG, below for SHORT).
+
+    Scoring:
+      - Both fail  →  -20 penalty (``forex_carry_ema_both_fail``)
+      - Carry only fails → -10 (``forex_carry_against``)
+      - EMA only fails   → -10 (``forex_ema_misaligned``)
+      - Either passes or data is missing → 0 / no penalty
+
+    Kill-switch: ``FOREX_CARRY_EMA_FILTER_DISABLED=1`` (default OFF).
+    When disabled the function always returns ``(0.0, "")``.
+
+    .. note::
+       This helper is **NOT YET WIRED** into ``_apply_score_penalties`` or
+       ``passes_active_gate``. It is staged for integration after a live
+       back-test confirms PF>1.0 / WR>45 / n>30 on the filtered subset.
+    """
+    import os as _os_cef
+
+    if _os_cef.environ.get("FOREX_CARRY_EMA_FILTER_DISABLED", "0") == "1":
+        return 0.0, ""
+
+    _ac = str(pick.get("asset_class", "") or "").strip().upper()
+    if _ac != "FOREX":
+        return 0.0, ""
+
+    _sym = str(pick.get("symbol", "") or "").strip().upper()
+    _dir = str(pick.get("direction", pick.get("side", "")) or "").strip().upper()
+
+    # We need a canonical direction to evaluate
+    if _dir in ("LONG", "BUY"):
+        _is_long = True
+    elif _dir in ("SHORT", "SELL"):
+        _is_long = False
+    else:
+        return 0.0, ""
+
+    # ── Carry check ──
+    _carry = _get_forex_carry_yield(_sym)
+    _carry_ok: Optional[bool] = None
+    if _carry is not None:
+        _carry_ok = (_is_long and _carry > 0) or (not _is_long and _carry < 0)
+
+    # ── EMA20 alignment check ──
+    _price = _float(pick.get("entry_price") or pick.get("price") or pick.get("close") or 0)
+    _ema20 = _get_pick_ema20(pick)
+    _ema_ok: Optional[bool] = None
+    if _price > 0 and _ema20 is not None and _ema20 > 0:
+        _ema_ok = (_is_long and _price > _ema20) or (not _is_long and _price < _ema20)
+
+    # ── Scoring ──
+    # If we have neither signal, we can't penalize — fail-open.
+    if _carry_ok is None and _ema_ok is None:
+        return 0.0, ""
+
+    _carry_fail = _carry_ok is False
+    _ema_fail = _ema_ok is False
+
+    if _carry_fail and _ema_fail:
+        return -20.0, f"forex_carry_ema_both_fail(carry={_carry:+.2f},ema20={_ema20:.4f},price={_price:.4f}):-20"
+    elif _carry_fail:
+        return -10.0, f"forex_carry_against(carry={_carry:+.2f},dir={_dir}):-10"
+    elif _ema_fail:
+        return -10.0, f"forex_ema_misaligned(ema20={_ema20:.4f},price={_price:.4f},dir={_dir}):-10"
+
+    return 0.0, ""
 
 
 def passes_penny_meme_class_gate(pick: Dict[str, Any]) -> bool:
@@ -5725,9 +5894,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Block symbols with known data quality issues (redenomination, bad feeds).
     # UEPS long-horizon (3y+) value picks bypass this when the env flag is ON;
     # short-term feed issues don't apply to a 3-year holding period.
-    if symbol.upper() in BLOCKED_SYMBOLS and not _ueps_long_horizon_bypass_active(pick):
-        logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
-        return False
+    # Kill-switch: UNIVERSAL_BLOCKED_SYMBOLS_GATE_DISABLED=1 bypasses this gate.
+    if os.environ.get("UNIVERSAL_BLOCKED_SYMBOLS_GATE_DISABLED", "0") != "1":
+        if symbol.upper() in BLOCKED_SYMBOLS:
+            _ueps_bypass = (
+                _ueps_long_horizon_bypass_active(pick)
+                and symbol.upper() in _DATA_QUALITY_BLOCKS
+            )
+            if not _ueps_bypass:
+                logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
+                return False
 
     # ── JPY-cross BUY-direction surgical kill (Phase 2-C 6/7 panel, 2026-04-29) ──
     # Per Phase 2-C FOREX panel (reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md):

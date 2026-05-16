@@ -230,9 +230,9 @@ def run_monitor():
     print(f"\nLoaded {len(picks)} active picks from {len(SOURCES)} sources\n")
 
     # Identify crypto symbols that need Binance prices
-    crypto_picks = [p for p in picks if p["asset_class"] == "crypto"]
-    forex_picks = [p for p in picks if p["asset_class"] == "forex"]
-    equity_picks = [p for p in picks if p["asset_class"] == "equity"]
+    crypto_picks = [p for p in picks if str(p.get("asset_class", "")).upper() == "CRYPTO"]
+    forex_picks = [p for p in picks if str(p.get("asset_class", "")).upper() == "FOREX"]
+    equity_picks = [p for p in picks if str(p.get("asset_class", "")).upper() == "EQUITY"]
 
     # Build Binance symbol map
     binance_symbols = set()
@@ -253,7 +253,7 @@ def run_monitor():
         current_price = None
         price_status = "ok"
 
-        if p["asset_class"] == "crypto":
+        if str(p.get("asset_class", "")).upper() == "CRYPTO":
             bsym = pick_to_binance.get(id(p))
             if bsym and bsym in crypto_prices:
                 current_price = crypto_prices[bsym]
