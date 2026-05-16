@@ -2229,6 +2229,13 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "ml_bg_system_b"),
 
     # END Dragger Quarantine
+
+    # ── 2026-05-16 stocks_rsi2_pullback EQUITY: RSI(2) dead on live stocks ──
+    # Closed-ledger: n=37, WR=38%, PF=0.97 (sub-45% charter floor, PF<1.0).
+    # Same RSI(2) Connors/Alvarez pattern as forex_rsi2_mean_reversion (already
+    # blocked in BLOCKED_STRATEGIES). All 37 picks are LONG; still actively
+    # emitting as of 2026-05-16. n=37 exceeds kill threshold (n>=30).
+    ("EQUITY", "stocks_rsi2_pullback"),
 }
 
 
@@ -2328,6 +2335,11 @@ BLOCKED_DIRECTION_TRIPLES = {
     ("FOREX", "fx_smart_carry_trade_momentum", "LONG"),  # n=24 WR 20.8% PF 0.47
     ("FOREX", "dxy-reversal-scout", "LONG"),             # n=10 WR 20.0% PF 0.44
     ("FOREX", "MeanReversionBB", "LONG"),                # LONG PF 0.22; SHORT stays
+    # 2026-05-16 cta_cross_asset_tsmom direction autopsy (closed_picks.json):
+    # LONG = NZDUSD=X n=60, WR=42%, PF=1.07 (sub-45% charter floor)
+    # SHORT = USDJPY=X n=109, WR=71%, PF=3.61 (T1 edge — keep)
+    # Direction gap: 29pp WR difference with n=60 LONG confirms mutation block.
+    ("FOREX", "cta_cross_asset_tsmom", "LONG"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.

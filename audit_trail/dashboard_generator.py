@@ -124,6 +124,8 @@ try:
         ASSET_CLASS_SMART_THRESHOLDS,
         CRYPTO_MAX_AGE_HOURS,
         NON_CRYPTO_MAX_AGE_HOURS,
+        COMMODITY_BLACKLIST,
+        ETF_BLACKLIST,
     )
 
     _QUALITY_GATES_AVAILABLE = True
@@ -136,6 +138,8 @@ except ImportError as _qge:
     CRYPTO_MAX_AGE_HOURS = 168
     NON_CRYPTO_MAX_AGE_HOURS = 240
     ASSET_CLASS_SMART_THRESHOLDS = {}
+    COMMODITY_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
+    ETF_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
@@ -4096,6 +4100,17 @@ JSON_PICK_SOURCES.append((
 JSON_PICK_SOURCES.append((
     "growth_stock_screener",
     "audit_dashboard/data/growth_stock_picks.json",
+    None,  # outcomes settle via universal resolver
+))
+
+# 20 academically-backed equity/commodity strategies (opt-in sidecar 2026-05-16).
+# Emitted by tools/new_strategies_emitter.py (Wire-Up Rule: production caller).
+# 10 equity/ETF + 10 commodity strategies; gated through passes_active_gate().
+# 14-day shadow validation recommended before gate promotion.
+# Guard: NEW_STRATS_RUNNER_ENABLED env var (default "1").
+JSON_PICK_SOURCES.append((
+    "new_equity_commodity_strategies_20",
+    "alpha_engine/data/scanner_output/new_strategies_picks.json",
     None,  # outcomes settle via universal resolver
 ))
 
@@ -9477,8 +9492,10 @@ def _compute_system_staleness(last_ts: str) -> tuple[bool, float | None]:
     if not last_ts:
         return (True, None)
     try:
+        import re as _re
         from datetime import datetime as _dt, timezone as _tz
-        ts_str = str(last_ts).replace("Z", "+00:00")
+        ts_str = _re.sub(r"\s+[A-Z]{2,5}$", "", str(last_ts)).strip()
+        ts_str = ts_str.replace("Z", "+00:00").replace(" ", "T")
         last_dt = _dt.fromisoformat(ts_str)
         if last_dt.tzinfo is None:
             last_dt = last_dt.replace(tzinfo=_tz.utc)
@@ -9502,14 +9519,16 @@ def _compute_system_status(s: dict, total: int) -> str:
     if last_ts:
         try:
             from datetime import datetime as _dt, timezone as _tz
-            ts_str = str(last_ts).replace("Z", "+00:00")
-            last_dt = _dt.fromisoformat(ts_str) if "T" in ts_str else None
-            if last_dt is not None:
-                if last_dt.tzinfo is None:
-                    last_dt = last_dt.replace(tzinfo=_tz.utc)
-                age_days = (_dt.now(_tz.utc) - last_dt).total_seconds() / 86400
-                if age_days > DEAD_SYSTEM_DAYS:
-                    return "dead"
+            # Strip named TZ tokens (e.g. "EST") — fromisoformat rejects them
+            import re as _re
+            ts_str = _re.sub(r"\s+[A-Z]{2,5}$", "", str(last_ts)).strip()
+            ts_str = ts_str.replace("Z", "+00:00").replace(" ", "T")
+            last_dt = _dt.fromisoformat(ts_str)
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=_tz.utc)
+            age_days = (_dt.now(_tz.utc) - last_dt).total_seconds() / 86400
+            if age_days > DEAD_SYSTEM_DAYS:
+                return "dead"
         except (ValueError, TypeError):
             pass
     if total > 0:
@@ -14194,10 +14213,40 @@ def generate():
     # also accumulate per-strategy share so we can answer
     # "WHICH strategy within COMMODITY drives the 75% CT=F dominance?"
     ac_strat_pnl: dict = {}
+    # 2026-05-16 P0 fix: exclude blacklisted symbols from asset_class_health stats.
+    # The COMMODITY_BLACKLIST / ETF_BLACKLIST in quality_gates.py blocks NEW picks
+    # at emit-time, but historical closed picks for those symbols (e.g. CT=F with
+    # WR 81.4% / PF 6.33) remained in the ac_breakdown accumulator, inflating the
+    # headline stats. CT=F alone drove 75% of COMMODITY PnL mass, producing a
+    # phantom PF 2.57 / WR 62.6% (T1 reading) when the true tradeable COMMODITY
+    # universe (HG=F + PL=F only) is PF ~0.12-0.33, sub-floor.
+    # Rollback: COMMODITY_SUBCLASS_KILL_DISABLED=1 / ETF_IWM_GLD_KILL_DISABLED=1
+    _comm_blacklist_active = (
+        os.environ.get("COMMODITY_SUBCLASS_KILL_DISABLED", "0") != "1"
+    )
+    _etf_blacklist_active = (
+        os.environ.get("ETF_IWM_GLD_KILL_DISABLED", "0") != "1"
+    )
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
         ac = p["asset_class"]
+        _ac_upper = str(ac or "").upper().strip()
+        _sym_upper = str(p.get("symbol") or "").upper().strip()
+        # Skip blacklisted COMMODITY symbols (CT=F, GC=F, SI=F, CL=F, etc.)
+        if (
+            _comm_blacklist_active
+            and _ac_upper in ("COMMODITY", "COMMODITIES")
+            and _sym_upper in COMMODITY_BLACKLIST
+        ):
+            continue
+        # Skip blacklisted ETF symbols (IWM, GLD)
+        if (
+            _etf_blacklist_active
+            and _ac_upper == "ETF"
+            and _sym_upper in ETF_BLACKLIST
+        ):
+            continue
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
                 "active": 0,
