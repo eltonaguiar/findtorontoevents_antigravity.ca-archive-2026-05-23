@@ -65,7 +65,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "cerebras",
         "https://api.cerebras.ai/v1/chat/completions",
         "llama3.1-8b",
-        ("CEREBRAS_API", "CEREBRAS_API_KEY", "CEREBRAS_API_KEY_FREE"),
+        ("CEREBRAS_API", "CEREBRAS_API_KEY", "CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE"),
         token_param="max_completion_tokens",
     ),
     Provider(
@@ -83,7 +83,7 @@ PROVIDERS: tuple[Provider, ...] = (
     Provider(
         "inception",
         "https://api.inceptionlabs.ai/v1/chat/completions",
-        "mercury",
+        "mercury-2",
         ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     ),
 )
