@@ -8,7 +8,7 @@
   ],
   "expected_annualized_return_pct": 21.0,
   "carry_proxy_caveat": "Free-path carry proxy uses rolling-mean diff. Real Miffre uses second-month contract basis (premium data). Treat as MODERATE-confidence signal.",
-  "wiring_status": "OPT_IN_SIDECAR \u2014 not yet consumed by production pick path. See follow-up wire-up in audit_trail/dashboard_generator.py.",
+  "wiring_status": "WIRED \u2014 registered in audit_trail/dashboard_generator.py::JSON_PICK_SOURCES as CT=F diversifier.",
   "universe": [
     "CT=F",
     "KC=F",
@@ -198,5 +198,21 @@
       "PA=F"
     ],
     "expected_signal_strength": "MODERATE"
-  }
+  },
+  "picks": [
+    {
+      "id": "commodity_carry_momo::NG=F::SHORT::2026-05-12",
+      "symbol": "NG=F",
+      "direction": "SHORT",
+      "strategy": "commodity_carry_momo_double_sort",
+      "source_system": "commodity_carry_momo",
+      "asset_class": "COMMODITY",
+      "entry_price": 2.918,
+      "confidence": 0.6,
+      "timeframe": "POSITION",
+      "status": "OPEN",
+      "generated_at": "2026-05-12T01:35:43.988106+00:00",
+      "reason": "Miffre 2010 double-sort SHORT: mom_12_1=-27.95% carry_proxy=-6.87%"
+    }
+  ]
 }

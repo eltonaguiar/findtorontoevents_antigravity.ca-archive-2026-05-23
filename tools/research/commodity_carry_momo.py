@@ -175,6 +175,75 @@ def double_sort_basket(rows, quintile=3):
     }
 
 
+def build_picks(rows: list, basket: dict, generated_at: str) -> list:
+    """Convert basket longs/shorts into the canonical pick schema for dashboard_generator.
+
+    Each pick carries the minimum required fields so _extract_picks() / _normalize_pick()
+    can route it into the active-picks table as asset_class=COMMODITY.
+
+    LONG  = top-quintile on BOTH mom AND carry  (Miffre double-sort longs)
+    SHORT = bottom-quintile on BOTH            (Miffre double-sort shorts)
+
+    TP/SL are omitted intentionally — this is a systematic momentum basket;
+    the universal resolver scores exits via close-price crossings.
+    """
+    if "error" in basket:
+        return []
+
+    row_by_sym = {r["symbol"]: r for r in rows if "error" not in r}
+    picks: list = []
+
+    for sym in basket.get("longs", []):
+        row = row_by_sym.get(sym, {})
+        entry = round(float(row.get("last_close", 0.0)), 4)
+        mom = round(float(row.get("mom_12_1_pct", 0.0)), 2)
+        carry = round(float(row.get("carry_proxy_pct", 0.0)), 2)
+        pick_id = f"commodity_carry_momo::{sym}::{generated_at[:10]}"
+        picks.append({
+            "id": pick_id,
+            "symbol": sym,
+            "direction": "LONG",
+            "strategy": "commodity_carry_momo_double_sort",
+            "source_system": "commodity_carry_momo",
+            "asset_class": "COMMODITY",
+            "entry_price": entry,
+            "confidence": 0.65,
+            "timeframe": "POSITION",
+            "status": "OPEN",
+            "generated_at": generated_at,
+            "reason": (
+                f"Miffre 2010 double-sort LONG: "
+                f"mom_12_1={mom}% carry_proxy={carry}%"
+            ),
+        })
+
+    for sym in basket.get("shorts", []):
+        row = row_by_sym.get(sym, {})
+        entry = round(float(row.get("last_close", 0.0)), 4)
+        mom = round(float(row.get("mom_12_1_pct", 0.0)), 2)
+        carry = round(float(row.get("carry_proxy_pct", 0.0)), 2)
+        pick_id = f"commodity_carry_momo::{sym}::SHORT::{generated_at[:10]}"
+        picks.append({
+            "id": pick_id,
+            "symbol": sym,
+            "direction": "SHORT",
+            "strategy": "commodity_carry_momo_double_sort",
+            "source_system": "commodity_carry_momo",
+            "asset_class": "COMMODITY",
+            "entry_price": entry,
+            "confidence": 0.60,
+            "timeframe": "POSITION",
+            "status": "OPEN",
+            "generated_at": generated_at,
+            "reason": (
+                f"Miffre 2010 double-sort SHORT: "
+                f"mom_12_1={mom}% carry_proxy={carry}%"
+            ),
+        })
+
+    return picks
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--symbols", nargs="*", default=DEFAULT_SYMBOLS,
@@ -199,18 +268,28 @@ def main():
         print(f"# SHORTS: {basket['shorts']}", file=sys.stderr)
         print(f"# signal: {basket['expected_signal_strength']}", file=sys.stderr)
 
+    generated_at = datetime.now(timezone.utc).isoformat()
+    picks = build_picks(rows, basket, generated_at)
+    print(
+        f"# picks emitted: {len(picks)}"
+        f" ({sum(1 for pk in picks if pk['direction'] == 'LONG')} LONG,"
+        f" {sum(1 for pk in picks if pk['direction'] == 'SHORT')} SHORT)",
+        file=sys.stderr,
+    )
+
     payload = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": generated_at,
         "strategy_name": "commodity_carry_momo_double_sort",
         "reference": "Fuertes, Miffre, Rallis 2010 — SSRN 1127213; replicated Jiang & Liu 2024 EFMA",
         "expected_sharpe_range": [1.0, 1.4],
         "expected_annualized_return_pct": 21.0,
         "carry_proxy_caveat": "Free-path carry proxy uses rolling-mean diff. Real Miffre uses second-month contract basis (premium data). Treat as MODERATE-confidence signal.",
-        "wiring_status": "OPT_IN_SIDECAR — not yet consumed by production pick path. See follow-up wire-up in audit_trail/dashboard_generator.py.",
+        "wiring_status": "WIRED — registered in audit_trail/dashboard_generator.py::JSON_PICK_SOURCES as CT=F diversifier.",
         "universe": args.symbols,
         "lookback_months": 12,
         "skip_months": 1,
         "quintile_size": args.quintile,
+        "picks": picks,
         "rows": rows,
         "basket": basket,
     }
@@ -222,7 +301,10 @@ def main():
 
     out_path = ROOT / args.out
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    # Atomic write: write to .tmp then rename so readers never see a partial file.
+    tmp_path = out_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    tmp_path.replace(out_path)
     print(f"# wrote {out_path}  ({out_path.stat().st_size:,} bytes)", file=sys.stderr)
 
 

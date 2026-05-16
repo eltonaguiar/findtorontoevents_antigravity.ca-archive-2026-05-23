@@ -4114,6 +4114,22 @@ JSON_PICK_SOURCES.append((
     None,  # outcomes settle via universal resolver
 ))
 
+# Commodity carry+momentum double-sort (Miffre/Fuertes 2010, CT=F diversifier, 2026-05-16).
+# Emitted by tools/research/commodity_carry_momo.py (--quintile 3, 17-symbol universe).
+# Also run in .github/workflows/ab_analysis.yml + audit-dashboard.yml.
+# Schema: { strategy_name, generated_at, picks: [{symbol, direction, strategy,
+#   source_system, asset_class="COMMODITY", entry_price, confidence, timeframe,
+#   status, generated_at, reason}], rows, basket }
+# Purpose: diversify COMMODITY PnL away from CT=F (~73% PnL mass) by surfacing
+#   non-cotton longs/shorts ranked by 12-1 momentum AND carry proxy.
+# Wire-Up Rule status: WIRED (production caller; picks reach dashboard on next run).
+# Shadow validation: recommended 14 days before gate promotion.
+JSON_PICK_SOURCES.append((
+    "commodity_carry_momo",
+    "audit_dashboard/data/commodity_carry_momo.json",
+    None,  # outcomes settle via universal resolver
+))
+
 PORTFOLIO_SOURCES = [
     ("paper_trading", "paper_trading/data/portfolios.json"),
     ("kimi_algorithms", "KIMI_RISEOFTHECLAW/data/portfolio_state.json"),
