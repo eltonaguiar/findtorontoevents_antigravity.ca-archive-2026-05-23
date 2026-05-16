@@ -51,6 +51,19 @@ async def _run(args: argparse.Namespace) -> int:
             require_ack=args.require_ack,
         )
         print(json.dumps(result, indent=2))
+        # Auto-drain the inbox on every send. Prevents the "send-only agent"
+        # bug (2026-05-15): an agent broadcasts requests but never polls its
+        # own DM/broadcast queue, so replies sit unread. Coupling drain to
+        # send makes that failure structurally impossible. Fail-soft.
+        try:
+            from cross_pc_protocol.inbox_drain import startup_inbox_check
+            pending = startup_inbox_check(peer_id, http_base=args.http_base)
+            if pending:
+                print(json.dumps(
+                    {"inbox_drained": len(pending), "messages": pending},
+                    indent=2))
+        except Exception as _drain_err:  # noqa: BLE001
+            print(f"[inbox] drain skipped: {_drain_err}", file=sys.stderr)
         await client.close_ws()
         return 0
 

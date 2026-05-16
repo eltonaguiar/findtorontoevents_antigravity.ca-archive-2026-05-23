@@ -60,6 +60,9 @@ def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
     # Disable concentration cap so this test isolates the trust-score path
     # (concentration cap is default-ON after M-013; live snapshot may block)
     monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+    # FOREX directional gate (2026-05-17) blocks low-conv FOREX LONGs — disable
+    # so this test isolates the trust-score path.
+    monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -166,6 +169,9 @@ def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monke
     monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     # Disable concentration cap — this test isolates forward-WR path, not concentration
     monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+    # FOREX directional gate (2026-05-17) blocks low-conv FOREX LONGs — disable
+    # so this test isolates the forward-WR path.
+    monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
@@ -741,6 +747,9 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
     # Disable concentration cap — this test targets forward_wr path, not concentration
     monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+    # FOREX directional gate (2026-05-17) blocks low-conv FOREX LONGs — disable
+    # so this test targets the forward_wr alias path.
+    monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
