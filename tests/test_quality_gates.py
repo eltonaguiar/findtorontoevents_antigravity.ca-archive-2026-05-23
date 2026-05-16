@@ -1394,3 +1394,73 @@ class TestM034ConfidenceInversionGate:
         # by asserting the pick either passes OR another gate blocks it (not M-034)
         # — we can verify by checking confidence threshold is not the reason
         assert result in (True, False), "M-034: EQUITY must not be blocked by confidence-inversion gate"
+
+
+class TestEquityConfidenceInversionPenalty:
+    """EQUITY confidence-inversion penalty (2026-05-16, PR #1104).
+
+    DATA: n=252 closed EQUITY picks show HIGH conf (>=0.70) WR 38.1%
+    vs LOW conf WR 70.2%. The model is systematically overconfident on losers.
+    Penalty pushes high-confidence EQUITY picks below premium ranks.
+    """
+
+    def test_equity_high_confidence_gets_penalty(self, monkeypatch):
+        monkeypatch.setenv("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0")
+        p = _base_pick(asset_class="EQUITY", symbol="AAPL", confidence=0.75, score=65)
+        qg._apply_score_penalties(p)
+        pens = p.get("_penalties") or []
+        assert any("equity_overconfidence_penalty" in str(x) for x in pens)
+
+    def test_equity_mid_confidence_no_penalty(self, monkeypatch):
+        monkeypatch.setenv("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0")
+        p = _base_pick(asset_class="EQUITY", symbol="AAPL", confidence=0.65, score=65)
+        qg._apply_score_penalties(p)
+        pens = p.get("_penalties") or []
+        assert not any("equity_overconfidence_penalty" in str(x) for x in pens)
+
+    def test_equity_exact_70_boundary_no_penalty(self, monkeypatch):
+        """Threshold is >0.70, so exactly 0.70 must not trigger."""
+        monkeypatch.setenv("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0")
+        p = _base_pick(asset_class="EQUITY", symbol="AAPL", confidence=0.70, score=65)
+        qg._apply_score_penalties(p)
+        pens = p.get("_penalties") or []
+        assert not any("equity_overconfidence_penalty" in str(x) for x in pens)
+
+    def test_kill_switch_disables_penalty(self, monkeypatch):
+        monkeypatch.setenv("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "1")
+        p = _base_pick(asset_class="EQUITY", symbol="AAPL", confidence=0.88, score=65)
+        qg._apply_score_penalties(p)
+        pens = p.get("_penalties") or []
+        assert not any("equity_overconfidence_penalty" in str(x) for x in pens)
+
+    def test_non_equity_asset_classes_unaffected(self, monkeypatch):
+        """CRYPTO and FOREX must not receive the EQUITY-specific penalty."""
+        monkeypatch.setenv("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0")
+        for ac in ("CRYPTO", "FOREX", "COMMODITY", "ETF", "BOND"):
+            p = _base_pick(asset_class=ac, confidence=0.88, score=65)
+            qg._apply_score_penalties(p)
+            pens = p.get("_penalties") or []
+            assert not any(
+                "equity_overconfidence_penalty" in str(x) for x in pens
+            ), f"{ac} must not get equity_overconfidence_penalty"
+
+    def test_double_penalty_with_confidence_trap_documented(self, monkeypatch):
+        """EQUITY + conf=0.75 + elite=30 triggers BOTH penalties (-15 + -15 = -30).
+
+        This is expected: the EQUITY inversion penalty corrects asset-class-wide
+        overconfidence, while the confidence_trap catches high-conf + low-elite
+        combos. A pick that hits both is doubly suspect.
+        """
+        monkeypatch.setenv("EQUITY_CONFIDENCE_INVERSION_PENALTY_DISABLED", "0")
+        p = _base_pick(
+            asset_class="EQUITY",
+            symbol="AAPL",
+            confidence=0.75,
+            score=65,
+            elite_score=30,
+        )
+        qg._apply_score_penalties(p)
+        pens = p.get("_penalties") or []
+        joined = " ".join(str(x) for x in pens)
+        assert "equity_overconfidence_penalty" in joined
+        assert "confidence_trap" in joined
