@@ -22,6 +22,7 @@ FOCUS_KEYS: tuple[str, ...] = (
     "bonereader",
     "coinman2",
     "0xf705fa045201391d9632b7f3cde06a5e24453ca7",
+    "0x751a2b86cab503496efd325c8344e10159349ea1",
 )
 
 DATA_OUT = Path(__file__).resolve().parent / "data" / "polymarket_strategy_audit.json"
