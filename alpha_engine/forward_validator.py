@@ -704,6 +704,20 @@ def save_active_picks(picks: list[dict]):
         if killed:
             print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
 
+    # -- BLOCKED_SYMBOLS defense-in-depth filter --
+    # 11 emitters write to active_picks.json without going through production_scanner's
+    # blocked-symbol gate. Filter here so the canonical save path is protected.
+    # Wrapped in try/except so a missing import never crashes the save.
+    try:
+        from audit_trail.quality_gates import BLOCKED_SYMBOLS as _BLOCKED_SYMBOLS
+        _before = len(picks)
+        picks = [p for p in picks if str(p.get("symbol", "") or "").upper() not in _BLOCKED_SYMBOLS]
+        _removed = _before - len(picks)
+        if _removed:
+            print(f"  [BLOCKED_SYMBOLS] Filtered {_removed} blocked picks before save")
+    except Exception:
+        pass  # fail-open: never let a missing import crash the save
+
     # -- Per-symbol caps & conflict resolution --
     # Max 2 picks per symbol. If LONG+SHORT conflict, keep the majority direction.
     # Added 2026-03-12: NIO had 6 picks, WIF had 7 (4 LONG + 1 SHORT), AUDJPY had 6.
