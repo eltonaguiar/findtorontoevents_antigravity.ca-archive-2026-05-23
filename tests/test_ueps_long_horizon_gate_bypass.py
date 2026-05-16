@@ -79,10 +79,14 @@ def test_flag_on_bypasses_score_floor(monkeypatch):
 def test_flag_on_bypasses_blocked_symbols_only_for_ueps(monkeypatch):
     monkeypatch.setenv("UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED", "1")
     q = _reload_gates()
-    # NVDA is in BLOCKED_SYMBOLS
+    # MATICUSDT is in BLOCKED_SYMBOLS and _DATA_QUALITY_BLOCKS (UEPS bypass allowed)
+    assert "MATICUSDT" in q.BLOCKED_SYMBOLS
+    ueps_matic = _ueps_pick(symbol="MATICUSDT", score=70, elite_grade="A")
+    assert q.passes_active_gate(ueps_matic) is True
+    # NVDA is in BLOCKED_SYMBOLS but NOT _DATA_QUALITY_BLOCKS (UEPS bypass blocked)
     assert "NVDA" in q.BLOCKED_SYMBOLS
     ueps_nvda = _ueps_pick(symbol="NVDA", score=70, elite_grade="A")
-    assert q.passes_active_gate(ueps_nvda) is True
+    assert q.passes_active_gate(ueps_nvda) is False
     non_ueps_nvda = _ueps_pick(
         symbol="NVDA",
         score=70,

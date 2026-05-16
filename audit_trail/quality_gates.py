@@ -2584,9 +2584,11 @@ def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
     short-term momentum grade. When this flag is ON, those three filters
     are skipped *only* for source_system=ueps + trade_timeframe=POSITION.
 
-    RESTRICTED: the BLOCKED_SYMBOLS bypass only applies to _DATA_QUALITY_BLOCKS
-    (MATICUSDT, UUSDT, XMR, XMRUSDT, KATUSDT). Pattern-mined drain symbols
-    (e.g. ENAUSDT, IMXUSDT, ADBE, etc.) are NOT bypassed.
+    NOTE: the BLOCKED_SYMBOLS bypass is further restricted in
+    passes_active_gate() to only _DATA_QUALITY_BLOCKS (MATICUSDT, UUSDT,
+    XMR, XMRUSDT, KATUSDT). Pattern-mined drain symbols are NOT bypassed.
+    This function itself remains unrestricted for score-floor / grade-D
+    bypasses which apply to all UEPS POSITION picks.
 
     All real-safety gates (trust_score, status, wf_verdict, forward_wr
     floor, EXEMPT_FROM_SAFETY_GATES, jpy_cross_buy_kill, healthcare_long_
@@ -2600,9 +2602,6 @@ def _ueps_long_horizon_bypass_active(pick: Dict[str, Any]) -> bool:
     if str(pick.get("source_system", "") or "").lower() != "ueps":
         return False
     if str(pick.get("trade_timeframe", "") or "").upper() != "POSITION":
-        return False
-    _sym = str(pick.get("symbol", "") or "").upper()
-    if _sym not in _DATA_QUALITY_BLOCKS:
         return False
     return True
 
@@ -5791,9 +5790,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # short-term feed issues don't apply to a 3-year holding period.
     # Kill-switch: UNIVERSAL_BLOCKED_SYMBOLS_GATE_DISABLED=1 bypasses this gate.
     if os.environ.get("UNIVERSAL_BLOCKED_SYMBOLS_GATE_DISABLED", "0") != "1":
-        if symbol.upper() in BLOCKED_SYMBOLS and not _ueps_long_horizon_bypass_active(pick):
-            logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
-            return False
+        if symbol.upper() in BLOCKED_SYMBOLS:
+            _ueps_bypass = (
+                _ueps_long_horizon_bypass_active(pick)
+                and symbol.upper() in _DATA_QUALITY_BLOCKS
+            )
+            if not _ueps_bypass:
+                logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
+                return False
 
     # ── JPY-cross BUY-direction surgical kill (Phase 2-C 6/7 panel, 2026-04-29) ──
     # Per Phase 2-C FOREX panel (reports/HFPA_PHASE-2-findings-FOREX-2026-04-29.md):
