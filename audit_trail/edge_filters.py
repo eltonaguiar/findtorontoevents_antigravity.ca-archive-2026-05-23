@@ -38,7 +38,7 @@ EDGE_FILTERS: dict[str, list[dict]] = {
     'CRYPTO': [
         {
             'name': 'CRYPTO_ULTRA',
-            'tier': 'ACCEPT_STRONG',
+            'tier': 'PAPER_TRADE',  # 2026-05-16: downgraded — dedup audit found n=103→15 unique triplets
             'spec': {
                 'source_in': ['aggregated_picks'],
                 'rr_min': 1.5, 'rr_max': 2.0,
@@ -47,34 +47,34 @@ EDGE_FILTERS: dict[str, list[dict]] = {
             },
             'expected_picks_per_week': 8.6,
             'full_n': 103, 'full_pf': 40.57, 'full_wr': 0.961,
-            'oos_n': 50,  'oos_pf': 25.97, 'oos_wr': 0.94,
-            'bootstrap_p_pf_above_1': 1.00,
-            'recommendation': 'Highest-confidence crypto picks. ~9/week. Use for core capital.',
+            'oos_n': 15,  'oos_pf': None, 'oos_wr': 0.733,  # deduped by (symbol,entry,tp,sl); n=50→15
+            'bootstrap_p_pf_above_1': None,  # dedup_audit_2026-05-16: OOS n too thin post-dedup
+            'recommendation': 'PAPER TRADE ONLY until n>=30 across bear/sideways regimes. Dedup artifact: 103→15 unique (entry,tp,sl) triplets; 65 BTCUSDT at same price.',
         },
         {
             'name': 'CRYPTO_ENHANCED',
-            'tier': 'ACCEPT_STRONG',
+            'tier': 'ACCEPT_WEAK',  # 2026-05-16: downgraded — dedup audit: n=113→40 unique triplets
             'spec': {
                 'source_in': ['aggregated_picks', 'kimi_signal_tracking'],
                 'rr_min': 1.5, 'rr_max': 2.0,
             },
             'expected_picks_per_week': 54.8,
             'full_n': 658, 'full_pf': 8.21, 'full_wr': 0.812,
-            'oos_n': 220, 'oos_pf': 11.8,  'oos_wr': 0.86,
+            'oos_n': 40,  'oos_pf': 2.22,  'oos_wr': 0.55,  # deduped by (symbol,entry,tp,sl); n=113→40
             'bootstrap_p_pf_above_1': 1.00,
-            'recommendation': 'Wide CRYPTO edge with high signal volume. Best risk-adjusted PnL/week.',
+            'recommendation': 'Dedup-corrected: n=40, WR=55%, PF=2.22. Real edge confirmed (T2-grade) but thin sample. Paper-trade alongside live. Source: dedup_audit_2026-05-16.',
         },
         {
             'name': 'CRYPTO_CORE',
-            'tier': 'ACCEPT_STRONG',
+            'tier': 'ACCEPT_WEAK',  # 2026-05-16: downgraded — dedup audit: n=129→55 unique triplets; WR sub-50%
             'spec': {
                 'source_in': ['aggregated_picks', 'kimi_signal_tracking'],
             },
             'expected_picks_per_week': 60.0,
             'full_n': 719, 'full_pf': 7.13, 'full_wr': 0.771,
-            'oos_n': 148, 'oos_pf': 11.96, 'oos_wr': 0.87,
+            'oos_n': 55,  'oos_pf': 1.97,  'oos_wr': 0.491,  # deduped by (symbol,entry,tp,sl); n=129→55; WR sub-50%
             'bootstrap_p_pf_above_1': 1.00,
-            'recommendation': 'Broad CRYPTO core. The aggregated_picks + kimi_signal_tracking pipelines are the only consistently profitable CRYPTO source classes.',
+            'recommendation': 'Dedup-corrected: n=55, WR=49.1% (sub-T2), PF=1.97. Use system-level aggregated_picks WR=76.3% instead. Source: dedup_audit_2026-05-16.',
         },
         {
             'name': 'CRYPTO_SAFE',

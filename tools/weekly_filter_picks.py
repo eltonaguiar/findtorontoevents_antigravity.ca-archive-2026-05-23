@@ -238,10 +238,20 @@ def run_filter(
     # Sort by confidence * system_pf (composite score)
     results.sort(key=lambda x: -(x["confidence"] * x["system_pf"]))
 
-    # De-dup by symbol+direction (keep highest scored)
+    # De-dup by (symbol, entry_price, take_profit, stop_loss) triplet first — prevents
+    # re-emission artifacts (same position emitted on update ticks) from inflating WR/PF.
+    # Then de-dup by symbol+direction keeping highest-scored to limit concentration.
+    triplet_seen: set[tuple] = set()
+    triplet_deduped: list[dict] = []
+    for r in results:
+        triplet = (r["symbol"], r.get("entry_price"), r.get("take_profit"), r.get("stop_loss"))
+        if triplet not in triplet_seen:
+            triplet_seen.add(triplet)
+            triplet_deduped.append(r)
+
     seen: set[str] = set()
     deduped: list[dict] = []
-    for r in results:
+    for r in triplet_deduped:
         key = f"{r['symbol']}_{r['direction']}"
         if key not in seen:
             seen.add(key)
