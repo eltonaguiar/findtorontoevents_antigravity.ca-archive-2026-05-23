@@ -253,7 +253,7 @@ MIN_ELITE_SCORE_BY_CLASS: dict[str, int] = {
     # copytrader override(+30) − COMMODITY probation(−16, no_sample) − concentration(−4) = 35.
     # Floor must be ≤35 to admit the first copper pick. Set to 30 for headroom.
     # Tighten to 40 once HG=F accumulates ≥10 live trades (probation penalty drops).
-    "BOND":      40,  # smallest sample (n=17); widest floor
+    "BOND":      33,  # 2026-05-15: lowered 40→33 to match bond-agent.yml default + unblock n accrual (n=11, need 100 for T2). Floor 33 lets TIPS/curve-carry pilots emit; tighten to 40 when n≥50.
     # 2026-05-15: Added FUTURES with permissive floor to allow HG=F/PL=F copper/platinum
     # picks through. Without this entry, FUTURES falls back to global floor of 70 which
     # hard-blocks all futures picks. HG=F copper pick scores ~25 elite from multi_asset

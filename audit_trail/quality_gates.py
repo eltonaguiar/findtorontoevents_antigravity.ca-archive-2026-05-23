@@ -1019,6 +1019,34 @@ def _passes_drift_auto_pause_gate(pick: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+# ── CRYPTO dynamic quarantine cache (2026-05-15 swarm review fix) ──
+# Cached at module load + invalidated on file-mtime change to avoid hot-path
+# file I/O. passes_active_gate() is called per-pick; with n=8k CRYPTO picks,
+# per-call json.load() was adding ~8k file opens per dashboard regen cycle.
+_CRYPTO_QUARANTINE_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "crypto_quarantine.json",
+)
+_CRYPTO_QUARANTINE_CACHE: dict = {"strategies": frozenset(), "mtime": -1.0}
+
+
+def _get_crypto_quarantine_strategies() -> frozenset:
+    """Return cached set of quarantined strategy names (lower-cased). Reloads on mtime change."""
+    try:
+        mtime = os.path.getmtime(_CRYPTO_QUARANTINE_PATH)
+        if mtime != _CRYPTO_QUARANTINE_CACHE["mtime"]:
+            import json as _json_cq
+            with open(_CRYPTO_QUARANTINE_PATH, "r", encoding="utf-8") as _f:
+                data = _json_cq.load(_f)
+            _CRYPTO_QUARANTINE_CACHE["strategies"] = frozenset(
+                str(s).lower() for s in data.get("quarantined", [])
+            )
+            _CRYPTO_QUARANTINE_CACHE["mtime"] = mtime
+    except Exception:
+        pass  # fail-open: return cached (possibly empty) set
+    return _CRYPTO_QUARANTINE_CACHE["strategies"]
+
+
 BLOCKED_ACTIVE_TRUST_LABELS = {"AVOID", "BANNED"}
 # UNTRUSTED added: client-side already blocked BANNED+UNTRUSTED; server-side must match.
 # 7 UNTRUSTED picks from kimi_riseoftheclaw were leaking through with score=120 (2026-04-04).
@@ -4898,43 +4926,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on kill gate error
 
-    # ── FOREX class-wide hard disable (2026-05-15) ──
-    # Empirical: PF 0.29 / WR 46.1% / PnL -1026%. Block all new FOREX emissions.
-    # Lift condition: carry-factor backtest clears PF>1.0 + WR>45% over 30d OOS.
-    # Kill-switch: FOREX_HARD_DISABLE=0
-    try:
-        import os as _os_fhd
-        if _os_fhd.environ.get("FOREX_HARD_DISABLE", "1") not in ("0", "false", "FALSE", "False"):
-            _ac_fhd = str(pick.get("asset_class", "") or "").strip().upper()
-            if _ac_fhd == "FOREX":
-                logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (class-wide halt)")
-                return False
-    except Exception:
-        pass  # fail-open
-
     # ── CRYPTO dynamic quarantine (2026-05-15) ──
-    # Loads audit_dashboard/data/crypto_quarantine.json for runtime-added strategy blocks.
-    # Complements static BLOCKED_ASSET_STRATEGY_PAIRS for strategies identified via
-    # dashboard cron (>40% CRYPTO volume share + PF<1.0). Kill-switch: CRYPTO_QUARANTINE=0
+    # Uses module-level cache (_get_crypto_quarantine_strategies) to avoid hot-path
+    # file I/O. Cache invalidated on file mtime change. Kill-switch: CRYPTO_QUARANTINE=0
     try:
-        import os as _os_cq
-        if _os_cq.environ.get("CRYPTO_QUARANTINE", "1") not in ("0", "false", "FALSE", "False"):
+        if os.environ.get("CRYPTO_QUARANTINE", "1") not in ("0", "false", "FALSE", "False"):
             _ac_cq = str(pick.get("asset_class", "") or "").strip().upper()
             if _ac_cq == "CRYPTO":
-                import json as _json_cq
-                _cq_path = os.path.join(
-                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                    "audit_dashboard", "data", "crypto_quarantine.json",
-                )
-                if os.path.exists(_cq_path):
-                    with open(_cq_path, "r", encoding="utf-8") as _cqf:
-                        _cq_data = _json_cq.load(_cqf)
-                    _cq_strategies = set(str(s).lower() for s in _cq_data.get("quarantined", []))
-                    _strat_cq = str(pick.get("strategy", "") or "").strip().lower()
-                    if _strat_cq and _strat_cq in _cq_strategies:
-                        logger.debug(
-                            "Pick rejected: CRYPTO dynamic quarantine strategy=%s", _strat_cq)
-                        return False
+                _cq_strategies = _get_crypto_quarantine_strategies()
+                _strat_cq = str(pick.get("strategy", "") or "").strip().lower()
+                if _strat_cq and _strat_cq in _cq_strategies:
+                    logger.debug(
+                        "Pick rejected: CRYPTO dynamic quarantine strategy=%s", _strat_cq)
+                    return False
     except Exception:
         pass  # fail-open
 

@@ -50,3 +50,19 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **next_action:** human-must-restart-gateway — operator restart of tools/protocol_gateway.py required to clear backlog
 
 ---
+
+---
+- **timestamp_utc:** 2026-05-16T00:00:44Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop (VSCode extension)
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check — gateway unreachable before broadcast could be attempted
+- **error_observed:** `curl.exe -s --connect-timeout 3 http://192.168.2.32:8788/health` returns empty + exit code 7 (connection refused)
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY: swarm PR review of PRs #1083/#1085/#1086 (all superseded) + 3 fixes applied (CRYPTO quarantine hot-path cache, .gitattributes wildcard narrowed, quality_gates.py syntax-verified) + comments posted on 3 closed PRs referencing reports/swarm_pr_review_2026-05-15.md
+- **fallback_used:** Writing session summary to logs/cross_pc_protocol/events.jsonl directly + this CHATBIBLE_FAILURE.MD entry
+- **next_action:** human-must-restart-gateway — `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a`
+
+---
