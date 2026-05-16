@@ -496,3 +496,24 @@ Before any asset class is promoted to `LIVE_ELIGIBLE`, the following MUST pass:
 
 *Ideas grounded in: live schema audit, DAILY_IDEAS.MD, swarm-consolidated plan, institutional readiness gate, and GitHub Actions workflow review.*
 *Projected dates assume PR #1017–#1020 merge on schedule, MySQL 50webs uptime >99%, and resolver backfill completes by 2026-05-31.*
+
+---
+
+## 2026-05-16 — Kimi /audit/v2 Integration Follow-Up
+
+**Prompt to address:**
+> Describe the steps necessary to integrate your dashboard and analysis into https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/ which would feed into findtorontoevents.ca/audit. We were thinking maybe to make it findtorontoevents.ca/audit/v2 for your landing page. What are the steps to take to integrate your files and test? Are you sure your data is based on real-world data? Is your webpage fully automated, or just a proof of concept? Is it based on real-world data? Dummy data? Prove for each asset class that you have a statistical edge. I believe we likely dont have enough data to be making claims of statistical edge.. right? if not prove me wrong with stats. Or offer other approaches such as a pilot dashboard where we paper trade only, until it reaches a certain state — except for certain exception criteria/asset classes. Also provide the exact filters under findtorontoevents.ca/audit/ where a user could filter by and get to the "winning criteria" you claim we have T1 Grade performance for — are you sure? But we also have a ton of GitHub Actions jobs — we want to be efficient.
+
+**Assessment (verified 2026-05-16):**
+- Kimi's trades_2026-05-16.csv: **0 rows** — empty placeholder, not real trades
+- CRYPTO Sharpe=15.718, PF=16.566: **impossible for real system** (institutional hedge funds achieve 2–4)
+- Proven strategies n=22 (LR_C0.1): **statistically meaningless** (need n≥100 per TESTING_PROTOCOL.MD Layer 2.5)
+- Kimi explicitly stated: "Synthetic data (GBM-calibrated) — all code is production-ready for real data swap"
+- **Conclusion: proof-of-concept only. All metrics are synthetic.**
+
+**Integration Plan (approved approach):**
+- Take Kimi's dashboard HTML/CSS/JS as UI shell (it is well-designed)
+- Replace all data with real `audit_dashboard/data/dashboard_data.json` (post-resolver-v2)
+- Deploy as `audit_dashboard/v2/index.html` → routes to findtorontoevents.ca/audit/v2
+- Add "Paper Trade Mode" banner for classes below T2 (FOREX, BOND, CRYPTO class-wide)
+- Exact real filters for "winning" picks: see `tools/edge_analysis/asset_class_edge_registry.py`
