@@ -1710,6 +1710,23 @@ REQUIRES_WALKAHEAD_AUDIT = {
     "multi_asset_cot",
 }
 
+# ── COT_DEDUP_SYSTEMS / COT_DEDUP_WINDOW_HOURS (PR-#994, 2026-05-15) ──
+# COT picks repeat the same symbol every CFTC weekly release cycle, inflating n
+# and headline metrics without adding new directional information.
+# Observed artifact: multi_asset_cot CT=F (cotton) accounted for 94.3% of all
+# COMMODITY picks (toxic_concentration=true). After 1-pick-per-cycle dedup:
+# WR dropped from 79.2%→40%, PF from 4.65→0.17, PnL=-2.
+# Guard: if a pick for the same symbol from the same COT source is already active
+# and was admitted fewer than 72 hours ago, reject the duplicate.
+# 72h ≈ one CFTC report cycle (weekly releases, 3-day publication lag).
+# Env kill-switch: COT_DEDUP_GATE_ENABLED=0 (default 1 = ON). Fail-open.
+COT_DEDUP_SYSTEMS = frozenset({
+    "multi_asset_cot",
+    "cot_positioning",
+    "cftc_cot_commercial_signal",
+})
+COT_DEDUP_WINDOW_HOURS = 72
+
 # ── BLOCKED_STRATEGIES: Per-strategy blocks that are asset-class aware ──
 # Unlike BLOCKED_SOURCE_SYSTEMS (which blocks an entire source), these block
 # specific strategy names that have been proven losers via investigation.
@@ -5876,6 +5893,53 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     )
     except Exception:
         pass  # fail-open: never block picks on COT gate errors
+
+    # ── COT dedup guard (PR-#994, 2026-05-15): 1-pick-per-symbol-per-72h ──
+    # Prevents multi_asset_cot / cot_positioning from emitting repeated picks on
+    # the same symbol across consecutive CFTC weekly release cycles, which inflated
+    # COMMODITY n=130 to appear as genuine trades rather than repeated signals.
+    # Observed: CT=F (cotton) was 94.3% of COMMODITY picks; after dedup WR=40%/PF=0.17.
+    # Logic: if any pick for the same symbol from the same COT source_system is already
+    # in the active_picks cache AND was admitted within COT_DEDUP_WINDOW_HOURS, reject.
+    # Fail-open (exceptions never block picks). Kill-switch: COT_DEDUP_GATE_ENABLED=0.
+    try:
+        import os as _os_cot_dedup
+        if _os_cot_dedup.environ.get("COT_DEDUP_GATE_ENABLED", "1") not in (
+            "0", "false", "FALSE", "False"
+        ):
+            _cot_ss = str(pick.get("source_system", "") or "").lower().strip()
+            _cot_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _cot_ss in COT_DEDUP_SYSTEMS and _cot_ac in ("COMMODITY", "COMMODITIES", "FUTURES"):
+                import time as _time_cot
+                _now_cot = _time_cot.time()
+                _dedup_sym = str(pick.get("symbol", "") or "").upper().strip()
+                _active_cot = _cached_active_picks_snapshot()
+                for _ap in _active_cot:
+                    if not isinstance(_ap, dict):
+                        continue
+                    if str(_ap.get("source_system", "") or "").lower().strip() != _cot_ss:
+                        continue
+                    if str(_ap.get("symbol", "") or "").upper().strip() != _dedup_sym:
+                        continue
+                    # Same source_system + same symbol — check admission age
+                    _ap_ts = _ap.get("admitted_at") or _ap.get("timestamp") or _ap.get("created_at") or 0
+                    if isinstance(_ap_ts, str):
+                        try:
+                            import datetime as _dt_cot
+                            _ap_ts = _dt_cot.datetime.fromisoformat(
+                                _ap_ts.replace("Z", "+00:00")
+                            ).timestamp()
+                        except Exception:
+                            _ap_ts = 0
+                    _age_hours = (_now_cot - float(_ap_ts or 0)) / 3600.0
+                    if 0 < _age_hours < COT_DEDUP_WINDOW_HOURS:
+                        logger.info(
+                            "PICK_REJECTED cot_dedup symbol=%s source=%s age=%.1fh < %dh window",
+                            _dedup_sym, _cot_ss, _age_hours, COT_DEDUP_WINDOW_HOURS,
+                        )
+                        return False
+    except Exception:
+        pass  # fail-open: never block picks on COT dedup errors
 
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")
