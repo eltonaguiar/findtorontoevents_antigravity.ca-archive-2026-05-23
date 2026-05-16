@@ -73,7 +73,15 @@ jobs:
           # charter floor. TLT/IEF/TLH/LQD signals being generated but blocked —
           # further floor reduction needed to allow n to accumulate. Capital still
           # protected via thin_sample gate (sizing_allowed=False until n>=100).
-          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '25' }}
+          # 2026-05-16: lowered 25 -> 15. GitHub repo var BOND_ELITE_FLOOR was
+          # still set to 35 (2026-05-13), which overrode the workflow || '25'
+          # fallback and kept all 9 raw signals at quality=0. At floor=35,
+          # bond signals score max 28 (elite_scorer is crypto-calibrated, no
+          # boosters for low-vol bond ETFs). Floor=15 captures 10/11 current
+          # raw signals. Capital is protected by thin_sample gate
+          # (sizing_allowed=False until n>=100); this is tracking-only.
+          # Stop-loss: if PF < 1.0 after first 30 new picks, raise floor to 35.
+          BOND_ELITE_FLOOR: ${{ vars.BOND_ELITE_FLOOR || '15' }}
           # Wire the 2026-04-28 strategy bond_credit_spread_mean_reversion
           # (alpha_engine/bond_strategies.py:462). Previously the strategy
           # was imported + invoked but its own gate kept returning [] because
@@ -98,7 +106,7 @@ jobs:
           )
           from elite_scorer import compute_elite_score
           from bond_data_fred import fetch_fred_series
-          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "25") or 25)
+          _elite_floor = float(os.getenv("BOND_ELITE_FLOOR", "15") or 15)
 
           # ── fetch data ────────────────────────────────────────────────────
           # Bond strategies need ZN=F + ZB=F for yield-curve signals

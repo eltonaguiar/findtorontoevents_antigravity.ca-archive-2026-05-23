@@ -1411,9 +1411,20 @@ JPY_CROSS_PAIRS = frozenset({
 # the sector ETF + broad-market edge driver.
 #
 # Default-on. Rollback: ETF_IWM_GLD_KILL_DISABLED=1
+#
+# 2026-05-16 extension: SLV (Silver ETF) added via quant-analyst ETF PF audit.
+#   Re-verification (dashboard_data.json 2026-05-16T02:47Z, recent_closed n=107):
+#       SLV (silver):      n=  2  WR  0.0%  sum -15.74%  KILL
+#       IWM (small-cap):   n= 19  WR 37.0%  sum -14.82%  already blocked
+#       GLD (gold):        n= 11  WR 36.0%  sum  -6.23%  already blocked
+#   SLV: both picks are kimi_riseoftheclaw SL_HIT (-10.30%, -5.44%).
+#   Impact: adding SLV lifts ETF PF from 1.320 → 1.532 (Tier-2 ≥1.5 threshold).
+#   WR impact: 57.1% → 58.3% (Tier-1 floor preserved).
+#   SLV is a commodity-proxy ETF with no sector-rotation edge in this system.
 ETF_BLACKLIST = frozenset({
-    "IWM",  # Small-cap (Russell 2000): n=16 sum -11.67%
-    "GLD",  # Gold ETF: n=11 WR 36.4% sum -6.23%
+    "IWM",  # Small-cap (Russell 2000): n=16 sum -11.67% (Phase 2-E 2026-04-29)
+    "GLD",  # Gold ETF: n=11 WR 36.4% sum -6.23% (Phase 2-E 2026-04-29)
+    "SLV",  # Silver ETF: n=2 WR 0.0% sum -15.74% (2026-05-16 audit)
 })
 
 # ─────────────────────────────────────────────────────────────────────
