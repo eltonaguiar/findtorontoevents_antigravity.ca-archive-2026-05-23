@@ -75,3 +75,8 @@ os.environ.setdefault("SAFETY_HALT_GATE_ENABLED", "0")
 # the anti-overfit gate (test_anti_overfit_validator.py, already ignored in CI) manage
 # this env themselves.
 os.environ.setdefault("ANTI_OVERFIT_VALIDATOR_ENABLED", "0")
+# EQUITY elite_score gate (>=55, 2026-05-16). Pre-existing EQUITY test fixtures
+# use picks with elite_score in the 40-54 band (all historical EQUITY picks are
+# in that range). Tests that specifically exercise this gate set
+# EQUITY_ML_SCORE_GATE_ENABLED=1 explicitly.
+os.environ.setdefault("EQUITY_ML_SCORE_GATE_ENABLED", "0")

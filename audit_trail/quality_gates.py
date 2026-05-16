@@ -5611,6 +5611,39 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
 
 
+    # ── EQUITY elite_score gate >= 55 (2026-05-16) ──
+    # Verified on n=44 EQUITY closed picks (alpha_engine/data/closed_picks.json):
+    #   elite_score <40:   n= 9  WR=22.2%
+    #   elite_score 40-54: n=33  WR=36.4%   combined below-55: n=42 WR=33.3%
+    #   elite_score 55-69: n= 1  WR=100.0%
+    #   elite_score 70+:   n= 1  WR=100.0%
+    # Below-55 band: n=42 >= 30 (criterion met) and WR=33.3% < 45% (criterion met).
+    # Gate uses elite_score (0-100 composite); ml_composite_score as fallback.
+    # Note: EQUITY picks do NOT carry gatekeeper_score; raw ml_score is 0.0-1.0
+    # and is NOT comparable to the 55 threshold -- elite_score is the correct field.
+    # Kill-switch: EQUITY_ML_SCORE_GATE_ENABLED=0 (default 1 = ON). Fail-open.
+    try:
+        import os as _os_emsg
+        if _os_emsg.environ.get("EQUITY_ML_SCORE_GATE_ENABLED", "1") not in (
+            "0", "false", "FALSE", "False"
+        ):
+            _emsg_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _emsg_ac == "EQUITY":
+                _emsg_score = pick.get("elite_score") or pick.get("ml_composite_score")
+                if _emsg_score is not None:
+                    try:
+                        _emsg_score_f = float(_emsg_score)
+                    except (TypeError, ValueError):
+                        _emsg_score_f = None
+                    if _emsg_score_f is not None and _emsg_score_f < 55:
+                        logger.debug(
+                            "Pick rejected: EQUITY elite_score=%.1f < 55 (symbol=%s)",
+                            _emsg_score_f, symbol,
+                        )
+                        return False
+    except Exception:
+        pass  # fail-open: never break admission on this gate
+
     # ── ETF surgical blacklist — IWM + GLD (Phase 2-E 6/6 unanimous, 2026-04-29) ──
     # See ETF_BLACKLIST docstring above. IWM (small-cap, n=16, sum -11.67%) +
     # GLD (gold, n=11, WR 36.4%, sum -6.23%) drag the sector ETF (XLK/XLE/QQQ/
