@@ -2031,6 +2031,11 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # is the highest-leverage variant of the same broken signal source.
     # Cross-AI consensus (Kimi #689 + Claude subagent verification).
     ("EQUITY", "goldmine_6x_consensus"),
+    # goldmine_7x_consensus EQUITY: same goldmine consensus pattern; 0% WR n=1 (XOM -5.59%)
+    # in current dashboard. Source system already in BLOCKED_SOURCE_SYSTEMS — this is
+    # defense-in-depth in case the source block is ever conditionally rolled back.
+    # Confirmed by mutation analysis 2026-05-16 (reports/goldmine_stocks_mutation_analysis_2026-05-16.md).
+    ("EQUITY", "goldmine_7x_consensus"),
     # ── 2026-05-11 SUPREME EDGE P0 #3: baby_strats:crypto_soc_* overfit quarantine ──
     # fwd_vs_bt_divergence flagged ~12 strategies in this family; Antigravity audit
     # (Gemini WIP, 2026-05-11) named 3 worst by forward-decay severity:
