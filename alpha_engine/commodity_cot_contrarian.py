@@ -25,6 +25,7 @@ Stale-data guard: skip if latest CFTC report > 14d old.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import urllib.parse
 import urllib.request
@@ -32,6 +33,30 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import numpy as np
+
+logger = logging.getLogger(__name__)
+
+# TP/SL for COT macro signals (weekly horizon, based on synthetic backtest params)
+_COT_TP_PCT = float(os.environ.get("COT_TP_PCT", "0.08"))   # 8% take profit
+_COT_SL_PCT = float(os.environ.get("COT_SL_PCT", "0.05"))   # 5% stop loss
+
+
+def _fetch_current_price(ticker: str) -> Optional[float]:
+    """Fetch the latest close price for *ticker* via yfinance. Returns None on failure."""
+    try:
+        import yfinance as yf
+        df = yf.download(ticker, period="5d", interval="1d",
+                         progress=False, auto_adjust=True)
+        if df.empty:
+            return None
+        close = df["Close"] if "Close" in df.columns else df.iloc[:, 0]
+        val = close.dropna().iloc[-1]
+        if hasattr(val, "iloc"):
+            val = val.iloc[0]
+        return float(val) if val is not None else None
+    except Exception as exc:
+        logger.debug("COT price fetch failed for %s: %s", ticker, exc)
+        return None
 
 # CFTC contract codes for the TIER1_COMMODITY universe (legacy futures-only TFF).
 # Spot variants (XAUUSD/XAGUSD/etc.) inherit signal from their nearest future.
@@ -226,6 +251,20 @@ def commodity_cot_contrarian_picks() -> list[dict]:
             except (ValueError, TypeError):
                 pass
 
+        # Fetch current price so the pick passes the entry_price gate downstream.
+        current_price = _fetch_current_price(info["yahoo"])
+        entry_price = current_price  # mark-to-market at signal time
+        take_profit: Optional[float] = None
+        stop_loss: Optional[float] = None
+        if entry_price is not None and entry_price > 0:
+            direction = result["direction"]
+            if direction == "SHORT":
+                take_profit = round(entry_price * (1 - _COT_TP_PCT), 4)
+                stop_loss = round(entry_price * (1 + _COT_SL_PCT), 4)
+            else:  # LONG
+                take_profit = round(entry_price * (1 + _COT_TP_PCT), 4)
+                stop_loss = round(entry_price * (1 - _COT_SL_PCT), 4)
+
         picks.append({
             "symbol": info["yahoo"],
             "direction": result["direction"],
@@ -234,7 +273,7 @@ def commodity_cot_contrarian_picks() -> list[dict]:
             "asset_class": "COMMODITY",
             "category": "commodity",
             "timeframe": "1w",
-            "confidence": result["confidence"],
+            "confidence": round(result["confidence"] / 100.0, 4),  # normalize 0-100 → 0-1
             "generated_at": now_iso,
             "timestamp": now_iso,
             "source": "alpha_engine",
@@ -249,6 +288,10 @@ def commodity_cot_contrarian_picks() -> list[dict]:
                        f"{result['reason']}"),
             "notes": ("Contrarian: fades crowded speculator positioning. "
                       f"Twin to cftc_cot_commercial_signal."),
+            "entry_price": entry_price,
+            "take_profit": take_profit,
+            "stop_loss": stop_loss,
+            "price": current_price,
         })
 
     return picks

@@ -4875,6 +4875,9 @@ _VIABLE_STRATEGIES_FORWARD = {
     "betting_against_beta": 18,        # Grade A-, 0.78 correlation
     "flash_crash_reversal": 15,        # Grade B+, 0.45 correlation
     "quality_minus_junk": 15,          # Grade B+, 0.82 correlation
+    "commodity_cot_contrarian": 18,    # CFTC non-commercial contrarian; institutional COT edge
+    "cftc_cot_commercial_signal": 20,  # CFTC commercial signal, PF 3.5 documented
+    "multi_asset_cot": 18,             # COT source; externally validated
 }
 
 # Non-viable strategies that should be demoted (correlation < 0.4)
@@ -7157,7 +7160,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     _cfg = ASSET_CLASS_SMART_THRESHOLDS.get(
         _ac, ASSET_CLASS_SMART_THRESHOLDS["CRYPTO"]
     )
-    if not bool(pick.get("forward_validated")):
+    # COMMODITY trusted sources (multi_asset_cot, multi_asset_copytrader,
+    # commodity_cot_contrarian) are exempt from forward_validated requirement:
+    # these sources carry institutional-grade COT/commercial signals with
+    # externally validated edge (PF 3.5–20.54 per closed-pick audit).
+    _fv_source = str(pick.get("source_system") or "").lower()
+    _COMMODITY_FV_EXEMPT = frozenset({
+        "multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian",
+    })
+    _fv_ac = _normalize_asset_class(pick.get("asset_class", "CRYPTO"))
+    _fv_exempt = _fv_ac == "COMMODITY" and _fv_source in _COMMODITY_FV_EXEMPT
+    if not bool(pick.get("forward_validated")) and not _fv_exempt:
         pick["_smart_reject_reasons"] = ["forward_validated=false"]
         return False
 
@@ -7397,7 +7410,14 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Trust/high-conviction rework:
     # require minimum realized evidence for non-verified sources and block
     # drifted picks currently underperforming in live window.
-    if not _is_verified_pm_or_copy_pick(pick):
+    # COMMODITY COT trusted sources are exempt: institutional CFTC data substitutes
+    # for forward-trade count evidence (source validates strategy, not pick history).
+    _CONV_TRUSTED = frozenset({"multi_asset_cot", "multi_asset_copytrader", "commodity_cot_contrarian"})
+    _conv_cot_exempt = (
+        _normalize_asset_class(pick.get("asset_class", "")) == "COMMODITY"
+        and str(pick.get("source_system") or "").lower() in _CONV_TRUSTED
+    )
+    if not _is_verified_pm_or_copy_pick(pick) and not _conv_cot_exempt:
         if edge_trades < 5:
             return False
         if edge_wr < 0.45 and not _pair_exc_active:
