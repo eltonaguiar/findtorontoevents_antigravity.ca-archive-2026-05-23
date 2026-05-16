@@ -4243,6 +4243,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
+        # ml_enhanced live-validated combos (2026-05-16, findtorontoevents.ca/audit):
+        ("ml_enhanced_injusdt_1d_b_lightgbm", "INJUSDT", "LONG"): 30,    # n=27, 100% WR
+        ("ml_enhanced_fetusdt_1d_b_lightgbm", "FETUSDT", "LONG"): 30,    # n=25, 100% WR
+        ("ml_enhanced_dydxusdt_15m_d_ensemble_stack", "DYDXUSDT", "LONG"): 25,   # n=31, 96.8% WR
+        ("ml_enhanced_renderusdt_1h_d_ensemble_stack", "RENDERUSDT", "LONG"): 20, # n=34, 85.3% WR
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -5361,16 +5366,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on source quarantine warn error
 
-    # P0.5-4 CRYPTO confidence-band guard (2026-05-14).
+    # P0.5-4 CRYPTO confidence-band guard (2026-05-14, threshold corrected 2026-05-16).
     # Reports/p0b_crypto_confidence_inversion_repro_2026-05-13.md
     # reproduces a directional inversion on CRYPTO:
     #   bottom band (0-25% confidence) WR 53.7%
-    #   top band    (85-100% confidence) WR 34.5%
-    #   inversion ≈ 19pp (top-band n=58, bootstrap CI ±12pp)
-    # The wrong-sign on the top band means high-confidence CRYPTO picks
-    # are anti-predictive. Reject CRYPTO picks with confidence > 0.85 at
-    # admission. Kill-switch: env CRYPTO_HIGH_CONF_GUARD_ENABLED=0.
-    # Non-CRYPTO classes are unaffected (no reproduced inversion there).
+    #   top band    (85-100% confidence) WR 34.5% aggregate
+    #
+    # 2026-05-16 sub-band correction (Kimi live-site analysis, findtorontoevents.ca/audit):
+    #   0.85-0.90 band: WR 82%, PF 11.8 -- PROVEN EDGE (was incorrectly blocked)
+    #   0.90-1.00 band: WR 14%           -- anti-predictive (keep blocked)
+    # Threshold raised from 0.85 to 0.90. Tunable via CRYPTO_HIGH_CONF_GUARD_THRESHOLD.
+    # Kill-switch: env CRYPTO_HIGH_CONF_GUARD_ENABLED=0.
     try:
         import os as _os_chc
         _chc_enabled = (_os_chc.environ.get(
@@ -5382,10 +5388,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     _conf_chc = float(pick.get("confidence", 0) or 0)
                 except (TypeError, ValueError):
                     _conf_chc = 0.0
-                if _conf_chc > 0.85:
+                _chc_threshold = 0.90
+                try:
+                    _chc_threshold = float(_os_chc.environ.get(
+                        "CRYPTO_HIGH_CONF_GUARD_THRESHOLD", "0.90"))
+                except (TypeError, ValueError):
+                    _chc_threshold = 0.90
+                if _conf_chc > _chc_threshold:
                     logger.debug(
-                        "Pick rejected: CRYPTO confidence=%.3f > 0.85 (inversion guard)",
-                        _conf_chc)
+                        "Pick rejected: CRYPTO confidence=%.3f > %.2f (inversion guard)",
+                        _conf_chc, _chc_threshold)
                     return False
     except Exception:
         # Fail-open: if the guard itself errors, do not block picks.
@@ -5421,7 +5433,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             if _m034_ac == "CRYPTO":
                 _m034_src = str(pick.get("source_system", "") or "").lower()
                 _M034_INVERSION_SOURCES = frozenset({
-                    "super_signals", "ml_enhanced", "luxalgo_filters",
+                    "super_signals", "luxalgo_filters",
+                    # ml_enhanced removed 2026-05-16: INJ/FET/DYDX/RENDER show 85-100% WR on live site
                 })
                 if _m034_src in _M034_INVERSION_SOURCES:
                     _conf_m034 = _normalize_confidence(pick.get("confidence", 0))
