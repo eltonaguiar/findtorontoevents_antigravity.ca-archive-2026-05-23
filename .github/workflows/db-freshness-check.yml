@@ -27,6 +27,10 @@ jobs:
 
       - name: Run DB freshness check
         env:
+          # Canonical new names (preferred by db_env.py)
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_PASS_BACKTESTS: ${{ secrets.DB_PASS_BACKTESTS || secrets.MYSQL_PASSWORD }}
+          # Legacy names for backward compat
           DB_STOCKS_PASSWORD: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
           DB_STOCKS_HOST: ${{ secrets.DB_HOST_STOCKS || 'mysql.50webs.com' }}
           DB_STOCKS_USER: ${{ secrets.DB_USER_STOCKS || 'ejaguiar1_stocks' }}

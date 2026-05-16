@@ -7,7 +7,7 @@ name: Cross-DB Strategy Consistency Audit
 # Orphaned backtest strategies = backtest-only strategies not in production.
 #
 # Push trigger: tools/cross_db_consistency.py (see AGENTS.md push-trigger registry)
-# Secrets required: DB_STOCKS_PASSWORD, DB_BACKTESTS_PASSWORD
+# Secrets required: DB_PASS_STOCKS (or MYSQL_PASSWORD), DB_PASS_BACKTESTS (or MYSQL_PASSWORD)
 
 on:
   schedule:
@@ -41,8 +41,12 @@ jobs:
 
       - name: Run cross-DB consistency audit
         env:
-          DB_STOCKS_PASSWORD: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
-          DB_BACKTESTS_PASSWORD: ${{ secrets.DB_PASS_BACKTESTS || secrets.MYSQL_PASSWORD }}
+          # Canonical new names (preferred by db_env.py resolution chain)
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_PASS_BACKTESTS: ${{ secrets.DB_PASS_BACKTESTS || secrets.MYSQL_PASSWORD }}
+          # Legacy names kept for backward compat with any callers not yet using db_env
+          DB_STOCKS_PASSWORD: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD || secrets.DB_STOCKS_PASSWORD }}
+          DB_BACKTESTS_PASSWORD: ${{ secrets.DB_PASS_BACKTESTS || secrets.MYSQL_PASSWORD || secrets.DB_BACKTESTS_PASSWORD }}
         run: python tools/cross_db_consistency.py
 
       - name: Upload cross-DB audit report

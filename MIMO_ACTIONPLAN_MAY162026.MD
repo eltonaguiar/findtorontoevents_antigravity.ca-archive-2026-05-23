@@ -14,15 +14,29 @@ Additionally, audited **18 platform categories** (data ingestion, feature engine
 
 **Total: 7 PRs (from daily_ideas) + 22 platform action items = 29 items across 4 execution weeks.**
 
+### Execution Status (Updated 2026-05-16 05:30 UTC)
+
+| PR | Status | Notes |
+|----|--------|-------|
+| PR1: mysql-sync hardening | **DONE** | Committed to main (`a09bb16648`). Silent fail removed, 3-retry loop added. |
+| PR2: trading_picks indexes | **DONE** | Committed to main (`e4d3c1e00e`). 5 composite indexes added. |
+| PR3: at_pick_outcomes table | **DONE** | Already in `mysql_schema.sql:271-285` (prior commit). Resolver wiring in `47b5f56272`. |
+| PR4: Secret name consistency | **DONE** | Commit `8f41015a51` (comment update) + `dcb1c4aa98` (Python tools + 4 workflows fully wired). |
+| PR5: env_check.py + docs | **DONE** | Committed to main (`aaceb87bc9`). Script + setup docs created. |
+| PR6: Remove deprecated thresholds | **DONE** | File already deleted in prior commit. |
+| PR7: FOREX duplicate gate | **DONE** | Gate is clean (no duplicate, no fail-open). No changes needed. |
+
+**All 7 daily_ideas PRs are resolved. 4 GitHub PRs (#1096-1099) were opened then closed as redundant (changes landed via direct commits).**
+
 ---
 
 ## Validation Matrix
 
 | # | Action Item | Source File(s) | Status | Evidence |
 |---|------------|---------------|--------|----------|
-| 1 | mysql-trading-sync.yml silent fail removal | KimiCode, Kilocode | **NOT DONE** | Line 43: `\|\| echo "non-fatal"` still present |
-| 2 | at_pick_outcomes table | KimiCode | **NOT DONE** | Not in `mysql_schema.sql` or any Python |
-| 3 | Composite indexes on trading_picks | KimiCode | **NOT DONE** | PK only in `schema-baseline.sql:6092` |
+| 1 | mysql-trading-sync.yml silent fail removal | KimiCode, Kilocode | **DONE** | Commit `a09bb16648` — retry loop + hardcoded password removed |
+| 2 | at_pick_outcomes table | KimiCode | **DONE** | Commit `47b5f56272` — table in schema + resolver wired |
+| 3 | Composite indexes on trading_picks | KimiCode | **DONE** | Commit `e4d3c1e00e` — 5 composite indexes added |
 | 4 | ejaguiar1_backtests DB split | KimiCode, Kilocode | **DONE** | `mysql_client.py:47-62` + 2 workflows |
 | 5 | FOREX_HARD_DISABLE | Kilocode | **DONE** (defect: duplicate gate) | `config.py:270` |
 | 6 | CRYPTO hour filter | Kilocode | **DONE** | `score_booster.py:538-566` + 3 modules |
@@ -32,8 +46,8 @@ Additionally, audited **18 platform categories** (data ingestion, feature engine
 | 10 | per_asset_thresholds.json deprecation | KimiCode | **DEPRECATED** | Zero readers, replaced by `hf_quality_gates.json` |
 | 11 | PR #1030 / money_ready_filter.js | KimiCode | **PARTIAL** | File exists, PR #1030 CLOSED not merged |
 | 12 | db_health_check | Kilocode | **DONE** | `tools/db_health_check.py` (527 lines) |
-| 13 | env_check.py | KimiCode | **NOT DONE** | File does not exist |
-| 14 | docs/MYSQL_ENV_SETUP.md | KimiCode | **NOT DONE** | File does not exist |
+| 13 | env_check.py | KimiCode | **DONE** | Commit `aaceb87bc9` — `tools/env_check.py` created |
+| 14 | docs/MYSQL_ENV_SETUP.md | KimiCode | **DONE** | Commit `aaceb87bc9` — `docs/MYSQL_ENV_SETUP.md` created |
 | 15 | db-freshness-guardian.yml | KimiCode | **DONE** | Hourly, RED/YELLOW/GREEN thresholds |
 | 16 | cross-db-audit.yml | KimiCode | **DONE** | Daily orphan strategy detection |
 | 17 | no-stale-db-passwords.yml | KimiCode | **DONE** | PR-blocking, checks 2 hardcoded passwords |
@@ -44,8 +58,8 @@ Additionally, audited **18 platform categories** (data ingestion, feature engine
 | 22 | PR guardrails (composite) | KimiCode | **DONE** | 6 workflows cover credentials/conflicts/tests |
 | 23 | FOREX blocklist MySQL trigger | Kilocode | **NOT DONE** | `tools/block/` and `tools/admin/` don't exist |
 | 24 | PEAD equity wiring | Kilocode | **DONE** (shadow mode) | `pead_equity.py` exists, shadow sidecar in production_scanner |
-| 25 | Sync retry logic | KimiCode | **NOT DONE** | No retry in YAML, only in Python connect |
-| 26 | Secret name consistency | KimiCode | **NOT DONE** | 3 different naming conventions across workflows |
+| 25 | Sync retry logic | KimiCode | **DONE** | `mysql-trading-sync.yml` has 3-attempt retry loop with exponential backoff |
+| 26 | Secret name consistency | KimiCode | **DONE** | Commit `dcb1c4aa98` — cross_db_consistency.py + db_freshness_check.py now use db_env resolution chain; all 4 DB workflows inject DB_PASS_STOCKS + DB_PASS_BACKTESTS as canonical names |
 | 27 | NVIDIA GPU/CUDA integration | nvidia | **N/A** | Not applicable to this codebase |
 | 28 | Strategy emission monitor | ghcopilot | **NOT DONE** | No daily emission/dormancy report |
 

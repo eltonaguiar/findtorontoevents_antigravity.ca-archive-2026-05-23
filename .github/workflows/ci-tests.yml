@@ -52,7 +52,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r alpha_engine/requirements.txt
-          pip install "pytest>=7,<9"
+          pip install "pytest>=7,<9" pytest-cov
 
       - name: Run all tests
         run: |
@@ -60,7 +60,12 @@ jobs:
             -v \
             --tb=short \
             --durations=10 \
-            --junitxml=test-results.xml
+            --junitxml=test-results.xml \
+            --cov=alpha_engine --cov=audit_trail --cov=tools \
+            --cov-report=xml:coverage.xml \
+            --cov-report=term-missing:skip-covered \
+            --cov-fail-under=40 \
+            --no-cov-on-fail
 
       - name: Upload test results
         if: always()
@@ -69,6 +74,19 @@ jobs:
           name: test-results-py${{ matrix.python-version }}
           path: test-results.xml
           if-no-files-found: warn
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-py${{ matrix.python-version }}
+          path: coverage.xml
+          if-no-files-found: warn
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          python -m coverage report --skip-covered --skip-empty 2>/dev/null || true
 
       - name: Summary
         if: always()

@@ -11,15 +11,9 @@ Exit codes:
   1 = at least one YELLOW (warning)
   2 = at least one RED (CI failure)
 
-Environment variables (NEVER hardcoded):
-  DB_STOCKS_HOST (default: mysql.50webs.com)
-  DB_STOCKS_USER (default: ejaguiar1_stocks)
-  DB_STOCKS_PASSWORD (REQUIRED — no default)
-  DB_STOCKS_NAME (default: ejaguiar1_stocks)
-  DB_BACKTESTS_HOST (default: mysql.50webs.com)
-  DB_BACKTESTS_USER (default: ejaguiar1_backtests)
-  DB_BACKTESTS_PASSWORD (REQUIRED — no default)
-  DB_BACKTESTS_NAME (default: ejaguiar1_backtests)
+Environment variables: resolved via tools.db_env (supports all naming
+conventions: DB_PASS_STOCKS, DB_PASS_BACKTESTS, MYSQL_PASSWORD, and legacy
+names DB_STOCKS_PASSWORD / DB_BACKTESTS_PASSWORD). See tools/db_env.py.
   DB_FRESHNESS_OUTPUT (default: audit_dashboard/data/db_freshness.json)
 
 Thresholds:
@@ -56,56 +50,86 @@ THRESHOLDS: Dict[str, Dict[str, int]] = {
 
 # ── DB connection helpers ─────────────────────────────────────────────────────
 
+try:
+    from tools.db_env import get_stocks_creds, get_backtests_creds as _get_backtests_creds
+    _USE_DB_ENV = True
+except ImportError:
+    _USE_DB_ENV = False
 
-def _get_env(key: str, fallback: Optional[str] = None) -> Optional[str]:
-    val = os.environ.get(key, fallback)
-    return val
+
+def _e(key: str, fallback: Optional[str] = None) -> Optional[str]:
+    """Single-key env lookup (used only in legacy fallback paths)."""
+    return os.environ.get(key, fallback)
 
 
 def _connect_stocks() -> Any:
-    """Return a pymysql connection to ejaguiar1_stocks."""
+    """Return a pymysql connection to ejaguiar1_stocks.
+
+    Credential resolution priority (via db_env): DB_PASS_STOCKS,
+    MYSQL_PASSWORD, DB_STOCKS_PASSWORD, DB_PASSWORD, AUDIT_DB_PASS.
+    """
     try:
         import pymysql
     except ImportError:
         raise RuntimeError("pymysql not installed — run: pip install pymysql")
 
-    password = _get_env("DB_STOCKS_PASSWORD")
+    if _USE_DB_ENV:
+        creds = get_stocks_creds()
+        return pymysql.connect(**{k: creds[k] for k in
+                                  ("host", "user", "password", "database", "port",
+                                   "connect_timeout", "read_timeout")})
+
+    # Fallback: legacy direct lookup when tools.db_env unavailable
+    password = (_e("DB_PASS_STOCKS") or _e("MYSQL_PASSWORD") or _e("DB_STOCKS_PASSWORD"))
     if not password:
-        # Fail-secure: do not hardcode passwords
         raise RuntimeError(
-            "DB_STOCKS_PASSWORD env var not set. "
-            "Set it in GitHub Actions secrets or .env — never hardcode."
+            "No stocks DB password — set DB_PASS_STOCKS or MYSQL_PASSWORD. "
+            "Never hardcode credentials."
         )
     return pymysql.connect(
-        host=_get_env("DB_STOCKS_HOST", "mysql.50webs.com"),
-        user=_get_env("DB_STOCKS_USER", "ejaguiar1_stocks"),
+        host=_e("DB_HOST_STOCKS", _e("DB_STOCKS_HOST", "mysql.50webs.com")),
+        user=_e("DB_USER_STOCKS", _e("DB_STOCKS_USER", "ejaguiar1_stocks")),
         password=password,
-        database=_get_env("DB_STOCKS_NAME", "ejaguiar1_stocks"),
-        port=int(_get_env("DB_STOCKS_PORT", "3306")),
+        database=_e("DB_NAME_STOCKS", _e("DB_STOCKS_NAME", "ejaguiar1_stocks")),
+        port=int(_e("DB_PORT_STOCKS", _e("DB_STOCKS_PORT", "3306"))),
         connect_timeout=20,
         read_timeout=30,
     )
 
 
 def _connect_backtests() -> Any:
-    """Return a pymysql connection to ejaguiar1_backtests."""
+    """Return a pymysql connection to ejaguiar1_backtests.
+
+    Credential resolution priority (via db_env): DB_PASS_BACKTESTS,
+    DB_BACKTESTS_PASSWORD, BACKTESTS_DB_PASS, MYSQL_PASSWORD, DB_STOCKS_PASSWORD.
+    """
     try:
         import pymysql
     except ImportError:
         raise RuntimeError("pymysql not installed — run: pip install pymysql")
 
-    password = _get_env("DB_BACKTESTS_PASSWORD")
+    if _USE_DB_ENV:
+        creds = _get_backtests_creds()
+        return pymysql.connect(**{k: creds[k] for k in
+                                  ("host", "user", "password", "database", "port",
+                                   "connect_timeout", "read_timeout")})
+
+    # Fallback: legacy direct lookup when tools.db_env unavailable
+    password = (
+        _e("DB_PASS_BACKTESTS") or _e("DB_BACKTESTS_PASSWORD")
+        or _e("BACKTESTS_DB_PASS") or _e("MYSQL_PASSWORD")
+    )
     if not password:
         raise RuntimeError(
-            "DB_BACKTESTS_PASSWORD env var not set. "
-            "Set it in GitHub Actions secrets or .env — never hardcode."
+            "No backtests DB password — set DB_PASS_BACKTESTS or MYSQL_PASSWORD. "
+            "Never hardcode credentials."
         )
     return pymysql.connect(
-        host=_get_env("DB_BACKTESTS_HOST", "mysql.50webs.com"),
-        user=_get_env("DB_BACKTESTS_USER", "ejaguiar1_backtests"),
+        host=_e("DB_HOST_BACKTESTS", _e("DB_BACKTESTS_HOST", "mysql.50webs.com")),
+        user=_e("DB_USER_BACKTESTS", _e("DB_BACKTESTS_USER", "ejaguiar1_backtests")),
         password=password,
-        database=_get_env("DB_BACKTESTS_NAME", "ejaguiar1_backtests"),
-        port=int(_get_env("DB_BACKTESTS_PORT", "3306")),
+        database=_e("DB_NAME_BACKTESTS", _e("DB_BACKTESTS_NAME", "ejaguiar1_backtests")),
+        port=int(_e("DB_PORT_BACKTESTS", _e("DB_BACKTESTS_PORT", "3306"))),
         connect_timeout=20,
         read_timeout=30,
     )

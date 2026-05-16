@@ -1751,9 +1751,156 @@ def _sync_resolved_to_mysql_trading_picks(resolved_picks: list[dict]) -> int:
 
 
 # ---------------------------------------------------------------------------
+# at_pick_outcomes MySQL upsert (opt-in)
+# ---------------------------------------------------------------------------
+# Kill-switch env: PICK_OUTCOMES_MYSQL_ENABLED=0  (default OFF)
+# Enable via: PICK_OUTCOMES_MYSQL_ENABLED=1  OR  --mysql CLI flag.
+#
+# Schema reference: audit_trail/mysql_schema.sql → at_pick_outcomes
+# Wiring: called at the end of run_outcome_resolver() when flag/env active.
+# ---------------------------------------------------------------------------
+
+def _write_outcomes_to_mysql(resolved_picks: list[dict]) -> int:
+    """Upsert resolved picks into at_pick_outcomes.
+
+    Args:
+        resolved_picks: list of pick dicts that have just been resolved.
+
+    Returns:
+        Number of rows upserted (0 if skipped/failed).
+    """
+    # Kill-switch check first (default OFF — opt-in only)
+    enabled_env = os.environ.get("PICK_OUTCOMES_MYSQL_ENABLED", "0").strip().lower()
+    if enabled_env not in ("1", "true", "yes", "on"):
+        return 0
+
+    if not resolved_picks:
+        return 0
+
+    try:
+        import pymysql  # type: ignore
+    except ImportError:
+        log.warning("pymysql not installed; skipping at_pick_outcomes MySQL upsert")
+        return 0
+
+    db_pass = (
+        os.environ.get("DB_PASS_STOCKS")
+        or os.environ.get("MYSQL_PASSWORD")
+        or os.environ.get("AUDIT_DB_PASS")
+        or os.environ.get("DB_PASS")
+        or "stocks"
+    )
+
+    try:
+        conn = pymysql.connect(
+            host=os.environ.get("DB_HOST", "mysql.50webs.com"),
+            port=int(os.environ.get("DB_PORT", "3306")),
+            user=os.environ.get("DB_USER", "ejaguiar1_stocks"),
+            password=db_pass,
+            database=os.environ.get("DB_NAME", "ejaguiar1_stocks"),
+            connect_timeout=10,
+            autocommit=True,
+            charset="utf8mb4",
+        )
+    except Exception as e:
+        log.warning("at_pick_outcomes: MySQL connect failed: %s", e)
+        return 0
+
+    # Status enum for at_pick_outcomes: OPEN | WON | LOST | EXPIRED | FLAT
+    _STATUS_MAP = {
+        "WON":      "WON",
+        "LOST":     "LOST",
+        "CLOSED":   "EXPIRED",   # generic CLOSED → EXPIRED
+        "EXPIRED":  "EXPIRED",
+        "FLAT":     "FLAT",
+        "OPEN":     "OPEN",
+    }
+
+    # resolution_method enum: TP_HIT | SL_HIT | TIME_EXPIRED | MANUAL
+    _TP_REASONS = frozenset({"TP", "TP_HIT", "TP_HIT_RESOLVED", "TP2_HIT", "TP1_HIT"})
+    _SL_REASONS = frozenset({"SL", "SL_HIT", "SL_HIT_RESOLVED", "STOP_LOSS",
+                              "ATR_TRAIL", "TRAIL", "TRAIL_SL"})
+    _TIME_REASONS = frozenset({"TIME_EXIT", "MAX_HOLD", "EXPIRED", "FORCE_CLOSED_TOXIC",
+                                "RESOLVE_FAILED_MAX_RETRIES"})
+
+    def _map_resolution_method(exit_reason: str) -> Optional[str]:
+        r = str(exit_reason or "").upper()
+        if r in _TP_REASONS:
+            return "TP_HIT"
+        if r in _SL_REASONS:
+            return "SL_HIT"
+        if r in _TIME_REASONS:
+            return "TIME_EXPIRED"
+        return "MANUAL"
+
+    UPSERT_SQL = (
+        "INSERT INTO at_pick_outcomes "
+        "(pick_id, symbol, strategy, asset_class, status, resolution_method, "
+        " pnl_pct, resolved_at, resolver_version) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+        "ON DUPLICATE KEY UPDATE "
+        "  status=VALUES(status), "
+        "  pnl_pct=VALUES(pnl_pct), "
+        "  resolved_at=VALUES(resolved_at), "
+        "  resolution_method=VALUES(resolution_method)"
+    )
+
+    cur = conn.cursor()
+    upserted = 0
+    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+    for pick in resolved_picks:
+        pick_id = str(pick.get("id", "") or "").strip()
+        if not pick_id:
+            continue
+
+        symbol = str(pick.get("symbol", "") or "")[:50]
+        strategy = str(pick.get("strategy", pick.get("source_system", "")) or "")[:200]
+        asset_class = str(pick.get("asset_class", pick.get("category", "UNKNOWN")) or "UNKNOWN")[:20]
+
+        raw_status = str(pick.get("status", pick.get("outcome", "FLAT")) or "FLAT").upper()
+        status = _STATUS_MAP.get(raw_status, "FLAT")
+
+        exit_reason = str(pick.get("exit_reason", "") or "")
+        resolution_method = _map_resolution_method(exit_reason)
+
+        pnl_raw = pick.get("pnl_pct", 0) or 0
+        try:
+            pnl_pct = round(float(pnl_raw), 4)
+        except (ValueError, TypeError):
+            pnl_pct = 0.0
+
+        # resolved_at: prefer closed_at/exit_date, else now
+        resolved_at_raw = pick.get("closed_at") or pick.get("exit_date")
+        if resolved_at_raw and isinstance(resolved_at_raw, str) and "T" in resolved_at_raw:
+            try:
+                resolved_at = datetime.fromisoformat(
+                    resolved_at_raw.replace("Z", "+00:00")
+                ).strftime("%Y-%m-%d %H:%M:%S")
+            except Exception:
+                resolved_at = now_str
+        else:
+            resolved_at = now_str
+
+        try:
+            cur.execute(
+                UPSERT_SQL,
+                (pick_id, symbol, strategy, asset_class, status, resolution_method,
+                 pnl_pct, resolved_at, RESOLVER_VERSION),
+            )
+            upserted += 1
+        except Exception as e:
+            log.debug("at_pick_outcomes upsert failed for pick_id=%s: %s", pick_id, e)
+
+    conn.close()
+    log.info("at_pick_outcomes: upserted %d rows", upserted)
+    return upserted
+
+
+# ---------------------------------------------------------------------------
 # Full run
 # ---------------------------------------------------------------------------
-def run_outcome_resolver(dry_run: bool = False) -> dict:
+def run_outcome_resolver(dry_run: bool = False, mysql: bool = False) -> dict:
     """Full outcome resolution cycle.
 
     1. Load closed picks from closed_picks.json
@@ -1761,6 +1908,11 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
     3. Resolve unresolved picks
     4. Save back to closed_picks.json
     5. Return report
+
+    Args:
+        dry_run: preview only, no file/DB writes.
+        mysql:   when True (or PICK_OUTCOMES_MYSQL_ENABLED=1), upserts resolved
+                 picks into at_pick_outcomes after batch resolution.
 
     Returns dict with keys: total_closed, unresolved_found, resolved_count,
     win_rate, per_system_breakdown.
@@ -2089,6 +2241,21 @@ def run_outcome_resolver(dry_run: bool = False) -> dict:
         report["trading_picks_mysql_updates"] = _sync_resolved_to_mysql_trading_picks(resolved)
     else:
         report["trading_picks_mysql_updates"] = 0
+
+    # at_pick_outcomes upsert — opt-in via --mysql flag or PICK_OUTCOMES_MYSQL_ENABLED=1
+    # Default OFF; set env to activate without the flag.
+    mysql_env = os.environ.get("PICK_OUTCOMES_MYSQL_ENABLED", "0").strip().lower()
+    mysql_active = mysql or mysql_env in ("1", "true", "yes", "on")
+    if mysql_active and not dry_run and resolved:
+        # Temporarily set the env so _write_outcomes_to_mysql sees it enabled
+        _prev_env = os.environ.get("PICK_OUTCOMES_MYSQL_ENABLED", "0")
+        os.environ["PICK_OUTCOMES_MYSQL_ENABLED"] = "1"
+        try:
+            report["pick_outcomes_mysql_upserted"] = _write_outcomes_to_mysql(resolved)
+        finally:
+            os.environ["PICK_OUTCOMES_MYSQL_ENABLED"] = _prev_env
+    else:
+        report["pick_outcomes_mysql_upserted"] = 0
 
     return report
 
@@ -2983,9 +3150,13 @@ def main():
     parser.add_argument("--triple-barrier", action="store_true",
                         help="Apply triple-barrier labels to closed picks (additive). "
                              "Also enabled by env TRIPLE_BARRIER_LABEL=1.")
+    parser.add_argument("--mysql", action="store_true",
+                        help="Upsert resolved picks into at_pick_outcomes MySQL table. "
+                             "Also enabled by env PICK_OUTCOMES_MYSQL_ENABLED=1. "
+                             "Requires pymysql + DB_HOST/DB_USER/DB_PASS_STOCKS env vars.")
     args = parser.parse_args()
 
-    report = run_outcome_resolver(dry_run=args.dry_run)
+    report = run_outcome_resolver(dry_run=args.dry_run, mysql=args.mysql)
     print_report(report)
 
     if args.non_crypto:

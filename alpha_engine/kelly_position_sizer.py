@@ -266,6 +266,144 @@ def batch_size_picks(
 
 
 # ---------------------------------------------------------------------------
+# Vol-adjusted sizing  (Rob Carver / HyroTrader target-vol approach)
+# ---------------------------------------------------------------------------
+
+def vol_adjusted_size(
+    base: float,
+    atr_pct: float,
+    target_vol: float = 0.15,
+    min_scale: Optional[float] = None,
+) -> float:
+    """Scale a base position to hit a target annualized volatility.
+
+    realized_vol = atr_pct * sqrt(365)
+    vol_scale    = target_vol / realized_vol
+    A floor (min_scale) prevents near-zero sizing on extreme-vol assets.
+    min_scale defaults to KELLY_VOL_MIN_SCALE env (default 0.05, pre-fix was 0.25).
+    min_scale itself is safety-clamped to [0.01, 1.0].
+    """
+    if atr_pct <= 0:
+        return base
+
+    realized_vol = atr_pct * math.sqrt(365)
+    if realized_vol <= 0:
+        return base
+
+    vol_scale = target_vol / realized_vol
+
+    if min_scale is None:
+        env_val = os.environ.get("KELLY_VOL_MIN_SCALE", "0.05").strip()
+        try:
+            min_scale = float(env_val) if env_val else 0.05
+        except (ValueError, TypeError):
+            min_scale = 0.05
+
+    min_scale = max(0.01, min(1.0, min_scale))  # safety clamp
+    return base * max(min_scale, vol_scale)
+
+
+# ---------------------------------------------------------------------------
+# Drawdown-halt + Hyro overlay composite sizer
+# ---------------------------------------------------------------------------
+
+def _apply_hyro_risk_sizer(
+    pick: dict,
+    portfolio_value: float,
+    target_risk_pct: float,
+    today_pnl: float,
+) -> Optional[float]:
+    """Try the Hyro overlay. Returns sized USD, 0.0 on soft-stop, None on error."""
+    try:
+        from tools.hyrotrader_risk_sizer import size_pick as hyro_size  # noqa: PLC0415
+    except ImportError as exc:
+        log.warning(
+            "Hyro overlay import failed — falling back to legacy Kelly sizing. "
+            "ImportError: %s",
+            exc,
+        )
+        return None
+
+    try:
+        result = hyro_size(
+            pick,
+            account_balance=portfolio_value,
+            target_risk_pct=target_risk_pct,
+            todays_realized_pnl_pct=today_pnl,
+        )
+    except Exception as exc:
+        log.warning(
+            "Hyro size_pick raised %s — falling back to legacy Kelly sizing. "
+            "RuntimeError: %s",
+            type(exc).__name__,
+            exc,
+        )
+        return None
+
+    if not result.get("passed", True):
+        pick["hyro_reject_reasons"] = result.get("reject_reasons", [])
+        return 0.0
+
+    hyro_usd = float(result.get("size_usd", 0.0))
+    pick["hyro_size_usd"] = hyro_usd
+    return hyro_usd
+
+
+def compute_position_size(
+    pick: dict,
+    stats: dict,
+    active_picks: Optional[list] = None,
+    portfolio_value: float = 10_000.0,
+) -> float:
+    """Compute a USD position size with drawdown halt and optional Hyro overlay.
+
+    Pipeline:
+      1. DD halt: KELLY_DD_HALT_ENABLED=1 + rolling_dd_30d > KELLY_DD_HALT_MAX → 0.
+      2. Base Kelly from stats {win_rate, avg_win_pct, avg_loss_pct}.
+      3. Hyro overlay: HYRO_RISK_SIZER_ENABLED=1 → prop-safe vol-scaled cap.
+    """
+    if active_picks is None:
+        active_picks = []
+
+    # 1. Drawdown halt
+    if os.environ.get("KELLY_DD_HALT_ENABLED", "0").strip() == "1":
+        dd_max_raw = os.environ.get("KELLY_DD_HALT_MAX", "0.30").strip()
+        try:
+            dd_halt_max = float(dd_max_raw) if dd_max_raw else 0.30
+        except (ValueError, TypeError):
+            dd_halt_max = 0.30
+        dd_halt_max = max(0.01, min(0.95, dd_halt_max))
+
+        rolling_dd = float((pick.get("extra") or {}).get("rolling_dd_30d", 0.0) or 0.0)
+        if rolling_dd > dd_halt_max:
+            pick["dd_halt_triggered"] = True
+            return 0.0
+
+    # 2. Base Kelly sizing
+    p_win = float(stats.get("win_rate", 0.5))
+    avg_win = float(stats.get("avg_win_pct", 3.0))
+    avg_loss = float(stats.get("avg_loss_pct", 3.0))
+    kf = kelly_fraction(p_win, avg_win, avg_loss, fraction=0.25)
+    base_size_usd = kf * portfolio_value
+
+    # 3. Hyro overlay (optional)
+    if os.environ.get("HYRO_RISK_SIZER_ENABLED", "0").strip() == "1":
+        try:
+            trp = float(os.environ.get("HYRO_TARGET_RISK_PCT", "0.75"))
+        except (ValueError, TypeError):
+            trp = 0.75
+        try:
+            pnl = float(os.environ.get("HYRO_TODAY_PNL_PCT", "0.0"))
+        except (ValueError, TypeError):
+            pnl = 0.0
+        hyro_result = _apply_hyro_risk_sizer(pick, portfolio_value, trp, pnl)
+        if hyro_result is not None:
+            return hyro_result
+
+    return base_size_usd
+
+
+# ---------------------------------------------------------------------------
 # Convenience: update shadow log
 # ---------------------------------------------------------------------------
 
@@ -315,6 +453,126 @@ def update_shadow_log(
             json.dump(shadow, fh, indent=2)
     except Exception as exc:  # pragma: no cover
         log.warning("kelly shadow log update failed: %s", exc)
+
+
+# ---------------------------------------------------------------------------
+# Drawdown-halt wrapper (test-facing public API)
+# ---------------------------------------------------------------------------
+
+def _parse_dd_halt_max() -> float:
+    """Parse KELLY_DD_HALT_MAX env; fallback 0.30, clamped to [0.01, 0.95]."""
+    raw = os.environ.get("KELLY_DD_HALT_MAX", "0.30").strip()
+    try:
+        val = float(raw)
+    except (ValueError, TypeError):
+        val = 0.30
+    return max(0.01, min(0.95, val))
+
+
+def _apply_hyro_risk_sizer(
+    pick: dict,
+    legacy_size_usd: float,
+    portfolio_value: float,
+    target_risk_pct: float = 0.75,
+    today_pnl: float = 0.0,
+) -> float:
+    """Apply the Hyro risk-sizer overlay. Returns final USD size.
+
+    Logs WARNING on import or runtime failure and falls back to legacy_size_usd.
+    Sets pick["hyro_size_usd"] on success, pick["hyro_reject_reasons"] on reject.
+    """
+    try:
+        from tools.hyrotrader_risk_sizer import size_pick as _hyro_size  # type: ignore
+    except (ImportError, AttributeError) as exc:
+        log.warning(
+            "Hyro overlay import failed — falling back to legacy Kelly sizing. "
+            "ImportError: %s",
+            exc,
+        )
+        return legacy_size_usd
+
+    try:
+        result = _hyro_size(
+            pick,
+            account_balance=portfolio_value,
+            target_risk_pct=target_risk_pct,
+            todays_realized_pnl_pct=today_pnl,
+        )
+        # Hyro rejects: passed=False, reject_reasons populated
+        if not result.get("passed", True):
+            pick["hyro_reject_reasons"] = result.get("reject_reasons", [])
+            return 0.0
+        hyro_usd = float(result.get("size_usd", legacy_size_usd))
+        pick["hyro_size_usd"] = hyro_usd
+        return min(legacy_size_usd, hyro_usd)
+    except Exception as exc:
+        log.warning(
+            "Hyro size_pick raised %s — falling back to legacy Kelly sizing. "
+            "RuntimeError: %s",
+            type(exc).__name__,
+            exc,
+        )
+        return legacy_size_usd
+
+
+def compute_position_size(
+    pick: dict,
+    stats: dict,
+    active_picks: list | None = None,
+    portfolio_value: float = 10_000.0,
+    fraction: float = 0.25,
+) -> float:
+    """Compute Kelly position size (USD) with drawdown-halt guard and Hyro overlay.
+
+    Args:
+        pick:            Pick dict; reads pick["extra"]["rolling_dd_30d"].
+        stats:           {"win_rate": float, "avg_win_pct": float, "avg_loss_pct": float}.
+        active_picks:    Reserved for concentration-cap callers (not used here).
+        portfolio_value: Total account equity in USD (default 10,000).
+        fraction:        Kelly multiplier (default 0.25).
+
+    Returns:
+        Position size in USD (0.0 = no trade).
+        Sets pick["dd_halt_triggered"] = True when DD halt fires.
+
+    Env vars:
+        KELLY_DD_HALT_ENABLED:  "1" to enable drawdown halt (default "0").
+        KELLY_DD_HALT_MAX:      max 30d rolling drawdown before halt (default "0.30").
+                                Invalid values fall back to 0.30; clamped to [0.01, 0.95].
+        HYRO_RISK_SIZER_ENABLED:"1" to enable the Hyro overlay (default "0").
+    """
+    # ── Drawdown-halt guard ──
+    if os.environ.get("KELLY_DD_HALT_ENABLED", "0") == "1":
+        dd_max = _parse_dd_halt_max()
+        rolling_dd = float((pick.get("extra") or {}).get("rolling_dd_30d", 0.0))
+        if rolling_dd >= dd_max:
+            pick["dd_halt_triggered"] = True
+            return 0.0
+
+    # ── Compute legacy Kelly size ──
+    _merged = dict(pick)
+    _merged["win_rate"] = stats.get("win_rate")
+    _merged["avg_win_pct"] = stats.get("avg_win_pct")
+    _merged["avg_loss_pct"] = stats.get("avg_loss_pct")
+    sized = size_pick(_merged, bankroll=portfolio_value, fraction=fraction)
+    for k in ("kelly_f", "kelly_size_pct", "kelly_size_usdc", "kelly_edge", "kelly_method"):
+        if k in sized:
+            pick[k] = sized[k]
+    legacy_usd = sized.get("kelly_size_usdc", 0.0)
+
+    # ── Optional Hyro overlay ──
+    if os.environ.get("HYRO_RISK_SIZER_ENABLED", "0") == "1":
+        try:
+            trp = float(os.environ.get("HYRO_TARGET_RISK_PCT", "0.75"))
+        except (ValueError, TypeError):
+            trp = 0.75
+        try:
+            pnl = float(os.environ.get("HYRO_TODAY_PNL_PCT", "0.0"))
+        except (ValueError, TypeError):
+            pnl = 0.0
+        return _apply_hyro_risk_sizer(pick, legacy_usd, portfolio_value, trp, pnl)
+
+    return legacy_usd
 
 
 # ---------------------------------------------------------------------------
