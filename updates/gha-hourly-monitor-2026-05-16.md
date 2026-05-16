@@ -33,3 +33,36 @@
 
 ---
 _Status changed from RED (2026-05-15 06:00Z) → DEGRADED (2026-05-16 05:00Z). Commit triggered._
+
+## 06:00 UTC
+
+**Verdict:** DEGRADED _(unchanged from 05:00Z)_
+
+**Main CI Tests (last meaningful runs):**
+| PR | Merged | test(3.11) | test(3.12) | Notes |
+|---|---|---|---|---|
+| #1094 feat/m051-pick-candidate-gen | 01:52Z | FAILURE ❌ | CANCELLED ❌ | Most recent code PR to main |
+| #1090 fix/audit P0/P1 banner | 00:57Z | FAILURE ❌ | CANCELLED ❌ | |
+| #1088 fix/ci walkforward-gate diff-aware | 00:31Z | FAILURE ❌ | CANCELLED ❌ | |
+
+> PR #1097 (the branch that passed CI Tests cleanly at 05:00Z analysis) is no longer open or present in recent merged PRs — it appears closed without merging. No code-touching PR has landed on main with a passing CI Tests run. The DEGRADED verdict stands; cannot promote to GREEN until a code-touching PR passes CI Tests and merges.
+
+> Main branch commits since 05:31Z are all `[skip ci]` bot commits (ML tracker, Hermes Agent docs, Conviction Picks). No CI Tests triggered on main directly.
+
+**Chronic workflows:**
+
+| Workflow | Evidence | Verdict |
+|---|---|---|
+| Gitleaks secret scan | Cancelled on every PR sampled: #1100, #1094, #1090 (and #1096–#1099 per 05:00Z report). 0 successes in 8+ runs sampled. | **CHRONIC** ⚠️ (unchanged) |
+
+**Open PRs RED:** none with CI Tests failure
+
+> PR #1100 (audit/hourly-05z — auto-generated audit tracking PR): no CI Tests check runs triggered (docs/reports-only branch). Checks present: Gitleaks=cancelled, Grep-for-passwords=success, scan=success. Not actionable.
+
+**Action required:**
+1. **Author/operator (carry-over from 05:00Z):** A code-touching PR needs to open against current main and pass CI Tests to confirm the suite is green — without this confirmation main's CI status remains ambiguous. Target: any of the in-flight feature branches.
+2. **Operator (carry-over):** Diagnose and fix `Gitleaks secret scan` chronic cancellations — 0 successes across 8+ consecutive runs is a sustained secret-scan coverage gap.
+3. **No new escalations this hour.**
+
+---
+_Verdict unchanged DEGRADED. No commit (Step 5: only commit on verdict change)._

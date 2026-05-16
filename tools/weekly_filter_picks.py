@@ -1,8 +1,8 @@
 """
 Weekly Elite Pick Filter — outputs recommended picks for real-money consideration.
 
-Elite filter: system must be in ELITE_SYSTEMS whitelist, confidence >= MIN_CONFIDENCE,
-risk_reward >= MIN_RR, asset class must be real-money ready.
+Backed by OOS-validated edge filters in audit_trail/edge_filters.py
+(5000-pick dataset, chronological 70/30 IS/OOS split, 500-iter bootstrap CI).
 
 Usage:
     python tools/weekly_filter_picks.py

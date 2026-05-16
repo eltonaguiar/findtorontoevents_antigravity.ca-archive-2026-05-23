@@ -64,6 +64,7 @@ jobs:
             --cov=alpha_engine --cov=audit_trail --cov=tools \
             --cov-report=xml:coverage.xml \
             --cov-report=term-missing:skip-covered \
+            --cov-fail-under=40 \
             --no-cov-on-fail
 
       - name: Upload test results

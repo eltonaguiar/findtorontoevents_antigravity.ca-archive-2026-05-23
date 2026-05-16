@@ -1,0 +1,414 @@
+{
+  "filters": [
+    {
+      "asset_class": "EQUITY",
+      "concentration": {
+        "honest_label": "EQUITY edge = Classic Momentum on AMD (12% of class PnL)",
+        "tier": "OK",
+        "top_share_pct": 11.62,
+        "top_strategy": "Classic Momentum",
+        "top_symbol": "AMD"
+      },
+      "failures": [],
+      "filter": {
+        "asset_class": "EQUITY",
+        "max_position_pct": 1.0,
+        "max_position_usd": 100.0,
+        "preferred_strategy": "Classic Momentum",
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": 0.271894,
+          "kelly_f": 0.04625,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 4.625,
+          "kelly_size_usdc": 462.5
+        },
+        "operational_usd": 100.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 4.625,
+        "quarter_kelly_usd": 462.5
+      },
+      "metrics": {
+        "avg_loss": 3.3,
+        "avg_win": 4.85,
+        "expectancy": 0.9,
+        "profit_factor": 1.56,
+        "resolved_n": 425,
+        "total_pnl_pct": 381.45,
+        "win_rate": 51.5
+      },
+      "readiness": {
+        "gate_state": "ACTIVE",
+        "sizing_allowed": true,
+        "tier_vs_charter": "T2_CHARTER_MET"
+      },
+      "verdict": "FILTER_READY_SMALL_SIZE",
+      "walkforward": {
+        "folds": 8,
+        "oos_sharpe": 7.72,
+        "oos_wr": 62.2,
+        "worst_fold_wr": 42.5
+      }
+    },
+    {
+      "asset_class": "COMMODITY",
+      "concentration": {
+        "honest_label": "COMMODITY edge = cot_positioning on CT=F (75% of class PnL)",
+        "tier": "WARN",
+        "top_share_pct": 75.24,
+        "top_strategy": "cot_positioning",
+        "top_symbol": "CT=F"
+      },
+      "failures": [
+        "concentration_WARN",
+        "readiness_sizing_blocked"
+      ],
+      "filter": {
+        "asset_class": "COMMODITY",
+        "max_position_pct": 0.0,
+        "max_position_usd": 0.0,
+        "preferred_strategy": null,
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": 0.584321,
+          "kelly_f": 0.095423,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 9.5423,
+          "kelly_size_usdc": 954.23
+        },
+        "operational_usd": 0.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 9.5423,
+        "quarter_kelly_usd": 954.23
+      },
+      "metrics": {
+        "avg_loss": 3.24,
+        "avg_win": 4.96,
+        "expectancy": 1.89,
+        "profit_factor": 2.57,
+        "resolved_n": 337,
+        "total_pnl_pct": 639.03,
+        "win_rate": 62.6
+      },
+      "readiness": {
+        "gate_state": "MONITORING",
+        "sizing_allowed": false,
+        "tier_vs_charter": "RENAISSANCE_TIER"
+      },
+      "verdict": "RESEARCH_ONLY",
+      "walkforward": {
+        "folds": null,
+        "oos_sharpe": null,
+        "oos_wr": null,
+        "worst_fold_wr": null
+      }
+    },
+    {
+      "asset_class": "ETF",
+      "concentration": {
+        "honest_label": "ETF edge = intermarket-flow-scout on XLE (20% of class PnL)",
+        "tier": "OK",
+        "top_share_pct": 19.74,
+        "top_strategy": "intermarket-flow-scout",
+        "top_symbol": "XLE"
+      },
+      "failures": [
+        "PF<1.5",
+        "readiness_sizing_blocked"
+      ],
+      "filter": {
+        "asset_class": "ETF",
+        "max_position_pct": 0.0,
+        "max_position_usd": 0.0,
+        "preferred_strategy": null,
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": 0.137765,
+          "kelly_f": 0.034577,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 3.4577,
+          "kelly_size_usdc": 345.77
+        },
+        "operational_usd": 0.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 3.4577,
+        "quarter_kelly_usd": 345.77
+      },
+      "metrics": {
+        "avg_loss": 2.55,
+        "avg_win": 2.54,
+        "expectancy": 0.35,
+        "profit_factor": 1.32,
+        "resolved_n": 107,
+        "total_pnl_pct": 37.16,
+        "win_rate": 57.0
+      },
+      "readiness": {
+        "gate_state": "MONITORING",
+        "sizing_allowed": false,
+        "tier_vs_charter": "T3_ELIGIBLE"
+      },
+      "verdict": "RESEARCH_ONLY",
+      "walkforward": {
+        "folds": 5,
+        "oos_sharpe": 9.184,
+        "oos_wr": 75.0,
+        "worst_fold_wr": 70.0
+      }
+    },
+    {
+      "asset_class": "CRYPTO",
+      "concentration": {
+        "honest_label": "CRYPTO edge = luxalgo_confluence on BTCUSDT (9% of class PnL)",
+        "tier": "OK",
+        "top_share_pct": 9.42,
+        "top_strategy": "luxalgo_confluence",
+        "top_symbol": "BTCUSDT"
+      },
+      "failures": [
+        "PF<1.5",
+        "WR<50",
+        "readiness_sizing_blocked",
+        "bad_worst_fold"
+      ],
+      "filter": {
+        "asset_class": "CRYPTO",
+        "max_position_pct": 0.0,
+        "max_position_usd": 0.0,
+        "preferred_strategy": null,
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": 0.165837,
+          "kelly_f": 0.027508,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 2.7508,
+          "kelly_size_usdc": 275.08
+        },
+        "operational_usd": 0.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 2.7508,
+        "quarter_kelly_usd": 275.08
+      },
+      "metrics": {
+        "avg_loss": 2.09,
+        "avg_win": 3.15,
+        "expectancy": 0.35,
+        "profit_factor": 1.31,
+        "resolved_n": 7885,
+        "total_pnl_pct": 2730.93,
+        "win_rate": 46.5
+      },
+      "readiness": {
+        "gate_state": "MONITORING",
+        "sizing_allowed": false,
+        "tier_vs_charter": "T3_ELIGIBLE"
+      },
+      "verdict": "RESEARCH_ONLY",
+      "walkforward": {
+        "folds": 54,
+        "oos_sharpe": 1.743,
+        "oos_wr": 45.7,
+        "worst_fold_wr": 26.0
+      }
+    },
+    {
+      "asset_class": "FOREX",
+      "concentration": {
+        "honest_label": "FOREX edge = cta_fx_multifactor on USDJPY=X (40% of class PnL)",
+        "tier": "OK",
+        "top_share_pct": 39.75,
+        "top_strategy": "cta_fx_multifactor",
+        "top_symbol": "USDJPY=X"
+      },
+      "failures": [
+        "PF<1.5",
+        "expectancy<=0",
+        "readiness_sizing_blocked"
+      ],
+      "filter": {
+        "asset_class": "FOREX",
+        "max_position_pct": 0.0,
+        "max_position_usd": 0.0,
+        "preferred_strategy": null,
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": -0.063262,
+          "kelly_f": 0.0,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 0.0,
+          "kelly_size_usdc": 0.0
+        },
+        "operational_usd": 0.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 0.0,
+        "quarter_kelly_usd": 0.0
+      },
+      "metrics": {
+        "avg_loss": 0.8,
+        "avg_win": 0.57,
+        "expectancy": -0.05,
+        "profit_factor": 0.86,
+        "resolved_n": 311,
+        "total_pnl_pct": -15.34,
+        "win_rate": 54.7
+      },
+      "readiness": {
+        "gate_state": "DISABLED",
+        "sizing_allowed": false,
+        "tier_vs_charter": "SUB_T2"
+      },
+      "verdict": "RESEARCH_ONLY",
+      "walkforward": {
+        "folds": null,
+        "oos_sharpe": null,
+        "oos_wr": null,
+        "worst_fold_wr": null
+      }
+    },
+    {
+      "asset_class": "BOND",
+      "concentration": {
+        "honest_label": "BOND edge = betting-against-beta on TLT (79% of class PnL)",
+        "tier": "WARN",
+        "top_share_pct": 78.92,
+        "top_strategy": "betting-against-beta",
+        "top_symbol": "TLT"
+      },
+      "failures": [
+        "n<100",
+        "PF<1.5",
+        "expectancy<=0",
+        "concentration_WARN",
+        "readiness_sizing_blocked",
+        "bad_worst_fold"
+      ],
+      "filter": {
+        "asset_class": "BOND",
+        "max_position_pct": 0.0,
+        "max_position_usd": 0.0,
+        "preferred_strategy": null,
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": -0.155549,
+          "kelly_f": 0.0,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 0.0,
+          "kelly_size_usdc": 0.0
+        },
+        "operational_usd": 0.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 0.0,
+        "quarter_kelly_usd": 0.0
+      },
+      "metrics": {
+        "avg_loss": 0.91,
+        "avg_win": 0.5,
+        "expectancy": -0.14,
+        "profit_factor": 0.66,
+        "resolved_n": 11,
+        "total_pnl_pct": -1.53,
+        "win_rate": 54.5
+      },
+      "readiness": {
+        "gate_state": "MONITORING",
+        "sizing_allowed": false,
+        "tier_vs_charter": "INSUFFICIENT_SAMPLE"
+      },
+      "verdict": "RESEARCH_ONLY",
+      "walkforward": {
+        "folds": 8,
+        "oos_sharpe": 16.224,
+        "oos_wr": 56.2,
+        "worst_fold_wr": 0.0
+      }
+    },
+    {
+      "asset_class": "FUTURES",
+      "concentration": {
+        "honest_label": "FUTURES edge = futures_bb_mean_reversion on CT=F (100% of class PnL)",
+        "tier": "BLOCK",
+        "top_share_pct": 100.0,
+        "top_strategy": "futures_bb_mean_reversion",
+        "top_symbol": "CT=F"
+      },
+      "failures": [
+        "n<100",
+        "PF<1.5",
+        "concentration_BLOCK",
+        "readiness_sizing_blocked"
+      ],
+      "filter": {
+        "asset_class": "FUTURES",
+        "max_position_pct": 0.0,
+        "max_position_usd": 0.0,
+        "preferred_strategy": null,
+        "status": "OPEN"
+      },
+      "kelly": {
+        "charter_cap_pct": 1.0,
+        "details": {
+          "kelly_edge": 0.0,
+          "kelly_f": 0.0,
+          "kelly_method": "discrete",
+          "kelly_size_pct": 0.0,
+          "kelly_size_usdc": 0.0
+        },
+        "operational_usd": 0.0,
+        "portfolio_value": 10000.0,
+        "quarter_kelly_pct": 0.0,
+        "quarter_kelly_usd": 0.0
+      },
+      "metrics": {
+        "avg_loss": 0,
+        "avg_win": 8.45,
+        "expectancy": 8.45,
+        "profit_factor": null,
+        "resolved_n": 2,
+        "total_pnl_pct": 16.89,
+        "win_rate": 100.0
+      },
+      "readiness": {
+        "gate_state": "MONITORING",
+        "sizing_allowed": false,
+        "tier_vs_charter": "INSUFFICIENT_SAMPLE"
+      },
+      "verdict": "RESEARCH_ONLY",
+      "walkforward": {
+        "folds": null,
+        "oos_sharpe": null,
+        "oos_wr": null,
+        "worst_fold_wr": null
+      }
+    }
+  ],
+  "gates": {
+    "min_profit_factor": 1.5,
+    "min_resolved_n": 100,
+    "min_win_rate": 50.0,
+    "min_worst_fold_wr": 40.0,
+    "swing_position_cap_pct": 1.0
+  },
+  "generated_at": "2026-05-16T05:11:33+00:00",
+  "portfolio_value": 10000.0,
+  "source": "audit_dashboard\\data\\dashboard_data.json",
+  "source_age_hours": 1.1188610472222222,
+  "source_generated_at": "2026-05-16T04:04:25.838063+00:00"
+}
