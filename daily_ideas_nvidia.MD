@@ -47,3 +47,36 @@ This document outlines suggested areas to investigate in the GitHub repository f
 - Prioritize the implementation of GPU-enabled CI jobs for critical test suites.
 - Securely integrate `DB_PASS_STOCKS` and `DB_PASS_BACKTESTS` environment variables into workflows.
 - Begin experimenting with RAPIDS or cuDF for accelerated data preprocessing.
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Honest Assessment of NVIDIA Ideas
+
+Most items in this file are **low-priority infra-for-infra** relative to the current system state. Per the Wire-Up Rule (`docs/HEDGE_LIBS_LEVERAGE_AUDIT_2026_04_22.md`): breadth-only contributions that lack a production caller are rejected.
+
+| Suggestion | Verdict | Rationale |
+|---|---|---|
+| CUDA kernels in GitHub Actions | DROP | GH Actions runners don't have NVIDIA GPUs; cost prohibitive; zero production caller |
+| RAPIDS cuDF for preprocessing | PARK | Interesting but 0 production path. System is Python/pandas-native. Add only if `dashboard_generator.py` preprocessing becomes a bottleneck (currently ~35 min; target ~20 min) |
+| MySQL MEMORY engine | CONSIDER | Could speed up hot query paths for `trading_picks` table; no GPU required. Add to index audit backlog |
+| GPU-enabled test suites | DROP | No ML inference in CI hot path; all model inference is pre-computed |
+| NGC containers | DROP | Container overhead for GH Actions; no GPU runners available |
+| Windows Credential Manager | ✅ RELEVANT | Already using Windows env vars for `DB_PASS_STOCKS`/`DB_PASS_BACKTESTS`. Add rotation cadence. |
+| NVML GPU monitoring | DROP | No GPU workload in production pipeline |
+
+### What IS Worth Keeping from This File
+
+**Credential rotation cadence:** The reminder to "rotate credentials regularly and audit access logs" is legitimate. `ejaguiar1_stocks` password `stocks123` was committed in git history (PR #1086 — P0 Security finding). User must rotate `ejaguiar1_stocks` MySQL password before any other DB work.
+
+**Property-based testing (Hypothesis):** Suggestion for `hypothesis` library in test suites is valid for quality_gates edge-case testing. Low priority but real value.
+
+### Actionable Replacement Priorities for NVIDIA Ideas Budget
+
+If time and focus that would go into GPU/CUDA work is reallocated, higher-ROI items in the same "infrastructure" bucket:
+
+1. **Remove mysql-trading-sync.yml silent-fail** (XS, 5 min) → catches DB outages instantly
+2. **Schema drift watchdog** (S, 3h) → prevents silent regressions
+3. **MySQL index audit on `trading_picks`** (M, 1 day) → 5-10× query speedup without GPU
+4. **Rotate `ejaguiar1_stocks` MySQL password** (S, user action) → P0 Security

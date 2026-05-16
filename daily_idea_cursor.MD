@@ -161,6 +161,50 @@ This order yields the fastest reduction in silent failures while improving trust
 
 ---
 
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Shipped vs. Open — Cursor Idea Scorecard
+
+| Idea | Status | Notes |
+|---|---|---|
+| **Idea 1 — DB Freshness Guardian** | ✅ SHIPPED | `.github/workflows/db-freshness-guardian.yml` hourly cron live |
+| **Idea 2 — Schema Drift Audit** | 🔄 OPEN | No workflow found yet; high value |
+| **Idea 3 — Cross-DB Consistency** | ✅ SHIPPED | `.github/workflows/cross-db-audit.yml` daily cron live |
+| **Idea 4 — SQL Anomaly Detectors** | 🔄 OPEN | `tools/mysql_prediction_anomaly_scanner.py` not yet shipped |
+| **Idea 5 — Stale Model/Strategy Gate** | 🔄 OPEN | No dormancy monitor yet |
+| **Idea 6 — Query Performance Budget** | 🔄 OPEN | Index audit blocked (MySQL access from current IP) |
+| **Idea 7 — Backtest Reproducibility** | 🔄 OPEN | High value; no implementation yet |
+| **Idea 8 — DB Connection Preflight** | ✅ PARTIAL | Connectivity smoke-test exists; shared module not standardized |
+| **Idea 9 — Score-Confidence Calibration** | 🔄 OPEN | `at_confidence_calibration` table not yet created |
+| **Idea 10 — Weekly Edge Reliability Report** | ✅ SHIPPED | `tools/filter_generator.py` + `reports/weekly_filter_*.md` via money-maker-readyv2 skill |
+
+### High-Value Remaining Items
+
+**Schema Drift Audit (Idea 2) — Highest Remaining Value**
+- Pro: Silent schema changes have caused prior production breakages. A nightly snapshot + drift diff against a committed baseline in `schemas/` catches regressions before the dashboard generator fails.
+- Con: Requires MySQL `information_schema` access from GH Actions; `DB_PASS_STOCKS` secret must be valid. Low coding effort (~2h) once secrets confirmed.
+- **Action:** Ship `.github/workflows/schema-drift-audit.yml` calling `tools/db_schema_snapshot.py`; commit baseline to `schemas/ejaguiar1_stocks_baseline.json`.
+
+**Score-Confidence Calibration (Idea 9) — Directly Impacts Real Money**
+- Pro: CRYPTO/ETF confidence inversion is confirmed (ρ negative). An `at_confidence_calibration` table with bucket-level `actual_wr` vs `expected_wr` makes the inversion visible in the dashboard and auto-quarantines on `calibration_gap < -50pp`.
+- Con: Requires `at_pick_outcomes` table first (blocked by `DB_PASS_BACKTESTS` GH secret).
+- **Action (blocked on user):** Add `DB_PASS_BACKTESTS` GH secret → then ship `at_confidence_calibration` table + cron.
+
+**SQL Anomaly Detectors (Idea 4) — Medium Priority**
+- Pro: Catches inverted confidence, direction conflicts, silent-dead strategies via direct SQL query rather than JSON parsing. No new dependencies.
+- Con: Low urgency since daily `dashboard_data.json` already surfaces most anomalies.
+- **Action:** Ship `tools/mysql_prediction_anomaly_scanner.py` with 4 query classes; add to weekly edge report.
+
+**Enhancements A-D (§5 bottom section)**
+- Model registry metadata (`trained_at`, `feature_set_version`): Pro: essential for decay detection. Con: requires `at_model_registry` table + backfill.
+- Drawdown-based throttle policy: Pro: already partially enforced via hedge_fund_quality_gate MDD checks. Con: not yet per-system throttle.
+- Per-class min-sample gates before promotion: ✅ ALREADY ENFORCED via `quality_gates.py` charter floors.
+
+### Critical Blocker (User Action Required)
+`DB_PASS_BACKTESTS` is not confirmed in GitHub secrets. This single missing secret blocks Ideas 2 (partially), 9, and the `at_pick_outcomes` + `at_predictor_scorecard` tables. **Estimated unblock value: 4 P0/P1 items.**
+
+---
+
 ## Enhancement package to include in next execution cycle
 
 ### A) Reliability enhancements

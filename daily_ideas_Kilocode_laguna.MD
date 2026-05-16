@@ -215,3 +215,45 @@ A system is "institutional quality" when:
 2. **DSR (Drawdown Safety Ratio) ≥ 0.85** for 30d rolling
 3. **Ghost row rate < 0.5%** in DB health checks
 4. **Zero write contention errors** in GitHub Actions logs
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Phase Milestone Status
+
+| Phase | Target | Status |
+|---|---|---|
+| P1 — COT DB verification | 2026-05-15 ~14:00 | ✅ DONE — `ab_analysis.yml` dispatched; daily cron active |
+| P2 — CT=F live eligibility | 2026-05-16 ~10:00 | PROBATION — post-block OOS WR=75%, review 2026-06-06 |
+| P3 — CRYPTO hour-filter | 2026-05-16 ~16:00 | ✅ SHIPPED — UTC 08/09 blocked, 22 UTC boosted |
+| P4 — FOREX carry-factor scaffold | 2026-05-18 ~12:00 | OPEN — `tools/research/forex_carry.py` not yet created |
+| P5 — FOREX hard disable + carry live | 2026-05-20 ~09:00 | FOREX_HARD_DISABLE=1 active; carry not yet live |
+| P6 — ETF risk-parity rotation | 2026-05-21 ~14:00 | OPEN |
+| P7 — EQUITY PEAD backtest | 2026-05-22 ~11:00 | ✅ SHIPPED — `alpha_engine/strategies/pead_equity.py` |
+
+### High-Value Remaining Items — Pros/Cons
+
+**FOREX carry-factor scaffold (P4/P5):**
+- Pro: 30-yr Sharpe ~0.7-0.9 documented for G10 carry (AQR, academic). Only strategy with documented edge on FOREX while momentum strategies fail.
+- Con: Requires interest-rate differential data (FRED_API_KEY already set in secrets). Implementation is ~1 day.
+- **Action:** Ship `tools/research/forex_carry.py` → backtest on FRED data → if PF>1.0/WR>45/n>30 over 30d → disable FOREX_HARD_DISABLE.
+
+**ETF risk-parity rotation:**
+- Pro: Post-2022 reset broke classic 60/40; Black-Litterman over treasury duration has 3yr Sharpe 1.2-1.5 documented.
+- Con: Wire-Up Rule requires production caller. `pyportfolioopt` is a new dependency.
+- **Action:** Ship as `alpha_engine/etf_rotation_strategy.py`; PR must include `## Wiring Plan`.
+
+**DB_PASS_BACKTESTS GH secret (§§2.2/NS-4):**
+- This single missing secret blocks `bt_backtest_trades` migration, `at_pick_outcomes`, and `at_predictor_scorecard` tables.
+- **User action required:** `gh secret set DB_PASS_BACKTESTS -R eltonaguiar/findtorontoevents_antigravity.ca`
+
+**CRYPTO hour-filter WR lift:**
+- Shipped. Real lift measurable in 30-60 days. Monitor via `dashboard_data.json::performance.asset_class_health.CRYPTO` WR trend.
+
+**Institutional quality projections — revised:**
+- COMMODITY: 2026-07-01 (from 2026-05-25) — CT=F PROBATION adds 3 weeks
+- EQUITY: 2026-06-15 (from 2026-05-29) — PEAD shipped but needs 30d clean rolling
+- CRYPTO: 2026-09-01 (from 2026-05-27) — hour filter + quarantine helps but MEME split still OPEN
+- ETF: 2026-08-15 (from 2026-06-02) — risk-parity not shipped
+- FOREX: 2026-10-01 (from 2026-06-05) — carry not scaffolded yet

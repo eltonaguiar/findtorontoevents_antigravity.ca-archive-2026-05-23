@@ -960,6 +960,54 @@ Delivery Notes
 #10 :
 consider the techniques within C:\findtorontoevents_antigravity.ca\DAILY_IDEAS_PROMPTS.MD  inspect https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/  and/or mysql.50webs.com -->eajaguiar1_stocks / ejaguiar1_backtests and look for areas where we can improve our statistical edge and prediction quality per asset class or overal with safety gates, blocked symbols, etc..  and consider what criteria to use to consider to unblock a symbol that maybe had its performance tanked and now is a suitable candiddate once more.
 
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Prompt Suite Assessment — Which Are High-Value Now
+
+This file is a prompt library, not a plan. The prompts themselves are well-crafted. Here is which to run NOW vs. which to park:
+
+| Prompt | Source | Value Now | Why |
+|---|---|---|---|
+| **#4 edge-monitoring CI job (`edge-monitor.yml`)** | Mercury | HIGH | Nightly edge scores + 10%/15% change alerts are exactly what `ab_analysis.yml` already does for COMMODITY. Extend to ALL asset classes. |
+| **#2 Statistical edge per asset class SQL** | Cerebras | HIGH | Run against live `ejaguiar1_backtests` to get current ground truth. Feed into dashboard weekly. |
+| **#3 System-health diagnostic** | Mercury Prompt 1 | HIGH | Run immediately when debugging a class drop. Template already valid. |
+| **#4 Failing strategy analysis** | Cerebras | HIGH | Run against FOREX/CRYPTO drag systems quarterly. |
+| **#5 Meta: what else can we do?** | Cerebras | MEDIUM | Park until T2 graduation of 2 classes; then revisit for expansion |
+| **#5 Swarm continuous-learning loop** | Mercury | MEDIUM | Already partially implemented via swarm_v2 + ab_analysis; wire the missing meta-optimizer |
+| **#7 Data quality + anomaly detection** | Mercury | HIGH | Run immediately against `ejaguiar1_stocks` for gap detection |
+| **#10 Symbol unblock criteria** | Prompt #10 | HIGH | See below |
+
+### Prompt #10 — Symbol Unblock Criteria (Concrete Implementation)
+
+Current state: blocked symbols include AAPL (un-banned 2026-05-16), CVX (PROBATION), CT=F (PROBATION). Re-add criteria should be:
+
+**For symbol PROBATION → ACTIVE:**
+- Forward WR ≥ 55% post-block (verified from `closed_picks.json`, not backtest)
+- n ≥ 30 post-block closed picks (sample credibility)
+- PF ≥ 1.0 post-block
+- No resolver artifacts (check `alpha_engine/data/ml_health_status.json`)
+- For EQUITY: `forward_validated=True` flag in hedge_fund_quality_gate
+
+**For fully blocked symbol → PROBATION:**
+- One of: (a) `MUTATION_THREE_AXIS_PROTOCOL.md` shows mutant variant with positive edge, (b) underlying source system moved from BLOCKED to ACTIVE/PARTIAL_MUTATION, (c) symbol appears in a new source system with clean track record n≥20
+
+**Current PROBATION symbols:**
+- CVX: review 2026-05-30 (WR=75%, PF=3.48, n=12 post-block — needs n≥30)
+- CT=F: review 2026-06-06 (post-block OOS WR=75% — but in COMMODITY, not standalone)
+
+### Top 3 Prompts to Execute This Week
+
+**Priority 1 — Run Prompt #2 (SQL edge detection) against `ejaguiar1_backtests`:**
+This directly answers "where is the edge" with current data. Output: ranked table of `strategy_id × asset_class × edge_score`. Use as input to weekly filter.
+
+**Priority 2 — Run Prompt #4 (CI edge monitor) and extend `ab_analysis.yml`:**
+Current `ab_analysis.yml` only covers COMMODITY `multi_asset_cot`. Extend to run edge-score queries for all 6 classes on each push. Alert if any class edge-score drops >10%.
+
+**Priority 3 — Run Prompt #7 (data quality scanner) against `ejaguiar1_stocks`:**
+Ghost rows, duplicate close events, impossible PnL values — these directly inflate WR/PF stats. Run `tools/mysql_prediction_anomaly_scanner.py` (once shipped) on a monthly schedule.
+
 #11 PER KIMI CODE AGENT SWARM:
 Let me create a comprehensive prompt library and strategic improvement plan for you.
 Here's your complete Agent Prompt Library — 20 production-ready prompts organized by priority.

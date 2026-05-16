@@ -517,3 +517,63 @@ Before any asset class is promoted to `LIVE_ELIGIBLE`, the following MUST pass:
 - Deploy as `audit_dashboard/v2/index.html` → routes to findtorontoevents.ca/audit/v2
 - Add "Paper Trade Mode" banner for classes below T2 (FOREX, BOND, CRYPTO class-wide)
 - Exact real filters for "winning" picks: see `tools/edge_analysis/asset_class_edge_registry.py`
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Area 1 (MySQL Schema Hardening) — Status
+
+| Item | Priority | Status | Notes |
+|---|---|---|---|
+| **1.1 Backtest DB split** | P0 | BLOCKED | `DB_PASS_BACKTESTS` not in GH secrets — user action required |
+| **1.2 `at_pick_outcomes` table** | P0 | BLOCKED | Same blocker |
+| **1.3 `at_confidence_calibration` table** | P1 | OPEN | No blocker once 1.2 ships; high value |
+
+### Area 2 (GitHub Actions Reliability) — Status
+
+| Item | Status | Notes |
+|---|---|---|
+| **2.1 MySQL sync silent-fail removal** | 🔄 OPEN | Still has `\|\| echo "non-fatal"` on line 43 of mysql-trading-sync.yml |
+| **2.2 Prediction quality tracker MySQL mode** | 🔄 OPEN | Still writes to JSON; blocked on DB_PASS_STOCKS validity |
+| **2.3 Verify predictions MySQL backfill** | 🔄 OPEN | — |
+
+**Highest-value quick win:** Remove silent-fail from `mysql-trading-sync.yml` line 43. Zero dependency on DB_PASS_BACKTESTS. Catches DB outages instead of swallowing them. **Effort: XS (5 min edit).**
+
+### Area 3 (Prediction System New Capabilities) — Status
+
+| Item | Status |
+|---|---|
+| **3.1 MySQL-driven swarm pick resolver** | OPEN — `swarm_picks` table spec complete in this doc; not created |
+| **3.2 Per-asset predictor scorecard** | OPEN — `at_predictor_scorecard` spec complete; not created |
+| **3.3 MySQL prediction anomaly scanner** | OPEN — `tools/mysql_prediction_anomaly_scanner.py` not yet shipped |
+
+### Appendix B — Current State vs. Projected (2026-05-14)
+
+| Class | Projected PF | Current PF | Delta | Gap Explanation |
+|---|---|---|---|---|
+| COMMODITY | 4.50 | ~2.57 (post-dedup) | Lagging | CT=F dedup fixed; multi_asset_cot elite but class drag from non-COT strategies |
+| EQUITY | 2.20 | 1.56 | Lagging | Factor sleeves (sub-PRs #1019a-c) not merged; PEAD shipped but not yet adding picks |
+| CRYPTO | 3.00 | 1.31 (filtered) | Needs quarantine | MEME split + signal quality ML sub-PRs still open; quarantine shipped |
+| ETF | 1.80 | 1.32 | Lagging | Risk-parity rotation not shipped |
+| BOND | 1.60 | ~0.66 (n=18) | Expected | Scanner wired; need n=200 (months away) |
+| FOREX | 1.40 | 0.27 (blocked) | Hard-disabled | Carry-factor scaffold OPEN; ~6 months to rehab |
+
+### /audit/v2 Integration Plan — Status
+
+KimiCode's assessment (synthetic data) is correct. The integration plan is sound:
+- KimiCode dashboard HTML/CSS/JS shell: **good UI design, wrong data**
+- Real data source: `audit_dashboard/data/dashboard_data.json` ✅
+- `audit/v2` deployment: **OPEN** — `audit_dashboard/v2/index.html` not yet created
+- Paper Trade Mode banner: **OPEN** — needed for FOREX/BOND/CRYPTO class-wide
+- `tools/edge_analysis/asset_class_edge_registry.py`: **needs verification** — may not exist
+
+**Recommended approach for /audit/v2:** Use `tools/edge_filter_engine_v3.py` (KimiCLI session) as the backend data source for v2 dashboard. It already reads real `dashboard_data.json` and outputs per-class verdict JSON. Wire v2 dashboard to `reports/strict_filters_latest.json` for the filter-ready display. **Effort: M (1 day UI + wiring).**
+
+### Critical Path for Next Week
+
+1. **User action:** Add `DB_PASS_BACKTESTS` to GH secrets → unblocks 4 P0/P1 items
+2. **XS fix:** Remove silent-fail from `mysql-trading-sync.yml:43`
+3. **S item:** Ship `at_confidence_calibration` table once `at_pick_outcomes` is created
+4. **M item:** Ship `tools/mysql_prediction_anomaly_scanner.py`
+5. **M item:** Create `audit_dashboard/v2/index.html` using KimiCode shell + real data

@@ -245,3 +245,43 @@ Research surface only. No real-money sizing until:
 - 30d clean rolling for any T2 candidate
 - Friction-adjusted DSR ≥ 0.85
 - mutate-before-kill on FOREX rehab path
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z (3 days post-document)
+
+### Next Steps Status Update
+
+| NS | Description | Status |
+|---|---|---|
+| **NS-A** | Dispatch `ab_analysis.yml` for multi_asset_cot DB verification | ✅ DISPATCHED — run 25973859830 (daily cron active) |
+| **NS-B** | Procure GLASSNODE_API_KEY + CFTC_API_KEY | 🔄 OPEN — user action; unlocks Edges #9, #10 |
+| **NS-C** | BTC UTC-hour filter | ✅ SHIPPED — `quality_gates.py` lines 6645-6682; tests pass |
+| **NS-D** | PEAD on EQUITY top-100 | ✅ SHIPPED — `alpha_engine/strategies/pead_equity.py` |
+| **NS-E** | FOREX hard-disable | ✅ SHIPPED — `FOREX_HARD_DISABLE=1` active |
+
+### Edge Status — Current Reality (2026-05-16)
+
+**Edge #1 (CT=F COT):** CT=F moved to PROBATION — block was correct (rolling WR was 8.3%). Post-block OOS WR=75% on n=43. Probation until 2026-06-06. `multi_asset_cot` class-wide still running; `ab_analysis.yml` runs daily.
+
+**Edge #6 (QMOM/IMOM):** Not yet shipped. EQUITY is T2 confirmed; PEAD is wired first per priority. QMOM still open as backlog.
+
+**Edge #8 (CRYPTO strategy drag):** ✅ SHIPPED — dynamic CRYPTO quarantine live in `quality_gates.py`. `alpha_engine_fast`, `kimi_signal_tracking` quarantined.
+
+**Edge #10 (BTC UTC-hour):** ✅ SHIPPED — death-zone (08-09 UTC) blocked; 22 UTC boosted by +8 score. Estimated WR lift confirmed by gate tests.
+
+**Edge #11 (Funding skew + Glassnode):** Still blocked on `GLASSNODE_API_KEY`. Cost ~$30/mo. User procurement decision.
+
+**Edge #14 (FOREX carry-factor):** OPEN — `tools/research/forex_carry.py` not yet scaffolded. FOREX hard-disabled until this ships and meets PF>1.0/WR>45/n>30 over 30 days.
+
+**Anti-edge #1 (confidence inversion):** ✅ ADDRESSED — M-034 shadow gate + trust_score swap in dashboard HC filter. Confidence no longer used as buy signal for CRYPTO/ETF.
+
+### Remaining High-Value Edges to Ship
+
+1. **Edge #13 (ETF risk-parity rotation):** `pyportfolioopt` wire-up documented; not yet shipped. Post-2022 reset optimal weights differ from classic 60/40. Estimated ETF PF lift: 1.32→2.1. **Effort: M (1 day).**
+
+2. **Edge #9 (Hyperliquid HLP carry replication):** Blocked on CFTC_API_KEY. Once funded-perp funding-rate data is available, scaffold from scratch. **Effort: M after data procurement.**
+
+3. **EQUITY PEAD earnings feed:** `incubator_picks.json` partial. For full PEAD, need real earnings calendar API (Polygon.io free tier or yfinance earnings dates). **Effort: S — check yfinance `ticker.earnings_dates`.**
+
+4. **DBMF/KMLM commodity-momentum replication (Edge #3):** `tools/research/dbmf_replication.py` not yet scaffolded. Pro: institutional-grade CTA replication with $1B+ AUM track record. Con: requires monthly NAV data. **Effort: M.**
