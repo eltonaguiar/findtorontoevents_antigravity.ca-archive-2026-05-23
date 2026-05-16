@@ -1358,11 +1358,11 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     # Lift penalty when GAP_RISK names are removed from EQUITY_SYMBOLS entirely.
     gap_risk_penalized = 0
     try:
-        from alpha_engine.config import GAP_RISK_EQUITY_SYMBOLS as _GAP_RISK_SYMS
+        from alpha_engine.config import is_gap_risk_equity
         for pick in active_picks:
             try:
                 if (str(pick.get("asset_class", "") or "").upper() == "EQUITY"
-                        and str(pick.get("symbol", "") or "").upper() in _GAP_RISK_SYMS):
+                        and is_gap_risk_equity(str(pick.get("symbol", "") or ""))):
                     _current_score = float(pick.get("score", 0) or 0)
                     pick["score"] = max(0, int(_current_score - 6))
                     pick["gap_risk_penalty"] = "gap-risk de-prioritize -6"

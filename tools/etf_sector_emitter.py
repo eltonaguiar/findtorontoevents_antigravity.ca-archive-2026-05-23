@@ -68,7 +68,7 @@ def _load_ohlcv(symbols: list[str], period: str = "1y") -> dict:
         return {}
 
 
-def _normalize_pick(raw: dict, source_system: str = "etf_sector_rotation") -> dict:
+def _normalize_pick(raw: dict, source_system: str = "etf_all_strategies") -> dict:
     """Normalize etf_strategies output to the canonical pick schema."""
     symbol = raw.get("symbol", "UNKNOWN")
     entry = float(raw.get("entry_price", 0))
@@ -183,8 +183,8 @@ def run(dry_run: bool = False) -> dict:
 
     output = {
         "generated_at": _now_iso(),
-        "source_system": "etf_sector_rotation",
-        "strategy": "all_etf_strategies",
+        "source_system": "etf_all_strategies",
+        "strategy": "multi_strategy_aggregate",
         "description": "All ETF strategies: Faber TAA / sector momentum / dual momentum / risk-parity / trend-following",
         "reference": "Faber 2007 TAA; Antonacci 2014 Dual Momentum; Kirby & Ostdiek 2012",
         "wire_up_rule": "opt-in sidecar — 14-day shadow validation before gate promotion",

@@ -378,7 +378,14 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
         import os as _os_pead
         if _os_pead.environ.get("PEAD_EQUITY_ENABLED", "0") not in ("0", "false"):
             from alpha_engine.strategies.pead_equity import generate_pead_signals
-            picks += generate_pead_signals(data.get("earnings_events", []))
+            _earnings = data.get("earnings_events", [])
+            if not _earnings:
+                import logging as _log_pead
+                _log_pead.getLogger("non_crypto_agent").warning(
+                    "PEAD_EQUITY_ENABLED=1 but no earnings_events in data — PEAD will emit 0 picks. "
+                    "Wire an earnings data source (e.g. FRED, Yahoo Finance) to enable PEAD signals."
+                )
+            picks += generate_pead_signals(_earnings)
     except Exception as _pead_exc:
         pass  # fail-open: earnings data may not be available
 
