@@ -619,6 +619,36 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
 }
 
+# Large-cap equity filter — institutional-quality names only (2026-05-15)
+# Splits EQUITY into liquid large-cap vs speculative. Use is_liquid_equity(symbol)
+# before sizing to avoid penny/gap-risk names dragging EQUITY PF.
+# Source: CLAUDE.md Goal #1 + Cursor institutional plan E2.
+LARGE_CAP_EQUITY_SYMBOLS: frozenset[str] = frozenset({
+    "AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "META", "NVDA", "TSLA", "BRK-B",
+    "JPM", "JNJ", "V", "PG", "UNH", "HD", "MA", "DIS", "PYPL", "ADBE",
+    "NFLX", "CRM", "ORCL", "IBM", "INTC", "AMD", "QCOM", "TXN", "AVGO",
+    "BAC", "WFC", "GS", "MS", "C", "AXP", "BLK", "SCHW",
+    "XOM", "CVX", "COP", "SLB", "MPC",
+    "LLY", "MRK", "ABT", "TMO", "DHR", "PFE", "AMGN", "GILD",
+    "SPY", "QQQ", "IWM",  # broad ETFs sometimes scored as equity
+})
+
+GAP_RISK_EQUITY_SYMBOLS: frozenset[str] = frozenset({
+    "NIO", "LCID", "RIVN", "GME", "AMC", "BBBY", "SPCE", "CLOV", "WISH",
+    "PLTR",  # high volatility / low float
+})
+
+
+def is_liquid_equity(symbol: str) -> bool:
+    """Return True if symbol is an institutional-quality large-cap equity."""
+    return symbol.upper() in LARGE_CAP_EQUITY_SYMBOLS
+
+
+def is_gap_risk_equity(symbol: str) -> bool:
+    """Return True if symbol has elevated gap-risk (low float, meme-adjacent)."""
+    return symbol.upper() in GAP_RISK_EQUITY_SYMBOLS
+
+
 # -- Commodities (yfinance tickers) --
 COMMODITY_SYMBOLS: dict[str, dict] = {
     "GC=F":  {"name": "Gold",        "cat": "commodity", "atr_mult_tp": 2.0, "atr_mult_sl": 1.5, "seasonal_bullish": [1, 2, 8, 9]},

@@ -1346,6 +1346,32 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
             ctf_penalized,
         )
 
+    # ── EQUITY gap-risk de-prioritize (2026-05-15) ──
+    # Symbols in GAP_RISK_EQUITY_SYMBOLS (NIO, LCID, RIVN, GME, AMC, PLTR, etc.)
+    # drag EQUITY PF via low-float gap events. Penalty: -6 to score to de-prioritize
+    # without hard-blocking. Does NOT apply to non-EQUITY asset classes.
+    # Lift penalty when GAP_RISK names are removed from EQUITY_SYMBOLS entirely.
+    gap_risk_penalized = 0
+    try:
+        from alpha_engine.config import GAP_RISK_EQUITY_SYMBOLS as _GAP_RISK_SYMS
+        for pick in active_picks:
+            try:
+                if (str(pick.get("asset_class", "") or "").upper() == "EQUITY"
+                        and str(pick.get("symbol", "") or "").upper() in _GAP_RISK_SYMS):
+                    _current_score = float(pick.get("score", 0) or 0)
+                    pick["score"] = max(0, int(_current_score - 6))
+                    pick["gap_risk_penalty"] = "gap-risk de-prioritize -6"
+                    gap_risk_penalized += 1
+            except Exception:
+                pass  # fail-open: never block admission for a single pick
+    except Exception as _gr_exc:
+        log.warning("EQUITY gap-risk penalty failed (fail-open): %s", _gr_exc)
+    if gap_risk_penalized:
+        log.info(
+            "EQUITY gap-risk penalty: %d picks penalized (-6 score, low-float/meme symbols)",
+            gap_risk_penalized,
+        )
+
     # ── Final [0, 100] clamp (safety net) ──
     # Every boost/penalty above may push scores outside the valid range.
     # This MUST be the last scoring operation before the payload is saved.

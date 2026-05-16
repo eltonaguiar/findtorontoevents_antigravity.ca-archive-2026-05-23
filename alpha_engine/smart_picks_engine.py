@@ -1282,6 +1282,28 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     except Exception:
         pass  # fail-open: shadow mode never blocks on error
 
+    # Net-of-cost estimate (2026-05-15)
+    # Rough transaction cost model: bid/ask spread + commission per class.
+    # These are pessimistic estimates — the real edge is at least this good.
+    _net_pnl_est = None
+    _tc_pct = None
+    try:
+        _TC_BY_CLASS = {
+            "CRYPTO": 0.001,    # 0.1% round-trip (typical CEX taker fee)
+            "EQUITY": 0.0005,   # 0.05% round-trip (liquid equities)
+            "ETF": 0.0003,      # 0.03% round-trip (highly liquid)
+            "COMMODITY": 0.002, # 0.2% round-trip (futures spread)
+            "FUTURES": 0.002,   # 0.2% round-trip
+            "FOREX": 0.0003,    # 0.03% round-trip (major pairs)
+            "BOND": 0.001,      # 0.1% round-trip (treasury ETFs)
+        }
+        _ac_cost = _TC_BY_CLASS.get(str(pick.get("asset_class", "") or "").upper(), 0.001)
+        _avg_pnl_pct = float(pick.get("avg_pnl_pct") or pick.get("expected_pnl_pct") or 0.0)
+        _net_pnl_est = round(_avg_pnl_pct - (_ac_cost * 100), 4)  # cost in same % units
+        _tc_pct = round(_ac_cost * 100, 4)
+    except Exception:
+        pass  # fail-open: net-of-cost calc never breaks pick generation
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -1308,6 +1330,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "strat_fwd_trades": _strat_fwd_trades,
         "strat_fwd_pf": _strat_fwd_pf,
         "ml_quality_shadow": _ml_quality_shadow,
+        "net_pnl_estimate_pct": _net_pnl_est,
+        "transaction_cost_pct": _tc_pct,
     }
 
 

@@ -370,6 +370,16 @@ def generate_picks(data: dict[str, pd.DataFrame]) -> list[dict]:
     picks += intermarket_risk_on(data)
     picks += support_resistance_bounce(data)
 
+    # PEAD equity strategy (opt-in via PEAD_EQUITY_ENABLED=1)
+    # Default OFF: needs real earnings dates to be useful; backtest gate not yet cleared.
+    try:
+        import os as _os_pead
+        if _os_pead.environ.get("PEAD_EQUITY_ENABLED", "0") not in ("0", "false"):
+            from alpha_engine.strategies.pead_equity import generate_pead_signals
+            picks += generate_pead_signals(data.get("earnings_events", []))
+    except Exception as _pead_exc:
+        pass  # fail-open: earnings data may not be available
+
     picks += carry_trade(data)
     picks += asian_range_breakout(data)
     picks += orb_breakout(data)

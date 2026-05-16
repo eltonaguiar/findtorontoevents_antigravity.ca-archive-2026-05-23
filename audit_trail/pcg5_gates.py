@@ -31,6 +31,8 @@ log = logging.getLogger(__name__)
 # ── Config ────────────────────────────────────────────────────────────────────
 
 SHADOW_MODE: bool = os.environ.get("PCG5_SHADOW_MODE", "1") not in ("0", "false", "FALSE", "False")
+# PCG5_ENFORCE=1 → failed picks are actually rejected (returns False). Default 0 = shadow only.
+ENFORCE_MODE: bool = os.environ.get("PCG5_ENFORCE", "0") not in ("0", "false", "FALSE", "False")
 
 _DEFAULT_LOG_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -233,6 +235,13 @@ def passes_pcg5_gate(
     combined_reason = " | ".join(reasons)
     final_passed = True if SHADOW_MODE else all_passed
 
+    # PCG5_ENFORCE=1: even in shadow-mode-off OR when ENFORCE_MODE is set,
+    # actually block picks that failed gates. Fail-open: any exception → pass.
+    if ENFORCE_MODE and not all_passed:
+        failed_gates = [entry["gate"] for entry in gate_log if not entry["passed"]]
+        log.info("PCG-5 ENFORCE: pick blocked by gates %s | %s", failed_gates, combined_reason)
+        final_passed = False
+
     # Append to log
     _append_log(pick, gate_log, final_passed, log_path)
 
@@ -254,6 +263,7 @@ def _append_log(
         "strategy": pick.get("strategy", ""),
         "asset_class": pick.get("asset_class", ""),
         "shadow_mode": SHADOW_MODE,
+        "enforce_mode": ENFORCE_MODE,
         "final_passed": final_passed,
         "gates": gate_log,
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -281,8 +291,9 @@ def _append_log(
 if __name__ == "__main__":
     import sys
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    log.info("PCG-5 gates loaded. shadow_mode=%s", SHADOW_MODE)
+    log.info("PCG-5 gates loaded. shadow_mode=%s enforce_mode=%s", SHADOW_MODE, ENFORCE_MODE)
     log.info("To activate live mode: PCG5_SHADOW_MODE=0")
+    log.info("To enforce blocking (reject failing picks): PCG5_ENFORCE=1")
     log.info("Wire to production: call passes_pcg5_gate() from quality_gates.py::passes_active_gate()")
     log.info("Thresholds: corr=%.2f, MDD=%.1f%%, score_p=%d, concentration=%.0f%%",
              MAX_CORRELATION_THRESHOLD,
