@@ -4666,7 +4666,11 @@ _SOURCE_SYSTEM_SCORES = {
     # Low WR across 65 CRYPTO trades. Adding penalty.
     "regime_terminal": -15,
     # Underperformers / Drains (penalty)
-    "claude_gainer": -50,  # THE CLAUDE TRAP (13.3% WR, -$162 PnL drain)
+    # 2026-05-16 recalibration: claude_gainer now shows PF=2.23 WR=56.2% n=965 in verdict-grade
+    # dashboard (post claude_gainer_st blacklist, 2026-05-01). The stale -50 was calibrated on
+    # early ~10-pick data. With n=965 at T1-quality PF, the penalty actively suppresses good picks.
+    # Resetting to +8 (conservative; matches aggregated_picks tier). Re-evaluate after 30-day tape.
+    "claude_gainer": 8,   # 2026-05-16: PF=2.23 WR=56.2% n=965 (recalibrated from stale -50)
     "quan_engine": -15,  # 26.1% WR, -0.15% avg PnL, 962 picks. ejaguiar1 backtest confirms: 25% WR -45,611%
     "quan_engine_scalp": -15,  # Same system, dominant volume, drags everything down
     "rocket_scanner": -30,  # 0% WR on 5 live picks. BLOCKED_SOURCE_SYSTEMS already bans it.
