@@ -3,7 +3,7 @@
   "entries": [
     {
       "pick_id": "",
-      "symbol": "BTCUSDT",
+      "symbol": "EURUSD=X",
       "account": "",
       "direction": "LONG",
       "action": "APPROVE",
@@ -12,17 +12,17 @@
         {
           "gate": "1_regime",
           "verdict": "APPROVE",
-          "reason": "class=CRYPTO not regime-gated"
+          "reason": "class=FOREX not regime-gated"
         },
         {
           "gate": "2_cross_account",
           "verdict": "APPROVE",
-          "reason": "no conflicts for BTC"
+          "reason": "no conflicts for EURUSD=X"
         },
         {
           "gate": "3_concentration",
           "verdict": "APPROVE",
-          "reason": "CRYPTO BTC share 9.46% below 50.0%"
+          "reason": "not the top symbol in FOREX (top=USDJPY=X share=42.71%)"
         },
         {
           "gate": "4_profit_lock",
@@ -32,22 +32,22 @@
         {
           "gate": "5_correlation",
           "verdict": "APPROVE",
-          "reason": "no corr data for class=CRYPTO"
+          "reason": "no corr data for class=FOREX"
         }
       ],
       "reasons": [
-        "class=CRYPTO not regime-gated",
-        "no conflicts for BTC",
-        "CRYPTO BTC share 9.46% below 50.0%",
+        "class=FOREX not regime-gated",
+        "no conflicts for EURUSD=X",
+        "not the top symbol in FOREX (top=USDJPY=X share=42.71%)",
         "all account  winners locked",
-        "no corr data for class=CRYPTO"
+        "no corr data for class=FOREX"
       ],
-      "evaluated_at": "2026-05-16T03:19:54.887304+00:00"
+      "evaluated_at": "2026-05-16T09:25:04.281443+00:00"
     },
     {
-      "symbol": "BTCUSDT",
-      "strategy": "pm_whale_0xeee92f",
-      "asset_class": "CRYPTO",
+      "symbol": "EURUSD=X",
+      "strategy": "forced_pair_exception_test",
+      "asset_class": "FOREX",
       "shadow_mode": true,
       "enforce_mode": false,
       "final_passed": true,
@@ -78,7 +78,7 @@
           "reason": "G5_PASS: empty portfolio"
         }
       ],
-      "timestamp": "2026-05-16T03:19:54.888303+00:00"
+      "timestamp": "2026-05-16T09:25:04.282446+00:00"
     }
   ]
 }
