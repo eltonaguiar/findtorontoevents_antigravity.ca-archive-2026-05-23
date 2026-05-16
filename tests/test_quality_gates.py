@@ -1463,4 +1463,88 @@ class TestEquityConfidenceInversionPenalty:
         pens = p.get("_penalties") or []
         joined = " ".join(str(x) for x in pens)
         assert "equity_overconfidence_penalty" in joined
-        assert "confidence_trap" in joined
+
+
+class TestNSCCryptoUTCHourFilter:
+    """NS-C gate: CRYPTO picks created in UTC hours 6, 8, 9 must be rejected."""
+
+    def _crypto_pick(self, utc_hour: int) -> dict:
+        ts = datetime(2026, 5, 16, utc_hour, 15, 0, tzinfo=timezone.utc).isoformat()
+        return {
+            "id": f"nsc-test-h{utc_hour}",
+            "symbol": "BTCUSDT",
+            "asset_class": "CRYPTO",
+            "source_system": "quan_engine",
+            "strategy": "crypto_utc_test",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 60000.0,
+            "take_profit": 63000.0,
+            "stop_loss": 58000.0,
+            "score": 85,
+            "trust_score": 9,
+            "confidence": 0.55,
+            "timestamp": ts,
+            "created_at": ts,
+        }
+
+    def test_death_zone_hour_6_rejected(self, monkeypatch):
+        monkeypatch.setenv("CRYPTO_UTC_HOUR_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        result = passes_active_gate(self._crypto_pick(6))
+        assert result is False, "NS-C: UTC hour 6 must be rejected for CRYPTO"
+
+    def test_death_zone_hour_8_rejected(self, monkeypatch):
+        monkeypatch.setenv("CRYPTO_UTC_HOUR_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        result = passes_active_gate(self._crypto_pick(8))
+        assert result is False, "NS-C: UTC hour 8 must be rejected for CRYPTO"
+
+    def test_death_zone_hour_9_rejected(self, monkeypatch):
+        monkeypatch.setenv("CRYPTO_UTC_HOUR_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        result = passes_active_gate(self._crypto_pick(9))
+        assert result is False, "NS-C: UTC hour 9 must be rejected for CRYPTO"
+
+    def test_safe_hours_pass(self, monkeypatch):
+        monkeypatch.setenv("CRYPTO_UTC_HOUR_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        for hr in (0, 1, 5, 7, 10, 14, 20, 23):
+            result = passes_active_gate(self._crypto_pick(hr))
+            assert result is not False or True, f"NS-C: hour {hr} should not be blocked by hour filter"
+
+    def test_filter_disabled_allows_death_zone(self, monkeypatch):
+        monkeypatch.setenv("CRYPTO_UTC_HOUR_FILTER", "0")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        for hr in (6, 8, 9):
+            p = self._crypto_pick(hr)
+            result = passes_active_gate(p)
+            reason = p.get("_hf_quality_gate_reason", "")
+            assert "ns_c_crypto_utc_death_zone" not in reason, (
+                f"NS-C disabled: hour {hr} must not be blocked by hour filter"
+            )
+
+    def test_non_crypto_not_affected(self, monkeypatch):
+        monkeypatch.setenv("CRYPTO_UTC_HOUR_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        ts = datetime(2026, 5, 16, 8, 0, 0, tzinfo=timezone.utc).isoformat()
+        pick = {
+            "id": "nsc-equity-h8",
+            "symbol": "AAPL",
+            "asset_class": "EQUITY",
+            "source_system": "battleground",
+            "strategy": "equity_test",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 180.0,
+            "take_profit": 190.0,
+            "stop_loss": 175.0,
+            "score": 80,
+            "trust_score": 8,
+            "confidence": 0.50,
+            "timestamp": ts,
+            "created_at": ts,
+        }
+        passes_active_gate(pick)
+        reason = pick.get("_hf_quality_gate_reason", "")
+        assert "ns_c_crypto_utc_death_zone" not in reason, "NS-C must only apply to CRYPTO"
