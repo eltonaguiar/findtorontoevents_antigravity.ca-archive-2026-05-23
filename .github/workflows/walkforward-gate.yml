@@ -39,6 +39,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history so the diff-aware gate can `git diff` vs the PR base.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -55,9 +58,13 @@ jobs:
 
       - name: Run gate (blocking on PR)
         if: github.event_name == 'pull_request'
+        # --diff-base: gate only the strategies this PR adds/modifies, not
+        # every pre-existing incubator file. A PR that changes no backtest
+        # results passes regardless of unrelated unproven incubator entries.
         run: |
           python tools/check_walkforward_gate.py \
-            --threshold "${{ github.event.inputs.threshold || '85' }}"
+            --threshold "${{ github.event.inputs.threshold || '85' }}" \
+            --diff-base "origin/${{ github.base_ref }}"
 
       - name: Run gate (informational on push/cron)
         if: github.event_name != 'pull_request'

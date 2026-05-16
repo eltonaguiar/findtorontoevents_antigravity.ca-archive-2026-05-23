@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -62,10 +63,52 @@ def _normalize_wr(raw: Any) -> float | None:
     return v
 
 
-def load_backtest_results(path: Path) -> dict[str, float]:
+def changed_backtest_files(diff_base: str) -> set[Path] | None:
+    """Return resolved paths of backtest jsons added/modified vs *diff_base*.
+
+    Used to make the gate diff-aware: a PR should only be gated on the
+    strategies it actually adds or changes, not on every pre-existing
+    incubator file. Returns ``None`` on any git failure (caller falls back
+    to evaluating everything — fail-safe, never silently skips the gate).
+    """
+    try:
+        out = subprocess.run(
+            [
+                "git", "-C", str(REPO_ROOT), "diff", "--name-only",
+                "--diff-filter=AM", f"{diff_base}...HEAD", "--",
+                "incubator/backtest_results/",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[walkforward-gate] WARNING: git diff failed ({exc}); "
+              "falling back to full evaluation.")
+        return None
+    if out.returncode != 0:
+        print(f"[walkforward-gate] WARNING: git diff exit {out.returncode} "
+              f"({out.stderr.strip()[:120]}); falling back to full evaluation.")
+        return None
+    files: set[Path] = set()
+    for line in out.stdout.splitlines():
+        line = line.strip()
+        if line.endswith(".json"):
+            files.add((REPO_ROOT / line).resolve())
+    return files
+
+
+def load_backtest_results(
+    path: Path,
+    only_files: set[Path] | None = None,
+) -> dict[str, float]:
     """Return {strategy_name: bt_wr_pct}. Accepts a file or a directory of jsons.
 
     On directory input, the latest WR per strategy wins (sorted by mtime).
+
+    If *only_files* is given, files whose resolved path is not in that set are
+    skipped — this is how the diff-aware gate restricts evaluation to the
+    strategies a PR actually changed.
     """
     out: dict[str, float] = {}
     if not path.exists():
@@ -78,6 +121,8 @@ def load_backtest_results(path: Path) -> dict[str, float]:
         files = [path]
 
     for fp in files:
+        if only_files is not None and fp.resolve() not in only_files:
+            continue
         try:
             with open(fp, encoding="utf-8") as f:
                 data = json.load(f)
@@ -182,13 +227,42 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Emit machine-readable summary on stdout.",
     )
+    parser.add_argument(
+        "--diff-base",
+        default=None,
+        help=(
+            "Git ref (e.g. origin/main). When set, the gate only evaluates "
+            "strategies whose incubator/backtest_results/*.json files were "
+            "added or modified vs this ref — so a PR is gated on what it "
+            "changes, not on every pre-existing incubator file."
+        ),
+    )
     args = parser.parse_args(argv)
 
     if os.environ.get("WALKFORWARD_GATE_DISABLED") == "1":
         print("[walkforward-gate] DISABLED via WALKFORWARD_GATE_DISABLED=1 (no-op).")
         return 0
 
-    backtest = load_backtest_results(args.backtest)
+    only_files: set[Path] | None = None
+    if args.diff_base:
+        changed = changed_backtest_files(args.diff_base)
+        if changed is None:
+            # git failed — fail-safe: evaluate everything rather than skip.
+            print("[walkforward-gate] diff-base unavailable — evaluating all "
+                  "backtest results.")
+        elif not changed:
+            print(f"[walkforward-gate] no changed backtest files vs "
+                  f"{args.diff_base} — gate not applicable. PASS.")
+            if args.json:
+                print(json.dumps({"status": "no_changed_files",
+                                  "gated": [], "passed": []}))
+            return 0
+        else:
+            print(f"[walkforward-gate] diff-aware: {len(changed)} changed "
+                  f"backtest file(s) vs {args.diff_base}.")
+            only_files = changed
+
+    backtest = load_backtest_results(args.backtest, only_files=only_files)
     walkforward = load_walkforward(args.walkforward)
 
     if not backtest:
