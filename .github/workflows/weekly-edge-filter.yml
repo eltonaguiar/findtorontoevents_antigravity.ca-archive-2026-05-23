@@ -1,0 +1,148 @@
+name: Weekly Edge Filter
+
+'on':
+  schedule:
+    - cron: '0 6 * * *'   # 6 AM UTC daily
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      # Narrow path filtering — only trigger when the engine, tests, or this workflow changes.
+      # Do NOT add broad globs like reports/** or updates/**; the workflow commits generated
+      # files with [skip ci], but path filtering is the primary infinite-loop guard.
+      - 'tools/edge_filter_engine_v3.py'
+      - 'tools/tests/**'
+      - '.github/workflows/weekly-edge-filter.yml'
+
+concurrency:
+  group: weekly-edge-filter-${{ github.event_name == 'push' && 'push' || 'cron' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+permissions:
+  contents: write
+
+jobs:
+  run-edge-filter:
+    # Belt-and-suspenders: skip push-triggered runs whose commit has [skip ci].
+    # Scheduled and workflow_dispatch events always pass this check.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest -q
+
+      - name: Freshness gate — dashboard data
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          p = Path("audit_dashboard/data/dashboard_data.json")
+          if not p.exists():
+              print("ERROR: Dashboard data file not found at audit_dashboard/data/dashboard_data.json")
+              sys.exit(1)
+
+          try:
+              data = json.loads(p.read_text(encoding="utf-8"))
+              ts = data.get("generated_at") or data.get("timestamp")
+              if not ts:
+                  # Fallback to file mtime
+                  mtime = p.stat().st_mtime
+                  age_hours = (datetime.now().timestamp() - mtime) / 3600
+              else:
+                  dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                  age_hours = (datetime.now(timezone.utc) - dt).total_seconds() / 3600
+          except Exception as e:
+              print(f"ERROR: Could not parse dashboard data freshness: {e}")
+              sys.exit(1)
+
+          print(f"Dashboard data age: {age_hours:.2f} hours")
+          if age_hours > 2:
+              print("ERROR: Dashboard data stale")
+              sys.exit(1)
+          PYEOF
+
+      - name: Run test suite
+        run: |
+          cd tools/tests
+          pytest -v
+
+      - name: Run edge filter engine
+        id: edge_filter
+        run: python3 tools/edge_filter_engine_v3.py
+
+      - name: Commit updated reports
+        if: steps.edge_filter.outcome == 'success'
+        env:
+          TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${TOKEN_FOR_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --global submodule.recurse false
+          git config --global protocol.version 2
+
+          # Only stage the auto-generated report files (do not touch other uncommitted changes)
+          for f in reports/weekly_filter_*.md reports/weekly_filter_*.json updates/edge_analysis_*.md; do
+              [ -f "$f" ] || continue
+              git add "$f" 2>&1 || true
+          done
+
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "feat(edge): auto-generated weekly filter $(date +%F) [skip ci]"
+
+          # Park out-of-scope changes so git pull can merge cleanly
+          git stash push -m "weekly-edge-filter: park out-of-scope changes before merge" 2>&1 || true
+
+          push_ok=false
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+              git pull --no-rebase --no-recurse-submodules -X ours --no-edit origin main || {
+                  echo "Merge failed on attempt $i, aborting..."
+                  git merge --abort 2>&1 || true
+                  delay=$((2 ** i + RANDOM % 10)); [ $delay -gt 120 ] && delay=$((120 + RANDOM % 10))
+                  echo "Retrying after merge failure in ${delay}s..."
+                  sleep "$delay"
+                  continue
+              }
+
+              push_rc=0
+              push_output=$(git push origin main 2>&1) || push_rc=$?
+              echo "$push_output" | sed "s|${TOKEN_FOR_PUSH}|***|g"
+              if [ $push_rc -eq 0 ]; then
+                  echo "Pushed successfully on attempt $i"
+                  push_ok=true
+                  break
+              fi
+
+              # Fail fast on permanent rejections (branch protection, hooks, etc.)
+              if echo "$push_output" | grep -qiE "pre-receive hook declined|push declined due to|protected branch|GH[0-9]{3}|refusing to (allow|update)"; then
+                  echo "ERROR: Push permanently rejected by remote — aborting retry loop"
+                  break
+              fi
+
+              delay=$((2 ** i + RANDOM % 10)); [ $delay -gt 120 ] && delay=$((120 + RANDOM % 10))
+              echo "Push attempt $i failed, retrying in ${delay}s..."
+              sleep "$delay"
+          done
+
+          if [ "$push_ok" = false ]; then
+              echo "ERROR: All push attempts failed"
+              exit 1
+          fi
