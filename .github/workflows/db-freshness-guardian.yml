@@ -5,7 +5,7 @@ name: DB Freshness Guardian
 # YELLOW = warning (>2h live / >4h resolver / >48h backtests).
 #
 # Push trigger: tools/db_freshness_check.py (see AGENTS.md push-trigger registry)
-# Secrets required: DB_STOCKS_PASSWORD, DB_BACKTESTS_PASSWORD
+# Secrets required: DB_PASS_STOCKS (or MYSQL_PASSWORD), DB_PASS_BACKTESTS (or MYSQL_PASSWORD)
 
 on:
   schedule:
@@ -39,8 +39,8 @@ jobs:
 
       - name: Run DB freshness check
         env:
-          DB_STOCKS_PASSWORD: ${{ secrets.DB_STOCKS_PASSWORD }}
-          DB_BACKTESTS_PASSWORD: ${{ secrets.DB_BACKTESTS_PASSWORD }}
+          DB_STOCKS_PASSWORD: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_BACKTESTS_PASSWORD: ${{ secrets.DB_PASS_BACKTESTS || secrets.MYSQL_PASSWORD }}
           DB_FRESHNESS_OUTPUT: audit_dashboard/data/db_freshness.json
         run: python tools/db_freshness_check.py
         # Exit 0=GREEN, 1=YELLOW (warning, not failure), 2=RED (failure)
