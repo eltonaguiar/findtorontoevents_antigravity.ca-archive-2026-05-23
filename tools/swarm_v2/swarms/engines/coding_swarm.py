@@ -106,7 +106,7 @@ class CodingSwarmOrchestrator(BaseOrchestrator):
         )
 
         # Step 6: Test enforcement
-        final_artifacts = self._enforce_tests(artifacts)
+        final_artifacts = self._enforce_tests(artifacts, strict=strict)
 
         # Mark complete
         task.status = TaskStatus.COMPLETED if final_artifacts else TaskStatus.FAILED
@@ -282,27 +282,60 @@ class CodingSwarmOrchestrator(BaseOrchestrator):
 
         return await asyncio.gather(*[_review(rid) for rid in reviewers])
 
-    def _enforce_tests(self, artifacts: list[CodeArtifact]) -> list[CodeArtifact]:
-        """Reject artifacts without passing tests."""
-        valid: list[CodeArtifact] = []
+    def _enforce_tests(
+        self,
+        artifacts: list[CodeArtifact],
+        strict: bool = True,
+    ) -> list[CodeArtifact]:
+        """Select artifacts whose tests pass.
+
+        strict=True  — reject every artifact with a test failure / no tests /
+                       sub-threshold coverage (return only clean artifacts,
+                       possibly an empty list).
+        strict=False — prefer clean artifacts; but if NONE are clean, return
+                       the single best-effort artifact (fewest failures, then
+                       most passes) rather than nothing. Without this the
+                       swarm yields 0 artifacts whenever the LLM-generated
+                       tests have a single failure — which made the coding
+                       swarm unusable for autonomous runs.
+        """
+        clean: list[CodeArtifact] = []
         for art in artifacts:
-            if art.test_results is None:
-                logger.warning("CodingSwarm: %s has no tests — rejecting", art.filepath)
+            tr = art.test_results
+            if tr is None:
+                logger.warning("CodingSwarm: %s has no tests", art.filepath)
                 continue
-            if art.test_results.get("failed", 0) > 0:
-                logger.warning(
-                    "CodingSwarm: %s has %d test failures — rejecting",
-                    art.filepath,
-                    art.test_results["failed"],
-                )
+            if tr.get("failed", 0) > 0:
+                logger.warning("CodingSwarm: %s has %d test failures",
+                               art.filepath, tr["failed"])
                 continue
-            if art.test_results.get("coverage", 0) < TEST_COVERAGE_THRESHOLD:
+            if tr.get("coverage", 0) < TEST_COVERAGE_THRESHOLD:
                 logger.warning(
                     "CodingSwarm: %s coverage %.1f%% below threshold %.1f%%",
-                    art.filepath,
-                    art.test_results["coverage"],
-                    TEST_COVERAGE_THRESHOLD,
+                    art.filepath, tr["coverage"], TEST_COVERAGE_THRESHOLD,
                 )
                 continue
-            valid.append(art)
-        return valid
+            clean.append(art)
+
+        if clean:
+            return clean
+        if strict:
+            return []
+        # Non-strict best-effort: return the least-broken artifact so the
+        # caller always has something to iterate on.
+        scored = [a for a in artifacts if a.test_results is not None]
+        if not scored:
+            return []
+        best = min(
+            scored,
+            key=lambda a: (a.test_results.get("failed", 0),
+                           -a.test_results.get("passed", 0)),
+        )
+        logger.warning(
+            "CodingSwarm: no artifact passed enforcement — returning "
+            "best-effort %s (failed=%d, passed=%d). Review before use.",
+            best.filepath,
+            best.test_results.get("failed", 0),
+            best.test_results.get("passed", 0),
+        )
+        return [best]

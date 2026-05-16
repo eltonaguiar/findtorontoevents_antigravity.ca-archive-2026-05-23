@@ -74,3 +74,47 @@ The objective is to move the Alpha Engine from a perpetual "Stuck-in-Backtest" (
 
 > [!IMPORTANT]
 > The transition from "Backtest Hero" to "Institutional Trader" requires the courage to kill 90% of strategies. We prioritize **Quality over Quantity**.
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Current State vs. Antigravity Projections
+
+The Antigravity roadmap was directionally correct but timeline-optimistic. Here is the verified state against each projection:
+
+| Asset Class | Antigravity Status (projected) | Verified State (2026-05-16) | Gap |
+|---|---|---|---|
+| Commodities | Institutional by 2026-05-18 | PAPER-TRADE ONLY — CT=F on PROBATION, multi_asset_cot pending ab_analysis.yml DB verification | ~6 weeks |
+| Equities | Hardening | T2 CONFIRMED (PF=1.56/WR=51.5%/n=425) — real-money eligible at $100/pick (swing cap) | On track |
+| ETFs | Pilot | RESEARCH_ONLY — PF=1.32 below T2 floor, n=107 building | Lagging |
+| Crypto | Purging | Sub-T2 class-wide — UTC-hour filter + quarantine shipped; M-034 confidence inversion gate in shadow | Progressing |
+| Forex | Toxic/Shadow | FOREX_HARD_DISABLE=1 active (hard-blocked) | Aligns |
+| Memecoins | Research Only | Not yet split from CRYPTO | On track |
+
+### High-Value Action Items — Pros/Cons
+
+**8-Rung S-BEP Protocol — ADOPT with caveats**
+- Pro: The staged Backtest→Shadow→Pilot→Institutional ladder is the correct framework. Rungs 1-5 are now partially enforced via quality_gates + hedge_fund_quality_gate.
+- Con: Rung timing estimates (e.g., "Commodities Institutional 2026-05-18") were based on cumulative-since-inception numbers (same failure mode as claude_gainer_st blacklist incident). Any promotion must clear `ab_analysis.yml` MATCH + DSR≥0.85 + 30d rolling clean.
+- **Action:** Add `ab_analysis.yml` cron result as a hard gate on Rung 5→6 transition. Do not size up on headline PF alone.
+
+**PCG-5 Portfolio Construction Gates — HIGH VALUE, OPEN**
+- Pro: Gates 1 (liquidity), 2 (sector correlation), 3 (regime), 4 (drawdown watchdog) are all missing from current runtime. Gate 5 (KS_D > 0.10 triggers mutation) duplicates existing drift detection but with actionable trigger.
+- Con: None of these 5 gates have a production caller yet — pure disclosure.
+- **Action (P1):** Ship `audit_trail/portfolio_gates.py` with all 5 gate functions wired in shadow-log mode to `audit_dashboard/data/pcg5_log.json`. Zero sizing change until 7-day shadow passes clean.
+
+**ML Gatekeeper (MLG-1) — ALREADY PARTIALLY SHIPPED**
+- Pro: The `ml_score < 0.85` reject is now enforced via M-034 (confidence inversion gate, shadow mode). The `confidence_decay > 0.15` logic is not yet wired.
+- **Action:** Enable M-034 gate out of shadow (`CRYPTO_CONF_INVERSION_GATE=1`) once 30-day shadow paper confirms no false-reject on elite strategies.
+
+**DB Sync / `at_institutional_picks` table — BLOCKED**
+- `DB_PASS_BACKTESTS` GitHub secret not confirmed. User must add to GH secrets before any DB split or new table creation.
+- **Action (USER):** `gh secret set DB_PASS_BACKTESTS -R eltonaguiar/findtorontoevents_antigravity.ca`
+
+### Remaining Checklist Status (§6)
+
+- [x] PCG-5 Setup: `portfolio_gates.py` — NOT YET shipped as exec-time REJECT; still disclosure-only
+- [x] Hard-Kill: FOREX blocked (FOREX_HARD_DISABLE=1); toxic CRYPTO sources quarantined
+- [ ] DB Sync: `ejaguiar1_backtests` not provisioned (blocked by missing GH secret)
+- [ ] GitHub Action `institutional-readiness-audit.yml` — not shipped

@@ -199,3 +199,47 @@ Optional split users:
 - Generate a schema drift contract format that is stable and CI-friendly for MySQL.
 - Propose per-asset-class drift thresholds tied to sample size and confidence intervals.
 - Rank index additions by expected latency reduction for the top 20 audit queries.
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Enhancement Implementation Scorecard
+
+| Enhancement | Status | Notes |
+|---|---|---|
+| **1 — Cross-DB pick lifecycle integrity gate** | ✅ PARTIAL | `cross-db-audit.yml` ships strategy-key consistency; full orphaned-open + duplicate-close checks not yet in workflow |
+| **2 — Forward vs backtest drift monitor** | ✅ SHIPPED | Drift detection in `dashboard_generator.py`; `fwd_vs_bt_divergence.rows` in payload |
+| **3 — Schema contract watchdog** | 🔄 OPEN | Not shipped; high value — nightly snapshot in `schemas/` not created |
+| **4 — Query performance + index optimization** | 🔄 OPEN | Blocked by MySQL access from GH Actions IP |
+| **5 — Data freshness SLOs** | ✅ SHIPPED | `db-freshness-guardian.yml` hourly cron |
+| **6 — Safe migration pipeline** | 🔄 OPEN | No versioned SQL migration tooling yet |
+| **7 — Strategy emission + dormancy monitor** | 🔄 PARTIAL | `ml_crypto_pred_v12` DEAD flag shipped; no general dormancy cron |
+| **8 — PR guardrails for SQL + secret hygiene** | ✅ SHIPPED | `secret-scan.yml` cron; SQL linting via existing CI |
+
+### High-Value Remaining Items
+
+**Enhancement 3 (Schema Contract Watchdog):**
+- Pro: Nightly `information_schema` snapshot + diff against baseline catches silent column renames, type changes, index drops before they break dashboard generation.
+- Con: Minimal effort (~3h). Only blocker is `DB_PASS_STOCKS` validity in GH Actions.
+- **Action:** `tools/db_schema_snapshot.py` → commit to `schemas/` → `.github/workflows/schema-drift-audit.yml` nightly.
+
+**Enhancement 7 (Strategy Dormancy Monitor):**
+- Pro: "Silent death" of a strategy is currently invisible until the class WR drops. A daily cron flagging strategies with `last_signal_at > 7 days AND status=ACTIVE` directly prevents DEAD strategies from inflating class stats.
+- Con: Requires per-strategy `last_signal_at` field in `dashboard_data.json` systems block (already present).
+- **Action:** Add dormancy check to `audit_trail/quality_gates.py`; emit to `alpha_engine/data/ml_health_status.json`.
+
+**VIX+YC combined gate:**
+- Shipped as +15 score bonus (was +12). Default ON for EQUITY. Shadow period active.
+- Pro insight from this document: "still default-off" — CONFIRMED it is now default ON in `quality_gates.py` line 3834.
+
+### Institutional Quality Projections — Revised (2026-05-16)
+
+| Asset Class | Copilot ETA | Revised ETA | Key Delta |
+|---|---|---|---|
+| EQUITY | 2026-06-21 | **On track** | T2 confirmed; needs 30d clean rolling |
+| COMMODITY | 2026-07-05 | **~2026-07-01** | post-dedup Tier 1; CT=F PROBATION resolves 2026-06-06 |
+| BOND | 2026-07-19 | **2026-09-01+** | n=18→200 needs ~60 days at 3/day emission rate |
+| ETF | 2026-08-02 | **2026-08-15** | n=107; sector rotation not yet shipped |
+| CRYPTO | 2026-09-13 | **2026-09-01+** | M-034 gate + quarantine helps; MEME split still OPEN |
+| FOREX | 2026-10-25 | **2026-10-01** | FOREX_HARD_DISABLE active; carry-factor scaffold OPEN |

@@ -102,3 +102,42 @@ Detailed toggle fix (React switch needs full pointer events or CDP click at rect
 
 ---
 *Written by Grok 4.3 (no slop, concrete refs to reports/SKILLs/dashboard_data.json). Per SOUL.md: taste for elegant fixes (inbox_drain + tv_calc_levels), disgust for send-only loops and stale plan numbers.*
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Grok Session Ideas — Implementation Status
+
+| Idea | Status | Notes |
+|---|---|---|
+| **IDEA-GROK-A** — Swarm_v2 on remaining action items (V1-V7) | 🔄 OPEN | Task files created; not all dispatched |
+| **IDEA-GROK-B** — DOW gate (Tue/Sat +4.4pp) or amend FOOLPROOF claim | 🔄 OPEN — AMEND FOOLPROOF | Original claim (+18%) was 4× overstated. Correct approach: remove the claim from FOOLPROOF_ACTION_PLAN.md; do NOT implement a gate for +4.4pp (too small to overcome execution noise) |
+| **IDEA-GROK-C** — FUTURES full tile (contract_type wiring) | 🔄 PARTIAL | `contract_type` classifier shipped; energy/ag/index beyond current wired |
+| **IDEA-GROK-D** — Portfolio Review Automation via tv-portfolio-extract | 🔄 OPEN | Skills shipped; review reports not yet generated |
+| **IDEA-GROK-E** — COMMODITY sizing update (2% cap Quarter-Kelly) | 🔄 BLOCKED | Blocked on `ab_analysis.yml` MATCH verdict for multi_asset_cot; CT=F on PROBATION |
+| **IDEA-GROK-F** — Cross-PC hardening (inbox_drain rollout) | ✅ SHIPPED | `inbox_drain.py` + startup enforcement in cursor_claude_adapter.py |
+| **IDEA-GROK-G** — Stale Plans Guardian (diff live stats vs FOOLPROOF) | 🔄 OPEN | High value; no cron yet |
+| **IDEA-GROK-H** — TV Protect Polish (integrate tv_calc_levels into tv-paper-trade) | 🔄 OPEN | `tv_calc_levels.py` live; integration into skill not done |
+
+### Key Findings — Validated
+
+**COMMODITY Tier 1 (PF=2.57/WR=62.6% post-dedup):** Confirmed by 2026-05-16 re-audit. But CT=F dedup contamination fixed means PAPER-TRADE ONLY until `ab_analysis.yml` clears. Elite strategies (`multi_asset_cot`, `multi_asset_copytrader`) are real edge; the headline was inflated by CT=F duplicates.
+
+**CRYPTO DOW claim refuted:** ✅ Confirmed. Tue +4.4pp vs +18pp claim. No gate implemented (correct — 4.4pp is below noise floor for a gate). Action: update `FOOLPROOF_ACTION_PLAN.md` and all referencing docs to remove the +18% claim. Saturday also +4.5pp — same conclusion, same treatment.
+
+**FOREX directional gate shipped:** ✅ Confirmed in `quality_gates.py`.
+
+**TV protect tools (`tv_calc_levels.py`):** ✅ Confirmed. 2:1 R:R calculation, Binance failover chain. All open TV positions should be protected using this tool before sizing up.
+
+### High-Value Remaining Actions (Ranked)
+
+1. **IDEA-GROK-G (Stale Plans Guardian)** — P1. Diff live `asset_class_health` vs FOOLPROOF/SUPREME_PLAN numbers daily. Creates `reports/stale_plan_audit_*.md`. Prevents next "DOW +18%" type error from propagating. **Effort: S.**
+
+2. **IDEA-GROK-B (Amend FOOLPROOF claim)** — P0. `FOOLPROOF_ACTION_PLAN.md` still contains the +18% DOW claim. Remove before next agent reads it and propagates the error. **Effort: XS (5 min edit).**
+
+3. **IDEA-GROK-E (COMMODITY sizing)** — Blocked on PROBATION/MATCH. Once `ab_analysis.yml` clears AND CT=F PROBATION resolves (2026-06-06): update `compute_position_size()` to use 2% cap Quarter-Kelly for COMMODITY elite strategies.
+
+4. **IDEA-GROK-C (FUTURES full tile)** — Medium priority. Wire `energy`, `agriculture`, `index` contract types beyond current. Needs 3+ live FUTURES picks before dashboard tile is meaningful.
+
+5. **IDEA-GROK-H (TV Protect Polish)** — Low priority until TV paper-trade volume increases. Integrate `tv_calc_levels.py` into `tv-paper-trade/SKILL.md` as Step 0 (always compute levels before setting SL/TP).

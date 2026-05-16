@@ -237,6 +237,42 @@ class TestTestEnforcement:
         result = orchestrator._enforce_tests([])
         assert result == []
 
+    def test_enforce_tests_strict_rejects_all_failing(self, orchestrator):
+        # strict=True (default): all-failing -> empty list.
+        artifacts = [
+            CodeArtifact(filepath="a.py", language="python",
+                         source_code="x", tests="t",
+                         test_results={"passed": 1, "failed": 2, "coverage": 90.0}),
+        ]
+        assert orchestrator._enforce_tests(artifacts, strict=True) == []
+
+    def test_enforce_tests_non_strict_returns_best_effort(self, orchestrator):
+        # strict=False: no clean artifact -> return the least-broken one.
+        artifacts = [
+            CodeArtifact(filepath="bad.py", language="python",
+                         source_code="x", tests="t",
+                         test_results={"passed": 1, "failed": 5, "coverage": 90.0}),
+            CodeArtifact(filepath="best.py", language="python",
+                         source_code="x", tests="t",
+                         test_results={"passed": 4, "failed": 1, "coverage": 90.0}),
+        ]
+        result = orchestrator._enforce_tests(artifacts, strict=False)
+        assert len(result) == 1
+        assert result[0].filepath == "best.py"   # fewest failures wins
+
+    def test_enforce_tests_non_strict_prefers_clean(self, orchestrator):
+        # strict=False: a clean artifact still wins over best-effort.
+        artifacts = [
+            CodeArtifact(filepath="clean.py", language="python",
+                         source_code="x", tests="t",
+                         test_results={"passed": 3, "failed": 0, "coverage": 95.0}),
+            CodeArtifact(filepath="broken.py", language="python",
+                         source_code="x", tests="t",
+                         test_results={"passed": 1, "failed": 1, "coverage": 95.0}),
+        ]
+        result = orchestrator._enforce_tests(artifacts, strict=False)
+        assert [a.filepath for a in result] == ["clean.py"]
+
     def test_enforce_tests_mixed(self, orchestrator):
         artifacts = [
             CodeArtifact(

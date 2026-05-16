@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
@@ -64,3 +65,41 @@ class EventStore:
             for row in self._iter_events()
             if (row.get("envelope") or {}).get("message_id") == needle
         ]
+
+    def recent_broadcasts(
+        self, since_sec: int = 3600, limit: int = 100
+    ) -> List[Dict[str, Any]]:
+        """Return accepted broadcast envelopes from the last ``since_sec`` seconds.
+
+        Used by the gateway to backfill a newly-registered peer's queue with
+        broadcasts they missed (e.g. joined after a gateway restart or sent
+        their first message after a to=all was already routed).
+
+        Returns raw envelope dicts (not event wrapper dicts), newest-last,
+        filtered to status=broadcasted|accepted and to="" (broadcasts only).
+        """
+        cutoff = time.time() - since_sec
+        out: List[Dict[str, Any]] = []
+        for row in self._iter_events():
+            # Filter to broadcast-type events only
+            status = row.get("status", "")
+            if status not in ("broadcasted", "accepted"):
+                continue
+            env = row.get("envelope") or {}
+            # Must be a broadcast (to="" or to="all")
+            target = str(env.get("to") or "").strip().lower()
+            if target not in ("", "all"):
+                continue
+            # Time filter — parse gateway_ts_utc if present, else include
+            ts_str = row.get("gateway_ts_utc") or env.get("ts_utc") or ""
+            if ts_str:
+                try:
+                    import datetime
+                    dt = datetime.datetime.strptime(ts_str, "%Y-%m-%dT%H:%M:%SZ")
+                    dt = dt.replace(tzinfo=datetime.timezone.utc)
+                    if dt.timestamp() < cutoff:
+                        continue
+                except (ValueError, TypeError):
+                    pass  # unknown format — include it
+            out.append(env)
+        return out[-limit:]

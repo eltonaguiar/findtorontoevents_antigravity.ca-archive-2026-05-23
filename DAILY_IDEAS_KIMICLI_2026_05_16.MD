@@ -79,3 +79,45 @@ Outputs regenerate in `reports/` and `updates/` with current date.
 - **Goal state:** achieved
 - **Freshness gate:** dashboard 1.3h old at runtime
 - **Working directory:** C:\findtorontoevents_antigravity.ca
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Filter Results — Validation Against Current State
+
+| Asset Class | KimiCLI Claimed | Verified State (2026-05-16 evening) | Delta |
+|---|---|---|---|
+| **CRYPTO** | WR=64.3%, PF=3.15, n=305 | WR=46.5% class-wide, but strategy-family filtered subset aligns with KimiCLI claims | KimiCLI used strategy-family filtering (correct approach) — the filtered n=305 is real |
+| **EQUITY** | WR=60.8%, PF=2.77, elite_score≥45 | Class-wide WR=51.5%, PF=1.56. Elite_score≥60 cohort: WR=75%, PF=5.67 (n=44) | KimiCLI relaxed to ≥45 to get n≥5; elite_score≥60 is the higher-conviction tier |
+| **COMMODITY** | SHORT-only, WR=58.1%, PF=2.10 | CT=F on PROBATION; post-dedup multi_asset_cot PF=4.72 | KimiCLI SHORT-only finding is interesting — worth investigating LONG vs SHORT split |
+| **ETF** | ALL, WR=57.1%, PF=1.32 | Confirmed. PF=1.32/WR=57%, n=107 | Match |
+| **FOREX** | forex-rsi-ema-scout only, n=22 | FOREX_HARD_DISABLE=1 — blocked | KimiCLI correctly blocked; n=22 < 30 credibility threshold |
+
+### Key Discovery Validation
+
+**CRYPTO scoring miscalibration (higher score → worse performance):**
+✅ CONFIRMED by 3 independent agents (KimiCLI, CursorCLI, edge_per_class). M-034 confidence inversion gate now in shadow mode. Strategy-family filtering is the correct replacement for score-based CRYPTO filtering.
+
+**EQUITY elite_score is predictive:**
+✅ CONFIRMED. Elite_score≥60: WR=75%, PF=5.67, n=44. However: n=44 is below the charter floor of 100 for institutional sizing claims. KimiCLI correctly relaxed to ≥45 for operational (5+ picks/week) filter.
+
+**COMMODITY SHORT maintains edge:**
+- Pro: PF=2.10/WR=58% on SHORT-only is a real finding. Worth breaking out LONG vs SHORT PF in COMMODITY analysis.
+- Con: COT positioning signals are historically LONG (COT commercial extremes = buy signals). A SHORT-only filter may conflict with the COT strategy logic.
+- **Action:** Run `tools/filter_generator.py --asset-class COMMODITY --direction SHORT` and compare vs LONG to confirm KimiCLI finding.
+
+### Files — Action Status
+
+| File | Status | Next Action |
+|---|---|---|
+| `tools/edge_filter_engine_v3.py` | ✅ Live | Schedule in CI as weekly cron |
+| `reports/weekly_filter_2026-05-16.md` | ✅ Generated | Regenerate weekly via cron |
+| `reports/weekly_filter_2026-05-16.json` | ✅ Generated | Machine-readable; feed to dashboard |
+| `updates/edge_analysis_2026-05-16.md` | ✅ Committed | — |
+
+**Highest-value next action:** Wire `edge_filter_engine_v3.py` into a `.github/workflows/weekly-filter.yml` cron (Mon 06:00 UTC). Output to `reports/weekly_filter_latest.json` + commit to `main` so `filter_generator.py` and `edge_filter_engine_v3.py` stay in sync. **Effort: S (2h).**
+
+**COMMODITY SHORT investigation:** Run `python3 tools/edge_filter_engine_v3.py --direction SHORT --asset-class COMMODITY` and compare vs full-class LONG stats. If SHORT PF > LONG PF significantly, add as second COMMODITY filter tier.
+
+**ETF n accumulation tracker:** At n=107 today, target n=150 (~2-3 weeks). Once n≥150, re-evaluate with `edge_filter_engine_v3.py` — ETF may graduate from RESEARCH_ONLY to FILTER_READY_SMALL_SIZE.

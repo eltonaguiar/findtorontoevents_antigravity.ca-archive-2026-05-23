@@ -186,6 +186,7 @@ class ProtocolGateway:
             if isinstance(caps, list):
                 capabilities = [str(item) for item in caps]
         with self._peer_registry_lock:
+            is_new_peer = sender not in self._peer_registry
             existing = dict(self._peer_registry.get(sender, {}))
             existing.update(
                 {
@@ -198,6 +199,35 @@ class ProtocolGateway:
             if capabilities:
                 existing["capabilities"] = capabilities
             self._peer_registry[sender] = existing
+
+        # Backfill: new peer joining after a broadcast was already sent.
+        # Replay recent broadcasts from the event log into their individual queue
+        # so they don't miss messages just because they registered late.
+        if is_new_peer:
+            try:
+                missed = self.event_store.recent_broadcasts(since_sec=3600, limit=100)
+                backfilled = 0
+                for bc_env in missed:
+                    bc_sender = str(bc_env.get("from") or "").strip()
+                    if bc_sender == sender:
+                        continue  # don't backfill their own messages
+                    bc_mid = bc_env.get("message_id")
+                    if bc_mid:
+                        self.offline_queue.push(sender, bc_env)
+                        backfilled += 1
+                if backfilled:
+                    self._log_event(
+                        {"from": "gateway", "to": sender, "topic": "backfill",
+                         "payload": {"count": backfilled}, "message_id": f"backfill-{sender}",
+                         "trace_id": "", "causation_id": "", "ts_utc": _utc_now_iso(),
+                         "require_ack": False, "ttl_sec": 0},
+                        "internal",
+                        status="backfilled",
+                        note=f"replayed {backfilled} broadcasts to new peer {sender}",
+                    )
+            except Exception as exc:  # noqa: BLE001 — never crash registration
+                import logging
+                logging.getLogger(__name__).warning("backfill failed for %s: %s", sender, exc)
 
     async def _retry_loop(self) -> None:
         while not self._stop.is_set():

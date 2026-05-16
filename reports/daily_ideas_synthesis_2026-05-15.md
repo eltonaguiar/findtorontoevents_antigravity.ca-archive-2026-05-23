@@ -190,3 +190,43 @@ Read 80 of ~200 lines; remaining sections likely cover GH Actions reliability + 
 
 No new daily_ideas files. All globs match baseline.
 
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z (1 day post-synthesis)
+
+### Top 10 Ideas — Implementation Delta
+
+The 2026-05-15 synthesis identified 10 ranked ideas. Here is the 24-hour implementation status:
+
+| # | Idea | Status | Notes |
+|---|---|---|---|
+| **#1** BTC UTC-hour death-zone filter | ✅ SHIPPED | `quality_gates.py` lines 6645-6682; tests pass |
+| **#2** DB Freshness Guardian | ✅ SHIPPED | `db-freshness-guardian.yml` hourly cron |
+| **#3** Exec-time PCG-5 portfolio gate (shadow) | 🔄 OPEN | `audit_trail/portfolio_gates.py` not yet shipped |
+| **#4** CRYPTO drag auto-quarantine | ✅ SHIPPED | Dynamic quarantine in `quality_gates.py` |
+| **#5** Cross-DB consistency | ✅ SHIPPED | `cross-db-audit.yml` daily |
+| **#6** Replace confidence with trust_score in HC | ✅ SHIPPED | `template.html` HC filter patched |
+| **#7** FOREX hard-disable | ✅ SHIPPED | `FOREX_HARD_DISABLE=1` active |
+| **#8** multi_asset_cot DB verification | ✅ DISPATCHED | `ab_analysis.yml` daily cron running |
+| **#9** PEAD on EQUITY top-100 | ✅ SHIPPED | `alpha_engine/strategies/pead_equity.py` |
+| **#10** Single-persona swarm backfill + tier-gate | 🔄 OPEN | `backfill_sessions.py` single-persona mode not yet extended |
+
+**Score: 8/10 shipped in 24 hours.** The 2026-05-15 synthesis was highly actionable.
+
+### Items to Drop (Per §4)
+
+- NVIDIA GPU/RAPIDS ideas: ✅ correctly dropped — confirmed no production path
+- 20-round swarm without hallucination guard: ✅ correctly flagged — hallucination guard added to swarm_run presets
+- Mutual funds: ✅ parked — outside current audit dashboard scope
+- SQLAlchemy ORM introduction: ✅ correctly flagged as scope creep — `mysql_client.py` pattern is the standard
+
+### Remaining High-Value Items from This Synthesis
+
+**PCG-5 portfolio gate stack (Idea #3):** Still OPEN. This is the highest-value unshipped item from the entire 2026-05-15 synthesis. 5-gate exec-time reject layer would prevent bad position sizing before picks reach TV paper-trade.
+
+**Single-persona swarm backfill (Idea #10):** Still OPEN. 22/38 swarm picks are single-vote (`tier=single`). These are being sized in TV paper-trade without proper PF/WR backing. High operational risk.
+
+### Action for This File
+
+The 2026-05-15 synthesis is essentially complete — 8/10 items shipped. Remaining 2 items (#3 PCG-5 and #10 swarm backfill) should be promoted to the 2026-05-16 synthesis as the next sprint's P1 items.
+
