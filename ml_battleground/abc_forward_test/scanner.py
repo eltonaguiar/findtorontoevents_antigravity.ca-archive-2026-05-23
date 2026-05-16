@@ -137,7 +137,7 @@ def validate_picks(picks: dict) -> dict:
         hit_sl = (price >= sl) if is_sell else (price <= sl)
 
         entry_dt = datetime.fromisoformat(p["entry_date"].replace("Z", "+00:00"))
-        is_crypto = p.get("asset_class") == "crypto"
+        is_crypto = str(p.get("asset_class", "")).upper() == "CRYPTO"
         max_hold = timedelta(hours=CRYPTO_EXPIRY_HOURS) if is_crypto else timedelta(days=TRAD_EXPIRY_DAYS)
         expired = (now - entry_dt) > max_hold
 

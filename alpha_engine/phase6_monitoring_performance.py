@@ -130,9 +130,9 @@ class MonitoringEngine:
             },
             'realtime_picks': {
                 'hourly_picks_pending': len(hourly),
-                'crypto_exposure': sum(1 for p in hourly if p.get('asset_class') == 'crypto'),
-                'forex_exposure': sum(1 for p in hourly if p.get('asset_class') == 'forex'),
-                'equities_exposure': sum(1 for p in hourly if p.get('asset_class') == 'equities'),
+                'crypto_exposure': sum(1 for p in hourly if str(p.get('asset_class', '')).upper() == 'CRYPTO'),
+                'forex_exposure': sum(1 for p in hourly if str(p.get('asset_class', '')).upper() == 'FOREX'),
+                'equities_exposure': sum(1 for p in hourly if str(p.get('asset_class', '')).upper() in ('EQUITY', 'EQUITIES')),
                 'top_confidence_pick': max(hourly, key=lambda x: x.get('confidence', 0)) if hourly else None
             },
             'performance_tracking': {
