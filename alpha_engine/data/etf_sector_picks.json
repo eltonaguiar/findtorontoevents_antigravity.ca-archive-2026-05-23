@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-05-16T07:04:32.354232+00:00",
-  "source_system": "etf_sector_rotation",
-  "strategy": "all_etf_strategies",
+  "generated_at": "2026-05-16T12:38:49.596330+00:00",
+  "source_system": "etf_all_strategies",
+  "strategy": "multi_strategy_aggregate",
   "description": "All ETF strategies: Faber TAA / sector momentum / dual momentum / risk-parity / trend-following",
   "reference": "Faber 2007 TAA; Antonacci 2014 Dual Momentum; Kirby & Ostdiek 2012",
   "wire_up_rule": "opt-in sidecar \u2014 14-day shadow validation before gate promotion",
@@ -14,10 +14,10 @@
   ],
   "picks": [
     {
-      "id": "etf_sector_rotation::SOXL::2026-05-16",
+      "id": "etf_all_strategies::SOXL::2026-05-16",
       "symbol": "SOXL",
       "strategy": "etf_dual_momentum",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -29,8 +29,8 @@
       "reason": "Dual Momentum: #1 ranked ETF, 12m return=380.1% (absolute + relative positive), Direxion 3x Semis",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.323001+00:00",
-      "generated_at": "2026-05-16T07:04:32.354167+00:00",
+      "timestamp": "2026-05-16T12:38:49.572053+00:00",
+      "generated_at": "2026-05-16T12:38:49.596276+00:00",
       "extra": {
         "r12m": 3.801,
         "rank": 1,
@@ -38,10 +38,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::SQQQ::2026-05-16",
+      "id": "etf_all_strategies::SQQQ::2026-05-16",
       "symbol": "SQQQ",
       "strategy": "etf_dual_momentum",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "SELL",
       "direction": "SHORT",
@@ -53,8 +53,8 @@
       "reason": "Dual Momentum: weakest ETF, 12m return=-47.4% (absolute momentum negative), ProShares -3x QQQ",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.324083+00:00",
-      "generated_at": "2026-05-16T07:04:32.354175+00:00",
+      "timestamp": "2026-05-16T12:38:49.572844+00:00",
+      "generated_at": "2026-05-16T12:38:49.596282+00:00",
       "extra": {
         "r12m": -0.4744,
         "rank": 84,
@@ -62,10 +62,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::XLK::2026-05-16",
+      "id": "etf_all_strategies::XLK::2026-05-16",
       "symbol": "XLK",
       "strategy": "etf_sector_momentum",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -77,8 +77,8 @@
       "reason": "Faber TAA: price > SMA200, 3m=26.5%, rank #1 of passing sector ETFs, Technology Select",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.335745+00:00",
-      "generated_at": "2026-05-16T07:04:32.354181+00:00",
+      "timestamp": "2026-05-16T12:38:49.581668+00:00",
+      "generated_at": "2026-05-16T12:38:49.596287+00:00",
       "extra": {
         "r3m": 0.2653,
         "combined_score": 0.7506,
@@ -86,10 +86,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::XLE::2026-05-16",
+      "id": "etf_all_strategies::XLE::2026-05-16",
       "symbol": "XLE",
       "strategy": "etf_sector_momentum",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -101,8 +101,8 @@
       "reason": "Faber TAA: price > SMA200, 3m=11.3%, rank #2 of passing sector ETFs, Energy Select",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.336744+00:00",
-      "generated_at": "2026-05-16T07:04:32.354186+00:00",
+      "timestamp": "2026-05-16T12:38:49.582401+00:00",
+      "generated_at": "2026-05-16T12:38:49.596291+00:00",
       "extra": {
         "r3m": 0.1131,
         "combined_score": 0.3127,
@@ -110,10 +110,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::IWM::2026-05-16",
+      "id": "etf_all_strategies::IWM::2026-05-16",
       "symbol": "IWM",
       "strategy": "etf_sector_momentum",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -125,8 +125,8 @@
       "reason": "Faber TAA: price > SMA200, 3m=5.7%, rank #3 of passing sector ETFs, Russell 2000",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.337672+00:00",
-      "generated_at": "2026-05-16T07:04:32.354191+00:00",
+      "timestamp": "2026-05-16T12:38:49.583110+00:00",
+      "generated_at": "2026-05-16T12:38:49.596295+00:00",
       "extra": {
         "r3m": 0.0572,
         "combined_score": 0.3013,
@@ -134,10 +134,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::SPY::2026-05-16",
+      "id": "etf_all_strategies::SPY::2026-05-16",
       "symbol": "SPY",
       "strategy": "etf_risk_parity_rotation",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -149,8 +149,8 @@
       "reason": "Risk-On Rotation: SPY-TLT corr=0.71 (>0.10), SPY > SMA200 (739.17 > 673.34), 1m=4.1% positive",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.340133+00:00",
-      "generated_at": "2026-05-16T07:04:32.354196+00:00",
+      "timestamp": "2026-05-16T12:38:49.584986+00:00",
+      "generated_at": "2026-05-16T12:38:49.596299+00:00",
       "extra": {
         "spy_tlt_corr_30d": 0.714,
         "spy_1m_return": 0.0409,
@@ -158,10 +158,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::SPY::2026-05-16",
+      "id": "etf_all_strategies::SPY::2026-05-16",
       "symbol": "SPY",
       "strategy": "etf_faber_tactical",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -173,8 +173,8 @@
       "reason": "Faber TAA: Close > SMA200 (739.17 > 673.34, +9.8% above 10-mo SMA), SMA-trail stop, S&P 500 ETF",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.353654+00:00",
-      "generated_at": "2026-05-16T07:04:32.354201+00:00",
+      "timestamp": "2026-05-16T12:38:49.595862+00:00",
+      "generated_at": "2026-05-16T12:38:49.596303+00:00",
       "extra": {
         "sma200": 673.3352,
         "distance_pct": 0.0978,
@@ -183,10 +183,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::QQQ::2026-05-16",
+      "id": "etf_all_strategies::QQQ::2026-05-16",
       "symbol": "QQQ",
       "strategy": "etf_faber_tactical",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -198,8 +198,8 @@
       "reason": "Faber TAA: Close > SMA200 (708.93 > 609.83, +16.2% above 10-mo SMA), SMA-trail stop, Nasdaq 100 ETF",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.353775+00:00",
-      "generated_at": "2026-05-16T07:04:32.354216+00:00",
+      "timestamp": "2026-05-16T12:38:49.595958+00:00",
+      "generated_at": "2026-05-16T12:38:49.596317+00:00",
       "extra": {
         "sma200": 609.8349,
         "distance_pct": 0.1625,
@@ -208,10 +208,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::EFA::2026-05-16",
+      "id": "etf_all_strategies::EFA::2026-05-16",
       "symbol": "EFA",
       "strategy": "etf_faber_tactical",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -223,8 +223,8 @@
       "reason": "Faber TAA: Close > SMA200 (101.72 > 96.11, +5.8% above 10-mo SMA), SMA-trail stop, EAFE",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.353889+00:00",
-      "generated_at": "2026-05-16T07:04:32.354223+00:00",
+      "timestamp": "2026-05-16T12:38:49.596049+00:00",
+      "generated_at": "2026-05-16T12:38:49.596322+00:00",
       "extra": {
         "sma200": 96.1054,
         "distance_pct": 0.0584,
@@ -233,10 +233,10 @@
       }
     },
     {
-      "id": "etf_sector_rotation::GLD::2026-05-16",
+      "id": "etf_all_strategies::GLD::2026-05-16",
       "symbol": "GLD",
       "strategy": "etf_faber_tactical",
-      "source_system": "etf_sector_rotation",
+      "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "BUY",
       "direction": "LONG",
@@ -248,8 +248,8 @@
       "reason": "Faber TAA: Close > SMA200 (417.29 > 397.45, +5.0% above 10-mo SMA), SMA-trail stop, Gold ETF",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-16T07:04:32.354148+00:00",
-      "generated_at": "2026-05-16T07:04:32.354228+00:00",
+      "timestamp": "2026-05-16T12:38:49.596260+00:00",
+      "generated_at": "2026-05-16T12:38:49.596327+00:00",
       "extra": {
         "sma200": 397.4525,
         "distance_pct": 0.0499,
