@@ -1752,6 +1752,42 @@ REQUIRES_WALKAHEAD_AUDIT = {
     "multi_asset_cot",
 }
 
+# ── PENDING_UNBLOCK_REVIEW: symbols blocked ≥30 days ago, due for data-driven review ──
+# These are NOT unblocked — they require a human + agent audit against the criteria in
+# reports/edge_improvement_analysis_20260516.md §3 before any change to BLOCKED_SYMBOLS.
+# Format: symbol -> ISO date when review is due (or overdue).
+# Dashboard generator can surface these as "due for review" cards.
+# Unblock criteria: n≥30 post-block, WR≥52% (Wilson 95% LB≥45%), PF≥1.20 (bootstrap
+# 2.5th-pct CI>1.0), MDD≤25%, 7d trailing slope positive, regime-safe, gates-pass,
+# documented in updates/YYYY-MM-DD-symbol-rehab-<SYMBOL>.md.
+PENDING_UNBLOCK_REVIEW: dict[str, str] = {
+    # Original batch — 30d elapsed since block
+    "NVDA":       "2026-05-15",  # blocked 2026-04-15 (n=21, WR 33.3%, PF 0.77)
+    "JTOUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=33, WR 18.2%, PF 0.38)
+    "XLMUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=26, WR 19.2%, PF 0.81)
+    "ICPUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=53, WR 22.6%, PF 0.65)
+    "RENDERUSDT": "2026-05-15",  # blocked 2026-04-15 (n=45, WR 31.1%, PF 0.40)
+    # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
+    # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
+    "CT=F":    "2026-05-23",  # COMMODITY/COT: post n=43, WR 81.4%, PF 6.33 — PROBATION.
+                              # Was blacklisted for CT=F COT over-emission. Post-PR-#994 dedup
+                              # shows n=43 clean trades over 22d. Move to SHADOW immediately;
+                              # full unblock needs 30 clean deduped trades + 14d confirmed.
+    "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
+                              # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
+                              # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
+    # Stage SHADOW — n>=10, WR>=50%, PF>=1.3 (needs n>=20 for PROBATION)
+    "DYDXUSDT": "2026-05-30",  # CRYPTO: post n=16, WR 93.8%, PF 19.05 — SHADOW (remarkable recovery).
+                               # High PF may indicate data artifact — verify dedup_ratio before promoting.
+    "TRXUSDT":  "2026-05-30",  # CRYPTO: post n=24, WR 50.0%, PF 2.42 — SHADOW. Was -10,064% PnL
+                               # (2026-04-02 block). Recovery in post-block data warrants monitoring.
+                               # Do NOT promote without verifying data quality (prior PnL was a bug).
+    "CVX":      "2026-05-30",  # EQUITY: post n=12, WR 75.0%, PF 3.48 — SHADOW.
+                               # Blocked in EQUITY_BLOCKED_SYMBOLS. Strong recovery; needs n>=20.
+    "XOM":      "2026-05-30",  # EQUITY: post n=15, WR 60.0%, PF 1.33 — SHADOW (weak PF).
+                               # Borderline — PF barely above threshold. Watch for n>=20 + PF>=1.5.
+}
+
 # ── COT_DEDUP_SYSTEMS / COT_DEDUP_WINDOW_HOURS (PR-#994, 2026-05-15) ──
 # COT picks repeat the same symbol every CFTC weekly release cycle, inflating n
 # and headline metrics without adding new directional information.
@@ -1843,6 +1879,22 @@ BLOCKED_STRATEGIES = {
     # Rollback condition: if CRYPTO active n drops >50% within 48h, comment
     # this row + raise an issue (see reports/swarm_decision_2026-05-08.md).
     ("alpha_engine_fast", "CRYPTO"),
+    # 2026-05-16: opposite_day on CRYPTO — 158 trades across 14 symbols,
+    # avg WR 9.7%, avg PF 0.114 (bt_backtest_runs live-verified 2026-05-16).
+    # BTCUSDT 3.6% WR, ETHUSDT 4.6% WR, XRPUSDT 5.3% WR — structurally broken
+    # across all major pairs. The strategy's contamination caused BNBUSDT and
+    # AVAXUSDT to show PF 0.01 in bt_backtest_runs (100% of their rows are this
+    # strategy). LINKUSDT shows PF 1.74 but n=3 — below statistical floor.
+    # Source: reports/edge_improvement_analysis_20260516.md §1.
+    ("opposite_day", "CRYPTO"),
+    # 2026-05-16: ema_crossover in CRYPTO incubator — 219 incubator trades across
+    # 4 symbols (ETH-USD n=54 PF 0.137, XRP-USD n=58 PF 0.199), avg PF 0.48,
+    # avg WR 27.2% (at_incubator_backtest_results live-verified 2026-05-16).
+    # RSI-based entries consistently outperform EMA crossovers in CRYPTO mean-
+    # reversion context. Blocking CRYPTO variant; trend-following contexts in other
+    # asset classes are unaffected.
+    # Source: reports/edge_improvement_analysis_20260516.md §1.
+    ("ema_crossover", "CRYPTO"),
 }
 
 

@@ -62,10 +62,16 @@ PROVIDERS: tuple[Provider, ...] = (
         ("GROQ_KEY", "GROQ_API_KEY"),
     ),
     Provider(
+        "gemini",
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "gemini-2.5-flash",
+        ("GEMINI_FREE_KEY", "GEMINI_API_KEY"),
+    ),
+    Provider(
         "cerebras",
         "https://api.cerebras.ai/v1/chat/completions",
         "llama3.1-8b",
-        ("CEREBRAS_API", "CEREBRAS_API_KEY", "CEREBRAS_API_KEY_FREE"),
+        ("CEREBRAS_API", "CEREBRAS_API_KEY", "CEREBRAS_API_KEY_PAID", "CEREBRAS_API_KEY_FREE"),
         token_param="max_completion_tokens",
     ),
     Provider(
@@ -73,6 +79,30 @@ PROVIDERS: tuple[Provider, ...] = (
         "https://openrouter.ai/api/v1/chat/completions",
         "openai/gpt-4o-mini",
         ("OPENROUTER_API_KEY", "OPENROUTER"),
+    ),
+    Provider(
+        "openrouter-free",
+        "https://openrouter.ai/api/v1/chat/completions",
+        "meta-llama/llama-3.3-70b-instruct:free",
+        ("OPENROUTER_FREE_KEY",),
+    ),
+    Provider(
+        "together",
+        "https://api.together.xyz/v1/chat/completions",
+        "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        ("TOGETHER_API_KEY", "TOGETHER_API"),
+    ),
+    Provider(
+        "kilo",
+        "https://api.kilo.ai/api/gateway/chat/completions",
+        "kilo-auto/free",
+        ("KILO_API", "KILO_API_KEY"),
+    ),
+    Provider(
+        "ollama",
+        "https://ollama.com/v1/chat/completions",
+        "kimi-k2.6",
+        ("OLLAMA_CLOUD_KEY", "OLLAMA_API_KEY"),
     ),
     Provider(
         "xai",
@@ -83,7 +113,7 @@ PROVIDERS: tuple[Provider, ...] = (
     Provider(
         "inception",
         "https://api.inceptionlabs.ai/v1/chat/completions",
-        "mercury",
+        "mercury-2",
         ("INCEPTION_AI_KEY", "INCEPTION_API_KEY"),
     ),
 )

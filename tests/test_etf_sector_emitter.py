@@ -43,10 +43,10 @@ def test_normalize_pick_schema():
     assert pick["symbol"] == "XLK"
     assert pick["asset_class"] == "ETF"
     assert pick["direction"] == "LONG"
-    assert pick["source_system"] == "etf_sector_rotation"
+    assert pick["source_system"] == "etf_all_strategies"
     assert pick["status"] == "OPEN"
     assert pick["timeframe"] == "POSITION"
-    assert "id" in pick and pick["id"].startswith("etf_sector_rotation::XLK")
+    assert "id" in pick and pick["id"].startswith("etf_all_strategies::XLK")
 
 
 def test_normalize_pick_short_signal():

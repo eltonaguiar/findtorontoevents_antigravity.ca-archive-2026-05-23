@@ -5986,6 +5986,32 @@ def main():
                 )
         except Exception as _vc_err:
             print(f"  [VOLUME-CAP] skipped (non-fatal): {_vc_err}")
+
+        # BLOCKED_SYMBOLS filter — prevent picks for symbols with known data
+        # quality issues or structural anti-edge from reaching active_picks.json.
+        # Previously this was only checked in quality_gates.py::passes_smart_gate()
+        # (dashboard visibility), meaning blocked symbols were still emitted as
+        # active picks. 2026-05-16 fix: block at source.
+        try:
+            from audit_trail.quality_gates import BLOCKED_SYMBOLS as _BLOCKED_SYMS
+            _pre_block = len(active)
+            active = [
+                p for p in active
+                if str(p.get("symbol", "") or "").upper() not in _BLOCKED_SYMS
+            ]
+            _blocked = _pre_block - len(active)
+            if _blocked:
+                _blocked_syms = set(
+                    str(p.get("symbol", "")).upper() for p in active
+                    if str(p.get("symbol", "") or "").upper() in _BLOCKED_SYMS
+                )
+                print(
+                    f"  [BLOCKED-SYMBOLS] Removed {_blocked} picks for "
+                    f"blocked symbols: {sorted(_blocked_syms)}"
+                )
+        except Exception as _bs_err:
+            print(f"  [BLOCKED-SYMBOLS] skipped (non-fatal): {_bs_err}")
+
         try:
             from forward_validator import save_active_picks
 
