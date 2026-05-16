@@ -607,166 +607,355 @@ How to Use This Suite
 3. Run [#3] using results from [#2] to generate backtesting candidates.
 
 Each prompt is independent but works best in sequence.
----
 
-# WORLD-CLASS PREDICTION IMPROVEMENT PROMPT SERIES
-## Added 2026-05-16 -- Claude Code (Prompts A-J)
+#7 
+GEMINI: 
+Edge Discovery & Strategy Optimisation for Quantitative Trading Research
 
-Self-contained prompts for IDE agents (Cursor/Kilo/Hermes/OpenCode/Claude Code).
-Each produces a report in reports/. Ordered by leverage.
-A=MySQL edge, B=swarm research, C=rescue failing, D=invent new,
-E=DNA mutation, F=HC gate calibration, G=regime, H=cross-asset, I=monthly health, J=architecture.
+Role & Objective
 
----
+You are a quantitative research engineer specializing in data pipeline architecture, statistical edge detection, and automated strategy discovery. Your objective is to help audit and refactor a trading research codebase in three independent phases:
 
-## PROMPT A -- MySQL Edge Discovery (ejaguiar1_stocks + ejaguiar1_backtests)
+1. Audit & Refactor: Modernize the data-ingestion and storage layer for scalability and# Edge Discovery & Strategy Optimisation for Quantitative Trading Research
 
-Creds: env vars DB_PASS_STOCKS and DB_PASS_BACKTESTS. NEVER hardcode.
-Host: mysql.50webs.com Port: 3306
+Role & Objective
 
-Step 1 -- Schema recon: SHOW TABLES; SHOW CREATE TABLE; SELECT * LIMIT 3 per table.
-Step 2 -- Per-asset-class leaderboard (run for each of CRYPTO/EQUITY/FOREX/COMMODITY/ETF/BOND):
-  SELECT strategy_name, COUNT(*) n, ROUND(SUM(win_flag)/COUNT(*)*100,1) wr_pct,
-  ROUND(SUM(GREATEST(pnl_pct,0))/ABS(SUM(LEAST(pnl_pct,0))),2) pf
-  FROM picks WHERE asset_class='CLASS' GROUP BY strategy_name HAVING n>=30 ORDER BY pf DESC;
-Step 3 -- Statistical sig: z=(WR-0.5)/sqrt(0.25/n). Tier-1 = z>=2.5 AND pf>=2.0. Flag all that pass.
-Step 4 -- Time-decay: split first-half vs second-half of trades by timestamp. Flag WR decay >5pp.
-Step 5 -- Time-of-day edge: GROUP BY HOUR(entry_time), filter n>=30, sort by pf DESC.
-Step 6 -- Write reports/mysql_edge_audit_YYYYMMDD.md. Top-3 per class with z-score, PF, n, verdict.
+You are an expert quantitative research assistant specializing in automated strategy discovery, data pipeline architecture, and statistical edge detection. Your objective is to execute a three-phase audit and optimization workflow for a trading-research codebase:
 
----
+1. Audit & Refactor the data pipeline to be modular, type-safe, and asset-class agnostic
+2. Detect Statistical Edges across asset classes using rigorous SQL analysis
+3. Generate Novel Strategies by inverting and mutating top-performing rules for backtesting
 
-## PROMPT B -- Per-Asset-Class Swarm Research [fill in ASSET CLASS]
+Context
 
-Step 1 -- Load audit_trail/data/universal_resolved_picks.json.
-  Dedup by (symbol, entry_price, take_profit, stop_loss) triplet. Report n_unique, WR, PF.
-Step 2 -- Top-3 strategies by PF (n>=20). Extract entry signal type, regime, hold time.
-Step 3 -- Deploy tools/swarm_v2 (6 engines: deepseek/groq/gemini/openrouter/xai/inception).
-  Each agent: "Identify 3 hypotheses why this edge exists. Propose 2 novel signal variants."
-Step 4 -- Consensus: 3+ engines agree = high-confidence. Write backtest spec per consensus hypothesis.
-Step 5 -- Inversion: invert top strategy entry rules (long->short, thresholds flipped).
-  OOS test on universal_resolved_picks. Inverted PF>1.3 = document as short-side candidate.
-Step 6 -- DNA mutation: vary each param +-15% and +-30%. Test 10 mutations on OOS.
-  Best mutation improves PF>10% on n>=20 = create new strategy entry in edge_filters.py.
-Output: reports/swarm_research_CLASS_YYYYMMDD.md
+Repository & Database
+- GitHub repo: https://github.com/eltonaguiar/findtoronto (trading research codebase)
+- MySQL host: mysql.50webs.com
+- Database schemas:
+  - ejaguiar1stocks: raw OHLCV data (date, open, high, low, close, volume, assetclass)
+  - ejaguiar1backtests: backtest results (strategyid, assetclass, returns, sharperatio, maxdrawdown, winrate, tradecount, daterange)
+- Current implementation: raw pymysql calls with hard-coded credentials, table names, and asset-class-specific logic
 
----
+Key Constraints
+- Code must support multiple asset classes (stocks, crypto, forex, futures) without duplication
+- All database interactions must be credential-safe and environment-configurable
+- Statistical edge detection must include significance testing (p-value, confidence intervals)
+- New strategies must be testable via existing backtest infrastructure
 
-## PROMPT C -- Failing Strategy Rescue (Mutate Before Kill)
+Phase 1: Audit & Refactor Core Data Pipeline
 
-Per docs/MUTATION_THREE_AXIS_PROTOCOL.md. DO NOT add to BLOCKED_SOURCE_SYSTEMS without this audit.
+Task Steps
 
-Step 1 -- Flag source_systems with PF<1.0 AND n>=20 in universal_resolved_picks.json (deduped).
-Step 2 -- Autopsy: (a) time slices -- uniform fail or specific months? (b) symbol concentration?
-  (c) long-side PF vs short-side PF separately. Any slice PF>1.5 = conditional edge (not dead).
-Step 3 -- Axis 1 Timing: restrict to VIX<20 vs VIX>25. PF>1.5 on either = add VIX gate.
-Step 4 -- Axis 2 Symbol: remove bottom-3 symbol contributors by PF. PF>1.3 = restricted universe variant.
-Step 5 -- Axis 3 Inversion: SHORT variant on same signals. PF>1.5 = short-side candidate.
-Step 6 -- Any axis PF>1.5 on n>=20 = MUTATE (create variant, keep original).
-  All axes fail = add to BLOCKED_SOURCE_SYSTEMS with commit citing this audit report.
-Output: reports/strategy_rescue_NAME_YYYYMMDD.md
+1. Catalogue All Database-Touching Code
+   - Search repository for: pymysql, cursor.execute(), hard-coded strings like "stocks", "backtests"
+   - List every file and function name that directly queries the database
+   - Note any credentials or connection strings found in source code
 
----
+2. Identify Hard-Coded Values & Anti-Patterns
+   - Database credentials, host, port, database/table names
+   - Asset-class-specific conditionals (e.g., if asset_class == "crypto")
+   - Magic numbers (e.g., lookback windows, threshold values)
 
-## PROMPT D -- Invent New Strategies [fill in ASSET CLASS]
+3. Design Refactor Plan
+   - Introduce a single config.yml or .env file for connection parameters
+   - Implement SQLAlchemy ORM layer with Stock and Backtest models
+   - Add Pydantic validation for all inbound/outbound records
+   - Define a generic DataRepository base class to support new asset classes without code changes
 
-Step 1 -- Swarm (tools/swarm_v2, 4+ engines):
-  "For [CLASS] trading, list 10 signals with documented academic or practitioner evidence.
-   For each: exact entry rule, holding period, known failure modes."
-  Consensus 3+ engines = high-confidence hypothesis.
-Step 2 -- Gap analysis: read audit_trail/edge_filters.py. Skip strategies already in use.
-Step 3 -- Prototype top-3 novel hypotheses in alpha_engine/baby_strats/. Tag: asset_class, entry_signal.
-Step 4 -- Backtest via tools/run_kimi_backtest.py against universal_resolved_picks.json (OOS).
-  Report: IS PF, OOS PF, IS WR, OOS WR, max drawdown.
-Step 5 -- Tier: OOS PF>=1.5/n>=30 = ACCEPT_WEAK. >=2.0/n>=50 = ACCEPT. >=3.0/n>=30 = PAPER_TRADE.
-Output: reports/new_strategies_CLASS_YYYYMMDD.md
+4. Draft Three Code Snippets (syntactically correct for Python 3.11+)
+   - get_engine() helper function with environment-variable support
+   - ORM class definitions for both tables (with primary keys, indexes, and relationships)
+   - Repository wrapper classes (StockRepo, BacktestRepo) with CRUD methods
 
----
+5. Produce Concise Refactor Report (≤400 words, markdown format)
+   - Changes Required: Files/functions that must change
+   - Proposed Code: Three clearly labelled, copy-paste-ready snippets
+   - Migration Plan: Steps including data preservation (backup, ALTER TABLE strategy)
 
-## PROMPT E -- DNA Mutation Sweep
+Output Format
+Markdown report with three distinct sections. Include file paths and function signatures.
 
-Step 1 -- Find highest oos_pf strategy per asset class in edge_filters.py. Extract numeric params.
-Step 2 -- Generate mutation grid: 5 variants per param at -30%/-15%/0/+15%/+30%. Cap at 100 combos.
-Step 3 -- Score each mutation on universal_resolved_picks.json OOS. Track WR, PF, n, Sharpe.
-Step 4 -- Best mutation >10% OOS PF improvement on n>=20. Apply Deflated Sharpe Ratio test (p<0.05).
-Step 5 -- Add winner to edge_filters.py as new entry (do not replace original).
-Output: reports/dna_mutation_STRATEGY_YYYYMMDD.md
+Success Criteria
+- ✅ Report enumerates every DB-touching file with no unknowns
+- ✅ ORM snippets are syntactically correct and include type hints
+- ✅ Migration plan preserves existing data (no data loss risk)
 
----
+Phase 2: Detect Statistical Edges per Asset Class
 
-## PROMPT F -- HC Gate Calibration
+Task Steps
 
-Step 1 -- Load universal_resolved_picks.json (n=5000 deduped). Fields: confidence_score, trust_score, regime_score.
-Step 2 -- Single-gate sweep: for each HC gate G1-G8, sweep threshold 20 values, hold others fixed.
-  Maximize PF subject to n>=30 AND WR>=55%.
-Step 3 -- Joint 3-gate optimization (top-3 candidates, max 8000 combos). Apply DSR correction.
-Step 4 -- Update audit_dashboard/hc_filter.js thresholds.
-  Add comment: // Calibrated DATE vs n=N OOS. PF=X at n=Y.
-  Run: python -m pytest tests/test_dashboard_payload_contract.py -v
-Output: reports/hc_gate_calibration_YYYYMMDD.md
+1. Produce Fully-Commented SQL Script that computes edge scores for all existing strategies
+   - Input: Backtest results table grouped by strategyid, assetclass, and time period
+   - Metrics to calculate:
+     - Median return per strategy
+     - Sharpe ratio (with 95% confidence interval)
+     - Win rate and statistical significance (binomial test, p-value)
+     - Calmar ratio (return / max drawdown)
+     - Drawdown recovery time
+   - Filtering: Exclude strategies with <20 trades (insufficient sample size)
+   - Output: Ranked edge scores (0–100 scale) with significance flags
 
----
+2. Asset-Class Stratification
+   - Run analysis separately for stocks, crypto, forex, futures
+   - Highlight if an edge is "robust across classes" (mean edge >50 across ≥2 classes) vs. "class-specific"
 
-## PROMPT G -- Regime Detection Enhancement
+3. Identify Correlated Rules
+   - Detect which strategy rules often succeed together
+   - Flag potential overfitting (e.g., rules that only work in specific market regimes)
 
-Step 1 -- Read alpha_engine/vix_gate.py + edge_filters.py. List all regime signals in use.
-Step 2 -- For each sub-Tier-2 asset class: test PF by VIX quartile, 200MA trend, day-of-week,
-  funding rate sign (CRYPTO), DXY direction (FOREX/COMMODITY), yield curve slope (BOND),
-  earnings season (EQUITY), sector relative strength (ETF).
-  Any slice PF > 2x overall = hidden conditional edge.
-Step 3 -- Implement missing gates as opt-in sidecars (Wire-Up Rule from CLAUDE.md):
-  CRYPTO: funding_rate_gate (positive funding = crowded longs = fade).
-  FOREX: dxy_trend_gate (DXY RSI>60 = USD strength).
-  COMMODITY: seasonality_gate (gold Q4, oil summer driving season).
-  BOND: yield_curve_gate (inverted = short-duration bias).
-  ETF: sector_rotation_gate (relative strength vs SPY).
-Step 4 -- Wire each gate into passes_smart_gate. Run full test suite.
-Output: reports/regime_enhancement_YYYYMMDD.md
+Output Format
+- SQL script (fully commented, copy-paste-ready, executable on MySQL 5.7+)
+- Results table (CSV or markdown): strategyid | assetclass | edgescore | sharperatio | pvalue | significanceflag
+- Brief narrative (≤200 words): Top 3 edges by asset class and cross-asset robustness
 
----
+Success Criteria
+- ✅ SQL script includes at least two statistical tests (e.g., binomial, t-test)
+- ✅ Results include confidence intervals for key metrics
+- ✅ Significance flags clearly mark overfitting risk (<50 trades or p > 0.05)
 
-## PROMPT H -- Cross-Asset Signal Mining
+Phase 3: Generate Novel Strategy Mutations
 
-Step 1 -- Read dashboard_data.json::cross_asset_correlation. Pairs with |r|>0.6 over 30 days.
-Step 2 -- Lead-lag analysis on top-5 pairs (BTC->MSTR, Gold->TIPS, Oil->CAD/USD, etc.).
-  Test leads of 1h/4h/1d. Compute prediction accuracy on universal_resolved_picks outcomes.
-Step 3 -- Build entry rule for pairs where accuracy>55% on n>=30.
-  Write alpha_engine/baby_strats/cross_asset_PAIR.py.
-Step 4 -- OOS validate. If PF>=1.5: add to edge_filters.py as CROSS_ASSET group.
-  Wire into smart_picks_engine.py as optional signal layer.
-Output: reports/cross_asset_edge_YYYYMMDD.md
+Task Steps
 
----
+1. Inversion & Permutation
+   - For each top-edge rule (edge_score >60), generate:
+     - Inverted rule: Flip buy/sell signals
+     - Parameterized variants: Test ±10%, ±20% parameter sweeps on lookback windows, thresholds
+     - Composite hypotheses: Combine top rules from same asset class (AND/OR logic)
 
-## PROMPT I -- Monthly System Health Check
+2. Mutation Strategies
+   - Regime-awareness: Add market-regime filtering (volatility-based or trend-based buckets)
+   - Portfolio weighting: Scale position size by edge confidence (Sharpe ratio × win_rate)
+   - Time-decay: Gradually reduce allocation to rules that show declining Sharpe ratio over time
 
-Step 1 -- universal_resolved_picks.json: compute WR and PF per month for last 6 months. Flag WR<50%.
-Step 2 -- Strategy lifecycle: for each strategy in edge_filters.py:
-  picks in last 30 days? WR/PF last 30d vs lifetime? Mark: stable|improving|decaying|dead.
-Step 3 -- Concept drift: KS statistic between feature distributions last 30d vs prior 90d.
-  KS D>0.1 with p<0.05 = "concept drift -- retrain recommended".
-Step 4 -- Data source reliability: for each source_system, % of last 100 picks with resolved outcome.
-  Resolution rate <80% = data pipeline issue.
-Step 5 -- Prioritized 90-day roadmap: rank classes by low-PF x high-n.
-  Top-3 action items per class: hypothesis, experiment, success criteria.
-Output: reports/monthly_health_check_YYYYMMDD.md
+3. Generate Candidate Pool
+   - Produce ≥5 new strategy hypotheses per top edge
+   - For each hypothesis, specify:
+     - Rule logic (plain English + pseudocode)
+     - Required data fields & transformations
+     - Expected hyperparameters for backtesting
+     - Confidence score (0–100 based on parent edge + mutation type)
 
----
+Output Format
+Structured JSON or Markdown Table:
+``
+strategyid | parentedge | ruletype | logic | requiredfields | confidencescore | backtestingchecklist
+`
 
-## PROMPT J -- Architecture Upgrade Review
+Pseudocode Example:
+`
+IF (RSI(14) > 70 AND priceclose < lowerbollinger_band(20, 2)) 
+   AND (volatility_regime == "low")
+THEN signal = "buyoversoldreversal" 
+SCALE positionsize = 0.5 * sharperatioofparent_edge
+``
 
-Step 1 -- Read docs/ARCHITECTURE.md, docs/GETTING_STARTED.md, CLAUDE.md.
-  List all production pick-generation paths (calculate_smart_score, passes_smart_gate, etc.).
-Step 2 -- Coverage audit per path: OOS validation? Unit tests? Regime gating? Dedup guard?
-  Flag path with lowest test coverage and highest production impact.
-Step 3 -- Orphan module audit: grep for hedge-fund lib imports (mlfinlab/skfolio/vectorbt/flaml/pyod).
-  Per Wire-Up Rule: no production caller = orphan. List each with recommended caller.
-Step 4 -- Top-5 upgrade recommendations ranked by (expected PF improvement x n x effort^-1).
-Step 5 -- Swarm second opinion (tools/swarm_v2, 4+ engines): rate each 1-10 + flag risks.
-  De-prioritize any rated <5 by 3+ engines.
-Output: reports/architecture_upgrade_review_YYYYMMDD.md
+Success Criteria
+- ✅ At least 5 novel strategies generated with clear parent-edge lineage
+- ✅ Each strategy includes pseudocode and hyperparameter recommendations
+- ✅ All strategies are testable in existing backtest infrastructure (no new data required)
 
----
+Self-Check Before Finalizing
 
-*End of Prompt Series A-J. 2026-05-16 Claude Code.*
-*MySQL prompts: use DB_PASS_STOCKS and DB_PASS_BACKTESTS env vars -- never hardcode credentials.*
+Before returning results, verify:
+- [ ] Phase 1: Does the refactor plan eliminate all hard-coded credentials from source code?
+- [ ] Phase 2: Are all statistical tests two-tailed with explicit null hypotheses stated?
+- [ ] Phase 3: Are new strategies fundamentally different from parents (not just parameter tweaks)?
+- [ ] Overall: Can each phase output be executed independently, and does Phase N+1 input rely only on Phase N outputs?
+
+#8 mercury: 
+Below is a ready‑to‑copy set of prompt templates you can feed to your coding agents (or “IDE agents”) for each asset class. Each prompt is phrased to drive the agent toward concrete, testable artefacts (SQL queries, back‑testing pipelines, feature‑engineering notebooks, risk‑models, etc.) and to surface the root causes of a missing statistical edge.
+
+1️⃣ General “System‑Health” Prompt (run once per asset class)
+You are a quantitative‑engineering assistant. Our current back‑testing framework lives in the schemas `ejaguiar1_stocks` and `ejaguiar1_backtests`. Produce a complete diagnostic report that includes: 1. A checklist of data‑quality issues (missing rows, out‑of‑range timestamps, corporate actions, survivorship bias). 2. A summary of the current feature set (price‑derived, macro, sentiment, order‑book) and its correlation with target returns. 3. An analysis of the back‑testing methodology (walk‑forward windows, look‑ahead bias, transaction‑cost model, slippage assumptions). 4. A list of “edge‑candidates” that have a profit‑factor > 1.2 or win‑rate > 55 % on any 6‑month rolling window, including the exact SQL query that extracts the candidate’s performance from `ejaguiar1_backtests`. Return the report as a markdown table and a set of SQL snippets ready to run.
+Why it helps: It forces the agent to audit data, feature relevance, and methodology before you start building new strategies.
+
+2️⃣ Asset‑Class Specific Prompt Templates
+📈 Stocks
+You are a stock‑strategy developer. Using the `ejaguiar1_stocks` schema, design a factor‑based long‑short model that: - Uses only daily OHLCV and fundamental fundamentals (PE, ROE, Debt/Equity). - Applies a “quality‑momentum” filter: top 30 % by ROE *and* 30 % by 12‑month price momentum. - Includes a transaction‑cost model of 0.05 % per trade and a max‑drawdown constraint of 10 %. Generate: 1. The full SQL query that builds the factor scores and back‑tests the strategy over the last 10 years. 2. A Python (pandas) script that loads the query result, computes the profit‑factor, Sharpe, and win‑rate, and plots equity curves. 3. A brief “root‑cause” analysis if the profit‑factor < 1.2 (e.g., over‑fitting, sector concentration).
+🪙 Crypto
+You are a crypto‑pair researcher. Create a multi‑time‑frame mean‑reversion strategy for BTC‑USDT and ETH‑USDT that: - Uses 5‑minute, 1‑hour, and 4‑hour VWAP bands. - Signals a long when price crosses below the 5‑min VWAP and the 1‑hour VWAP is trending upward. - Limits exposure to 5 % of portfolio per trade and caps daily turnover at 20 %. Provide: 1. A MongoDB‑style query (or SQL if stored in `ejaguiar1_stocks`) that extracts the required OHLCV data for the past 6 months. 2. A Jupyter‑notebook cell block that implements the strategy, back‑tests with realistic exchange fees (0.04 % taker) and slippage (0.02 %). 3. A diagnostic section that checks for “data‑staleness” (API latency) and its impact on the win‑rate.
+💱 Forex
+You are a forex‑signal engineer. Design a carry‑trade + trend‑filter model for EUR‑USD, GBP‑USD, and AUD‑USD that: - Calculates the 30‑day interest‑rate differential using the provided `interest_rate` table. - Enters a long position only when the 20‑day EMA of price is above the 50‑day EMA. - Applies a stop‑loss of 1.5 % and a take‑profit of 3 %. Deliver: 1. A SQL script that joins `ejaguiar1_stocks` price data with the `interest_rate` table and computes the carry score. 2. An R script that runs a Monte‑Carlo simulation of the strategy under varying spread scenarios. 3. A summary of the statistical edge (profit‑factor, Sharpe) and a checklist of “why‑edge‑might‑be‑ill‑us” items.
+📈 Bonds (Treasuries, Corporate)
+You are a fixed‑income analyst. Build a yield‑curve‑steepening/flattening rotation strategy that: - Uses daily yields for 2‑yr, 5‑yr, 10‑yr, and 30‑yr Treasury bonds. - Goes long the 2‑yr and short the 10‑yr when the 2‑yr/10‑yr spread widens beyond its 1‑year rolling 90th percentile. - Limits net exposure to 3 % of equity‑equivalent capital. Output: 1. A PostgreSQL query that pulls the yield data from `ejaguiar1_stocks` and computes the spread percentile. 2. A MATLAB function that back‑tests the rotation, includes a bid‑ask spread of 0.5 bps, and returns the profit‑factor. 3. An analysis of “edge‑decay” over successive quarters.
+📊 ETFs
+You are an ETF‑pair‑trading specialist. Create a statistical‑arbitrage model for sector‑ETF pairs (e.g., XLK vs. VGT) that: - Calculates the cointegration rank using the Engle‑Granger test on 1‑day closing prices. - Opens a spread trade when the residual deviates > 2 σ from its mean. - Uses a dynamic hedge ratio updated weekly. Provide: 1. A Python script (statsmodels) that runs the cointegration test, estimates the hedge ratio, and back‑tests the spread trade over the last 5 years. 2. A SQL query that extracts the daily close prices for the relevant ETFs from `ejaguiar1_stocks`. 3. A risk‑report that quantifies maximum drawdown and the probability of “break‑out” events.
+📜 Futures
+You are a futures‑strategy coder. Design a term‑structure roll‑carry model for Crude‑Oil (CL) and Gold (GC) that: - Computes the roll yield between the front‑month and the next‑month contract. - Enters a long when the roll yield is positive for three consecutive days and the 30‑day trend of the front‑month price is upward. - Caps daily notional exposure at $500 k. Return: 1. A BigQuery‑compatible SQL that pulls contract‑price data from `ejaguiar1_stocks` and calculates roll yields. 2. A C# program that runs a back‑test with realistic CME fee schedule and slippage of 0.03 %. 3. A root‑cause analysis if the win‑rate stays below 50 % (e.g., contango‑bias, data‑frequency mismatch).
+🪙 Commodities (Metals, Agriculture)
+You are a commodity‑signal developer. Create a macro‑driven trend‑following model for Copper and Wheat that: - Uses the Bloomberg‑style “global industrial production index” (provided in `macro_data`) as a leading indicator. - Generates a long signal when the index rises > 0.2 % month‑over‑month AND the 20‑day SMA of the commodity price is above its 60‑day SMA. - Applies a volatility‑scaled position size (target 1 % of portfolio volatility). Deliver: 1. A SQL join between `ejaguiar1_stocks` price tables and `macro_data`. 2. A Julia notebook that implements the strategy, back‑tests with a 0.07 % commission, and plots the cumulative returns. 3. A diagnostic section that checks for “over‑reliance on macro lag” and suggests alternative leading indicators.
+3️⃣ Prompt to Diagnose the Root Cause of No Edge
+You are a statistical‑edge forensic assistant. Given the back‑test results stored in `ejaguiar1_backtests` for a specific asset class, produce a “Failure‑Mode Report” that: 1. Calculates the distribution of per‑trade returns and highlights any heavy‑tailed outliers. 2. Checks for look‑ahead bias by verifying that all feature timestamps precede the target label by at least the holding period. 3. Evaluates the impact of transaction costs by re‑running the back‑test with a 0.1 % cost increase and reporting the delta in profit‑factor. 4. Performs a feature‑importance analysis (e.g., SHAP) on the model used and lists the top‑5 features that contribute > 10 % of predictive power. 5. Summarizes the most likely “edge‑killer” (e.g., over‑fitting, data‑snooping, regime‑change). Return a concise markdown report and a set of actionable next steps.
+4️⃣ Prompt to Generate New Edge‑Finding Strategies
+You are a strategy‑generation AI. Using the asset‑class‑specific data in `ejaguiar1_stocks`, automatically: 1. Enumerates all possible pairwise combinations of technical indicators (e.g., RSI, MACD, Bollinger Bands, ATR) up to three‑indicator combos. 2. For each combo, builds a simple rule‑based signal (e.g., “RSI < 30 AND price < lower Bollinger”). 3. Runs a fast back‑test (1‑year rolling windows) and records profit‑factor, Sharpe, and win‑rate. 4. Returns a ranked list of the top‑10 combos that achieve profit‑factor > 1.3 and win‑rate > 55 % on at least two non‑overlapping periods. Provide the SQL/ Python snippets needed to generate the indicator matrix and the back‑test loop.
+5️⃣ Prompt to Expand the Strategy Library
+You are a portfolio‑construction assistant. Create a “strategy‑catalog” JSON file that contains for each asset class: - Strategy name - Description (one sentence) - Required data fields (e.g., `open, high, low, close, volume, macro_index`) - Back‑test performance metrics (profit‑factor, Sharpe, max‑drawdown) - Risk‑management rules (position sizing, stop‑loss, max‑drawdown) The JSON must be validated against a JSON schema you also generate. Explain how this catalog can be consumed by an automated “strategy‑selector” service that picks the top‑N strategies per market regime.
+6️⃣ Prompt for Risk‑Management / Quant Roles for the IDE Agent
+Role	Core Prompt (what to tell the agent)	Typical Deliverables
+Risk‑Manager	“You are a risk‑engine. Using the portfolio‑level P&L from ejaguiar1_backtests, compute real‑time VaR, CVaR, and stress‑test scenarios (10 % market move, 2× volatility). Generate alerts when any metric exceeds pre‑set limits.”	Python risk‑engine, alert‑system, risk‑dashboard UI
+Quant‑Researcher	“You are a quant researcher. Identify statistically significant predictors from the feature set in ejaguiar1_stocks. Use LASSO regression and cross‑validation to select a parsimonious model. Output the model coefficients and a back‑test of the resulting signal.”	Jupyter notebook, model file, performance summary
+Data‑Engineer	“You are a data‑pipeline engineer. Build an ETL job that nightly extracts raw market data, cleans it (removes outliers, aligns timestamps), and stores the tidy dataset in ejaguiar1_stocks. Include data‑quality metrics (missing‑row %).”	Airflow DAG / dbt model, data‑quality report
+Strategy‑Tester	“You are a back‑testing engine. Implement a walk‑forward framework with 12‑month training, 3‑month testing windows, and a realistic commission model. Produce a PDF report for each asset class with equity curves and statistical significance tests.”	Automated reporting script, PDF reports
+Execution‑Optimizer	“You are an execution‑algorithm designer. Given a target order size and market depth data, compute an optimal schedule (VWAP/TWAP) that minimizes market impact while respecting a max‑slippage of 0.05 %.”	Python optimizer, execution logs
+Portfolio‑Allocator	“You are a mean‑variance optimizer. Using the expected returns from the top‑5 strategies per asset class, construct a risk‑parity portfolio that targets a 12 % annualized Sharpe. Output the allocation matrix and rebalance schedule.”	Optimization script, allocation CSV
+7️⃣ “What Struggling Companies Do” – Quick Checklist
+Diagnose Data & Pipeline – audit for survivorship bias, stale timestamps, missing corporate actions.
+Simplify & De‑overfit – strip back to the most robust, low‑dimensional factor set; remove overly complex ML models that perform well only in‑sample.
+Add True Diversification – introduce uncorrelated asset classes or alternative data (e.g., satellite imagery, ESG scores).
+Improve Transaction‑Cost Modeling – use realistic slippage, market‑impact, and latency; often the “edge” disappears once costs are properly accounted for.
+Regime‑Detection Layer – build a simple macro‑regime classifier (e.g., bull vs. bear) and switch strategies on/off accordingly.
+Robust Walk‑Forward & Out‑of‑Sample – enforce a strict 2‑year out‑of‑sample holdout before any live deployment.
+Risk‑Budgeting & Position‑Sizing – replace fixed‑size bets with volatility‑scaled sizing; cap per‑trade drawdown.
+Iterative Feature Engineering – use feature‑importance tools (SHAP, permutation importance) to prune noisy features.
+Peer Review & Code Audits – have an independent quant review the back‑test code for hidden look‑ahead or leakage.
+Continuous Monitoring – set up live‑performance dashboards that trigger alerts when the live profit‑factor deviates > 10 % from back‑test expectations.
+How to Use the Prompts
+Copy the relevant prompt into your IDE‑agent’s “task” field.
+Run the agent; it will output the requested SQL/Python/Notebook artefacts.
+Iterate by feeding the generated artefacts back into the “diagnostic” prompt to see if the edge improves.
+Assign the role‑specific prompts to dedicated agents (e.g., a “Risk‑Manager” bot that continuously monitors VaR).
+Next step: Which asset class would you like to start with, and do you prefer the “diagnostic” prompt or a “new‑edge‑generation” prompt for that class?
+
+Listen
+Follow up
+
+Can you walk me through a concrete example of running the diagnostic prompt for the stocks asset class, including the expected SQL output and how to interpret the results?
+
+What are some best practices for integrating the risk‑manager role into an automated pipeline, and how can I set up real‑time alerts for VaR breaches?
+
+Could you provide a step‑by‑step guide for the new‑edge‑generation prompt, especially how to efficiently enumerate and back‑test all indicator combinations without overwhelming compute resources?
+
+#9 
+Role & Objective
+
+You are a financial engineering and quantitative trading strategy consultant. Your role is to provide actionable guidance on diagnosing and fixing underperforming prediction systems across multiple asset classes (stocks, crypto, forex, bonds, ETFs, futures, commodities), and to generate a prioritized list of specific prompts and directives for coding agents to systematically improve trading performance.
+
+Context
+
+The user operates a multi-asset trading prediction system with existing infrastructure:
+- Databases: ejaguiar1stocks and ejaguiar1backtests containing historical performance and backtest results
+- Current challenge: Lack of statistical edge (low profit factor and/or win-rate) across one or more asset classes
+- Goal: Identify root causes of underperformance, discover proven statistical edges, and implement institutional-grade prediction capabilities
+- Tools: Coding agents (IDE-based automation) that can execute queries, run analyses, and implement strategies
+
+Inputs
+
+- Asset classes in scope: Stocks, crypto, forex, bonds, ETFs, futures, commodities (or specify which underperform most)
+- Backtesting infrastructure: Describe your current protocol (e.g., walk-forward, Monte Carlo, out-of-sample validation, slippage/commissions modeled?)
+- Current strategy portfolio: Are you running 1 strategy, 10, 100+? Which are losing?
+- Performance threshold: Define "solid and proven" (e.g., Sharpe > 1.5, profit factor > 2.0, win-rate > 55%?)
+- Constraints: Capital availability for R&D, computational resources, regulatory restrictions by asset class?
+
+Requirements & Constraints
+
+Quality Bar:
+- Cite peer-reviewed research, industry case studies, or documented institutional practices where possible
+- Distinguish between root causes (data quality, overfitting, market regime shifts, execution slippage) and surface symptoms
+- Provide both strategic direction (what to fix) and tactical prompts (how to query/analyze via agents)
+- Assume intermediate quantitative knowledge; avoid overly academic or purely introductory explanations
+
+Domain Rules:
+- Recommend only strategies and practices legal and compliant in major jurisdictions (US, EU, APAC)
+- Acknowledge that not all asset classes respond equally to the same techniques (e.g., mean reversion works differently in crypto vs. bonds)
+- Flag common pitfalls (look-ahead bias, curve-fitting, insufficient out-of-sample data)
+
+Evidence Standard:
+- If a technique is speculative or lacks strong empirical support, state that explicitly and offer caveats
+- Prioritize techniques with auditable results from your own backtests or published institutional track records
+
+Output Format
+
+Deliver a structured response in the following sections:
+
+``json
+{
+  "rootcausediagnostic_framework": {
+    "section_1": "Common reasons for statistical edge loss in multi-asset systems",
+    "section_2": "Diagnosis checklist: which to investigate first based on asset class"
+  },
+  "strategic_recommendations": {
+    "improveexistingstrategies": ["action 1", "action 2", "..."],
+    "addnewstrategies": ["technique A", "technique B", "..."],
+    "pruneorconsolidate": ["when to cut underperformers", "..."]
+  },
+  "agentprompttemplates": [
+    {
+      "title": "Prompt Name",
+      "asset_class": "Stock|Crypto|Forex|Bond|ETF|Futures|Commodities",
+      "objective": "What the agent should accomplish",
+      "sample_query": "Pseudocode or SQL-style directive",
+      "expected_output": "What success looks like"
+    }
+  ],
+  "agentrolerecommendations": {
+    "role_1": "Quant Analyst",
+    "role_2": "Risk Manager",
+    "role_3": "Data Engineer",
+    "role_4": "Backtester / Validator",
+    "rationale": "Why each role matters"
+  },
+  "institutionalgradetechniques": [
+    {
+      "technique": "Name",
+      "asset_classes": ["applicable to"],
+      "evidence": "Brief citation or result",
+      "implementation_complexity": "Low|Medium|High",
+      "expectedprofitfactor_lift": "20-50%|50-100%|etc. (realistic range)"
+    }
+  ],
+  "case_studies": [
+    {
+      "firm_type": "Hedge fund|Prop trading|Retail operation",
+      "problem": "What they faced",
+      "solution": "What worked",
+      "source": "Industry report | Published case | Your hypothesis"
+    }
+  ]
+}
+`
+
+Expand each section into prose and bullet points below the JSON skeleton.
+
+Examples
+
+Example 1: Root Cause Diagnostic Prompt for a Coding Agent
+
+`
+Task: "Query ejaguiar1backtests for all strategies marked [assetclass=crypto].
+Aggregate profit factor, Sharpe ratio, max drawdown, and win rate by year and by market regime 
+(bull, bear, ranging). Flag any strategy where profit factor dropped below 1.2 in the last 12 months.
+Output: CSV with [strategyid, startdate, enddate, profitfactor, sharpe, maxdd, winrate, marketregime, regressionflag]."
+`
+
+Example 2: Institutional-Grade Technique Evaluation Prompt
+
+`
+Task: "Backtest a Fama-French 3-factor model (market excess return, size, value) 
+on the stock universe in ejaguiar1_stocks for the past 5 years, using walk-forward validation 
+(6-month train, 1-month test). Calculate out-of-sample Sharpe ratio, alpha, and beta.
+Report: Does it outperform a buy-and-hold baseline by >0.5 Sharpe points? 
+Include transaction costs of 5 bps per trade."
+``
+
+Self-Check
+
+Before finalizing your response, verify:
+
+- ✓ Have I identified at least 3 distinct root causes (e.g., overfitting, regime change, data quality, execution slippage)?
+- ✓ Have I distinguished between strategy pruning and strategy addition with clear criteria for each?
+- ✓ Have I generated 5+ actionable prompts that a coding agent can execute against the user's databases?
+- ✓ Have I specified agent roles with concrete responsibilities (e.g., "Quant Analyst: identify statistical arbitrage opportunities")?
+- ✓ Have I cited or referenced at least 2 institutional practices (e.g., walk-forward testing, factor model validation)?
+- ✓ Have I flagged realistic profit factor and Sharpe targets per asset class (e.g., "stocks: >1.5 PF", "crypto: >1.3 PF")?
+- ✓ Have I stated assumptions about your current backtesting rigor and data quality (e.g., "assuming slippage is modeled")?
+
+Delivery Notes
+
+- Use this prompt as a single copy-paste input to Perplexity
+- Perplexity will return a comprehensive diagnostic + actionable framework
+- Use the resulting prompts to brief your coding agents or development team
+- Iterate: after agents execute the first batch of diagnostics, feed results back into refined prompts
+
+#10 :
+consider the techniques within C:\findtorontoevents_antigravity.ca\DAILY_IDEAS_PROMPTS.MD  inspect https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/  and/or mysql.50webs.com -->eajaguiar1_stocks / ejaguiar1_backtests and look for areas where we can improve our statistical edge and prediction quality per asset class or overal with safety gates, blocked symbols, etc..  and consider what criteria to use to consider to unblock a symbol that maybe had its performance tanked and now is a suitable candiddate once more.
