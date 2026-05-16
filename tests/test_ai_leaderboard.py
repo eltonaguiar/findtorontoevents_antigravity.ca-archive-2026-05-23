@@ -11,7 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ai_attribution.build_ai_leaderboard import (  # noqa: E402
-    build, horizon_for, wilson_ci,
+    build, horizon_for, mine_research_proposers, wilson_ci,
 )
 
 
@@ -99,9 +99,49 @@ def test_horizon_split_in_output(tmp_path):
 
 
 def test_empty_pick_book(tmp_path):
-    payload = build(_write(tmp_path, []))
-    assert payload["totals"] == {"picks": 0, "resolved": 0, "engines": 0}
+    payload = build(_write(tmp_path, []), research_dir=tmp_path / "none")
+    assert payload["totals"]["picks"] == 0
+    assert payload["totals"]["resolved"] == 0
+    assert payload["totals"]["engines"] == 0
     assert payload["engines"] == []
+
+
+def _write_research(root, cls, run, candidates):
+    d = root / cls / f"run_{run}"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "p2_candidates.json").write_text(json.dumps(candidates),
+                                          encoding="utf-8")
+
+
+def test_mine_research_proposers_counts_by_engine(tmp_path):
+    _write_research(tmp_path, "bond", "A", [
+        {"proposed_by_engine": "cerebras", "asset_class": "BOND"},
+        {"proposed_by_engine": "cerebras", "asset_class": "BOND"},
+        {"proposed_by_engine": "xai", "asset_class": "BOND"},
+    ])
+    _write_research(tmp_path, "crypto", "B", [
+        {"proposed_by_engine": "cerebras", "asset_class": "CRYPTO"},
+    ])
+    res = mine_research_proposers(tmp_path)
+    assert res["total_candidates"] == 4
+    assert res["engines"]["cerebras"]["total"] == 3
+    assert res["engines"]["cerebras"]["by_asset_class"] == {"BOND": 2, "CRYPTO": 1}
+    assert res["engines"]["xai"]["total"] == 1
+
+
+def test_mine_research_proposers_missing_dir(tmp_path):
+    res = mine_research_proposers(tmp_path / "does_not_exist")
+    assert res == {"engines": {}, "total_candidates": 0}
+
+
+def test_build_includes_research_proposers(tmp_path):
+    _write_research(tmp_path / "research", "etf", "C", [
+        {"proposed_by_engine": "deepseek", "asset_class": "ETF"},
+    ])
+    payload = build(_write(tmp_path, [_pick("eng", "CRYPTO", "4H", 1.0)]),
+                    research_dir=tmp_path / "research")
+    assert payload["totals"]["research_candidates"] == 1
+    assert payload["research_proposers"]["deepseek"]["total"] == 1
 
 
 if __name__ == "__main__":

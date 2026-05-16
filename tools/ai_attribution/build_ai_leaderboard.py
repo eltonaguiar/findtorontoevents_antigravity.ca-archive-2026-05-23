@@ -30,6 +30,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_PICKS = REPO_ROOT / "audit_dashboard" / "data" / "swarm_picks.json"
 DEFAULT_OUT = REPO_ROOT / "audit_dashboard" / "data" / "ai_leaderboard"
+DEFAULT_RESEARCH = REPO_ROOT / "research" / "asset_class"
 
 SCHEMA_VERSION = "v1"
 # A cell is rank-eligible only at n >= this (Tier-2 charter floor is 100;
@@ -116,7 +117,40 @@ def _rank_score(m: dict[str, Any], pooled_wr: float) -> float:
     return round(wr_shrunk * 100 + 12 * math.log(pf) - 0.15 * ci_halfwidth, 2)
 
 
-def build(picks_path: Path) -> dict[str, Any]:
+def mine_research_proposers(research_dir: Path) -> dict[str, Any]:
+    """Count research candidates proposed per engine.
+
+    Mines ``research/asset_class/<cls>/run_*/p2_candidates.json`` —
+    each candidate carries ``proposed_by_engine``. These are strategy
+    *specs* with no realized outcome, so they are reported as a separate
+    "contribution roster" — never folded into the realized-performance
+    leaderboard (which needs resolved picks).
+    """
+    proposers: dict[str, dict[str, Any]] = {}
+    total = 0
+    if not research_dir.exists():
+        return {"engines": {}, "total_candidates": 0}
+    for p2 in sorted(research_dir.glob("*/run_*/p2_candidates.json")):
+        try:
+            items = json.loads(p2.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        if not isinstance(items, list):
+            continue
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            eng = str(it.get("proposed_by_engine") or "unknown")
+            cls = str(it.get("asset_class") or "UNKNOWN").upper()
+            e = proposers.setdefault(eng, {"total": 0, "by_asset_class": {}})
+            e["total"] += 1
+            e["by_asset_class"][cls] = e["by_asset_class"].get(cls, 0) + 1
+            total += 1
+    return {"engines": proposers, "total_candidates": total}
+
+
+def build(picks_path: Path,
+          research_dir: Path | None = None) -> dict[str, Any]:
     """Build the leaderboard payload from the swarm pick book."""
     raw = json.loads(picks_path.read_text(encoding="utf-8"))
     picks = raw if isinstance(raw, list) else raw.get("picks", [])
@@ -211,6 +245,8 @@ def build(picks_path: Path) -> dict[str, Any]:
         reverse=True,
     )
 
+    research = mine_research_proposers(research_dir or DEFAULT_RESEARCH)
+
     return {
         "schema_version": SCHEMA_VERSION,
         "as_of": datetime.now(timezone.utc).isoformat(),
@@ -220,8 +256,10 @@ def build(picks_path: Path) -> dict[str, Any]:
             "picks": total_picks,
             "resolved": total_resolved,
             "engines": len(out_engines),
+            "research_candidates": research["total_candidates"],
         },
         "engines": out_engines,
+        "research_proposers": research["engines"],
     }
 
 
