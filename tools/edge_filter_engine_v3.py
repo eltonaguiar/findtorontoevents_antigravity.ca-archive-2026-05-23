@@ -6,6 +6,7 @@ Produces quant-grade filters for real-money deployment.
 
 import json
 import math
+import random
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
@@ -214,6 +215,46 @@ def simulate_balance_kelly(picks: List[dict], kelly_pct: float, initial: float =
         "total_return_pct": (balance - initial) / initial * 100,
         "max_drawdown_pct": max_dd * 100,
         "balances": balances,
+    }
+
+
+def monte_carlo_simulation(picks: List[dict], kelly_pct: float, n_runs: int = 10000, initial: float = 10000.0, seed: int = 42) -> dict:
+    """Bootstrap Monte-Carlo: resample picks with replacement and run Kelly simulation.
+
+    Returns confidence intervals on terminal wealth and max drawdown, plus the
+    probability of a positive return.
+    """
+    n = len(picks)
+    if n == 0:
+        return {
+            "median_return_pct": 0.0,
+            "ci_5_return_pct": 0.0,
+            "ci_95_return_pct": 0.0,
+            "median_max_dd_pct": 0.0,
+            "ci_95_max_dd_pct": 0.0,
+            "prob_positive_return": 0.0,
+        }
+
+    rng = random.Random(seed)
+    sims = [
+        simulate_balance_kelly([rng.choice(picks) for _ in range(n)], kelly_pct=kelly_pct, initial=initial)
+        for _ in range(n_runs)
+    ]
+    terminal_wealths = sorted(s["total_return_pct"] for s in sims)
+    max_dds = sorted(s["max_drawdown_pct"] for s in sims)
+
+    median_idx = n_runs // 2
+    ci_5_idx = int(n_runs * 0.05)
+    ci_95_idx = int(n_runs * 0.95)
+    prob_positive = sum(1 for w in terminal_wealths if w > 0) / n_runs * 100
+
+    return {
+        "median_return_pct": terminal_wealths[median_idx],
+        "ci_5_return_pct": terminal_wealths[ci_5_idx],
+        "ci_95_return_pct": terminal_wealths[ci_95_idx],
+        "median_max_dd_pct": max_dds[median_idx],
+        "ci_95_max_dd_pct": max_dds[ci_95_idx],
+        "prob_positive_return": prob_positive,
     }
 
 
@@ -434,6 +475,10 @@ def run_engine() -> dict:
         sim = simulate_balance_kelly(filtered, kelly_pct=kelly, initial=10000.0)
         print(f"  SIM   return={sim['total_return_pct']:.1f}% maxDD={sim['max_drawdown_pct']:.1f}% (Kelly={kelly*100:.2f}%)")
 
+        mc = monte_carlo_simulation(filtered, kelly_pct=kelly, initial=10000.0)
+        print(f"  MC    median={mc['median_return_pct']:.1f}% CI=[{mc['ci_5_return_pct']:.1f}%, {mc['ci_95_return_pct']:.1f}%] "
+              f"medianDD={mc['median_max_dd_pct']:.1f}% DD95={mc['ci_95_max_dd_pct']:.1f}% P(+)>0={mc['prob_positive_return']:.1f}%")
+
         active_ac = [p for p in active_raw if p.get("asset_class") == ac]
         matches = apply_filter(active_ac, filt)
 
@@ -445,6 +490,7 @@ def run_engine() -> dict:
             "is_metrics": is_metrics,
             "oos_metrics": oos_metrics,
             "simulation": sim,
+            "monte_carlo": mc,
             "kelly_pct": kelly * 100,
             "active_matches": len(matches),
             "active_match_list": [
@@ -514,6 +560,14 @@ def write_weekly_report(results: dict):
             lines.append(f"- ⚠️ Sharpe {m['sharpe']:.2f} < 0.5 soft threshold")
         lines.append(f"- **Kelly Size**: {r['kelly_pct']:.2f}% of account per pick")
         lines.append(f"- **Simulated Return**: {r['simulation']['total_return_pct']:.1f}% (max DD {r['simulation']['max_drawdown_pct']:.1f}%)")
+        mc = r.get("monte_carlo")
+        if mc:
+            lines.append(f"- **Monte-Carlo (10k bootstraps)**:")
+            lines.append(f"  - Median return: **{mc['median_return_pct']:.1f}%** | 5th/95th percentile: **{mc['ci_5_return_pct']:.1f}% / {mc['ci_95_return_pct']:.1f}%**")
+            lines.append(f"  - Median max DD: **{mc['median_max_dd_pct']:.1f}%** | 95th percentile DD: **{mc['ci_95_max_dd_pct']:.1f}%**")
+            lines.append(f"  - Probability of positive return: **{mc['prob_positive_return']:.1f}%**")
+            if mc["ci_5_return_pct"] < 0:
+                lines.append(f"  - ⚠️ 5th percentile return is negative ({mc['ci_5_return_pct']:.1f}%) — material risk of loss")
         lines.append("")
         lines.append("### Walk-Forward Validation")
         ism = r["is_metrics"]
@@ -612,6 +666,13 @@ def write_decision_log(results: dict):
             lines.append(f"  - ⚠️ Max DD {r['simulation']['max_drawdown_pct']:.1f}% exceeds {MAX_MDD_PCT}% threshold — reduce position size or tighten stops.")
         else:
             lines.append(f"  - ✅ Max DD {r['simulation']['max_drawdown_pct']:.1f}% within {MAX_MDD_PCT}% threshold.")
+        mc = r.get("monte_carlo")
+        if mc:
+            lines.append(f"  - MC median return={mc['median_return_pct']:.1f}% CI=[{mc['ci_5_return_pct']:.1f}%, {mc['ci_95_return_pct']:.1f}%] P(+)>0={mc['prob_positive_return']:.1f}%")
+            if mc["ci_5_return_pct"] < 0:
+                lines.append(f"  - ⚠️ MC 5th percentile return is negative ({mc['ci_5_return_pct']:.1f}%) — material risk of loss flagged.")
+            if mc["ci_95_max_dd_pct"] > MAX_MDD_PCT:
+                lines.append(f"  - ⚠️ MC 95th percentile max DD {mc['ci_95_max_dd_pct']:.1f}% exceeds {MAX_MDD_PCT}% threshold.")
         conc = r.get("concentration")
         if conc and conc.get("warning"):
             lines.append(f"  - ⚠️ Concentration: {conc['warning']}")

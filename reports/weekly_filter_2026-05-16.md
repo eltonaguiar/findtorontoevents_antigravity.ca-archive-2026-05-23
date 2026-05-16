@@ -24,6 +24,10 @@
 - ⚠️ Sharpe 0.36 < 0.5 soft threshold
 - **Kelly Size**: 10.00% of account per pick
 - **Simulated Return**: 50.3% (max DD 2.4%)
+- **Monte-Carlo (10k bootstraps)**:
+  - Median return: **50.3%** | 5th/95th percentile: **37.2% / 64.8%**
+  - Median max DD: **1.5%** | 95th percentile DD: **2.4%**
+  - Probability of positive return: **100.0%**
 
 ### Walk-Forward Validation
 - In-Sample: PF=2.09, WR=61.8%, n=136
@@ -61,6 +65,10 @@ Count: **8**
 - ⚠️ Sharpe 0.46 < 0.5 soft threshold
 - **Kelly Size**: 10.00% of account per pick
 - **Simulated Return**: 28.9% (max DD 1.5%)
+- **Monte-Carlo (10k bootstraps)**:
+  - Median return: **28.7%** | 5th/95th percentile: **18.2% / 40.8%**
+  - Median max DD: **1.5%** | 95th percentile DD: **2.7%**
+  - Probability of positive return: **100.0%**
 
 ### Walk-Forward Validation
 - In-Sample: PF=4.45, WR=71.6%, n=67
@@ -96,6 +104,10 @@ Count: **7**
 - ⚠️ Sharpe 0.36 < 0.5 soft threshold
 - **Kelly Size**: 7.61% of account per pick
 - **Simulated Return**: 7.4% (max DD 4.4%)
+- **Monte-Carlo (10k bootstraps)**:
+  - Median return: **7.4%** | 5th/95th percentile: **2.9% / 11.9%**
+  - Median max DD: **1.2%** | 95th percentile DD: **2.2%**
+  - Probability of positive return: **99.8%**
 
 ### Walk-Forward Validation
 - In-Sample: PF=3.78, WR=66.7%, n=18
@@ -130,6 +142,11 @@ Count: **5**
 - ⚠️ Sharpe 0.24 < 0.5 soft threshold
 - **Kelly Size**: 5.50% of account per pick
 - **Simulated Return**: 0.2% (max DD 0.1%)
+- **Monte-Carlo (10k bootstraps)**:
+  - Median return: **0.2%** | 5th/95th percentile: **-0.1% / 0.5%**
+  - Median max DD: **0.1%** | 95th percentile DD: **0.3%**
+  - Probability of positive return: **86.5%**
+  - ⚠️ 5th percentile return is negative (-0.1%) — material risk of loss
 
 ### Walk-Forward Validation
 - In-Sample: PF=2.81, WR=60.0%, n=15
@@ -155,6 +172,11 @@ Count: **0**
 - ⚠️ Sharpe 0.12 < 0.5 soft threshold
 - **Kelly Size**: 3.46% of account per pick
 - **Simulated Return**: 1.3% (max DD 1.6%)
+- **Monte-Carlo (10k bootstraps)**:
+  - Median return: **1.3%** | 5th/95th percentile: **-0.5% / 3.1%**
+  - Median max DD: **0.7%** | 95th percentile DD: **1.5%**
+  - Probability of positive return: **88.1%**
+  - ⚠️ 5th percentile return is negative (-0.5%) — material risk of loss
 
 ### Walk-Forward Validation
 - In-Sample: PF=1.09, WR=50.0%, n=62

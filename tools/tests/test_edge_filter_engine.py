@@ -8,6 +8,7 @@ from edge_filter_engine_v3 import (
     compute_filter_metrics,
     kelly_position_size,
     simulate_balance_kelly,
+    monte_carlo_simulation,
     apply_filter,
     walk_forward_split,
 )
@@ -266,6 +267,38 @@ def test_walk_forward_split():
     assert len(oos_picks) == 1
     assert is_picks[0]["timestamp"] == old.isoformat().replace("+00:00", "Z")
     assert oos_picks[0]["timestamp"] == recent.isoformat().replace("+00:00", "Z")
+
+
+# ── monte_carlo_simulation ──
+
+def test_mc_empty():
+    mc = monte_carlo_simulation([], kelly_pct=0.10, n_runs=1000)
+    assert mc["median_return_pct"] == 0.0
+    assert mc["ci_5_return_pct"] == 0.0
+    assert mc["prob_positive_return"] == 0.0
+
+
+def test_mc_all_wins():
+    picks = [{"pnl_pct": 5.0} for _ in range(20)]
+    mc = monte_carlo_simulation(picks, kelly_pct=0.10, n_runs=1000, seed=42)
+    assert mc["prob_positive_return"] == 100.0
+    assert mc["ci_5_return_pct"] > 0.0
+    assert mc["median_return_pct"] > 0.0
+
+
+def test_mc_reproducible():
+    picks = [{"pnl_pct": 5.0}, {"pnl_pct": -3.0}] * 10
+    mc1 = monte_carlo_simulation(picks, kelly_pct=0.10, n_runs=1000, seed=123)
+    mc2 = monte_carlo_simulation(picks, kelly_pct=0.10, n_runs=1000, seed=123)
+    assert mc1 == mc2
+
+
+def test_mc_mixed():
+    picks = [{"pnl_pct": 10.0}, {"pnl_pct": -5.0}] * 5
+    mc = monte_carlo_simulation(picks, kelly_pct=0.10, n_runs=2000, seed=1)
+    assert 0.0 < mc["prob_positive_return"] < 100.0
+    assert mc["ci_5_return_pct"] <= mc["median_return_pct"] <= mc["ci_95_return_pct"]
+    assert mc["median_max_dd_pct"] <= mc["ci_95_max_dd_pct"]
 
 
 if __name__ == "__main__":
