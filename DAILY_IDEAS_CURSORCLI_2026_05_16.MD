@@ -48,3 +48,48 @@ python -c "import json; from pathlib import Path; p=Path('reports/strict_filters
 ```
 
 Result: only `EQUITY` passed; every other class remained `RESEARCH_ONLY`.
+
+---
+
+## Claude Code Analysis — 2026-05-16T22:10Z
+
+### Verification of Session Findings
+
+The Cursor CLI session findings are accurate and match current `dashboard_data.json` state:
+
+- EQUITY: Confirmed T2 (PF=1.56/WR=51.5%/n=425). Strict filter gate passes. Quarter-Kelly $462.50 → operational cap $100/pick (swing cap per performance charter). **This is the ONLY real-money-eligible class today.**
+- COMMODITY concentration around CT=F: Confirmed. CT=F moved to PROBATION (WR=75% post-block, review 2026-06-06). `multi_asset_cot` PF=21.33 pending `ab_analysis.yml` DB verification.
+- CRYPTO WR=46.5%: Confirmed. UTC-hour filter now live. M-034 confidence inversion gate in shadow mode.
+- ETF PF=1.32: Confirmed sub-T2. Floor lowered 40→35 (test fix shipped 2026-05-16 this session). n=107 on path.
+- FOREX blocked: Confirmed. `FOREX_HARD_DISABLE=1` active.
+
+### Files Created — Status Check
+
+| File | Created | Status |
+|---|---|---|
+| `tools/filter_generator.py` | ✅ | Live; runs against current `dashboard_data.json` |
+| `reports/weekly_filter_strict_20260516T051032Z.md` | ✅ | Archived; regenerate weekly |
+| `reports/strict_filters_latest.json` | ✅ | Live JSON |
+| `updates/2026-05-16-strict-filter-generator.md` | ✅ | Committed |
+
+### High-Value Next Actions from This Session
+
+**Regenerate weekly filter report** (runs in 30 seconds):
+```bash
+python tools/filter_generator.py --output reports/strict_filters_latest.json
+```
+Schedule: add to `ab_analysis.yml` or a new `weekly-filter.yml` cron.
+
+**COMMODITY unlock path**: Once `ab_analysis.yml` returns MATCH on `multi_asset_cot`:
+1. DSR gate check via `tools/cot_step7_friction_adjusted_mc.py` (DSR ≥ 0.85 required)
+2. Update `filter_generator.py` to include COMMODITY with 2% cap Quarter-Kelly
+3. Re-run filter report — COMMODITY will graduate from RESEARCH_ONLY
+
+**CRYPTO unlock path**: After M-034 shadow period (≥30 days clean):
+- Enable `CRYPTO_CONF_INVERSION_GATE=1`
+- Filter will route CRYPTO through strategy-family selection (not score) — KimiCLI confirmed this is the correct approach
+- Estimated WR lift: sub-46.5% → 64%+ for filtered subset
+
+**ETF graduation path**: n currently 107, target 150 for OOS_READY
+- At current accumulation rate (~3 picks/day), ~14 days to reach 150
+- ETF sector rotation (relative-strength overlay) still OPEN — would push PF 1.32→1.5 if shipped
