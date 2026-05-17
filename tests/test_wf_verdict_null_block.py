@@ -47,7 +47,7 @@ def _base_pick(**overrides):
         "elite_score": None,
         "trust_score": 7,
         "trust_label": "MODERATE",
-        "confidence": 0.88,
+        "confidence": 0.80,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "source_tier": "PROVEN",
     }

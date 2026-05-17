@@ -53,7 +53,7 @@ def _pick(**overrides):
         "score": 65,
         "trust_score": 6,
         "trust_label": "MODERATE",
-        "confidence": 0.88,
+        "confidence": 0.80,
         "timestamp": _safe_timestamp(),
         "source_tier": "PROVEN",
         "ml_score": 0.72,

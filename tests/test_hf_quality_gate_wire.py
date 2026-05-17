@@ -39,7 +39,7 @@ def _pick(**overrides):
         "status": "OPEN", "direction": "LONG",
         "entry_price": 100.0, "take_profit": 110.0, "stop_loss": 95.0,
         "score": 65, "trust_score": 6, "trust_label": "MODERATE",
-        "confidence": 0.88, "timestamp": _safe_timestamp(),
+        "confidence": 0.80, "timestamp": _safe_timestamp(),
         "source_tier": "PROVEN",
         # Avoid null_ml_solo_source -20 score penalty.
         "ml_score": 0.72,
