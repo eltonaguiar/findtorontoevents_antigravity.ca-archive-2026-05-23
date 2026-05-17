@@ -268,9 +268,10 @@ class TestResolveSinglePickV2(unittest.TestCase):
         self.assertEqual(out["exit_reason"], "TP_HIT_REPLAY")
 
     def test_crypto_unaffected_by_v2_path(self):
-        # CRYPTO does not currently flow through bar-replay; the legacy live-
-        # spot path remains for crypto and must still classify as WON when
-        # live_price > TP, even with no ohlc_window passed.
+        # CRYPTO uses the legacy live-spot path (no bar-replay). C1 Path B/C fix:
+        # exit_price is now the observed live_price (51500), NOT the nominal TP
+        # (51000). Crediting the nominal TP pinned every win to exactly the TP
+        # distance — the ghost-row artifact. live_price is the genuine fill witness.
         pick = {
             "symbol": "BTCUSDT",
             "asset_class": "CRYPTO",
@@ -283,7 +284,7 @@ class TestResolveSinglePickV2(unittest.TestCase):
                                        ohlc_window=None)
         self.assertEqual(out["status"], "WON")
         self.assertEqual(out["exit_reason"], "TP_HIT_RESOLVED")
-        self.assertAlmostEqual(out["exit_price"], 51000.0, places=2)
+        self.assertAlmostEqual(out["exit_price"], 51500.0, places=2)  # C1 Path B/C: real fill price
 
     def test_non_crypto_with_no_ohlc_does_not_close_at_live_spot(self):
         # Critical regression. The legacy bug was: non-crypto pick + live_spot

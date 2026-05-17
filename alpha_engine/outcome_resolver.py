@@ -885,23 +885,23 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         # with sub-bp spreads so live spot is a reasonable witness; the noise
         # audit confirmed CRYPTO did NOT trip the >30% noise-share bar.
         effective_exit = live_price
-        # Check if TP or SL was hit based on price movement
+        # C1 fix (reports/crypto_edge_artifact_audit_2026_05_17.md): credit the
+        # REAL observed live price, not the nominal tp/sl. live_price is the
+        # genuine witness (the pick is already closed — retroactive resolution).
+        # Overwriting effective_exit with tp/sl pinned every win's pnl_pct to
+        # exactly the TP distance — the "ghost row" artifact.
         if direction == "LONG":
             if tp > 0 and live_price >= tp:
                 exit_reason = "TP_HIT_RESOLVED"
-                effective_exit = tp  # Use TP as exit for accuracy
             elif sl > 0 and live_price <= sl:
                 exit_reason = "SL_HIT_RESOLVED"
-                effective_exit = sl
             else:
                 exit_reason = "PRICE_RESOLVED"
         else:  # SHORT
             if tp > 0 and live_price <= tp:
                 exit_reason = "TP_HIT_RESOLVED"
-                effective_exit = tp
             elif sl > 0 and live_price >= sl:
                 exit_reason = "SL_HIT_RESOLVED"
-                effective_exit = sl
             else:
                 exit_reason = "PRICE_RESOLVED"
 
@@ -1566,20 +1566,24 @@ def _resolve_claude_gainer_ml_pick(pick: dict, live_price: Optional[float]) -> b
     exit_price = None
     exit_reason = None
 
+    # C1 fix (reports/crypto_edge_artifact_audit_2026_05_17.md): credit the real
+    # observed live_price, not the nominal sl/tp1/tp2. Crediting the nominal
+    # level pinned every win's pnl_pct to exactly the TP distance — the
+    # "ghost row" artifact. live_price is the genuine observed witness.
     # Check SL hit
     if sl > 0 and live_price <= sl:
-        exit_price = sl
+        exit_price = live_price
         exit_reason = "STOP_LOSS"
         original["sl_hit"] = True
     # Check TP2 hit
     elif tp2 > 0 and live_price >= tp2:
-        exit_price = tp2
+        exit_price = live_price
         exit_reason = "TP2_HIT"
         original["tp1_hit"] = True
         original["tp2_hit"] = True
     # Check TP1 hit
     elif tp1 > 0 and live_price >= tp1:
-        exit_price = tp1
+        exit_price = live_price
         exit_reason = "TP1_HIT"
         original["tp1_hit"] = True
     else:
