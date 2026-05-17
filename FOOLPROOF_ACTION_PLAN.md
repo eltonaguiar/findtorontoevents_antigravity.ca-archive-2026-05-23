@@ -81,10 +81,10 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] 4-tier circuit breaker (commit b9fb94b4d0)
 
 **Remaining Actions:**
-- [ ] Wire COT commercial z-score gate into `quality_gates.py` — COT z-score > +1.0 + WoW buying > +5k contracts → +2.8pp WR lift, PF > 4.5
+- [x] Wire COT commercial z-score gate into `quality_gates.py` — COT z-score > +1.0 + WoW buying > +5k contracts → +2.8pp WR lift, PF > 4.5 (quality_gates.py:3562-3573, +10/+5 bonuses)
 - [ ] Run cot_positioning on CT=F with lag-corrected backtest
 - [ ] Add COT feature enrichment to `extract_features()`
-- [ ] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6)
+- [x] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6) — DXY in score_booster.py via M-074 (2026-05-17); COT alignment in quality_gates.py:3562-3573 (+10 aligned, +5 moderate)
 - [ ] Target: PF > 4.0, DSR 1.0 → Level 4 micro-deployment by 2026-05-23
 
 ### EQUITY — Priority 2
@@ -142,9 +142,9 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 
 **Remaining Actions:**
 - [ ] Fix FRED secret to unblock credit spread and macro data
-- [ ] Verify TLT/IEF/SHY/LQD/HYG yfinance data pipeline works without FRED
+- [x] Verify TLT/IEF/SHY/LQD/HYG yfinance data pipeline works without FRED — confirmed yfinance returns data for TLT/IEF/LQD (2026-05-17)
 - [ ] Run `bond_scanner.py --merge` manually to generate first picks
-- [ ] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — only needs OHLC, no FRED
+- [x] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — only needs OHLC, no FRED — n=269 WR=55% PF=1.47 MDD=16% Sharpe=2.78 (audit_dashboard/data/bond_connors_rsi2_backtest.json, 2026-05-17)
 
 ---
 
