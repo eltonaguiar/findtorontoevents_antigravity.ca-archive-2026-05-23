@@ -1561,6 +1561,8 @@ def _resolve_claude_gainer_ml_pick(pick: dict, live_price: Optional[float]) -> b
     tp1 = _safe_float(pick.get("take_profit"))
     tp2 = _safe_float(pick.get("tp2_price"))
     sl = _safe_float(pick.get("stop_loss"))
+    direction = str(pick.get("direction", pick.get("signal_direction", "LONG"))).upper()
+    is_short = direction in ("SHORT", "SELL")
     now = datetime.now(timezone.utc)
 
     exit_price = None
@@ -1570,19 +1572,22 @@ def _resolve_claude_gainer_ml_pick(pick: dict, live_price: Optional[float]) -> b
     # observed live_price, not the nominal sl/tp1/tp2. Crediting the nominal
     # level pinned every win's pnl_pct to exactly the TP distance — the
     # "ghost row" artifact. live_price is the genuine observed witness.
-    # Check SL hit
-    if sl > 0 and live_price <= sl:
+    # Direction-aware TP/SL: SHORT positions use inverted comparisons.
+    # Bug fix: prior code used live_price <= sl for ALL directions — SHORT stops
+    # never fired when price rose above SL (e.g. APEUSDT SHORT: SL=$0.121,
+    # exit=$0.2098 = 73% past stop). Mirrors direction logic at lines 1378-1391.
+    if sl > 0 and (live_price >= sl if is_short else live_price <= sl):
         exit_price = live_price
         exit_reason = "STOP_LOSS"
         original["sl_hit"] = True
     # Check TP2 hit
-    elif tp2 > 0 and live_price >= tp2:
+    elif tp2 > 0 and (live_price <= tp2 if is_short else live_price >= tp2):
         exit_price = live_price
         exit_reason = "TP2_HIT"
         original["tp1_hit"] = True
         original["tp2_hit"] = True
     # Check TP1 hit
-    elif tp1 > 0 and live_price >= tp1:
+    elif tp1 > 0 and (live_price <= tp1 if is_short else live_price >= tp1):
         exit_price = live_price
         exit_reason = "TP1_HIT"
         original["tp1_hit"] = True
