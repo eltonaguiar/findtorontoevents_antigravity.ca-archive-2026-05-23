@@ -1844,8 +1844,11 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
                               # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
                               # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
     # Stage SHADOW — n>=10, WR>=50%, PF>=1.3 (needs n>=20 for PROBATION)
-    "DYDXUSDT": "2026-05-30",  # CRYPTO: post n=16, WR 93.8%, PF 19.05 — SHADOW (remarkable recovery).
-                               # High PF may indicate data artifact — verify dedup_ratio before promoting.
+    "DYDXUSDT": "2026-06-30",  # CRYPTO: DATA ARTIFACT — DO NOT PROMOTE (2026-05-17 AU audit).
+                               # n=33 in closed_picks; ALL from source_system='?' (unknown source).
+                               # avg_win=+0.02%, avg_loss=-0.02% — near-zero PnL, not real trading edge.
+                               # WR=90.9%/PF=11.33 are arithmetic artifacts of tiny PnL values, not alpha.
+                               # Remains blocked. Re-review only if source_system='?' entries are traced.
     "TRXUSDT":  "2026-05-30",  # CRYPTO: post n=24, WR 50.0%, PF 2.42 — SHADOW. Was -10,064% PnL
                                # (2026-04-02 block). Recovery in post-block data warrants monitoring.
                                # Do NOT promote without verifying data quality (prior PnL was a bug).
