@@ -6594,13 +6594,24 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         logger.debug("Pick rejected by drift gate: %s (%s)", _drift_reason, symbol)
         return False
 
-    # ── M-016: Live-vs-backtest WR drift circuit breaker (default-OFF shadow) ──
-    # Blocks strategies whose live WR has decayed > BT_WR_DRIFT_Z_THRESHOLD sigma
-    # below backtest WR. Enable: BT_WR_DRIFT_GATE_ENABLED=1.
+    # ── M-016 + M-029: Live-vs-backtest WR drift circuit breaker + dry-run stamp ──
+    # BT_WR_DRIFT_GATE_ENABLED=1 → hard block (Phase 4.2, M-016).
+    # BT_WR_DRIFT_DRY_RUN=1 (when gate OFF) → stamp recommendation without blocking
+    #   (Phase 4.1, M-029 auto-flip dry-run). Enable one at a time.
     _bt_wr_drift_reason = _passes_bt_wr_drift_gate(pick)
     if _bt_wr_drift_reason is not None:
         logger.debug("Pick rejected by BT-WR drift gate: %s (%s)", _bt_wr_drift_reason, symbol)
         return False
+    elif os.environ.get("BT_WR_DRIFT_DRY_RUN", "0") not in ("0", "false", "FALSE", "False"):
+        # M-029: gate is OFF but dry-run is ON — check if pick would be blocked and stamp it
+        _strategy_l = str(pick.get("strategy", "") or "").lower()
+        if _strategy_l and _strategy_l in _load_bt_wr_drift_state():
+            pick["_bt_wr_drift_recommend"] = "sizing_allowed=false"
+            logger.info(
+                "M-029 BT-WR drift DRY-RUN: sizing_allowed=false recommendation "
+                "stamped (not blocking) symbol=%s strategy=%s",
+                symbol, _strategy_l,
+            )
 
     # ── B13 per-asset-class regime filter sidecar (default-OFF) ──
     # REGIME_FILTER_ENABLED=0 by default → zero production impact until opted in.
