@@ -1865,6 +1865,20 @@ def compute_ml_features_at_entry(symbol: str, data: dict, signal: dict) -> dict:
             features.setdefault('funding_z_30d', 0.0)
             features.setdefault('funding_persistence', 0.0)
 
+        # --- Open interest 24h change (Binance fapi via coinalyze_client) ---
+        # Persisted into ml_features_at_entry so oi_change_24h accumulates a
+        # history on every crypto pick. NOT yet a model feature: once ~30-60d
+        # of data exists it can be added to ml_ranker FEATURE_LIST (full
+        # retrain) or used as an OI-extreme regime gate. Adding an unused key
+        # to the feature dict is harmless -- the vectorizer only reads keys in
+        # FEATURE_LIST. See reports/oi_ml_ranker_plan_2026-05-17.md.
+        try:
+            from coinalyze_client import get_open_interest as _get_oi
+            _oi = _get_oi(symbol)
+            features['oi_change_24h'] = float(_oi.get('oi_change_24h', 0.0) or 0.0)
+        except Exception:
+            features.setdefault('oi_change_24h', 0.0)
+
         # --- Chi-squared validated technical features (7 indicators) ---
         # Pure-Python computation from OHLCV arrays; injected onto signal dict
         # for ML ranker consumption (mom30, rsi30, macd_hist_norm, stoch_k30,
