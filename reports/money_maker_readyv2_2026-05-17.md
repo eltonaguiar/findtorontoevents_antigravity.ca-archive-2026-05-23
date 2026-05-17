@@ -79,3 +79,55 @@ The 4 unmet fail on **data reality** (thin samples / no edge), not analysis.
 3. Merge PR #1183 so the auto weekly-filter stops recommending retired strategies.
 4. Grow CRYPTO `macd_crossover` to n≥50, re-test.
 5. EQUITY/FUTURES/BOND — accrue closed picks; no edge to size today.
+
+---
+
+## .MD review (past 2 weeks) — cross-validation
+
+Reviewed recent `reports/` — two directly corroborate / sharpen the above:
+
+### `whites_reality_check_2026-05-17.md` — SPA test (today)
+
+24 strategies, 500-bootstrap White's Reality Check + Hansen SPA. Family-wide
+edge SURVIVES; 9/24 pass SPA (p≤0.05). Key rows:
+
+- **`cot_positioning` n=134, MeanRet 3.28% — PASSES SPA.** Strongest possible
+  corroboration: the COMMODITY edge is statistically real, not data-mined. This
+  promotes `cot_positioning` from "candidate" to **SPA-validated** — the single
+  best money-ready prospect in the system.
+- `stocks_rsi2_pullback` FAILS SPA (p=0.376) — EQUITY no-edge confirmed.
+- **All FOREX strategies in the run FAIL SPA** (`forex_carry_momentum` -0.41%,
+  `forex_rsi2_mean_reversion` -0.35%, `fx_smart_carry_trade_momentum` -0.09%).
+  Note: `cta_cross_asset_tsmom` was **NOT in the 24-strategy SPA run** — the
+  FOREX-SHORT edge above is unproven against SPA. **Must be SPA-tested in
+  isolation before any sizing** (reinforces next-action #2).
+
+### CRYPTO `ml_enhanced_*` SPA-pass is a FALSE POSITIVE
+
+`whites_reality_check` shows `ml_enhanced_FETUSDT/INJUSDT/RENDERUSDT/DYDXUSDT/
+STRKUSDT` all PASS SPA. **Do not trust this.** `verified_edge_per_asset_class_
+2026-05-09.md` independently flags the same strategies as **placeholder-stat
+artifacts** — WR>90% with `sum_pnl`<5% and `avg_loss` ≈ −0.01% to −0.03%
+(near-zero-loss closures). SPA tests whether the mean return is significantly
+positive; against an artificially ~0 loss series the mean is trivially
+positive-significant. SPA **cannot** detect the corrupted-`avg_loss` artifact.
+→ The CRYPTO `ml_enhanced` "edges" remain overfit/placeholder-suspect; SPA
+passing them is an artifact of the same corrupted data. Confirmed: CRYPTO has
+**no verified-live edge**.
+
+### `verified_edge_per_asset_class_2026-05-09.md`
+
+Zero filters passed strict thresholds across all rolling windows. Historical
+CRYPTO winners (`source=battleground` PF 2.92, `prediction_market_consensus`
+PF 2.52) **stopped emitting** — dead sources, last close 2026-04-10/20. The
+"top-winners-stopped-emitting" pattern is real and recurring — it is the single
+biggest structural drag: edges are found, then the emitter dies.
+
+### Net synthesis
+
+The .MD review does not surface a *new* edge. It **hardens** the verdict:
+- `cot_positioning` (COMMODITY) is the one SPA-validated edge — pursue it.
+- CRYPTO `ml_enhanced` SPA-passes are placeholder-stat false positives — discard.
+- FOREX `cta_cross_asset_tsmom`-SHORT is promising but **SPA-untested** — gate it.
+- Structural priority: fix the **emitter-death** problem (winners stop emitting)
+  — no edge matters if the strategy that found it goes silent.
