@@ -14318,6 +14318,28 @@ def generate():
     _etf_blacklist_active = (
         os.environ.get("ETF_IWM_GLD_KILL_DISABLED", "0") != "1"
     )
+    # 2026-05-17 P0: PERMANENTLY_KILLED_STRATEGIES (e.g. quan_engine /
+    # quan_engine_scalp / quan_engine_position) are documented dead strategies
+    # that passes_active_gate blocks at emit-time. Their historical resolved
+    # rows (quan_engine alone = ~5.9k closed picks @ PF 0.38, 70% of the
+    # CRYPTO ledger) still polluted asset_class_health, dragging the CRYPTO
+    # verdict aggregate down to a quan_engine-weighted average. The existing
+    # BLOCKED_SOURCE_SYSTEMS filter (below) only checks source_system; the
+    # quan_engine family is killed at the STRATEGY level, so it slipped
+    # through. Honour the existing kill in the verdict aggregate too.
+    # Rollback: KILLED_STRATEGY_AGG_EXCLUDE_DISABLED=1.
+    _killed_strat_excl_active = (
+        os.environ.get("KILLED_STRATEGY_AGG_EXCLUDE_DISABLED", "0") != "1"
+    )
+    _killed_strat_lower: set = set()
+    if _killed_strat_excl_active:
+        try:
+            from audit_trail.quality_gates import PERMANENTLY_KILLED_STRATEGIES
+            _killed_strat_lower = {
+                str(s).lower() for s in PERMANENTLY_KILLED_STRATEGIES
+            }
+        except Exception:
+            _killed_strat_lower = set()
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
@@ -14343,6 +14365,16 @@ def generate():
         # passes_active_gate blocks them from NEW picks, but their historical
         # resolved trades still polluted this verdict aggregate. Exclude them.
         if BLOCKED_SOURCE_SYSTEMS and str(p.get("source_system") or "") in BLOCKED_SOURCE_SYSTEMS:
+            continue
+        # 2026-05-17 P0: also drop rows whose strategy OR source_system is in
+        # PERMANENTLY_KILLED_STRATEGIES (quan_engine family etc.). Killed at
+        # the strategy level, so BLOCKED_SOURCE_SYSTEMS (source-keyed) missed
+        # them — they were silently inflating the closed-row count and
+        # dragging the verdict aggregate.
+        if _killed_strat_lower and (
+            str(p.get("strategy") or "").lower() in _killed_strat_lower
+            or str(p.get("source_system") or "").lower() in _killed_strat_lower
+        ):
             continue
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
