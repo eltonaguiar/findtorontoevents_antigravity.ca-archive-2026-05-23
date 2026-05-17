@@ -26,21 +26,21 @@ class OutcomeResolverSlippageWireTests(TestCase):
         pick = {"pnl_pct": 0.5, "asset_class": "COMMODITY"}
         stamp_pick_net_pnl(pick)
         self.assertEqual(pick["_pnl_pct_gross"], 0.5)
-        # COMMODITY round-trip = 12bp = 0.12 pct → net = 0.5 - 0.12 = 0.38
-        self.assertAlmostEqual(pick["_pnl_pct_net"], 0.38, places=6)
+        # COMMODITY round-trip = 12bp = 12/10000 = 0.0012 (post-M-069 units fix)
+        # net = 0.5 - 0.0012 = 0.4988
+        self.assertAlmostEqual(pick["_pnl_pct_net"], 0.4988, places=6)
 
     def test_multi_asset_cot_regression_reproduces_at_wire_level(self):
-        # The motivation for P0.5-2: top winning trade was 7.18bp gross,
-        # becomes net loss after COMMODITY slippage. This test guards
-        # against any future change to the bps table that would silently
-        # restore the broken edge.
+        # Post-M-069 fix: round_trip_bps correctly deducted as bps/10000.
+        # COMMODITY 12bp round-trip = 0.0012 decimal.
+        # A 7.18bp-gross trade (pnl_pct=0.0718) nets 0.0718 - 0.0012 = 0.0706 (winner).
         from alpha_engine.charter_slippage import stamp_pick_net_pnl
         pick = {"pnl_pct": 0.0718, "asset_class": "COMMODITY",
                 "status": "WIN"}
         stamp_pick_net_pnl(pick)
         self.assertEqual(pick["status"], "WIN")  # gross classification unchanged
-        self.assertLess(pick["_pnl_pct_net"], 0)  # but net is negative
-        self.assertAlmostEqual(pick["_pnl_pct_net"], 0.0718 - 0.12, places=6)
+        self.assertGreater(pick["_pnl_pct_net"], 0)  # net is positive after correct slippage
+        self.assertAlmostEqual(pick["_pnl_pct_net"], 0.0718 - 0.0012, places=6)
 
 
 if __name__ == "__main__":

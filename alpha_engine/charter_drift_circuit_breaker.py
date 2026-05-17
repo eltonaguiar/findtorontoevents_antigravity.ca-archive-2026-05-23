@@ -71,7 +71,11 @@ def compute_realized_wr_30d(
         # Accept both "WIN"/"LOSS" (_outcome field) and "WON"/"LOST" (status field).
         if outc not in ("WIN", "WON", "LOSS", "LOST"):
             continue
-        ts = _parse_timestamp(r.get("timestamp") or r.get("close_time"))
+        # Use close timestamp for the 30d window — entry `timestamp` predates close.
+        ts = _parse_timestamp(
+            r.get("closed_at") or r.get("resolved_at")
+            or r.get("close_time") or r.get("timestamp")
+        )
         if ts is None or ts < cutoff:
             continue
         if outc in ("WIN", "WON"):
