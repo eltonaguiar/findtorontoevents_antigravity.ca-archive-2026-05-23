@@ -117,6 +117,20 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 17, 2026 ~23:00 UTC — Session Z: P0 data-integrity fixes + paper→institutional action plan -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="p0,data-integrity,active-picks-sync,closed-picks,won-vs-pnl,money-ready,action-plan,m-071,m-072,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 23:00 UTC &mdash; <strong style="color:#ef4444;">&#x1F6E0;&#xFE0F; Session Z: P0 Data-Integrity Fixes + Paper&rarr;Institutional Action Plan</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;">Multi-AI consensus (Grok 4.x / DeepSeek-V4 / Codestral) called the right blocker: <strong>fix data plumbing before any live-sizing automation</strong>. Acted on the two P0s.</p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#f87171;">P0 #1 &mdash; active_picks_sync close-trade bug</strong> (PR #1171) &mdash; <code>compute_verdict()</code> had broken ternary precedence: a timezone-aware <code>signal_timestamp</code> made <code>.total_seconds()</code> run on a datetime, crashing the verdict for every tz-aware pick &mdash; time-exit detection was dead on real data. Fixed + <strong>13 new tests</strong> (<code>compute_verdict</code> had zero). Remaining: flip the writer DRY-RUN&rarr;live only after a 7-day dry-run-vs-MySQL reconciliation.</li>
+          <li><strong style="color:#34d399;">P0 #2 &mdash; WON-vs-PnL contradiction audit</strong> &mdash; verified <strong>0 contradictions in 8,792 closed-pick rows</strong> across all three JSON ledgers; the resolver + <code>compute_verdict</code> sign-coherence guards hold. Any remaining contradictions would be in MySQL <code>at_raw_picks</code> &mdash; a production-write backfill, pending DB audit + sign-off.</li>
+          <li><strong style="color:#818cf8;">Action plan</strong> &mdash; <code>MASTER_ACTION_PLAN_2026-05-15.md</code> &sect;26: the repo-grounded paper&rarr;institutional path. Phase 0 (P0 integrity) &rarr; Phase 1 (verdict single-source-of-truth, M-067 flip) &rarr; Phase 2 (COT pilot + baby-strategy DSR scan + L&oacute;pez de Prado 5-gate per class) &rarr; Phase 3 (graduated 5%&rarr;25%&rarr;100% live sizing, kill-switch on DSR decay).</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>Reality:</strong> no asset class is real-money ready &mdash; canonical net PF: COMMODITY 1.17, CRYPTO 1.26, EQUITY 0.72, FOREX 0.33, all sub-T2. Paper/monitor only. Generic "open an Interactive Brokers account" AI roadmaps were rejected &mdash; not repo-grounded.</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~22:30 UTC — Session Y: connors_rsi2_scanner shadow + EQUITY path, swarm grade A -->
     <div class="update-entry" style="--dot-color: #818cf8;" data-tags="equity,connors-rsi2,shadow,m-068,swarm-grade-a,meta-labeler,overconfidence-decay,goal-1,feature" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 22:30 UTC &mdash; <strong style="color:#818cf8;">&#x1F50D; Session Y: M-068 connors_rsi2 Shadow + EQUITY Path Analysis &mdash; Swarm Grade A</strong></div>
