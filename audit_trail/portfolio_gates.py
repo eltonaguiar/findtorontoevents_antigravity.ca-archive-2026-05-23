@@ -48,8 +48,12 @@ GATE1_BEAR_CATALYSTS = {"earnings_miss", "downgrade", "fraud", "dilution",
 GATE3_WARN_PCT = 50.0
 GATE3_REJECT_PCT = 70.0
 
-# Gate 4 threshold
+# Gate 4 thresholds
 GATE4_PROFIT_LOCK_PCT = 3.0
+# M-019: Portfolio MDD hard-cap per Charter §7 (Tier 2 MDD ≤ 20%).
+# If total unrealized PnL of all_positions is < -GATE4_MDD_LIMIT_PCT, halt new entries.
+# Kill-switch: PORTFOLIO_MDD_GATE_ENABLED=0. Default ON.
+GATE4_MDD_LIMIT_PCT = 20.0
 
 # Gate 5 correlation thresholds
 GATE5_DEMOTE_CORR = 0.35
@@ -199,8 +203,35 @@ def gate3_concentration(pick: dict, concentration: dict | None = None) -> dict:
 
 
 def gate4_profit_lock(pick: dict, all_positions: list[dict]) -> dict:
-    """PROFIT_LOCK_SCAN — block new picks on account with unlocked >+3% positions."""
+    """PROFIT_LOCK_SCAN — block new picks on account with unlocked >+3% positions.
+
+    M-019: Also enforces Charter §7 Portfolio MDD hard-cap (≤ -20% total unrealized PnL
+    across all positions). Kill-switch: PORTFOLIO_MDD_GATE_ENABLED=0.
+    """
     account = pick.get("account", "")
+
+    # M-019: Portfolio MDD hard-cap — Charter §7 Tier 2 (MDD ≤ 20%)
+    _mdd_gate_on = os.environ.get("PORTFOLIO_MDD_GATE_ENABLED", "1") not in (
+        "0", "false", "FALSE", "False"
+    )
+    if _mdd_gate_on and all_positions:
+        _account_positions = [p for p in all_positions if p.get("account") == account]
+        if _account_positions:
+            _total_unrealized = sum(
+                float(p.get("unrealized_pnl_pct") or 0) for p in _account_positions
+            )
+            _avg_unrealized = _total_unrealized / len(_account_positions)
+            if _avg_unrealized < -GATE4_MDD_LIMIT_PCT:
+                return {
+                    "gate": "4_mdd_hard_cap",
+                    "verdict": "REJECT",
+                    "reason": (
+                        f"M-019: portfolio MDD breached Charter §7 limit — "
+                        f"avg_unrealized={_avg_unrealized:.1f}% < -{GATE4_MDD_LIMIT_PCT:.0f}% "
+                        f"(n={len(_account_positions)} positions)"
+                    ),
+                }
+
     unlocked_winners = []
     for pos in all_positions:
         if pos.get("account") != account:
