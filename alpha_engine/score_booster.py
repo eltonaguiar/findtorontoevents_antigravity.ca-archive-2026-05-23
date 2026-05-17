@@ -566,8 +566,38 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     return 0
 
 
+def _overconf_ab_key(pick: dict) -> str:
+    """Stable identity key for the overconfidence-decay A/B bucket.
+
+    Prefers pick['id']; falls back to symbol+timestamp so picks without an
+    explicit id are still deterministically (and stably) bucketed instead of
+    all collapsing into one arm. Returns '' only if nothing usable exists.
+    """
+    pid = pick.get("id")
+    if pid:
+        return str(pid)
+    sym = str(pick.get("symbol", "") or "")
+    ts = str(pick.get("created_at") or pick.get("timestamp") or "")
+    return (sym + "|" + ts).strip("|")
+
+
+def _overconf_ab_bucket(key: str) -> str:
+    """Stable 50/50 hash bucket for the overconfidence-decay A/B test.
+
+    Returns 'A' (control, no decay) or 'B' (treatment, decay applied).
+    Deterministic on key: sha1(key) % 2 -> 0=A, 1=B. Empty/missing key
+    falls to bucket 'A' (control) so an unidentifiable pick is never
+    silently treated.
+    """
+    import hashlib as _hl_ocd
+    if not key:
+        return "A"
+    h = int(_hl_ocd.sha1(str(key).encode("utf-8")).hexdigest(), 16)
+    return "B" if (h % 2 == 1) else "A"
+
+
 def _apply_overconfidence_decay(pick: dict) -> int:
-    """Overconfidence-score decay for extreme aggregate scores.
+    """Overconfidence-score decay for extreme aggregate scores (A/B harness).
 
     P2 from DAILY_IDEAS_LLMARENA_May162026.MD. The non-ergodic cumulative-PnL
     trap (memory: claude_gainer_st cumulative PF 6.80 -> real WR 26.5%) means
@@ -579,10 +609,30 @@ def _apply_overconfidence_decay(pick: dict) -> int:
     `conviction_stack.compute_conviction_score` (keys on direction x regime) —
     this keys on the aggregate `score` magnitude, so no double-penalty.
 
+    A2 A/B harness (2026-05-17): the decay is hash-bucketed so its effect is
+    measurable against a control. Bucket on hash(id or symbol+timestamp) % 2.
+
+    Mode (env OVERCONFIDENCE_DECAY, default '1'):
+      '0' / 'false'  -> kill-switch: off everywhere, NO arm stamp, no decay.
+      '1' (default)  -> A/B mode: stamp pick['_overconfidence_arm']='A'|'B'
+                        on every pick; decay ONLY arm B (treatment). Arm A
+                        is the control and receives no decay.
+
+    When the flag is on, pick['_overconfidence_arm'] is always stamped so the
+    attribution report (tools/overconfidence_ab_report.py) can compare arms.
+
     Kill-switch: OVERCONFIDENCE_DECAY=0. Returns a non-positive adjustment.
     """
     import os as _os_ocd
-    if _os_ocd.environ.get("OVERCONFIDENCE_DECAY", "1") in ("0", "false", "FALSE", "False"):
+    mode = _os_ocd.environ.get("OVERCONFIDENCE_DECAY", "1")
+    # Kill-switch: no stamp, no decay — pick is left entirely untouched.
+    if mode in ("0", "false", "FALSE", "False", "off", "OFF"):
+        return 0
+    # A/B mode (default): stamp the arm on every pick so outcomes stay
+    # attributable, then decay ONLY bucket B (treatment). Bucket A is control.
+    arm = _overconf_ab_bucket(_overconf_ab_key(pick))
+    pick["_overconfidence_arm"] = arm
+    if arm != "B":
         return 0
     try:
         score = _float(pick.get("score", 0))
@@ -878,9 +928,12 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("CRYPTO hour filter: %d picks adjusted (death-zone penalty or 22-UTC boost)",
                  hour_filter_adjusted)
 
-    # ── Overconfidence-score decay (P2, 2026-05-16) ──
+    # ── Overconfidence-score decay (P2, 2026-05-16; A/B harness A2, 2026-05-17) ──
     # Decays the score excess above 80 (non-ergodic cumulative-PnL trap).
-    # Distinct axis from _calibrate_confidence / conviction_stack. Kill: OVERCONFIDENCE_DECAY=0
+    # Modes: OVERCONFIDENCE_DECAY=1 (A/B split, default) / 0 (kill-switch off).
+    # When on, every pick gets pick['_overconfidence_arm']='A'|'B' stamped for
+    # attribution; only arm B (treatment) is actually decayed, arm A is control.
+    # Distinct axis from _calibrate_confidence / conviction_stack.
     overconf_decayed = 0
     for pick in active_picks:
         adj = _apply_overconfidence_decay(pick)
