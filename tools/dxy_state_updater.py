@@ -32,8 +32,8 @@ def compute_dxy_state() -> dict:
 
     ticker = yf.Ticker("DX-Y.NYB")
     hist = ticker.history(period="40d")
-    if hist.empty or len(hist) < 21:
-        raise ValueError(f"Insufficient DXY data: {len(hist)} bars")
+    if hist.empty or len(hist) < 25:
+        raise ValueError(f"Insufficient DXY data: {len(hist)} bars (need ≥25 for SMA20+5d)")
 
     close = hist["Close"]
     sma20 = close.rolling(20).mean()

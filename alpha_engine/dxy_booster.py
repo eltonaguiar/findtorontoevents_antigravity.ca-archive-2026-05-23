@@ -24,7 +24,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 _STATE_FILE = Path(__file__).parent / "data" / "dxy_state.json"
-_STALE_HOURS = 26  # treat state as stale after 26h (allows for 1-day delay in updates)
+_STALE_HOURS = 72  # treat state as stale after 72h (covers full weekend Fri→Mon)
 
 # Score adjustments (empirically conservative — can be raised after 30d shadow)
 _LONG_BONUS_WHEN_WEAK = 6    # DXY below SMA20 → commodity LONGs favored
