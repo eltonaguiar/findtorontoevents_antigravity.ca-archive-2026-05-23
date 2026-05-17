@@ -61,6 +61,31 @@ Returned string must match target. If not, repeat steps 1-2.
 
 **NEVER place a trade without verifying the account name first.**
 
+## Swarm Tier Gate (M-010 Phase 2 — MANDATORY for swarm picks)
+
+**When placing a pick that originates from `audit_dashboard/data/swarm_picks.json`,
+always run the tier gate FIRST.** Only eligible picks (≥strong tier by default) may
+be submitted for paper trading.
+
+```bash
+# Preview eligible picks (prints JSON to stdout):
+python tools/swarm/get_eligible_picks.py --open-only --summary
+
+# Get full eligible list:
+python tools/swarm/get_eligible_picks.py --open-only --out-file /tmp/eligible.json
+```
+
+- **`strong` tier (default):** ≥66% model agreement, ≥3 models voted.
+- **`unanimous` tier:** ≥95% model agreement, ≥3 models voted (highest conviction only).
+- **`moderate` tier:** ≥50% agreement, ≥2 models (allowed if min_tier lowered explicitly).
+- Kill-switch: `SWARM_TIER_GATE_ENABLED=0` → all picks pass (testing only).
+
+Picks that fail the tier gate **must not be placed**. Document the blocked pick_id in
+the session journal with the reason `m010_tier_gate_blocked`.
+
+For non-swarm picks (manually selected, non-swarm-picks.json source), this gate does
+not apply. Proceed directly to Step 1.
+
 ## Placing a Trade
 
 ### Step 1: Set Symbol
