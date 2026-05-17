@@ -1,5 +1,35 @@
 # /money-maker-readyv2 — Statistical Edge Audit 2026-05-17
 
+> ## ⚠️ CORRECTION (post-concentration check) — supersedes the verdict below
+>
+> The headline below claimed two Tier-1 edges. **Both fail the concentration
+> gate and neither is money-ready.** A follow-up isolated-verdict run:
+>
+> - **** — DSR 1.0000, SPA-pass, PF 4.64 *but* **85.1% of its
+>   134 picks are CT=F (cotton)**. CT=F is the COT-row-duplication artifact that
+>   got  retired (Phase 2-D, 2026-05-16).
+>   **Excluding CT=F: n=20, WR 30%, PF 0.51 — a loser.** The entire
+>    "edge" IS the CT=F artifact. NOT money-ready.
+> - ** SHORT** — **93.2% USDJPY=X** (109/117). It is a
+>   single-pair USDJPY-short bet, not a FOREX class edge. Fails concentration
+>   <30% massively. Excluding USDJPY: n=8. NOT a sizable class edge.
+>
+> **Real verdict: no money-ready edge exists.** Both candidates are
+> single-symbol concentration that DSR and SPA *passed* — because DSR/SPA test
+> only the return series, not symbol concentration or whether the underlying
+> data is corrupted. **This is empirical proof the concentration gate must run
+> as a hard, early filter** — SPA/DSR-passing is necessary but nowhere near
+> sufficient. It also confirms the  retirement was
+> correct, and that  should likely be reviewed for the same
+> CT=F-duplication kill.
+>
+> Lesson (repeat of  / cotton stale-data trap):
+> gaudy PF + SPA-pass + DSR-pass on a strategy that is 85% one corrupted symbol
+> is not an edge. Always concentration-check before calling an edge real.
+>
+> ---
+>
+
 Data: `dashboard_data.json` (gen 2026-05-17T21:41Z, age 0.5h — fresh) +
 `closed_picks.json` (8,421 resolved) via `tools/asset_class_edge_report.py`.
 Companion to the auto-generated `reports/weekly_filter_2026-05-17.md`.
