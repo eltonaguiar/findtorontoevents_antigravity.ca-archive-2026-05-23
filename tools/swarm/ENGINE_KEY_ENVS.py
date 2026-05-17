@@ -13,6 +13,7 @@ ENGINE_KEY_ENVS = {
     "mistral": ["MISTRAL_API_KEY"],
     "nous": ["NOUS_API_KEY"],
     "openrouter": ["OPENROUTER_API_KEY"],
+    "ofox": ["OFOX_AI_KEY"],
     "perplexity": ["PERPLEXITY_API_KEY"],
     "replicate": ["REPLICATE_API_KEY"],
     "together": ["TOGETHER_API_KEY"],
