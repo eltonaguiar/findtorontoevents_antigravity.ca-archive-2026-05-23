@@ -18,7 +18,7 @@ the chronic-failure history.
 | Incubator Pipeline — Strategy Graduation | same 403 push | **fixed — PR #1173** |
 | FRED Macro Refresh | same 403 push (the FRED API 400s in the fetch step are non-fatal warnings the sidecar tolerates) | **fixed — PR #1173** |
 | Quant Auditor (deep nightly) | `FileNotFoundError` — the commit step's `OUT=` writes `<date>.json` but the summary step's `OUT_FILE` env reads `<timestamp>.json`; filename-variable mismatch | **fixed — PR #1175** |
-| db-freshness-check | two faults: (a) same 403 push; (b) **schema drift** — the check queries `at_signal_outcomes.exit_time` and a `timestamp` column on `bt_backtest_trades`; neither column exists (`1054 Unknown column`) → freshness graded RED → `exit 2` | **flagged — needs DB-schema verification** |
+| db-freshness-check | two faults: (a) same 403 push; (b) **schema drift** — the check queried `at_signal_outcomes.exit_time` and a `timestamp` column on `bt_backtest_trades`; neither column exists (`1054 Unknown column`) → freshness graded RED → `exit 2` | **fixed — PR #1176** |
 
 ## Already resolved earlier this session
 
@@ -30,20 +30,19 @@ the chronic-failure history.
 - **[torontoevent.net] Deploy Rise of the Claw** — verify step failed deploys on
   a curl timeout (exit 28 under `bash -e`). Fixed — PR #1165.
 
-## Open follow-up — db-freshness-check column drift
+## db-freshness-check column drift — fixed (PR #1176)
 
-`tools/db_freshness_check.py` hardcodes column names that no longer exist:
+`tools/db_freshness_check.py` hardcoded column names that no longer exist.
+Corrected against the committed schema doc
+`docs/DB_SCHEMA_stocks_backtests_2026-05-15.md` (not a re-guess):
 
-- `check_signal_outcomes()` — `SELECT MAX(exit_time) ... FROM at_signal_outcomes`
-  → `at_signal_outcomes` has no `exit_time`.
-- `check_backtests()` — falls back to a bare `timestamp` column when `created_at`
-  is absent → `bt_backtest_trades` has neither.
-
-Fixing this correctly needs the verified live schema of `at_signal_outcomes` and
-`bt_backtest_trades` (use `/db-schema`). The right fix is to make the check
-**discover** an actual datetime column via `information_schema.columns` rather
-than hardcode a guess — the current code already guesses, and guessed wrong.
-Not blind-patched here: re-guessing a column name is the same anti-pattern.
+- `check_signal_outcomes()` — `at_signal_outcomes` has no `exit_time`; its
+  datetime columns are `opened_at` / `closed_at` / `created_at`. Outcome-
+  resolution freshness → **`closed_at`**.
+- `check_backtests()` — `bt_backtest_trades` has no `created_at` / `timestamp`;
+  its datetime columns are `entry_time` / `exit_time` / `imported_at`. Row-
+  insertion freshness (per the docstring) → **`imported_at`**.
+- Added `permissions: contents: write` for the snapshot commit push.
 
 ## Structural notes (non-blocking)
 
