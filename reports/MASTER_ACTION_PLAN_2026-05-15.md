@@ -366,9 +366,9 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 ### P2 — Within 30 days (alpha expansion + UX)
 
 - [x] M-014 Confidence schema 0-1 normalizer (clamp pending; calibrator wired) (owner: claude-current)
-- [ ] M-022 `commodity_carry_momo_double_sort` opt-in sidecar (owner: research)
-- [ ] M-024 `ust_tsmom_level` BOND TSMOM (owner: research, blocked on M-020)
-- [ ] M-025 `overnight_intraday_reversal` EQUITY (owner: research)
+- [x] M-022 `commodity_carry_momo_double_sort` opt-in sidecar (DONE stale — tools/research/commodity_carry_momo.py + 5 tests)
+- [x] M-024 `ust_tsmom_level` BOND TSMOM (DONE stale — tools/research/ust_tsmom.py + 7 tests; M-020 unblocked)
+- [x] M-025 `overnight_intraday_reversal` EQUITY (DONE stale — tools/research/overnight_intraday_reversal.py + 6 tests)
 - [x] M-031 readiness.by_class payload (Codex state-machine fields) (owner: dashboard team)
 - [x] M-049 Kill-switch RED → physical halt verification audit (DONE — SAFETY_HALT_GATE_ENABLED at quality_gates.py:5838)
 - [x] P2/#8 Operator presets (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
@@ -376,7 +376,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 ### P3 — Backlog (research / nice-to-have)
 
-- [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research)
+- [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research — GENUINELY PENDING: no research module found)
 - [x] M-048 Frontend Binance API-call ban + audit (DONE — 3+ fallback chains verified in template.html, no keys exposed)
 - [ ] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** (now pushed to origin; no PR yet — see Section 18) (owner: antigravity-main)
 
