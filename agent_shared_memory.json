@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T08:21:52Z",
+    "last_updated": "2026-05-17T09:51:55Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -461,6 +461,17 @@
         "unknown"
       ],
       "status": "active"
+    },
+    {
+      "id": "pf-registry-canonical-20260517",
+      "what": "asset_class_health verdict numbers are not verdict-grade until reconcile_pf_registry.py exits 0; read pf_registry.json by_asset_class_policy_clean instead",
+      "rationale": "Independent canonical registry diverges from the /audit tile on 6/9 classes; the tile recompute is inflated. M-067 (MASTER_ACTION_PLAN s25) makes the generator read the registry.",
+      "made_by": "unknown",
+      "made_at": "2026-05-17T09:51:55Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -887,6 +898,20 @@
       "pc": "DESKTOP-081G9OH",
       "tags": [
         "asset_edge"
+      ]
+    },
+    {
+      "id": "1178abaa2785",
+      "lesson": "Session V (2026-05-17): /audit asset_class_health verdict was systematically inflated (recomputed PF/WR, no cross-check). Built canonical PF registry (tools/build_pf_registry.py -> audit_dashboard/data/pf_registry.json): full 32-ledger ingest, ~41% dedup, by_asset_class_policy_clean view. tools/reconcile_pf_registry.py exits 2 on divergence; wired into hourly pipeline. PRs #1150/#1151/#1152 merged: COMMODITY sizing_allowed forced false (CT=F/COT leak), quan_engine family excluded from aggregates. Reconcile: 6/9 classes diverge. Canonical policy-clean PF — COMMODITY 1.25, CRYPTO 1.24, EQUITY 0.74, FOREX 0.36. NO class real-money ready.",
+      "context": "/audit verdict; reading per-class PF/WR",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T09:51:54Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline",
+        "pf_registry",
+        "commodity",
+        "crypto"
       ]
     }
   ],
