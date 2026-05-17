@@ -39,9 +39,9 @@ def _bond_picks(n, sym="TLT", pnl=1.0):
 
 
 def test_bond_allowed_symbols_defined():
-    """BOND_ALLOWED_SYMBOLS must include TLT and HYG."""
-    assert "TLT" in BOND_ALLOWED_SYMBOLS
-    assert "HYG" in BOND_ALLOWED_SYMBOLS
+    """BOND_ALLOWED_SYMBOLS must include all common bond instruments."""
+    for sym in ("TLT", "HYG", "IEF", "SHY", "ZN=F", "ZB=F"):
+        assert sym in BOND_ALLOWED_SYMBOLS, f"{sym} must be in BOND_ALLOWED_SYMBOLS"
 
 
 def test_bond_result_has_symbols_allowed():
@@ -61,19 +61,19 @@ def test_bond_result_has_symbols_allowed():
 def test_bond_result_has_symbols_filtered_out():
     """BOND result must surface symbols_filtered_out for non-allowlist picks."""
     allowed = _bond_picks(10, sym="TLT")
-    blocked = _bond_picks(5, sym="ZN=F")  # not in BOND_ALLOWED_SYMBOLS
+    blocked = _bond_picks(5, sym="BNDX")  # BNDX not in BOND_ALLOWED_SYMBOLS
     payload = _payload(allowed + blocked)
     out = walk_forward_by_class(
         payload,
         class_config={"BOND": {"min_trades": 5, "train_size": 3, "test_size": 2, "step": 1}},
     )
     assert "BOND" in out
-    assert "ZN=F" in out["BOND"].get("symbols_filtered_out", [])
+    assert "BNDX" in out["BOND"].get("symbols_filtered_out", [])
 
 
 def test_bond_non_allowlist_excluded_from_oos():
     """Non-allowlist BOND symbols must not contribute to the trade list."""
-    only_blocked = _bond_picks(20, sym="ZN=F")
+    only_blocked = _bond_picks(20, sym="BNDX")  # BNDX not in BOND_ALLOWED_SYMBOLS
     payload = _payload(only_blocked)
     out = walk_forward_by_class(
         payload,

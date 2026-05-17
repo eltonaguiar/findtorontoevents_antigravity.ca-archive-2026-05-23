@@ -186,7 +186,14 @@ COMMODITY_ALLOWED_SYMBOLS: frozenset[str] = frozenset({"HG=F", "PL=F"})
 # BOND instruments (TLT = 20yr Treasury ETF, HYG = High-Yield Corporate Bond ETF).
 # Historical picks on killed BOND instruments would bias OOS-Sharpe against
 # the current production universe. Add new instruments here when they ship.
-BOND_ALLOWED_SYMBOLS: frozenset[str] = frozenset({"TLT", "HYG"})
+BOND_ALLOWED_SYMBOLS: frozenset[str] = frozenset({
+    "TLT",   # 20yr Treasury ETF
+    "HYG",   # High-Yield Corporate Bond ETF
+    "IEF",   # 7-10yr Treasury ETF
+    "SHY",   # 1-3yr Treasury ETF
+    "ZN=F",  # 10yr Treasury Note futures
+    "ZB=F",  # 30yr Treasury Bond futures
+})
 
 DEFAULT_CLASS_WF_CONFIG: dict[str, dict[str, int]] = {
     "CRYPTO":    {"min_trades": 500, "train_size": 200, "test_size": 100, "step": 50},
