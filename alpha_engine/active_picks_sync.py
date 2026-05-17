@@ -155,12 +155,20 @@ def compute_verdict(pick: dict, live_price: float | None, max_hold_hours: int,
         elif sl and live_price >= sl:
             sl_hit = True
 
-    # Time-exit detection
+    # Time-exit detection.
+    # BUGFIX (P0, 2026-05-17): the prior one-liner had broken ternary
+    # precedence — `(A - B if C else D)` bound as `(A - B) if C else D`, so a
+    # timezone-AWARE signal_timestamp hit the `else D` branch and `.total_seconds()`
+    # was called on a datetime (not a timedelta), raising AttributeError and
+    # crashing compute_verdict for every tz-aware pick. Normalize first, then
+    # subtract.
     time_exit = False
     sig_ts = pick.get("signal_timestamp")
     if isinstance(sig_ts, datetime):
-        age_hours = (datetime.now(timezone.utc) - sig_ts.replace(tzinfo=timezone.utc) if sig_ts.tzinfo is None else sig_ts).total_seconds() / 3600.0
-        if isinstance(age_hours, float) and age_hours > max_hold_hours:
+        if sig_ts.tzinfo is None:
+            sig_ts = sig_ts.replace(tzinfo=timezone.utc)
+        age_hours = (datetime.now(timezone.utc) - sig_ts).total_seconds() / 3600.0
+        if age_hours > max_hold_hours:
             time_exit = True
 
     if not (tp_hit or sl_hit or time_exit):
