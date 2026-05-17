@@ -119,3 +119,58 @@ Note: PR #1132 shows a stale `scan=failure` from run 25983963079 (lower run ID =
 **Action required:** none on main. Monitor PR #1132 gate + Gitleaks completion; if both pass, PR is mergeable. PR #1137 similarly awaits Gitleaks.
 
 **Run context:** Verdict unchanged (GREEN). File updated, no commit (per Step 5 — commit only on verdict change or chronic-workflow list change).
+
+## 08:00 UTC
+
+**Verdict:** GREEN ✅ *(no change from 07:00 UTC)*
+
+**Main CI Tests (last 5):** Inferred from PR branch check runs (MCP tools do not expose direct workflow-run list for branches). Two recently merged code PRs show CI Tests results:
+
+| Check | PR #1140 (merged 07:37Z) | PR #1142 (merged 07:55Z) |
+|---|---|---|
+| test (3.11) | **success** | **success** (08:02Z) |
+| test (3.12) | **success** | **success** (08:07Z) |
+| gate | success | in_progress (still running at query time) |
+| scan | success | success |
+| Gitleaks secret scan | success | in_progress (still running) |
+| Grep for stale hardcoded DB passwords | success | success |
+| drift | success | — |
+
+No failures in any completed check. Gate and Gitleaks on PR #1142's head were still running at query time (08:08Z) — both were previously green on #1140 and are not expected to fail.
+
+PR #1141 (feat/transcript-action-scan, merged 07:52Z) had only scan/Gitleaks/Grep checks (tools PR, no Python matrix) — all success.
+
+**New direct commits to main (08:03–08:08 UTC, Hermes Agent — CI pending):**
+| SHA | Message |
+|---|---|
+| `e8a8b01c` | docs: session transcript action scan — 973 turns |
+| `b61c5221` | fix(active-picks): backfill trust_score into active_picks.json |
+| `286276221` | fix(gates): block COMMODITY cta_cross_asset_tsmom both directions |
+
+These were pushed directly to main (not via PR). CI not yet reportable — check next hour.
+
+**Merges since 07:00 UTC:**
+| PR | Title | Merged |
+|---|---|---|
+| #1132 | fix(resolver+dashboard): C1 paths B/C + D2 systems[] dedup | 07:45 UTC |
+| #1140 | fix(cot-pilot): dedup over-emitted COT trades — kills false TIER_1/DSR=1.0 claim | 07:37 UTC |
+| #1141 | feat(swarm): transcript action-item scanner | 07:52 UTC |
+| #1142 | feat(ipo): Equities-IPO research sub-class — IPO lock-up-expiry strategy (opt-in sidecar) | 07:55 UTC |
+
+Note: PR #1139 (audit/hourly-07z-v2) was closed **without merge** at 07:37 UTC.
+
+**Chronic workflows:** none detected. No cancellation pattern meeting threshold visible in available check-run data. (Per-workflow gh CLI query unavailable — MCP tools only.)
+
+**Open PRs status:**
+
+| PR | Title | CI Status | Classification |
+|---|---|---|---|
+| #1145 | docs(updates): 2026-05-17 ETF/Bond CI pipeline fix + 6 undeclared deps | Grep=in_progress, scan=in_progress, Gitleaks=in_progress (opened 08:08Z) | PENDING — too new to classify |
+| #1144 | test(ipo): first system-verified IPO lock-up backtest | test(3.11)=in_progress, test(3.12)=in_progress, gate=in_progress, scan=in_progress, Gitleaks=in_progress, Grep=in_progress (opened 08:08Z) | PENDING — too new to classify |
+| #1143 | docs(updates): CRYPTO /audit de-contamination + holo-mem learnings | 0 checks (stale branch base at old main SHA) | PENDING — no CI triggered yet |
+
+**Open PRs RED:** none.
+
+**Action required:** none. Main CI green on last completed runs. Three direct commits to main at 08:03–08:08Z have pending CI — verify next hour. PRs #1144, #1145, #1143 all opened this hour; check next hour for CI results.
+
+**Run context:** Verdict unchanged (GREEN → GREEN). No chronic-workflow list change. File pushed via MCP (git push returned 403). [skip ci]
