@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (17).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (20).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -18,17 +18,18 @@ Design contract
   fully-valid (NaN-free) feature row.  Callers should slice ``df[WARMUP_BARS:]``
   if they need a clean matrix without ``dropna()``.
 
-Feature budget: 10-20 per FEAT-06.  Current count: 17.
+Feature budget: 10-20 per FEAT-06.  Current count: 20.
 
 References
 ----------
 FEAT-01  Momentum : ret_1h, ret_4h, ret_24h, ret_7d
 FEAT-02  Funding  : funding_rate, funding_zscore, funding_momentum
 FEAT-03  Volume   : vol_ratio_20, vol_momentum
-FEAT-04  Volatility: atr_14, vol_percentile_90
+FEAT-04  Volatility: atr_14, vol_percentile_90, gk_vol_14
 FEAT-05  S/R      : sr_dist_high, sr_dist_low
 FEAT-06  FracDiff : close_ffd (Lopez de Prado AFML Ch.5, d=0.4)
          Extra    : rsi_14, bb_percentb, obv_slope
+FEAT-07  OI       : oi_change_pct_4h, oi_price_diverge (from coinglass.db)
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ FEATURE_NAMES: list[str] = [
     # FEAT-04: Volatility
     "atr_14",
     "vol_percentile_90",
+    "gk_vol_14",
     # Extra oscillators (stationary, well-researched)
     "rsi_14",
     # FEAT-05: Support / Resistance
@@ -70,6 +72,9 @@ FEATURE_NAMES: list[str] = [
     "obv_slope",
     # Fractional differentiation — Lopez de Prado, AFML Ch.5
     "close_ffd",
+    # FEAT-07: Open Interest momentum (data from coinglass.db — zero new API calls)
+    "oi_change_pct_4h",
+    "oi_price_diverge",
 ]
 
 # Longest lookback across all features.
@@ -205,6 +210,66 @@ def _swing_high(high: pd.Series, lookback: int = 20) -> pd.Series:
 def _swing_low(low: pd.Series, lookback: int = 20) -> pd.Series:
     """Rolling min of *low* over the past ``lookback`` bars (including bar T)."""
     return low.rolling(lookback, min_periods=lookback).min()
+
+
+# ---------------------------------------------------------------------------
+# OI momentum helpers (FEAT-07)
+# ---------------------------------------------------------------------------
+
+def compute_oi_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Add open_interest momentum features.
+
+    oi_change_pct_4h: % change in OI over last 4 hours
+      - Rising OI + rising price = strong trend (conviction signal)
+      - Rising OI + falling price = short pressure building
+    oi_price_diverge: price moves without OI change = weak move (fade signal)
+      - |price_change_4h| > 2% AND |oi_change_pct_4h| < 0.5% → divergence=1
+
+    When the ``open_interest`` column is absent, both features default to 0
+    so the pipeline continues unaffected.
+    """
+    try:
+        df = df.copy()
+        if "open_interest" in df.columns:
+            df["oi_change_pct_4h"] = df["open_interest"].pct_change(periods=4).fillna(0)
+            price_chg = df["close"].pct_change(periods=4).fillna(0)
+            df["oi_price_diverge"] = (
+                (price_chg.abs() > 0.02) & (df["oi_change_pct_4h"].abs() < 0.005)
+            ).astype(int)
+        else:
+            df["oi_change_pct_4h"] = 0.0
+            df["oi_price_diverge"] = 0
+    except Exception:  # noqa: BLE001
+        df["oi_change_pct_4h"] = 0.0
+        df["oi_price_diverge"] = 0
+    return df
+
+
+# ---------------------------------------------------------------------------
+# Garman-Klass volatility helper (FEAT-04 supplement)
+# ---------------------------------------------------------------------------
+
+def garman_klass_volatility(df: pd.DataFrame, window: int = 14) -> pd.Series:
+    """Garman-Klass volatility estimator (more efficient than ATR for OHLC bars).
+
+    GK = sqrt(0.5 * ln(H/L)^2 - (2*ln2 - 1) * ln(C/O)^2)
+    Annualized by multiplying by sqrt(252*24) for hourly bars.
+
+    Returns a Series of non-negative floats.  Values within the first
+    ``window`` bars will be NaN (rolling window hasn't filled).  Guards
+    against zero/negative prices with a small epsilon.
+    """
+    try:
+        eps = 1e-10
+        log_hl = (np.log((df["high"] + eps) / (df["low"] + eps))) ** 2
+        log_co = (np.log((df["close"] + eps) / (df["open"] + eps))) ** 2
+        gk_var = 0.5 * log_hl - (2 * np.log(2) - 1) * log_co
+        # Rolling mean of instantaneous GK variance; clip negative rounding noise
+        gk_var_rolled = gk_var.rolling(window, min_periods=window).mean().clip(lower=0.0)
+        gk = np.sqrt(gk_var_rolled)
+        return gk * np.sqrt(252 * 24)  # annualise for hourly bars
+    except Exception:  # noqa: BLE001
+        return pd.Series(0.0, index=df.index)
 
 
 # ---------------------------------------------------------------------------
@@ -359,6 +424,12 @@ def build_features(
     feat["vol_percentile_90"] = _realized_vol_percentile(c, short_window=20,
                                                           rank_window=90)
 
+    # Garman-Klass volatility (FEAT-04 supplement) — more efficient than ATR
+    try:
+        feat["gk_vol_14"] = garman_klass_volatility(ohlcv_df, window=14)
+    except Exception:  # noqa: BLE001
+        feat["gk_vol_14"] = 0.0
+
     # -- RSI (bounded oscillator — stationary) ---------------------------------
     feat["rsi_14"] = _rsi(c, 14)
 
@@ -382,6 +453,19 @@ def build_features(
     # d=0.4 is the sweet spot that passes ADF while retaining predictive power.
     # Window width ~282 bars at threshold=1e-4 (about 12 days of 1h data).
     feat["close_ffd"] = frac_diff_ffd(c, d=0.4)
+
+    # -- FEAT-07: OI momentum (from coinglass.db — zero new API calls) ---------
+    # compute_oi_features expects a DataFrame with at least a ``close`` column
+    # and optionally an ``open_interest`` column.  If OI is absent the function
+    # zero-fills gracefully so the pipeline continues unaffected.
+    try:
+        _oi_input = ohlcv_df.copy()
+        _oi_output = compute_oi_features(_oi_input)
+        feat["oi_change_pct_4h"] = _oi_output["oi_change_pct_4h"]
+        feat["oi_price_diverge"]  = _oi_output["oi_price_diverge"].astype(float)
+    except Exception:  # noqa: BLE001
+        feat["oi_change_pct_4h"] = 0.0
+        feat["oi_price_diverge"]  = 0.0
 
     # -- Column order: follow FEATURE_NAMES exactly ----------------------------
     feat = feat[FEATURE_NAMES]
