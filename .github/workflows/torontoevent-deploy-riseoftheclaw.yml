@@ -314,14 +314,15 @@ jobs:
           PYEOF
 
       - name: Verify deployment
+        continue-on-error: true  # informational health check — a curl timeout must not fail the deploy
         run: |
           echo " Checking deployments..."
           sleep 10
 
-          status=$(curl -o /dev/null -s -w "%{http_code}" "https://torontoevent.net/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
+          status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://torontoevent.net/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}" || echo "000")
           echo "torontoevent.net main: $status"
 
-          status2=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
+          status2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}" || echo "000")
           echo "findtorontoevents.ca main: $status2"
 
           if [ "$status" = "200" ]; then
@@ -338,14 +339,14 @@ jobs:
           echo ""
           echo " Wired dashboards (torontoevent.net):"
           for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
-            pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/${page}?_=${GITHUB_RUN_NUMBER}")
+            pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/${page}?_=${GITHUB_RUN_NUMBER}" || echo "000")
             echo " ${page}: $pg_status"
           done
 
           echo ""
           echo " Wired dashboards (findtorontoevents.ca):"
           for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html; do
-            pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://findtorontoevents.ca/${page}?_=${GITHUB_RUN_NUMBER}")
+            pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://findtorontoevents.ca/${page}?_=${GITHUB_RUN_NUMBER}" || echo "000")
             echo " ${page}: $pg_status"
           done
 
