@@ -43,6 +43,7 @@ class Provider:
     model: str
     key_envs: tuple[str, ...]
     token_param: str = "max_tokens"
+    keyless: bool = False  # True = no API key required (e.g. LLM7.io)
 
 
 # Order = auto-detection preference. Providers verified working against
@@ -122,6 +123,16 @@ PROVIDERS: tuple[Provider, ...] = (
         "hermes-3-llama-3.1-70b",
         ("NOUS_API_KEY", "NOUS_API"),
     ),
+    # Keyless fallback — listed last so any keyed provider wins auto-detection.
+    # LLM7.io is OpenAI-compatible and needs no API key (anonymous tier:
+    # ~8000-char input cap). Used only when no keyed provider is configured.
+    Provider(
+        "llm7",
+        "https://api.llm7.io/v1/chat/completions",
+        "gpt-oss-20b",
+        (),
+        keyless=True,
+    ),
 )
 
 # Provider order = preference order for auto-detection.
@@ -138,8 +149,9 @@ def _resolve_key(provider: Provider) -> Optional[str]:
 
 
 def detect_providers() -> list[str]:
-    """Return names of providers that have an API key in the environment."""
-    return [p.name for p in PROVIDERS if _resolve_key(p)]
+    """Return names of usable providers: those with an API key, plus any
+    keyless provider (which is always usable)."""
+    return [p.name for p in PROVIDERS if p.keyless or _resolve_key(p)]
 
 
 class LLMClient:
@@ -174,12 +186,20 @@ class LLMClient:
             self._provider = p
             self._key = _resolve_key(p)
         else:
+            # Prefer a keyed provider; fall back to the first keyless one.
+            keyless_fallback: Optional[Provider] = None
             for p in PROVIDERS:
+                if p.keyless and keyless_fallback is None:
+                    keyless_fallback = p
+                    continue
                 key = _resolve_key(p)
                 if key:
                     self._provider = p
                     self._key = key
                     break
+            if self._provider is None and keyless_fallback is not None:
+                self._provider = keyless_fallback
+                self._key = None
 
         if self._provider is not None:
             logger.info(
@@ -197,8 +217,11 @@ class LLMClient:
 
     @property
     def available(self) -> bool:
-        """True when a provider + key are configured."""
-        return self._provider is not None and bool(self._key)
+        """True when a usable provider is configured — a keyed provider with
+        its key, or a keyless provider (no key needed)."""
+        if self._provider is None:
+            return False
+        return self._provider.keyless or bool(self._key)
 
     @property
     def provider_name(self) -> Optional[str]:
@@ -239,17 +262,21 @@ class LLMClient:
             self._provider.token_param: max_tokens,
         }
         data = json.dumps(body).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            # Some providers (Cerebras, Groq, LLM7) sit behind Cloudflare and
+            # reject the default urllib User-Agent with HTTP 403/1010.
+            "User-Agent": _USER_AGENT,
+        }
+        # Keyless providers (LLM7.io) must NOT send an Authorization header —
+        # a "Bearer None" string would be rejected.
+        if self._key:
+            headers["Authorization"] = f"Bearer {self._key}"
         req = urllib.request.Request(
             self._provider.url,
             data=data,
             method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self._key}",
-                # Some providers (Cerebras, Groq) sit behind Cloudflare and
-                # reject the default urllib User-Agent with HTTP 403/1010.
-                "User-Agent": _USER_AGENT,
-            },
+            headers=headers,
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
