@@ -118,6 +118,20 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~10:30 UTC — Session U: pending_spa_scan, CRYPTO stop-loss P0, swarm review -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="pending-spa,crypto,stop-loss,p0,swarm,combined-confidence,governance,futures,session-u,goal-1,fix,feature" data-category="trading" data-types="fix,feature">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 10:30 UTC &mdash; <strong style="color:#f59e0b;">&#x26A0;&#xFE0F; Session U: Pre-SPA Governance + CRYPTO Stop-Loss P0 + Swarm Review</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#f59e0b;">pending_spa_scan.py</strong> (commit <code>a7fab78fb9</code>) &mdash; New governance tool: surfaces strategies with 5&le;n&lt;20 (below SPA testability threshold of n=20). Emits PENDING_SPA / INSUFFICIENT / LOW_WR alerts for early governance. Results: 14 PENDING_SPA, 121 INSUFFICIENT, <strong style="color:#f87171;">4 alerts</strong>: <code>combined_confidence</code> (n=19, WR=31.6% &#x2190; <strong>P0: pre-block recommended</strong>), <code>cta_commodity_momentum_term</code> (n=11, WR=0%), 2 ML CRYPTO stacks (n=12, WR=16.7%). CLI: <code>python tools/pending_spa_scan.py</code></li>
+          <li><strong style="color:#f87171;">CRYPTO P0: Stop-loss not being honored</strong> &mdash; Root cause analysis of CRYPTO WATCH (WR=66.6%, PF=0.76): APEUSDT SHORT had SL at $0.121 but exited at $0.2098 (73% past stop), generating a -110% loss. TRXUSDT LONG: genuine -79% crash loss. Without these 2 catastrophic exits, elite CRYPTO strategies run PF 2&ndash;60+. <strong style="color:#ef4444;">Action required: audit execution layer stop-loss enforcement before next CRYPTO sizing.</strong></li>
+          <li><strong style="color:#818cf8;">Swarm Review (Session U)</strong> &mdash; Deepseek review of 6 open questions. Verdicts: Q3 (combined_confidence pre-block) = <strong>pre-block now</strong>; Q2 (stop-loss enforcement) = <strong>P0 audit</strong>; Q5 (FUTURES WR=3%) = <strong>likely data pipeline/expiry-date issue, not genuine strategy failure</strong>. Q1 (EQUITY gate mismatch: dashboard=ACTIVE vs verdict=WATCH) = needs asset-class-specific DSR thresholds. Swarm run: <code>swarm_runs/run_20260517T093946Z/</code></li>
+          <li><strong style="color:#34d399;">Fact correction: FUTURES n=203</strong> &mdash; Prior action plans stated FUTURES n=0. Current dashboard shows n=203, WR=3.0%, PF=0.06 &mdash; NOT starved, but catastrophically bad. Swarm flags this as likely expiry/rollover classification error, not genuine strategy failure. Investigation pending.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">pending_spa_scan: <code>tools/pending_spa_scan.py</code> &bull; Swarm prompt: <code>tools/swarm/prompts/session_review_2026_05_17u.md</code> &bull; All 6 tests pass (money_ready_verdict test suite)</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~09:30 UTC — M-061 wired to dashboard, PRs confirmed, verdicts live -->
     <div class="update-entry" style="--dot-color: #818cf8;" data-tags="m-061,money-ready,dsr,pbo,spa,dashboard,wire-up-rule,commodity,crypto,forex,equity,pr-merge,goal-1,fix,feature" data-category="trading" data-types="fix,feature">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 09:30 UTC &mdash; <strong style="color:#818cf8;">&#x1F517; M-061 Wired to Dashboard &mdash; Statistical Verdicts Now Live in Payload</strong></div>
