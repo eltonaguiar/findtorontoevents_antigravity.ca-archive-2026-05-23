@@ -117,6 +117,20 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 17, 2026 ~21:30 UTC — M-070: money_ready_verdict net-of-slippage + concentration guard -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="m-070,m-069,money-ready,money-ready-verdict,slippage,concentration,ct-f,commodity,crypto,verdict,goal-1,fix" data-category="trading" data-types="fix">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 21:30 UTC &mdash; <strong style="color:#f59e0b;">&#x1F50D; M-070: Money-Ready Verdict Corrected &mdash; COMMODITY MONEY_READY &rarr; WATCH</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Audit finding:</strong> <code>money_ready_verdict.py</code> had declared CRYPTO + COMMODITY <strong>MONEY_READY</strong> on numbers that do not support a real-money verdict.</p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#f87171;">Gross PF, no slippage</strong> &mdash; <code>_class_stats</code> summed raw <code>pnl_pct</code> with zero execution cost. A money-ready verdict must be net of slippage. Fixed: applies the M-069-corrected <code>deduct_slippage</code> per pick; win/loss now decided by <strong>net</strong> return sign, not the stored status field.</li>
+          <li><strong style="color:#f87171;">Single-symbol concentration</strong> &mdash; COMMODITY MONEY_READY was driven by <strong>231 of 354 (65%) CT=F</strong> picks. CT=F is a probation symbol and is COT-publication look-ahead leakage-falsified &mdash; one symbol is not a class edge. New <code>MAX_SYMBOL_CONCENTRATION=0.60</code> guard caps the verdict at WATCH when the top symbol exceeds that share.</li>
+        </ul>
+        <p style="margin:0 0 8px;"><strong>Effect:</strong> COMMODITY <code>MONEY_READY &rarr; WATCH</code> (PF 7.30 &rarr; 2.15 net); CRYPTO stays MONEY_READY (PF 2.66 &rarr; 2.60 net, diversified, DSR+PBO+SPA pass). 9/9 tests pass.</p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">PR #1166 merged &bull; CRYPTO MONEY_READY still diverges from the canonical <code>pf_registry</code> &mdash; M-067 (single source of truth) is the open follow-up. <code>MASTER_ACTION_PLAN_2026-05-15.md</code> &sect;25.</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~10:45 UTC -- Money-Ready tab + CI hardening -->
     <div class="update-entry" style="--dot-color: #34d399;" data-tags="money-ready,audit-tab,dsr,pbo,spa,verdict,drift,archive,ci,gitleaks,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 10:45 UTC &mdash; <strong style="color:#34d399;">&#x1F4B5; Money-Ready Verdict Tab &mdash; per-asset-class readiness, archived daily</strong></div>
