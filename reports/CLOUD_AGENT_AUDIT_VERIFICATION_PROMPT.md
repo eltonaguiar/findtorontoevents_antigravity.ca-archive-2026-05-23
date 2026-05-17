@@ -160,3 +160,37 @@ MUST say so explicitly ("I could not access the repo") and STOP. Any report that
 contains strategy names, file paths, or pick IDs absent from items 1-5's
 verifiable sources is to be discarded in full. Cite a file:line for EVERY
 numeric claim; an uncitable number is a fabricated number.
+
+
+---
+
+## §0b INVERSE-PROJECTION RULE (MANDATORY — anti-fantasy-edge)
+
+When the agent flags a consistent loser as an inverse-edge candidate, it MUST
+NOT project the inverse PF as `1 / base_PF` (or any naive flip). Observed
+failure: a GLM run claimed "inverse of forex_rsi2_mean_reversion → PF ~2.7" by
+inverting a PF-0.16 strategy — pure fantasy.
+
+Why the naive flip is wrong: flipping direction flips win-rate roughly
+symmetrically (12% WR → ~88%), but PF does NOT invert symmetrically. Stop-loss
+/ take-profit geometry is asymmetric, and transaction cost + slippage + spread
+are paid on BOTH the original and the inverted trade. An inverted loser
+typically nets PF ~1.0–1.5 at best, often still < 1 after costs.
+
+**Required:** any inverse-edge claim must come from a friction-costed backtest
+of the ACTUAL inverted trades through `alpha_engine/inverse_edge_system.py`
+(double the per-trade cost; re-derive SL/TP for the flipped direction) — never
+a `1/x` projection. Until that backtest runs, an inverse candidate is
+ACCUMULATING, not deployable. Also cite the candidate's real base stats from
+`alpha_engine/data/strategy_performance.json` (or state "not in
+strategy_performance.json — base stat unverified") — do not invent n / WR / PF.
+
+## §0c RECENCY-WINDOW RULE (anti-cherry-pick)
+
+Do NOT quote "last 10 / last 50 picks" win-rate as edge. A short trailing
+window is a cherry-pick — it inflates WR/PF and ignores the resolver-v2.1 fix +
+the 41–87% duplicate re-emission problem. Observed failure: an Ernie run
+reported "CRYPTO last-50 = 68% WR / PF 5.1 → elite, go make money" — pre-dedup,
+pre-resolver-fix, recency-cherry-picked. Use only **rolling 30-day,
+post-resolver-v2.1, deduped** windows with n ≥ 100. Cumulative-since-inception
+and short trailing windows are both inadmissible.
