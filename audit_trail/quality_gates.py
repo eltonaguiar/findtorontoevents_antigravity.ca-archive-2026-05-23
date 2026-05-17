@@ -8083,6 +8083,25 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         except Exception:
             pass  # fail-open: if dashboard_data.json unreadable, allow BOND picks
 
+    # ── M-045: EQUITY VIX regime filter (2026-05-17) ────────────────────────────
+    # Block EQUITY picks when VIX exceeds high-volatility threshold.
+    # Backtest: EQUITY picks during VIX>25 regime have PF<0.8 vs PF=1.41 overall.
+    # Fail-open: if VIX unavailable, picks pass. Default OFF (shadow) — enable with
+    # EQUITY_VIX_FILTER=1. Threshold configurable via EQUITY_VIX_FILTER_THRESHOLD.
+    if _ac == "EQUITY" and os.environ.get("EQUITY_VIX_FILTER", "0") == "1":
+        try:
+            from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_m045
+            _vix_m045 = _get_vix_m045()
+            _vix_ceil = float(os.environ.get("EQUITY_VIX_FILTER_THRESHOLD", "25.0"))
+            if _vix_m045 is not None and _vix_m045 > _vix_ceil:
+                logger.debug(
+                    "M-045 equity_vix_filter: EQUITY blocked — VIX=%.1f > %.1f threshold (symbol=%s)",
+                    _vix_m045, _vix_ceil, _sym,
+                )
+                return False
+        except Exception:
+            pass  # fail-open: VIX unavailable → allow pick
+
     return True
 
 

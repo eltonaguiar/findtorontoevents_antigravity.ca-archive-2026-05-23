@@ -1560,3 +1560,81 @@ class TestNSCCryptoUTCHourFilter:
         passes_active_gate(pick)
         reason = pick.get("_hf_quality_gate_reason", "")
         assert "ns_c_crypto_utc_death_zone" not in reason, "NS-C must only apply to CRYPTO"
+
+
+# ── M-045: EQUITY VIX filter gate tests (2026-05-17) ──
+
+class TestM045EquityVixFilter:
+    """EQUITY VIX filter gate (M-045): block EQUITY picks when VIX > threshold."""
+
+    def _equity_pick(self) -> dict:
+        return {
+            "id": "m045-equity-1",
+            "symbol": "AAPL",
+            "asset_class": "EQUITY",
+            "source_system": "battleground",
+            "strategy": "equity_test",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 180.0,
+            "take_profit": 200.0,
+            "stop_loss": 170.0,
+            "score": 75,
+            "trust_score": 10,
+            "confidence": 0.70,
+            "forward_validated": True,
+            "strat_fwd_trades": 120,
+            "strat_fwd_wr": 0.58,
+        }
+
+    def test_gate_off_by_default_allows_pick(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        monkeypatch.delenv("EQUITY_VIX_FILTER", raising=False)
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is True, "M-045 is off by default — pick must pass"
+
+    def test_gate_on_high_vix_blocks_equity(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("EQUITY_VIX_FILTER_THRESHOLD", "25.0")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: 30.0)
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is False, "M-045: VIX=30 > 25 must block EQUITY"
+
+    def test_gate_on_low_vix_allows_equity(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("EQUITY_VIX_FILTER_THRESHOLD", "25.0")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: 14.0)
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is True, "M-045: VIX=14 < 25 must allow EQUITY"
+
+    def test_gate_fail_open_when_vix_unavailable(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: None)
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is True, "M-045: VIX=None must fail-open"
+
+    def test_non_equity_not_affected(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("EQUITY_VIX_FILTER_THRESHOLD", "25.0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: 35.0)
+        pick = {
+            "id": "m045-crypto-1", "symbol": "BTCUSDT", "asset_class": "CRYPTO",
+            "source_system": "copy_trader", "strategy": "copy_hl_test",
+            "status": "OPEN", "direction": "LONG",
+            "entry_price": 60000.0, "take_profit": 70000.0, "stop_loss": 55000.0,
+            "score": 75, "trust_score": 8, "confidence": 0.70,
+        }
+        passes_smart_gate(pick)
+        assert "equity_vix_filter" not in pick.get("_hf_quality_gate_reason", ""),             "M-045 must not affect CRYPTO picks"
