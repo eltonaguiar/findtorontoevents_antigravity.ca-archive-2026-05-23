@@ -5,6 +5,11 @@ on:
     - cron: '0 */6 * * *'   # Every 6 hours
   workflow_dispatch:
 
+# Default GITHUB_TOKEN is read-only without this — the freshness-snapshot
+# commit step then fails 403 (denied to github-actions[bot]).
+permissions:
+  contents: write
+
 jobs:
   db-freshness:
     name: Check DB table freshness
