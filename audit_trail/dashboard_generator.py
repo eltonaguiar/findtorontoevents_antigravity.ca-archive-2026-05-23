@@ -39,6 +39,12 @@ except Exception:  # pragma: no cover - optional import
     def load_risk_policy(*args, **kwargs):
         return {}
 
+try:
+    from alpha_engine.money_ready_verdict import money_ready_verdict as _money_ready_verdict
+    _HAS_MONEY_READY = True
+except Exception:  # pragma: no cover - optional import
+    _HAS_MONEY_READY = False
+
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
 # Cross-AI PR review (2026-04-28) HIGH cleanup item: the canonical
@@ -15930,6 +15936,12 @@ def generate():
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
         "pcg5_shadow_summary": _pcg5_shadow_summary,
+
+        # ── M-061: Statistical readiness (DSR + PBO + SPA per class) ──
+        # Richer than M-031 readiness: uses actual pick-level returns for
+        # Deflated Sharpe Ratio, Probability of Backtest Overfitting, and
+        # Stochastic Permutation test. Fail-open: {} when numpy unavailable.
+        "money_ready_verdicts": _money_ready_verdict() if _HAS_MONEY_READY else {},
     }
 
     # Write payload
