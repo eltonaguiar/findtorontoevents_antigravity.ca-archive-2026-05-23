@@ -13709,7 +13709,12 @@ def generate():
     # dedup below (~line 13794).
     _seen_sys: set = set()
     _closed_for_systems = []
-    for _p in closed:
+    # D2 review fix: validity-filter BEFORE dedup. Deduping raw `closed`
+    # first lets a breakeven / RESOLVE_FAILED row consume a dedup key and
+    # suppress a legitimate pick with the same (symbol,dir,entry,pnl) key.
+    # Matches the headline-stats ordering (_filter_valid_resolved_picks
+    # then dedup) used ~line 13822.
+    for _p in _filter_valid_resolved_picks(closed):
         _k = (
             str(_p.get("symbol", "")).upper(),
             str(_p.get("direction", "") or _p.get("signal_type", "")).upper()[:1],
