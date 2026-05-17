@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T10:01:36Z",
+    "last_updated": "2026-05-17T10:20:47Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -974,6 +974,19 @@
         "spa",
         "governance",
         "dashboard"
+      ]
+    },
+    {
+      "id": "9cff73c1a3eb",
+      "lesson": "M-069 (2026-05-17): charter_slippage.deduct_slippage had a 100x units bug — assumed pnl_pct percentage-points, callers feed fractions; 8bp slippage deducted as 8 percentage points, flipping wins to losses in the /audit verdict aggregate. Fixed to deduct round_trip_bps/10000. PR #1162. Correct-slippage verdict (sim): COMMODITY PF 2.45, CRYPTO 0.53, EQUITY 0.96, FOREX 0.35 — no class crosses sizing PF>=1.0.",
+      "context": "any consumer of net pnl_pct / asset_class_health PF",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T10:20:47Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline",
+        "slippage",
+        "bug_fix"
       ]
     }
   ],

@@ -118,6 +118,20 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~20:30 UTC — Session W: M-069 slippage 100x units bug fix -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="m-069,slippage,units-bug,deduct-slippage,charter-slippage,asset-class-health,verdict,commodity,crypto,equity,forex,p1,goal-1,fix" data-category="trading" data-types="fix">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 20:30 UTC &mdash; <strong style="color:#ef4444;">&#x1F41B; Session W: M-069 &mdash; 100&times; Slippage Units Bug Fixed in the /audit Verdict</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Bug:</strong> <code>charter_slippage.deduct_slippage</code> assumed <code>pnl_pct</code> is percentage-points (1.0 = 1%) and deducted <code>2&times;one_way_bps/100</code>. But every real caller &mdash; the <code>/audit</code> verdict aggregate and <code>stamp_pick_net_pnl</code> &mdash; feeds the <strong>fractional</strong> ledger value (verified: 99%+ of <code>closed_picks.json</code> <code>pnl_pct</code> rows in [-1,1], e.g. <code>-0.0328</code> = &minus;3.28%). So an 8&nbsp;bp CRYPTO round-trip was subtracted as <strong style="color:#f87171;">8 percentage points</strong> &mdash; a 100&times; over-deduction that flipped real wins into losses across the entire verdict.</p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#10b981;">Fix</strong> (PR #1162) &mdash; deduct <code>round_trip_bps/10000</code> (bps&rarr;fraction). Callers unchanged; <code>test_charter_slippage.py</code> migrated to the fraction convention &mdash; <strong>11/11 pass</strong>.</li>
+          <li><strong style="color:#fbbf24;">Verdict shift</strong> &mdash; with the buggy slippage every class was crushed to ~0% WR; with correct slippage: COMMODITY 63% WR / PF 2.45, CRYPTO 49% / 0.53, EQUITY 40% / 0.96, FOREX 28% / 0.35.</li>
+          <li><strong style="color:#34d399;">Safety</strong> &mdash; no asset class crosses the <code>sizing_allowed</code> PF&ge;1.0 threshold; all remain sub-floor, so no blocked&rarr;allowed sizing flip.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">M-069 is the prerequisite for M-067 (generator reads the canonical PF registry &mdash; <code>MASTER_ACTION_PLAN_2026-05-15.md</code> &sect;25). PR #1162 merged.</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~19:30 UTC — PEAD Equity shadow validation started, review gate 2026-06-14 -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="pead,equity,shadow-validation,review-gate,production-scanner,goal-1,feature" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 19:30 UTC &mdash; <strong style="color:#a78bfa;">&#x23F3; PEAD Equity Shadow Validation Started &mdash; Review Gate: 2026-06-14</strong></div>
