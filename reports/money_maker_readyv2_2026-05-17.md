@@ -2,34 +2,32 @@
 
 > ## ⚠️ CORRECTION (post-concentration check) — supersedes the verdict below
 >
-> The headline below claimed two Tier-1 edges. **Both fail the concentration
-> gate and neither is money-ready.** A follow-up isolated-verdict run:
+> The original headline claimed two Tier-1 edges. **Both fail the
+> concentration gate; neither is money-ready.** Isolated-verdict follow-up:
 >
-> - **** — DSR 1.0000, SPA-pass, PF 4.64 *but* **85.1% of its
->   134 picks are CT=F (cotton)**. CT=F is the COT-row-duplication artifact that
->   got  retired (Phase 2-D, 2026-05-16).
->   **Excluding CT=F: n=20, WR 30%, PF 0.51 — a loser.** The entire
->    "edge" IS the CT=F artifact. NOT money-ready.
-> - ** SHORT** — **93.2% USDJPY=X** (109/117). It is a
+> - **`cot_positioning`** — DSR 1.0000, SPA-pass, PF 4.64 — *but* **85.1% of
+>   its 134 picks are CT=F (cotton)**. CT=F carries the COT-row-duplication
+>   artifact that got `cftc_cot_commercial_signal` retired (Phase 2-D,
+>   2026-05-16). **Excluding CT=F: n=20, WR 30%, PF 0.51 — a loser.** The
+>   entire `cot_positioning` "edge" *is* the CT=F artifact. NOT money-ready.
+> - **`cta_cross_asset_tsmom` SHORT** — **93.2% USDJPY=X** (109/117). A
 >   single-pair USDJPY-short bet, not a FOREX class edge. Fails concentration
->   <30% massively. Excluding USDJPY: n=8. NOT a sizable class edge.
+>   <30% massively. Excluding USDJPY: n=8.
 >
 > **Real verdict: no money-ready edge exists.** Both candidates are
 > single-symbol concentration that DSR and SPA *passed* — because DSR/SPA test
-> only the return series, not symbol concentration or whether the underlying
-> data is corrupted. **This is empirical proof the concentration gate must run
-> as a hard, early filter** — SPA/DSR-passing is necessary but nowhere near
-> sufficient. It also confirms the  retirement was
-> correct, and that  should likely be reviewed for the same
-> CT=F-duplication kill.
+> only the return series, not symbol concentration nor whether the underlying
+> data is corrupted. **Empirical proof the concentration gate must run as a
+> hard, early filter** — SPA/DSR-passing is necessary, nowhere near sufficient.
+> It also confirms the `cftc_cot_commercial_signal` retirement was correct, and
+> that `cot_positioning` should be reviewed for the same CT=F-duplication kill.
 >
-> Lesson (repeat of  / cotton stale-data trap):
+> Lesson (repeat of `multi_ai_convergence_trap` + the cotton stale-data trap):
 > gaudy PF + SPA-pass + DSR-pass on a strategy that is 85% one corrupted symbol
-> is not an edge. Always concentration-check before calling an edge real.
+> is not an edge. Concentration-check before calling any edge real.
 >
 > ---
 >
-
 Data: `dashboard_data.json` (gen 2026-05-17T21:41Z, age 0.5h — fresh) +
 `closed_picks.json` (8,421 resolved) via `tools/asset_class_edge_report.py`.
 Companion to the auto-generated `reports/weekly_filter_2026-05-17.md`.
