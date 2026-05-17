@@ -36,7 +36,7 @@ These are bugs and validation gaps that invalidate current results. **Nothing el
 
 | # | Action | Source | Expected Impact |
 |---|--------|--------|-----------------|
-| 1.1 | **Fix cost model bug in validation.py** — `net_returns = returns - cost_per_bar` subtracts cost from ALL bars including zero-signal bars, creating 10-20x phantom drag. Fix: only charge on trade entry bars. | R006, R001 | BTC net Sharpe flips from -2.11 to positive |
+| 1.1 | ✅ **DONE 2026-02-24 (`fcce5f9268b`)** — Fix cost model bug in validation.py. `crypto_ml_edge/validation.py` now charges cost on trade bars only (`np.where(returns != 0, cost_per_trade_bar, 0.0)`) in both `cost_adjusted_sharpe` and `validate_model`. Verified on disk 2026-05-17. | R006, R001 | BTC net Sharpe flips from -2.11 to positive |
 | 1.2 | **Enforce DSR 0.95 gate** — config has it but trainer.py doesn't enforce it. Add hard gate. | R006, R001 | Eliminates overfitted models before deployment |
 | 1.3 | **Implement Purged CV** — non-purged CV overstates Sharpe by 15-30% on daily crypto. Use `TimeSeriesSplit` with embargo gap = holding period. | R006, R011 | Reveals true model edge; expect reported Sharpe to drop 30-50% but live performance improves |
 | 1.4 | **Convert to binary long-only labels** — 3-class ({-1,0,+1}) wastes capacity on shorts in a structurally long-biased market. Binary concentrates signal. | Plan | Max probability lifts from ~0.55 to ~0.75 |

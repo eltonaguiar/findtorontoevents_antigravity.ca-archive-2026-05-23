@@ -52,6 +52,10 @@ These are not "nice to have" improvements — they are bugs that explain current
 ### Bug #3: Cost Model Subtracts Costs Every Bar (Not Just Trade Bars)
 **Researcher:** R006 (Dr. James Park — Backtest Validation)
 **Severity:** CRITICAL — invalidates all DSR computations
+**STATUS: ✅ RESOLVED 2026-02-24 (commit `fcce5f9268b`).** `crypto_ml_edge/validation.py`
+`cost_adjusted_sharpe` + `validate_model` both now distribute cost across trade
+bars only (`cost_array = np.where(returns != 0, cost_per_trade_bar, 0.0)`).
+Verified on disk 2026-05-17 — see `updates/2026-05-17-cost-bug-already-fixed-correction.md`.
 **Details:** The cost model subtracts transaction costs on every bar rather than only bars where a position change occurs. With average 10-bar holding periods, this applies 10x the correct cost per trade. ALL DSR values computed under this bug are invalid.
 **Fix:** `daily_return = raw_return - (cost * is_trade_bar)` where `is_trade_bar = (position != position.shift(1))`.
 **Expected Impact:** Strategies previously rejected by DSR gate may actually be viable.
@@ -113,7 +117,7 @@ Ranked by expected Sharpe impact per engineering effort.
 | # | Action | Researcher(s) | Effort | Expected Impact |
 |---|--------|---------------|--------|-----------------|
 | 1 | Fix System C attention bug (apply before squeeze) | R002 | 2 hours | 0% → 50-55% WR |
-| 2 | Fix cost model (costs on trade bars only) | R006 | 1 hour | All DSR values valid |
+| 2 | ✅ DONE — Fix cost model (costs on trade bars only) | R006 | resolved `fcce5f9268b` | All DSR values valid |
 | 3 | Fix XGBoost hyperparameters (lr: 0.005-0.05, subsample: 0.5-0.85) | R011 | 4 hours | +0.3-0.5 Sharpe |
 | 4 | Fix EnsembleStacker random→TimeSeriesSplit | R021 | 30 min | Honest validation |
 | 5 | Move to 4h timeframe + 3x cost rule | R005, R009 | 1 day | Positive expectancy |
@@ -383,7 +387,7 @@ The system has 100+ strategies. Rather than adding strategy #101, wire up the re
 
 ### Week 1-2: Critical Bug Fixes
 - [ ] Fix System C attention bug (R002)
-- [ ] Fix cost-per-bar → cost-per-trade bug (R006)
+- [x] Fix cost-per-bar → cost-per-trade bug (R006) — DONE 2026-02-24 `fcce5f9268b`
 - [ ] Fix XGBoost hyperparameters with Optuna (R011)
 - [ ] Fix EnsembleStacker random→TimeSeriesSplit (R021)
 - [ ] Move primary timeframe to 4h (R005)
