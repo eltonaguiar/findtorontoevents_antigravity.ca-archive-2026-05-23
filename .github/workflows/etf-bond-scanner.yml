@@ -9,6 +9,12 @@
 #
 # Both scanners write to alpha_engine/data/scanner_output/ and merge
 # into active_picks.json for downstream quality gates + dashboard.
+#
+# The merge step (`--merge`) rewrites active_picks.json IN THE RUNNER.
+# Without a commit step that change is destroyed when the runner is
+# torn down, so the scanners produced ZERO persisted picks. Each job
+# now commits the merged active_picks.json + its scanner_output file
+# back to main (rebase-retry loop for the storm-commit repo).
 
 name: ETF & Bond Scanner
 
@@ -26,12 +32,17 @@ on:
         default: 'true'
         type: boolean
 
+permissions:
+  contents: write
+
 jobs:
   etf-scan:
     name: ETF Scanner
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -52,6 +63,25 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
 
+      - name: Commit merged ETF picks
+        if: ${{ inputs.merge != 'false' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/active_picks.json \
+                  alpha_engine/data/scanner_output/active_picks_etf.json
+          if git diff --staged --quiet; then
+            echo "No ETF pick changes to commit"
+          else
+            git commit -m "chore: ETF scanner picks merge [skip ci]"
+            for i in 1 2 3 4 5; do
+              git pull --rebase --autostash origin main \
+                && git push origin HEAD:main && break
+              echo "push retry $i failed — re-fetching"
+              sleep 7
+            done
+          fi
+
       - name: Upload ETF picks
         uses: actions/upload-artifact@v4
         with:
@@ -64,6 +94,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -85,6 +117,25 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           SKIP_FRED: '1'
           PYTHONPATH: ${{ github.workspace }}
+
+      - name: Commit merged Bond picks
+        if: ${{ inputs.merge != 'false' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add alpha_engine/data/active_picks.json \
+                  alpha_engine/data/scanner_output/active_picks_bond.json
+          if git diff --staged --quiet; then
+            echo "No Bond pick changes to commit"
+          else
+            git commit -m "chore: Bond scanner picks merge [skip ci]"
+            for i in 1 2 3 4 5; do
+              git pull --rebase --autostash origin main \
+                && git push origin HEAD:main && break
+              echo "push retry $i failed — re-fetching"
+              sleep 7
+            done
+          fi
 
       - name: Upload Bond picks
         uses: actions/upload-artifact@v4
