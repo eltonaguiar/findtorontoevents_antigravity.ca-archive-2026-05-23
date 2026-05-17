@@ -226,6 +226,23 @@ class TestM037CryptoMlScoreFloor:
         # M-037 is fail-open for unpopulated ml_score
         assert passes_active_gate(pick) is True
 
+    def test_zero_ml_score_not_blocked(self, monkeypatch):
+        """ml_score=0 must NOT be blocked — 0.0 is the default fill for sources
+        that don't emit ml_score yet (not a "very low" score from the model).
+        Regression guard for the bug where ml_score=0 != None caused all CRYPTO
+        picks from non-ML sources to be blocked by M-037, resulting in active=0."""
+        _env_flags_isolate_p0(monkeypatch)
+        monkeypatch.setenv("CRYPTO_ML_SCORE_GATE_ENABLED", "1")
+        pick = _crypto_pick(ml_score=0)
+        assert passes_active_gate(pick) is True
+
+    def test_zero_float_ml_score_not_blocked(self, monkeypatch):
+        """ml_score=0.0 (explicit float zero) must also pass — same as ml_score=0."""
+        _env_flags_isolate_p0(monkeypatch)
+        monkeypatch.setenv("CRYPTO_ML_SCORE_GATE_ENABLED", "1")
+        pick = _crypto_pick(ml_score=0.0)
+        assert passes_active_gate(pick) is True
+
     def test_gate_disabled_by_env_allows_low_ml_score(self, monkeypatch):
         """Kill-switch CRYPTO_ML_SCORE_GATE_ENABLED=0 must allow ml_score < 0.65."""
         _env_flags_isolate_p0(monkeypatch)
