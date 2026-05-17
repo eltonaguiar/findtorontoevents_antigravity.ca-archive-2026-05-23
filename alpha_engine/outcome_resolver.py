@@ -2092,6 +2092,18 @@ def run_outcome_resolver(dry_run: bool = False, mysql: bool = False) -> dict:
                         return None
                     return obj
 
+                # A9 (2026-05-17): emitter/resolver idempotency. Drop
+                # duplicate re-emissions (fresh id, same signal) before
+                # persisting. Env-gated (EMITTER_DEDUP), fail-soft.
+                try:
+                    from alpha_engine.emitter_dedup import (
+                        dedup_closed_picks as _a9_dedup,
+                    )
+                    closed_picks, _ = _a9_dedup(
+                        closed_picks, label="closed_picks.json")
+                except Exception as _a9_err:
+                    log.warning("EMITTER_DEDUP guard failed: %s", _a9_err)
+
                 with open(CLOSED_PICKS_FILE, "w", encoding="utf-8") as f:
                     json.dump(_sanitize(closed_picks), f, indent=2)
                 log.info("Saved %d picks to closed_picks.json (%d resolved)",
@@ -2486,18 +2498,50 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
             except Exception:
                 pass
 
+        # A9 (2026-05-17): emitter/resolver idempotency. The id-dedup below
+        # misses re-emissions (each gets a FRESH id). Build a set of existing
+        # deterministic dedup_keys so a re-emitted signal is blocked even when
+        # its id is new. Env-gated (EMITTER_DEDUP), fail-soft.
+        _a9_on = False
+        _a9_seen_keys: set = set()
+        try:
+            from alpha_engine.emitter_dedup import (
+                dedup_enabled as _a9_enabled,
+                ensure_dedup_key as _a9_key,
+            )
+            _a9_on = _a9_enabled()
+            if _a9_on:
+                _a9_seen_keys = {_a9_key(p) for p in closed_picks}
+                _a9_seen_keys.discard("")
+        except Exception as _a9_err:
+            log.warning("EMITTER_DEDUP guard failed: %s", _a9_err)
+            _a9_on = False
+
         existing_ids = {p.get("id", "") for p in closed_picks if p.get("id")}
         added = 0
+        _a9_blocked = 0
         for rp in resolved_picks:
             pid = rp.get("id", f"{rp.get('symbol', '')}_{rp.get('strategy', '')}_{rp.get('resolved_at', '')}")
-            if pid not in existing_ids:
-                rp["id"] = pid
-                # P0-A (2026-05-06): copy score/trust/smart/grade fields from
-                # the active pick so closed_picks.json inherits scoring metadata.
-                _preserve_score_fields(rp, rp)
-                closed_picks.append(rp)
-                existing_ids.add(pid)
-                added += 1
+            if pid in existing_ids:
+                continue
+            if _a9_on:
+                _k = _a9_key(rp)  # stamps rp['dedup_key']
+                if _k and _k in _a9_seen_keys:
+                    _a9_blocked += 1
+                    continue
+                if _k:
+                    _a9_seen_keys.add(_k)
+            rp["id"] = pid
+            # P0-A (2026-05-06): copy score/trust/smart/grade fields from
+            # the active pick so closed_picks.json inherits scoring metadata.
+            _preserve_score_fields(rp, rp)
+            closed_picks.append(rp)
+            existing_ids.add(pid)
+            added += 1
+
+        if _a9_blocked:
+            log.info("EMITTER_DEDUP blocked %d duplicate re-emission(s) "
+                     "(non-crypto resolved)", _a9_blocked)
 
         with open(CLOSED_PICKS_FILE, "w", encoding="utf-8") as f:
             json.dump(closed_picks, f, indent=2, default=str)
