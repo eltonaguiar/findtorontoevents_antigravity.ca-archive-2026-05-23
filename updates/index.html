@@ -117,6 +117,23 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 17, 2026 ~24:00 UTC — Session AA: M-073 btc_hour_filter wiring + banner corrections -->
+    <div class="update-entry" style="--dot-color: #34d399;" data-tags="btc,hour-filter,score-booster,commodity,crypto,banner,money-ready,m-073,circuit-breaker,realized-wr,slippage,goal-1,fix,wiring" data-category="trading" data-types="fix,wiring">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 24:00 UTC &mdash; <strong style="color:#34d399;">&#x1F527; Session AA: M-073 btc_hour_filter Wiring + Dashboard Banner Corrections</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>M-073 — BTC hour-filter wiring</strong>: <code>alpha_engine/btc_hour_filter.py</code> existed but had zero callers. <code>score_booster._apply_crypto_hour_filter</code> now delegates BTC symbols (BTCUSDT/BTCUSD) to the dedicated module (−12 death-zone, +5 sweet-spot) via try/except; non-BTC CRYPTO picks keep the inline −20/+8 penalties. Fail-open on ImportError. +2 regression tests (15/15 pass).</p>
+        <p style="margin:0 0 8px;"><strong>Circuit-breaker realized_n fix</strong>: <code>charter_drift_circuit_breaker.compute_realized_wr_30d()</code> read entry <code>timestamp</code> (predates close) instead of <code>closed_at/resolved_at</code>. All asset classes returned n=0, making the circuit-breaker permanently cold-start. Post-fix: CRYPTO n=133, EQUITY n=44, COMMODITY n=354 populated correctly.</p>
+        <p style="margin:0 0 8px;"><strong>Dashboard banner corrections (2026-05-17)</strong>:
+          <ul style="margin:4px 0;padding-left:18px;">
+            <li>CRYPTO span: updated to <strong style="color:#34d399;">MONEY_READY</strong> (PF=2.66, WR=69.0%, n=475 filtered) — was showing stale raw PF=1.30.</li>
+            <li>COMMODITY span: corrected from inflated raw PF=2.48 to <strong>PF=1.25 policy-clean</strong> / n=160 per <code>pf_registry.json</code> 2026-05-17. COT-dedup guard active.</li>
+            <li>MONEY READY button tooltip: now lists CRYPTO=MONEY_READY, COMMODITY=WATCH, others=NOT_READY with methodology note.</li>
+          </ul>
+        </p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Commit <code>80962ba40c</code> &bull; 25 regression tests pass &bull; <strong>MONEY_READY: CRYPTO</strong> &bull; <strong>COMMODITY WATCH</strong> (n=160 policy-clean, target n≥100 for T2 cert)</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~23:00 UTC — Session Z: P0 data-integrity fixes + paper→institutional action plan -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="p0,data-integrity,active-picks-sync,closed-picks,won-vs-pnl,money-ready,action-plan,m-071,m-072,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 23:00 UTC &mdash; <strong style="color:#ef4444;">&#x1F6E0;&#xFE0F; Session Z: P0 Data-Integrity Fixes + Paper&rarr;Institutional Action Plan</strong></div>
