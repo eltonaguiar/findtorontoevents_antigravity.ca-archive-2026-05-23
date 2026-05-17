@@ -129,6 +129,16 @@ PROVIDERS: dict[str, dict] = {
         "max_tokens_field": "max_tokens",
         "max_tokens": 4000,
     },
+    # OFOX AI — OpenAI-compatible gateway; free model: z-ai/glm-4.7-flash:free
+    # Key env: OFOX_AI_KEY (set via: setx OFOX_AI_KEY "..." in admin CMD)
+    # Model override: OFOX_MODEL env var
+    "ofox": {
+        "url": "https://api.ofox.ai/v1/chat/completions",
+        "model": "z-ai/glm-4.7-flash:free",
+        "key_envs": ("OFOX_AI_KEY", "OFOX_API_KEY"),
+        "max_tokens_field": "max_tokens",
+        "max_tokens": 4000,
+    },
 }
 
 # Per-provider sampling defaults. Each call_* function accepts an optional
@@ -153,6 +163,7 @@ SAMPLING_DEFAULTS: dict[str, dict] = {
     "github_models":{"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "pollinations": {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
     "nous":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
+    "ofox":         {"temperature": 0.2, "max_tokens": 4000, "top_p": 1.0},
 }
 
 

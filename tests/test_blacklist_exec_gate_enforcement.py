@@ -68,9 +68,10 @@ def _make_pick(**overrides):
         trust_score=8,
         entry_time=_iso_utc(entry_at_12),
         confidence=0.85,
-        direction="BUY",
+        direction="LONG",  # was "BUY" — M-036 gate (2026-05-17) hard-blocks BUY for CRYPTO
         source="volume_profile_deviation",
         source_system="quan_engine",
+        source_systems=["quan_engine", "alpha_engine", "mega_mutation"],  # consensus gate requires >=3
         created_at=_iso_utc(created),
         timestamp=_iso_utc(created),
         is_fresh=True,
