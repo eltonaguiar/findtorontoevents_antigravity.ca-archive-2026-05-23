@@ -1307,6 +1307,31 @@ a:hover { text-decoration: underline; }
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
   <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED (all asset classes): Applies hc_filter.js gates + stamped S/A/B tier path. Does not restrict to crypto — Asset filter stays All. Purple row highlight = legacy elite crypto symbol+strategy overlay.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
   <button id="btn-money-ready" type="button" onclick="applyMoneyReady()" style="background:linear-gradient(135deg,#facc15,#22c55e);color:#04111f;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 22px rgba(250,204,21,0.55),0 0 50px rgba(34,197,94,0.25);margin-left:6px;letter-spacing:0.5px;animation:pulse-money 2.5s infinite" title="STRICTEST PRESET — only DSR-verified Tier-1 / Renaissance-grade sleeves (Lopez de Prado AFML eq 14.5, DSR&ge;0.95). Single-class deviation accepted: cot_positioning on CT=F (cotton) is the #1 real-money candidate. Each surviving pick gets an auto-justification tooltip explaining the underlying edge basis (DSR, n, WR, academic backing). SUPREME EDGE 2026-05-12.">&#x1F4B0; MONEY READY &#x1F451;</button>
+  <span id="pending-spa-badge" style="display:none;margin-left:6px;background:rgba(251,146,60,0.15);border:1px solid rgba(251,146,60,0.5);border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;color:#fb923c;cursor:help;vertical-align:middle" title="Pre-SPA Early Warnings: strategies with 5 ≤ n &lt; 20 resolved picks showing WR &lt; 25%. Below SPA testability threshold but accumulating loss history. See tools/pending_spa_scan.py for details.">&#x26A0; <span id="pending-spa-alert-count">0</span> Pre-SPA Alert<span id="pending-spa-alert-plural">s</span> &mdash; <span id="pending-spa-count">0</span> pending</span>
+  <script>
+  (function(){
+    function renderSpaBadge() {
+      var d = window.DASHBOARD_DATA;
+      if (!d) return;
+      var spa = d.pending_spa_alerts;
+      if (!spa) return;
+      var alerts = (spa.alerts || []).length;
+      var pending = spa.pending_spa_count || 0;
+      if (alerts > 0 || pending > 0) {
+        var badge = document.getElementById('pending-spa-badge');
+        if (badge) {
+          document.getElementById('pending-spa-alert-count').textContent = alerts;
+          document.getElementById('pending-spa-count').textContent = pending;
+          document.getElementById('pending-spa-alert-plural').textContent = alerts === 1 ? '' : 's';
+          badge.style.display = 'inline-block';
+          if (alerts > 0) badge.style.borderColor = 'rgba(239,68,68,0.6)';
+        }
+      }
+    }
+    if (window.DASHBOARD_DATA) { renderSpaBadge(); }
+    else { document.addEventListener('DOMContentLoaded', function(){ setTimeout(renderSpaBadge, 500); }); }
+  })();
+  </script>
   <style>@keyframes pulse-glow{0%,100%{box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2)}50%{box-shadow:0 0 24px rgba(168,85,247,0.7),0 0 50px rgba(236,72,153,0.35)}}@keyframes pulse-money{0%,100%{box-shadow:0 0 22px rgba(250,204,21,0.55),0 0 50px rgba(34,197,94,0.25)}50%{box-shadow:0 0 32px rgba(250,204,21,0.85),0 0 64px rgba(34,197,94,0.45)}}</style>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
@@ -1333,6 +1358,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="smartpicks" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(239,68,68,0.08));border:1px solid rgba(245,158,11,0.3);border-radius:6px;font-weight:700" title="AI-curated high-conviction picks. Our ML pipeline scores each signal across 5 dimensions (ML model, forward WR, confidence calibration, regime alignment, trust scoring) and only surfaces picks that have historically led to profitable trades. Hover the ? icon inside for full details.">&#x1F9E0; Smart Picks</button>
   <button class="tab-btn" data-tab="ueps" style="color:#a78bfa;background:linear-gradient(135deg,rgba(167,139,250,0.16),rgba(124,58,237,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;font-weight:700" title="US Equity Picks (UEPS) — long-term value (1y-3y+) and swing (1w-1m) US equity picks via Magic Formula × Piotroski × Acquirer's Multiple × SafetyGate composite. Building track record (n=0/100) — first weekly run scheduled.">&#x1F4C8; US Equity Picks</button>
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
+  <button class="tab-btn" data-tab="moneyready" style="color:#34d399;background:linear-gradient(135deg,rgba(52,211,153,0.16),rgba(16,185,129,0.08));border:1px solid rgba(52,211,153,0.35);border-radius:6px;font-weight:700" title="Money-Ready Verdict - per-asset-class real-money readiness. Runs DSR + PBO/CSCV + SPA gates daily, archives each snapshot, shows drift vs the prior day. Methodology: reports/MONEY_READY_METHODOLOGY.md. NFA.">&#x1F4B5; Money Ready</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
   <a href="anti_overfit.html" class="tab-btn" style="text-decoration:none;color:#06b6d4;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(6,182,212,0.08));border:1px solid rgba(6,182,212,0.3);border-radius:6px;" title="Anti-Overfit Audit (DSR per strategy via Lopez de Prado AFML eq 14.5). Surfaces statistically-validated edge candidates + overfit_likely rejections. Auto-refreshes hourly. Advisory only — not a production gate yet.">&#x1F9EA; Anti-Overfit (DSR)</a>
@@ -1418,6 +1444,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-performance" class="tab-content"></div>
 <div id="tab-warnings" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
+<div id="tab-moneyready" class="tab-content"></div>
 <div id="tab-claudetoppicks" class="tab-content">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
     <h3 style="margin-bottom:8px;color:var(--cyan)">Claude Top Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400">Curated by Claude Opus 4.6</span></h3>
@@ -18373,5 +18400,143 @@ document.addEventListener('DOMContentLoaded', function() {
 <div class="audit-footer-disclaimer" style="position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.95);border-top:1px solid #2a2a4a;padding:8px 12px;padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));font-size:11px;color:#888;text-align:center;z-index:9999;backdrop-filter:blur(4px);line-height:1.4;max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;">
   <strong style="color:#f59e0b;">Disclaimer:</strong> This is <strong>NOT financial advice</strong>. All trading signals, picks, scores, and analysis are for <strong>educational and research purposes only</strong>. Past performance does not guarantee future results. Trading cryptocurrencies involves substantial risk of loss. Always do your own research (DYOR) before making any investment decisions.
 </div>
+<!-- Money-Ready Verdict tab (data: data/money_ready_verdict.json, produced
+     daily by tools/money_ready_snapshot.py via the money-ready-snapshot
+     workflow). Self-contained; reads JSON only, never the verdict module. -->
+<script>
+(function () {
+  var VERDICT_STYLE = {
+    MONEY_READY:       { c: '#34d399', bg: 'rgba(52,211,153,0.14)', label: 'MONEY READY' },
+    WATCH:             { c: '#fbbf24', bg: 'rgba(251,191,36,0.14)', label: 'WATCH' },
+    NOT_READY:         { c: '#f87171', bg: 'rgba(248,113,113,0.14)', label: 'NOT READY' },
+    INSUFFICIENT_DATA: { c: '#94a3b8', bg: 'rgba(148,163,184,0.12)', label: 'INSUFFICIENT DATA' }
+  };
+  var CLASS_ORDER = ['EQUITY', 'COMMODITY', 'CRYPTO', 'ETF', 'FOREX', 'BOND', 'FUTURES'];
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function gateCell(ok) {
+    if (ok === true)  return '<td class="num" style="color:#34d399;font-weight:700">PASS</td>';
+    if (ok === false) return '<td class="num" style="color:#f87171;font-weight:700">FAIL</td>';
+    return '<td class="num" style="color:#64748b">N/A</td>';
+  }
+  function num(v, dp, suf) {
+    if (v === null || v === undefined || isNaN(v)) return '&mdash;';
+    return Number(v).toFixed(dp === undefined ? 2 : dp) + (suf || '');
+  }
+  function delta(v, dp, suf) {
+    if (v === null || v === undefined || isNaN(v) || v === 0) return '<span style="color:#64748b">&plusmn;0</span>';
+    var up = v > 0, col = up ? '#34d399' : '#f87171';
+    return '<span style="color:' + col + '">' + (up ? '&#9650; +' : '&#9660; ') +
+           Number(v).toFixed(dp === undefined ? 2 : dp) + (suf || '') + '</span>';
+  }
+  function badge(verdict) {
+    var s = VERDICT_STYLE[verdict] || VERDICT_STYLE.INSUFFICIENT_DATA;
+    return '<span style="display:inline-block;padding:2px 9px;border-radius:11px;font-size:10px;' +
+           'font-weight:800;letter-spacing:0.4px;color:' + s.c + ';background:' + s.bg +
+           ';border:1px solid ' + s.c + '55">' + s.label + '</span>';
+  }
+
+  function render(snap) {
+    var box = document.getElementById('tab-moneyready');
+    if (!box) return;
+    var classes = snap.classes || {};
+    var drift = snap.drift || {};
+    var driftPC = drift.per_class || {};
+    var names = Object.keys(classes).sort(function (a, b) {
+      var ia = CLASS_ORDER.indexOf(a), ib = CLASS_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+
+    var html = '';
+    html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px">';
+    html += '<div style="font-size:17px;font-weight:800;color:#34d399;margin-bottom:4px">&#x1F4B5; Money-Ready Verdict &mdash; per asset class</div>';
+    html += '<div style="font-size:12px;color:#94a3b8;line-height:1.6">Each class is run through the same gates a quant would demand before staking capital: ' +
+            'n &ge; sample floor, WR &amp; PF floors, <strong>DSR</strong> (Deflated Sharpe), ' +
+            '<strong>PBO/CSCV</strong> (overfit probability), <strong>SPA</strong> (White&rsquo;s Reality Check). ' +
+            'A snapshot is archived every day so improvement / degradation is visible over time. ' +
+            'Methodology &amp; the proposed world-class gate set: <code>reports/MONEY_READY_METHODOLOGY.md</code>. ' +
+            '<strong style="color:#fbbf24">Advisory only &mdash; NFA.</strong></div>';
+    html += '<div id="mr-meta" style="font-size:11px;color:#64748b;margin-top:8px"></div>';
+    html += '</div>';
+
+    html += '<div style="overflow-x:auto"><table class="data-table" style="min-width:720px">';
+    html += '<thead><tr><th>Asset class</th><th class="num">n</th><th class="num">WR</th>' +
+            '<th class="num">PF</th><th class="num">DSR</th><th class="num">PBO</th>' +
+            '<th class="num">SPA</th><th>Verdict</th><th>Drift vs prior</th></tr></thead><tbody>';
+    names.forEach(function (ac) {
+      var r = classes[ac], d = driftPC[ac] || {};
+      var driftTxt;
+      if (d.new_class) {
+        driftTxt = '<span style="color:#22d3ee">new</span>';
+      } else if (d.verdict_changed) {
+        driftTxt = '<span style="color:#fbbf24;font-weight:700">' + esc(d.verdict_from || '?') +
+                   ' &rarr; ' + esc(d.verdict_to || '?') + '</span>';
+      } else if (d.wr_delta !== undefined && d.wr_delta !== null) {
+        driftTxt = 'WR ' + delta(d.wr_delta * 100, 1, '%') + ' &middot; PF ' + delta(d.pf_delta, 2) +
+                   ' &middot; n ' + delta(d.n_delta, 0);
+      } else {
+        driftTxt = '<span style="color:#64748b">&mdash;</span>';
+      }
+      var wrCol = r.wr_ok === true ? '#e2e8f0' : '#f87171';
+      var pfCol = r.pf_ok === true ? '#e2e8f0' : '#f87171';
+      html += '<tr><td style="font-weight:700">' + esc(ac) +
+              (r.data_source === 'dashboard_fallback' ? ' <span style="color:#64748b;font-size:9px">[dash]</span>' : '') + '</td>';
+      html += '<td class="num" style="color:' + (r.n_ok === true ? '#e2e8f0' : '#f87171') + '">' + num(r.n_resolved, 0) + '</td>';
+      html += '<td class="num" style="color:' + wrCol + '">' + num(r.wr * 100, 1, '%') + '</td>';
+      html += '<td class="num" style="color:' + pfCol + '">' + (r.pf === null ? 'inf' : num(r.pf, 2)) + '</td>';
+      html += gateCell(r.dsr_ok) + gateCell(r.pbo_ok) + gateCell(r.spa_ok);
+      html += '<td>' + badge(r.verdict) + '</td>';
+      html += '<td style="font-size:11px">' + driftTxt + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+
+    html += '<div style="font-size:11px;color:#64748b;margin-top:10px;line-height:1.6">' +
+            'Gate floors: n&ge;50 &middot; DSR probability&ge;0.95 &middot; PBO overfit&le;0.05 &middot; SPA family-wise p&le;0.05. ' +
+            'PBO shows N/A until a class has &ge;5 strategies with enough picks. ' +
+            '<code>[dash]</code> = n/WR/PF sourced from dashboard health fallback (statistical gates still need pick-level data).</div>';
+
+    box.innerHTML = html;
+
+    var meta = document.getElementById('mr-meta');
+    if (meta) {
+      var mr = (snap.summary && snap.summary.money_ready) || [];
+      var wt = (snap.summary && snap.summary.watch) || [];
+      meta.innerHTML = 'Generated ' + esc(snap.generated_at || '?') +
+        ' &middot; baseline ' + esc(drift.baseline || 'none') +
+        ' &middot; <strong style="color:#34d399">MONEY_READY:</strong> ' + esc(mr.join(', ') || 'none') +
+        ' &middot; <strong style="color:#fbbf24">WATCH:</strong> ' + esc(wt.join(', ') || 'none');
+    }
+  }
+
+  var _mrLoaded = false;
+  function loadMoneyReady() {
+    if (_mrLoaded) return;
+    _mrLoaded = true;
+    fetch('data/money_ready_verdict.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (snap) {
+        var box = document.getElementById('tab-moneyready');
+        if (!box) return;
+        if (!snap) {
+          box.innerHTML = '<div style="padding:24px;color:#94a3b8">Money-ready snapshot not available yet &mdash; ' +
+            'the daily <code>money-ready-snapshot</code> workflow has not produced <code>data/money_ready_verdict.json</code>.</div>';
+          return;
+        }
+        render(snap);
+      })
+      .catch(function () {
+        _mrLoaded = false;
+        var box = document.getElementById('tab-moneyready');
+        if (box) box.innerHTML = '<div style="padding:24px;color:#f87171">Failed to load money-ready snapshot.</div>';
+      });
+  }
+
+  var btn = document.querySelector('.tab-btn[data-tab="moneyready"]');
+  if (btn) btn.addEventListener('click', loadMoneyReady);
+})();
+</script>
+
 </body>
 </html>
