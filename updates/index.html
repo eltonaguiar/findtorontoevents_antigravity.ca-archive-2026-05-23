@@ -118,6 +118,22 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~05:30 UTC — Gate stack enforcement + PR fixes + CI waste reduction + meta-label shadow -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="gates,m-034,m-041,m-042,pcg-5,meta-label,kelly-sizing,weekly-filter,pr-fixes,ci-waste,security,axis-4,equity,commodity,crypto,etf,bond,infra,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 05:30 UTC &mdash; <strong style="color:#f59e0b;">&#x26A1; Gate Stack Enforced + Weekly Real-Money Filter + PR Fixes + CI Waste Cut</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;">Comprehensive session delivering the <strong>money-maker-readyv2</strong> weekly filter, enabling 5 production gates, unblocking 3 open PRs, and cleaning up CI/security debt.</p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#f59e0b;">Weekly real-money filter</strong> &mdash; <code>reports/weekly_filter_20260517T0447Z.md</code>: Kelly-sized position table for EQUITY (kimi, $738/pick, OOS WR=66.1%), COMMODITY (SHORT-only multi_asset_cot/copytrader, $500/pick, WR=77.4%), CRYPTO ELITE (7-source basket, $618/pick), ETF (paper-only until n&ge;100). Total max live exposure: 61.9% / $10k account.</li>
+          <li><strong style="color:#f59e0b;">5 production gates enabled</strong> in <code>alpha-engine-live.yml</code> + <code>smart-picks-tracker.yml</code>: M-034 (CRYPTO confidence-inversion, 0 false-rejects verified), PCG-5 (portfolio stack &mdash; regime/duplicate/concentration/profit-lock/correlation), M-042 (COMMODITY SHORT-only), M-041 (swarm single-tier gate), A1 meta-label shadow (AUC=0.5795 on 941 post-resolver-v2.1 picks &mdash; shadow only, not enforced).</li>
+          <li><strong style="color:#f59e0b;">PR fixes</strong> &mdash; #1121: 2 tests updated for LLM7.io keyless provider; #1124: AlphaVantage added as 3rd OHLCV failover (Tiingo&rarr;Polygon&rarr;AlphaVantage) + API keys wired in workflow; #1125: COMMODITY <code>direction=LONG</code>&rarr;<code>SHORT</code> corrected in GROK report (Comet audit verified multi_asset_cot LONG WR=0%).</li>
+          <li><strong style="color:#f59e0b;">CI waste &amp; security</strong> &mdash; Audit Drift Telemetry: hourly&rarr;every 6h (&minus;360 min/day); ML Discord Status cron suspended (webhook already off); DB Freshness Guardian pip cache added; hardcoded <code>MASSIVE_API_KEY</code>/<code>FMP_API_KEY</code> removed from deploy workflow, now from GitHub secrets.</li>
+          <li><strong style="color:#f59e0b;">Axis 4 registered</strong> in <code>tools/mutation_analysis.py</code>: ATR/volatility-normalization mutation candidates now surfaced in the 4-section autopsy output. BOND symbols expanded 8&rarr;14 (added JNK/SJNK/BKLN/TIP/MUB/IGIB). M-044 CRYPTO signal-age gate skeleton added.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">All commits to <code>main</code>. Meta-label enforcement review in 7 days after shadow log accumulation. ETF live sizing unlocks at n&ge;100 (est. 1&ndash;2 weeks). EQUITY OOS WR=66.1% (7 walk-forward folds) is the forward signal; historical dashboard WR=53.2% is pre-filter baseline.</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~17:00 UTC — Sessions Q/R/S: FOREX block, White's RC, COMMODITY floor, M-061 verdict -->
     <div class="update-entry" style="--dot-color: #f472b6;" data-tags="forex,multi-asset-copytrader,whites-reality-check,spa-test,hansen,commodity,confidence-floor,hc-filter,m-061,m-063,m-065,dsr,pbo,money-ready,quality-gates,swarm-review,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 17:00 UTC &mdash; <strong style="color:#f472b6;">&#x1F4CA; Sessions Q/R/S: FOREX JPY-Cross Block + White&#x2019;s Reality Check + M-061 Unified Verdict</strong></div>
