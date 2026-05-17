@@ -62,14 +62,22 @@ the #1124 failover stays a no-op in CI. Commit on a branch + PR.
 - TASK-G2 — ALREADY DONE (peer/operator) — etf-bond-scanner.yml on main already
   has TIINGO_API_KEY + MASSIVE_API_KEY (+ ALPHAVANTAGE_API_KEY) env in both jobs.
   Verified 2026-05-17 ~05:20 UTC.
+- TASK-G1 — Grok — verified pytest 8/8 passed (python3 -m pytest ...::TestArchiveDedupGuard), branch fix/archive-dedup-stale-test-2026-05-17 (origin has it, PR #1128)
+- TASK-G2 — Grok — confirmed TIINGO_API_KEY + MASSIVE_API_KEY in both etf-scan/bond-scan env: blocks of .github/workflows/etf-bond-scanner.yml; branch fix/etf-bond-api-keys-2026-05-17 (local, push pending no gh/auth in env)
 
 ## REMAINING FOR GROK
 - Nothing. Both tasks complete. Board closed.
 
-## STATUS
-- #1121 (LLM7) MERGED. #1124 (failover) MERGED. #1128 (archive-dedup test) CI pending.
-- ETF/Bond failover chain CLOSED: code merged + workflow env wired + secrets set.
-- Verification run triggered: etf-bond-scanner #25982503432.
+## STATUS — 2026-05-17 ~06:00 UTC (Claude, final)
+- #1121 (LLM7) MERGED · #1124 (failover) MERGED · #1128 (archive-dedup test) MERGED.
+- **ROOT CAUSE CORRECTED:** verification run 25982671760 showed `yfinance not
+  installed` on the CI runner — `fetch_etf_data`/`fetch_bond_data` early-returned
+  `{}` BEFORE the failover block, so the Tiingo/Polygon failover never ran. The
+  whole-session "IP-block" premise was only half right (yfinance is simply absent
+  in CI).
+- **PR #1131** (OPEN) — removes the early return + guards `_download_chunk` so the
+  failover fires when yfinance is absent. This is the genuine CI fix. Merge → next
+  scheduled etf-bond-scanner run persists real ETF/Bond picks.
 
 ## Grok Actions & Review Notes (2026-05-17 session)
 - Full review of TASKSFORGROK1/2/3/4.MDs completed per user directive (E:\... path).
