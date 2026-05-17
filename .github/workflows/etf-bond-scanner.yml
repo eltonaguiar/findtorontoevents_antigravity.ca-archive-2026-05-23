@@ -102,6 +102,11 @@ jobs:
   bond-scan:
     name: Bond Scanner
     runs-on: ubuntu-latest
+    # Sequential after etf-scan: both jobs commit active_picks.json, and two
+    # concurrent commits race — the loser's rebase-retry conflicts and its
+    # picks are dropped (observed: ETF picks lost while Bond's persisted).
+    needs: etf-scan
+    if: ${{ always() }}
     steps:
       - uses: actions/checkout@v4
         with:
