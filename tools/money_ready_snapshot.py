@@ -41,6 +41,7 @@ INDEX_PATH = ARCHIVE_DIR / "index.json"
 # upstream module. Validation fails loud if the peer drops one.
 REQUIRED_KEYS = (
     "n_resolved", "wr", "pf", "verdict",
+    "n_ok", "wr_ok", "pf_ok",
     "dsr_ok", "pbo_ok", "spa_ok", "data_source",
 )
 VALID_VERDICTS = {"MONEY_READY", "WATCH", "NOT_READY", "INSUFFICIENT_DATA"}
@@ -72,6 +73,8 @@ def run_verdict() -> dict:
 def validate(classes: dict) -> None:
     """Assert the upstream schema before anything is written."""
     for ac, rec in classes.items():
+        if not isinstance(ac, str) or not ac.strip():
+            sys.exit(f"ERROR: verdict has an empty / non-string class key: {ac!r}")
         if not isinstance(rec, dict):
             sys.exit(f"ERROR: class '{ac}' record is not an object")
         missing = [k for k in REQUIRED_KEYS if k not in rec]
