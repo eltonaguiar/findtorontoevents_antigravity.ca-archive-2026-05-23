@@ -29,6 +29,10 @@ def _base_pick(**overrides):
         # Fresh timestamp so age/staleness gates stay stable as wall-clock moves
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "source_tier": "PROVEN",
+        # CRYPTO consensus gate (2026-05-17) requires >=3 source systems; provide
+        # baseline 3 so tests that don't probe the consensus gate aren't blocked.
+        # Tests specifically for the consensus gate override source_systems=[].
+        "source_systems": ["pm_whale_signals", "alpha_engine", "mega_mutation"],
     }
     pick.update(overrides)
     return pick
@@ -451,7 +455,7 @@ def _smart_pick_crypto_long():
         asset_class="CRYPTO",
         direction="LONG",
         score=72,
-        elite_score=15,
+        elite_score=55,  # was 15 — confidence_trap gate penalises high-conf+low-elite combos
         trust_score=6,
         trust_label="TRUSTWORTHY",
         trust_tier="PROVEN",
@@ -514,12 +518,17 @@ def test_smart_gate_crypto_long_only_ignores_non_crypto(monkeypatch) -> None:
 
 
 def test_smart_gate_accepts_buy_alias(monkeypatch) -> None:
-    """BUY is treated as equivalent to LONG (legacy alias used by some sources)."""
+    """BUY is treated as equivalent to LONG by SMART_PICKS_CRYPTO_LONG_ONLY (legacy alias).
+
+    M-036 (2026-05-17) hard-blocks BUY for CRYPTO at the active-gate level (PF=0.38),
+    so we disable it here to test the LONG-only filter flag in isolation.
+    """
+    monkeypatch.setenv("CRYPTO_BUY_DIRECTION_GATE_ENABLED", "0")
     monkeypatch.setattr(qg, "SMART_PICKS_CRYPTO_LONG_ONLY", True)
     buy_pick = _smart_pick_crypto_long()
     buy_pick["direction"] = "BUY"
     long_pick = _smart_pick_crypto_long()
-    # Either both pass or both fail on downstream criteria, but the new filter
+    # Either both pass or both fail on downstream criteria, but the LONG-only filter
     # must not reject BUY while accepting LONG.
     assert passes_smart_gate(buy_pick) == passes_smart_gate(long_pick)
 
@@ -1365,11 +1374,14 @@ class TestM034ConfidenceInversionGate:
         """When CRYPTO_CONF_INVERSION_GATE=0 (default), high-conf picks must not be blocked by M-034."""
         monkeypatch.setenv("CRYPTO_CONF_INVERSION_GATE", "0")
         monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        # confidence=0.88 is in the proven 0.85-0.90 band (WR=82%, PF=11.8).
+        # Kept below the separate CRYPTO_HIGH_CONF_GUARD threshold (0.90) so this
+        # test is a clean unit-test of M-034 alone.
         pick = _base_pick(
             asset_class="CRYPTO",
             source_system="pm_whale_signals",  # not in inversion sources
             symbol="BTCUSDT",
-            confidence=0.91,
+            confidence=0.88,
             score=65,
         )
         from audit_trail.quality_gates import passes_active_gate

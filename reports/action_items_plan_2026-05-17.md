@@ -81,3 +81,45 @@ no current harness).
 
 **Revised do-first-3:** A8 (keystone) ‖ A1 (off critical path) ‖ A5-prep
 (`verify_system_pf.py` already exists — can pre-verify COMMODITY before A8).
+
+## 6. Grok steering + A6/A4/A8 results (2026-05-17)
+
+Subagents completed A6, A4, A8; Grok (via fixed `consult-grok` skill) reviewed.
+
+**A6 — calibrator refit:** OOS split (fit oldest 70%, eval newest 30%) — only
+**EQUITY** passes (raw ρ −0.485 → calibrated +0.424; inversion is time-stable).
+CRYPTO (85% of volume) fails. **FOREX calibrator is a hazard** — fit increasing
+on old data, newest slice flips sign, would invert a real +0.52 signal. Verdict:
+do NOT enable the global `CONFIDENCE_CALIBRATION_ENABLED` flag; add a per-class
+allowlist (`CONFIDENCE_CALIBRATION_CLASSES=EQUITY`) in a follow-up.
+
+**A4 — FOREX ATR mutation:** verdict **NO-VIABLE-SUBSET** — keep FOREX
+hard-disabled. ATR-normalization contradicts its own premise (winners fired in
+*higher* vol than losers). Incidental (Axis-2, not A4): `cta_cross_asset_tsmom`
+SHORT-only n=117 WR 65.8% PF 2.89 — route through the Direction-axis path.
+
+**A8 — canonical PF registry:** built `tools/build_pf_registry.py` +
+`pf_registry.json`. **41% of all 8914 closed rows are duplicate re-emissions.**
+COMMODITY raw PF 2.28 → deduped **1.10**; CRYPTO 0.45→0.48; FOREX 0.35→0.32.
+CT=F sanity-check PASS (deduped PF 4.687).
+
+### GROK VERDICT — re-prioritize
+
+> "41% duplicate re-emission = the closed-pick ledger is structurally corrupted.
+> All A5/A6/A8 numbers are downstream of the same broken emitter/resolver.
+> Chasing A2/A3/A7 is premature — measuring phantom edge on a distorted ledger.
+> **Highest-ROI: make pick emission + resolver idempotent** — deterministic
+> dedup key at emission time `(asset, side, entry_bar/ts, model_id, signal_hash)`,
+> hard unique constraint + alert in the ledger writer, explicit 'position
+> already open' guard. Rebuild the registry from the fixed pipeline, re-run
+> A5/A6/A8 on clean data before any further per-class work."
+
+### NEW ITEM — A9 (supersedes A2/A3/A7 priority)
+
+**A9 — Emitter/resolver idempotency.** Add a deterministic dedup key at pick
+EMISSION time; enforce a unique constraint + alert in the ledger writer
+(`outcome_resolver.py` / the closed-pick writers); add a "position already open"
+guard so the resolver cannot create duplicate closed rows. **First step:** trace
+where closed picks are written, identify the missing idempotency key. **Accept:**
+post-fix, a fresh `build_pf_registry.py` run shows raw-vs-deduped row delta < 2%
+(currently 41%). **Effort:** M-L. **Do A9 before A2/A3/A7.**

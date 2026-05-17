@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""
+build_pf_registry.py — Canonical Profit-Factor Registry builder (Action Item A8)
+
+PROBLEM
+-------
+Every surface (`dashboard_generator`, `score_booster`, sizing logic, ad-hoc
+verification scripts) recomputes profit factor (PF) its own way. The same
+asset class therefore shows wildly different numbers — e.g. the COMMODITY
+"PF 2.57 vs 21.33" dispute. The root cause is twofold:
+
+  1. COT re-emissions: `multi_asset_cot` re-emits the same signal up to 9x
+     across multiple cycles. Naive aggregators count each emission as an
+     independent trade, asymmetrically inflating PF (winners re-emitted more
+     than losers). See `reports/commodity_pf_verification_2026-05-17.md`.
+  2. Resolver spot-flicker: the non-crypto outcome resolver closes picks at
+     yfinance spot on every run with a tiny WIN threshold, producing
+     near-zero-pnl artifact rows (see MEMORY: `feedback_noncrypto_resolver_*`).
+
+This script builds ONE source-of-truth registry that:
+  - ingests every available closed-pick ledger,
+  - DEDUPLICATES re-emissions on (strategy, symbol, direction, entry-date,
+    ~entry-price),
+  - FLAGS resolver spot-flicker artifacts (tiny |pnl_pct| on non-crypto),
+  - recomputes PF/WR at three granularities, and
+  - writes a versioned JSON others can simply read instead of recomputing.
+
+It is READ-ONLY w.r.t. all inputs and idempotent. It does NOT run any
+dashboard generator.
+
+USAGE
+-----
+    python tools/build_pf_registry.py
+
+Writes `audit_dashboard/data/pf_registry.json`.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from collections import defaultdict
+from datetime import datetime, timezone
+
+SCHEMA_VERSION = "1.0.0"
+
+# ---------------------------------------------------------------------------
+# Paths (resolved relative to repo root so the script is location-independent)
+# ---------------------------------------------------------------------------
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+SOURCE_FILES = [
+    "alpha_engine/data/closed_picks.json",
+    "alpha_engine/data/closed_picks_fast.json",
+    "battleground/data/closed_picks.json",
+]
+
+OUTPUT_FILE = "audit_dashboard/data/pf_registry.json"
+
+# ---------------------------------------------------------------------------
+# Tunables
+# ---------------------------------------------------------------------------
+# A non-crypto close whose absolute pnl_pct is below this is treated as a
+# resolver spot-flicker artifact (the outcome resolver marking a pick closed
+# at near-identical spot). Expressed as a fraction: 2 bp = 0.0002.
+SPOT_FLICKER_THRESHOLD = 0.0002
+
+# Entry prices are rounded to this many decimals when forming the dedup key,
+# so two emissions of the same signal with float jitter still collapse.
+ENTRY_PRICE_ROUND = 2
+
+# pnl_pct in the ledgers is stored as a fraction (e.g. -0.0327 == -3.27%).
+# A win is pnl_pct > 0.
+
+# Statuses that represent a genuinely closed/resolved pick.
+CLOSED_STATUSES = {"CLOSED", "WON", "LOST", "LOSS", "EXPIRED", "WIN"}
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _now_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _to_float(val):
+    try:
+        if val is None or val == "":
+            return None
+        return float(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def _norm(val, default="UNKNOWN"):
+    if val is None:
+        return default
+    s = str(val).strip()
+    return s if s else default
+
+
+def _trade_date(row) -> str:
+    """Best-effort trade (entry) date as YYYY-MM-DD.
+
+    entry_date is only ~27% populated in the main ledger, so fall back through
+    timestamp -> closed_at -> resolved_at -> exit_date.
+    """
+    for field in ("entry_date", "entry_time", "timestamp", "created_at",
+                   "closed_at", "resolved_at", "exit_date", "exit_time"):
+        v = row.get(field)
+        if v:
+            s = str(v)
+            # ISO strings: take the date portion
+            return s[:10]
+    return "UNKNOWN"
+
+
+def _asset_class(row) -> str:
+    ac = _norm(row.get("asset_class"), default="")
+    if ac:
+        # normalize a couple of known aliases
+        up = ac.upper()
+        if up == "STOCKS":
+            return "EQUITY"
+        return up
+    # Fast/battleground ledgers may lack asset_class — infer crudely.
+    sym = str(row.get("symbol", "")).upper()
+    if sym.endswith("USDT") or sym.endswith("USD") and len(sym) <= 8:
+        return "CRYPTO"
+    return "UNKNOWN"
+
+
+def _strategy(row) -> str:
+    """Strategy identity for keying. Prefer source_system (the emission
+    grouping that the COT dedup bug lives in), fall back to strategy."""
+    return _norm(row.get("source_system") or row.get("strategy"))
+
+
+def _is_win(pnl_pct) -> bool:
+    return pnl_pct is not None and pnl_pct > 0
+
+
+# ---------------------------------------------------------------------------
+# Load
+# ---------------------------------------------------------------------------
+def load_rows():
+    """Returns (rows, source_meta). rows is a flat list of dicts; source_meta
+    records which files were found and how many rows each contributed."""
+    rows = []
+    source_meta = []
+    for rel in SOURCE_FILES:
+        path = os.path.join(REPO_ROOT, rel)
+        if not os.path.isfile(path):
+            source_meta.append({"file": rel, "present": False, "rows": 0})
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (json.JSONDecodeError, OSError) as exc:
+            source_meta.append({"file": rel, "present": True, "rows": 0,
+                                "error": str(exc)})
+            continue
+        if isinstance(data, dict):
+            data = list(data.values())
+        if not isinstance(data, list):
+            source_meta.append({"file": rel, "present": True, "rows": 0,
+                                "error": "unexpected top-level type"})
+            continue
+        count = 0
+        for r in data:
+            if not isinstance(r, dict):
+                continue
+            r = dict(r)
+            r["_origin_file"] = rel
+            rows.append(r)
+            count += 1
+        source_meta.append({"file": rel, "present": True, "rows": count})
+    return rows, source_meta
+
+
+# ---------------------------------------------------------------------------
+# Sanitize + dedup
+# ---------------------------------------------------------------------------
+def classify_rows(rows):
+    """Splits rows into kept / dropped buckets.
+
+    Returns dict with:
+      kept            -> list of unique, sanitized trade rows
+      dropped_dup     -> count of re-emission duplicates removed
+      dropped_flicker -> count of resolver spot-flicker artifacts removed
+      dropped_open    -> count of rows that are not actually closed
+      raw_count       -> total input rows
+    """
+    raw_count = len(rows)
+
+    # 1. keep only genuinely closed rows with a usable pnl_pct
+    closed = []
+    dropped_open = 0
+    for r in rows:
+        status = str(r.get("status", "")).upper()
+        pnl = _to_float(r.get("pnl_pct"))
+        if status and status not in CLOSED_STATUSES:
+            dropped_open += 1
+            continue
+        if pnl is None:
+            dropped_open += 1
+            continue
+        r["_pnl_pct"] = pnl
+        closed.append(r)
+
+    # 2. flag resolver spot-flicker artifacts (non-crypto, tiny |pnl|)
+    sane = []
+    dropped_flicker = 0
+    for r in closed:
+        ac = _asset_class(r)
+        pnl = r["_pnl_pct"]
+        if ac != "CRYPTO" and abs(pnl) < SPOT_FLICKER_THRESHOLD:
+            dropped_flicker += 1
+            continue
+        sane.append(r)
+
+    # 3. dedup re-emissions
+    #    key = (strategy, symbol, direction, trade_date, entry_price~)
+    seen = {}
+    kept = []
+    dropped_dup = 0
+    for r in sane:
+        ep = _to_float(r.get("entry_price"))
+        ep_key = round(ep, ENTRY_PRICE_ROUND) if ep is not None else None
+        key = (
+            _strategy(r),
+            _norm(r.get("symbol")),
+            _norm(r.get("direction")),
+            _trade_date(r),
+            ep_key,
+        )
+        if key in seen:
+            dropped_dup += 1
+            continue
+        seen[key] = True
+        kept.append(r)
+
+    return {
+        "kept": kept,
+        "dropped_dup": dropped_dup,
+        "dropped_flicker": dropped_flicker,
+        "dropped_open": dropped_open,
+        "raw_count": raw_count,
+        "closed_count": len(closed),
+        "sane_count": len(sane),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Aggregation
+# ---------------------------------------------------------------------------
+def _blank_stat():
+    return {
+        "n": 0,
+        "wins": 0,
+        "losses": 0,
+        "gross_profit": 0.0,
+        "gross_loss": 0.0,  # stored as a positive magnitude
+        "total_pnl_pct": 0.0,
+    }
+
+
+def _accumulate(stat, pnl):
+    stat["n"] += 1
+    stat["total_pnl_pct"] += pnl
+    if pnl > 0:
+        stat["wins"] += 1
+        stat["gross_profit"] += pnl
+    elif pnl < 0:
+        stat["losses"] += 1
+        stat["gross_loss"] += abs(pnl)
+    # pnl == 0 contributes to n only (neither win nor loss)
+
+
+def _finalize(stat):
+    n = stat["n"]
+    gp = stat["gross_profit"]
+    gl = stat["gross_loss"]
+    wr = (stat["wins"] / n * 100.0) if n else None
+    if gl > 0:
+        pf = gp / gl
+    elif gp > 0:
+        pf = None  # infinite PF — no losses; flagged separately
+    else:
+        pf = None
+    out = dict(stat)
+    out["gross_profit"] = round(gp, 6)
+    out["gross_loss"] = round(gl, 6)
+    out["total_pnl_pct"] = round(stat["total_pnl_pct"], 6)
+    out["win_rate_pct"] = round(wr, 4) if wr is not None else None
+    out["profit_factor"] = round(pf, 6) if pf is not None else None
+    out["pf_undefined_reason"] = (
+        None if pf is not None else
+        ("no_losses" if gp > 0 else "no_trades")
+    )
+    return out
+
+
+def aggregate(kept_rows):
+    """Builds the granularities of PF/WR stats from deduped rows."""
+    by_class_strategy_date = defaultdict(_blank_stat)
+    by_class_strategy_symbol = defaultdict(_blank_stat)
+    by_class_strategy = defaultdict(_blank_stat)
+    by_class = defaultdict(_blank_stat)
+
+    for r in kept_rows:
+        ac = _asset_class(r)
+        strat = _strategy(r)
+        sym = _norm(r.get("symbol"))
+        td = _trade_date(r)
+        pnl = r["_pnl_pct"]
+
+        _accumulate(by_class_strategy_date[(ac, strat, td)], pnl)
+        _accumulate(by_class_strategy_symbol[(ac, strat, sym)], pnl)
+        _accumulate(by_class_strategy[(ac, strat)], pnl)
+        _accumulate(by_class[ac], pnl)
+
+    rows_csd = [
+        {"asset_class": ac, "strategy": strat, "trade_date": td,
+         **_finalize(stat)}
+        for (ac, strat, td), stat in sorted(by_class_strategy_date.items())
+    ]
+    rows_css = [
+        {"asset_class": ac, "strategy": strat, "symbol": sym,
+         **_finalize(stat)}
+        for (ac, strat, sym), stat in sorted(by_class_strategy_symbol.items())
+    ]
+    rows_cs = [
+        {"asset_class": ac, "strategy": strat, **_finalize(stat)}
+        for (ac, strat), stat in sorted(by_class_strategy.items())
+    ]
+    rows_c = [
+        {"asset_class": ac, **_finalize(stat)}
+        for ac, stat in sorted(by_class.items())
+    ]
+    return rows_csd, rows_css, rows_cs, rows_c
+
+
+def raw_by_class(rows):
+    """PF per asset class WITHOUT dedup/flicker filtering — the 'before'
+    picture, so the dedup delta is auditable in the registry itself."""
+    by_class = defaultdict(_blank_stat)
+    for r in rows:
+        status = str(r.get("status", "")).upper()
+        if status and status not in CLOSED_STATUSES:
+            continue
+        pnl = _to_float(r.get("pnl_pct"))
+        if pnl is None:
+            continue
+        _accumulate(by_class[_asset_class(r)], pnl)
+    return [
+        {"asset_class": ac, **_finalize(stat)}
+        for ac, stat in sorted(by_class.items())
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+def main():
+    rows, source_meta = load_rows()
+    if not rows:
+        print("ERROR: no rows loaded from any source file.", file=sys.stderr)
+        return 1
+
+    cls = classify_rows(rows)
+    kept = cls["kept"]
+
+    raw_class = raw_by_class(rows)
+    csd, css, cs, c = aggregate(kept)
+
+    registry = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_utc": _now_utc(),
+        "description": (
+            "Canonical profit-factor registry. Single source of truth for PF/WR. "
+            "Deduplicates signal re-emissions and flags resolver spot-flicker "
+            "artifacts. Consumers should READ this instead of recomputing PF."
+        ),
+        "source_files": source_meta,
+        "methodology": {
+            "dedup_key": ["strategy(source_system|strategy)", "symbol",
+                          "direction", "trade_date", "entry_price~%dp" % ENTRY_PRICE_ROUND],
+            "spot_flicker_threshold_pnl_pct": SPOT_FLICKER_THRESHOLD,
+            "spot_flicker_rule": (
+                "non-crypto closed pick with abs(pnl_pct) below threshold is "
+                "dropped as resolver spot-flicker artifact"
+            ),
+            "win_definition": "pnl_pct > 0",
+            "profit_factor": "gross_profit / gross_loss (loss magnitude); "
+                             "null when gross_loss == 0",
+            "trade_date_fallback": ["entry_date", "entry_time", "timestamp",
+                                    "created_at", "closed_at", "resolved_at",
+                                    "exit_date", "exit_time"],
+        },
+        "counts": {
+            "raw_rows": cls["raw_count"],
+            "closed_rows": cls["closed_count"],
+            "after_flicker_filter": cls["sane_count"],
+            "deduped_rows": len(kept),
+            "dropped_not_closed": cls["dropped_open"],
+            "dropped_spot_flicker": cls["dropped_flicker"],
+            "dropped_duplicate_reemissions": cls["dropped_dup"],
+        },
+        "by_asset_class_raw": raw_class,
+        "by_asset_class": c,
+        "by_asset_class_strategy": cs,
+        "by_asset_class_strategy_symbol": css,
+        "by_asset_class_strategy_date": csd,
+    }
+
+    out_path = os.path.join(REPO_ROOT, OUTPUT_FILE)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as fh:
+        json.dump(registry, fh, indent=2, sort_keys=False)
+        fh.write("\n")
+
+    # ---- console summary -------------------------------------------------
+    print("PF REGISTRY built -> %s" % OUTPUT_FILE)
+    print("  schema_version: %s" % SCHEMA_VERSION)
+    print("  raw rows: %d | closed: %d | deduped: %d" % (
+        cls["raw_count"], cls["closed_count"], len(kept)))
+    print("  dropped: not-closed=%d  spot-flicker=%d  duplicate-reemission=%d" % (
+        cls["dropped_open"], cls["dropped_flicker"], cls["dropped_dup"]))
+    print()
+    raw_map = {r["asset_class"]: r for r in raw_class}
+    print("  %-12s %10s %10s %8s %8s" % (
+        "ASSET_CLASS", "RAW_PF", "DEDUP_PF", "RAW_n", "DEDUP_n"))
+    for r in c:
+        ac = r["asset_class"]
+        rr = raw_map.get(ac, {})
+        print("  %-12s %10s %10s %8s %8s" % (
+            ac,
+            rr.get("profit_factor", "-"),
+            r.get("profit_factor", "-"),
+            rr.get("n", "-"),
+            r.get("n", "-"),
+        ))
+
+    # COMMODITY multi_asset_cot / CT=F sanity check (signal-level, per report)
+    print()
+    for r in css:
+        if (r["asset_class"] == "COMMODITY"
+                and r["strategy"] == "multi_asset_cot"
+                and r["symbol"] == "CT=F"):
+            print("  SANITY (COMMODITY/multi_asset_cot/CT=F): deduped PF=%s WR=%s "
+                  "n=%d (report expects PF~4.69, WR~77.5%%, n~40)" % (
+                      r.get("profit_factor"), r.get("win_rate_pct"), r["n"]))
+            break
+    else:
+        print("  SANITY: COMMODITY/multi_asset_cot/CT=F not found in registry.")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
