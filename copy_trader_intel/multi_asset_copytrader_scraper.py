@@ -198,6 +198,10 @@ STOCK_SYMBOLS = [
     "XOM", "CVX", "PFE", "ABBV", "KO", "PEP", "COST",
     "AVGO", "MRK", "TMO", "LLY", "ORCL", "CRM", "AMD", "NFLX",
     "PLTR", "COIN", "SOFI", "MARA", "RIOT", "MSTR", "HOOD",
+    # 2026-05-17: +10 institutional large-caps for stocks_rsi2_pullback velocity
+    # All high-ADV (>5M shares/day), mean-reverting, in LARGE_CAP_EQUITY_SYMBOLS.
+    # Targets DSR/PBO gate unlock (need more closed picks faster).
+    "UNH", "GS", "WFC", "MS", "ADBE", "INTC", "QCOM", "TXN", "C", "AXP",
 ]
 
 # Seasonal commodity patterns (month -> commodities that tend to rise)
