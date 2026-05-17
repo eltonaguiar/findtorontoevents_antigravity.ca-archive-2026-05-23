@@ -1833,11 +1833,11 @@ PROBATION_STATUS: Dict[str, Dict[str, Any]] = {
 # documented in updates/YYYY-MM-DD-symbol-rehab-<SYMBOL>.md.
 PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     # Original batch — 30d elapsed since block
-    "NVDA":       "2026-05-15",  # blocked 2026-04-15 (n=21, WR 33.3%, PF 0.77)
-    "JTOUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=33, WR 18.2%, PF 0.38)
-    "XLMUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=26, WR 19.2%, PF 0.81)
-    "ICPUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=53, WR 22.6%, PF 0.65)
-    "RENDERUSDT": "2026-05-15",  # blocked 2026-04-15 (n=45, WR 31.1%, PF 0.40)
+    "NVDA":       "2026-08-01",  # blocked 2026-04-15 (n=21, WR 33.3%, PF 0.77). AU audit: still sub-threshold. Quarterly re-review.
+    "JTOUSDT":    "2026-08-01",  # blocked 2026-04-15; AU audit WR=30.6%/PF=0.35 (n=18) — well below 52%/1.3 criteria. Quarterly re-review.
+    "XLMUSDT":    "2026-08-01",  # blocked 2026-04-15; AU audit WR=38.3%/PF=0.64 (n=47) — below criteria. Quarterly re-review.
+    "ICPUSDT":    "2026-08-01",  # blocked 2026-04-15; AU audit WR=30.6%/PF=0.40 (n=36) — below criteria. Quarterly re-review.
+    "RENDERUSDT": "2026-08-01",  # blocked 2026-04-15; AU audit WR=31.1%/PF=0.40 (n=45) — below criteria. Quarterly re-review.
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
     "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
