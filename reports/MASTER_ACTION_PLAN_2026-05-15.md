@@ -708,7 +708,9 @@ is recomputed inside `dashboard_generator.py` and is inflated vs the canonical
 **M-067 goal:** `asset_class_health` READS the registry instead of recomputing,
 so the two cannot diverge. Planned by a 3-agent swarm (investigator: 64 consumer
 refs; Plan agent: 6-task design; red-team: 10-risk register). Effort **~10-12h**,
-single PR, fresh branch. Status: PLANNED — not yet built.
+single PR, fresh branch. Status: **DONE (stale)** — `_registry_backed_ac_breakdown()` shipped
+in dashboard_generator.py:5496 (commits f54c0b02ba, ca8d187f6f); AUDIT_HEALTH_SOURCE=registry
+is the default; 3/3 tests pass (tests/test_m067_registry_reader.py). Corrected 2026-05-17.
 
 ### 25.1 — Task breakdown
 
