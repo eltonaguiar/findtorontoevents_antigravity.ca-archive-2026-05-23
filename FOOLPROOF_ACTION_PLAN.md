@@ -81,7 +81,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] 4-tier circuit breaker (commit b9fb94b4d0)
 
 **Remaining Actions:**
-- [x] Wire COT commercial z-score gate into `quality_gates.py` — COT z-score > +1.0 + WoW buying > +5k contracts → +2.8pp WR lift, PF > 4.5 (quality_gates.py:3562-3573, +10/+5 bonuses)
+- [~] Wire COT commercial z-score gate into `quality_gates.py` — code wired (quality_gates.py:3562-3573, +10/+5 bonuses) BUT `cot_net_z` field is NEVER populated by any scanner. Gate is dead. To fix: add COT CFTC data enrichment step that writes `cot_net_z` onto COMMODITY picks (requires CFTC weekly data pipeline)
 - [ ] Run cot_positioning on CT=F with lag-corrected backtest
 - [ ] Add COT feature enrichment to `extract_features()`
 - [x] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6) — DXY in score_booster.py via M-074 (2026-05-17); COT alignment in quality_gates.py:3562-3573 (+10 aligned, +5 moderate)
@@ -144,7 +144,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [ ] Fix FRED secret to unblock credit spread and macro data
 - [x] Verify TLT/IEF/SHY/LQD/HYG yfinance data pipeline works without FRED — confirmed yfinance returns data for TLT/IEF/LQD (2026-05-17)
 - [ ] Run `bond_scanner.py --merge` manually to generate first picks
-- [x] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — only needs OHLC, no FRED — n=269 WR=55% PF=1.47 MDD=16% Sharpe=2.78 (audit_dashboard/data/bond_connors_rsi2_backtest.json, 2026-05-17)
+- [x] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — n=269 (201 closed, 68 expired) WR=50.2% PF=1.34 MDD=18% Sharpe=2.22 (EXPIRED excluded from WR/PF per shadow-tracker methodology). TLT best: WR=53.6% PF=1.41. Sub-T2 on PF (needs ≥1.5) — WATCH status. (audit_dashboard/data/bond_connors_rsi2_backtest.json, 2026-05-17)
 
 ---
 

@@ -97,13 +97,15 @@ def run_backtest(start: str = "2005-01-01", end: str | None = None) -> dict:
                     outcome = "LOSS"
                     exit_price = sl
 
-                if outcome is None and (i - entry_idx) >= 30:
-                    # Timeout after 30 bars — use close
-                    outcome = "WIN" if close > entry_price else "LOSS"
+                timed_out = outcome is None and (i - entry_idx) >= 30
+                if timed_out:
+                    # EXPIRED: neutral, excluded from WR/PF (aligned with shadow tracker)
+                    outcome = "EXPIRED"
                     exit_price = close
 
                 if outcome:
-                    pnl_pct = (exit_price - entry_price) / entry_price
+                    is_expired = outcome == "EXPIRED"
+                    pnl_pct = (exit_price - entry_price) / entry_price if not is_expired else 0.0
                     pnl_usd = CAPITAL_PER_TRADE * pnl_pct
                     rr = (tp - entry_price) / (entry_price - sl) if entry_price > sl else 0
                     trades.append({
@@ -120,7 +122,8 @@ def run_backtest(start: str = "2005-01-01", end: str | None = None) -> dict:
                         "rr": round(rr, 2),
                         "hold_bars": i - entry_idx,
                     })
-                    all_equity_curve.append((dates[i], pnl_usd))
+                    if not is_expired:
+                        all_equity_curve.append((dates[i], pnl_usd))
                     in_trade = False
                 continue
 
@@ -145,12 +148,14 @@ def run_backtest(start: str = "2005-01-01", end: str | None = None) -> dict:
 
     wins = [t for t in trades if t["outcome"] == "WIN"]
     losses = [t for t in trades if t["outcome"] == "LOSS"]
-    pnl_list = [t["pnl_usd"] for t in trades]
+    expired = [t for t in trades if t["outcome"] == "EXPIRED"]
+    closed = [t for t in trades if t["outcome"] in ("WIN", "LOSS")]  # exclude EXPIRED from WR/PF
+    pnl_list = [t["pnl_usd"] for t in closed]
     gross_win = sum(t["pnl_usd"] for t in wins)
     gross_loss = abs(sum(t["pnl_usd"] for t in losses))
     pf = round(gross_win / gross_loss, 4) if gross_loss > 0 else 9999.0
-    wr = round(len(wins) / len(trades), 4)
-    avg_pnl = round(sum(pnl_list) / len(pnl_list), 2)
+    wr = round(len(wins) / len(closed), 4) if closed else 0.0
+    avg_pnl = round(sum(pnl_list) / len(pnl_list), 2) if pnl_list else 0.0
     total_pnl = round(sum(pnl_list), 2)
 
     # MDD on equity curve: worst peak-to-trough USD loss / CAPITAL_PER_TRADE
@@ -177,17 +182,21 @@ def run_backtest(start: str = "2005-01-01", end: str | None = None) -> dict:
 
     per_symbol = {}
     for sym in SYMBOLS:
-        sym_trades = [t for t in trades if t["symbol"] == sym]
-        if not sym_trades:
+        sym_all = [t for t in trades if t["symbol"] == sym]
+        sym_closed = [t for t in sym_all if t["outcome"] in ("WIN", "LOSS")]
+        sym_expired = [t for t in sym_all if t["outcome"] == "EXPIRED"]
+        if not sym_all:
             continue
-        sym_wins = sum(1 for t in sym_trades if t["outcome"] == "WIN")
-        sym_gw = sum(t["pnl_usd"] for t in sym_trades if t["pnl_usd"] > 0)
-        sym_gl = abs(sum(t["pnl_usd"] for t in sym_trades if t["pnl_usd"] < 0))
+        sym_wins = sum(1 for t in sym_closed if t["outcome"] == "WIN")
+        sym_gw = sum(t["pnl_usd"] for t in sym_closed if t["pnl_usd"] > 0)
+        sym_gl = abs(sum(t["pnl_usd"] for t in sym_closed if t["pnl_usd"] < 0))
         per_symbol[sym] = {
-            "n": len(sym_trades),
-            "wr": round(sym_wins / len(sym_trades), 4),
+            "n": len(sym_all),
+            "n_closed": len(sym_closed),
+            "n_expired": len(sym_expired),
+            "wr": round(sym_wins / len(sym_closed), 4) if sym_closed else 0.0,
             "pf": round(sym_gw / sym_gl, 4) if sym_gl > 0 else 9999.0,
-            "total_pnl_usd": round(sum(t["pnl_usd"] for t in sym_trades), 2),
+            "total_pnl_usd": round(sum(t["pnl_usd"] for t in sym_closed), 2),
         }
 
     return {
@@ -198,6 +207,8 @@ def run_backtest(start: str = "2005-01-01", end: str | None = None) -> dict:
         "config": {"start": start, "end": end, "capital_per_trade_usd": CAPITAL_PER_TRADE, "tp_pct": TP_PCT, "sl_pct": SL_PCT},
         "results": {
             "n_trades": len(trades),
+            "n_closed": len(closed),
+            "n_expired": len(expired),
             "wins": len(wins),
             "losses": len(losses),
             "win_rate_pct": round(wr * 100, 2),
@@ -206,6 +217,7 @@ def run_backtest(start: str = "2005-01-01", end: str | None = None) -> dict:
             "total_pnl_usd": total_pnl,
             "max_drawdown_pct": round(mdd * 100, 2),
             "sharpe_annualized": sharpe,
+            "note": "WR/PF computed on closed (WIN/LOSS) only; EXPIRED trades excluded (shadow-tracker alignment)",
         },
         "per_symbol": per_symbol,
         "trades": trades,
