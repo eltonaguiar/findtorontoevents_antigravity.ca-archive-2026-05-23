@@ -480,8 +480,13 @@ _SCORING_FIELDS = [
     "grade", "Score", "quality_score", "conviction_tier",
     # Copy trader specific
     "whale_score", "institutional_score", "hf_conviction_tier",
-    # Prediction market specific  
+    # Prediction market specific
     "pm_consensus", "pm_confidence", "prediction_market_sources",
+    # C5 (crypto_edge_artifact_audit_2026_05_17.md §C5): preserve original
+    # signal timestamps so analytics can distinguish signal_time from the
+    # run-time stamp written into pick["timestamp"] by _extract_pick_fields.
+    # Without these, age_hours / staleness metrics read run-time as entry age.
+    "signal_time", "entry_time", "closed_at", "opened_at", "resolved_at",
 ]
 
 
