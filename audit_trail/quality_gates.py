@@ -1651,6 +1651,12 @@ BLOCKED_SYMBOLS = {
     "NKE",   # n=8,  0.0% WR, -66.78% PnL (Consumer/Apparel)
     "PG",    # n=8,  0.0% WR, -44.97% PnL (Consumer Staples)
     "HD",    # n=10, 10.0% WR, PF 0.005, -35.00% PnL (Retail)
+    # 2026-05-17 AU audit: data artifact symbols — source_system=None, near-zero PnL, outcome=None
+    # These generate artificially inflated WR/PF in money_ready_verdict. Blocked from live
+    # picks by score/trust gates; adding here excludes historical artifact rows from stats.
+    "DYDXUSDT",  # n=33 closed_picks ALL source_system=None, avg_win=+0.02%, avg_loss=-0.02%
+                 # WR=90.9% PF=11.33 are arithmetic artifacts of near-zero PnL, not real alpha.
+                 # In PENDING_UNBLOCK_REVIEW — re-review 2026-06-30 if source traced.
 }
 
 # ─────────────────────────────────────────────────────────────────────

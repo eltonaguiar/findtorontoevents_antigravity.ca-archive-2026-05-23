@@ -151,6 +151,10 @@ def test_other_asset_classes_unaffected_by_etf_kill(ac, sym, monkeypatch):
     # FOREX directional gate (default ON) rejects LONG picks with elite<75;
     # bypass so this ETF-scoping test is not confounded by it.
     monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+    # FOREX smart gate blocks LONG picks; bypass for ETF-scoping isolation test.
+    monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+    # FOREX session gate (M-078) is time-dependent; disable for isolation test.
+    monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
     # Concentration cap fires on live DB state; disable for this scoping-only test.
     monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
     pick = _etf_pick(symbol=sym, asset_class=ac)
