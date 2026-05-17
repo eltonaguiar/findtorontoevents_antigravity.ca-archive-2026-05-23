@@ -60,6 +60,11 @@ def _load_dxy_state() -> dict | None:
 def dxy_score_adjustment(pick: dict) -> int:
     """Return score delta for a COMMODITY pick based on DXY trend direction.
 
+    Ordering note: this runs on already-gated active_picks in run_score_booster().
+    Picks that were filtered out (score below elite_score floor) before the gate
+    cannot be rescued by this adjustment. Full pre-gate wiring would require
+    integrating into calculate_smart_score() — deferred (complexity vs marginal gain).
+
     Returns 0 for non-COMMODITY picks, stale/missing state, or kill-switch.
     """
     if not isinstance(pick, dict):

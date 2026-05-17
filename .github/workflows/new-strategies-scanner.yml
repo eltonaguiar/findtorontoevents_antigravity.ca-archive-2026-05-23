@@ -69,16 +69,31 @@ jobs:
           TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
 
+      - name: Run shadow performance tracker (M-075)
+        # Resolves prior picks using live OHLC, writes new_strategies_shadow_log.json.
+        # Provides WR/PF data for the 2026-05-31 promotion decision.
+        # Kill-switch: NEW_STRATS_SHADOW_DISABLED=1
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="--dry-run"
+          fi
+          python tools/new_strategies_shadow_tracker.py $ARGS \
+            || echo "::warning::shadow-tracker failed — check logs for details"
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
       - name: Commit scanner output
         if: ${{ inputs.dry_run != 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add alpha_engine/data/scanner_output/new_strategies_picks.json || true
+          git add alpha_engine/data/scanner_output/new_strategies_picks.json \
+                  alpha_engine/data/scanner_output/new_strategies_shadow_log.json || true
           if git diff --staged --quiet; then
             echo "No new strategy pick changes to commit"
           else
-            git commit -m "chore: new-strategies-scanner picks [skip ci]"
+            git commit -m "chore: new-strategies-scanner picks + shadow log [skip ci]"
             for i in 1 2 3 4 5; do
               git pull --rebase --autostash origin main \
                 && git push origin HEAD:main && break
