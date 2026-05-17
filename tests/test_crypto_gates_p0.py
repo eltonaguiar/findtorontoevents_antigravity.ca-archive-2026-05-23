@@ -1,6 +1,6 @@
 """
 P0 CRYPTO quality gates — unit tests
-M-035: confidence > 0.90 hard-blocked (overfit cliff, WR=14.4%)
+M-035: confidence > 0.85 hard-blocked (overfit cliff, WR=14.4%); threshold lowered from 0.90 in Session AG
 M-036: direction=BUY hard-blocked (PF=0.38 vs LONG PF=3.14)
 M-037: ml_score < 0.65 hard-blocked (bottom-30% tier, WR=32.5%)
 
@@ -79,10 +79,10 @@ class TestM035CryptoConfidenceOverfitCliff:
         assert passes_active_gate(pick) is False
 
     def test_confidence_at_ceiling_passes(self, monkeypatch):
-        """confidence=0.90 (exactly at ceiling) must PASS — ceiling is exclusive (> 0.90)."""
+        """confidence=0.85 (exactly at ceiling) must PASS — ceiling is exclusive (> 0.85)."""
         _env_flags_isolate_p0(monkeypatch)
         monkeypatch.setenv("CRYPTO_CONF_OVERFIT_GATE_ENABLED", "1")
-        pick = _crypto_pick(confidence=0.90)
+        pick = _crypto_pick(confidence=0.85)
         assert passes_active_gate(pick) is True
 
     def test_confidence_well_below_ceiling_passes(self, monkeypatch):
