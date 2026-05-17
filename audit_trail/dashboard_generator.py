@@ -110,6 +110,16 @@ except ImportError:
     def filter_direction_conflicts(picks, strategy="trust_weighted"):
         return picks
 
+# Charter §7 execution-cost model — converts gross pnl_pct to net (after
+# round-trip slippage) for the asset-class verdict aggregate. See
+# reports/crypto_edge_artifact_audit_2026_05_17.md (C2 / claim A4).
+try:
+    from alpha_engine.charter_slippage import deduct_slippage
+except ImportError:
+    def deduct_slippage(pnl_pct_gross, asset_class=None):  # type: ignore[misc]
+        """Fallback: no-op if charter_slippage unavailable (PF stays gross)."""
+        return pnl_pct_gross
+
 # Quality gates for high-quality picks filtering
 try:
     from audit_trail.quality_gates import (
@@ -14315,7 +14325,11 @@ def generate():
             b["closed"] += 1
             if not _is_valid_resolved_pick(p):
                 continue  # Skip stale/snapshot closures from asset class stats
-            pnl = float(p.get("pnl_pct", 0) or 0)
+            # C2 / claim A4 (reports/crypto_edge_artifact_audit_2026_05_17.md):
+            # the verdict aggregate must use NET pnl (after round-trip
+            # execution cost), not gross. A near-zero gross "win" is a real
+            # loss after fees; gross PF overstates the edge.
+            pnl = deduct_slippage(float(p.get("pnl_pct", 0) or 0), ac)
             b["pnl"] += pnl
             sym = str(p.get("symbol") or "")
             if sym:
