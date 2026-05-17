@@ -1124,6 +1124,67 @@ def _passes_drift_auto_pause_gate(pick: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+# ── M-016: Live-vs-backtest WR drift circuit breaker ─────────────────────────
+# Reads fwd_vs_bt_divergence rows from dashboard_data.json (same payload as
+# _load_drift_state). Strategies with wr_z < BT_WR_DRIFT_Z_THRESHOLD (default
+# -3.5, ~99.9th percentile decay) are blocked when gate is ON.
+#
+# Default: OFF (BT_WR_DRIFT_GATE_ENABLED=0) — shadow mode first, then promote.
+# Kill-switch: BT_WR_DRIFT_GATE_ENABLED=0  → no block (fail-open).
+# Override threshold: BT_WR_DRIFT_Z_THRESHOLD=<float>  (more negative = stricter).
+# ─────────────────────────────────────────────────────────────────────────────
+
+BT_WR_DRIFT_Z_THRESHOLD: float = -3.5
+_BT_WR_DRIFT_CACHE: Dict[str, Any] = {"mtime": 0.0, "blocked_strategies": frozenset()}
+_DASHBOARD_DATA_PATH_QG = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "dashboard_data.json",
+)
+
+
+def _load_bt_wr_drift_state() -> frozenset:
+    """Return frozenset of strategy names whose live WR breaches the Z threshold.
+
+    Reads fwd_vs_bt_divergence.rows from dashboard_data.json. Caches on mtime.
+    Fails open (returns empty set) on any error.
+    """
+    try:
+        mtime = os.path.getmtime(_DASHBOARD_DATA_PATH_QG)
+        if mtime == _BT_WR_DRIFT_CACHE["mtime"]:
+            return _BT_WR_DRIFT_CACHE["blocked_strategies"]
+        threshold = float(os.environ.get("BT_WR_DRIFT_Z_THRESHOLD", str(BT_WR_DRIFT_Z_THRESHOLD)))
+        import json as _json_bwd
+        with open(_DASHBOARD_DATA_PATH_QG, "r", encoding="utf-8") as _f:
+            dd = _json_bwd.load(_f)
+        rows = (dd.get("fwd_vs_bt_divergence") or {}).get("rows") or []
+        blocked: frozenset = frozenset(
+            str(r.get("strategy", "")).lower()
+            for r in rows
+            if isinstance(r.get("wr_z"), (int, float)) and r["wr_z"] < threshold
+        )
+        _BT_WR_DRIFT_CACHE.update(mtime=mtime, blocked_strategies=blocked)
+        return blocked
+    except Exception:
+        _BT_WR_DRIFT_CACHE.update(mtime=0.0, blocked_strategies=frozenset())
+        return frozenset()
+
+
+def _passes_bt_wr_drift_gate(pick: Dict[str, Any]) -> Optional[str]:
+    """Return block-reason string when strategy's live WR has decayed beyond threshold.
+
+    Default OFF (BT_WR_DRIFT_GATE_ENABLED env var). Fail-open on missing data.
+    """
+    if os.environ.get("BT_WR_DRIFT_GATE_ENABLED", "0") not in ("1", "true", "TRUE"):
+        return None
+    strategy = str(pick.get("strategy", "") or "").lower()
+    if not strategy:
+        return None
+    blocked = _load_bt_wr_drift_state()
+    if strategy in blocked:
+        return f"m016_bt_wr_drift_blocked:{strategy}"
+    return None
+
+
 # ── CRYPTO dynamic quarantine cache (2026-05-15 swarm review fix) ──
 # Cached at module load + invalidated on file-mtime change to avoid hot-path
 # file I/O. passes_active_gate() is called per-pick; with n=8k CRYPTO picks,
@@ -6467,6 +6528,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     _drift_reason = _passes_drift_auto_pause_gate(pick)
     if _drift_reason is not None:
         logger.debug("Pick rejected by drift gate: %s (%s)", _drift_reason, symbol)
+        return False
+
+    # ── M-016: Live-vs-backtest WR drift circuit breaker (default-OFF shadow) ──
+    # Blocks strategies whose live WR has decayed > BT_WR_DRIFT_Z_THRESHOLD sigma
+    # below backtest WR. Enable: BT_WR_DRIFT_GATE_ENABLED=1.
+    _bt_wr_drift_reason = _passes_bt_wr_drift_gate(pick)
+    if _bt_wr_drift_reason is not None:
+        logger.debug("Pick rejected by BT-WR drift gate: %s (%s)", _bt_wr_drift_reason, symbol)
         return False
 
     # ── B13 per-asset-class regime filter sidecar (default-OFF) ──
