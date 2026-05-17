@@ -219,6 +219,15 @@ TRAIL_ACTIVATE_PCT = 0.04
 COT_LAG_CORRECTION: int = 1    # 1 = apply 3-day effective_date lag (default ON)
 COT_MATCH_REQUIRED: int = 1    # 1 = require MATCH verdict for COMMODITY (default ON)
 
+# COMMODITY direction policy (2026-05-17):
+# LONG blocked via M-042 COMMODITY_SHORT_ONLY=1 (cta_replicator LONG WR=0%, n=24).
+# SHORT-only: PF=2.10/WR=58.06% (n=62). Re-enable LONG when:
+#   (a) trailing 30-trade WR for COMMODITY LONG > 40%, AND
+#   (b) reviewed at next PROBATION checkpoint (2026-06-06 with CT=F review).
+# Kill-switch: set COMMODITY_SHORT_ONLY=0 in .env to re-enable LONG immediately.
+COMMODITY_LONG_REENABLE_WR_THRESHOLD: float = 0.40   # min WR to re-enable COMMODITY LONG
+COMMODITY_LONG_REENABLE_MIN_N: int = 30               # min n trades before re-evaluating
+
 # ---------------------------------------------------------------------------
 # Priority 1: Stop the Bleeding - Junk Signal Filters
 # ---------------------------------------------------------------------------

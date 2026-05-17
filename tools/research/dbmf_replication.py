@@ -1,3 +1,17 @@
+"""DBMF CTA Commodity-Momentum Replication Strategy.
+
+Replicates iMGP DBi Managed Futures ETF (DBMF) methodology:
+  - 8-commodity 12m-1m momentum (trend-following)
+  - LONG-only by design: CTA funds go long trending commodities; short positions
+    are expressed via futures roll or by simply not holding the commodity.
+    This module is intentionally LONG-only — no SHORT signals are generated.
+    Rationale: COMMODITY class has M-042 SHORT-only gate active; DBMF signals
+    complement this by identifying trend-up (momentum) commodities for research.
+
+Fixed 2026-05-17:
+  - resample('M') → resample('ME') (pandas >= 2.2)
+  - data['Close'].squeeze() for yfinance multi-level columns
+"""
 import yfinance as yf
 import numpy as np
 import pandas as pd
