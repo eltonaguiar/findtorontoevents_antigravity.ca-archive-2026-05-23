@@ -132,6 +132,20 @@
       </div>
     </div>
 
+    <!-- Update: May 17, 2026 ~20:45 UTC — Session wrap: cta_replicator M-066, PEAD gate, transcript scan triage -->
+    <div class="update-entry" style="--dot-color: #6366f1;" data-tags="cta-replicator,m-066,pead,shadow-validation,transcript-scan,forex,commodity,ci,quality-gates,goal-1,wrap,feature,fix" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 20:45 UTC &mdash; <strong style="color:#6366f1;">&#x2705; Session Wrap: M-066 Gate + PEAD Review Gate + Transcript Scan Triage</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#6366f1;">M-066 cta_replicator symbol allowlist</strong> — <code>BLOCKED_SOURCE_SYMBOL_PAIRS</code> added to <code>quality_gates.py</code>: blocks <code>(cta_replicator, CL=F)</code> / <code>(cta_replicator, NG=F)</code> / <code>(cta_replicator, ZC=F)</code> (WR=0–19%, PF≤0.39). AUDUSD=X added to <code>BLOCKED_SYMBOLS_BY_CLASS["FOREX"]</code> (n=8, WR=0%). Kill-switch: <code>BLOCKED_SOURCE_SYMBOL_GATE_DISABLED=1</code>. 11 new tests, 4883 passed / 0 failed.</li>
+          <li><strong style="color:#6366f1;">PEAD review gate documented</strong> — shadow validation start 2026-05-17, review date 2026-06-14. Baked into <code>production_scanner.py:3928</code> comment, <code>agent_shared_memory.json</code> decision, and <code>updates/index.html</code> entry. Promotion criteria: ≥100 shadow picks, paper PF≥1.5, WR≥50%.</li>
+          <li><strong style="color:#6366f1;">Transcript scan triage (115 OPEN items)</strong> — all cross-checked against git log. Genuine deferrals: EdgeConcentrator (IC shadow, 4+ weeks), PEAD prod enable (2026-06-14), ETF passive growth to n=100. All other OPEN items verified done in earlier commits.</li>
+          <li><strong>Asset class health at session close:</strong> COMMODITY PF=7.30 / ETF PF=2.41 / FOREX PF=2.07 (SHORT-only) / EQUITY PF=1.97 / CRYPTO PF=1.29.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Commits: <code>7c145b46e1</code> (M-066) &bull; <code>1841d19126</code> / <code>1635e11aeb</code> (PEAD gate docs) &bull; agentmemory: 3 memories stored &bull; holographic memory: decision <code>pead-equity-shadow-review-20260614</code></p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~20:30 UTC — Session X: CRYPTO upgraded to MONEY_READY via BLOCKED_SYMBOLS fix -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="crypto,money-ready,blocked-symbols,pf-fix,dsr,pbo,spa,m-061,goal-1,fix" data-category="crypto" data-types="fix,feature">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 20:30 UTC &mdash; <strong style="color:#22c55e;">&#x1F4B0; Session X: CRYPTO Upgraded to MONEY_READY &mdash; PF=2.66 (was 0.76)</strong></div>
