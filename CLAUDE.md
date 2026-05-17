@@ -81,6 +81,7 @@ If you see a Hermes Agent session leaking GitHub PATs in shell command previews,
 - **Strategy demotion:** Do not expand `BLOCKED_SOURCE_SYSTEMS` without **`docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md`** and **`docs/MUTATION_THREE_AXIS_PROTOCOL.md`** (export closed CSV → `python tools/mutation_analysis.py`). See `TESTING_PROTOCOL.MD` §7.
 - **TradingView MCP / paper picks:** `docs/TRADINGVIEW_MCP_GUIDE.md` (tools, CDP, CLI). Mandatory TP/SL and account flows: `.claude/skills/tv-paper-trade/SKILL.md`.
 - **Windows:** Never `python /tmp/check_active_picks.py` — use `python alpha_engine/check_active_picks.py` from repo root, or run `tools/install_check_active_picks_shim.ps1` once if a tool hardcodes `/tmp/`.
+- **Codebase search:** two layers — see `tools/CODE_SEARCH.md`. Structural ("where is X / what calls Y"): graphify graph via the `graphify-ask` skill. Semantic ("find code that does X"): `python tools/code_index.py query "<text>"` (local Ollama embeddings, zero API cost; `build` to (re)index — incremental).
 - `py_compile` for syntax checks (never run generators locally)
 - `gh run list --branch main` to check GitHub Actions status
 - `gh run rerun --failed <id>` to rerun failed jobs
