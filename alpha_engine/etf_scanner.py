@@ -25,6 +25,7 @@ import logging
 import math
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -110,45 +111,78 @@ def _sanitize_for_json(obj):
     return obj
 
 
-def fetch_etf_data(symbols: dict[str, dict], period: str = "2y") -> dict[str, pd.DataFrame]:
+def fetch_etf_data(
+    symbols: dict[str, dict],
+    period: str = "2y",
+    chunk_size: int = 12,
+    retries: int = 3,
+) -> dict[str, pd.DataFrame]:
     """Fetch OHLCV data for ETF symbols via yfinance.
 
     Returns dict of symbol -> DataFrame with columns: Open, High, Low, Close, Volume.
+
+    A single 84-ticker batch download is fragile on GitHub Actions runners —
+    Yahoo rate-limits the shared runner IPs and the whole batch comes back
+    empty (observed: scanner emitted 0 signals in CI while fetching 84/84
+    locally). Download in small chunks, each with retry + backoff, and keep
+    whatever partial data succeeds rather than aborting the entire scan.
     """
     if not _HAS_YFINANCE:
         logger.error("yfinance not installed — cannot fetch ETF data")
         return {}
 
-    data = {}
+    data: dict[str, pd.DataFrame] = {}
     tickers = list(symbols.keys())
 
-    # Batch download (faster than one-by-one)
-    try:
-        raw = yf.download(tickers, period=period, group_by="ticker", progress=False)
-    except Exception as e:
-        logger.error(f"yfinance batch download failed: {e}")
-        return {}
+    def _download_chunk(chunk: list[str]):
+        """Download one chunk with retry + linear backoff. None on total failure."""
+        for attempt in range(1, retries + 1):
+            try:
+                raw = yf.download(
+                    chunk, period=period, group_by="ticker",
+                    progress=False, threads=False,
+                )
+                if raw is not None and not raw.empty:
+                    return raw
+            except Exception as e:  # noqa: BLE001 — any fetch error is retryable
+                logger.warning(
+                    "yfinance chunk %s attempt %d/%d failed: %s",
+                    chunk, attempt, retries, e,
+                )
+            if attempt < retries:
+                time.sleep(2 * attempt)
+        return None
 
-    for symbol in symbols:
-        try:
-            if len(tickers) == 1:
-                df = raw
-            else:
-                df = raw[symbol] if symbol in raw.columns.get_level_values(0) else None
-
-            if df is None or df.empty or len(df) < 60:
-                logger.warning(f"ETF {symbol}: insufficient data ({len(df) if df is not None else 0} bars)")
-                continue
-
-            # Drop NaN rows
-            df = df.dropna(subset=["Close"])
-            if len(df) < 60:
-                continue
-
-            data[symbol] = df
-        except Exception as e:
-            logger.warning(f"ETF {symbol}: data error — {e}")
+    for i in range(0, len(tickers), chunk_size):
+        chunk = tickers[i:i + chunk_size]
+        raw = _download_chunk(chunk)
+        if raw is None:
+            logger.warning("ETF chunk %s — no data after %d retries", chunk, retries)
             continue
+
+        for symbol in chunk:
+            try:
+                if len(chunk) == 1:
+                    df = raw
+                else:
+                    df = raw[symbol] if symbol in raw.columns.get_level_values(0) else None
+
+                if df is None or df.empty or len(df) < 60:
+                    logger.warning(
+                        "ETF %s: insufficient data (%d bars)",
+                        symbol, len(df) if df is not None else 0,
+                    )
+                    continue
+
+                # Drop NaN rows
+                df = df.dropna(subset=["Close"])
+                if len(df) < 60:
+                    continue
+
+                data[symbol] = df
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"ETF {symbol}: data error — {e}")
+                continue
 
     logger.info(f"ETF data fetched: {len(data)}/{len(symbols)} symbols")
     return data
