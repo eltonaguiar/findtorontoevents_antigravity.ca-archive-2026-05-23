@@ -1377,14 +1377,13 @@ class TestM034ConfidenceInversionGate:
         """When CRYPTO_CONF_INVERSION_GATE=0 (default), high-conf picks must not be blocked by M-034."""
         monkeypatch.setenv("CRYPTO_CONF_INVERSION_GATE", "0")
         monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        # Disable M-035 (ceiling lowered 0.90→0.85 in Session AG) so this test
-        # remains a clean unit-test of M-034 alone.
-        monkeypatch.setenv("CRYPTO_CONF_OVERFIT_GATE_ENABLED", "0")
+        # confidence=0.84: below M-035 ceiling (0.85 exclusive), so M-035 does not
+        # interfere — this tests a realistic production scenario for M-034.
         pick = _base_pick(
             asset_class="CRYPTO",
             source_system="pm_whale_signals",  # not in inversion sources
             symbol="BTCUSDT",
-            confidence=0.88,
+            confidence=0.84,
             score=65,
         )
         from audit_trail.quality_gates import passes_active_gate
