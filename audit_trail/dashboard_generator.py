@@ -149,6 +149,7 @@ try:
         COMMODITY_BLACKLIST,
         ETF_BLACKLIST,
         BLOCKED_SOURCE_SYSTEMS,
+        COT_DEDUP_SYSTEMS,
     )
 
     _QUALITY_GATES_AVAILABLE = True
@@ -164,6 +165,7 @@ except ImportError as _qge:
     COMMODITY_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
     ETF_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
     BLOCKED_SOURCE_SYSTEMS: frozenset = frozenset()  # type: ignore[assignment]
+    COT_DEDUP_SYSTEMS: frozenset = frozenset()  # type: ignore[assignment]
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
@@ -10158,33 +10160,6 @@ def collect_system_stats(active, closed, all_closed=None):
     return result
 
 
-# ── M-012: DSR audit lookup (anti_overfit_audit.json → per-strategy DSR) ──
-# Loaded once, keyed by strategy name. Fail-open: {} when file missing.
-_DSR_AUDIT_CACHE: dict | None = None
-
-
-def _load_dsr_audit() -> dict:
-    """Load anti_overfit_audit.json and return {strategy_name: {dsr, verdict}}."""
-    global _DSR_AUDIT_CACHE
-    if _DSR_AUDIT_CACHE is not None:
-        return _DSR_AUDIT_CACHE
-    try:
-        path = ROOT / "audit_dashboard" / "data" / "anti_overfit_audit.json"
-        if path.exists():
-            raw = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-            _DSR_AUDIT_CACHE = {
-                s["strategy"]: {"dsr_score": s.get("dsr"), "dsr_verdict": s.get("verdict")}
-                for s in raw.get("strategies", [])
-                if "strategy" in s
-            }
-        else:
-            _DSR_AUDIT_CACHE = {}
-    except Exception as _e:
-        log.warning("M-012: failed to load anti_overfit_audit.json: %s", _e)
-        _DSR_AUDIT_CACHE = {}
-    return _DSR_AUDIT_CACHE
-
-
 def _build_strategy_breakdown(strat_dict):
     """Build per-strategy stats list from raw strategy dict.
 
@@ -10273,12 +10248,6 @@ def _build_strategy_breakdown(strat_dict):
                         "stat_rigor_block computation failed for strategy=%s n=%d: %s",
                         strat_name, len(_series_pct), _e,
                     )
-        # ── M-012: Stamp DSR score + verdict from anti_overfit_audit.json ──
-        # Enables HC filter DSR gate (hc_filter.js extracts p.dsr_score /
-        # p.dsr_verdict). Fail-open: fields are null when audit data is absent.
-        _dsr_entry = _load_dsr_audit().get(strat_name, {})
-        row["dsr_score"] = _dsr_entry.get("dsr_score")
-        row["dsr_verdict"] = _dsr_entry.get("dsr_verdict")
         result.append(row)
     result.sort(key=lambda x: x["resolved"], reverse=True)
     return result
@@ -14464,7 +14433,113 @@ def generate():
             }
         except Exception:
             _killed_strat_lower = set()
-    for p in active + closed:
+
+    def _cot_release_week_key(entry_dt) -> str:
+        """Map a pick's entry timestamp to its CFTC COT release week.
+
+        The CFTC COT report covers positions as of a TUESDAY settlement and
+        is published the following Friday. Every pick that fires within the
+        same publication week is a RE-EMISSION of one weekly release.
+
+        We snap the entry date back to the most recent Tuesday and return
+        an ISO year-week string (e.g. "2026-W18").
+        """
+        from datetime import datetime as _dt, date as _date, timedelta as _td
+        if isinstance(entry_dt, _dt):
+            d = entry_dt.date()
+        elif isinstance(entry_dt, _date):
+            d = entry_dt
+        else:
+            if not entry_dt:
+                return "UNKNOWN"
+            try:
+                for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+                    try:
+                        d = _dt.strptime(str(entry_dt), fmt).date()
+                        break
+                    except ValueError:
+                        continue
+                else:
+                    d = _dt.fromisoformat(str(entry_dt).replace("Z", "+00:00")).date()
+            except Exception:
+                return "UNKNOWN"
+        days_since_tuesday = (d.weekday() - 1) % 7
+        release_tuesday = d - _td(days=days_since_tuesday)
+        iso_year, iso_week, _ = release_tuesday.isocalendar()
+        return f"{iso_year}-W{iso_week:02d}"
+
+    def _dedup_cot_over_emission(closed_picks: list) -> list:
+        """Dedup COT over-emission from historical closed picks.
+
+        PR #961 added 1-per-(symbol, release_week, direction) dedup for
+        go-forward emissions in cot_paper_pilot.py, but the dashboard
+        fallback path's historical reads never applied it — inflating
+        COMMODITY win rate and profit factor with re-emissions of the
+        same CFTC weekly release.
+
+        This mirrors dedupe_by_release_week() but also keys on (symbol,
+        direction) so two different symbols or opposing directions within
+        the same week are NOT collapsed together.
+        """
+        if not COT_DEDUP_SYSTEMS or not closed_picks:
+            return list(closed_picks)
+        cot_picks = []
+        non_cot_picks = []
+        for p in closed_picks:
+            ss = str(p.get("source_system") or "")
+            if ss in COT_DEDUP_SYSTEMS:
+                cot_picks.append(p)
+            else:
+                non_cot_picks.append(p)
+        if not cot_picks:
+            return list(closed_picks)
+        from datetime import datetime as _dt, timedelta as _td
+        annotated = []
+        for p in cot_picks:
+            created = p.get("created_at")
+            try:
+                if isinstance(created, _dt):
+                    entry_dt = created
+                elif isinstance(created, str) and created:
+                    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+                        try:
+                            entry_dt = _dt.strptime(created, fmt)
+                            break
+                        except ValueError:
+                            continue
+                    else:
+                        entry_dt = _dt.fromisoformat(created.replace("Z", "+00:00"))
+                else:
+                    entry_dt = _dt.max
+            except Exception:
+                entry_dt = _dt.max
+            symbol = str(p.get("symbol") or "").upper().strip()
+            direction = str(p.get("direction") or "").upper().strip()
+            release_week = _cot_release_week_key(
+                entry_dt if entry_dt is not _dt.max else None
+            )
+            if release_week == "UNKNOWN":
+                release_week = f"UNKNOWN::{p.get('id', id(p))}"
+            dedup_key = f"{symbol}::{release_week}::{direction}"
+            annotated.append((entry_dt, dedup_key, p))
+        annotated.sort(key=lambda t: t[0])
+        seen = {}
+        for entry_dt, dedup_key, p in annotated:
+            if dedup_key not in seen:
+                seen[dedup_key] = p
+        deduped_cot = list(seen.values())
+        return non_cot_picks + deduped_cot
+
+    # M-077: dedup COT over-emission from closed picks (fallback path only).
+    # pf_registry.json is built by build_pf_registry.py which applies the
+    # 1-per-(symbol,release_week,direction) dedup from PR #961. The fallback
+    # path's raw `closed` list never was — inflating COMMODITY WR/PF with
+    # repeated re-emissions of the same CFTC weekly release.
+    if COT_DEDUP_SYSTEMS:
+        _closed_fallback = _dedup_cot_over_emission(closed)
+    else:
+        _closed_fallback = closed
+    for p in active + _closed_fallback:
         if is_corrupted_outcome_row(p):
             continue
         ac = p["asset_class"]

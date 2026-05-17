@@ -117,6 +117,63 @@ class TestMoneyReadyVerdict:
         assert r["concentration_capped"] is False
         assert r["verdict"] in ("MONEY_READY", "WATCH")
 
+    def test_m076_dsr_nb_trials_passed_to_deflated_sharpe_ratio(self):
+        # M-076: _dsr_gate() must pass nb_trials through to
+        # deflated_sharpe_ratio() — not hardcode nb_trials=1.
+        # This is the plumbing test: verify nb_trials reaches the
+        # Bailey & Lopez de Prado formula, where higher nb_trials
+        # increases the expected-max-SR penalty.
+        from unittest.mock import patch
+        from alpha_engine.money_ready_verdict import _dsr_gate
+
+        returns = [0.001] * 100 + [-0.0005] * 50
+
+        with patch("alpha_engine.deflated_sharpe.deflated_sharpe_ratio") as mock_dsr:
+            mock_dsr.return_value = 0.95
+            result = _dsr_gate(returns, nb_trials=14)
+
+        # Verify deflated_sharpe_ratio was called with nb_trials=14
+        call_kwargs = mock_dsr.call_args.kwargs
+        assert call_kwargs["nb_trials"] == 14, (
+            f"deflated_sharpe_ratio called with nb_trials="
+            f"{call_kwargs.get('nb_trials')}, expected 14"
+        )
+
+        # Verify the old hardcoded nb_trials=1 is gone
+        assert call_kwargs["nb_trials"] != 1, (
+            "nb_trials=1 is the old bug — should use the parameter value"
+        )
+
+        # nb_trials should be reported in the output for audit trail
+        assert result.get("nb_trials") == 14
+
+    def test_m076_per_class_nb_trials_mapping(self):
+        # M-076: Verify that money_ready_verdict() passes per-class
+        # nb_trials to _dsr_gate via ASSET_CLASS_SOURCE_SYSTEMS.
+        from alpha_engine.money_ready_verdict import (
+            money_ready_verdict, ASSET_CLASS_SOURCE_SYSTEMS,
+        )
+        picks = []
+        for ac, _nb in ASSET_CLASS_SOURCE_SYSTEMS.items():
+            picks.extend(_make_picks(n_won=80, n_lost=20, asset_class=ac))
+
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                results = money_ready_verdict()
+
+        for ac, expected_nb in ASSET_CLASS_SOURCE_SYSTEMS.items():
+            assert ac in results, f"{ac} missing from verdict results"
+            r = results[ac]
+            actual_nb = r.get("details", {}).get("dsr", {}).get("nb_trials")
+            assert actual_nb == expected_nb, (
+                f"{ac}: expected nb_trials={expected_nb}, got {actual_nb}"
+            )
+
+        # Verify the known user-specified values are exact
+        assert ASSET_CLASS_SOURCE_SYSTEMS["COMMODITY"] == 3
+        assert ASSET_CLASS_SOURCE_SYSTEMS["CRYPTO"] == 14
+        assert ASSET_CLASS_SOURCE_SYSTEMS["FOREX"] == 6
+
     def test_m069_slippage_flips_sub_cost_win_to_net_loss(self):
         # M-069: a "WON" pick whose gross edge is below the round-trip cost is
         # a real-money LOSS. COMMODITY round-trip = 12bp = 0.0012; a 7bp gross
