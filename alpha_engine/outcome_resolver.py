@@ -515,10 +515,17 @@ def _scan_ohlc_for_touch(bars: list[dict], direction: str,
     if not bars or not (tp > 0 or sl > 0):
         return None
     is_long = str(direction or "").upper() in ("LONG", "BUY")
+    # C1 fix (reports/crypto_edge_artifact_audit_2026_05_17.md): credit a
+    # gap-aware OBSERVED fill. When a bar OPENS past the level, the order filled
+    # at the gap-through open price, not at the nominal level. Crediting the
+    # nominal `tp`/`sl` pinned every win to exactly the TP distance, producing
+    # the "ghost row" artifact (e.g. 81% of wins at exactly +3.0%). `gapped` is
+    # surfaced so callers / aggregators can flag non-nominal fills.
     for bar in bars:
         try:
             hi = float(bar.get("high", 0) or 0)
             lo = float(bar.get("low", 0) or 0)
+            op = float(bar.get("open", 0) or 0)
         except (TypeError, ValueError):
             continue
         if hi <= 0 or lo <= 0:
@@ -526,18 +533,22 @@ def _scan_ohlc_for_touch(bars: list[dict], direction: str,
         if is_long:
             # SL first (conservative — assume worst case if both possible)
             if sl > 0 and lo <= sl:
-                return {"price": sl, "reason": "SL_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                gapped = op > 0 and op <= sl
+                return {"price": op if gapped else sl, "reason": "SL_HIT_REPLAY",
+                        "bar_date": bar.get("date", ""), "gapped": gapped}
             if tp > 0 and hi >= tp:
-                return {"price": tp, "reason": "TP_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                gapped = op > 0 and op >= tp
+                return {"price": op if gapped else tp, "reason": "TP_HIT_REPLAY",
+                        "bar_date": bar.get("date", ""), "gapped": gapped}
         else:  # SHORT
             if sl > 0 and hi >= sl:
-                return {"price": sl, "reason": "SL_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                gapped = op > 0 and op >= sl
+                return {"price": op if gapped else sl, "reason": "SL_HIT_REPLAY",
+                        "bar_date": bar.get("date", ""), "gapped": gapped}
             if tp > 0 and lo <= tp:
-                return {"price": tp, "reason": "TP_HIT_REPLAY",
-                        "bar_date": bar.get("date", "")}
+                gapped = op > 0 and op <= tp
+                return {"price": op if gapped else tp, "reason": "TP_HIT_REPLAY",
+                        "bar_date": bar.get("date", ""), "gapped": gapped}
     return None
 
 
