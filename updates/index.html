@@ -151,6 +151,20 @@
       </div>
     </div>
 
+    <!-- Update: May 17, 2026 ~04:00 UTC — CRYPTO /audit aggregate de-contamination: ghost-TP fills, gross PF, blocked-source pollution -->
+    <div class="update-entry" style="--dot-color: #fb923c;" data-tags="audit,data-integrity,crypto,ghost-tp,profit-factor,resolver,outcome-resolver,gap-aware-fill,net-pnl,blocked-sources,mirror-dedup,c1,c2,c3,c4,backup,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 04:00 UTC &mdash; <strong style="color:#fb923c;">&#x1F50D; CRYPTO /audit Aggregate De-Contamination &mdash; Ghost-TP Fills, Gross PF, Blocked-Source Pollution</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;">A reproduction-grade audit (two external engines re-deriving our numbers from real trades + the verbatim aggregation code) found the headline CRYPTO Profit Factor was <strong>contaminated</strong> &mdash; a 22-row real-trade sample reproduced to PF 0.83&ndash;0.99 vs the dashboard's 1.33. Four root causes, all now fixed and merged to main:</p>
+        <p style="margin:0 0 6px;"><strong style="color:#f43f5e;">Ghost-TP fills (C1):</strong> <code>outcome_resolver</code> credited every take-profit hit at the <em>nominal</em> TP price, not a verified fill &mdash; pinning every win's pnl to exactly the TP distance (81% of one source's wins landed at exactly +3.0%). Fixed: gap-aware fill (credit the gap-through open price when a bar opens past TP). PRs #1130 + #1132.</p>
+        <p style="margin:0 0 6px;"><strong style="color:#f43f5e;">Gross PF / no fees (C2):</strong> PF was computed from gross pnl_pct with zero cost term. Now routes through the Charter &sect;7 slippage model (net pnl). PR #1127.</p>
+        <p style="margin:0 0 6px;"><strong style="color:#f43f5e;">Blocked-source pollution (C3):</strong> historical trades from proven-loser source systems (PF&lt;1.0, already blocked from new picks) still polluted the verdict aggregate. Now excluded. PR #1127.</p>
+        <p style="margin:0 0 6px;"><strong style="color:#f43f5e;">systems[] mirror double-count (D2):</strong> the leaderboard double-counted mirrored trades &mdash; <code>aggregated_picks</code> showed PF 4.5 vs a true deduped PF ~0.53. Now deduped. PR #1132.</p>
+        <p style="margin:0 0 10px;"><strong style="color:#22c55e;">Ledger migration:</strong> added a <code>tp_fill_method</code> column to <code>trading_picks</code> and flagged <strong>1,842 rows NOMINAL_TP_LEGACY</strong> (exit credited at the nominal level) vs 6,425 OBSERVED. Materiality check: those 1,842 are 22.3% of resolved rows but only <strong>0.02% of total realized PnL</strong> (avg pnl &minus;0.013% &mdash; near-flat micro-trades) &mdash; so flag-only is the correct call; a numeric OHLC re-resolution would move &lt;0.1% of book PnL. Numbers left untouched; restore point preserved.</p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Full <code>ejaguiar1_stocks</code> DB (323 tables) backed up + verified (0 schema mismatches). External review: Grok + Gemini both confirmed the materiality-first approach. &nbsp;|&nbsp; <a href="../reports/crypto_edge_artifact_audit_2026_05_17.md" style="color:#fb923c;">Full audit report</a></p>
+      </div>
+    </div>
+
     <!-- Update: May 16, 2026 ~07:00 UTC — Peer AI Review: Kimi + MiniMax vs OOS data — what's real, what's fake -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="peer-review,kimi,minimax,oos-validation,hc-filter,aggregated-picks,kimi-signal-tracking,strategy-breakdown,honest-assessment,fact-check,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 16, 2026 &mdash; 07:00 UTC &mdash; <strong style="color:#a78bfa;">&#x1F916; Peer AI Review: Kimi + MiniMax vs. OOS — What's Real, What's Fake</strong></div>
