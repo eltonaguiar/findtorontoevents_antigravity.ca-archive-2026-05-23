@@ -47,8 +47,35 @@ python tools/mutation_analysis.py --json --min-trades 5 --dir-spread 20 --tf-spr
 | **Symbol** | Which symbols does it win on? | Allowlist only winners; block chronic losers (min trades first). |
 | **Direction** | LONG vs SHORT WR split? | `long_only` / `short_only` or inverse pipeline (`alpha_engine/strategy_mutator.py`). |
 | **Timeframe** | SCALP vs SWING vs POSITION? | Gate picks to the TF bucket with edge. |
+| **Threshold-normalization** *(research, 2026-05-16)* | Are entry thresholds (momentum, RSI bands, score cut) mis-scaled vs the class's native volatility? | Re-express the trigger in **ATR / realized-vol units** instead of raw price/percent. See Step 1b. |
 
 If **any** axis shows a large, stable split (see script output), the system may be **rehabbed** instead of killed.
+
+## Step 1b — Axis 4: volatility / threshold-normalization mutation (research-only)
+
+**Provenance:** P4 of `DAILY_IDEAS_LLMARENA_May162026.MD` — extracted from the
+LMArena Gemini-3.1-pro "Volatility-Scaled Momentum" algorithm and swarm-vetted
+(kilo: confirmed a *distinct* axis, not covered by Symbol/Direction/Timeframe).
+
+**Problem it targets:** the same momentum/RSI/score threshold is applied across
+asset classes whose native volatility differs by ~8x (FOREX realized-vol ~0.005
+vs CRYPTO ~0.04). A FOREX strategy that "loses" may simply have a trigger
+calibrated for a higher-vol class — its momentum never reaches the raw cut-off.
+
+**Mutation idea:** re-express the entry trigger in **ATR units** —
+`momentum_in_atr = (close - close[-N]) / ATR(14)` — and re-test the existing
+strategy logic with the volatility-normalized threshold. This is a
+*re-parameterization of the same signal*, so it qualifies as a gated mutation,
+NOT a new strategy.
+
+**Hard rules (same as other axes):**
+- Research / SANDBOX only. NO production wiring until it clears
+  `docs/STRATEGY_INVESTIGATION_BEFORE_KILL.md` + Step 5 mutation-quality score.
+- FOREX is the first candidate (sub-floor, mutate-before-kill active). The
+  normalized variant must reach **PF > 1.0 and WR > 45% over 30 days** before
+  any FOREX emission resumes — otherwise FOREX stays hard-disabled.
+- Apply Step 5 curve-fit guard: the volatility-normalized winning subset must
+  be ≥ ~10% of total closed trades for that system.
 
 ## Step 2 — Symbol × system compatibility (matrix)
 
