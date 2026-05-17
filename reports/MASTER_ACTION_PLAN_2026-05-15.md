@@ -904,3 +904,24 @@ M-104 first (stop the ratchet) -> per-class CUTS (M-089/M-096/M-099) ->
 WIRING (M-090/M-097/M-098/M-101/M-102) -> ADDS (M-091/M-094/M-100) ->
 forward-accumulate -> re-verify at n>=100. No class is real-money ready;
 this is the research-to-money path, gate-earned.
+
+## 28 — RETRACTION: CRYPTO confidence edge is an ml_enhanced mining artifact (2026-05-17)
+
+Deep-dive (`reports/deep_dive_crypto_ml_enhanced_artifact_2026-05-17.md`)
+found the §27.1 CRYPTO "confidence>=0.50 is a monotonic edge filter" claim is
+FALSE. Confidence >=0.5 is emitted ONLY by the `ml_enhanced_*` family (0
+non-ml_enhanced CRYPTO picks carry conf>=0.5). That family is 149 per-symbol
+curve-fit variants (119 with n=1), net PF 0.63 — a loser. The conf>=0.70
+slice (PF 6.67) is its post-hoc winning tail = selection bias.
+
+- **M-088 RETRACTED** — a confidence exec gate just hard-wires the selection
+  bias. Do not build it.
+- **M-105** — treat `ml_enhanced` as one multiple-tested factory: White's
+  Reality Check / SPA (M-065) over the 149 variants, keep only survivors, or
+  quarantine the family from `asset_class_health`/`pf_registry`/
+  `money_ready_verdict` until it passes.
+- **M-106** — fix `money_ready_verdict` `nb_trials`: per-symbol ML variants
+  are independent trials. CRYPTO nb_trials ~= 160, not 14 — the current DSR
+  PASS is an artifact of under-counting trials.
+- Honest CRYPTO verdict: strip the mining sprawl and CRYPTO non-ml_enhanced
+  is PF 0.33 — a deep loser, not "sub-T2 but improvable".
