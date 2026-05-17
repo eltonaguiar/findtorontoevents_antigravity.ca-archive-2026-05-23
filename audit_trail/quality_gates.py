@@ -5430,8 +5430,20 @@ _PENNY_MEME_CLASSES = frozenset({"MEMECOIN", "PENNY_STOCK"})
 # These pairs drag class PF below 1 despite a 52% WR headline. Symbol-axis
 # "pure mutation" companion to the FOREX directional gate.
 BLOCKED_SYMBOLS_BY_CLASS: Dict[str, frozenset] = {
-    "FOREX": frozenset({"NZDUSD=X", "EURJPY=X", "USDCHF=X"}),
+    # 2026-05-16: NZDUSD=X/EURJPY=X/USDCHF=X autopsy via FOREX mutation analysis
+    # 2026-05-17: AUDUSD=X added — cta_replicator n=8 WR=0% PF=0.00
+    "FOREX": frozenset({"NZDUSD=X", "EURJPY=X", "USDCHF=X", "AUDUSD=X"}),
 }
+
+# Source-system × symbol autopsy blocks (2026-05-17).
+# cta_replicator COMMODITY losers per reports/FOREX_mutation_analysis_2026_05_17.md §Axis2:
+#   CL=F: n=47, WR=19.1%, PF=0.39   NG=F: n=24, WR=0.0%   ZC=F: n=8, WR=0.0%
+# Tunable via BLOCKED_SOURCE_SYMBOL_GATE_DISABLED=1.
+BLOCKED_SOURCE_SYMBOL_PAIRS: frozenset = frozenset({
+    ("cta_replicator", "CL=F"),
+    ("cta_replicator", "NG=F"),
+    ("cta_replicator", "ZC=F"),
+})
 
 
 def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
@@ -5824,6 +5836,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             return False
     except Exception:
         pass  # fail-open: never break admission on this gate
+
+    # Source-system × symbol gate (2026-05-17). BLOCKED_SOURCE_SYMBOL_PAIRS
+    # covers cta_replicator COMMODITY losers: CL=F (n=47, WR=19.1%, PF=0.39),
+    # NG=F (n=24, WR=0%), ZC=F (n=8, WR=0%). Evidence in
+    # reports/FOREX_mutation_analysis_2026_05_17.md §Axis2.
+    # Kill-switch: BLOCKED_SOURCE_SYMBOL_GATE_DISABLED=1. Fail-open.
+    try:
+        import os as _os_bss
+        if _os_bss.environ.get("BLOCKED_SOURCE_SYMBOL_GATE_DISABLED", "0") not in (
+            "1", "true", "TRUE", "True"
+        ):
+            _bss_src = str(pick.get("source_system") or "").strip().lower()
+            _bss_sym = str(pick.get("symbol") or "").strip().upper()
+            if (_bss_src, _bss_sym) in {
+                (s.lower(), sym) for s, sym in BLOCKED_SOURCE_SYMBOL_PAIRS
+            }:
+                logger.debug(
+                    "Pick rejected: BLOCKED_SOURCE_SYMBOL_PAIRS source=%s symbol=%s",
+                    _bss_src, _bss_sym)
+                return False
+    except Exception:
+        pass  # fail-open
 
     # Direction-triple gate (2026-05-15). BLOCKED_DIRECTION_TRIPLES
     # historically only scrubbed aggregation rows (_is_historical_blocked_pick)
