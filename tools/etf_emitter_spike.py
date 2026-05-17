@@ -70,14 +70,17 @@ def _try_fetch_ohlc(symbols):
     out = {}
     for sym in list(symbols)[:25]:  # cap to keep spike lightweight
         try:
-            df = yf.download(sym, period="6mo", interval="1d", progress=False, auto_adjust=False)
+            # 2y window: ETF strategies guard len(df) < 255 (dual_momentum
+            # needs close.iloc[-252]) / < 210 (Faber 200d SMA). A 6mo fetch
+            # (~126 bars) silently fails every strategy → picks=0.
+            df = yf.download(sym, period="2y", interval="1d", progress=False, auto_adjust=False)
             if df is not None and len(df) > 60:
                 # yfinance >=0.2.x returns MultiIndex columns — flatten to the
-                # OHLCV level before the lower-casing rename, else df["close"]
-                # is a sub-DataFrame and downstream Series checks raise.
+                # OHLCV level (capitalised: Close/High/Low/Volume). The ETF
+                # strategies in etf_strategies.py index df["Close"] etc., so
+                # keep the capitalised names — do NOT lower-case them.
                 if isinstance(df.columns, pd.MultiIndex):
                     df.columns = df.columns.get_level_values(0)
-                df = df.rename(columns=str.lower)
                 out[sym] = df
         except Exception:
             continue

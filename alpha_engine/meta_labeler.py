@@ -65,6 +65,7 @@ HEURISTIC_MIN_CONFLUENCE = 3
 HEURISTIC_MIN_CONFIDENCE = 0.65
 MIN_VALIDATION_AUC = 0.55
 TRAIN_RATIO = 0.80
+EMBARGO_RATIO = 0.01  # purged-walk-forward gap between train and val slices
 
 # ---------------------------------------------------------------------------
 # Known strategy historical win-rates (lookup table)
@@ -167,21 +168,49 @@ def _day_of_week(dt_str: Optional[str]) -> int:
         return 3
 
 
+# Trained-model feature-vector dimensionality (kept in sync with extract_features).
+NUM_FEATURES = 9
+
+
+def _pick_epoch(pick: Dict[str, Any]) -> float:
+    """Best-effort entry-time epoch for chronological sorting.
+
+    P1 fix 2026-05-16: the walk-forward train/val split in MetaLabeler.train()
+    only yields a genuine past->future split if build_dataset emits picks in
+    chronological order. Picks aggregated from multiple JSON sources are NOT
+    time-ordered, so sort by this key first. Picks with no parseable timestamp
+    sort to the end (epoch inf) so they never leak into the train slice.
+    """
+    ts = pick.get("timestamp") or pick.get("entry_time") or pick.get("created_at")
+    if not ts:
+        return float("inf")
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return float("inf")
+
+
 def extract_features(pick: Dict[str, Any], symbol_vocab: Dict[str, int]) -> np.ndarray:
     """
     Build feature vector from a single pick dict.
 
-    Features (10-dim):
+    Features (9-dim):
         0: num_agreeing_systems  (confluence_strategies length or confluence_score)
         1: average_confidence    (confidence field)
-        2: strategy_historical_wr
+        2: strategy_historical_wr  (STATIC lookup table — not live-computed)
         3: symbol_encoded
         4: hour_sin
         5: hour_cos
         6: day_of_week
         7: risk_reward ratio
         8: ml_score (if available)
-        9: forward_wr (if available)
+
+    P1 leak fix 2026-05-16 (DAILY_IDEAS_LLMARENA_May162026.MD): the former
+    feature 9 `forward_wr` was REMOVED from the trained-model feature vector.
+    `forward_wr` is a forward/realized win-rate aggregate; on a CLOSED pick used
+    for training it can include outcomes dated after the pick's own entry =
+    look-ahead leakage. `heuristic_score()` still reads `forward_wr` separately
+    for LIVE scoring, where the strategy's WR-to-date is legitimately known.
     """
     # Num agreeing systems
     confluence_strats = pick.get("confluence_strategies", [])
@@ -202,7 +231,6 @@ def extract_features(pick: Dict[str, Any], symbol_vocab: Dict[str, int]) -> np.n
 
     rr = float(pick.get("risk_reward", 1.0))
     ml_score = float(pick.get("ml_score", 0.5))
-    fwd_wr = float(pick.get("forward_wr", 0.5))
 
     return np.array([
         num_agreeing,
@@ -214,7 +242,6 @@ def extract_features(pick: Dict[str, Any], symbol_vocab: Dict[str, int]) -> np.n
         dow,
         rr,
         ml_score,
-        fwd_wr,
     ], dtype=np.float64)
 
 
@@ -229,6 +256,9 @@ def build_dataset(
     symbol_vocab: Dict[str, int] = {}
     rows_X = []
     rows_y = []
+    # P1 fix: sort chronologically so the caller's [:split] walk-forward split
+    # is a genuine past->future split (picks arrive un-ordered from N sources).
+    picks = sorted(picks, key=_pick_epoch)
     for p in picks:
         pnl = p.get("pnl_pct")
         if pnl is None:
@@ -246,7 +276,7 @@ def build_dataset(
         rows_y.append(label)
 
     if len(rows_X) == 0:
-        return np.empty((0, 10)), np.empty((0,)), symbol_vocab
+        return np.empty((0, NUM_FEATURES)), np.empty((0,)), symbol_vocab
     return np.array(rows_X), np.array(rows_y), symbol_vocab
 
 
@@ -328,7 +358,7 @@ class MetaLabeler:
         self.feature_names = [
             "num_agreeing", "confidence", "strategy_wr", "symbol_enc",
             "hour_sin", "hour_cos", "day_of_week", "risk_reward",
-            "ml_score", "forward_wr",
+            "ml_score",
         ]
 
     def train(self, picks: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -348,10 +378,15 @@ class MetaLabeler:
             self.model_type = "heuristic"
             return self._heuristic_metrics(total, y)
 
-        # Walk-forward split: oldest 80% train, newest 20% val
+        # Purged walk-forward split (P1 fix 2026-05-16): build_dataset now emits
+        # picks in chronological order, so [:split] is genuinely past->future.
+        # An EMBARGO gap drops the train picks immediately adjacent to the val
+        # boundary so overlapping outcome windows cannot leak train -> val.
         split_idx = int(total * TRAIN_RATIO)
-        X_train, X_val = X[:split_idx], X[split_idx:]
-        y_train, y_val = y[:split_idx], y[split_idx:]
+        embargo = max(1, int(total * EMBARGO_RATIO))
+        train_end = max(1, split_idx - embargo)
+        X_train, X_val = X[:train_end], X[split_idx:]
+        y_train, y_val = y[:train_end], y[split_idx:]
         self.train_size = len(y_train)
         self.val_size = len(y_val)
 

@@ -566,6 +566,38 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     return 0
 
 
+def _apply_overconfidence_decay(pick: dict) -> int:
+    """Overconfidence-score decay for extreme aggregate scores.
+
+    P2 from DAILY_IDEAS_LLMARENA_May162026.MD. The non-ergodic cumulative-PnL
+    trap (memory: claude_gainer_st cumulative PF 6.80 -> real WR 26.5%) means
+    extreme aggregate scores are the least trustworthy. This decays the score
+    EXCESS above a high threshold, mimicking Gemini RAKO's `score *= 0.8`
+    while staying in the additive-adjustment idiom of this module.
+
+    Distinct axis from `_calibrate_confidence` (keys on `confidence`) and from
+    `conviction_stack.compute_conviction_score` (keys on direction x regime) —
+    this keys on the aggregate `score` magnitude, so no double-penalty.
+
+    Kill-switch: OVERCONFIDENCE_DECAY=0. Returns a non-positive adjustment.
+    """
+    import os as _os_ocd
+    if _os_ocd.environ.get("OVERCONFIDENCE_DECAY", "1") in ("0", "false", "FALSE", "False"):
+        return 0
+    try:
+        score = _float(pick.get("score", 0))
+        # Decay only the excess above the high-conviction threshold.
+        HIGH = 80.0
+        if score <= HIGH:
+            return 0
+        # 0.2 * excess  ==  (1 - 0.8) * excess  -> same as RAKO score*0.8 on excess.
+        adj = -int(round((score - HIGH) * 0.2))
+        # Cap so a single adjustment cannot dominate the pipeline.
+        return max(adj, -10)
+    except Exception:
+        return 0
+
+
 def _calibrate_confidence(conf: float, asset_class: str) -> float:
     """Per-asset-class confidence recalibration.
 
@@ -845,6 +877,20 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if hour_filter_adjusted:
         log.info("CRYPTO hour filter: %d picks adjusted (death-zone penalty or 22-UTC boost)",
                  hour_filter_adjusted)
+
+    # ── Overconfidence-score decay (P2, 2026-05-16) ──
+    # Decays the score excess above 80 (non-ergodic cumulative-PnL trap).
+    # Distinct axis from _calibrate_confidence / conviction_stack. Kill: OVERCONFIDENCE_DECAY=0
+    overconf_decayed = 0
+    for pick in active_picks:
+        adj = _apply_overconfidence_decay(pick)
+        if adj != 0:
+            old = _float(pick.get("score", 0))
+            pick["score"] = max(0, int(old + adj))
+            pick["_overconfidence_decay"] = adj
+            overconf_decayed += 1
+    if overconf_decayed:
+        log.info("Overconfidence decay: %d high-score picks decayed", overconf_decayed)
 
     # ── HF-grade scoring fixes (2026-04-21): PnL outlier cap, symbol WR gate,
     # non-crypto catastrophe penalty, per-system per-asset-class WR gate.

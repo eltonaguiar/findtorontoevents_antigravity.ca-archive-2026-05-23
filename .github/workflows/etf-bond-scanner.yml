@@ -9,6 +9,12 @@
 #
 # Both scanners write to alpha_engine/data/scanner_output/ and merge
 # into active_picks.json for downstream quality gates + dashboard.
+#
+# The merge step (`--merge`) rewrites active_picks.json IN THE RUNNER.
+# Without a commit step that change is destroyed when the runner is
+# torn down, so the scanners produced ZERO persisted picks. Each job
+# now commits the merged active_picks.json + its scanner_output file
+# back to main (rebase-retry loop for the storm-commit repo).
 
 name: ETF & Bond Scanner
 
@@ -26,12 +32,20 @@ on:
         default: 'true'
         type: boolean
 
+permissions:
+  contents: write
+
 jobs:
   etf-scan:
     name: ETF Scanner
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Shallow-ish: enough history for the commit-step rebase onto
+          # recent origin/main. fetch-depth: 0 (full history) on this
+          # storm-commit repo makes checkout take 25+ min every run.
+          fetch-depth: 100
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -52,6 +66,29 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
 
+      - name: Commit merged ETF picks
+        if: ${{ inputs.merge != 'false' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # active_picks.json is the file the dashboard ingests — it must
+          # persist. The scanner_output dump is best-effort (also uploaded
+          # as an artifact); add it tolerantly so a missing/renamed path
+          # never aborts the commit.
+          git add alpha_engine/data/active_picks.json
+          git add alpha_engine/data/scanner_output/active_picks_etf.json 2>/dev/null || true
+          if git diff --staged --quiet; then
+            echo "No ETF pick changes to commit"
+          else
+            git commit -m "chore: ETF scanner picks merge [skip ci]"
+            for i in 1 2 3 4 5; do
+              git pull --rebase --autostash origin main \
+                && git push origin HEAD:main && break
+              echo "push retry $i failed — re-fetching"
+              sleep 7
+            done
+          fi
+
       - name: Upload ETF picks
         uses: actions/upload-artifact@v4
         with:
@@ -64,6 +101,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Shallow-ish: enough history for the commit-step rebase onto
+          # recent origin/main. fetch-depth: 0 (full history) on this
+          # storm-commit repo makes checkout take 25+ min every run.
+          fetch-depth: 100
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -85,6 +127,29 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           SKIP_FRED: '1'
           PYTHONPATH: ${{ github.workspace }}
+
+      - name: Commit merged Bond picks
+        if: ${{ inputs.merge != 'false' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # active_picks.json is the file the dashboard ingests — it must
+          # persist. The scanner_output dump is best-effort (also uploaded
+          # as an artifact); add it tolerantly so a missing/renamed path
+          # never aborts the commit.
+          git add alpha_engine/data/active_picks.json
+          git add alpha_engine/data/scanner_output/active_picks_bond.json 2>/dev/null || true
+          if git diff --staged --quiet; then
+            echo "No Bond pick changes to commit"
+          else
+            git commit -m "chore: Bond scanner picks merge [skip ci]"
+            for i in 1 2 3 4 5; do
+              git pull --rebase --autostash origin main \
+                && git push origin HEAD:main && break
+              echo "push retry $i failed — re-fetching"
+              sleep 7
+            done
+          fi
 
       - name: Upload Bond picks
         uses: actions/upload-artifact@v4

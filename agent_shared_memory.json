@@ -851,6 +851,11 @@
       "tags": [
         "asset_edge"
       ]
+    },
+    {
+      "ts": "2026-05-17T01:17:48.173171+00:00",
+      "by": "opus-4.7",
+      "learning": "TV MCP order ticket: BTCUSDT paper min qty 0.01 BTC; below-min silently aria-disables the place button (still looks enabled). Submit reliably only via React onClick prop, not synthetic/coord clicks or Enter. After chart_set_symbol the ticket resets to no-side. qty/TP/SL entry via ui_mouse_click focus + keyboard, not native value-setter. Qty-adjacent USD figure is margin (notional/10x), not notional."
     }
   ],
   "context": {
@@ -884,6 +889,28 @@
         "written_at": "2026-05-07T02:36:25Z"
       }
     ],
-    "opus_2026_05_16_action_items": "REMAINING: (1) M-051 placement — re-target candidate generator at micro-futures / budget-appropriate symbols for the $1000 realpretend book; place only on a proven justifiable edge, not vote-consensus. (2) tv_pick_capture --candidate-id wiring to flow candidate models_consulted into swarm_picks.json. (3) walkforward 2-file split (walk_forward_results.json vs walkforward_results.json) — operator chose leave-gated. (4) audit-dashboard.yml push-run cancellations — cosmetic. SHIPPED: ~19 PRs incl swarm_v2, AI Leaderboard P1/P2, M-051 primitive+generator, GH Actions outage fix."
+    "opus_2026_05_16_action_items": "REMAINING: (1) M-051 placement — re-target candidate generator at micro-futures / budget-appropriate symbols for the $1000 realpretend book; place only on a proven justifiable edge, not vote-consensus. (2) tv_pick_capture --candidate-id wiring to flow candidate models_consulted into swarm_picks.json. (3) walkforward 2-file split (walk_forward_results.json vs walkforward_results.json) — operator chose leave-gated. (4) audit-dashboard.yml push-run cancellations — cosmetic. SHIPPED: ~19 PRs incl swarm_v2, AI Leaderboard P1/P2, M-051 primitive+generator, GH Actions outage fix.",
+    "opus_2026_05_17_m051_placed": {
+      "ts": "2026-05-17T01:17:48.173171+00:00",
+      "by": "opus-4.7",
+      "summary": "M-051 last mile complete: 5 multi-model swarm picks placed on TV paper portfolio realpretend ($3000).",
+      "picks": [
+        "BTCUSDT Long 0.01 @78053.79 TP82097 SL75601",
+        "ETHUSDT Long 0.1 @2182.56 TP2291.69 SL2127.99",
+        "SOLUSDT Long 2 @86.29 TP89.69 SL84.52",
+        "BNBUSDT Long 0.3 @653.14 TP686.35 SL633.35",
+        "XRPUSDT Long 140 @1.4128 TP1.5116 SL1.3687"
+      ],
+      "notional_total_usd": 1565,
+      "margin_usd": 157,
+      "leverage": "10:1",
+      "all_protected": true,
+      "capture_wiring": "PR #1113 tv_pick_capture --candidates (bare-symbol models_consulted inheritance)",
+      "action_items": [
+        "merge PR #1113",
+        "after picks resolve run tv_pick_capture -> swarm_picks.json w/ attribution -> AI Leaderboard",
+        "review freebuff strategies analysis (main 77b1a10): activate ETF strategies (zero forward picks, BT PF 2.05); FUTURES 1 broken strategy 2-3% WR; COMMODITY only real forward edge PF 2.28"
+      ]
+    }
   }
 }

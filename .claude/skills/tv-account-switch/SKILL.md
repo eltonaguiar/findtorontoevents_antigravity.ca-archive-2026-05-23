@@ -27,18 +27,31 @@ mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
   window.__curAcct = function(){
     return document.querySelector('span.accountName-dm1wtgNn')?.textContent.trim() || '';
   };
+  // The dropdown opens ONLY on a full pointer-event sequence — a bare
+  // .click() stopped working on TV 3.1.0.7818 (verified 2026-05-17).
   window.__openDD = function(){
-    document.querySelector('button.dropdownButton-dm1wtgNn').click();
+    var b = document.querySelector('button.dropdownButton-dm1wtgNn');
+    if (!b) return 'nobtn';
+    var r = b.getBoundingClientRect(), cx = r.left+r.width/2, cy = r.top+r.height/2;
+    ['pointerover','pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){
+      var ev = t.indexOf('pointer')===0
+        ? new PointerEvent(t,{bubbles:true,cancelable:true,clientX:cx,clientY:cy,pointerId:1})
+        : new MouseEvent(t,{bubbles:true,cancelable:true,clientX:cx,clientY:cy});
+      b.dispatchEvent(ev);
+    });
     return 'opened';
   };
+  // Account-row class is a rotating hash (RDCgMoEQ -> fY6nuScj on 3.1.0.7818).
+  // Match hash-agnostically so the skill survives the next TV version bump.
+  window.__acctRowSel = 'div[class*="middle-"][class*="hasTitle-"]';
   window.__listAccts = function(){
-    var divs = document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');
+    var divs = document.querySelectorAll(window.__acctRowSel);
     var out = [];
     divs.forEach((d,i)=>out.push({i, txt: d.textContent.trim()}));
     return out;
   };
   window.__pickIdx = function(idx){
-    var divs = document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');
+    var divs = document.querySelectorAll(window.__acctRowSel);
     if (idx >= divs.length) return 'oob:' + divs.length;
     divs[idx].click();
     return 'clicked:' + divs[idx].textContent.trim();
@@ -47,18 +60,25 @@ mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
 })()`)
 ```
 
+**Selector note (2026-05-17):** TV rotates the hashed CSS class on the account
+rows — it was `div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ`, now
+`div.middle-fY6nuScj.hasTitle-fY6nuScj` on 3.1.0.7818. The helpers above match
+`div[class*="middle-"][class*="hasTitle-"]` so they do not break on the next
+bump. Also: the dropdown no longer opens on a bare `.click()` — `__openDD`
+dispatches the full `pointerdown→mousedown→mouseup→click` sequence.
+
 ## Step 2 — Enumerate accounts
 
 Open the dropdown and read the row list. The dropdown closes between MCP calls, so the read must be the very next eval.
 
-Call 1:
+Call 1 (use the `__openDD` helper — bare `.click()` no longer opens it):
 ```javascript
-ui_evaluate(expression=`document.querySelector('button.dropdownButton-dm1wtgNn').click(); 'opened'`)
+ui_evaluate(expression=`window.__openDD()`)
 ```
 
 Call 2 (immediately after):
 ```javascript
-ui_evaluate(expression=`(function(){var d=document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');return JSON.stringify(Array.from(d).map((x,i)=>({i, txt:x.textContent.trim()})));})()`)
+ui_evaluate(expression=`(function(){var d=document.querySelectorAll('div[class*="middle-"][class*="hasTitle-"]');return JSON.stringify(Array.from(d).map((x,i)=>({i, txt:x.textContent.trim()})));})()`)
 ```
 
 You get something like:
@@ -82,12 +102,12 @@ Re-open + click in two sequential calls. **Do not insert any other call between*
 
 Call 1:
 ```javascript
-ui_evaluate(expression=`document.querySelector('button.dropdownButton-dm1wtgNn').click(); 'opened'`)
+ui_evaluate(expression=`window.__openDD()`)
 ```
 
-Call 2:
+Call 2 (or just `window.__pickIdx(8)` if helpers are installed):
 ```javascript
-ui_evaluate(expression=`(function(){var d=document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');d[8].click();return 'clicked:'+d[8].textContent.trim();})()`)
+ui_evaluate(expression=`(function(){var d=document.querySelectorAll('div[class*="middle-"][class*="hasTitle-"]');d[8].click();return 'clicked:'+d[8].textContent.trim();})()`)
 ```
 
 Expected return: `clicked:<target name>`. If you get `Cannot read properties of undefined (reading 'click')`, the dropdown closed between calls — retry.
