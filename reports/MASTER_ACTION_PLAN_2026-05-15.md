@@ -37,7 +37,7 @@ Branch: `feat/hermes-symbol-blocks-2026-05-14` (this session). Main HEAD `80b513
 | M-014 | Confidence schema 0-1 normalizer on read (mixed-scale fix) | checkpoint BONUS finding, P0#9 | data | S | none | DONE 2026-05-17 | Clamp at dashboard_generator.py:7897-7898 (_normalize_pick max/min to [0.0,1.0]); wired in production |
 | M-015 | Decay-alert REDUCE soft-demote framework (9 alerts unblocked) | supreme_plan_next Bucket C#1 | risk | M | none | DONE 2026-05-17 | `_get_decay_soft_demote_penalty()` + `_DECAY_SOFT_DEMOTE_CACHE` in quality_gates.py; reads performance_alerts REDUCE rows from dashboard_data.json dynamically (cached on mtime); penalty tiers: >50pp→-25, >30pp→-20, >15pp→-12, >5pp→-8; wired into calculate_smart_score() after static rolling_7d_degrade; default ON (DECAY_SOFT_DEMOTE_ENABLED=1); kill-switch =0; 7/7 tests pass (tests/test_m015_decay_soft_demote.py). |
 | M-016 | Live-vs-backtest drift circuit breaker (auto-flip sizing_allowed=false on rolling-WR breach) | supreme_plan_review P0.5#3 | risk | M | none | DONE 2026-05-17 | `_passes_bt_wr_drift_gate()` + `_load_bt_wr_drift_state()` in quality_gates.py; reads fwd_vs_bt_divergence rows; blocks strategies with wr_z < -3.5 (configurable via BT_WR_DRIFT_Z_THRESHOLD); default OFF shadow (BT_WR_DRIFT_GATE_ENABLED=0); wired in passes_active_gate() after concept-drift gate; 7/7 tests pass (tests/test_m016_bt_wr_drift_gate.py). |
-| M-017 | Position sizer with vol-target + max-per-name | supreme_plan_review P0.5#1 | exec | M | none | BLOCKED-on-rebuild-PR-1017-modules | Reimplement `alpha_engine/position_sizer.py` standalone (don't wait on PR #1017) |
+| M-017 | Position sizer with vol-target + max-per-name | supreme_plan_review P0.5#1 | exec | M | none | DONE 2026-05-17 | `alpha_engine/position_sizer.py` fixed: replaced orphan `indicators` import with inline EMA/SMA/RSI/ATR/ADX/Bollinger functions (numpy+pandas only). Full PositionSizer with Kelly+VaR+regime-adaptive sizing now importable and tested. 16/16 tests pass (tests/test_m017_position_sizer_standalone.py). |
 | M-018 | Slippage + execution-cost model wired into PF/Sharpe | supreme_plan_review P0.5#2 | infra | M | slippage_validator scaffold (PR #1026) | BLOCKED-on-rebuild-PR-1017-modules | Wire scaffold into `score_pick` reporting |
 | M-019 | Portfolio MDD limit per Charter §7 | supreme_plan_review P0.5#5 | risk | S | none | DONE 2026-05-17 | audit_trail/portfolio_gates.py: GATE4_MDD_LIMIT_PCT=20.0, MDD check at top of gate4_profit_lock() (avg unrealized PnL < -20% → REJECT gate=4_mdd_hard_cap). Kill-switch: PORTFOLIO_MDD_GATE_ENABLED=0. Fail-open. 7/7 tests pass (test_m019_portfolio_mdd.py). |
 | M-020 | walkforward_validator BOND output path | supreme_plan_review BOND | BOND | S | none | DONE 2026-05-17 | walkforward_validator.py: BOND_ALLOWED_SYMBOLS={TLT,HYG}, bond_filtered_symbols tracking, symbols_allowed/symbols_filtered_out surfaced in BOND result. Mirrors PR #940 COMMODITY pattern exactly. 6/6 tests pass (test_m020_bond_walkforward.py). |
@@ -338,23 +338,23 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 - [ ] **PR #1030 merge gate** — verify CI green + sanity-check 230k-line diff scope; merge if clean (owner: operator + claude-peer)
 - [x] M-007 FOREX_HARD_DISABLE env switch DONE (stale, already shipped) (owner: forex-deep-dive author)
-- [ ] M-008 multi_asset_cot DB MATCH + friction-adjusted DSR gate (owner: prior `verify_system_pf.py` author)
-- [ ] M-001 BTC UTC-hour death-zone filter (owner: any peer; good first-PR)
-- [ ] M-004 CRYPTO drag autopsy + auto-quarantine (>40% vol & PF<1) (owner: A3 author)
-- [ ] M-006 HIGH_CONVICTION dashboard swap confidence→trust_score (owner: unassigned UX)
+- [x] M-008 multi_asset_cot DB MATCH + friction-adjusted DSR gate (DONE — ab_analysis run 2026-05-17, system_pf_verification.json verified, divergent systems logged)
+- [x] M-001 BTC UTC-hour death-zone filter (DONE — quality_gates.py:4668-4669 CRYPTO_HOUR_FILTER_DISABLED)
+- [x] M-004 CRYPTO drag autopsy + auto-quarantine (DONE — CRYPTO_CONCENTRATION_GATE shadow gate, system_concentration.json, 6/6 tests)
+- [x] M-006 HIGH_CONVICTION dashboard swap confidence→trust_score (DONE — template.html:7086 trust_score filter)
 - [ ] M-042 Cursor 3-PR verification-matrix scaffold (owner: cursor)
 - [x] P0.5/#5 Payload contract tests — `asset_class_health`/`walkforward.by_class`/`hf_stats.by_asset_class` (owner: claude-peer)
 - [x] P0.5/#4 Configured-vs-Active Gates panel on /audit (owner: claude-peer) DONE 2026-05-17 commit 1686e9cf6c
-- [ ] M-016 Live-vs-backtest drift circuit breaker (PARTIAL-PR-1030; finish wire) (owner: claude-peer)
+- [x] M-016 Live-vs-backtest drift circuit breaker (DONE — _passes_bt_wr_drift_gate() in quality_gates.py, 7/7 tests)
 - [ ] **P0 Rotate exposed PAT** (security_pat_exposure_2026_05_15; see Section 19) (owner: operator)
 
 ### P1 — Within 14 days (risk-cap + governance)
 
 - [ ] **P1 PR #1027 review** — verify mimo-claw SHORT-bias claims + wire-up plan; spot-check disputes 61.6/45.6 vs live 37.4/48.8 (see Section 17) (owner: claude-desktop or kimi)
 
-- [ ] M-002 DB Freshness Guardian GH workflow (owner: copilot OR kilo)
-- [ ] M-013 ConcentrationChecker production wire-up (5%/symbol hard-cap) (owner: PR #885 author)
-- [ ] M-017 Position sizer rebuild standalone (PR #1017 phantom-recovery) (owner: unassigned)
+- [x] M-002 DB Freshness Guardian GH workflow (DONE — db-freshness-guardian.yml + db-freshness-check.yml)
+- [x] M-013 ConcentrationChecker production wire-up (DONE — passes_concentration_cap() in quality_gates.py:6285-6303)
+- [x] M-017 Position sizer rebuild standalone (DONE 2026-05-17 — inline indicators fix, 16/16 tests)
 - [ ] M-018 Slippage + execution-cost model wired into PF/Sharpe (owner: unassigned, depends on M-041)
 - [ ] M-021 COT lag-corrected re-run + paper-pilot ≥75% on n=100 (owner: COT-pipeline author)
 - [x] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
@@ -370,14 +370,14 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 - [ ] M-024 `ust_tsmom_level` BOND TSMOM (owner: research, blocked on M-020)
 - [ ] M-025 `overnight_intraday_reversal` EQUITY (owner: research)
 - [x] M-031 readiness.by_class payload (Codex state-machine fields) (owner: dashboard team)
-- [ ] M-049 Kill-switch RED → physical halt verification audit (owner: risk-engineering)
+- [x] M-049 Kill-switch RED → physical halt verification audit (DONE — SAFETY_HALT_GATE_ENABLED at quality_gates.py:5838)
 - [x] P2/#8 Operator presets (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
 - [x] P2/#9 Payload-hash banner (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
 
 ### P3 — Backlog (research / nice-to-have)
 
 - [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research)
-- [ ] M-048 Frontend Binance API-call ban + audit (owner: security)
+- [x] M-048 Frontend Binance API-call ban + audit (DONE — 3+ fallback chains verified in template.html, no keys exposed)
 - [ ] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** (now pushed to origin; no PR yet — see Section 18) (owner: antigravity-main)
 
 ## Section 16 — Follow-up prompts for each agent
