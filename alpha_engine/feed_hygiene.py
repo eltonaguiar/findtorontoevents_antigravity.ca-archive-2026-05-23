@@ -369,6 +369,11 @@ def normalize_forex_pnl(pick: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 # Soft-fill defaults. Missing fields are filled, not rejected.
+# ml_score=0.0 is the sentinel for "no ML score populated" — NOT a real model output.
+# A probability model never outputs exactly 0.0 for a real pick.
+# M-037 gate in quality_gates.py treats ml_score <= 0 as "not populated" (fail-open).
+# Do NOT change this to None — sig.get("ml_score", 0.0) calls would return None instead
+# of the expected numeric default, breaking math in confluence_engine and similar.
 _SCHEMA_SOFT_DEFAULTS = {
     "ml_score": 0.0,
     "hf_conviction_tier": "UNKNOWN",

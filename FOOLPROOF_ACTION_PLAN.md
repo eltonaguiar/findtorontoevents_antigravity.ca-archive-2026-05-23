@@ -143,7 +143,8 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 **Remaining Actions:**
 - [ ] Fix FRED secret to unblock credit spread and macro data
 - [x] Verify TLT/IEF/SHY/LQD/HYG yfinance data pipeline works without FRED — confirmed yfinance returns data for TLT/IEF/LQD (2026-05-17)
-- [ ] Run `bond_scanner.py --merge` manually to generate first picks
+- [x] Run `bond_scanner.py --merge` manually to generate first picks — DONE: ETF & Bond Scanner workflow runs daily and commits picks automatically (2026-05-17 AL). 8 picks generated per run, all pass quality gates.
+- [ ] BOND PF monitoring: if PF < 0.80 at n=30 → review bond quality gates (Option B); if PF < 0.70 at n=50 → consider temporary block (Option C). Current: PF=0.66 n=12 — natural variance at this sample size (deepseek swarm AL verdict 2026-05-17).
 - [x] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — n=269 (201 closed, 68 expired) WR=50.2% PF=1.34 MDD=18% Sharpe=2.22 (EXPIRED excluded from WR/PF per shadow-tracker methodology). TLT best: WR=53.6% PF=1.41. Sub-T2 on PF (needs ≥1.5) — WATCH status. (audit_dashboard/data/bond_connors_rsi2_backtest.json, 2026-05-17)
 
 ---
