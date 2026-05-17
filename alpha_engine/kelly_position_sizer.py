@@ -576,6 +576,43 @@ def compute_position_size(
 
 
 # ---------------------------------------------------------------------------
+# Tiered conviction sizing (2026-05-17, swarm recommendation)
+# ---------------------------------------------------------------------------
+
+def equity_conviction_multiplier(score: float) -> float:
+    """Return a sizing multiplier for EQUITY picks based on conviction score.
+
+    Concentrates capital in high-conviction picks to push PF toward T1 (>2).
+    Applied on top of the base Kelly fraction. Env-gated: EQUITY_CONVICTION_TIERS=1.
+
+    Tiers (configurable via EQUITY_CONVICTION_TIER_* env vars):
+      HIGH  (score > 80): 1.5x — strong forward-validated signal
+      MED   (score 60-80): 1.0x — standard sizing
+      LOW   (score < 60):  0.5x — half-size for lower-conviction picks
+
+    Returns 1.0 (no change) when EQUITY_CONVICTION_TIERS != "1" or on any error.
+    """
+    try:
+        import os
+        if os.environ.get("EQUITY_CONVICTION_TIERS", "0") != "1":
+            return 1.0
+        from alpha_engine.config import (
+            EQUITY_CONVICTION_TIER_HIGH_SCORE,
+            EQUITY_CONVICTION_TIER_HIGH_MULT,
+            EQUITY_CONVICTION_TIER_MED_SCORE,
+            EQUITY_CONVICTION_TIER_MED_MULT,
+            EQUITY_CONVICTION_TIER_LOW_MULT,
+        )
+        if score >= EQUITY_CONVICTION_TIER_HIGH_SCORE:
+            return float(EQUITY_CONVICTION_TIER_HIGH_MULT)
+        if score >= EQUITY_CONVICTION_TIER_MED_SCORE:
+            return float(EQUITY_CONVICTION_TIER_MED_MULT)
+        return float(EQUITY_CONVICTION_TIER_LOW_MULT)
+    except Exception:
+        return 1.0  # fail-open: no tiering if config unavailable
+
+
+# ---------------------------------------------------------------------------
 # Self-test / __main__
 # ---------------------------------------------------------------------------
 

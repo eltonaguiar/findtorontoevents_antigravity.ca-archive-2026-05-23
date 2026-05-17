@@ -329,6 +329,17 @@ EQUITY_KELLY_FRACTION = 0.25  # quarter-Kelly
 EQUITY_MAX_POSITION_PCT = 0.02  # 2% account max per pick ($200 per $10k)
 EQUITY_DD_HALT_THRESHOLD = 0.30  # pause all sizing if 30-day drawdown > 30%
 
+# Tiered conviction sizing for EQUITY (2026-05-17, swarm recommendation)
+# Concentrates capital in higher-conviction picks to push PF 1.65 → 2.0+
+# Applied as a multiplier on top of EQUITY_KELLY_FRACTION base size.
+# Tiers: high (score>80) = 1.5x, medium (60-80) = 1.0x, low (<60) = 0.5x
+# Env-gated: EQUITY_CONVICTION_TIERS=1 (default OFF until shadow validates)
+EQUITY_CONVICTION_TIER_HIGH_SCORE: int = 80   # score threshold for high tier
+EQUITY_CONVICTION_TIER_HIGH_MULT: float = 1.5  # 1.5x base Kelly
+EQUITY_CONVICTION_TIER_MED_SCORE: int = 60    # score threshold for medium tier
+EQUITY_CONVICTION_TIER_MED_MULT: float = 1.0  # 1.0x base Kelly
+EQUITY_CONVICTION_TIER_LOW_MULT: float = 0.5  # 0.5x base Kelly (< med threshold)
+
 def min_elite_score_for(asset_class: str | None) -> int:
     """Return the per-asset-class elite-score floor, with sensible fallback.
 
