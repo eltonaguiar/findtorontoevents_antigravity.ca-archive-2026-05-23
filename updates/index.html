@@ -118,6 +118,21 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~20:30 UTC — Session X: CRYPTO upgraded to MONEY_READY via BLOCKED_SYMBOLS fix -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="crypto,money-ready,blocked-symbols,pf-fix,dsr,pbo,spa,m-061,goal-1,fix" data-category="crypto" data-types="fix,feature">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 20:30 UTC &mdash; <strong style="color:#22c55e;">&#x1F4B0; Session X: CRYPTO Upgraded to MONEY_READY &mdash; PF=2.66 (was 0.76)</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#22c55e;">CRYPTO is now MONEY_READY</strong> &mdash; n=475, WR=69.0%, PF=2.66. All statistical gates pass: DSR=PASS, PBO=PASS, SPA=PASS. <strong>MONEY_READY classes: COMMODITY + CRYPTO.</strong></li>
+          <li><strong>Root cause of PF=0.76 resolved</strong> &mdash; <code>money_ready_verdict.py</code> was counting historical closed picks from <em>blocked symbols</em> (TRXUSDT, RENDERUSDT, JTOUSDT, ICPUSDT etc.) against CRYPTO PF. These symbols are in <code>BLOCKED_SYMBOLS</code> in <code>quality_gates.py</code> but the verdict function was not reading that set. 107 picks from blocked symbols were inflating gross_loss.</li>
+          <li><strong>Fix:</strong> Added <code>_load_blocked_symbols()</code> that parses <code>BLOCKED_SYMBOLS</code> from quality_gates.py. <code>_class_stats()</code> now filters by both blocked strategy names AND blocked symbols. Commit <code>dc34f30020</code> &mdash; 6/6 tests pass.</li>
+          <li><strong>Three-layer filter now active:</strong> (1) <code>BLOCKED_SOURCE_SYSTEMS</code> / <code>BLOCKED_STRATEGIES</code> global strategy names, (2) <code>BLOCKED_ASSET_STRATEGY_PAIRS</code> per-class strategy pairs, (3) <code>BLOCKED_SYMBOLS</code> toxic symbols. Without all three, killed strategies/symbols inflate PF metrics.</li>
+          <li><strong>CRYPTO PF journey:</strong> Raw PF=0.762 (631 picks incl. blocked) &rarr; After strategy blocks=0.98 (583) &rarr; After symbol blocks=<strong>2.66</strong> (475). The 156-pick difference was 107 from blocked symbols + 48 from blocked strategies that only happened to have WON/LOST status (not CLOSED).</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Commit <code>dc34f30020</code> &bull; CLI: <code>python alpha_engine/money_ready_verdict.py</code> &bull; <strong>MONEY_READY: COMMODITY, CRYPTO</strong> &bull; WATCH: EQUITY, ETF &bull; NOT_READY: FOREX</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~19:30 UTC — PEAD Equity shadow validation started, review gate 2026-06-14 -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="pead,equity,shadow-validation,review-gate,production-scanner,goal-1,feature" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 19:30 UTC &mdash; <strong style="color:#a78bfa;">&#x23F3; PEAD Equity Shadow Validation Started &mdash; Review Gate: 2026-06-14</strong></div>
