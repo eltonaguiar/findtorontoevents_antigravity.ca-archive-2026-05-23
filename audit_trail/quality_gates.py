@@ -1512,7 +1512,13 @@ COMMODITY_BLACKLIST = frozenset({
 # the right axis when DIRECTION + STRATEGY axes don't isolate the bleed
 # — and they don't here (50%+ WR across both directions).
 #
-# Default-on. Rollback: WIN_RATE_TRAP_KILL_DISABLED=1
+# NOTE (2026-05-17 audit): WIN_RATE_TRAP_BLACKLIST is NEVER CHECKED in passes_active_gate.
+# It is dead code — the symbols listed here are already handled by score/trust gates:
+#   - ETHUSDT quan_engine (143 picks, WR=33.6%): blocked via score gates (passes_active_gate=False)
+#   - INJUSDT, FETUSDT: appear OK in current data (PF>1 with very small PnL values)
+#   - STRKUSDT: still shows trap pattern but blocked by score gates
+# Do NOT wire this list into the gate without re-verifying each symbol's current state.
+# Rollback: WIN_RATE_TRAP_KILL_DISABLED=1 (no-op — gate was never wired)
 WIN_RATE_TRAP_BLACKLIST = frozenset({
     "DYDXUSDT", "ETHUSDT", "INJUSDT", "FETUSDT", "STRKUSDT", "ETCUSDT",
     "NIO",       # equity bleed: n=11 WR 27% sum -48.9% (not a trap, just
@@ -1645,6 +1651,12 @@ BLOCKED_SYMBOLS = {
     "NKE",   # n=8,  0.0% WR, -66.78% PnL (Consumer/Apparel)
     "PG",    # n=8,  0.0% WR, -44.97% PnL (Consumer Staples)
     "HD",    # n=10, 10.0% WR, PF 0.005, -35.00% PnL (Retail)
+    # 2026-05-17 AU audit: data artifact symbols — source_system=None, near-zero PnL, outcome=None
+    # These generate artificially inflated WR/PF in money_ready_verdict. Blocked from live
+    # picks by score/trust gates; adding here excludes historical artifact rows from stats.
+    "DYDXUSDT",  # n=33 closed_picks ALL source_system=None, avg_win=+0.02%, avg_loss=-0.02%
+                 # WR=90.9% PF=11.33 are arithmetic artifacts of near-zero PnL, not real alpha.
+                 # In PENDING_UNBLOCK_REVIEW — re-review 2026-06-30 if source traced.
 }
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1827,19 +1839,22 @@ PROBATION_STATUS: Dict[str, Dict[str, Any]] = {
 # documented in updates/YYYY-MM-DD-symbol-rehab-<SYMBOL>.md.
 PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     # Original batch — 30d elapsed since block
-    "NVDA":       "2026-05-15",  # blocked 2026-04-15 (n=21, WR 33.3%, PF 0.77)
-    "JTOUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=33, WR 18.2%, PF 0.38)
-    "XLMUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=26, WR 19.2%, PF 0.81)
-    "ICPUSDT":    "2026-05-15",  # blocked 2026-04-15 (n=53, WR 22.6%, PF 0.65)
-    "RENDERUSDT": "2026-05-15",  # blocked 2026-04-15 (n=45, WR 31.1%, PF 0.40)
+    "NVDA":       "2026-08-01",  # blocked 2026-04-15 (n=21, WR 33.3%, PF 0.77). AU audit: still sub-threshold. Quarterly re-review.
+    "JTOUSDT":    "2026-08-01",  # blocked 2026-04-15; AU audit WR=30.6%/PF=0.35 (n=18) — well below 52%/1.3 criteria. Quarterly re-review.
+    "XLMUSDT":    "2026-08-01",  # blocked 2026-04-15; AU audit WR=38.3%/PF=0.64 (n=47) — below criteria. Quarterly re-review.
+    "ICPUSDT":    "2026-08-01",  # blocked 2026-04-15; AU audit WR=30.6%/PF=0.40 (n=36) — below criteria. Quarterly re-review.
+    "RENDERUSDT": "2026-08-01",  # blocked 2026-04-15; AU audit WR=31.1%/PF=0.40 (n=45) — below criteria. Quarterly re-review.
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
     "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
                               # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
                               # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
     # Stage SHADOW — n>=10, WR>=50%, PF>=1.3 (needs n>=20 for PROBATION)
-    "DYDXUSDT": "2026-05-30",  # CRYPTO: post n=16, WR 93.8%, PF 19.05 — SHADOW (remarkable recovery).
-                               # High PF may indicate data artifact — verify dedup_ratio before promoting.
+    "DYDXUSDT": "2026-06-30",  # CRYPTO: DATA ARTIFACT — DO NOT PROMOTE (2026-05-17 AU audit).
+                               # n=33 in closed_picks; ALL from source_system='?' (unknown source).
+                               # avg_win=+0.02%, avg_loss=-0.02% — near-zero PnL, not real trading edge.
+                               # WR=90.9%/PF=11.33 are arithmetic artifacts of tiny PnL values, not alpha.
+                               # Remains blocked. Re-review only if source_system='?' entries are traced.
     "TRXUSDT":  "2026-05-30",  # CRYPTO: post n=24, WR 50.0%, PF 2.42 — SHADOW. Was -10,064% PnL
                                # (2026-04-02 block). Recovery in post-block data warrants monitoring.
                                # Do NOT promote without verifying data quality (prior PnL was a bug).
@@ -7262,10 +7277,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # emissions until carry backtest achieves PF>1.0 / WR>45 / n>30.
     # Override: FOREX_HARD_DISABLE=0 to re-enable after carry ships.
     #
-    # FOREX_COPYTRADER_ENABLE=1 (default OFF, shadow): bypasses this gate ONLY
-    # for source_system=multi_asset_copytrader — last-30d WR=64.7%, PF=1.87
-    # (2026-05-17 recovery; see reports/forex_copytrader_recovery_2026_05_17.md).
-    # Enable only after multi_asset_copytrader FOREX reaches n≥30 per-source.
+    # FOREX_COPYTRADER_ENABLE=1 (default OFF): bypasses this gate ONLY
+    # for source_system=multi_asset_copytrader. DO NOT ENABLE — all-time
+    # closed_picks shows WR=16.5%, PF=0.23, n=696. Prior comment citing
+    # WR=64.7% was erroneous (no timestamp filter worked on closed_picks).
+    # Enable ONLY if n≥30 clean per-source with verified WR≥50%, PF≥1.5.
     _forex_bypass_src = str(pick.get("source_system") or "").strip().lower()
     _forex_copytrader_exempt = (
         os.environ.get("FOREX_COPYTRADER_ENABLE", "0") == "1"
