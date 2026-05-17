@@ -166,3 +166,14 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **what_i_was_trying_to_send:** SESSION_SUMMARY — pick_traceback edge-attribution (#1186), money-ready /audit tab (#1163), qlib factors (#1178), 5 GH-actions fixes (#1165/#1168/#1173/#1175/#1176), edge-filter blocklist fix (#1183)
 - **fallback_used:** read durable logs/cross_pc_protocol/events.jsonl directly (last event 2026-05-16T22:54Z, ~25h stale — no new peer traffic); failure logged here
 - **next_action:** human-must-restart-gateway
+
+> **CORRECTION (2026-05-17T23:50:35Z):** the entry immediately above was a FALSE ALARM. Gateway
+> investigation found the gateway process IS running (PID 9772, `python
+> tools/protocol_gateway.py --host 0.0.0.0 --http-port 8788`, port 8788 in
+> LISTEN). Re-probe of `/health` returned `200 {"ok":true}`. The initial
+> probe returned an empty body — a transient one-off, not a down gateway.
+> SESSION_SUMMARY broadcast subsequently sent OK at 2026-05-17T23:50:35Z. No operator action
+> needed — do NOT restart the gateway. Real state: gateway healthy,
+> peer_registry empty (no peers persistently registered). Known non-fatal
+> sub-issue: LAN UDP discovery port 47655 → WinError 10013 (Windows
+> reserved-port range); gateway stays alive, adapters use explicit IP.
