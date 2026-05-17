@@ -14,3 +14,9 @@ arch>=7.0.0
 # Data fetching + CI test dependencies
 fredapi>=0.5.1
 pandas-datareader>=0.10.0
+
+# yfinance — primary OHLCV source for 153 equity/ETF/bond/futures/
+# commodity modules (alpha_engine/*.py). It was UNDECLARED: every CI job
+# that pip-installs requirements.txt then ran a yfinance scanner hit
+# ImportError (root cause of the ETF/Bond scanners emitting 0 picks).
+yfinance>=0.2.50
