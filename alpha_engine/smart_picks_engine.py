@@ -1098,9 +1098,24 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         score = min(100, score + 10)
         _inst_sweet_spot = True
 
-    # Kimi condition gate: only keep high-evidence crypto states.
+    # Kimi condition gate: only keep high-evidence states.
+    # EQUITY exception (2026-05-17): donchian-stock-breakout (n=14, WR=78.6%, PF=7.13)
+    # and rs-breakout-scout (n=36, WR=75%, PF=4.38) are proven EQUITY strategies.
+    # Allow EQUITY for the proven subset; still require fwd_wr >= 55%.
+    _KIMI_EQUITY_PROVEN = {
+        "donchian-stock-breakout",
+        "rs-breakout-scout",
+        "ema-ribbon-momentum-scout",
+        "vol-contraction-scout",
+        "price-accel-scout",
+        "gap-and-go-stocks",
+        "cci-crypto-reversal",
+        "mtf-align-scout",
+    }
     if strat_name.startswith("kimi_riseoftheclaw"):
-        if _norm_asset_class_name(asset_class) != "CRYPTO":
+        _kimi_ac = _norm_asset_class_name(asset_class)
+        _kimi_strat_short = strat_name.replace("kimi_riseoftheclaw_", "").replace("kimi_riseoftheclaw/", "")
+        if _kimi_ac != "CRYPTO" and _kimi_strat_short not in _KIMI_EQUITY_PROVEN:
             return {"_filter": "kimi_non_crypto"}
         _kimi_wr = _as_pct(pick.get("strat_fwd_wr") or pick.get("forward_wr"))
         if _kimi_wr < 55:

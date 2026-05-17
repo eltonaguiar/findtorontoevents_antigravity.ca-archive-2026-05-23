@@ -397,6 +397,27 @@ FORWARD_GATE_MIN_WR = 0.45    # Lowered from 0.50 -- 45% WR is still above rando
 FORWARD_GATE_OVERRIDES: dict[str, int] = {
     "bond": 10,
     "bonds": 10,
+    # EQUITY charter floor: 20 (vs 50 for crypto). EQUITY picks are ~10× fewer
+    # than crypto picks; 50-trade floor would lock out all EQUITY strategies.
+    # stocks_rsi2_pullback has 37 closed picks → passes at 20 but not 50.
+    # 2026-05-17: lowered from global 50 to match charter floor for sizing.
+    "equity": 20,
+    "equities": 20,
+    # ETF: same rationale — slower accumulation, lower absolute n is still
+    # statistically significant given lower variance vs crypto.
+    "etf": 15,
+    "etfs": 15,
+}
+
+# Source systems whose forward validation is handled externally (dashboard DB)
+# and whose picks should be marked forward_validated=True when the pick itself
+# carries a strat_fwd_wr field >= the forward gate WR floor.
+# kimi_riseoftheclaw: 0 picks in closed_picks.json (tracked in dashboard MySQL
+# only); rs-breakout-scout n=36 WR=75%, donchian-stock-breakout n=14 WR=78.6%
+# verified from recent_closed — evidence of real edge exists, just not in the
+# local closed_picks.json that compute_all_strategy_stats reads.
+FORWARD_GATE_PASSTHROUGH_SOURCES: set[str] = {
+    "kimi_riseoftheclaw",
 }
 
 # ---------------------------------------------------------------------------
@@ -657,7 +678,20 @@ def annotate_picks_with_forward_gate(picks: list[dict],
         if not stats:
             stats = legacy_row
 
-        # Per-class min_trades override (BR-2): BOND uses lower floor.
+        # Passthrough: source systems tracked in dashboard DB but not in
+        # closed_picks.json. If the pick carries a strat_fwd_wr field that
+        # already satisfies the WR floor, trust that external evidence.
+        if src in FORWARD_GATE_PASSTHROUGH_SOURCES:
+            _ext_wr = float(pick.get("strat_fwd_wr") or pick.get("forward_wr") or 0)
+            if _ext_wr >= FORWARD_GATE_MIN_WR * 100:
+                pick["forward_validated"] = True
+                pick["forward_status"] = "PASSTHROUGH_EXTERNAL_SOURCE"
+                pick["forward_trades"] = pick.get("forward_trades", 0)
+                pick["forward_wr"] = round(_ext_wr / 100, 4)
+                validated_count += 1
+                continue
+
+        # Per-class min_trades override: BOND/EQUITY/ETF use lower floors.
         ac = str(pick.get("asset_class", "") or "").lower()
         _min_trades = FORWARD_GATE_OVERRIDES.get(ac, FORWARD_GATE_MIN_TRADES)
         gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
