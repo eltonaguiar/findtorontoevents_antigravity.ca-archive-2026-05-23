@@ -213,6 +213,10 @@ jobs:
           PCG5_ENFORCE: "1"
           # M-042: COMMODITY SHORT-only gate (cta_replicator LONG WR=0%, multi_asset_cot/copytrader SHORT WR=77%)
           COMMODITY_SHORT_ONLY: "1"
+          # A1 meta-label shadow gate — shadow mode ONLY (verdict logged, not enforced)
+          # Model: random_forest AUC=0.5795 on 941 post-resolver-v2.1 closed picks (2026-05-17)
+          # Enforce gate pending 7-day shadow accumulation review
+          META_LABEL_GATE: "1"
         run: |
           echo "============================================"
           echo "  ALPHA ENGINE v2.0 - Premium Signal Service"

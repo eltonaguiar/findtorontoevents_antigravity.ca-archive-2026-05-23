@@ -35,6 +35,8 @@ jobs:
           PCG5_ENFORCE: "1"
           # M-042: COMMODITY SHORT-only (cta_replicator LONG WR=0%, LONG already hard-blocked)
           COMMODITY_SHORT_ONLY: "1"
+          # A1 meta-label shadow gate — shadow mode only (AUC=0.5795, 941 post-v2.1 picks)
+          META_LABEL_GATE: "1"
         run: |
           cd alpha_engine
           python smart_picks_engine.py || true
