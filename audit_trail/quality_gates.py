@@ -2556,6 +2556,12 @@ BLOCKED_DIRECTION_TRIPLES = {
     # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
     ("CRYPTO", "ml_enhanced_BTCUSDT_15m_D_ensemble_stack", "SHORT"),
     ("CRYPTO", "ml_enhanced_ADAUSDT_15m_D_ensemble_stack", "SHORT"),
+    # 2026-05-17 FUTURES classification audit (reports/futures_classification_audit_2026_05_17.md):
+    # multi_asset_copytrader on commodity futures =F symbols — 203 picks, WR=3%, PF=0.06.
+    # BUY n=147 WR=2.0%; SELL n=56 WR=5.4% — both directions catastrophic.
+    # Same symbols (CT=F, SI=F, HG=F) show WR=85.7% under COT strategies (COMMODITY class).
+    ("FUTURES", "multi_asset_copytrader", "LONG"),
+    ("FUTURES", "multi_asset_copytrader", "SHORT"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.

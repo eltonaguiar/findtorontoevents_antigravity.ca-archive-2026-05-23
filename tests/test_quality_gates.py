@@ -1846,6 +1846,14 @@ class TestBlockedDirectionTriples:
                 f"{strat} SHORT must be blocked (n=12 WR=17%)"
             )
 
+    def test_futures_multi_asset_copytrader_both_directions_blocked(self):
+        # 2026-05-17 FUTURES audit: BUY n=147 WR=2.0%, SELL n=56 WR=5.4% — catastrophic.
+        for direction in ("LONG", "SHORT"):
+            assert ("FUTURES", "multi_asset_copytrader", direction) in self._triples(), (
+                f"multi_asset_copytrader {direction} must be blocked for FUTURES "
+                f"(BUY WR=2.0% n=147, SELL WR=5.4% n=56)"
+            )
+
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""
         from audit_trail import quality_gates as qg
