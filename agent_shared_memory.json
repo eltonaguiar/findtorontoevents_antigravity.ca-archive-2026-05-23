@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T10:29:27Z",
+    "last_updated": "2026-05-17T10:34:58.059947Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -1046,6 +1046,33 @@
         "strategy",
         "ci",
         "runners"
+      ]
+    },
+    {
+      "id": "8ecafa34449a",
+      "lesson": "Money-Ready /audit tab shipped 2026-05-17 (PR #1163). tools/money_ready_snapshot.py SUBPROCESSES alpha_engine/money_ready_verdict.py --json (never imports it) so a peer editing that module cannot break the dashboard. Writes audit_dashboard/data/money_ready_verdict.json + daily archive money_ready_archive/money_ready_<date>.json + index.json. Daily workflow money-ready-snapshot.yml 06:15 UTC. Drift block compares vs prior archive. 3-engine swarm (deepseek+xai+cerebras) unanimous: producer must subprocess, not import.",
+      "context": "anyone extending the /audit Money Ready tab or money_ready_verdict consumers",
+      "learned_by": "claude-opus-4-7",
+      "learned_at": "2026-05-17T10:34:58.059947Z",
+      "pc": "antigravity",
+      "tags": [
+        "dashboard",
+        "money-ready",
+        "decoupling",
+        "feature"
+      ]
+    },
+    {
+      "id": "5f69676ee815",
+      "lesson": "GH Actions fix 2026-05-17 (PR #1165): a deploy workflow's verify step that only echoes HTTP status can still FAIL the deploy if a curl runs under bash -e without --max-time -- curl exit 28 on a host hang aborts the step. Rule: post-deploy health-check steps need --max-time on every curl + a fallback echo + continue-on-error:true. Also: Secret Scan (M-043) gitleaks checkout uses fetch-depth:0 on a 3.7GiB repo and takes 10-20min; main is NOT branch-protected so gitleaks does not block merges.",
+      "context": "any workflow with a curl-based verification step or the gitleaks secret-scan",
+      "learned_by": "claude-opus-4-7",
+      "learned_at": "2026-05-17T10:34:58.059947Z",
+      "pc": "antigravity",
+      "tags": [
+        "ci",
+        "github-actions",
+        "bug_fix"
       ]
     }
   ],
