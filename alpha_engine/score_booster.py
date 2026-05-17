@@ -541,6 +541,9 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     Memory project_clean_data_symbol_wr: 22 UTC = 61.2% WR (n>1000),
     08-09 UTC is a death zone. Kill-switch: CRYPTO_HOUR_FILTER=0.
 
+    BTC-specific symbols delegate to alpha_engine.btc_hour_filter for
+    more targeted penalties (wired 2026-05-17, M-070).
+
     Returns score adjustment (negative = penalty, positive = boost).
     """
     import os as _os_chf
@@ -549,6 +552,18 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     ac = str(pick.get("asset_class", "") or "").upper()
     if ac != "CRYPTO":
         return 0
+    # Delegate BTC symbols to the dedicated module (fail-open: falls through on ImportError).
+    try:
+        from alpha_engine.btc_hour_filter import btc_hour_score_adjustment
+        adj = btc_hour_score_adjustment(pick)
+        if adj != 0:
+            return adj
+        # adj == 0 means either non-BTC symbol or neutral hour; non-BTC falls through.
+        sym = str(pick.get("symbol") or "").upper()
+        if "BTC" in sym:
+            return 0  # BTC in neutral hour — no inline override needed
+    except ImportError:
+        pass
     try:
         from datetime import datetime, timezone
         ts_raw = pick.get("created_at") or pick.get("timestamp") or ""

@@ -81,5 +81,32 @@ def test_penalty_table_shape():
     assert 12 not in BTC_HOUR_PENALTIES
 
 
+def test_score_booster_delegates_btc_death_zone(monkeypatch):
+    # M-070 wiring: _apply_crypto_hour_filter delegates BTCUSDT hour 8 to btc_hour_filter (-12).
+    monkeypatch.setenv("CRYPTO_HOUR_FILTER", "1")
+    from alpha_engine.score_booster import _apply_crypto_hour_filter
+    pick = {
+        "asset_class": "CRYPTO",
+        "symbol": "BTCUSDT",
+        "created_at": "2026-05-17T08:30:00Z",
+    }
+    adj = _apply_crypto_hour_filter(pick)
+    # btc_hour_filter returns -12 for hour 8; inline would return -20. Confirm module wins.
+    assert adj == -12, f"expected -12 from btc_hour_filter delegation, got {adj}"
+
+
+def test_score_booster_non_btc_crypto_uses_inline(monkeypatch):
+    # Non-BTC CRYPTO (e.g. ETHUSDT) still uses the inline -20 penalty for hour 8.
+    monkeypatch.setenv("CRYPTO_HOUR_FILTER", "1")
+    from alpha_engine.score_booster import _apply_crypto_hour_filter
+    pick = {
+        "asset_class": "CRYPTO",
+        "symbol": "ETHUSDT",
+        "created_at": "2026-05-17T08:30:00Z",
+    }
+    adj = _apply_crypto_hour_filter(pick)
+    assert adj == -20, f"expected -20 inline penalty for non-BTC CRYPTO, got {adj}"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
