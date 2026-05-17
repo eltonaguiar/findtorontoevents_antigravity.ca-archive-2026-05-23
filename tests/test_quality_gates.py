@@ -1870,3 +1870,17 @@ class TestBlockedDirectionTriples:
         assert result is False, (
             "passes_active_gate must return False for COMMODITY/cta_cross_asset_tsmom/LONG"
         )
+
+
+def test_etf_rsi2_pullback_registered():
+    """etf_rsi2_pullback must appear in STRATEGY_SCORE_OVERRIDES so short-term
+    ETF picks are gated at the same floor as other academically-backed ETF
+    strategies (floor=30) rather than the default class floor.
+    """
+    from audit_trail.quality_gates import STRATEGY_SCORE_OVERRIDES, get_effective_min_score
+
+    assert "etf_rsi2_pullback" in STRATEGY_SCORE_OVERRIDES, (
+        "etf_rsi2_pullback missing from STRATEGY_SCORE_OVERRIDES — "
+        "short-term ETF picks will be silently gated at the wrong floor"
+    )
+    assert get_effective_min_score("etf_rsi2_pullback", "ETF") == 30

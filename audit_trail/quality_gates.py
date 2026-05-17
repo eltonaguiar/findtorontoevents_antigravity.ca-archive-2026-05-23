@@ -451,6 +451,7 @@ STRATEGY_SCORE_OVERRIDES: dict[str, int] = {
     "etf_sector_momentum": 30,
     "etf_risk_on_off": 30,
     "etf_trend_following": 35,
+    "etf_rsi2_pullback": 30,  # Short-term RSI2 mean-reversion (2-5 day hold)
     # BOND — conservative strategies, lower natural scores
     "bond_yield_momentum": 28,
     "bond_duration_rotation": 28,

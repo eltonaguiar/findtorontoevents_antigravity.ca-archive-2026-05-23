@@ -56,6 +56,7 @@ try:
         etf_risk_parity_rotation as etf_risk_on_off,
         etf_trend_following,
         etf_faber_tactical,
+        etf_rsi2_pullback,
     )
 except ImportError:
     from etf_strategies import (
@@ -64,6 +65,7 @@ except ImportError:
         etf_risk_parity_rotation as etf_risk_on_off,
         etf_trend_following,
         etf_faber_tactical,
+        etf_rsi2_pullback,
     )
 
 # Optional: yfinance for data fetching
@@ -88,6 +90,7 @@ STRATEGIES = [
     ("etf_risk_on_off", etf_risk_on_off),
     ("etf_trend_following", etf_trend_following),
     ("etf_faber_tactical", etf_faber_tactical),
+    ("etf_rsi2_pullback", etf_rsi2_pullback),
 ]
 
 
