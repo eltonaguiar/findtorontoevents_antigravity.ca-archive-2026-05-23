@@ -2725,6 +2725,14 @@ BLOCKED_DIRECTION_TRIPLES = {
     # Re-evaluate after n=20+ (est. 9 more picks). Binomial p<0.001 for WR=0 at n=11.
     ("COMMODITY", "cta_commodity_momentum_term", "LONG"),
     ("COMMODITY", "cta_commodity_momentum_term", "SHORT"),
+    # cta_replicator COMMODITY autopsy 2026-05-17: WR=0-19% PF=0.22 n=83
+    # (Oil CL=F n=47 WR=19.1%, Gas NG=F n=24 WR=0.0%, Corn ZC=F n=8 WR=0.0%)
+    # Both directions sub-floor (<45% charter). CT=F Cotton edge (WR=84-87%)
+    # is from cot_positioning / cftc_cot_commercial_signal — unaffected by this block.
+    # Defense-in-depth companion to BLOCKED_SOURCE_SYMBOL_PAIRS (CL=F/NG=F/ZC=F).
+    # Re-evaluate if non-CT=F picks accumulate n≥30 with WR≥50% in one direction.
+    ("COMMODITY", "cta_replicator", "LONG"),
+    ("COMMODITY", "cta_replicator", "SHORT"),
     # 2026-05-17 P1-1: ml_enhanced_*USDT_15m_D direction autopsy (closed_picks.json):
     # Both strategies emit SELL only. BTCUSDT n=12 WR=17% avg=-0.07%; ADAUSDT n=12 WR=17% avg=-0.09%.
     # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
