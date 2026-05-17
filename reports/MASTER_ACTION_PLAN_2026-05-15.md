@@ -337,14 +337,14 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 ### P0 — Ship this week (blocking class-promotion decisions)
 
 - [ ] **PR #1030 merge gate** — verify CI green + sanity-check 230k-line diff scope; merge if clean (owner: operator + claude-peer)
-- [ ] M-007 FOREX_HARD_DISABLE env switch (owner: forex-deep-dive author)
+- [x] M-007 FOREX_HARD_DISABLE env switch DONE (stale, already shipped) (owner: forex-deep-dive author)
 - [ ] M-008 multi_asset_cot DB MATCH + friction-adjusted DSR gate (owner: prior `verify_system_pf.py` author)
 - [ ] M-001 BTC UTC-hour death-zone filter (owner: any peer; good first-PR)
 - [ ] M-004 CRYPTO drag autopsy + auto-quarantine (>40% vol & PF<1) (owner: A3 author)
 - [ ] M-006 HIGH_CONVICTION dashboard swap confidence→trust_score (owner: unassigned UX)
 - [ ] M-042 Cursor 3-PR verification-matrix scaffold (owner: cursor)
-- [ ] P0.5/#5 Payload contract tests — `asset_class_health`/`walkforward.by_class`/`hf_stats.by_asset_class` (owner: claude-peer)
-- [ ] P0.5/#4 Configured-vs-Active Gates panel on /audit (owner: claude-peer)
+- [x] P0.5/#5 Payload contract tests — `asset_class_health`/`walkforward.by_class`/`hf_stats.by_asset_class` (owner: claude-peer)
+- [x] P0.5/#4 Configured-vs-Active Gates panel on /audit (owner: claude-peer) DONE 2026-05-17 commit 1686e9cf6c
 - [ ] M-016 Live-vs-backtest drift circuit breaker (PARTIAL-PR-1030; finish wire) (owner: claude-peer)
 - [ ] **P0 Rotate exposed PAT** (security_pat_exposure_2026_05_15; see Section 19) (owner: operator)
 
@@ -357,22 +357,22 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 - [ ] M-017 Position sizer rebuild standalone (PR #1017 phantom-recovery) (owner: unassigned)
 - [ ] M-018 Slippage + execution-cost model wired into PF/Sharpe (owner: unassigned, depends on M-041)
 - [ ] M-021 COT lag-corrected re-run + paper-pilot ≥75% on n=100 (owner: COT-pipeline author)
-- [ ] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
+- [x] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
 - [ ] M-044 Canonical gate-policy parity test (extend PR #1030 P0.2) (owner: cursor, blocked on #1030 merge)
-- [ ] P1/#6 Class state machine (owner: claude-peer OR yield)
+- [x] P1/#6 Class state machine (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
 - [ ] P1/#7 Net-of-cost slippage promotion gate (owner: claude-peer)
-- [ ] M-040 Hermes phantom-work guard: `verify_citations.py` before any 3+ swarm round (owner: claude-current)
+- [x] M-040 Hermes phantom-work guard: `verify_citations.py` before any 3+ swarm round (owner: claude-current)
 
 ### P2 — Within 30 days (alpha expansion + UX)
 
-- [ ] M-014 Confidence schema 0-1 normalizer (clamp pending; calibrator wired) (owner: claude-current)
+- [x] M-014 Confidence schema 0-1 normalizer (clamp pending; calibrator wired) (owner: claude-current)
 - [ ] M-022 `commodity_carry_momo_double_sort` opt-in sidecar (owner: research)
 - [ ] M-024 `ust_tsmom_level` BOND TSMOM (owner: research, blocked on M-020)
 - [ ] M-025 `overnight_intraday_reversal` EQUITY (owner: research)
-- [ ] M-031 readiness.by_class payload (Codex state-machine fields) (owner: dashboard team)
+- [x] M-031 readiness.by_class payload (Codex state-machine fields) (owner: dashboard team)
 - [ ] M-049 Kill-switch RED → physical halt verification audit (owner: risk-engineering)
-- [ ] P2/#8 Operator presets (owner: claude-peer)
-- [ ] P2/#9 Payload-hash banner (owner: claude-peer)
+- [x] P2/#8 Operator presets (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
+- [x] P2/#9 Payload-hash banner (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
 
 ### P3 — Backlog (research / nice-to-have)
 
