@@ -118,6 +118,17 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~10:00 UTC — CI failures fixed, EdgeConcentrator shipped, FOREX mutation analysis -->
+    <div class="update-entry" style="--dot-color: #6366f1;" data-tags="ci,crypto,forex,commodity,edge-concentrator,quality-gates,m-036,mutation-analysis,swarm-review,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 10:00 UTC &mdash; <strong style="color:#6366f1;">&#x1F6E1; CI Green: 4821 Tests Pass + EdgeConcentrator + FOREX Mutation Analysis</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;"><strong>35 pre-existing CI failures</strong> fixed across three test files. Root causes: (1) M-036 gate hard-blocks <code>direction="BUY"</code> for CRYPTO (PF=0.38 vs LONG PF=3.14 &mdash; empirically verified); (2) new CRYPTO source-consensus floor requires <code>source_systems&ge;3</code>; (3) CRYPTO_HIGH_CONF_GUARD (threshold 0.90) is a separate gate from M-034 &mdash; isolated tests now target the right gate. Full suite: <strong>4821 passed, 0 failed</strong>.</p>
+        <p style="margin:0 0 10px;"><strong style="color:#a78bfa;">EdgeConcentrator shipped</strong> (<code>alpha_engine/edge_concentrator.py</code>) as opt-in sidecar (<code>EDGE_CONCENTRATOR_ENABLED=1</code>). 5-layer post-scoring gate: auto-pause (7-day rolling PF&lt;1.0), TTL capacity (max 3 concurrent), regime router (BEAR=SHORT-only), Spearman IC (20-day rolling), strategy tier (n&ge;20, WR&gt;50%, PF&gt;1.30). IC burn-in defaults to WARN+pass; set <code>IC_BURN_STRICT=1</code> for hard-block. Two toxic CRYPTO systems blocked: <code>spot_perp_basis_arb</code> (PF=0.62) and <code>super consensus</code> (WR=22.3%).</p>
+        <p style="margin:0 0 10px;"><strong style="color:#34d399;">FOREX Mutation Analysis</strong> complete (<code>reports/FOREX_mutation_analysis_2026_05_17.md</code>). Key finding: <strong>FOREX LONG WR=15.0%, PF=0.20</strong> (n=713) is the class killer; <strong>FOREX SHORT WR=60.3%, PF=1.74</strong> (n=219) is T2-grade. All major LONG losers already gated via BLOCKED_DIRECTION_TRIPLES + PERMANENTLY_KILLED_STRATEGIES. FOREX SHORT-only live flow now in effect &mdash; dashboard stats will improve as stale LONG picks expire.</p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>Also:</strong> PR #1125 opened to correct COMMODITY COT direction (SHORT not LONG per Grok Comet audit: COT SHORT WR=62.1%/PF=1.85 vs COT LONG WR=33%/PF=0.14). Swarm review (deepseek + kilo) validated all work. Session agentmemory updated.</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~08:30 UTC -- ETF/Bond CI scanner pipeline fixed end-to-end + 6 undeclared deps -->
     <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="etf,bond,ci-pipeline,yfinance,requirements,failover,tiingo,polygon,llm7,oi-change,transcript-scanner,infra,goal-1,fix,feature" data-category="infra" data-types="fix,feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 08:30 UTC &mdash; <strong style="color:#22d3ee;">&#x1F527; ETF/Bond CI Scanner Pipeline Fixed End-to-End</strong></div>
