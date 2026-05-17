@@ -249,6 +249,41 @@ BANNED_SYSTEMS = {
     "combined_confidence",  # 52.2% WR, PF 0.28, n=23 — kills wins, bleeds on losses
 }
 
+# ── Crypto Strategy-Family Filter (2026-05-16 Kimi CLI Audit) ──────
+# L4 audit (2026-05-16) proved that CRYPTO scoring is *inversely* correlated
+# with performance. The real edge lives in specific strategy families + LONG
+# direction (PF 3.15 / WR 64.3% vs current PF 1.31).
+# We boost proven families and penalize toxic ones to invert scoring bias.
+CRYPTO_PROVEN_STRATEGIES = {
+    "st_fear_greed_contrarian",
+    "claude_ml_moderate_mut",
+    "vwap_deviation_reversion_eth_v1",
+    "macd_rsi_m048",
+    "atr_percentile_gate",
+    "vwap_deviation_reversion_sol_v1",
+    "crypto_kalman_trend_residual_reversion_v1",
+}
+
+CRYPTO_TOXIC_STRATEGIES = {
+    "luxalgo_confluence",
+    "unknown",
+    "macd_rsi_confluence",  # also in BANNED_SYSTEMS; defense-in-depth
+}
+
+# Prefix-based CRYPTO proven detection (2026-05-16)
+# Any crypto LONG/BUY pick whose strategy starts with one of these
+# prefixes gets the +20 strategy-family boost automatically.
+# Future-proofs against new per-symbol ml_enhanced_ variants.
+CRYPTO_PROVEN_PREFIXES = (
+    "ml_enhanced_",
+    "crypto_keltner_",
+    "crypto_rsi_",
+    "drawdown_recovery_rsi_",
+    "basket_corr_gate_",
+    "st_fear_greed_",
+    "st_obv_",
+)
+
 # ── High Volume FOMO Protection ─────────────────────────────────────
 # Analysis shows winners enter at LOWER volume (1.20) vs losers (1.32).
 # Signals with extreme volume spikes often represent "exit liquidity"
@@ -1021,6 +1056,26 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
     if strat_name.startswith("rapid_fire"):
         winner_boost = max(winner_boost, 12)
     score = min(100, score + winner_boost)
+
+    # 6b. CRYPTO STRATEGY-FAMILY BOOST / PENALTY (2026-05-16 Kimi audit fix)
+    # Scoring inversion fix: proven strategy families get +20, toxic get -15.
+    # Exact match on proven/toxic sets OR prefix match on CRYPTO_PROVEN_PREFIXES
+    # for auto-detection of new per-symbol ml_enhanced_ variants.
+    # NOTE: Two independent if-blocks (not if/elif) so toxic LONG/BUY picks
+    # still receive the penalty instead of escaping through the first branch.
+    sf_boost = 0
+    sf_penalty = 0
+    if asset_class == "crypto" and direction in ("LONG", "BUY"):
+        if strat_name in CRYPTO_PROVEN_STRATEGIES:
+            sf_boost = 20
+        elif any(strat_name.startswith(pfx) for pfx in CRYPTO_PROVEN_PREFIXES):
+            sf_boost = 20
+    if asset_class == "crypto" and strat_name in CRYPTO_TOXIC_STRATEGIES:
+        sf_penalty = -15
+    if sf_boost:
+        score = min(100, score + sf_boost)
+    if sf_penalty:
+        score = max(0, score + sf_penalty)
 
     # 7. COPY TRADER PREMIUM (+10 pts)
     # Only vetted copy feeds qualify. Raw clone / Bitget / Binance sentiment
