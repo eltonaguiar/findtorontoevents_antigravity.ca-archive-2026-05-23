@@ -48,7 +48,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   scoreFloorETF: 50,         // new per-class floor
   forexRelaxedWRMinPct: 40, // lowered from 65 -> 40 to match FOREX reality
   confidenceMax: 0.80,  // 2026-05-16: lowered 0.90→0.80 — OOS backtest shows 0.80-0.90 is the actual danger zone (PF=0.96, WR collapses); >0.90 was already blocked but 0.80-0.90 band is worse than random
-  commodityConfidenceMin: 0.60,  // 2026-05-17: 0.60-0.70 COMMODITY bucket WR=79%/PF=5.63/n=236 valid resolved; sub-0.60 picks lack the COT-signal conviction that drives COMMODITY edge (cftc_cot_commercial_signal WR=75%/PF=4.52, cot_positioning WR=80%/PF=4.94)
+  commodityConfidenceMin: 0.55,  // 2026-05-17: floor at 0.55 not 0.60 — COT strategies (our best COMMODITY edge) emit at 0.55-0.67 (cot_positioning min=0.55, cftc_cot_commercial_signal min=0.58). A 0.60 floor would cut 17.2% of cot_positioning picks (WR=80%/PF=4.94). Verified: no known-good COMMODITY strategy emits below 0.55.
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
   confidenceExtremeFwdTradesMax: 30,
