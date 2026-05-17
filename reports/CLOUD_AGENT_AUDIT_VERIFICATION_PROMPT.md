@@ -88,3 +88,44 @@ answer — the caller must pre-split. Full audit: `reports/swarm_largetext_audit
 For a large task/prompt: pre-split into ≤1 question per engine call, or use the
 v2 `pr_review_swarm` role fan-out — do NOT send one giant multi-part prompt and
 expect a complete multi-part answer back.
+
+---
+
+## §PROMPT v2 REFINEMENTS (Xiaomi MiMo peer review, 2026-05-17)
+
+Append these tightenings to the cloud agent's instructions:
+
+1. **Dedup key — add a tolerance band.** The key
+   `strategy|symbol|direction|entry_date|entry_price|exit_date` misses
+   re-emissions with rounding/feed-jitter on `entry_price`. Use the CANONICAL
+   key from `alpha_engine/emitter_dedup.py` (`compute_dedup_key` — buckets
+   `entry_price` to 2dp); if computing independently, apply a ±0.5% `entry_price`
+   tolerance band, and prefer a `pick_id`/`emission_id`/`dedup_key` field if the
+   schema has one. Have the agent confirm its key matches `emitter_dedup.py`.
+
+2. **Inverse-edge needs a stability check, not just a low WR.** Before flagging
+   any cohort (e.g. `conf≥0.9 → 14.4% WR`) as an inverse candidate the agent must:
+   (a) check the WR is stable across ≥3 time windows, not concentrated in one;
+   (b) confirm n is large enough that the WR is not noise; (c) run a binomial
+   test — WR significantly below 50% at **p<0.01**. Matches
+   `inverse_edge_system.py` (both history halves <40%).
+
+3. **DSR = Deflated Sharpe Ratio** (Bailey & López de Prado 2014) — NOT Dynamic
+   Sharpe. The agent MUST compute it with the deflator = number of
+   trials/strategies tested. Without the trial count, DSR is meaningless.
+
+4. **Walk-forward bar raised.** Require **≥5 folds** (not 3), a monotonicity
+   test (is performance degrading over time?), and **OOS Sharpe ≥ 70% of
+   in-sample Sharpe**. Combinatorially-symmetric CV preferred.
+
+5. **Task 3 must be a standalone Python script, not prose.** Auditing every UI
+   surface (load `dashboard_data.json` + `closed_picks.json` + archive, filter
+   by each gate fn, recompute per-cohort stats) exceeds single-call output
+   limits. Instruct the agent: WRITE A PYTHON SCRIPT that does this and emits a
+   comparison table — let code do the heavy lifting, not the LLM context.
+
+6. **New Task 6 — verify the data path.** Grep `template.html` for `fetch(` /
+   `XMLHttpRequest` / `dashboard_data` to confirm the page actually consumes
+   `audit_dashboard/data/dashboard_data.json` from that exact path — not a CDN,
+   cache, or alternate source. Closes the "is the audited file the live file"
+   gap.
