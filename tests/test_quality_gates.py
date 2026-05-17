@@ -67,6 +67,10 @@ def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
     # FOREX directional gate (2026-05-17) blocks low-conv FOREX LONGs — disable
     # so this test isolates the trust-score path.
     monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+    # FOREX smart gate blocks LONG picks — disable for trust-score isolation.
+    monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+    # M-078 FOREX session gate is time-dependent — disable for isolation.
+    monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -176,6 +180,10 @@ def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monke
     # FOREX directional gate (2026-05-17) blocks low-conv FOREX LONGs — disable
     # so this test isolates the forward-WR path.
     monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+    # FOREX smart gate blocks LONG picks — disable for forward-WR isolation.
+    monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+    # M-078 FOREX session gate is time-dependent — disable for isolation.
+    monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
@@ -759,6 +767,10 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
     # FOREX directional gate (2026-05-17) blocks low-conv FOREX LONGs — disable
     # so this test targets the forward_wr alias path.
     monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+    # FOREX smart gate blocks LONG picks — disable for forward_wr alias isolation.
+    monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+    # M-078 FOREX session gate is time-dependent — disable for isolation.
+    monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
