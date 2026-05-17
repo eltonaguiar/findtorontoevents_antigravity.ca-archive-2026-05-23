@@ -369,12 +369,50 @@ def normalize_forex_pnl(pick: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 # Soft-fill defaults. Missing fields are filled, not rejected.
+# ml_score=0.0 is the sentinel for "no ML score populated" — NOT a real model output.
+# A probability model never outputs exactly 0.0 for a real pick.
+# M-037 gate in quality_gates.py treats ml_score <= 0 as "not populated" (fail-open).
+# Do NOT change this to None — sig.get("ml_score", 0.0) calls would return None instead
+# of the expected numeric default, breaking math in confluence_engine and similar.
 _SCHEMA_SOFT_DEFAULTS = {
     "ml_score": 0.0,
     "hf_conviction_tier": "UNKNOWN",
     "va_cohort_id": "none",
     "asset_class": "CRYPTO",
 }
+
+
+# M-081: known symbol→asset_class mismatches. Format: symbol_prefix → expected class.
+# Whitelist approach — only flag obvious mismatches, not exotic/unusual instruments.
+_FOREX_PAIR_SUFFIXES = ("=X",)  # Yahoo Finance FOREX suffix (USDJPY=X, EURUSD=X, etc.)
+_FOREX_CLASSES = {"FOREX"}
+_SYMBOL_CLASS_MISMATCH_CHECKS = (
+    # (predicate, correct_class, description)
+    (lambda sym, ac: sym.endswith("=X") and ac not in _FOREX_CLASSES,
+     "FOREX", "Yahoo FOREX pair tagged as non-FOREX"),
+)
+
+
+def _check_symbol_class_consistency(pick: dict) -> None:
+    """Log a warning when symbol format clearly contradicts the declared asset_class.
+
+    Never rejects — data-quality signal only. The artifact that triggered this
+    (USDJPY=X tagged as BOND from cta_replicator/cta_fx_multifactor, 2026-05-17 AN)
+    had null pick_id and null timestamps, indicating a legacy entry. This guard
+    catches future occurrences early so they appear in logs before reaching
+    money_ready_verdict or the dashboard.
+    """
+    sym = str(pick.get("symbol") or "")
+    ac = str(pick.get("asset_class") or "").upper()
+    for predicate, correct_class, description in _SYMBOL_CLASS_MISMATCH_CHECKS:
+        if predicate(sym, ac):
+            logger.warning(
+                "[feed_hygiene] symbol/class mismatch: symbol=%s asset_class=%s "
+                "(expected %s) strategy=%s — %s",
+                sym, ac, correct_class,
+                pick.get("strategy") or pick.get("source_system"),
+                description,
+            )
 
 
 def validate_pick_schema(pick: dict) -> dict | None:
@@ -411,7 +449,10 @@ def validate_pick_schema(pick: dict) -> dict | None:
         except ValueError:
             pass
 
-    # 2. Soft-fill missing downstream-required fields.
+    # 2. Symbol/asset_class consistency check (log-only, never rejects).
+    _check_symbol_class_consistency(pick)
+
+    # 3. Soft-fill missing downstream-required fields.
     out = pick
     for field, default in _SCHEMA_SOFT_DEFAULTS.items():
         v = pick.get(field)

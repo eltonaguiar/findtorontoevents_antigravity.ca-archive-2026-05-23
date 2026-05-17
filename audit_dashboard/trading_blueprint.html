@@ -126,7 +126,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <tr><td>PROVEN</td><td>50+ closed trades, WR ≥ 50%, PF ≥ 1.0, documented forward results.</td><td>0.8−1.0x</td></tr>
         <tr><td>PROBATION</td><td>Documented poor performance: broken risk mgmt, consistently losing, or system errors.</td><td>0.10−0.15x</td></tr>
         <tr><td>DEMOTED</td><td>Strategy works on some assets but fails on others (asset-specific demotion).</td><td>0.25x</td></tr>
-        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 16 of 75 systems are grade F.</td><td>0x (disabled)</td></tr>
+        <tr><td>Killed</td><td>Auto-kill when criteria met (see below). 18 of 77 systems are grade F.</td><td>0x (disabled)</td></tr>
       </tbody></table>
 
       <h3>Kill Criteria (Mercury AI Recommended)</h3>
@@ -138,7 +138,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         <br>• <b>Max Drawdown &gt; 30%</b> on $100 position sizing — unacceptable risk
         <br>• <b>No trades generated</b> in 14+ days — dormant/broken system
         <br>• <b>3 consecutive losing months</b> — persistent underperformance
-        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 16/75 grade-F systems remain active, generating noise and diluting signal quality.
+        <br><br>⚠️ <b>Current status:</b> Kill mechanism is NOT yet implemented. 18/77 grade-F systems remain active, generating noise and diluting signal quality.
       </div>
     </div></div>
 <div id="s1">
@@ -165,7 +165,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
     </div></div>
 <div id="s2">
     <div class="section">
-      <h2>2. System-by-System Breakdown (75 crypto systems with data)</h2>
+      <h2>2. System-by-System Breakdown (77 crypto systems with data)</h2>
       <p class="dim">Grade: A = proven profitable (WR≥55, PF≥1.5, 20+ trades), B = positive edge, C = marginal, D = insufficient data, F = unprofitable</p>
       <div class="table-wrap">
       <table><thead><tr>
@@ -192,7 +192,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">47.8%</td>
           <td class="num" style="color:#22c55e">+477.41%</td>
           <td class="num" style="color:#22c55e">1.35</td>
-          <td class="num" style="color:#22c55e">+0.54%</td>
+          <td class="num" style="color:#22c55e">+0.55%</td>
           <td class="num">+4.3%</td>
           <td class="num">-3.0%</td>
         </tr><tr>
@@ -294,7 +294,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
         </tr><tr>
           <td><b>quan engine</b><br><span class="dim" style="font-size:11px">QuanEngine Prop Firm. Quant strategies designed for prop firm challenges - strict risk management, max drawdown limits.</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">2</td>
+          <td class="num">10</td>
           <td class="num">350</td>
           <td class="num">117</td><td class="num">233</td>
           <td class="num" style="color:#ef4444">33.4%</td>
@@ -400,18 +400,6 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">+3.5%</td>
           <td class="num">-1.8%</td>
         </tr><tr>
-          <td><b>ai challenge scanner</b><br><span class="dim" style="font-size:11px">4 AI Challenge: Scanner. Alpha Engine ML-ranked signals entered as tournament competitor. R4 avg +2.40%. Uses bollinger_</span></td>
-          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
-          <td class="num">0</td>
-          <td class="num">9</td>
-          <td class="num">3</td><td class="num">0</td>
-          <td class="num" style="color:#22c55e">100.0%</td>
-          <td class="num" style="color:#22c55e">+9.77%</td>
-          <td class="num" style="color:#ef4444">0.00</td>
-          <td class="num" style="color:#22c55e">+3.26%</td>
-          <td class="num">+3.3%</td>
-          <td class="num">-0.0%</td>
-        </tr><tr>
           <td><b>trusted genome</b><br><span class="dim" style="font-size:11px">No description available</span></td>
           <td style="text-align:center;color:#86efac;font-weight:700;font-size:18px">B</td>
           <td class="num">0</td>
@@ -423,6 +411,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#22c55e">+0.52%</td>
           <td class="num">+2.4%</td>
           <td class="num">-1.3%</td>
+        </tr><tr>
+          <td><b>ai challenge predictable</b><br><span class="dim" style="font-size:11px">4 AI Challenge: Predictable. Highest ML Score ranking - picks the top 3 scanner BUY signals by raw ML confidence. R4 bes</span></td>
+          <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
+          <td class="num">0</td>
+          <td class="num">8</td>
+          <td class="num">2</td><td class="num">0</td>
+          <td class="num" style="color:#22c55e">100.0%</td>
+          <td class="num" style="color:#22c55e">+7.00%</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num" style="color:#22c55e">+3.50%</td>
+          <td class="num">+3.5%</td>
+          <td class="num">-0.0%</td>
         </tr><tr>
           <td><b>rl agent</b><br><span class="dim" style="font-size:11px">Reinforcement Learning Agent. Uses deep Q-learning to learn optimal trade entry/exit timing from market state observatio</span></td>
           <td style="text-align:center;color:#86efac;font-weight:700;font-size:18px">B</td>
@@ -436,7 +436,7 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num">+3.5%</td>
           <td class="num">-2.1%</td>
         </tr><tr>
-          <td><b>ai challenge predictable</b><br><span class="dim" style="font-size:11px">4 AI Challenge: Predictable. Highest ML Score ranking - picks the top 3 scanner BUY signals by raw ML confidence. R4 bes</span></td>
+          <td><b>ai challenge scanner</b><br><span class="dim" style="font-size:11px">4 AI Challenge: Scanner. Alpha Engine ML-ranked signals entered as tournament competitor. R4 avg +2.40%. Uses bollinger_</span></td>
           <td style="text-align:center;color:#f59e0b;font-weight:700;font-size:18px">C</td>
           <td class="num">0</td>
           <td class="num">9</td>
@@ -572,6 +572,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
           <td class="num">0</td>
           <td class="num">3</td>
+          <td class="num">0</td><td class="num">0</td>
+          <td class="num" style="color:#ef4444">0.0%</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num" style="color:#ef4444">0.00</td>
+          <td class="num" style="color:#888">+0.00%</td>
+          <td class="num">+0.0%</td>
+          <td class="num">-0.0%</td>
+        </tr><tr>
+          <td><b>fc crypto pro</b><br><span class="dim" style="font-size:11px">FC Crypto Pro. Professional crypto signal feed with curated picks.</span></td>
+          <td style="text-align:center;color:#888;font-weight:700;font-size:18px">F</td>
+          <td class="num">3</td>
+          <td class="num">0</td>
           <td class="num">0</td><td class="num">0</td>
           <td class="num" style="color:#ef4444">0.0%</td>
           <td class="num" style="color:#888">+0.00%</td>
@@ -1011,6 +1023,18 @@ AUDIT DASHBOARD: tracks all picks, monitors TP/SL resolution, computes performan
           <td class="num" style="color:#ef4444">-2.62%</td>
           <td class="num">+4.2%</td>
           <td class="num">-3.4%</td>
+        </tr><tr>
+          <td><b>aggregated picks</b><br><span class="dim" style="font-size:11px">Cross-system aggregated picks. Merges picks from all systems with symbol normalization and deduplication.</span></td>
+          <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
+          <td class="num">8</td>
+          <td class="num">114</td>
+          <td class="num">35</td><td class="num">78</td>
+          <td class="num" style="color:#ef4444">31.0%</td>
+          <td class="num" style="color:#ef4444">-53.41%</td>
+          <td class="num" style="color:#ef4444">0.66</td>
+          <td class="num" style="color:#ef4444">-0.47%</td>
+          <td class="num">+3.0%</td>
+          <td class="num">-2.0%</td>
         </tr><tr>
           <td><b>ml bg system b</b><br><span class="dim" style="font-size:11px">ML Battleground System B - Regime Detection. Uses Hidden Markov Model to detect market regimes (trending/ranging/volatil</span></td>
           <td style="text-align:center;color:#ef4444;font-weight:700;font-size:18px">D</td>
@@ -1872,7 +1896,7 @@ Key changes:
           <td>USDCAD=X</td>
           <td><span style="background:#06b6d4;color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">FOREX</span></td>
           <td style="color:#ef4444;font-weight:700">SELL</td>
-          <td class="num">1.3749</td><td class="num">1.369317</td><td class="num">1.379366</td>
+          <td class="num">1.3747</td><td class="num">1.369117</td><td class="num">1.379166</td>
           <td class="num">0.62</td><td class="num">1.2</td>
           <td class="num" style="color:#888">+0.00%</td>
           <td class="num">0d</td>
