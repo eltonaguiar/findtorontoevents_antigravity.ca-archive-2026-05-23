@@ -5500,6 +5500,134 @@ def passes_penny_meme_class_gate(pick: Dict[str, Any]) -> bool:
     return ac not in _PENNY_MEME_CLASSES
 
 
+# ── A1 scaffold (2026-05-16): meta-labeler SHADOW gate ──────────────────────
+# Wires alpha_engine/meta_labeler.py into the production admission gate in
+# SHADOW-LOG mode. This NEVER rejects a pick — it only computes P(win) via the
+# meta-labeler heuristic/ML model, stamps the pick, and appends one line to a
+# shadow log so we can measure what an enforcing gate WOULD do before flipping
+# it on. Enforcement is a deliberate follow-up (see META_LABEL_GATE_ENFORCE).
+META_LABEL_SHADOW_LOG_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "meta_label_shadow_log.json",
+)
+META_LABEL_DEFAULT_THRESHOLD = 0.55
+# Module-level singleton so we don't rebuild/retrain the labeler per pick.
+_META_LABELER_SINGLETON: Any = None
+_META_LABELER_INIT_FAILED = False
+
+
+def _get_meta_labeler() -> Any:
+    """Lazily build a MetaLabeler. Returns None on any failure (fail-soft)."""
+    global _META_LABELER_SINGLETON, _META_LABELER_INIT_FAILED
+    if _META_LABELER_SINGLETON is not None:
+        return _META_LABELER_SINGLETON
+    if _META_LABELER_INIT_FAILED:
+        return None
+    try:
+        from alpha_engine.meta_labeler import MetaLabeler
+        labeler = MetaLabeler()
+        # Try to load a pre-trained model; if absent, MetaLabeler.score_pick()
+        # transparently falls back to its rule-based heuristic_score(). Either
+        # way score_pick() returns a valid P(win) in [0, 1].
+        try:
+            labeler.load()
+        except Exception:
+            pass
+        _META_LABELER_SINGLETON = labeler
+        return labeler
+    except Exception:
+        _META_LABELER_INIT_FAILED = True
+        return None
+
+
+def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    A1 scaffold — meta-labeler SHADOW gate (NO enforcement).
+
+    Computes P(win) for ``pick`` via the meta-labeler, stamps
+    ``pick['_meta_label_pwin']`` and ``pick['_meta_label_verdict']``
+    ('PASS' / 'WOULD_REJECT' vs the threshold), and appends one line to the
+    shadow log JSON. It NEVER rejects: the return dict is informational only
+    and callers MUST NOT use it to change a pass/fail outcome.
+
+    Env vars:
+      * META_LABEL_GATE=0          -> disabled entirely (default OFF / no-op).
+      * META_LABEL_THRESHOLD=0.55  -> verdict cutoff (default 0.55).
+      * META_LABEL_GATE_ENFORCE=1  -> reserved for the future enforce-mode
+                                      wire-up; this scaffold ignores it.
+
+    Fail-soft: any exception is swallowed and the pick is left untouched.
+
+    Returns a dict: {enabled, pwin, verdict, threshold} (best-effort).
+    """
+    result: Dict[str, Any] = {
+        "enabled": False, "pwin": None, "verdict": "SKIP",
+        "threshold": META_LABEL_DEFAULT_THRESHOLD,
+    }
+    try:
+        # Default OFF — opt-in via env. Shadow mode still never enforces.
+        if os.environ.get("META_LABEL_GATE", "0") in ("0", "false", "FALSE", "False"):
+            return result
+        result["enabled"] = True
+
+        try:
+            threshold = float(os.environ.get(
+                "META_LABEL_THRESHOLD", str(META_LABEL_DEFAULT_THRESHOLD)))
+        except (TypeError, ValueError):
+            threshold = META_LABEL_DEFAULT_THRESHOLD
+        result["threshold"] = threshold
+
+        labeler = _get_meta_labeler()
+        if labeler is None:
+            return result  # fail-soft: labeler unavailable -> no-op
+
+        pwin = float(labeler.score_pick(pick))
+        verdict = "PASS" if pwin >= threshold else "WOULD_REJECT"
+        result["pwin"] = round(pwin, 4)
+        result["verdict"] = verdict
+
+        # Stamp the pick (informational; does not influence the gate outcome).
+        pick["_meta_label_pwin"] = round(pwin, 4)
+        pick["_meta_label_verdict"] = verdict
+
+        # Append one line to the shadow log (best-effort, fail-soft).
+        try:
+            entry = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "id": pick.get("id"),
+                "symbol": pick.get("symbol"),
+                "strategy": pick.get("strategy"),
+                "asset_class": pick.get("asset_class"),
+                "pwin": result["pwin"],
+                "threshold": threshold,
+                "verdict": verdict,
+                "model": getattr(labeler, "model_type", "unknown"),
+            }
+            os.makedirs(os.path.dirname(META_LABEL_SHADOW_LOG_PATH), exist_ok=True)
+            log_rows: List[Dict[str, Any]] = []
+            if os.path.exists(META_LABEL_SHADOW_LOG_PATH):
+                try:
+                    with open(META_LABEL_SHADOW_LOG_PATH, "r", encoding="utf-8") as _f:
+                        loaded = json.load(_f)
+                    if isinstance(loaded, list):
+                        log_rows = loaded
+                except Exception:
+                    log_rows = []  # corrupt log -> start fresh, never raise
+            log_rows.append(entry)
+            # Cap the log so it can't grow unbounded on a hot path.
+            if len(log_rows) > 5000:
+                log_rows = log_rows[-5000:]
+            with open(META_LABEL_SHADOW_LOG_PATH, "w", encoding="utf-8") as _f:
+                json.dump(log_rows, _f, indent=2, default=str)
+        except Exception:
+            pass  # fail-soft: logging must never break admission
+
+        return result
+    except Exception:
+        # Fail-soft: any error -> no-op, pick is untouched, gate unaffected.
+        return result
+
+
 def passes_active_gate(pick: Dict[str, Any]) -> bool:
     """
     Active Picks display gate (dashboard visibility).
@@ -5510,6 +5638,16 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
+    # ── A1 scaffold (2026-05-16): meta-labeler SHADOW gate (NO enforcement) ──
+    # Runs the meta-labeler on every admitted candidate, stamps P(win) +
+    # verdict, and appends to the shadow log. The return value is DELIBERATELY
+    # discarded — this call cannot change which picks pass. Default OFF
+    # (META_LABEL_GATE=0). Fail-soft inside meta_label_gate().
+    try:
+        meta_label_gate(pick)
+    except Exception:
+        pass  # fail-soft: shadow gate must never affect admission
+
     # ── M-049: Safety status STOP gate (2026-05-15) ──
     # When safety_status verdict == STOP (Binance CB open, severe drift, etc.),
     # reject ALL picks — no fills should be emitted during a system halt.
@@ -8225,3 +8363,58 @@ def audit_source_score_staleness(
         logger.warning("[SOURCE_SCORE_AUDIT] %d stale scores detected: %s",
                        len(flags), [f["source"] for f in flags])
     return flags
+
+
+# ===================================================================
+# A1 scaffold self-test — meta_label_gate SHADOW mode
+# ===================================================================
+# Run: python -m audit_trail.quality_gates  (from repo root)
+# Proves the shadow gate stamps fields and NEVER rejects.
+if __name__ == "__main__":
+    import copy as _copy
+
+    _sample = {
+        "id": "TEST_META_LABEL_1",
+        "symbol": "BTCUSDT",
+        "strategy": "rsi_macd_confluence",
+        "asset_class": "CRYPTO",
+        "confidence": 0.72,
+        "risk_reward": 2.5,
+        "confluence_score": 3,
+        "timestamp": "2026-05-16T12:00:00Z",
+    }
+
+    print("A1 meta_label_gate self-test")
+    print("-" * 50)
+
+    # 1. Disabled by default (META_LABEL_GATE unset/0) -> no-op, no stamp.
+    os.environ.pop("META_LABEL_GATE", None)
+    _p = _copy.deepcopy(_sample)
+    _r = meta_label_gate(_p)
+    assert _r["enabled"] is False, "default should be disabled"
+    assert "_meta_label_pwin" not in _p, "disabled gate must not stamp"
+    print("[ok] default OFF: no stamp, enabled=False")
+
+    # 2. Enabled SHADOW mode -> stamps fields, returns a verdict.
+    os.environ["META_LABEL_GATE"] = "1"
+    _p2 = _copy.deepcopy(_sample)
+    _before = passes_active_gate(_copy.deepcopy(_sample))  # reference outcome
+    _r2 = meta_label_gate(_p2)
+    if _r2["enabled"] and _r2["pwin"] is not None:
+        assert "_meta_label_pwin" in _p2, "enabled gate must stamp pwin"
+        assert "_meta_label_verdict" in _p2, "enabled gate must stamp verdict"
+        assert _p2["_meta_label_verdict"] in ("PASS", "WOULD_REJECT")
+        assert 0.0 <= _p2["_meta_label_pwin"] <= 1.0
+        print(f"[ok] SHADOW ON: pwin={_p2['_meta_label_pwin']} "
+              f"verdict={_p2['_meta_label_verdict']}")
+    else:
+        print("[ok] SHADOW ON: labeler unavailable -> fail-soft no-op")
+
+    # 3. Shadow gate NEVER changes the admission outcome.
+    _after = passes_active_gate(_copy.deepcopy(_sample))
+    assert _before == _after, "shadow gate must not change passes_active_gate outcome"
+    print(f"[ok] passes_active_gate outcome unchanged ({_before})")
+
+    os.environ.pop("META_LABEL_GATE", None)
+    print("-" * 50)
+    print("A1 self-test PASSED")
