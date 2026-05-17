@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T05:54:44Z",
+    "last_updated": "2026-05-17T07:39:48Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -872,6 +872,17 @@
       "ts": "2026-05-17T06:32:58.576566+00:00",
       "by": "opus-4.7",
       "learning": "Before adding any ML feature, verify it is persisted onto the historical training records. oi_change_24h was injected onto live signals but never written into ml_features_at_entry -> 6884 closed picks had it null -> useless as a model feature. Fix persistence first, accumulate, then model."
+    },
+    {
+      "id": "b90abfa86c79",
+      "lesson": "2026-05-17 DB backup + C1 migration: Full ejaguiar1_stocks backup (323 tables) -> ejaguiar1_backups as stocks__<name>, Python-bridged (no cross-DB GRANT). Verified 0 schema mismatches, 320/323 exact rowcount. C1 ledger migration on trading_picks: added tp_fill_method column, flagged 1842 NOMINAL_TP_LEGACY (ghost-TP suspect) + 6425 OBSERVED; pnl/exit/status UNTOUCHED. Restore point ejaguiar1_backups.trading_picks_premigration_20260517. Numeric re-resolution of the 1842 rows needs OHLC re-fetch - deferred. C1 fix PRs #1130/#1132; C2/C3/C4 PRs #1127/#1132.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T07:39:48Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline"
+      ]
     }
   ],
   "context": {
