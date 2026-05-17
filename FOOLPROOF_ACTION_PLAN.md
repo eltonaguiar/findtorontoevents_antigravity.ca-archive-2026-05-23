@@ -168,8 +168,8 @@ Any strategy failing these is killed immediately:
 | 06:10 | Bond scanner | ✅ Wired (FRED blocked) |
 | 06:30 | ETF scanner | ✅ Wired |
 | 07:00 | Dashboard payload generation | ✅ Wired |
-| Nightly | COT feature_store update | [ ] Wire |
-| Nightly | Auto-commit A/B panel + zero-PnL report | [ ] Wire |
+| Nightly | COT feature_store update | [~] Blocked (CFTC pipeline needed) |
+| Nightly | Auto-commit A/B panel + zero-PnL report | ✅ Wired (.github/workflows/ab_analysis.yml — 05:30 UTC daily, auto-commits) |
 
 ---
 
