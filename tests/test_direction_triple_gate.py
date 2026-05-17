@@ -66,6 +66,22 @@ def test_ig_contrarian_sentiment_long_blocked_short_preserved():
     assert ("FOREX", "ig_contrarian_sentiment", "SHORT") not in BLOCKED_DIRECTION_TRIPLES
 
 
+def test_cta_replicator_commodity_both_directions_blocked():
+    # 2026-05-17 autopsy: cta_replicator COMMODITY WR=0-19% PF=0.22 n=83
+    # (CL=F n=47 WR=19.1%, NG=F n=24 WR=0%, ZC=F n=8 WR=0%)
+    # Both directions sub-floor (<45% charter). CT=F edge (WR=84-87%)
+    # is from cot_positioning/cftc_cot_commercial_signal — unaffected.
+    assert ("COMMODITY", "cta_replicator", "LONG") in BLOCKED_DIRECTION_TRIPLES
+    assert ("COMMODITY", "cta_replicator", "SHORT") in BLOCKED_DIRECTION_TRIPLES
+
+
+def test_cta_replicator_other_classes_not_blocked():
+    # cta_replicator is blocked only for COMMODITY; FOREX and CRYPTO
+    # must remain unblocked by this specific triple.
+    assert ("FOREX", "cta_replicator", "LONG") not in BLOCKED_DIRECTION_TRIPLES
+    assert ("FOREX", "cta_replicator", "SHORT") not in BLOCKED_DIRECTION_TRIPLES
+
+
 def test_active_gate_kill_switch(monkeypatch):
     # With the kill-switch on, the direction-triple gate is a no-op (the pick
     # may still be rejected by OTHER gates, so only assert the triple gate

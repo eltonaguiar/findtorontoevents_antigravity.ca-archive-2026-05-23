@@ -109,3 +109,66 @@ Entries auto-flagged by this workflow must still traverse Stages 2–4 of the es
 3. **Exit-reason analysis is missing from the autopsy.** The three-axis protocol covers symbol/direction/timeframe but not **exit reason**. If 80% of losses are SL hits with R:R ≈ 1:1, the strategy has no positive expectancy regardless of symbol or direction — it's a sizing/SL problem, not a selection problem.
 4. **Correlate with `strategy_performance.json` before investigation.** If a strategy has `total_pnl_pct < -50` and `losses > 100`, run the analyzer before exporting closed picks. The JSON already contains per-symbol PnL and exit reasons — no need to re-derive from CSV.
 5. **Link to correlation guard.** Before any Stage-4 backtest/WF promotion of a rehabilitated strategy, mandate `scripts/strategy_correlation_guard.py` pass. The investigation template should include a "Correlation Check" section.
+
+---
+
+## cta_replicator — COMMODITY class block (2026-05-17)
+
+**Investigation date:** 2026-05-17  
+**Evidence source:** `reports/commodity_nonctf_strategy_autopsy_2026_05_17.md` + live `closed_picks.json` verification  
+**Autopsy type:** Three-axis (symbol / direction / class split)
+
+### Findings from closed_picks.json (verified)
+
+The autopsy document refers to `cta_replicator` as an umbrella name. In `closed_picks.json` the COMMODITY losers resolve to two concrete strategy names:
+
+| Strategy (closed_picks name) | Symbol | n | WR | avg_pnl |
+|------------------------------|--------|---|----|---------|
+| cta_cross_asset_tsmom | CL=F (Oil) | 47 | 19.1% | -0.015% |
+| cta_cross_asset_tsmom | NG=F (Gas) | 24 | 0.0% | -0.030% |
+| cta_commodity_momentum_term | ZC=F (Corn) | 8 | 0.0% | -0.038% |
+| cta_commodity_momentum_term | ZS=F (Soy) | 3 | 0.0% | -0.029% |
+
+**Direction breakdown (cta_cross_asset_tsmom COMMODITY):**
+- LONG: WR=0.0%, n=24 — complete wipeout
+- SHORT: WR=19.1%, n=47 — sub-floor (< 45% charter)
+
+**Direction breakdown (cta_commodity_momentum_term COMMODITY):**
+- SHORT only: WR=0.0%, n=11 — complete wipeout
+
+### CT=F (Cotton) — unaffected
+
+The WR=84-87% edge on CT=F comes from `cot_positioning` and `cftc_cot_commercial_signal`, NOT from `cta_replicator`/`cta_cross_asset_tsmom`/`cta_commodity_momentum_term`. Those strategies have 0 CT=F picks. The CT=F edge is fully preserved.
+
+### PF calculation
+
+| Subset | n | WR | PF |
+|--------|---|----|----|
+| Non-CT=F losers (cta_replicator family) | 83 | ~12% | 0.22 |
+| CT=F (cot_positioning + cftc_cot_commercial_signal) | 230 | 85.7% | 7.84 |
+
+### Prior gates already in place
+
+1. `BLOCKED_SOURCE_SYMBOL_PAIRS` (lines 5645–5649): blocks `cta_replicator` × `CL=F`, `NG=F`, `ZC=F`
+2. `BLOCKED_DIRECTION_TRIPLES` (lines 2708–2709, 2726–2727): blocks `cta_cross_asset_tsmom` LONG+SHORT for COMMODITY; `cta_commodity_momentum_term` LONG+SHORT for COMMODITY
+
+### Verdict: BLOCK cta_replicator LONG and SHORT for COMMODITY
+
+Both directions are sub-floor (WR < 45%) with no salvageable direction. Adding `("COMMODITY", "cta_replicator", "LONG")` and `("COMMODITY", "cta_replicator", "SHORT")` to `BLOCKED_DIRECTION_TRIPLES` provides defense-in-depth: any new `cta_replicator` COMMODITY picks (regardless of symbol) are rejected.
+
+This is a **per-class direction block, not a full kill** — `cta_replicator` remains active for FOREX and other classes where it may have edge.
+
+### Gate added
+
+```python
+# cta_replicator COMMODITY autopsy 2026-05-17: WR=0-19% PF=0.22 n=83
+# (Oil CL=F n=47 WR=19%, Gas NG=F n=24 WR=0%, Corn ZC=F n=8 WR=0%)
+# Both directions sub-floor; CT=F Cotton edge (WR=84-87%) is from
+# cot_positioning / cftc_cot_commercial_signal — unaffected.
+("COMMODITY", "cta_replicator", "LONG"),
+("COMMODITY", "cta_replicator", "SHORT"),
+```
+
+Re-evaluate: if `cta_replicator` emits ZS=F/ZW=F/KC=F picks that clear the
+BLOCKED_SOURCE_SYMBOL_PAIRS and accumulate n≥30 with WR≥50%, remove the block
+for the profitable direction only.

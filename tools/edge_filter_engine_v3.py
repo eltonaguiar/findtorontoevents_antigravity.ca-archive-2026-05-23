@@ -6,10 +6,22 @@ Produces quant-grade filters for real-money deployment.
 
 import json
 import math
+import sys
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
 from typing import Dict, List, Any, Optional
+
+# Blocklist guard — this engine produces REAL-MONEY filters, so it must never
+# surface a strategy the kill protocol has retired (e.g. cftc_cot_commercial_signal,
+# retired 2026-05-02). Defensive import: if the module is unavailable the engine
+# still runs, just without the exclusion.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    from alpha_engine.strategy_blocklist import is_blocked_pick  # type: ignore
+except Exception:  # noqa: BLE001
+    def is_blocked_pick(_pick) -> bool:  # type: ignore
+        return False
 
 DASHBOARD_JSON = Path("audit_dashboard/data/dashboard_data.json")
 STRATEGY_JSON = Path("alpha_engine/data/strategy_performance.json")
@@ -312,6 +324,17 @@ def run_engine() -> dict:
 
     recent_closed = dashboard["picks"].get("recent_closed", [])
     active_raw = dashboard["picks"].get("active_raw", [])
+
+    # Drop picks from retired / blocked strategies BEFORE any metric, filter, or
+    # active-match is computed — a real-money filter must never recommend a
+    # strategy the kill protocol has retired.
+    _rc_before, _ar_before = len(recent_closed), len(active_raw)
+    recent_closed = [p for p in recent_closed if not is_blocked_pick(p)]
+    active_raw = [p for p in active_raw if not is_blocked_pick(p)]
+    _rc_drop, _ar_drop = _rc_before - len(recent_closed), _ar_before - len(active_raw)
+    if _rc_drop or _ar_drop:
+        print(f"Blocklist filter: dropped {_rc_drop} closed + {_ar_drop} active "
+              f"picks from retired/blocked strategies")
 
     for p in recent_closed:
         if not p.get("asset_class"):

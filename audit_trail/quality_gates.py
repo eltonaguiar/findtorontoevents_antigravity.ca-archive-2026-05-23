@@ -310,6 +310,11 @@ _STREAK_CACHE = _load_streak_cache()
 _ACTIVE_PICKS_CACHE: Dict[str, Any] = {"ts": 0.0, "picks": []}
 _ACTIVE_PICKS_CACHE_TTL_SEC = 30.0
 
+# M-004: system concentration cache — loaded from audit_trail/data/system_concentration.json
+# written by dashboard_generator. Refreshed every 5 minutes. Fail-open (empty if file absent).
+_SYSTEM_CONCENTRATION_CACHE: Dict[str, Any] = {"ts": 0.0, "by_class": {}}
+_SYSTEM_CONCENTRATION_CACHE_TTL_SEC = 300.0
+
 # M-049: safety_status verdict cache — checked at most once per 60s to avoid
 # calling get_safety_status() on every pick (it reads dashboard_data.json).
 _SAFETY_STATUS_CACHE: Dict[str, Any] = {"ts": 0.0, "verdict": None}
@@ -367,6 +372,39 @@ def _reset_active_picks_cache() -> None:
     """Force the next call to re-read disk. Test helper."""
     _ACTIVE_PICKS_CACHE["ts"] = 0.0
     _ACTIVE_PICKS_CACHE["picks"] = []
+
+
+def _cached_system_concentration() -> dict:
+    """Return {asset_class: {system_name: {pf, vol_pct, resolved_n}}}, TTL 5min.
+
+    M-004: written by dashboard_generator to audit_trail/data/system_concentration.json.
+    Fail-open: returns {} if file missing or unparseable.
+    """
+    import time as _time_sc
+    now = _time_sc.time()
+    if (now - _SYSTEM_CONCENTRATION_CACHE["ts"]) < _SYSTEM_CONCENTRATION_CACHE_TTL_SEC:
+        return _SYSTEM_CONCENTRATION_CACHE.get("by_class") or {}
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "data",
+        "system_concentration.json",
+    )
+    by_class: dict = {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        by_class = d.get("by_class", {}) or {}
+    except Exception:
+        pass  # fail-open: empty dict if file missing
+    _SYSTEM_CONCENTRATION_CACHE["ts"] = now
+    _SYSTEM_CONCENTRATION_CACHE["by_class"] = by_class
+    return by_class
+
+
+def _reset_system_concentration_cache() -> None:
+    """Force the next call to re-read disk. Test helper."""
+    _SYSTEM_CONCENTRATION_CACHE["ts"] = 0.0
+    _SYSTEM_CONCENTRATION_CACHE["by_class"] = {}
 
 
 # Quality thresholds
@@ -1083,6 +1121,67 @@ def _passes_drift_auto_pause_gate(pick: Dict[str, Any]) -> Optional[str]:
         return "drift_auto_pause_system_severe"
     if asset_class and state.get("by_class_breached", {}).get(asset_class):
         return f"drift_auto_pause_class_{asset_class.lower()}"
+    return None
+
+
+# ── M-016: Live-vs-backtest WR drift circuit breaker ─────────────────────────
+# Reads fwd_vs_bt_divergence rows from dashboard_data.json (same payload as
+# _load_drift_state). Strategies with wr_z < BT_WR_DRIFT_Z_THRESHOLD (default
+# -3.5, ~99.9th percentile decay) are blocked when gate is ON.
+#
+# Default: OFF (BT_WR_DRIFT_GATE_ENABLED=0) — shadow mode first, then promote.
+# Kill-switch: BT_WR_DRIFT_GATE_ENABLED=0  → no block (fail-open).
+# Override threshold: BT_WR_DRIFT_Z_THRESHOLD=<float>  (more negative = stricter).
+# ─────────────────────────────────────────────────────────────────────────────
+
+BT_WR_DRIFT_Z_THRESHOLD: float = -3.5
+_BT_WR_DRIFT_CACHE: Dict[str, Any] = {"mtime": 0.0, "blocked_strategies": frozenset()}
+_DASHBOARD_DATA_PATH_QG = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "audit_dashboard", "data", "dashboard_data.json",
+)
+
+
+def _load_bt_wr_drift_state() -> frozenset:
+    """Return frozenset of strategy names whose live WR breaches the Z threshold.
+
+    Reads fwd_vs_bt_divergence.rows from dashboard_data.json. Caches on mtime.
+    Fails open (returns empty set) on any error.
+    """
+    try:
+        mtime = os.path.getmtime(_DASHBOARD_DATA_PATH_QG)
+        if mtime == _BT_WR_DRIFT_CACHE["mtime"]:
+            return _BT_WR_DRIFT_CACHE["blocked_strategies"]
+        threshold = float(os.environ.get("BT_WR_DRIFT_Z_THRESHOLD", str(BT_WR_DRIFT_Z_THRESHOLD)))
+        import json as _json_bwd
+        with open(_DASHBOARD_DATA_PATH_QG, "r", encoding="utf-8") as _f:
+            dd = _json_bwd.load(_f)
+        rows = (dd.get("fwd_vs_bt_divergence") or {}).get("rows") or []
+        blocked: frozenset = frozenset(
+            str(r.get("strategy", "")).lower()
+            for r in rows
+            if isinstance(r.get("wr_z"), (int, float)) and r["wr_z"] < threshold
+        )
+        _BT_WR_DRIFT_CACHE.update(mtime=mtime, blocked_strategies=blocked)
+        return blocked
+    except Exception:
+        _BT_WR_DRIFT_CACHE.update(mtime=0.0, blocked_strategies=frozenset())
+        return frozenset()
+
+
+def _passes_bt_wr_drift_gate(pick: Dict[str, Any]) -> Optional[str]:
+    """Return block-reason string when strategy's live WR has decayed beyond threshold.
+
+    Default OFF (BT_WR_DRIFT_GATE_ENABLED env var). Fail-open on missing data.
+    """
+    if os.environ.get("BT_WR_DRIFT_GATE_ENABLED", "0") not in ("1", "true", "TRUE"):
+        return None
+    strategy = str(pick.get("strategy", "") or "").lower()
+    if not strategy:
+        return None
+    blocked = _load_bt_wr_drift_state()
+    if strategy in blocked:
+        return f"m016_bt_wr_drift_blocked:{strategy}"
     return None
 
 
@@ -2094,6 +2193,65 @@ _ROLLING_7D_DEGRADE_LOWER = {
     k.lower(): v for k, v in ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES.items()
 }
 
+# ── M-015: Dynamic decay-alert REDUCE soft-demote ────────────────────────────
+# Reads performance_alerts REDUCE rows from dashboard_data.json. Applies a
+# score penalty proportional to the WR drop so strategies with active decay
+# alerts are soft-demoted without a hard block.
+#
+# Penalty tiers (WR drop = baseline_wr - rolling_wr):
+#   > 50pp → -25   > 30pp → -20   > 15pp → -12   > 5pp → -8
+#
+# Default ON (DECAY_SOFT_DEMOTE_ENABLED default "1"). Kill-switch: DECAY_SOFT_DEMOTE_ENABLED=0.
+# Caches on dashboard_data.json mtime so hot-path file I/O is minimal.
+# ─────────────────────────────────────────────────────────────────────────────
+_DECAY_SOFT_DEMOTE_CACHE: Dict[str, Any] = {"mtime": 0.0, "penalties": {}}
+
+
+def _get_decay_soft_demote_penalty(strategy: str) -> int:
+    """Return score penalty (negative int) for a strategy with active REDUCE alert.
+
+    Returns 0 when gate is disabled, data is missing, or strategy has no alert.
+    Caches on dashboard_data.json mtime.
+    """
+    if os.environ.get("DECAY_SOFT_DEMOTE_ENABLED", "1") not in ("1", "true", "TRUE"):
+        return 0
+    try:
+        mtime = os.path.getmtime(_DASHBOARD_DATA_PATH_QG)
+        if mtime != _DECAY_SOFT_DEMOTE_CACHE["mtime"]:
+            import json as _json_dsm
+            with open(_DASHBOARD_DATA_PATH_QG, "r", encoding="utf-8") as _f:
+                dd = _json_dsm.load(_f)
+            alerts = dd.get("performance_alerts") or []
+            penalties: Dict[str, int] = {}
+            for alert in alerts:
+                if alert.get("action") != "REDUCE":
+                    continue
+                details = alert.get("details") or {}
+                strat = str(details.get("strategy") or "").lower()
+                if not strat:
+                    continue
+                rolling = details.get("rolling_wr")
+                baseline = details.get("baseline_wr")
+                if not isinstance(rolling, (int, float)) or not isinstance(baseline, (int, float)):
+                    continue
+                drop = baseline - rolling
+                if drop > 50:
+                    penalty = -25
+                elif drop > 30:
+                    penalty = -20
+                elif drop > 15:
+                    penalty = -12
+                else:
+                    penalty = -8
+                # Take the larger penalty if strategy appears in multiple alerts
+                if strat not in penalties or penalty < penalties[strat]:
+                    penalties[strat] = penalty
+            _DECAY_SOFT_DEMOTE_CACHE.update(mtime=mtime, penalties=penalties)
+        return _DECAY_SOFT_DEMOTE_CACHE["penalties"].get(strategy.lower(), 0)
+    except Exception:
+        return 0
+
+
 # Per-symbol strategy blocks: specific (strategy, symbol) pairs with proven 0% WR
 # Data: quan_engine_scalp on MATICUSDT = 0 wins / 239 losses = -35.85% PnL
 BLOCKED_STRATEGY_SYMBOL_PAIRS = {
@@ -2567,6 +2725,14 @@ BLOCKED_DIRECTION_TRIPLES = {
     # Re-evaluate after n=20+ (est. 9 more picks). Binomial p<0.001 for WR=0 at n=11.
     ("COMMODITY", "cta_commodity_momentum_term", "LONG"),
     ("COMMODITY", "cta_commodity_momentum_term", "SHORT"),
+    # cta_replicator COMMODITY autopsy 2026-05-17: WR=0-19% PF=0.22 n=83
+    # (Oil CL=F n=47 WR=19.1%, Gas NG=F n=24 WR=0.0%, Corn ZC=F n=8 WR=0.0%)
+    # Both directions sub-floor (<45% charter). CT=F Cotton edge (WR=84-87%)
+    # is from cot_positioning / cftc_cot_commercial_signal — unaffected by this block.
+    # Defense-in-depth companion to BLOCKED_SOURCE_SYMBOL_PAIRS (CL=F/NG=F/ZC=F).
+    # Re-evaluate if non-CT=F picks accumulate n≥30 with WR≥50% in one direction.
+    ("COMMODITY", "cta_replicator", "LONG"),
+    ("COMMODITY", "cta_replicator", "SHORT"),
     # 2026-05-17 P1-1: ml_enhanced_*USDT_15m_D direction autopsy (closed_picks.json):
     # Both strategies emit SELL only. BTCUSDT n=12 WR=17% avg=-0.07%; ADAUSDT n=12 WR=17% avg=-0.09%.
     # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
@@ -4082,6 +4248,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         if _roll_d:
             score += _roll_d
             penalties.append(f"rolling_7d_degrade({_roll_d:+d})")
+        # M-015: dynamic decay-alert REDUCE soft-demote (stacks with static penalty)
+        _decay_penalty = _get_decay_soft_demote_penalty(strategy_l)
+        if _decay_penalty:
+            score += _decay_penalty
+            penalties.append(f"decay_alert_reduce({_decay_penalty:+d})")
 
     # 3. TRUST SCORE — DATA CORRECTED 2026-04-03 (1000 closed dashboard picks):
     #   Trust 1-3 = 38.0% WR, Trust 4-5 = 57.6% WR, Trust 6-7 = 76.9% WR
@@ -6303,6 +6474,41 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on timeframe gate
 
+    # M-004: CRYPTO drag auto-quarantine. Source systems with >40% vol concentration
+    # AND PF<1 in a given asset class are quarantined (default shadow=log-only).
+    # Enforcement: CRYPTO_CONCENTRATION_GATE=1. Kill-switch: =0. Fail-open always.
+    # Data source: audit_trail/data/system_concentration.json (written by dashboard_generator).
+    # No current CRYPTO system exceeds 40% concentration — this is a guard for future regressions.
+    try:
+        _m4_gate_enabled = os.environ.get("CRYPTO_CONCENTRATION_GATE", "0") not in (
+            "0", "false", "FALSE", "False"
+        )
+        _m4_source = str(pick.get("source_system") or "").strip().lower()
+        _m4_ac = str(pick.get("asset_class") or "").upper().strip()
+        if _m4_source and _m4_ac:
+            _m4_conc = _cached_system_concentration()
+            _m4_cls = _m4_conc.get(_m4_ac, {})
+            _m4_sys = _m4_cls.get(_m4_source, {})
+            _m4_vol_pct = float(_m4_sys.get("vol_pct") or 0)
+            _m4_pf = _m4_sys.get("pf")
+            _m4_pf_val = float(_m4_pf) if _m4_pf is not None else None
+            if _m4_vol_pct > 40.0 and _m4_pf_val is not None and _m4_pf_val < 1.0:
+                if _m4_gate_enabled:
+                    pick["_hf_quality_gate_reason"] = "m004_crypto_concentration_quarantine"
+                    logger.debug(
+                        "Pick rejected: M-004 concentration quarantine source=%s class=%s vol=%.1f%% PF=%.2f",
+                        _m4_source, _m4_ac, _m4_vol_pct, _m4_pf_val,
+                    )
+                    return False
+                else:
+                    logger.debug(
+                        "Pick shadow-rejected (M-004 shadow): source=%s class=%s vol=%.1f%% PF=%.2f "
+                        "(set CRYPTO_CONCENTRATION_GATE=1 to enforce)",
+                        _m4_source, _m4_ac, _m4_vol_pct, _m4_pf_val,
+                    )
+    except Exception:
+        pass  # fail-open: never block picks on concentration cache error
+
     # M-013: Concentration cap (default ON, 2026-05-15). Per-symbol share cap:
     # CRYPTO≤15%, COMMODITY≤30%, EQUITY≤10%, ETF≤15%, FOREX≤20%, BOND≤50%, FUTURES≤30%.
     # MIN_ACTIVE_FOR_CAP=10 prevents cold-start lockout for low-n classes.
@@ -6395,6 +6601,25 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     if _drift_reason is not None:
         logger.debug("Pick rejected by drift gate: %s (%s)", _drift_reason, symbol)
         return False
+
+    # ── M-016 + M-029: Live-vs-backtest WR drift circuit breaker + dry-run stamp ──
+    # BT_WR_DRIFT_GATE_ENABLED=1 → hard block (Phase 4.2, M-016).
+    # BT_WR_DRIFT_DRY_RUN=1 (when gate OFF) → stamp recommendation without blocking
+    #   (Phase 4.1, M-029 auto-flip dry-run). Enable one at a time.
+    _bt_wr_drift_reason = _passes_bt_wr_drift_gate(pick)
+    if _bt_wr_drift_reason is not None:
+        logger.debug("Pick rejected by BT-WR drift gate: %s (%s)", _bt_wr_drift_reason, symbol)
+        return False
+    elif os.environ.get("BT_WR_DRIFT_DRY_RUN", "0") not in ("0", "false", "FALSE", "False"):
+        # M-029: gate is OFF but dry-run is ON — check if pick would be blocked and stamp it
+        _strategy_l = str(pick.get("strategy", "") or "").lower()
+        if _strategy_l and _strategy_l in _load_bt_wr_drift_state():
+            pick["_bt_wr_drift_recommend"] = "sizing_allowed=false"
+            logger.info(
+                "M-029 BT-WR drift DRY-RUN: sizing_allowed=false recommendation "
+                "stamped (not blocking) symbol=%s strategy=%s",
+                symbol, _strategy_l,
+            )
 
     # ── B13 per-asset-class regime filter sidecar (default-OFF) ──
     # REGIME_FILTER_ENABLED=0 by default → zero production impact until opted in.

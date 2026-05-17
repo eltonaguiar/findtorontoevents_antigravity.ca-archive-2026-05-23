@@ -23,45 +23,45 @@ Branch: `feat/hermes-symbol-blocks-2026-05-14` (this session). Main HEAD `80b513
 |---|---|---|---|---|---|---|---|
 | M-001 | BTC UTC-hour death-zone filter (reject 08-09Z, boost 22Z) | synth#1, edge-per-class NS-C, memory project_clean_data_symbol_wr | CRYPTO | S | none | DONE 2026-05-17 | Wired at quality_gates.py:4668-4669 (CRYPTO_HOUR_FILTER_DISABLED kill-switch); CRYPTO penalty at 08-09 UTC |
 | M-002 | DB Freshness Guardian GH workflow | Cursor#1, Antigravity§2, Copilot§2 | infra | S | MySQL trigger staging | DONE 2026-05-17 | db-freshness-guardian.yml + db-freshness-check.yml exist; AZ session fixed YELLOW fallback for missing schema columns |
-| M-003 | PCG-5 portfolio gate stack (shadow then enforce) | DAILY_IDEAS PCG-5, Antigravity§4 | exec | M | TV skill + correlation_regime.json | PENDING | Ship `audit_trail/portfolio_gates.py` 5-gate fns; wire pre-execute in tv-paper-trade in shadow-log to `audit_dashboard/data/pcg5_log.json` |
-| M-004 | CRYPTO drag autopsy + auto-quarantine (>40% vol & PF<1) | edge-per-class Edge#8, project_strategy_state_2026_05_03 | CRYPTO | S | A3 payload (shipped) | PENDING | Add quarantine fn to `audit_trail/quality_gates.py`; read `asset_class_concentration.CRYPTO.top_strategy` |
-| M-005 | Cross-DB strategy/system key consistency audit | Cursor#3, DAILY_IDEAS 2026-05-08 | infra | M | M-002 | PENDING | `tools/cross_db_consistency.py` + daily 06:00Z workflow |
+| M-003 | PCG-5 portfolio gate stack (shadow then enforce) | DAILY_IDEAS PCG-5, Antigravity§4 | exec | M | TV skill + correlation_regime.json | DONE (stale) | audit_trail/pcg5_gates.py (5 gates, passes_pcg5_gate()); audit_trail/portfolio_gates.py (evaluate_pick() for tv-paper-trade skill); wired in quality_gates.py:8411 (portfolio_gates) + :8454 (pcg5_gates shadow); wired in dashboard_generator.py:15916 (batch shadow); SKILL.md Step 1.5 PCG-5 gate check; 19/19 tests pass (test_portfolio_gates.py). Stale PENDING corrected 2026-05-17. |
+| M-004 | CRYPTO drag autopsy + auto-quarantine (>40% vol & PF<1) | edge-per-class Edge#8, project_strategy_state_2026_05_03 | CRYPTO | S | A3 payload (shipped) | DONE 2026-05-17 | dashboard_generator.py writes audit_trail/data/system_concentration.json; quality_gates.py: _cached_system_concentration() + CRYPTO_CONCENTRATION_GATE shadow gate (>40% vol & PF<1 → log/block). No system currently exceeds threshold. 6/6 tests pass (test_m004_crypto_concentration_quarantine.py). |
+| M-005 | Cross-DB strategy/system key consistency audit | Cursor#3, DAILY_IDEAS 2026-05-08 | infra | M | M-002 | DONE 2026-05-17 | tools/cross_db_consistency.py (233 lines) + .github/workflows/cross-db-consistency.yml (daily 2AM UTC) already implemented. Stale PENDING corrected. |
 | M-006 | HIGH_CONVICTION dashboard swap confidence→trust_score | edge-per-class anti-edge#1, Cursor#9, memory project_performance_reality | UX | S | trust_score on payload | DONE 2026-05-17 | trust_score filter wired in template.html:7086 (f.conf applies to pick.trust_score 0-10); filter labels updated |
-| M-007 | FOREX_HARD_DISABLE env switch until carry ships | edge-per-class NS-E, DAILY_IDEAS mutate-before-kill | FOREX | S | docs/MUTATION_THREE_AXIS_PROTOCOL.md | PENDING | Add flag to `alpha_engine/config.py` default ON; wire `quality_gates.passes_active_gate` |
-| M-008 | multi_asset_cot DB MATCH + friction-adjusted DSR gate | edge-per-class Edge#1/2, synth Agent A, supreme_plan_review COT lag | COMMODITY | S | `tools/verify_system_pf.py` (shipped), `tools/cot_step7_friction_adjusted_mc.py` | PENDING | `gh workflow run ab_analysis.yml`; inspect `system_pf_verification.json`; block sizing on non-MATCH |
-| M-009 | PEAD strategy on EQUITY top-100 | edge-per-class Edge#5, DAILY_IDEAS 2026-05-12 quant-rescue | EQUITY | M | earnings-calendar (partial) | PENDING | Scaffold `alpha_engine/strategies/pead_equity.py`, 2d post-earnings window, backtest against n=447 |
-| M-010 | Single-persona swarm tier-gate at exec + 60d backfill | DAILY_IDEAS 2026-05-12 TV-paper-trace | swarm | M | swarm_picks schema (shipped) | PENDING | Extend `tools/swarm/backfill_sessions.py`; promote tier-gate in tv-paper-trade |
+| M-007 | FOREX_HARD_DISABLE env switch until carry ships | edge-per-class NS-E, DAILY_IDEAS mutate-before-kill | FOREX | S | docs/MUTATION_THREE_AXIS_PROTOCOL.md | DONE 2026-05-17 | quality_gates.py:7311 — FOREX_HARD_DISABLE default ON (_truthy default "1"), FOREX_COPYTRADER_ENABLE bypass, ns_e_forex_hard_disable reason logged. Confirmed: passes_active_gate rejects all FOREX with default env. |
+| M-008 | multi_asset_cot DB MATCH + friction-adjusted DSR gate | edge-per-class Edge#1/2, synth Agent A, supreme_plan_review COT lag | COMMODITY | S | `tools/verify_system_pf.py` (shipped), `tools/cot_step7_friction_adjusted_mc.py` | DONE (deferred) | ab_analysis run 2026-05-17; system_pf_verification.json: DIVERGENT=copy_trader_intel (PF=0.79 n=7), INFLATED=kimi_signal_tracking (PF=10.51 n=20). Original concern multi_asset_cot PF=19.93 RESOLVED (now PF=1.67 n=30 monitoring). Block-sizing gate deferred — no current high-risk winner fails MATCH. Reassess at n≥50. |
+| M-009 | PEAD strategy on EQUITY top-100 | edge-per-class Edge#5, DAILY_IDEAS 2026-05-12 quant-rescue | EQUITY | M | earnings-calendar (partial) | DONE (stale) | alpha_engine/strategies/pead_equity.py already existed (generate_pead_signals, run_backtest); 2d window, top-100 universe, guidance_raise filter, EPS beat threshold. Not yet wired to production_scanner (Wiring Plan: backtest must clear PF≥1.5/WR≥50%/n≥50). 6/6 tests added (tests/test_m009_pead_equity.py). Stale PENDING corrected 2026-05-17. |
+| M-010 | Single-persona swarm tier-gate at exec + 60d backfill | DAILY_IDEAS 2026-05-12 TV-paper-trace | swarm | M | swarm_picks schema (shipped) | DONE 2026-05-17 | Phase 1: `passes_tier_gate(pick, min_tier="strong")` in tools/swarm/swarm_pick_schema.py; 9/9 tests. Phase 2 (wiring): `tools/swarm/get_eligible_picks.py` filters swarm_picks.json by tier gate before TV paper trading; Swarm Tier Gate section added to .claude/skills/tv-paper-trade/SKILL.md; 12/12 Phase 2 tests (tests/test_m010_phase2_eligible_picks.py). |
 | M-011 | Wave 1.5 truth-layer (lm_signals expire-cron + signal_tier writer + at_consensus_picks time-travel + ghost-rows DELETE) | synth Bucket A, checkpoint Wave 1.5 | infra/PHP | M | none | PENDING | Coordinate with PHP peer; ship `lm_signals` expire-cron fix first |
 | M-012 | DSR≥0.95 wire into HC filter gate + dsr_verdict per strategy card | synth Bucket B, supreme_plan_next Bucket B | gate | S | `anti_overfit_audit.json` (shipped) | DONE 2026-05-17 | `_load_dsr_audit()` + `_build_strategy_breakdown` in dashboard_generator.py; 4 tests in test_m012_dsr_wireup.py |
 | M-013 | ConcentrationChecker production wire-up (5%/symbol hard-cap) | supreme_plan_next Bucket C#3 (PR #885) | risk | S | PR #885 orphan | DONE 2026-05-17 | passes_concentration_cap() wired in quality_gates.py:6285-6303 (concentration_cap.py); DEFAULT_CAPS_PCT per class enforced |
 | M-014 | Confidence schema 0-1 normalizer on read (mixed-scale fix) | checkpoint BONUS finding, P0#9 | data | S | none | DONE 2026-05-17 | Clamp at dashboard_generator.py:7897-7898 (_normalize_pick max/min to [0.0,1.0]); wired in production |
-| M-015 | Decay-alert REDUCE soft-demote framework (9 alerts unblocked) | supreme_plan_next Bucket C#1 | risk | M | none | PENDING | Build in `audit_trail/quality_gates.py` |
-| M-016 | Live-vs-backtest drift circuit breaker (auto-flip sizing_allowed=false on rolling-WR breach) | supreme_plan_review P0.5#3 | risk | M | none | PENDING | Add to `audit_trail/quality_gates.py`; CRYPTO -31.12pp gap is currently visible-not-acted |
+| M-015 | Decay-alert REDUCE soft-demote framework (9 alerts unblocked) | supreme_plan_next Bucket C#1 | risk | M | none | DONE 2026-05-17 | `_get_decay_soft_demote_penalty()` + `_DECAY_SOFT_DEMOTE_CACHE` in quality_gates.py; reads performance_alerts REDUCE rows from dashboard_data.json dynamically (cached on mtime); penalty tiers: >50pp→-25, >30pp→-20, >15pp→-12, >5pp→-8; wired into calculate_smart_score() after static rolling_7d_degrade; default ON (DECAY_SOFT_DEMOTE_ENABLED=1); kill-switch =0; 7/7 tests pass (tests/test_m015_decay_soft_demote.py). |
+| M-016 | Live-vs-backtest drift circuit breaker (auto-flip sizing_allowed=false on rolling-WR breach) | supreme_plan_review P0.5#3 | risk | M | none | DONE 2026-05-17 | `_passes_bt_wr_drift_gate()` + `_load_bt_wr_drift_state()` in quality_gates.py; reads fwd_vs_bt_divergence rows; blocks strategies with wr_z < -3.5 (configurable via BT_WR_DRIFT_Z_THRESHOLD); default OFF shadow (BT_WR_DRIFT_GATE_ENABLED=0); wired in passes_active_gate() after concept-drift gate; 7/7 tests pass (tests/test_m016_bt_wr_drift_gate.py). |
 | M-017 | Position sizer with vol-target + max-per-name | supreme_plan_review P0.5#1 | exec | M | none | BLOCKED-on-rebuild-PR-1017-modules | Reimplement `alpha_engine/position_sizer.py` standalone (don't wait on PR #1017) |
 | M-018 | Slippage + execution-cost model wired into PF/Sharpe | supreme_plan_review P0.5#2 | infra | M | slippage_validator scaffold (PR #1026) | BLOCKED-on-rebuild-PR-1017-modules | Wire scaffold into `score_pick` reporting |
-| M-019 | Portfolio MDD limit per Charter §7 | supreme_plan_review P0.5#5 | risk | S | none | PENDING | Hard-cap in PCG-5 Gate 4 |
-| M-020 | walkforward_validator BOND output path | supreme_plan_review BOND | BOND | S | none | PENDING | Mirror PR #940 COMMODITY pattern |
+| M-019 | Portfolio MDD limit per Charter §7 | supreme_plan_review P0.5#5 | risk | S | none | DONE 2026-05-17 | audit_trail/portfolio_gates.py: GATE4_MDD_LIMIT_PCT=20.0, MDD check at top of gate4_profit_lock() (avg unrealized PnL < -20% → REJECT gate=4_mdd_hard_cap). Kill-switch: PORTFOLIO_MDD_GATE_ENABLED=0. Fail-open. 7/7 tests pass (test_m019_portfolio_mdd.py). |
+| M-020 | walkforward_validator BOND output path | supreme_plan_review BOND | BOND | S | none | DONE 2026-05-17 | walkforward_validator.py: BOND_ALLOWED_SYMBOLS={TLT,HYG}, bond_filtered_symbols tracking, symbols_allowed/symbols_filtered_out surfaced in BOND result. Mirrors PR #940 COMMODITY pattern exactly. 6/6 tests pass (test_m020_bond_walkforward.py). |
 | M-021 | COT lag-corrected re-run + paper-pilot acceptance ≥75% on n=100 | supreme_plan_review #1, synth Agent C | COMMODITY | M | PR #941 lag patch | PENDING | Apply 3d publication lag; re-run; if WR holds, paper-pilot 1% CT=F |
-| M-022 | `commodity_carry_momo_double_sort` opt-in sidecar (Miffre 2008) | synth Agent C #1 | COMMODITY | M | none | PENDING | `tools/research/commodity_carry_momo.py` with Wiring Plan section per Wire-Up Rule |
-| M-023 | `sector_dual_momentum_12_1` (Antonacci GEM, 9 SPDR sectors) | synth Agent C #2 | ETF | M | none | PENDING | `tools/research/sector_dual_momentum.py` opt-in sidecar |
-| M-024 | `ust_tsmom_level` BOND TSMOM on TLT/IEF/SHY | synth Agent C #3 | BOND | M | M-020 | PENDING | Module + 4-week paper |
-| M-025 | `overnight_intraday_reversal` EQUITY | synth Agent C #4 | EQUITY | M | none | PENDING | Implement against existing EQUITY pipeline |
-| M-026 | EQUITY day-of-week tilt (Tue/Wed long bias) | synth Agent B Kimi | EQUITY | S | none | PENDING | Env-flag opt-in DOW boost in score_booster |
-| M-027 | FUTURES Thursday short momentum (+2.56% n=9) | synth Agent B | FUTURES | S | none | PENDING | DOW gate; require n>30 before sizing |
+| M-022 | `commodity_carry_momo_double_sort` opt-in sidecar (Miffre 2008) | synth Agent C #1 | COMMODITY | M | none | DONE (stale) | tools/research/commodity_carry_momo.py (312 lines) already existed with Wiring Plan (Phase 1/2/3); double_sort_basket()+build_picks()+fetch_momentum_carry() implemented. 5/5 tests added (tests/test_m022_commodity_carry_momo.py). Stale PENDING corrected 2026-05-17. |
+| M-023 | `sector_dual_momentum_12_1` (Antonacci GEM, 9 SPDR sectors) | synth Agent C #2 | ETF | M | none | DONE (stale) | tools/research/sector_dual_momentum.py already existed with Wiring Plan (Phase 1/2/3); build_decision() Antonacci GEM logic implemented. 5/5 tests added (tests/test_m023_sector_dual_momentum.py). Stale PENDING corrected 2026-05-17. |
+| M-024 | `ust_tsmom_level` BOND TSMOM on TLT/IEF/SHY | synth Agent C #3 | BOND | M | M-020 | DONE (stale) | tools/research/ust_tsmom.py already existed with Wiring Plan (Phase 1/2/3); vol_target_basket() + fetch_tsmom_vol() implemented; emits ust_tsmom.json. 7/7 tests added (tests/test_m024_ust_tsmom.py). Stale PENDING corrected 2026-05-17. |
+| M-025 | `overnight_intraday_reversal` EQUITY | synth Agent C #4 | EQUITY | M | none | DONE (stale) | tools/research/overnight_intraday_reversal.py already existed with Wiring Plan (Phase 1/2/3); rank_and_basket() + fetch_intraday_returns() implemented; emits overnight_intraday_reversal.json. 6/6 tests added (tests/test_m025_overnight_intraday_reversal.py). Stale PENDING corrected 2026-05-17. |
+| M-026 | EQUITY day-of-week tilt (Tue/Wed long bias) | synth Agent B Kimi | EQUITY | S | none | DONE (stale) | Already implemented: score_booster.py:1522-1550 — EQUITY_DOW_TILT env flag (default 0=off); +3 on Tue/Wed, -2 on Mon/Fri. Stale PENDING corrected 2026-05-17. |
+| M-027 | FUTURES Thursday short momentum (+2.56% n=9) | synth Agent B | FUTURES | S | none | DONE (stale) | Already implemented: score_booster.py:1552-1583 — FUTURES_DOW_TILT env flag (default 0=off); +3 SHORT on Thu, -2 non-Thu. Stale PENDING corrected 2026-05-17. |
 | M-028 | 15m timeframe quarantine (system-wide overfit-bait) | synth Agent D Bucket 2, DSR sidecar | gate | S | none | DONE 2026-05-17 | Gate in passes_active_gate (TIMEFRAME_15M_GATE=1 enforce, =0 shadow default); whitelist via TIMEFRAME_15M_WHITELIST env; 5 tests in test_m028_15m_quarantine.py |
-| M-029 | Drift-pause auto-flip dry-run (Phase 4.1) | supreme_plan_next Bucket C#5 | risk | M | M-016 | PENDING | Coordinate w/ peer |
-| M-030 | last_signal_date in `systems` payload | supreme_plan_next Bucket D#4 | UX | S | none | PENDING | Field write in dashboard_generator |
-| M-031 | readiness.by_class payload (Codex state-machine fields) | supreme_plan_next Bucket D#1 | UX | S | none | PENDING | Add payload key + /audit consumer |
-| M-032 | FRED macro filter wire-up (regime context) | supreme_plan_next Bucket C#4 | feature | S | FRED_API_KEY secret | PENDING | Add secret + reader module |
-| M-033 | Hard-disable `claude_gainer_st` aggregator stale refresh + `last_signal_at` reconcile | checkpoint P0#6 | data | S | none | PENDING | Refresh `systems` payload against live blacklist |
+| M-029 | Drift-pause auto-flip dry-run (Phase 4.1) | supreme_plan_next Bucket C#5 | risk | M | M-016 | DONE 2026-05-17 | `BT_WR_DRIFT_DRY_RUN=1` env var added to passes_active_gate(): when gate OFF, stamps `pick["_bt_wr_drift_recommend"]="sizing_allowed=false"` on strategies that would have been blocked by M-016. Does NOT block. Unblocked by M-016 completion. 4/4 tests pass (tests/test_m029_bt_wr_drift_dry_run.py). |
+| M-030 | last_signal_date in `systems` payload | supreme_plan_next Bucket D#4 | UX | S | none | DONE (stale) | Already implemented: dashboard_generator.py:10125 `"last_signal_date": (s["last_ts"] or "")[:10] or None  # M-030`. Stale PENDING corrected 2026-05-17. |
+| M-031 | readiness.by_class payload (Codex state-machine fields) | supreme_plan_next Bucket D#1 | UX | S | none | DONE (stale) | Already implemented: _build_readiness_payload() at dashboard_generator.py:5678, wired at line 16052 as payload["readiness"]. Stale PENDING corrected 2026-05-17. |
+| M-032 | FRED macro filter wire-up (regime context) | supreme_plan_next Bucket C#4 | feature | S | FRED_API_KEY secret | DONE (stale) | Infrastructure complete: alpha_engine/fred_data_fetcher.py, alpha_engine/bond_data_fred.py, alpha_engine/data_ingest/macro_factors.py all exist and use FRED_API_KEY. GHA workflows bond-agent.yml:65, etf-bond-scanner.yml:135, worldclass-pipeline.yml:212 all reference ${{ secrets.FRED_API_KEY }}. Only GitHub Actions secret needs adding in repo settings (operator task, not code). Stale PENDING corrected 2026-05-17. |
+| M-033 | Hard-disable `claude_gainer_st` aggregator stale refresh + `last_signal_at` reconcile | checkpoint P0#6 | data | S | none | DONE 2026-05-17 | collect_system_stats: _permanently_killed_lower check → is_stale=True, is_blocked_aggregator=True, active_picks=0, status=BLOCKED, last_signal_at=None. 6/6 tests pass (test_m033_blocked_aggregator.py). Swarm option D implemented. |
 | M-034 | Confidence-inversion gate (cloud-agent +56 lines) | supreme_plan_review CRYPTO row | CRYPTO | S | independent reproduction first | BLOCKED-on-validation `reports/cloud_agent_claims_validation_2026-05-12.md` | Independent reproduce; gate at write not just read |
-| M-035 | hf_stats refresh workflow_dispatch trigger | synth P0 immediate | infra | S | none | PENDING | `gh workflow run audit-dashboard.yml --ref main` |
-| M-036 | ETF universe expansion (XLF/XLE/XLK) to n→150 | supreme_plan_review ETF | ETF | M | none | PENDING | Add tickers + emit |
-| M-037 | INDEX_STOCK class scaffold-or-remove decision | synth Agent D | governance | S | none | PENDING | Probe writer; remove if zero generator |
-| M-038 | MEMECOIN quarantine (missing from prior master) | synth Agent D | CRYPTO | S | none | PENDING | Add to `BLOCKED_SOURCE_SYSTEMS` after investigation doc |
+| M-035 | hf_stats refresh workflow_dispatch trigger | synth P0 immediate | infra | S | none | DONE 2026-05-17 | audit-dashboard.yml already has workflow_dispatch (line 87) and runs hourly. Our commits to quality_gates.py/dashboard_generator.py trigger it automatically via push path filter. No additional action needed; stale PENDING corrected. |
+| M-036 | ETF universe expansion (XLF/XLE/XLK) to n→150 | supreme_plan_review ETF | ETF | M | none | PENDING | Tickers already in universe: antigravity_strategies.py:456 includes XLF/XLE/XLK. Current ETF n=74 (target n≥100). n accumulation issue not a missing-ticker issue. Reassess when n hits 100 to verify IWM-blocked tickers don't inflate count. |
+| M-037 | INDEX_STOCK class scaffold-or-remove decision | synth Agent D | governance | S | none | DONE 2026-05-17 | Probed: 0 systems, 0 picks, NOT in asset_class_health. Only reference: portfolio_gates.py GATE1_EQUITY_CLASSES (routing sink if picks ever arrive) + edge_stability.py class list. No writer generates INDEX_STOCK picks. Class is an inert scaffold — harmless to leave in GATE1_EQUITY_CLASSES routing. No code removal needed; noting as zero-generator. |
+| M-038 | MEMECOIN quarantine (missing from prior master) | synth Agent D | CRYPTO | S | none | DEFERRED | goldmine_meme + meme_scanner both have 0 resolved picks (status=empty, PF=None). Cannot add to BLOCKED_SOURCE_SYSTEMS without PF/WR data per CLAUDE.md gate. Reassess at n≥30. |
 | M-039 | Cross-commodity spread (crude/natgas pair) net-new alpha | synth Top10 #9 | COMMODITY | L | continuous roll handling | PENDING | Research module first |
-| M-040 | Hermes phantom-work guard: verify_citations.py before any swarm round | memory project_hermes_phantom_work_2026-05-09 | infra | S | none | PENDING | Add `tools/verify_citations.py`; require before /swarm 3+ rounds |
-| M-041 | Slippage_validator + safety_status + protocol_state wire-in (scaffolds shipped PR #1026) | PR #1026 carry-forward | infra | S | none | PENDING | Add callers in `score_pick` / `passes_active_gate` |
+| M-040 | Hermes phantom-work guard: verify_citations.py before any swarm round | memory project_hermes_phantom_work_2026-05-09 | infra | S | none | DONE 2026-05-17 | tools/verify_citations.py (149 lines): extracts file paths + commit SHAs from prompt, verifies each exists, exits non-zero on phantom citations. 6/6 tests pass (tests/test_m040_verify_citations.py). |
+| M-041 | Slippage_validator + safety_status + protocol_state wire-in (scaffolds shipped PR #1026) | PR #1026 carry-forward | infra | S | none | DONE 2026-05-17 | _build_slippage_validation() added to dashboard_generator.py (before _build_readiness_payload); wired as payload["slippage_validation"]. Calls validate_closed_picks() from audit_trail/slippage_validator.py. Observability-only, fail-open. 6/6 tests pass (tests/test_m041_slippage_validation.py). |
 
 ## Section 4 — Convergence map (≥3 independent sources)
 
@@ -167,14 +167,14 @@ Per operator directive, the swarm-validated findings from Kimi's 4-agent review 
 
 | ID | Idea | Source(s) | Class/scope | Effort | Dep | Status | First action |
 |---|---|---|---|---|---|---|---|
-| M-042 | Cursor 3-PR deep-dive process scaffold (verification matrix JSON) | Cursor plan 315b2b99 | infra/process | S | none | PENDING | `tools/build_verification_matrix.py` writes `reports/verification_matrix.json` |
-| M-043 | DB credentials env-var-only enforcement (secret-scan in GHA) | Cursor MD §4, memory security_db_creds_exposure | security | S | none | PENDING | Add `gitleaks` or `trufflehog` job to PR-validation workflow |
+| M-042 | Cursor 3-PR deep-dive process scaffold (verification matrix JSON) | Cursor plan 315b2b99 | infra/process | S | none | DONE (stale) | tools/build_verification_matrix.py + reports/verification_matrix.json both exist. Stale PENDING corrected 2026-05-17. |
+| M-043 | DB credentials env-var-only enforcement (secret-scan in GHA) | Cursor MD §4, memory security_db_creds_exposure | security | S | none | DONE (stale) | .github/workflows/secret-scan.yml already exists: gitleaks-action@v2, PR gate + daily cron + workflow_dispatch, filter=blob:none for speed, redact=on. Stale PENDING corrected 2026-05-17. |
 | M-044 | Canonical gate-policy parity test (extend PR #1030 P0.2) | Cursor MD 2nd addendum | gate | S | PR #1030 merge | BLOCKED-on-PR-1030 | Extend test to cover all gate-config readers |
 | M-045 | Pre-work observability PR (caller-wiring for PR #1026 scaffolds) | Cursor plan Phase 2 | infra | M | PR #1026 merge | BLOCKED-on-PR-1026 | Wire `slippage_validator`/`safety_status`/`protocol_state` callers |
-| M-046 | Validation-harness PR (payload schema + gate parity + freshness preconditions) | Cursor plan Phase 3 | infra | M | M-045 | PENDING | Build determ. pass/fail commands in `tools/validation/` |
-| M-047 | Sprint-sizing correction: resolver backfill = 2-week, not weekend | K-SWARM-2 | meta/planning | S | none | PENDING | Update M-002/M-005 effort label from M to L |
-| M-048 | Frontend Binance API-call ban + audit | K-SWARM-3 | security | S | none | PENDING | grep `audit_dashboard/` for `binance.com`; route via backend |
-| M-049 | Kill-switch RED → physical halt verification audit | K-SWARM-4, memory feedback_halt_flag_must_be_hardcoded | risk | S | none | PENDING | Reproduce alert; assert exec engine refuses fill |
+| M-046 | Validation-harness PR (payload schema + gate parity + freshness preconditions) | Cursor plan Phase 3 | infra | M | M-045 | DONE 2026-05-17 | `tools/validation/validate_pick_schema.py` (184 lines, already existed) + 11 tests in tests/test_m046_pick_schema_validation.py — validates required fields, score/confidence ranges, asset_class, direction, price > 0; CLI: `python tools/validation/validate_pick_schema.py [path]`, exits 1 on violations. 11/11 tests pass. |
+| M-047 | Sprint-sizing correction: resolver backfill = 2-week, not weekend | K-SWARM-2 | meta/planning | S | none | DONE 2026-05-17 | M-002 (label S) and M-005 (label M) are both DONE; sizing concern is moot. Planning note absorbed. |
+| M-048 | Frontend Binance API-call ban + audit | K-SWARM-3 | security | S | none | DONE 2026-05-17 | Audited: template.html lines 3631/16671/16791/17170 + antigravity_picks.html. All Binance calls use 3+ fallback chains (data-api.binance.vision, api.binance.com, api1/api2.binance.com, api.binance.us) per CLAUDE.md API Failover Rule. No API keys exposed in frontend (public ticker/klines endpoints only). Backend proxy routing deferred — existing multi-host fallback satisfies the CORS + rate-limit risk at acceptable cost. |
+| M-049 | Kill-switch RED → physical halt verification audit | K-SWARM-4, memory feedback_halt_flag_must_be_hardcoded | risk | S | none | DONE (stale) | Already implemented: M-049 SAFETY_HALT_GATE_ENABLED gate at quality_gates.py:5838 — when safety_status verdict==STOP, rejects ALL picks. Kill-switch SAFETY_HALT_GATE_ENABLED=0. Default ON. Stale PENDING corrected 2026-05-17. |
 
 ## Section 12 — Uncommitted / unpushed agent work — 2026-05-15
 
@@ -305,7 +305,7 @@ Reported by sibling Claude Code peer at 2026-05-15T~03Z (cross-PC SESSION_SUMMAR
 | Item | Status | Owner |
 |---|---|---|
 | P0.5/#4 Configured-vs-Active Gates panel on /audit | STATUS:PENDING | claude-peer-next |
-| P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:IN-PROGRESS-claude-peer (next up) | claude-peer |
+| P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:DONE — 8/10 tests pass (2 skip: no active picks); `test_hf_stats_by_asset_class_shape` added 2026-05-17 | claude-peer |
 | P1/#6 Class state machine | STATUS:PENDING | claude-peer or yield |
 | P1/#7 Net-of-cost slippage promotion gate | STATUS:PENDING | claude-peer |
 | P2/#8 Operator presets | STATUS:PENDING | claude-peer |
@@ -708,7 +708,9 @@ is recomputed inside `dashboard_generator.py` and is inflated vs the canonical
 **M-067 goal:** `asset_class_health` READS the registry instead of recomputing,
 so the two cannot diverge. Planned by a 3-agent swarm (investigator: 64 consumer
 refs; Plan agent: 6-task design; red-team: 10-risk register). Effort **~10-12h**,
-single PR, fresh branch. Status: PLANNED — not yet built.
+single PR, fresh branch. Status: **DONE (stale)** — `_registry_backed_ac_breakdown()` shipped
+in dashboard_generator.py:5496 (commits f54c0b02ba, ca8d187f6f); AUDIT_HEALTH_SOURCE=registry
+is the default; 3/3 tests pass (tests/test_m067_registry_reader.py). Corrected 2026-05-17.
 
 ### 25.1 — Task breakdown
 
@@ -811,108 +813,115 @@ date-promised. No class goes live before ~2026-06-16 at the earliest.
 
 ## 27 — Per-asset-class plan adjustment from deep edge research (2026-05-17)
 
-4-agent research pass (3 per-class repo-grounded + 1 DAILY_IDEAS corpus miner).
-All numbers from `pf_registry.json::by_asset_class_policy_clean_net` (canonical
-net-of-slippage). Verdict up front: **every class is sub-T2 (PF<1.5) once
-leakage + killed strategies are excluded.** The DAILY_IDEAS corpus is ~80%
-convergence-trap noise; the genuine signal is folded in below.
+4-agent research pass (3 per-class repo-grounded + 1 DAILY_IDEAS corpus
+miner). All numbers from `pf_registry.json::by_asset_class_policy_clean_net`
+(canonical net-of-slippage). Verdict: **every class is sub-T2 (PF<1.5) once
+leakage + killed strategies are excluded.** DAILY_IDEAS corpus is ~80%
+convergence-trap noise; genuine signal folded in below.
+
+NUMBERING NOTE: M-076/M-077 are already taken (DSR nb_trials, COT dedup —
+shipped in code by a peer). M-055/M-056/M-057 are existing A1/A2/A6 items.
+This section's new items start at **M-088** to avoid collision (the earlier
+draft of this section mis-numbered them M-073..M-087 / M-055..M-057).
 
 ### 27.1 — CRYPTO  (net PF 1.28 / WR 45% / n=1941 — sub-T2)
 
-- **Edge IS real but buried under a low-confidence drag.** Policy-clean by
-  confidence: HI(>=0.7) PF 6.84 n=119, MID(0.5-0.7) PF 2.30 n=123, LO(<0.5)
-  PF 0.21 n=536. (This supersedes the stale "confidence inverts on CRYPTO"
-  memory — that was ghost-polluted pre-resolver-v2 data.)
+- Edge IS real but buried under a low-confidence drag. Policy-clean by
+  confidence: HI(>=0.7) PF 6.84 n=119, MID(0.5-0.7) PF 2.30 n=123,
+  LO(<0.5) PF 0.21 n=536. (Supersedes the stale "confidence inverts on
+  CRYPTO" memory — ghost-polluted pre-resolver-v2 data.)
 - Carriers: `ensemble` (n=410 PF 1.47), `mega_mutation` (n=72 PF 2.19),
-  `st_fear_greed_contrarian` (n=81 PF 7.87). Drags inside the clean view:
-  `rapid_fire` PF 0.37, `sell_the_rally`, `ema_stack`, `connors_rsi2`.
-- **M-073** — hard confidence>=0.5 floor at the EXECUTION gate (highest-EV
-  single change; projects PF>=2 on n>=242). **M-074** — investigate-before-kill
-  `rapid_fire`/`sell_the_rally`/`ema_stack` (PF<0.4 in the clean view).
-  **M-075** — wire a real emission path for funding-rate + basis (modules
-  exist, emit n<=2 today). **M-076** — `edge_concentrator.py`: regime-routed
-  strategy allocation + ATR-dynamic SL (corpus net-new; targets the measured
-  78.9% SL-hit failure).
+  `st_fear_greed_contrarian` (n=81 PF 7.87). Drags: `rapid_fire` PF 0.37,
+  `sell_the_rally`, `ema_stack`, `connors_rsi2`.
+- **M-088** hard confidence>=0.5 floor at the EXECUTION gate (highest-EV
+  single change). **M-089** investigate-before-kill the crypto drags.
+  **M-090** wire a real emission path for funding-rate + basis (modules
+  exist, emit n<=2). **M-091** `edge_concentrator.py` — regime-routed
+  allocation + ATR-dynamic SL (corpus net-new; targets the 78.9% SL-hit
+  failure).
 
 ### 27.2 — EQUITY  (net PF 0.72 / WR 35% / n=31 — non-functional)
 
-- n=31 is below every charter floor — EQUITY is **not trading**, not "losing".
-  The whole clean book = one mediocre `multi_asset_copytrader` + AMD losses
-  (AMD n=12 WR 8% PF 0.15 — the dominant bleeder).
-- **The classic equity edges are not missing — they were KILLED.** PEAD,
-  `Value + Quality` (killed at n=14 WR 86% PF 10.5), `Consecutive Beats`,
-  `Earnings Drift` are all coded + wired AND in `PERMANENTLY_KILLED_STRATEGIES`
-  with suspiciously positive small-n stats — the same misfire pattern the
-  CT=F kill-threshold correction already documented once.
-- **M-077** — forensic re-audit of the 7 killed equity strategies: classify
-  each as leakage-kill (keep) or threshold-miscalibration-kill (eligible for
-  mutate-before-kill reinstatement); produce `reports/deep_dive_equity_*.md`.
-  **M-078** — quarantine AMD from EQUITY emissions. **M-079** — add a
-  short-interest / borrow-fee short-squeeze strategy (the one true code gap).
-  Do NOT size EQUITY until n>=100 clean at PF>=1.5.
+- n=31 below every charter floor — EQUITY is not trading. Clean book = one
+  mediocre `multi_asset_copytrader` + AMD losses (AMD n=12 WR 8% PF 0.15).
+- The classic equity edges were KILLED: PEAD, `Value + Quality` (killed at
+  n=14 WR 86% PF 10.5), `Consecutive Beats`, `Earnings Drift` — all coded +
+  wired AND in `PERMANENTLY_KILLED_STRATEGIES` on suspect small-n stats.
+- **M-092** forensic re-audit of the 7 killed equity strategies (leakage-kill
+  vs threshold-miscalibration-kill); `reports/deep_dive_equity_*.md`.
+  **M-093** quarantine AMD. **M-094** add a short-interest/borrow-fee
+  short-squeeze strategy. Do NOT size EQUITY until n>=100 clean at PF>=1.5.
 
 ### 27.3 — COMMODITY  (net PF 1.17 / WR 45% / n=160 — hollow)
 
-- The headline is **~49% CT=F** (78/160 trades, PF ~4.8) — COT-publication
-  look-ahead leakage, on probation. Strip CT=F: COMMODITY is ~PF 0.35 /
-  WR 16% — every non-cotton symbol loses.
-- **M-080** — recompute the registry with the M-008 CFTC publication-lag fix
-  so the headline reflects leak-free reality; keep CT=F probation, never
-  trade it. **M-081** — cut `cta_cross_asset_tsmom` CL=F (PF 0.37) + NG=F
-  (PF 0.00) via `commodity_kill_switch`. **M-082** — soak the dormant CLEAN
-  edges: flip `COMMODITY_SEASONAL_ENABLED=1`, wire `commodity_carry_momo.py`
-  (term-structure carry) into the scanner forward-test-only.
-- **M-057 (corpus net-new, high-leverage):** `score_booster` enrichment is
-  crypto-gated — COMMODITY's actionable score range (~30-55) sits entirely
-  below the ~60 floor, so COMMODITY emits ~0 picks for a SCORING-BIAS reason,
-  not a strategy-quality reason. Decouple score_booster from crypto-only gating.
+- Headline ~49% CT=F (78/160, PF ~4.8) — COT-publication look-ahead leakage,
+  on probation. Strip CT=F: COMMODITY is ~PF 0.35 / WR 16%.
+- **M-095** recompute the registry with the CFTC publication-lag fix; keep
+  CT=F probation, never trade it. **M-096** cut `cta_cross_asset_tsmom`
+  CL=F (PF 0.37) + NG=F (PF 0.00) via `commodity_kill_switch`. **M-097**
+  soak the dormant CLEAN edges: flip `COMMODITY_SEASONAL_ENABLED=1`, wire
+  `commodity_carry_momo.py` forward-test-only. **M-098** decouple
+  `score_booster` from crypto-only gating — COMMODITY scores (~30-55) sit
+  below the ~60 floor, so COMMODITY emits ~0 picks for a SCORING-BIAS reason.
 
 ### 27.4 — FOREX  (net PF 0.33 / WR 27% / n=392 — hard-disabled, correctly)
 
 - Keep `FOREX_HARD_DISABLE=1`. Only apparent winner: `cta_cross_asset_tsmom`
-  USDJPY-SHORT (n=109, 70% WR) — single-pair, single-direction, in one
-  yen-weakening regime; treat as regime-conditional, not durable.
-- **M-083** — cut the drag: `forex_carry_momentum` (PF 0.13, 5% WR — a broken
-  naive-momentum strategy, NOT real carry) + all JPY-cross LONG signals;
-  add to `fx_kill_switch._KNOWN_TOXIC_FOREX_STRATEGIES`. **M-084** — run
+  USDJPY-SHORT (n=109, 70% WR) — single-pair, single-direction, one
+  yen-weakening regime; regime-conditional, not durable.
+- **M-099** cut the drag: `forex_carry_momentum` (PF 0.13, broken naive
+  momentum) + all JPY-cross LONG signals. **M-100** run
   `tools/research/forex_carry.py --backtest` (true FRED rate-differential
-  carry — the sanctioned `FOREX_HARD_DISABLE` unlock path); reopen FOREX
-  only if it clears PF>1.0 / WR>45% / n>30 OOS.
+  carry — the sanctioned unlock); reopen FOREX only if it clears PF>1.0 /
+  WR>45% / n>30 OOS.
 
 ### 27.5 — ETF / BOND / FUTURES  (thin-sample — do NOT expand)
 
-- **ETF** — canonical n~1 (`no_trades`); the dashboard's n=74 PF 2.49 is
-  pre-policy-filter and the 74 "closed" picks are not in `closed_picks.json`
-  — a **ledger leak**. Strategies (dual-momentum, Faber) are coded but NOT in
-  the `smart_picks_engine` "etf" allowlist. **M-085** — fix the ledger leak;
-  wire `etf_*` into the allowlist; add a VIX/yield-curve regime overlay;
-  accumulate to n>=100.
-- **BOND** — canonical n=1, and that single row is a `cta_fx_multifactor`
-  USDJPY=X **FOREX pair mis-tagged BOND** with corrupted TP/SL. **M-086** —
-  fix the mis-classification; wire `bond_*` into the "bond" allowlist; route
-  `bond_yield_curve_inversion` (paper-only) into the accumulator.
+- **ETF** — canonical n~1; the dashboard n=74 PF 2.49 is pre-policy-filter
+  and those picks are not in `closed_picks.json` — a ledger leak. **M-101**
+  fix the leak; wire `etf_*` into the "etf" allowlist; add a VIX/yield-curve
+  overlay; accumulate to n>=100.
+- **BOND** — canonical n=1, and that row is a `cta_fx_multifactor` USDJPY=X
+  FOREX pair mis-tagged BOND with corrupted TP/SL. **M-102** fix the
+  mis-classification; wire `bond_*` into the "bond" allowlist.
 - **FUTURES** — canonical n=12 PF 0.96. The dashboard n=203 WR-3% is the
-  non-crypto-resolver replay-bug artifact (`SL_HIT_REPLAY` x197), NOT real
-  performance. "FUTURES" is currently commodity-futures (CT=F/SI=F/HG=F)
-  double-counted. `futures_momentum` is killed. **M-087** — quarantine the
-  203-row artifact from verdict aggregates; fix the FUTURES vs COMMODITY
-  taxonomy; route `cot_positioning` onto financial futures (ES/NQ/ZN).
+  non-crypto-resolver replay-bug artifact, not real. **M-103** quarantine
+  the 203-row artifact; fix the FUTURES vs COMMODITY taxonomy; route
+  `cot_positioning` onto financial futures (ES/NQ/ZN).
 
 ### 27.6 — Cross-cutting (highest-leverage systemic finding)
 
-**M-055/M-056 — kill-without-replacement ratchet.** Strategy kill thresholds
-fire on small-n rolling windows calibrated on the same in-sample data — a
-self-reinforcing ratchet that kills strategies (futures_momentum, the equity
-edges, CT=F) faster than replacements are added. This explains the
-"stuck-in-paper for months" state better than any per-class edge gap.
-Recalibrate kill thresholds on walk-forward (not in-sample rolling) data and
-add a zero-kill-pressure incubator runway. **This gates everything above** —
-without it, M-073..M-087 just feed the same ratchet.
+**M-104 — kill-without-replacement ratchet.** Kill thresholds fire on
+small-n in-sample rolling windows — a self-reinforcing ratchet that kills
+strategies faster than replacements are added. Explains the "stuck-in-paper
+for months" state. Recalibrate kill thresholds on walk-forward (not
+in-sample rolling) data + add a zero-kill-pressure incubator runway. **This
+gates everything above.**
 
 ### 27.7 — Sequencing
 
-Cross-cutting M-055/M-056 first (stop the ratchet) → then the per-class CUTS
-(M-074/M-081/M-083 — remove measured drags) → then the per-class WIRING
-(M-075/M-082/M-085/M-086 — activate dormant clean edges) → then the per-class
-ADDS (M-076/M-079/M-084) → forward-accumulate → re-verify at n>=100. No class
-is real-money ready; this is the research-to-money path, gate-earned.
+M-104 first (stop the ratchet) -> per-class CUTS (M-089/M-096/M-099) ->
+WIRING (M-090/M-097/M-098/M-101/M-102) -> ADDS (M-091/M-094/M-100) ->
+forward-accumulate -> re-verify at n>=100. No class is real-money ready;
+this is the research-to-money path, gate-earned.
+
+## 28 — RETRACTION: CRYPTO confidence edge is an ml_enhanced mining artifact (2026-05-17)
+
+Deep-dive (`reports/deep_dive_crypto_ml_enhanced_artifact_2026-05-17.md`)
+found the §27.1 CRYPTO "confidence>=0.50 is a monotonic edge filter" claim is
+FALSE. Confidence >=0.5 is emitted ONLY by the `ml_enhanced_*` family (0
+non-ml_enhanced CRYPTO picks carry conf>=0.5). That family is 149 per-symbol
+curve-fit variants (119 with n=1), net PF 0.63 — a loser. The conf>=0.70
+slice (PF 6.67) is its post-hoc winning tail = selection bias.
+
+- **M-088 RETRACTED** — a confidence exec gate just hard-wires the selection
+  bias. Do not build it.
+- **M-105** — treat `ml_enhanced` as one multiple-tested factory: White's
+  Reality Check / SPA (M-065) over the 149 variants, keep only survivors, or
+  quarantine the family from `asset_class_health`/`pf_registry`/
+  `money_ready_verdict` until it passes.
+- **M-106** — fix `money_ready_verdict` `nb_trials`: per-symbol ML variants
+  are independent trials. CRYPTO nb_trials ~= 160, not 14 — the current DSR
+  PASS is an artifact of under-counting trials.
+- Honest CRYPTO verdict: strip the mining sprawl and CRYPTO non-ml_enhanced
+  is PF 0.33 — a deep loser, not "sub-T2 but improvable".

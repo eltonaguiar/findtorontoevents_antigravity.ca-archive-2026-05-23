@@ -5681,6 +5681,31 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
     return out
 
 
+def _build_slippage_validation(closed_picks: list) -> dict:
+    """M-041: Wire slippage_validator scaffold into dashboard payload.
+
+    Analyzes bid-ask slippage per strategy and asset class against closed picks.
+    Returns summary with flagged strategies (WARNING/CRITICAL) for the /audit
+    dashboard slippage panel. Fail-open: returns {} on any error.
+    """
+    try:
+        from audit_trail.slippage_validator import validate_closed_picks
+        if not closed_picks:
+            return {}
+        result = validate_closed_picks(closed_picks)
+        flagged = result.get("flagged_strategies", {})
+        summary = result.get("summary", {})
+        return {
+            "generated_at": result.get("generated_at", ""),
+            "summary": summary,
+            "flagged_strategies": flagged,
+            "asset_class_stats": result.get("asset_class_stats", {}),
+        }
+    except Exception as _sv_err:
+        log.debug("M-041 slippage_validation skip (fail-open): %s", _sv_err)
+        return {}
+
+
 def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dict:
     """M-031: Build readiness.by_class payload from asset_class_health.
 
@@ -9955,6 +9980,14 @@ def collect_system_stats(active, closed, all_closed=None):
                 "short_flat": 0,
             }
 
+    # M-033: Load permanently-killed strategies so their source systems
+    # are marked stale/blocked in the dashboard (fail-open).
+    try:
+        from audit_trail.quality_gates import PERMANENTLY_KILLED_STRATEGIES as _PKS
+        _permanently_killed_lower = {str(s).lower() for s in _PKS}
+    except Exception:
+        _permanently_killed_lower = set()
+
     result = []
     for name, s in sorted(systems.items()):
         if name in _HIDDEN_SYSTEMS:
@@ -10079,10 +10112,18 @@ def collect_system_stats(active, closed, all_closed=None):
             "cap_value_pct": 500.0,  # Layer-2 constant — see pnl_cap_thresholds_audit
         }
         _is_stale, _stale_days = _compute_system_staleness(s["last_ts"])
+        # M-033: If this system's name matches a PERMANENTLY_KILLED_STRATEGIES entry,
+        # it is a blocked aggregator. Override staleness + active_picks so the dashboard
+        # does not falsely show it as healthy when its source strategy is killed.
+        _is_blocked_aggregator = name.lower() in _permanently_killed_lower
+        if _is_blocked_aggregator:
+            _is_stale = True
+            _stale_days = _stale_days if _stale_days else 0
+            s["last_ts"] = None  # No valid signal from a killed system
         result.append(
             {
                 "name": name,
-                "active_picks": s["active"],
+                "active_picks": 0 if _is_blocked_aggregator else s["active"],
                 "closed_picks": s["closed"],
                 "resolved_picks": total,
                 "capped_vs_raw_pnl_gap": _capped_vs_raw_pnl_gap,
@@ -10114,8 +10155,9 @@ def collect_system_stats(active, closed, all_closed=None):
                 "last_signal_at": s["last_ts"],
                 "last_signal_date": (s["last_ts"] or "")[:10] or None,  # M-030: plain YYYY-MM-DD for UI staleness badge
                 "is_stale": _is_stale,
+                "is_blocked_aggregator": _is_blocked_aggregator,
                 "stale_days": _stale_days,
-                "status": _compute_system_status(s, total),
+                "status": "BLOCKED" if _is_blocked_aggregator else _compute_system_status(s, total),
                 "audited_wr_pct": (
                     round(
                         system_audits[name]["weighted_sum"]
@@ -16081,6 +16123,13 @@ def generate():
         # Surfaces early warning alerts before SPA can formally decide.
         # Fail-open: {} when tools.pending_spa_scan unavailable.
         "pending_spa_alerts": _get_pending_spa_alerts() if _HAS_PENDING_SPA else {},
+
+        # ── M-041: Slippage validation (PR #1026 scaffold wire-in) ──
+        # Analyzes bid-ask spread slippage per strategy/asset-class against
+        # closed picks. Flags strategies where slippage > 10% of avg PnL
+        # (WARNING) or > 25% (CRITICAL). Observability-only — no gate logic.
+        # Fail-open: {} on any error.
+        "slippage_validation": _build_slippage_validation(closed),
     }
 
     # Write payload
@@ -17380,6 +17429,42 @@ def build_html(payload, ueps_active_picks=None, ueps_closed_picks=None):
     )
     ext_kb = external_data_path.stat().st_size / 1024
     log.info("  External data: %s (%.1f KB)", external_data_path, ext_kb)
+
+    # M-004: Write per-system concentration summary for quality_gates auto-quarantine.
+    # Computes {asset_class: {system_name: {pf, vol_pct, resolved_n}}} so passes_active_gate
+    # can check if a source system has >40% concentration AND PF<1 without loading the full
+    # dashboard_data.json. Fail-open: any exception here must not prevent dashboard generation.
+    try:
+        _systems_list = payload.get("systems", [])
+        _class_totals: dict = {}
+        for _sys in _systems_list:
+            for _ac in (_sys.get("asset_classes") or []):
+                _class_totals[_ac] = _class_totals.get(_ac, 0) + (_sys.get("resolved_picks") or 0)
+        _conc_out: dict = {}
+        for _sys in _systems_list:
+            _sys_name = _sys.get("name", "")
+            _pf = _sys.get("profit_factor")
+            _n = _sys.get("resolved_picks") or 0
+            for _ac in (_sys.get("asset_classes") or []):
+                _total = _class_totals.get(_ac, 0)
+                _vol_pct = round(_n / _total * 100, 2) if _total > 0 else 0.0
+                if _ac not in _conc_out:
+                    _conc_out[_ac] = {}
+                _conc_out[_ac][_sys_name] = {
+                    "pf": _pf,
+                    "vol_pct": _vol_pct,
+                    "resolved_n": _n,
+                }
+        _conc_path = ROOT / "audit_trail" / "data" / "system_concentration.json"
+        _conc_path.parent.mkdir(parents=True, exist_ok=True)
+        _conc_path.write_text(
+            json.dumps({"generated_at": payload.get("generated_at", ""), "by_class": _conc_out},
+                       indent=2, default=str),
+            encoding="utf-8",
+        )
+        log.info("  M-004: system_concentration.json written (%d classes)", len(_conc_out))
+    except Exception as _m004_err:
+        log.warning("M-004: failed to write system_concentration.json: %s", _m004_err)
 
     if not template_path.exists():
         log.warning("audit_dashboard/template.html not found, skipping HTML build")

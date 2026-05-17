@@ -125,6 +125,26 @@ def derive_consensus_tier(consensus_score: float, models_voted: int) -> str:
     return "control"
 
 
+def passes_tier_gate(pick: dict, min_tier: str = "strong") -> bool:
+    """M-010: Tier gate for tv-paper-trade execution filter.
+
+    Returns True when the pick's consensus_tier is at or above min_tier.
+    Tier order (ascending): control < single < moderate < strong < unanimous.
+
+    Override: SWARM_TIER_GATE_ENABLED=0 → always pass (fail-open for testing).
+    """
+    if os.environ.get("SWARM_TIER_GATE_ENABLED", "1") not in ("1", "true", "TRUE"):
+        return True
+    tier_order = ["control", "single", "moderate", "strong", "unanimous"]
+    pick_tier = str(pick.get("consensus_tier", "control")).lower()
+    try:
+        pick_rank = tier_order.index(pick_tier)
+        min_rank = tier_order.index(min_tier.lower())
+        return pick_rank >= min_rank
+    except ValueError:
+        return False  # unknown tier → block
+
+
 def new_pick_id() -> str:
     return str(uuid.uuid4())
 

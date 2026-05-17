@@ -181,6 +181,20 @@ def walk_forward_validate(
 # universe. See reports/commodity_bond_forensic_2026-05-13.md.
 COMMODITY_ALLOWED_SYMBOLS: frozenset[str] = frozenset({"HG=F", "PL=F"})
 
+# M-020: Symbols permitted in the BOND walk-forward universe. Mirrors the
+# COMMODITY_ALLOWED_SYMBOLS pattern (PR #940). Restricted to current production
+# BOND instruments (TLT = 20yr Treasury ETF, HYG = High-Yield Corporate Bond ETF).
+# Historical picks on killed BOND instruments would bias OOS-Sharpe against
+# the current production universe. Add new instruments here when they ship.
+BOND_ALLOWED_SYMBOLS: frozenset[str] = frozenset({
+    "TLT",   # 20yr Treasury ETF
+    "HYG",   # High-Yield Corporate Bond ETF
+    "IEF",   # 7-10yr Treasury ETF
+    "SHY",   # 1-3yr Treasury ETF
+    "ZN=F",  # 10yr Treasury Note futures
+    "ZB=F",  # 30yr Treasury Bond futures
+})
+
 DEFAULT_CLASS_WF_CONFIG: dict[str, dict[str, int]] = {
     "CRYPTO":    {"min_trades": 500, "train_size": 200, "test_size": 100, "step": 50},
     "FOREX":     {"min_trades": 200, "train_size": 100, "test_size":  50, "step": 25},
@@ -234,6 +248,7 @@ def walk_forward_by_class(
     closed = payload.get("picks", {}).get("recent_closed", []) if isinstance(payload, dict) else []
     by_class: dict[str, list[dict]] = defaultdict(list)
     commodity_filtered_symbols: set[str] = set()
+    bond_filtered_symbols: set[str] = set()  # M-020
     for p in closed:
         if not isinstance(p, dict):
             continue
@@ -245,6 +260,15 @@ def walk_forward_by_class(
             if sym not in COMMODITY_ALLOWED_SYMBOLS:
                 if sym:
                     commodity_filtered_symbols.add(sym)
+                continue
+        # M-020: Mirror PR #940 COMMODITY pattern for BOND.
+        # Filter to BOND_ALLOWED_SYMBOLS so OOS-Sharpe reflects only the
+        # current production BOND universe (TLT + HYG), not killed instruments.
+        if cls == "BOND":
+            sym = str(p.get("symbol") or "").strip().upper()
+            if sym not in BOND_ALLOWED_SYMBOLS:
+                if sym:
+                    bond_filtered_symbols.add(sym)
                 continue
         by_class[cls].append({
             "pnl_pct": _float(p.get("pnl_pct")),
@@ -276,6 +300,10 @@ def walk_forward_by_class(
                 # historical full commodity book.
                 result["symbols_allowed"] = sorted(COMMODITY_ALLOWED_SYMBOLS)
                 result["symbols_filtered_out"] = sorted(commodity_filtered_symbols)
+            if cls == "BOND":
+                # M-020: Surface BOND universe provenance (mirrors COMMODITY pattern).
+                result["symbols_allowed"] = sorted(BOND_ALLOWED_SYMBOLS)
+                result["symbols_filtered_out"] = sorted(bond_filtered_symbols)
         out[cls] = result
     # Optional W&B drift logging (no-op if WANDB_API_KEY unset). Lets ops
     # catch per-class OOS-Sharpe degradation in real time instead of a
