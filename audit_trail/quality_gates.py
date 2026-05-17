@@ -1512,7 +1512,13 @@ COMMODITY_BLACKLIST = frozenset({
 # the right axis when DIRECTION + STRATEGY axes don't isolate the bleed
 # — and they don't here (50%+ WR across both directions).
 #
-# Default-on. Rollback: WIN_RATE_TRAP_KILL_DISABLED=1
+# NOTE (2026-05-17 audit): WIN_RATE_TRAP_BLACKLIST is NEVER CHECKED in passes_active_gate.
+# It is dead code — the symbols listed here are already handled by score/trust gates:
+#   - ETHUSDT quan_engine (143 picks, WR=33.6%): blocked via score gates (passes_active_gate=False)
+#   - INJUSDT, FETUSDT: appear OK in current data (PF>1 with very small PnL values)
+#   - STRKUSDT: still shows trap pattern but blocked by score gates
+# Do NOT wire this list into the gate without re-verifying each symbol's current state.
+# Rollback: WIN_RATE_TRAP_KILL_DISABLED=1 (no-op — gate was never wired)
 WIN_RATE_TRAP_BLACKLIST = frozenset({
     "DYDXUSDT", "ETHUSDT", "INJUSDT", "FETUSDT", "STRKUSDT", "ETCUSDT",
     "NIO",       # equity bleed: n=11 WR 27% sum -48.9% (not a trap, just
