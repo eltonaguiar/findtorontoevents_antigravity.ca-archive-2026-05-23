@@ -30,7 +30,8 @@ def test_blocks_killed_pairs(monkeypatch):
 
 def test_passes_good_forex_pairs(monkeypatch):
     monkeypatch.delenv("FOREX_SYMBOL_GATE_ENABLED", raising=False)
-    for s in ("AUDUSD=X", "AUDJPY=X", "EURUSD=X", "GBPUSD=X"):
+    # AUDUSD=X removed: blocked 2026-05-17 (cta_replicator n=8, WR=0%)
+    for s in ("AUDJPY=X", "EURUSD=X", "GBPUSD=X"):
         assert passes_forex_symbol_gate(_pick(s)) is True, s
 
 
