@@ -751,3 +751,60 @@ flips blocked→allowed unreviewed. Rollback: `AUDIT_HEALTH_SOURCE=recompute`.
 Companion item **M-068**: EQUITY DB↔repo ledger sync (dup of M-064) — EQUITY
 n=31 registry vs 393 dashboard is partly the MySQL `at_raw_picks` vs repo gap;
 T4 tagging-unify closes the tagging half, M-064/M-068 closes the source half.
+
+## 26 — Paper → institutional-grade money-ready: the action plan (2026-05-17)
+
+Consolidates the user's multi-AI consensus request. The GROUNDED consensus
+(Grok 4.x, DeepSeek-V4, Codestral) is correct: fix data plumbing before any
+live-sizing automation. The GENERIC roadmaps (Gemini Flash, GPT-5 Nano,
+"open an Interactive Brokers account") are not repo-grounded — this repo's
+blocker is ledger integrity + verdict trust, not broker onboarding. Ignored.
+
+### 26.0 — Where we actually are (verified this session)
+
+- Canonical `pf_registry.json` exists; net policy-clean PF: COMMODITY 1.17,
+  CRYPTO 1.26, EQUITY 0.72, FOREX 0.33 — **every class sub-T2.**
+- `money_ready_verdict.py`: COMMODITY MONEY_READY→WATCH (M-070 concentration
+  guard); CRYPTO MONEY_READY on its own sample but diverges from the registry.
+- **No asset class is real-money ready.** Paper/monitor only.
+
+### 26.1 — Phase 0: P0 data integrity (BLOCKS everything)
+
+| ID | Item | Status |
+|---|---|---|
+| **M-071** | `active_picks_sync` close-trade correctness | PARTIAL — PR #1171 fixed a `compute_verdict` tz-aware crash + added 13 tests (was 0). REMAINING: flip writer DRY-RUN→live (`--apply` + `ACTIVE_PICKS_SYNC_APPLY=1`) ONLY after a 7-day dry-run-vs-MySQL reconciliation passes. |
+| **M-072** | WON-vs-PnL contradiction backfill | JSON ledgers VERIFIED CLEAN (0/8792 contradictions — resolver + compute_verdict sign-coherence guards hold). REMAINING: audit MySQL `at_raw_picks` for contradictions; any backfill UPDATE is a production write — count + show SQL + get sign-off before running. |
+
+### 26.2 — Phase 1: verdict trust (single source of truth)
+
+| ID | Item |
+|---|---|
+| M-067 follow-up | After a per-class `sizing_allowed` diff review, flip `AUDIT_HEALTH_SOURCE=registry` so /audit reads the canonical registry; then flip the `reconcile_pf_registry` CI gate from non-blocking to hard. |
+| M-068 | EQUITY ledger reconciliation — registry n=31 vs dashboard n=393; close the MySQL `at_raw_picks`↔repo gap + `_derive_asset_class` tagging parity. |
+
+### 26.3 — Phase 2: per-class readiness gates (no live sizing until passed)
+
+- COT 7-step paper pilot on `cot_positioning` + CT=F — 4-week paper, then
+  risk-of-ruin Monte Carlo before any sizing. CT=F stays a single-name
+  probation bet (M-070 concentration cap) — pilot only, not a class verdict.
+- Batch-DSR-scan the ~206 baby_strategies (read-only); the top three at
+  DSR≥0.95 become candidates AFTER Phase 0 clears — not before.
+- Per asset class run the López de Prado 5-gate (DSR≥0.95, PBO/CSCV<0.05 or
+  ≥75% mean, walk-forward, White's Reality Check M-065, n≥100) — record
+  outputs. Only a class clearing all gates is LIVE_ELIGIBLE.
+
+### 26.4 — Phase 3: graduated live (only after Phases 0-2 per class)
+
+- Sizing ladder 5% → 25% → 100%, per class, each step gated on the prior
+  step's realized 30-day WR holding ≥ backtest − 1σ.
+- Kill-switch wired from day one — tied to DSR decay AND realized-slippage
+  drift (not a static threshold). `charter_drift_circuit_breaker` is the hook.
+- All non-cleared classes stay BLOCKED.
+
+### 26.5 — Sequencing
+
+Phase 0 (M-071/M-072) → Phase 1 (M-067 flip, M-068) → Phase 2 (COT pilot +
+baby-strategy DSR scan + 5-gate) → Phase 3 (graduated live). No phase starts
+before the prior clears. Realistic timeline: Phase 0-1 code ~1-2 weeks;
+"money-ready" verdict is gate-earned + calendar-bound (30-day windows), not
+date-promised. No class goes live before ~2026-06-16 at the earliest.
