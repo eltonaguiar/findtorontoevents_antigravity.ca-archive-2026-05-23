@@ -247,6 +247,11 @@ BANNED_SYSTEMS = {
     "futures_momentum",
     # Day-2 audit kills (2026-05-06): wins-it-all-loses-it and large-n bleeders
     "combined_confidence",  # 52.2% WR, PF 0.28, n=23 — kills wins, bleeds on losses
+    # 2026-05-16 Grok Comet audit (recent_closed n=3,500 verified):
+    # Mutation analysis exported via dashboard_data.json systems[].
+    # Both systems failed mutation-before-kill: no profitable regime/symbol window found.
+    "spot_perp_basis_arb",       # source_system=alpha_engine_fast, n=228, PF=0.62, WR=43.2%, avgPnL=-0.55%
+    "super consensus (alpha_engine, luxalgo_filters, mercury2)",  # source_system=super_signals, n=139, WR=22.3%, PF=0.52, avgPnL=-1.48%
 }
 
 # ── Crypto Strategy-Family Filter (2026-05-16 Kimi CLI Audit) ──────
@@ -1388,6 +1393,32 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
                 log.warning("[etf_quality_filters] apply_etf_quality_filters error "
                             "(fail-open): %s", _etf_exc)
 
+    # ── EDGE CONCENTRATOR (2026-05-16, opt-in sidecar) ───────────────────────
+    # Activation: set EDGE_CONCENTRATOR_ENABLED=1 in environment, or set
+    #   {"enable_edge_concentrator": true} in risk_policy.json policy flags.
+    # Five-layer gate: auto-pause → capacity → regime → family IC → strategy tier.
+    # Sets filt="EC_<reason>" on rejection; dynamic_sl replaces stop_loss if accepted.
+    # Always fail-open: exceptions never block pick generation.
+    # Wiring plan: this sidecar → full wiring when IC data is validated over ≥4 weeks.
+    _ec_reason: str = ""
+    _ec_dynamic_sl: Optional[float] = None
+    _ec_enabled = (
+        os.environ.get("EDGE_CONCENTRATOR_ENABLED", "0") == "1"
+        or bool((_POLICY_FLAGS or {}).get("enable_edge_concentrator"))
+    )
+    if _ec_enabled and not filt:
+        try:
+            from alpha_engine.edge_concentrator import get_concentrator as _get_ec
+            _ec_result = _get_ec().evaluate(pick, asset_class, direction, regime, score)
+            if not _ec_result["accepted"]:
+                filt = f"EC_{_ec_result['reason']}"
+                _ec_reason = _ec_result["reason"]
+                log.info("[edge_concentrator] %s %s rejected: %s", sym, direction, _ec_reason)
+            else:
+                _ec_dynamic_sl = _ec_result.get("dynamic_sl")
+        except Exception as _ec_exc:
+            log.debug("[edge_concentrator] fail-open: %s", _ec_exc)
+
     return {
         "symbol": sym, "direction": direction, "smart_score": score,
         "elite_score": elite, "entry": entry, "live": live_price,
@@ -1418,6 +1449,8 @@ def score_pick(pick, live_price, regime_data, now, fear_greed=0):
         "transaction_cost_pct": _tc_pct,
         "_etf_quality_filtered": _etf_quality_filtered,
         "_etf_quality_reasons": _etf_quality_reasons if _etf_quality_reasons else None,
+        "_ec_reason": _ec_reason or None,
+        "_ec_dynamic_sl": _ec_dynamic_sl,
     }
 
 
