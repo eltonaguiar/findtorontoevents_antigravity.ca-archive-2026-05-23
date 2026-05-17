@@ -2527,9 +2527,10 @@ BLOCKED_DIRECTION_TRIPLES = {
     # Direction gap: 29pp WR difference with n=60 LONG confirms mutation block.
     ("FOREX", "cta_cross_asset_tsmom", "LONG"),
     # 2026-05-17 COMMODITY cta_cross_asset_tsmom direction autopsy:
-    # LONG n=24, WR=0%, PF=0.00 (complete wipeout); SHORT n=47, WR=19%, PF=0.39
+    # LONG n=24 (valid resolved), WR=0%, PF=0.00 (complete wipeout)
+    # SHORT n=47 (valid resolved), WR=19%, PF=0.39; binomial p=0.000012 vs H0=WR≥50%
     # Both directions are losers — COT strategies (WR 75-80%, PF 4.5-5.0) carry COMMODITY edge.
-    # Kill both directions to isolate T1 COT performance.
+    # n<100 but binomial test is conclusive; re-evaluate if n reaches 100+ post-purge (2026-05-24).
     ("COMMODITY", "cta_cross_asset_tsmom", "LONG"),
     ("COMMODITY", "cta_cross_asset_tsmom", "SHORT"),
 }
