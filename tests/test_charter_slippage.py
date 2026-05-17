@@ -42,28 +42,31 @@ def test_round_trip_doubles_one_way():
 
 
 def test_deduct_slippage_basic():
-    # 50bp gross CRYPTO win - 8bp round-trip = 42bp net
+    # pnl_pct is a FRACTION (M-069): 0.50 == a +50% gross CRYPTO win.
+    # CRYPTO round-trip = 8bp == 0.0008 as a fraction.
     assert math.isclose(
-        deduct_slippage(0.50, "CRYPTO"), 0.50 - 0.08, rel_tol=1e-9
+        deduct_slippage(0.50, "CRYPTO"), 0.50 - 0.0008, rel_tol=1e-9
     )
 
 
 def test_multi_asset_cot_failure_case():
     # The headline finding from multi_asset_cot_slippage_analysis: top
-    # winning trade is 7.18bp gross. After 12bp COMMODITY round-trip, it
-    # mechanically becomes a -4.82bp net loss. This test is the regression
-    # guard for the entire P0.5-2 motivation.
-    top_win_gross = 0.0718  # percent (7.18bp)
+    # winning trade is 7.18bp gross. After a 12bp COMMODITY round-trip it
+    # mechanically becomes a -4.82bp net loss. Regression guard for the
+    # P0.5-2 motivation — now in correct FRACTION units (M-069):
+    # 7.18bp == 0.000718, 12bp round-trip == 0.0012.
+    top_win_gross = 0.000718  # 7.18bp as a fraction
     net = deduct_slippage(top_win_gross, "COMMODITY")
     assert net < 0
-    assert math.isclose(net, top_win_gross - 0.12, rel_tol=1e-6)
+    assert math.isclose(net, top_win_gross - 0.0012, rel_tol=1e-6)
 
 
 def test_high_pf_strategy_still_profitable_at_normal_size():
-    # A normal "good" win is 1-2% gross. Should easily survive slippage.
-    net_crypto = deduct_slippage(1.00, "CRYPTO")  # 100bp - 8bp = 92bp
+    # A normal "good" win is 1-2% gross (fraction 0.01-0.02). A 100% win
+    # (fraction 1.00) trivially survives an 8bp == 0.0008 CRYPTO round-trip.
+    net_crypto = deduct_slippage(1.00, "CRYPTO")
     assert net_crypto > 0
-    assert math.isclose(net_crypto, 0.92, rel_tol=1e-9)
+    assert math.isclose(net_crypto, 1.00 - 0.0008, rel_tol=1e-9)
 
 
 def test_stamp_pick_idempotent():
@@ -72,7 +75,8 @@ def test_stamp_pick_idempotent():
     assert "_pnl_pct_gross" in stamped
     assert "_pnl_pct_net" in stamped
     assert math.isclose(stamped["_pnl_pct_gross"], 0.50, rel_tol=1e-9)
-    assert math.isclose(stamped["_pnl_pct_net"], 0.50 - 0.06, rel_tol=1e-9)
+    # EQUITY round-trip = 6bp == 0.0006 as a fraction (M-069).
+    assert math.isclose(stamped["_pnl_pct_net"], 0.50 - 0.0006, rel_tol=1e-9)
     # Re-running uses the already-stamped gross
     pick["pnl_pct"] = 99.99  # corrupted — should be ignored
     stamp_pick_net_pnl(stamped)
@@ -94,5 +98,6 @@ def test_stamp_pick_handles_invalid_pnl():
 def test_stamp_pick_unknown_class_uses_default():
     pick = {"pnl_pct": 1.00, "asset_class": "ZZZ"}
     stamped = stamp_pick_net_pnl(pick)
-    # 100bp - 16bp default round-trip = 84bp
-    assert math.isclose(stamped["_pnl_pct_net"], 0.84, rel_tol=1e-9)
+    # Unknown class -> 8bp default one-way -> 16bp round-trip == 0.0016
+    # as a fraction (M-069).
+    assert math.isclose(stamped["_pnl_pct_net"], 1.00 - 0.0016, rel_tol=1e-9)

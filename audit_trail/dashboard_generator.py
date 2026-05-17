@@ -45,6 +45,12 @@ try:
 except Exception:  # pragma: no cover - optional import
     _HAS_MONEY_READY = False
 
+try:
+    from tools.pending_spa_scan import get_pending_spa_alerts as _get_pending_spa_alerts
+    _HAS_PENDING_SPA = True
+except Exception:  # pragma: no cover - optional import
+    _HAS_PENDING_SPA = False
+
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
 # Cross-AI PR review (2026-04-28) HIGH cleanup item: the canonical
@@ -15942,6 +15948,10 @@ def generate():
         # Deflated Sharpe Ratio, Probability of Backtest Overfitting, and
         # Stochastic Permutation test. Fail-open: {} when numpy unavailable.
         "money_ready_verdicts": _money_ready_verdict() if _HAS_MONEY_READY else {},
+        # ── Pre-SPA governance: strategies with 5≤n<20 (below SPA testability) ──
+        # Surfaces early warning alerts before SPA can formally decide.
+        # Fail-open: {} when tools.pending_spa_scan unavailable.
+        "pending_spa_alerts": _get_pending_spa_alerts() if _HAS_PENDING_SPA else {},
     }
 
     # Write payload

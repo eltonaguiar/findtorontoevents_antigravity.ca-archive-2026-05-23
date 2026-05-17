@@ -49,7 +49,7 @@ GATES_PATH = REPO_ROOT / "audit_trail/quality_gates.py"
 
 # Tier-2 floors per PERFORMANCE_CHARTER.md
 MIN_N_CLASS = 50          # minimum resolved picks for a class verdict
-MIN_WR = 0.50             # win-rate floor
+MIN_WR = 0.55             # win-rate floor (default — COMMODITY/FOREX/FUTURES/ETF/BOND)
 MIN_PF = 1.5              # profit-factor floor
 DSR_THRESHOLD = 0.95      # DSR probability threshold
 PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfit prob)
@@ -58,17 +58,47 @@ PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfi
 MIN_STRATEGIES_FOR_PBO = 5
 SPA_ALPHA = 0.10          # family-wise alpha for SPA (looser than per-strategy 0.05)
 MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
+# M-070: a class whose resolved picks are dominated by ONE symbol is not a
+# class-level edge — it is a single-name bet. When the top symbol exceeds this
+# share of resolved picks, the verdict is capped at WATCH (cannot be
+# MONEY_READY). Motivating case: COMMODITY = 231/354 (65%) CT=F, a probation
+# symbol that is COT-publication look-ahead leakage-falsified. The dashboard's
+# own concentration disclosure WARNs at 0.70; a money-ready verdict is stricter.
+MAX_SYMBOL_CONCENTRATION = 0.60
+
+# Per-class WR floor for _verdict() — institutional benchmarks vary by asset class.
+# EQUITY: 52% (hedge-fund T2 floor per PERFORMANCE_CHARTER.md)
+# CRYPTO: 50% (high-volume, lower margin strategies — compensated by PF threshold)
+# Default (COMMODITY/FOREX/ETF/BOND/FUTURES): 55% (stricter institutional floor)
+CLASS_WR_FLOORS: dict[str, float] = {
+    "EQUITY": 0.52,
+    "CRYPTO": 0.50,
+}
+# Alias for backwards compat with older callers that referenced MIN_WR_BY_CLASS
+MIN_WR_BY_CLASS = CLASS_WR_FLOORS
+DEFAULT_WR_FLOOR: float = MIN_WR
 
 
 # ---------------------------------------------------------------------------
 # Data loading (shared with whites_reality_check.py, deflated_sharpe.py)
 # ---------------------------------------------------------------------------
 
-def _load_blocked() -> set[str]:
+def _load_blocked(asset_class: str = "") -> set[str]:
+    """Return set of blocked strategy names.
+
+    Reads from:
+    - BLOCKED_SOURCE_SYSTEMS / BLOCKED_STRATEGIES (global strategy blocks)
+    - BLOCKED_ASSET_STRATEGY_PAIRS (per-class blocks, filtered by asset_class when given)
+
+    Including BLOCKED_ASSET_STRATEGY_PAIRS prevents closed historical picks from
+    killed strategies inflating gross_loss in per-class PF/WR calculations.
+    """
     blocked: set[str] = set()
     if not GATES_PATH.exists():
         return blocked
     text = GATES_PATH.read_text(encoding="utf-8", errors="replace")
+
+    # Pass 1: global blocks (BLOCKED_SOURCE_SYSTEMS, BLOCKED_STRATEGIES)
     in_block = False
     for line in text.splitlines():
         s = line.strip()
@@ -82,7 +112,55 @@ def _load_blocked() -> set[str]:
                 name = s.split('"')[1] if '"' in s else s.split("'")[1]
                 if name:
                     blocked.add(name)
+
+    # Pass 2: BLOCKED_ASSET_STRATEGY_PAIRS — tuples of (asset_class, strategy)
+    # Include strategies blocked for this specific asset class.
+    in_pairs = False
+    ac_upper = asset_class.upper() if asset_class else ""
+    for line in text.splitlines():
+        s = line.strip()
+        if "BLOCKED_ASSET_STRATEGY_PAIRS" in s and "=" in s:
+            in_pairs = True
+        elif in_pairs:
+            if s.startswith("}") or (s.startswith("]") and "BLOCKED" not in s):
+                in_pairs = False
+                continue
+            # Match lines like: ("CRYPTO", "ml_enhanced_APEUSDT_1d_D_ensemble_stack"),
+            if s.startswith("(") and ',' in s:
+                parts = [p.strip().strip("\"'(),") for p in s.split(",")]
+                if len(parts) >= 2:
+                    pair_ac = parts[0].strip("(\"'")
+                    pair_strat = parts[1].strip("\"')")
+                    if pair_strat and (not ac_upper or pair_ac.upper() == ac_upper):
+                        blocked.add(pair_strat)
     return blocked
+
+
+def _load_blocked_symbols() -> set[str]:
+    """Return the set of blocked symbols from BLOCKED_SYMBOLS in quality_gates.py.
+
+    Picks for these symbols are excluded from per-class PF/WR calculations
+    even when the pick's strategy name is not in the strategy-level blocklists.
+    """
+    syms: set[str] = set()
+    if not GATES_PATH.exists():
+        return syms
+    text = GATES_PATH.read_text(encoding="utf-8", errors="replace")
+    in_block = False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("BLOCKED_SYMBOLS") and "=" in s and "BY_CLASS" not in s and "PAIRS" not in s:
+            if "{" in s:
+                in_block = True
+        elif in_block:
+            if s.startswith("}"):
+                in_block = False
+                continue
+            if s.startswith('"') or s.startswith("'"):
+                sym = s.split('"')[1] if '"' in s else s.split("'")[1]
+                if sym:
+                    syms.add(sym)
+    return syms
 
 
 def _load_picks() -> list[dict]:
@@ -110,31 +188,81 @@ def _resolved(picks: list[dict]) -> list[dict]:
 # Per-class aggregation
 # ---------------------------------------------------------------------------
 
+def _net_pnl(pick: dict) -> float:
+    """Per-pick NET return = gross pnl_pct minus per-class round-trip slippage.
+
+    M-069 (2026-05-17): a function named `money_ready_verdict` MUST judge
+    edge net of execution cost — the charter_slippage rationale is exactly
+    that the "REAL gross" verdict can survive while the "real money" verdict
+    does not (a 7bp gross COMMODITY win is a net loss after the 12bp
+    round-trip). `deduct_slippage` is the M-069-corrected fraction-unit
+    deduction. Fail-open: if the import is unavailable, fall back to gross.
+    """
+    gross = float(pick.get("pnl_pct") or 0)
+    try:
+        from alpha_engine.charter_slippage import deduct_slippage
+        return deduct_slippage(gross, pick.get("asset_class"))
+    except Exception:
+        return gross
+
+
 def _class_stats(picks: list[dict]) -> dict[str, dict]:
-    blocked = _load_blocked()
+    # Exclude picks from blocked strategies (global + per-class pairs) AND blocked symbols.
+    # Without this, killed strategies/symbols inflate gross_loss in PF calculations.
+    global_blocked = _load_blocked()
+    blocked_symbols = _load_blocked_symbols()
     by_class: dict[str, list[dict]] = defaultdict(list)
     for p in _resolved(picks):
         strat = p.get("strategy") or p.get("source_system") or ""
-        if strat in blocked:
-            continue
+        sym = str(p.get("symbol") or "")
         ac = str(p.get("asset_class") or "UNKNOWN").upper()
+        if strat in global_blocked or sym in blocked_symbols:
+            continue
         by_class[ac].append(p)
+
+    # Second pass: filter per-class blocks from BLOCKED_ASSET_STRATEGY_PAIRS
+    class_blocked: dict[str, set[str]] = {}
+    filtered_by_class: dict[str, list[dict]] = defaultdict(list)
+    for ac, ps in by_class.items():
+        if ac not in class_blocked:
+            class_blocked[ac] = _load_blocked(asset_class=ac)
+        for p in ps:
+            strat = p.get("strategy") or p.get("source_system") or ""
+            if strat not in class_blocked[ac]:
+                filtered_by_class[ac].append(p)
+    by_class = filtered_by_class
 
     stats: dict[str, dict] = {}
     for ac, ps in by_class.items():
         n = len(ps)
-        wins = sum(1 for p in ps if str(p.get("status", "")).upper() == "WON")
+        # M-069: judge win/loss by NET return (after slippage), not the stored
+        # status field. A status=WON pick whose gross edge is below the
+        # round-trip cost is a real-money LOSS — counting it as a win is how
+        # the gross verdict overstates the edge (e.g. the CT=F COMMODITY leak:
+        # ~7bp gross wins that are net-negative after the 12bp round-trip).
+        nets = [_net_pnl(p) for p in ps]
+        wins = sum(1 for v in nets if v > 0)
         wr = wins / n if n else 0.0
-        gross_win = sum(float(p.get("pnl_pct") or 0) for p in ps if str(p.get("status", "")).upper() == "WON")
-        gross_loss = abs(sum(float(p.get("pnl_pct") or 0) for p in ps if str(p.get("status", "")).upper() == "LOST"))
+        gross_win = sum(v for v in nets if v > 0)
+        gross_loss = abs(sum(v for v in nets if v < 0))
         pf = gross_win / gross_loss if gross_loss > 0 else float("inf")
-        returns = [float(p.get("pnl_pct") or 0) for p in ps]
+        returns = nets
+        # M-070: single-symbol concentration of the resolved sample.
+        sym_counts: dict[str, int] = defaultdict(int)
+        for p in ps:
+            sym_counts[str(p.get("symbol") or "UNKNOWN")] += 1
+        top_symbol, top_count = ("", 0)
+        if sym_counts:
+            top_symbol, top_count = max(sym_counts.items(), key=lambda kv: kv[1])
+        top_symbol_share = (top_count / n) if n else 0.0
         stats[ac] = {
             "n": n,
             "wr": round(wr, 4),
             "pf": round(pf, 4),
             "returns": returns,
             "picks": ps,
+            "top_symbol": top_symbol,
+            "top_symbol_share": round(top_symbol_share, 4),
         }
     return stats
 
@@ -273,12 +401,14 @@ def _spa_gate(picks: list[dict]) -> dict[str, Any]:
 # Verdict logic
 # ---------------------------------------------------------------------------
 
-def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict) -> str:
+def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
+             asset_class: str = "", top_symbol_share: float = 0.0) -> str:
     n_ok = n >= MIN_N_CLASS
     if not n_ok:
         return "INSUFFICIENT_DATA"
 
-    wr_ok = wr >= MIN_WR
+    wr_floor = MIN_WR_BY_CLASS.get(asset_class.upper(), MIN_WR)
+    wr_ok = wr >= wr_floor
     pf_ok = pf >= MIN_PF
 
     dsr_ok = dsr.get("ok") is True
@@ -286,6 +416,10 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict) -> s
     spa_ok = spa.get("ok") is True
 
     if wr_ok and pf_ok and (dsr_ok or spa_ok) and (pbo_ok or spa_ok):
+        # M-070: a class edge concentrated in one symbol is a single-name bet,
+        # not a class-level edge — cannot be MONEY_READY. Downgrade to WATCH.
+        if top_symbol_share > MAX_SYMBOL_CONCENTRATION:
+            return "WATCH"
         return "MONEY_READY"
     elif wr_ok or pf_ok:
         return "WATCH"
@@ -350,14 +484,18 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
         dsr = _dsr_gate(returns)
         pbo = _pbo_gate(ac_picks)
         spa = _spa_gate(ac_picks)
-        verdict = _verdict(n, wr, pf, dsr, pbo, spa)
+        top_symbol = stats.get("top_symbol", "")
+        top_symbol_share = stats.get("top_symbol_share", 0.0)
+        verdict = _verdict(n, wr, pf, dsr, pbo, spa, asset_class=ac,
+                           top_symbol_share=top_symbol_share)
+        wr_floor = MIN_WR_BY_CLASS.get(ac.upper(), MIN_WR)
 
         results[ac] = {
             "n_resolved": n,
             "wr": round(wr, 4),
             "pf": round(pf, 4) if pf != float("inf") else None,
             "n_ok": n >= MIN_N_CLASS,
-            "wr_ok": wr >= MIN_WR,
+            "wr_ok": wr >= wr_floor,
             "pf_ok": pf >= MIN_PF,
             "dsr_ok": dsr.get("ok"),
             "dsr_score": dsr.get("dsr_score"),
@@ -368,6 +506,11 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
             "n_spa_pass": spa.get("n_spa_pass", 0),
             "verdict": verdict,
             "data_source": data_source,
+            "top_symbol": top_symbol,
+            "top_symbol_share": round(top_symbol_share, 4),
+            "concentration_capped": (
+                top_symbol_share > MAX_SYMBOL_CONCENTRATION
+            ),
             "details": {"dsr": dsr, "pbo": pbo, "spa": spa},
         }
 

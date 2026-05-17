@@ -2540,6 +2540,28 @@ BLOCKED_DIRECTION_TRIPLES = {
     # Non-JPY pairs show real edge (EURGBP=X WR=70.8%/PF=3.437, GBPUSD=X WR=66.7%/PF=2.449).
     # Kill the LONG direction to stop the JPY-cross bleed while SHORT accumulates data.
     ("FOREX", "multi_asset_copytrader", "LONG"),
+    # 2026-05-17 combined_confidence_strategy LONG autopsy (closed_picks.json):
+    # LONG (BUY) n=10, WR=10%, binomial p≈0.011 vs H0=WR≥50% — pre-SPA kill.
+    # SHORT (SELL) n=9, WR=56% — marginal edge, keep. Re-evaluate at n=20+.
+    ("CRYPTO", "combined_confidence_strategy", "LONG"),
+    ("EQUITY", "combined_confidence_strategy", "LONG"),
+    ("COMMODITY", "combined_confidence_strategy", "LONG"),
+    # 2026-05-17 cta_commodity_momentum_term direction autopsy (pending_spa_scan):
+    # n=11, WR=0%, PF=0.00, avg=-3.55% — both directions losing. Pre-SPA kill.
+    # Re-evaluate after n=20+ (est. 9 more picks). Binomial p<0.001 for WR=0 at n=11.
+    ("COMMODITY", "cta_commodity_momentum_term", "LONG"),
+    ("COMMODITY", "cta_commodity_momentum_term", "SHORT"),
+    # 2026-05-17 P1-1: ml_enhanced_*USDT_15m_D direction autopsy (closed_picks.json):
+    # Both strategies emit SELL only. BTCUSDT n=12 WR=17% avg=-0.07%; ADAUSDT n=12 WR=17% avg=-0.09%.
+    # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
+    ("CRYPTO", "ml_enhanced_BTCUSDT_15m_D_ensemble_stack", "SHORT"),
+    ("CRYPTO", "ml_enhanced_ADAUSDT_15m_D_ensemble_stack", "SHORT"),
+    # 2026-05-17 FUTURES classification audit (reports/futures_classification_audit_2026_05_17.md):
+    # multi_asset_copytrader on commodity futures =F symbols — 203 picks, WR=3%, PF=0.06.
+    # BUY n=147 WR=2.0%; SELL n=56 WR=5.4% — both directions catastrophic.
+    # Same symbols (CT=F, SI=F, HG=F) show WR=85.7% under COT strategies (COMMODITY class).
+    ("FUTURES", "multi_asset_copytrader", "LONG"),
+    ("FUTURES", "multi_asset_copytrader", "SHORT"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
@@ -6451,6 +6473,38 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         return False
 
 
+
+    # ── CONNORS_RSI2 shadow emission (2026-05-17, M-068) ──
+    # connors_rsi2_scanner has validated backtest: WR=75.7%, n=74, Sharpe=4.84
+    # (walk_forward_gate.py). Zero live picks because elite_score gate ≥55 blocks
+    # ~95% of its signals. Shadow mode logs picks to connors_rsi2_shadow_log.jsonl
+    # WITHOUT adding them to active_picks. Review gate: 2026-06-17.
+    # Enable: CONNORS_RSI2_SHADOW=1 (default 0 = OFF). Fail-open.
+    try:
+        import os as _os_crs
+        if _os_crs.environ.get("CONNORS_RSI2_SHADOW", "0") == "1":
+            _crs_strat = str(pick.get("strategy") or pick.get("source_system") or "")
+            _crs_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _crs_ac == "EQUITY" and _crs_strat == "connors_rsi2_scanner":
+                import json as _json_crs
+                from pathlib import Path as _Path_crs
+                from datetime import datetime as _dt_crs, timezone as _tz_crs
+                _shadow_path = _Path_crs(__file__).parent.parent / "alpha_engine" / "data" / "connors_rsi2_shadow_log.jsonl"
+                _shadow_entry = {
+                    **pick,
+                    "_shadow": True,
+                    "_shadow_logged_at": _dt_crs.now(_tz_crs.utc).isoformat(),
+                    "_shadow_strategy": "connors_rsi2_scanner",
+                }
+                with open(_shadow_path, "a", encoding="utf-8") as _f_crs:
+                    _f_crs.write(_json_crs.dumps(_shadow_entry) + "\n")
+                pick["_connors_shadow_logged"] = True
+                logger.debug(
+                    "connors_rsi2 SHADOW logged: symbol=%s elite_score=%s",
+                    pick.get("symbol", "?"), pick.get("elite_score"),
+                )
+    except Exception:
+        pass  # fail-open: shadow logging must never block admission
 
     # ── EQUITY elite_score gate >= 55 (2026-05-16) ──
     # Verified on n=44 EQUITY closed picks (alpha_engine/data/closed_picks.json):

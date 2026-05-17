@@ -160,6 +160,31 @@ def print_report(result: dict) -> None:
                 print(f"  ⚠ {s['strategy']} — n={s['n']}, {s['alert']}, {s['picks_to_spa']} picks to SPA threshold")
 
 
+def get_pending_spa_alerts(
+    min_n: int = DEFAULT_FLOOR,
+    warn_wr: float = DEFAULT_WARN_WR,
+) -> dict:
+    """Return structured alert dict for dashboard embedding."""
+    from datetime import datetime, timezone
+    result = scan_pending_spa(min_n=min_n, warn_wr=warn_wr)
+    pending_spa = result.get("pending_spa", [])
+    alerted = [s for s in pending_spa if s["alert"]]
+    return {
+        "alerts": [
+            {
+                "strategy": s["strategy"],
+                "n": s["n"],
+                "wr_pct": round(s["wr"] * 100, 1),
+                "reason": s["alert"],
+                "asset_classes": s.get("asset_classes", []),
+            }
+            for s in alerted
+        ],
+        "pending_spa_count": result.get("n_pending_spa", 0),
+        "generated_at": datetime.now(timezone.utc).isoformat() + "Z",
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Pending SPA scanner")
     parser.add_argument("--min-n", type=int, default=DEFAULT_FLOOR,
@@ -167,6 +192,10 @@ def main() -> None:
     parser.add_argument("--warn-wr", type=float, default=DEFAULT_WARN_WR,
                         help=f"WR below this triggers alert (default {DEFAULT_WARN_WR})")
     parser.add_argument("--json", dest="as_json", action="store_true")
+    parser.add_argument("--fail-on-alert", action="store_true",
+                        help="Exit 1 if any strategy has WR < --wr-threshold")
+    parser.add_argument("--wr-threshold", type=float, default=25.0,
+                        help="WR%% floor; strategies below this trigger --fail-on-alert")
     args = parser.parse_args()
 
     result = scan_pending_spa(min_n=args.min_n, warn_wr=args.warn_wr)
@@ -174,6 +203,18 @@ def main() -> None:
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+
+    if args.fail_on_alert:
+        threshold = args.wr_threshold / 100.0
+        violations = [
+            s for s in result.get("pending_spa", [])
+            if s["wr"] < threshold
+        ]
+        if violations:
+            print(f"\nFAIL: {len(violations)} strategies below WR {args.wr_threshold}% threshold:")
+            for s in violations:
+                print(f"  {s['strategy']}: WR={s['wr']:.1%} n={s['n']}")
+            sys.exit(1)
 
 
 if __name__ == "__main__":

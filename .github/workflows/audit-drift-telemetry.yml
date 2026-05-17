@@ -81,6 +81,11 @@ jobs:
             -IntegrityPath tmp/backtest_forward_drift_analysis.validated.json `
             -OutputPromPath audit_dashboard/data/drift_metrics.prom
 
+      - name: Pending SPA governance check
+        run: |
+          python tools/pending_spa_scan.py --fail-on-alert --wr-threshold 25
+        continue-on-error: true   # warn-only; flip to false after 7-day shadow period
+
       - name: Upload telemetry artifacts
         if: always()
         uses: actions/upload-artifact@v4

@@ -68,12 +68,23 @@ def deduct_slippage(pnl_pct_gross: float, asset_class: str | None) -> float:
     """Convert gross pnl_pct (raw price-move return) into net pnl_pct
     (after round-trip execution costs).
 
-    pnl_pct convention in this repo: percentage points, NOT basis points.
-    So 0.50% gross = 50bp gross. We deduct 2*one_way_bps/100 (percentage
-    points, equal to one_way_bps*2 basis points expressed as %).
+    pnl_pct convention in this repo: a FRACTION, not a percentage and not
+    basis points. A pnl_pct of 0.0327 means a +3.27% return. (Verified
+    empirically against closed_picks.json — 99%+ of rows fall in [-1, 1],
+    e.g. -0.0328 == -3.28%, 0.93 == +93%.)
+
+    Round-trip cost is `round_trip_bps` basis points; one bp == 0.0001 as a
+    fraction, so we deduct `round_trip_bps / 10000`.
+
+    UNITS BUG FIX (M-069, 2026-05-17): the prior implementation deducted
+    `2*one_way_bps/100`, i.e. it treated pnl_pct as percentage-points. Every
+    real caller (`stamp_pick_net_pnl`, dashboard_generator verdict aggregate)
+    feeds the fractional ledger value, so the deduction was 100x too large —
+    8bp of CRYPTO slippage was subtracted as 8 percentage points, flipping
+    real wins into losses. See reports/MASTER_ACTION_PLAN_2026-05-15.md M-069.
     """
-    rt_pct = 2 * one_way_bps(asset_class) / 100.0
-    return pnl_pct_gross - rt_pct
+    rt_frac = round_trip_bps(asset_class) / 10000.0
+    return pnl_pct_gross - rt_frac
 
 
 def stamp_pick_net_pnl(pick: dict) -> dict:

@@ -1280,7 +1280,10 @@ class TestM044GateParity:
         """Snapshot test: per-class concentration caps must match expected values."""
         from alpha_engine.concentration_cap import DEFAULT_CAPS_PCT
         expected = {
-            "CRYPTO": 15,
+            # CRYPTO lowered 15→10 (2026-05-17): ml_enhanced_APEUSDT family had
+            # 7 correlated SHORTs open when APEUSDT gapped 110% — all exited at
+            # $0.2098 for -100% to -111% each. 10% limits family gap-risk.
+            "CRYPTO": 10,
             "COMMODITY": 30,
             "EQUITY": 10,
             "ETF": 15,
@@ -1818,6 +1821,38 @@ class TestBlockedDirectionTriples:
 
     def test_forex_multi_asset_copytrader_long_blocked(self):
         assert ("FOREX", "multi_asset_copytrader", "LONG") in self._triples()
+
+    def test_combined_confidence_strategy_long_blocked_across_classes(self):
+        # 2026-05-17: BUY n=10 WR=10% binomial p≈0.011 — pre-SPA direction kill.
+        for ac in ("CRYPTO", "EQUITY", "COMMODITY"):
+            assert (ac, "combined_confidence_strategy", "LONG") in self._triples(), (
+                f"combined_confidence_strategy LONG must be blocked for {ac}"
+            )
+
+    def test_cta_commodity_momentum_term_both_directions_blocked(self):
+        for direction in ("LONG", "SHORT"):
+            assert ("COMMODITY", "cta_commodity_momentum_term", direction) in self._triples(), (
+                f"cta_commodity_momentum_term {direction} must be blocked for COMMODITY "
+                f"(pending_spa_scan: n=11, WR=0%, avg=-3.55%)"
+            )
+
+    def test_ml_enhanced_15m_d_short_blocked(self):
+        # 2026-05-17 P1-1: n=12 WR=17% on SELL direction — below 50% floor.
+        for strat in (
+            "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+            "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+        ):
+            assert ("CRYPTO", strat, "SHORT") in self._triples(), (
+                f"{strat} SHORT must be blocked (n=12 WR=17%)"
+            )
+
+    def test_futures_multi_asset_copytrader_both_directions_blocked(self):
+        # 2026-05-17 FUTURES audit: BUY n=147 WR=2.0%, SELL n=56 WR=5.4% — catastrophic.
+        for direction in ("LONG", "SHORT"):
+            assert ("FUTURES", "multi_asset_copytrader", direction) in self._triples(), (
+                f"multi_asset_copytrader {direction} must be blocked for FUTURES "
+                f"(BUY WR=2.0% n=147, SELL WR=5.4% n=56)"
+            )
 
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""

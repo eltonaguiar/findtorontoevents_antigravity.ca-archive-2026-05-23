@@ -3929,11 +3929,14 @@ def main():
     #   PEAD equity strategy: 2-day post-earnings drift, EQUITY top-100 universe.
     #   WF verdict: T2 WF-VERIFIED (OOS WR 62.2%, fold consistency 100%, 8 folds).
     #   Shadow mode: PEAD_EQUITY_ENABLED=1 generates signals and logs them but does NOT
-    #   add to `active` — shadow PnL must validate against live EQUITY cohort for 2+ weeks
-    #   before promotion. Kill-switch: PEAD_EQUITY_ENABLED=0 (default OFF).
+    #   add to `active` — shadow PnL must validate against live EQUITY cohort for ≥4 weeks
+    #   before promotion. Kill-switch: PEAD_EQUITY_ENABLED=0 (default OFF — safe in prod).
+    #   *** DO NOT enable in prod until 2026-06-14 review gate. ***
+    #   Promotion criteria: ≥100 shadow picks AND paper PF ≥ 1.5 AND WR ≥ 50%.
+    #   Review gate: 2026-06-14 (scheduled Claude Code job fires to audit shadow log).
     #   Wire-Up Rule: opt-in sidecar. Target caller: production_scanner._run_equity_scanner()
-    #   Target promotion PR: after ≥100 shadow picks + paper PF ≥ 1.5 / WR ≥ 50%.
-    #   Ref: reports/equity_walkforward_validation_2026-05-16.md, CLAUDE.md Wire-Up Rule.
+    #   Target promotion PR: after review gate passes.
+    #   Ref: reports/equity_walkforward_validation_2026-05-16.md, updates/index.html 2026-05-17.
     _PEAD_ENABLED = os.environ.get("PEAD_EQUITY_ENABLED", "0") == "1"
     if _PEAD_ENABLED:
         try:

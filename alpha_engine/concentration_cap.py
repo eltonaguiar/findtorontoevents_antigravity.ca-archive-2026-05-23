@@ -12,7 +12,7 @@ Pure-function module. No global state. Single entry point::
 
 Default policy::
 
-    CRYPTO     max_per_symbol_pct=15
+    CRYPTO     max_per_symbol_pct=10  (lowered 15→10, 2026-05-17, APEUSDT gap-risk)
     COMMODITY  max_per_symbol_pct=30
     EQUITY     max_per_symbol_pct=10
     ETF        max_per_symbol_pct=15
@@ -41,7 +41,11 @@ from collections import Counter
 from typing import Iterable
 
 DEFAULT_CAPS_PCT: dict[str, int] = {
-    "CRYPTO": 15,
+    # 2026-05-17: CRYPTO lowered 15→10. ml_enhanced_APEUSDT_* had 7 correlated
+    # SHORT variants open simultaneously when APEUSDT gapped 110% — all hit the
+    # same exit at $0.2098 for -100% to -111% losses each. At 10% cap a symbol
+    # is limited to ~5 picks per 50 active, reducing family-correlation gap risk.
+    "CRYPTO": 10,
     "COMMODITY": 30,
     "EQUITY": 10,
     "ETF": 15,

@@ -215,3 +215,46 @@ Typical CI Tests runtime is 10–18 min; `915782926ddd` launched at 09:05Z, stil
 **Action required:** none. Main CI green on all confirmed runs. Watch for `915782926ddd` (White's Reality Check / SPA test tools commit) result at 10:00Z — if that touches `tools/tests/` it may trigger CI Tests on push-to-main.
 
 **Run context:** Verdict unchanged (GREEN → GREEN). No chronic-workflow list change. No commit per Step 5. [skip ci]
+
+---
+
+## 10:00 UTC
+
+**Verdict:** GREEN ✅ *(no change from 09:00 UTC)*
+
+**Main CI Tests (last 5):** Cannot query workflow runs directly (MCP-only environment, no `gh` CLI). Methodology: check runs sourced from PR branches.
+
+Most recent verifiable CI Tests completions (from 09:00Z report):
+
+| Check | PR #1142 (merged 07:55Z) | PR #1144 (merged 08:08Z) |
+|---|---|---|
+| test (3.11) | ✅ success (08:02Z) | ✅ success (08:16Z) |
+| test (3.12) | ✅ success (08:07Z) | ✅ success (08:18Z) |
+| gate | ✅ success (08:14Z) | ✅ success (08:28Z) |
+
+PRs #1153–#1160 (merged 09:00–10:09Z) all touched docs/data/audit/workflow paths; CI Tests did not trigger on their PR branches (path filter). Push-to-main CI Tests fired for each merge commit but results are not queryable.
+
+**09:00Z watchpoint resolved (inconclusive):** `915782926ddd` (White's Reality Check / Hansen's SPA test, 09:05Z) — >60 minutes elapsed; CI run has completed but outcome is not queryable via MCP tools. No failure signals visible in subsequent commits or PR activity.
+
+**Direct-to-main code commits since 09:00Z (CI Tests fired; results unverifiable):**
+
+| SHA | Time | Description | Self-attested result |
+|---|---|---|---|
+| `7c145b46e` | 09:39Z | feat(gates): M-066 cta_replicator symbol allowlist | "Full suite 4883 passed" |
+| `0c5c7cb4b` | 09:40Z | fix(circuit_breaker): DEFAULT_MIN_REALIZED_N 30→20 | passes stated |
+| `8aa928292` | 09:42Z | test(swarm_v2): 3 new _extract_json tests | (suite referenced) |
+| `fcf499355` | 09:45Z | fix(resolver): direction-aware SL/TP for SHORT picks (P0) | (suite referenced) |
+| `fb0e6475` | 09:48Z | fix(gates): combined_confidence LONG pre-block + CRYPTO 15→10% cap | "9 tests pass" |
+| `25bf5676` | 09:52Z | feat(edge): pending_spa_scan wired + EQUITY DSR floor 52% | "6/6 tests pass" |
+
+⚠️ **Fast-merge alert:** PR #1154 (tests/test_cta_replicator_symbol_gate.py + test_forex_symbol_gate.py — paths matching CI Tests filter) was created at 09:39:32Z and merged at 09:41:17Z (~105 seconds). CI Tests takes 10–18 min. The PR was merged before CI Tests could start, let alone complete. This is a repeating pattern (PRs #1151–#1160 all merged in < 2 minutes). CI Tests is not functioning as a merge gate.
+
+**Chronic workflows:** none confirmed (per-workflow history requires `gh run list` — unavailable in MCP-only environment). All visible PR check runs across #1151–#1160: success.
+
+**Open PRs RED:** none. Both open PRs at session start are now closed:
+- PR #1160 (docs/money-ready-methodology) — merged 10:09Z. Security checks: scan ✅, Grep ✅, Gitleaks in_progress at last check. Docs path — no CI Tests triggered.
+- PR #1155 (docs/external-AI-audit) — closed 10:08Z. All security checks ✅.
+
+**Action required:** ⚠️ Advisory — fast-merge pattern (PRs merged < 2 min after creation) is systematically bypassing CI Tests as a gate for code changes. PR #1154 merged `tests/**` changes without CI Tests completing. Operator should consider enabling branch protection requiring CI Tests to pass before merge. No immediate RED condition; all self-attested test runs are green.
+
+**Run context:** Verdict unchanged (GREEN → GREEN). No chronic-workflow list change. Committed and pushed via MCP push_files (git push returned 403). [skip ci]
