@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-16T21:24:27Z",
+    "last_updated": "2026-05-17T00:50:20Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -95,7 +95,7 @@
     },
     {
       "key": "forex_carry_ema_filter_status",
-      "value": "ACTIVE since 2026-05-16 — wired in _apply_score_penalties; both fail=-20; kill-switch: FOREX_CARRY_EMA_FILTER_DISABLED=1",
+      "value": "ACTIVE since 2026-05-16 â€” wired in _apply_score_penalties; both fail=-20; kill-switch: FOREX_CARRY_EMA_FILTER_DISABLED=1",
       "confidence": "medium",
       "source": "unknown",
       "pc": "Elton2026",
@@ -239,7 +239,7 @@
     },
     {
       "key": "imxusdt_unblock_status",
-      "value": "PROBATION — BLOCKED from full unblock 2026-05-16. Wilson_LB=44.9% (<45% threshold) + max_strat_share=81.2% from claude_ml_moderate_mut (>40% limit). n=32, WR=59.4%, PF=2.20, span=23d. Review when strat concentration drops below 40%.",
+      "value": "PROBATION â€” BLOCKED from full unblock 2026-05-16. Wilson_LB=44.9% (<45% threshold) + max_strat_share=81.2% from claude_ml_moderate_mut (>40% limit). n=32, WR=59.4%, PF=2.20, span=23d. Review when strat concentration drops below 40%.",
       "confidence": "medium",
       "source": "unknown",
       "pc": "Elton2026",
@@ -249,7 +249,7 @@
     },
     {
       "key": "etf_current_status",
-      "value": "ETF: WR=66.7%, PF=2.25, n=75 (candidate — need n=100 for stable). T1-adjacent. 2026-05-16 dashboard snapshot. Priority for deep-dive research.",
+      "value": "ETF: WR=66.7%, PF=2.25, n=75 (candidate â€” need n=100 for stable). T1-adjacent. 2026-05-16 dashboard snapshot. Priority for deep-dive research.",
       "confidence": "medium",
       "source": "unknown",
       "pc": "Elton2026",
@@ -394,7 +394,7 @@
     {
       "id": "374b55d80ae0",
       "what": "etf-deep-dive-20260516",
-      "rationale": "ETF is T1-adjacent: kimi_riseoftheclaw 94% concentration risk. Cutting 6 drag strategies → PF 2.25→2.87. Blacklist IWM+SLV. Need n=112 for T1 stat confidence. ETF gets 7.7x more capital/risk than CRYPTO per half-Kelly. Priority: diversify beyond kimi_riseoftheclaw.",
+      "rationale": "ETF is T1-adjacent: kimi_riseoftheclaw 94% concentration risk. Cutting 6 drag strategies â†’ PF 2.25â†’2.87. Blacklist IWM+SLV. Need n=112 for T1 stat confidence. ETF gets 7.7x more capital/risk than CRYPTO per half-Kelly. Priority: diversify beyond kimi_riseoftheclaw.",
       "made_by": "unknown",
       "made_at": "2026-05-16T10:51:38Z",
       "agreed_by": [
@@ -405,7 +405,7 @@
     {
       "id": "01aa0607be6e",
       "what": "ondousdt-symbol-cap-20260516",
-      "rationale": "ONDOUSDT capped at 10% of CRYPTO active picks (enforce_symbol_cap in per_source_volume_cap.py). quan_engine was 60% ONDOUSDT; removing it collapses CRYPTO PF 1.30→0.92 — edge is symbol-specific not systematic. Wired into smart_picks_engine + production_scanner emit paths. 2026-05-16.",
+      "rationale": "ONDOUSDT capped at 10% of CRYPTO active picks (enforce_symbol_cap in per_source_volume_cap.py). quan_engine was 60% ONDOUSDT; removing it collapses CRYPTO PF 1.30â†’0.92 â€” edge is symbol-specific not systematic. Wired into smart_picks_engine + production_scanner emit paths. 2026-05-16.",
       "made_by": "unknown",
       "made_at": "2026-05-16T15:10:00Z",
       "agreed_by": [
@@ -419,6 +419,23 @@
       "rationale": "Implement 8 quality_gates.py changes from swarm deep-dive to push EQUITY from WR=53.2%/PF=1.65 (T2) toward T1 (WR>55%/PF>2): ASSET_CLASS_BONUSES+3, block regime_terminal/skyrocket EQUITY, signal_validation override+10, kimi_riseoftheclaw EQUITY+8, super_signals EQUITY-20, 4 kimi winner strategies added, 3 losers penalized, MomentumEMA LONG combo+12. OOS WR=66.1% 100% fold consistency proves T1 achievable.",
       "made_by": "unknown",
       "made_at": "2026-05-16T15:36:13Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "0ccb770e2758",
+      "what": "opus-session-2026-05-16-swarm-v2-ai-leaderboard",
+      "rationale": "Opus 4.7 session: integrated swarm_v2 (real-LLM coding/pr-review/research/ensemble/hierarchical swarms), built AI Leaderboard (per-AI pick attribution) + M-051 multi-model vote primitive/candidate-gen, fixed GitHub Actions GH_PAT outage, BOND FRED wire-in, React #418 hydration, walkforward-gate diff-aware, penny-skyrocket 0-pick crash, swarm_v2 best-effort artifact fix, rule_engine attribution adapter. ~19 PRs merged to main.",
+      "ts": "2026-05-17T00:48:49Z"
+    },
+    {
+      "id": "edge-concentrator-rejected-20260517",
+      "what": "edge_concentrator.py (arena.ai spec) NOT to be built",
+      "rationale": "3-engine swarm rejected it: duplicates rolling_ic_monitor.py, 30-obs IC is noise, regime hardcodes overfit, double-counts SignalWeightedScorer. Only salvageable piece = ATR dynamic TP/SL helper (attacks 78.9% SL-hit). Real -0.91 P0 = replace synthetic seed=42 data in comprehensive_backtest.py with real market data.",
+      "made_by": "unknown",
+      "made_at": "2026-05-17T00:50:20Z",
       "agreed_by": [
         "unknown"
       ],
@@ -502,7 +519,7 @@
     },
     {
       "id": "4c0b16838cc1",
-      "lesson": "ML-enhanced source system removed from M034 CRYPTO inversion gate 2026-05-16. INJ/FET/DYDX/RENDER show 85-100% WR on live site — M034 targets super_signals/luxalgo_filters only.",
+      "lesson": "ML-enhanced source system removed from M034 CRYPTO inversion gate 2026-05-16. INJ/FET/DYDX/RENDER show 85-100% WR on live site â€” M034 targets super_signals/luxalgo_filters only.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:23:20Z",
@@ -524,7 +541,7 @@
     },
     {
       "id": "07841a24838c",
-      "lesson": "DYDXUSDT PF 19.05 / WR 96.8% (n=31) is NOT a dedup artifact — genuine TP_HIT exits from ml_enhanced_15m_D_ensemble_stack. Stays in WIN_RATE_TRAP_BLACKLIST + SHADOW because 100% single-symbol concentration risk (avg pnl only 1.8%/trade). Needs deconcentration before PROBATION.",
+      "lesson": "DYDXUSDT PF 19.05 / WR 96.8% (n=31) is NOT a dedup artifact â€” genuine TP_HIT exits from ml_enhanced_15m_D_ensemble_stack. Stays in WIN_RATE_TRAP_BLACKLIST + SHADOW because 100% single-symbol concentration risk (avg pnl only 1.8%/trade). Needs deconcentration before PROBATION.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:28:52Z",
@@ -535,7 +552,7 @@
     },
     {
       "id": "2bced98e26b2",
-      "lesson": "aggregated_picks source system: WR=77.6%/PF=6.90/n=389 from validate_resolved_picks. Star strategies: AuditEnsemble_LONG n=105 WR=94.3% PF=38.21; VWAP Deviation Scalp n=35 WR=97.1% PF=119; Multi-TF Trend n=76 WR=90.8% PF=21.20. Trust score currently only 6 in quality_gates.py — UNDERSCORED. Should be raised.",
+      "lesson": "aggregated_picks source system: WR=77.6%/PF=6.90/n=389 from validate_resolved_picks. Star strategies: AuditEnsemble_LONG n=105 WR=94.3% PF=38.21; VWAP Deviation Scalp n=35 WR=97.1% PF=119; Multi-TF Trend n=76 WR=90.8% PF=21.20. Trust score currently only 6 in quality_gates.py â€” UNDERSCORED. Should be raised.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:37:14Z",
@@ -547,7 +564,7 @@
     },
     {
       "id": "1a83c6ee9674",
-      "lesson": "kimi_signal_tracking source: WR=76.6%/PF=7.70/n=368 in validated resolved picks. Second best source system after aggregated_picks. Unknown strategy labels but all labelled 'unknown' — check if these are real picks or placeholders.",
+      "lesson": "kimi_signal_tracking source: WR=76.6%/PF=7.70/n=368 in validated resolved picks. Second best source system after aggregated_picks. Unknown strategy labels but all labelled 'unknown' â€” check if these are real picks or placeholders.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:37:14Z",
@@ -558,7 +575,7 @@
     },
     {
       "id": "c618a008fef0",
-      "lesson": "Downloads audit 2026-05-16: (1) kimi_honest_integration_guide confirms COMMODITY PF=2.48 n=345 WR=61.2%; COT artifact inflates PF but still real edge. (2) equity_earnings_drift_pead.py / vix_regime_momentum / sector_rotation / forex_carry copied to alpha_engine/ — opt-in sidecars, pending wire-up. (3) analyze_validated_data.py run: alpha_engine hs_lb_None n=74 WR=4.1% PF=0.21 is catastrophic KILLER — block this combo.",
+      "lesson": "Downloads audit 2026-05-16: (1) kimi_honest_integration_guide confirms COMMODITY PF=2.48 n=345 WR=61.2%; COT artifact inflates PF but still real edge. (2) equity_earnings_drift_pead.py / vix_regime_momentum / sector_rotation / forex_carry copied to alpha_engine/ â€” opt-in sidecars, pending wire-up. (3) analyze_validated_data.py run: alpha_engine hs_lb_None n=74 WR=4.1% PF=0.21 is catastrophic KILLER â€” block this combo.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:37:14Z",
@@ -610,7 +627,7 @@
     },
     {
       "id": "a1a19d3d29df",
-      "lesson": "CRYPTO drag sources identified 2026-05-16: ml_crypto_pred (n=847,PF=0.82), alpha_engine (n=426,PF=0.81), claude_gainer_st (n=112,PF=0.71), mutation_lab (n=39,PF=0.19), battleground (n=30,PF=0.00) together = n=1454, WR=32%, PF=0.77. Removing them lifts CRYPTO PF 1.45→1.96 and WR 43.2%→48.2%. Priority: block ml_crypto_pred + alpha_engine via mutation protocol before any source kill.",
+      "lesson": "CRYPTO drag sources identified 2026-05-16: ml_crypto_pred (n=847,PF=0.82), alpha_engine (n=426,PF=0.81), claude_gainer_st (n=112,PF=0.71), mutation_lab (n=39,PF=0.19), battleground (n=30,PF=0.00) together = n=1454, WR=32%, PF=0.77. Removing them lifts CRYPTO PF 1.45â†’1.96 and WR 43.2%â†’48.2%. Priority: block ml_crypto_pred + alpha_engine via mutation protocol before any source kill.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:41:51Z",
@@ -665,7 +682,7 @@
     },
     {
       "id": "ca577276555a",
-      "lesson": "luxalgo_filters is CRYPTO's #1 volume drag: n=765, WR=43.5%, PF~0.77 after 0.1% cost. Need mutation protocol before block. quan_engine ONDOUSDT anomaly: 60% concentrated in one symbol, removing it collapses PF 1.30→0.92 — cap ONDOUSDT at 10% CRYPTO portfolio.",
+      "lesson": "luxalgo_filters is CRYPTO's #1 volume drag: n=765, WR=43.5%, PF~0.77 after 0.1% cost. Need mutation protocol before block. quan_engine ONDOUSDT anomaly: 60% concentrated in one symbol, removing it collapses PF 1.30â†’0.92 â€” cap ONDOUSDT at 10% CRYPTO portfolio.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:51:38Z",
@@ -676,7 +693,7 @@
     },
     {
       "id": "8412f6904acf",
-      "lesson": "COMMODITY T2 claim is an artifact (confirmed 2026-05-16 swarm): COT over-emission (46x ratio on CT=F), pre-dedup score boosts (+30/+20) built on inflated WR=93.8%. True clean COMMODITY: PF 0.12-0.33, WR 5-16%. Three gate bugs fixed: COT dedup, score override removal, production_scanner pre-write blacklist check. HG=F and PL=F generate ZERO signals — COMMODITY class effectively empty of real picks.",
+      "lesson": "COMMODITY T2 claim is an artifact (confirmed 2026-05-16 swarm): COT over-emission (46x ratio on CT=F), pre-dedup score boosts (+30/+20) built on inflated WR=93.8%. True clean COMMODITY: PF 0.12-0.33, WR 5-16%. Three gate bugs fixed: COT dedup, score override removal, production_scanner pre-write blacklist check. HG=F and PL=F generate ZERO signals â€” COMMODITY class effectively empty of real picks.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T10:52:40Z",
@@ -687,7 +704,7 @@
     },
     {
       "id": "bca147cfa91c",
-      "lesson": "luxalgo_filters PARTIAL_MUTATION 2026-05-16: BLOCK SOLUSDT/SUIUSDT/XRPUSDT (WR=24.3%, PF=0.58, n=77). KEEP JUPUSDT/ARBUSDT/WIFUSDT (WR=61.4%, PF=2.64, n=82). Temporal axis improving (W20 PF=1.62). Source score change -8→-4 deferred 30 days. matrix_symbol_gates.json v2 deployed. PROVEN_INVERSE_STRATEGIES keeps +10 bonus on all — no direction flip.",
+      "lesson": "luxalgo_filters PARTIAL_MUTATION 2026-05-16: BLOCK SOLUSDT/SUIUSDT/XRPUSDT (WR=24.3%, PF=0.58, n=77). KEEP JUPUSDT/ARBUSDT/WIFUSDT (WR=61.4%, PF=2.64, n=82). Temporal axis improving (W20 PF=1.62). Source score change -8â†’-4 deferred 30 days. matrix_symbol_gates.json v2 deployed. PROVEN_INVERSE_STRATEGIES keeps +10 bonus on all â€” no direction flip.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T15:15:00Z",
@@ -725,7 +742,7 @@
     },
     {
       "id": "d2cf5f6f8bc7",
-      "lesson": "CRYPTO source score recalibration 2026-05-16: mutation_lab added -15 (PF=0.36, n=22 scm); battleground downgraded +15→+5 (PF=1.05 scm, was PF=2.92 in May-09, concentration risk 164.7% BTCUSDT); dna_rapid_fire_mutations downgraded +15→0 (was n=10/80%WR, now scm n=17/PF=1.03 break-even). battleground score set on stale peak data — always verify scm against _SOURCE_SYSTEM_SCORES.",
+      "lesson": "CRYPTO source score recalibration 2026-05-16: mutation_lab added -15 (PF=0.36, n=22 scm); battleground downgraded +15â†’+5 (PF=1.05 scm, was PF=2.92 in May-09, concentration risk 164.7% BTCUSDT); dna_rapid_fire_mutations downgraded +15â†’0 (was n=10/80%WR, now scm n=17/PF=1.03 break-even). battleground score set on stale peak data â€” always verify scm against _SOURCE_SYSTEM_SCORES.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T15:32:59Z",
@@ -743,7 +760,7 @@
     },
     {
       "id": "8dbcfbe7c019",
-      "lesson": "EQUITY smart picks gate fixes 2026-05-16: (1) transaction_cost_gate treated active/open picks with mark-to-market pnl_pct as closed — fixed by checking pick.status. (2) EQUITY_BANNED_SYMBOLS={AAPL} was n=15 sub-charter ban — removed. Result: EQUITY smart picks 0→1 (AAPL rs-breakout-scout fwd_wr=73%).",
+      "lesson": "EQUITY smart picks gate fixes 2026-05-16: (1) transaction_cost_gate treated active/open picks with mark-to-market pnl_pct as closed â€” fixed by checking pick.status. (2) EQUITY_BANNED_SYMBOLS={AAPL} was n=15 sub-charter ban â€” removed. Result: EQUITY smart picks 0â†’1 (AAPL rs-breakout-scout fwd_wr=73%).",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T20:40:29Z",
@@ -752,7 +769,7 @@
     },
     {
       "id": "8752aa9496e1",
-      "lesson": "COMMODITY COT picks fix 2026-05-16: commodity_cot_contrarian had 4 gate defects: (1) missing entry_price, (2) forward_validated=False hard-block bypassed for COT trusted sources, (3) edge_trades<5 bypassed for COT, (4) confidence 0-100 normalized to 1.0 causing max-conf rejection — fixed to emit 0-1 scale. Result: HG=F copper SHORT (100th pct) + ZM=F soy meal SHORT (98th pct) reach smart picks.",
+      "lesson": "COMMODITY COT picks fix 2026-05-16: commodity_cot_contrarian had 4 gate defects: (1) missing entry_price, (2) forward_validated=False hard-block bypassed for COT trusted sources, (3) edge_trades<5 bypassed for COT, (4) confidence 0-100 normalized to 1.0 causing max-conf rejection â€” fixed to emit 0-1 scale. Result: HG=F copper SHORT (100th pct) + ZM=F soy meal SHORT (98th pct) reach smart picks.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T20:40:29Z",
@@ -761,7 +778,7 @@
     },
     {
       "id": "464f6478c240",
-      "lesson": "EQUITY 2026-05-16 deep-dive: kimi_riseoftheclaw EQUITY re-exempt (_NC_SCORE_EQUITY_EXEMPT) — global prune correct for CRYPTO(WR=8.3%) wrong for EQUITY(rs-breakout WR=75%). stocksunify2 _EQUITY_FV_EXEMPT for cold-start bypass. 192 active picks 0 smart. VIX+YC OOS WR=76.6% not wired yet.",
+      "lesson": "EQUITY 2026-05-16 deep-dive: kimi_riseoftheclaw EQUITY re-exempt (_NC_SCORE_EQUITY_EXEMPT) â€” global prune correct for CRYPTO(WR=8.3%) wrong for EQUITY(rs-breakout WR=75%). stocksunify2 _EQUITY_FV_EXEMPT for cold-start bypass. 192 active picks 0 smart. VIX+YC OOS WR=76.6% not wired yet.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T21:09:43Z",
@@ -772,13 +789,45 @@
     },
     {
       "id": "d33a93c3d451",
-      "lesson": "EQUITY score bonus: VIX<22 AND YC>0 regime → +12 pts in _apply_score_penalties() (quality_gates.py). Backtest n=79, WR=75.95%, PF=4.98, Sharpe=2.08, MDD=16.8% vs baseline WR=64.75%, PF=2.82. Env: VIX_YC_SCORE_BONUS_ENABLED=1 (default ON), VIX_YC_SCORE_BONUS_SIZE=12. Commit 4a3e3b0080. 2026-05-16.",
+      "lesson": "EQUITY score bonus: VIX<22 AND YC>0 regime â†’ +12 pts in _apply_score_penalties() (quality_gates.py). Backtest n=79, WR=75.95%, PF=4.98, Sharpe=2.08, MDD=16.8% vs baseline WR=64.75%, PF=2.82. Env: VIX_YC_SCORE_BONUS_ENABLED=1 (default ON), VIX_YC_SCORE_BONUS_SIZE=12. Commit 4a3e3b0080. 2026-05-16.",
       "context": "",
       "learned_by": "unknown",
       "learned_at": "2026-05-16T21:24:27Z",
       "pc": "Elton2026",
       "tags": [
         "equity"
+      ]
+    },
+    {
+      "id": "b432a20211be",
+      "lesson": "TV paper qty field is RAW ASSET UNITS, not percent — prior memory note reference_tv_paper_qty_field was wrong. \"buy 20 BTCUSDT\" = 20 BTC (~$1.5M) rejected on the $1000 realpretend book. For $X of a symbol: qty = X / price. realpretend = $1000 paper book; stick to micro-futures / cheap instruments within budget unless a proven justifiable edge.",
+      "ts": "2026-05-17T00:48:49Z"
+    },
+    {
+      "id": "57c9f0837a49",
+      "lesson": "M-051 multi-model swarm vote consensus (gather_votes across deepseek/groq/cerebras/openrouter) is CONSENSUS, not a proven edge — not sufficient justification to place real paper trades. AI Leaderboard realized-board stays single-engine until genuinely-validated multi-model picks are placed + resolved.",
+      "ts": "2026-05-17T00:48:49Z"
+    },
+    {
+      "id": "248cb6a67dcb",
+      "lesson": "Session 2026-05-16/17 (claude-desktop): shipped FOREX directional+symbol gates to quality_gates.py; contract_type->FUTURES routing tests; cross-PC gateway restarted w/ broadcast fan-out 0fce5208cd3; money-maker-readyv2 weekly filter (CRYPTO mega_mutation PF2.43/WR58.8/n165 MET, EQUITY PF1.65 but 0 live picks); TV 13 books reviewed all protected + 3 new trades BTC/RENDER/OP + 4 winner SL tightens + PFE limit.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T00:50:19Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline"
+      ]
+    },
+    {
+      "id": "4473d04b8d5e",
+      "lesson": "R006 cost-model-bug = STALE-INPUT CONVERGENCE TRAP: arena.ai + 3-engine swarm all flagged 'fix cost bug' P0 but already fixed 2026-02-24 (fcce5f9268b) in crypto_ml_edge/validation.py. The -0.91 backtest-forward correlation is NOT a cost artifact (measured post-fix) - real cause is comprehensive_backtest.py overfitting 635 strategies on synthetic seed=42 data. Do NOT invert signals. Reports corrected in d0af73028a0.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T00:50:20Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline"
       ]
     }
   ],
@@ -812,6 +861,7 @@
         "written_by": "unknown",
         "written_at": "2026-05-07T02:36:25Z"
       }
-    ]
+    ],
+    "opus_2026_05_16_action_items": "REMAINING: (1) M-051 placement — re-target candidate generator at micro-futures / budget-appropriate symbols for the $1000 realpretend book; place only on a proven justifiable edge, not vote-consensus. (2) tv_pick_capture --candidate-id wiring to flow candidate models_consulted into swarm_picks.json. (3) walkforward 2-file split (walk_forward_results.json vs walkforward_results.json) — operator chose leave-gated. (4) audit-dashboard.yml push-run cancellations — cosmetic. SHIPPED: ~19 PRs incl swarm_v2, AI Leaderboard P1/P2, M-051 primitive+generator, GH Actions outage fix."
   }
 }
