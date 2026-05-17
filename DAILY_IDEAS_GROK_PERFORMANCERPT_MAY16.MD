@@ -101,9 +101,10 @@ for cls in ["EQUITY","COMMODITY","CRYPTO","ETF"]:
 The live system already surfaces "Proven ML Combo", "cot_positioning_CT_locked", specific ml_enhanced token strategies with 85-100% WR on small but clean samples (n=25-49), and confidence-band edges. These are the minimax/Kimi/Grok-converged findings, now double-checked against current JSON.
 
 ### COMMODITY — T1 Ready (Filter to ~80-90% WR, PF 4-13)
-- **Primary:** `strategy = "multi_asset_cot" OR "cot_positioning_CT_locked"` + `direction = "LONG"` + `confidence >= 0.65` + `RR >= 2.0`
-- **Secondary:** Exclude CT=F (over-emission artifact per past COT dedup audits), max 2% portfolio risk (Quarter-Kelly).
-- **Evidence:** multi_asset_cot 79.4% WR PF4.72; historical CT_locked 89.8% WR PF13.1 n=49; aggregate 85.5% WR PF7.71 n=228.
+- **Primary:** `strategy = "multi_asset_cot" OR "multi_asset_copytrader"` + `direction = "SHORT"` + `confidence >= 0.65` + `RR >= 2.0`
+  - ⚠️ **CORRECTION (Comet audit 2026-05-16):** Original report said LONG — this is wrong. Verified: multi_asset_cot SHORT n=130 WR=79.4% PF=4.94; multi_asset_cot LONG has losing performance. Exclude `cta_replicator` (SHORT WR=17%, LONG WR=0%). See `reports/DAILY_IDEAS_COMMODITY_CLAUDE_May162026.MD` for corrected numbers.
+- **Secondary:** Exclude CT=F if over-emitting, max 5% portfolio risk per pick (capped Kelly; basis/gap risk on commodity futures).
+- **Evidence:** multi_asset_cot SHORT 79.4% WR PF4.94 n=130; multi_asset_copytrader SHORT 74.8% WR PF4.52 n=131; combined SHORT 77.4% WR PF4.73 n=261.
 - **Verification:** `git grep -n "cot_positioning" .` + dashboard "Systems" tab filter.
 
 ### CRYPTO — Tier 1 Pockets (85-100% WR on tokens; 82% on conf band)
@@ -146,7 +147,7 @@ The live system already surfaces "Proven ML Combo", "cot_positioning_CT_locked",
 
 | Bucket | Strategies / Filters | Allocation | Expected Tier | Rationale |
 |--------|----------------------|------------|---------------|-----------|
-| COMMODITY Core | multi_asset_cot + cot_positioning_CT_locked LONG, conf>=0.65 | 25% | T1 | Highest WR/PF, stable |
+| COMMODITY Core | multi_asset_cot + multi_asset_copytrader **SHORT only**, conf>=0.65, excl cta_replicator | 25% | T1 | 77.4% WR PF4.73 n=261 verified SHORT edge |
 | CRYPTO ML Tokens | INJ/FET/DYDX/RENDER specific ml_enhanced + conf 0.85-0.90 + hour gate | 25% | T1 pockets | 85-100% WR verified on live |
 | CRYPTO High-Conv | Broader conf band + LONG + score>=70 | 15% | T1/T2 | Recovers edge from aggregate |
 | EQUITY Elite | rsi2_pullback + PEAD + VIX<22 + large cap + trust>=7 | 15% | T2 | 66% OOS WR, 100% consistency |
