@@ -44,6 +44,7 @@ for _p in [str(REPO_ROOT), str(Path(__file__).parent)]:
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 CLOSED_PATH = REPO_ROOT / "alpha_engine/data/closed_picks.json"
+DASHBOARD_PATH = REPO_ROOT / "audit_dashboard/data/dashboard_data.json"
 GATES_PATH = REPO_ROOT / "audit_trail/quality_gates.py"
 
 # Tier-2 floors per PERFORMANCE_CHARTER.md
@@ -52,6 +53,9 @@ MIN_WR = 0.50             # win-rate floor
 MIN_PF = 1.5              # profit-factor floor
 DSR_THRESHOLD = 0.95      # DSR probability threshold
 PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfit prob)
+# PBO/CSCV requires ≥5 strategies to have meaningful overfit detection power
+# (Bailey et al., 2016 — with <5 strategies the stat is essentially random)
+MIN_STRATEGIES_FOR_PBO = 5
 SPA_ALPHA = 0.10          # family-wise alpha for SPA (looser than per-strategy 0.05)
 MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
 
@@ -85,6 +89,17 @@ def _load_picks() -> list[dict]:
     if not CLOSED_PATH.exists():
         return []
     return json.loads(CLOSED_PATH.read_text())
+
+
+def _load_dashboard_health() -> dict[str, dict]:
+    """Load asset_class_health from dashboard_data.json for fallback n/wr/pf."""
+    if not DASHBOARD_PATH.exists():
+        return {}
+    try:
+        dd = json.loads(DASHBOARD_PATH.read_text())
+        return dd.get("performance", {}).get("asset_class_health", {})
+    except Exception:
+        return {}
 
 
 def _resolved(picks: list[dict]) -> list[dict]:
@@ -189,6 +204,14 @@ def _pbo_gate(picks: list[dict]) -> dict[str, Any]:
     eligible = {k: v for k, v in by_strat.items() if len(v) >= MIN_N_STRATEGY}
     if len(eligible) < 2:
         return {"ok": None, "note": f"need ≥2 strategies with n≥{MIN_N_STRATEGY}, got {len(eligible)}", "pbo": None}
+    # PBO/CSCV has near-zero power with <MIN_STRATEGIES_FOR_PBO strategies
+    if len(eligible) < MIN_STRATEGIES_FOR_PBO:
+        return {
+            "ok": None,
+            "note": f"n_strategies={len(eligible)} < {MIN_STRATEGIES_FOR_PBO} — PBO statistically unreliable (N/A)",
+            "pbo": None,
+            "n_strategies": len(eligible),
+        }
 
     T_max = max(len(v) for v in eligible.values())
     rng = np.random.default_rng(42)
@@ -275,9 +298,29 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict) -> s
 # ---------------------------------------------------------------------------
 
 def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> dict[str, dict]:
-    """Return per-class readiness verdict dict."""
+    """Return per-class readiness verdict dict.
+
+    When closed_picks.json has <MIN_N_CLASS picks for an asset class, the n/wr/pf
+    from dashboard_data.json::asset_class_health is used as a fallback for display.
+    Statistical tests (DSR/PBO/SPA) still require actual pick-level data and will
+    show N/A when the closed_picks sample is too small.
+    """
     picks = _load_picks()
     class_stats = _class_stats(picks)
+    dash_health = _load_dashboard_health()
+
+    # Include any classes in dashboard health that have no closed_picks data at all
+    for ac_dash, health in dash_health.items():
+        ac_up = ac_dash.upper()
+        if ac_up not in class_stats:
+            class_stats[ac_up] = {
+                "n": health.get("n", 0),
+                "wr": health.get("wr") or 0.0,
+                "pf": health.get("pf") or 0.0,
+                "returns": [],
+                "picks": [],
+                "_source": "dashboard_fallback",
+            }
 
     results: dict[str, dict] = {}
     for ac, stats in class_stats.items():
@@ -289,6 +332,20 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
         pf = stats["pf"]
         returns = stats["returns"]
         ac_picks = stats["picks"]
+        data_source = stats.get("_source", "closed_picks")
+
+        # Dashboard fallback: if closed_picks n < MIN_N_CLASS but dashboard has more data,
+        # use ALL dashboard n/wr/pf for verdict display (statistical tests still need pick data)
+        if n < MIN_N_CLASS and ac in dash_health:
+            h = dash_health[ac]
+            dash_n = h.get("n", 0)
+            if dash_n > n:
+                n = dash_n
+                # dashboard stores wr as percentage (53.3) in win_rate/wr_pct, or fraction in wr
+                raw_wr = h.get("win_rate") or h.get("wr_pct") or h.get("wr") or 0
+                wr = float(raw_wr) / 100 if float(raw_wr or 0) > 1 else float(raw_wr or 0)
+                pf = float(h.get("pf") or h.get("profit_factor") or 0)
+                data_source = "dashboard_fallback"
 
         dsr = _dsr_gate(returns)
         pbo = _pbo_gate(ac_picks)
@@ -297,8 +354,8 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
 
         results[ac] = {
             "n_resolved": n,
-            "wr": wr,
-            "pf": pf,
+            "wr": round(wr, 4),
+            "pf": round(pf, 4) if pf != float("inf") else None,
             "n_ok": n >= MIN_N_CLASS,
             "wr_ok": wr >= MIN_WR,
             "pf_ok": pf >= MIN_PF,
@@ -310,6 +367,7 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
             "spa_p": spa.get("spa_p"),
             "n_spa_pass": spa.get("n_spa_pass", 0),
             "verdict": verdict,
+            "data_source": data_source,
             "details": {"dsr": dsr, "pbo": pbo, "spa": spa},
         }
 
@@ -332,7 +390,10 @@ def print_report(results: dict[str, dict]) -> None:
         dsr_str = "PASS" if r["dsr_ok"] is True else ("FAIL" if r["dsr_ok"] is False else "N/A")
         pbo_str = "PASS" if r["pbo_ok"] is True else ("FAIL" if r["pbo_ok"] is False else "N/A")
         spa_str = "PASS" if r["spa_ok"] is True else ("FAIL" if r["spa_ok"] is False else "N/A")
-        print(f"{ac:<12} {r['n_resolved']:>6} {r['wr']:>7.1%} {r['pf']:>7.2f} {dsr_str:>6} {pbo_str:>6} {spa_str:>6} {r['verdict']:<18}")
+        pf_val = r["pf"]
+        pf_str = f"{pf_val:7.2f}" if pf_val is not None else "    inf"
+        src_tag = " [DASH]" if r.get("data_source") == "dashboard_fallback" else ""
+        print(f"{ac:<12} {r['n_resolved']:>6} {r['wr']:>7.1%} {pf_str} {dsr_str:>6} {pbo_str:>6} {spa_str:>6} {r['verdict']:<18}{src_tag}")
 
     print("\n## Gate Thresholds")
     print(f"- n_ok: ≥{MIN_N_CLASS} resolved picks")

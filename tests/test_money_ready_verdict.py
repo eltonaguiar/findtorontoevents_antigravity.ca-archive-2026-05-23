@@ -54,7 +54,8 @@ class TestMoneyReadyVerdict:
         picks = _make_picks(200, 50, strategy="bad_strat")
         with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
             with patch("alpha_engine.money_ready_verdict._load_blocked", return_value={"bad_strat"}):
-                results = money_ready_verdict()
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
         assert "COMMODITY" not in results or results["COMMODITY"]["n_resolved"] == 0
 
     def test_asset_class_filter(self):
