@@ -6474,6 +6474,38 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
 
 
 
+    # ── CONNORS_RSI2 shadow emission (2026-05-17, M-068) ──
+    # connors_rsi2_scanner has validated backtest: WR=75.7%, n=74, Sharpe=4.84
+    # (walk_forward_gate.py). Zero live picks because elite_score gate ≥55 blocks
+    # ~95% of its signals. Shadow mode logs picks to connors_rsi2_shadow_log.jsonl
+    # WITHOUT adding them to active_picks. Review gate: 2026-06-17.
+    # Enable: CONNORS_RSI2_SHADOW=1 (default 0 = OFF). Fail-open.
+    try:
+        import os as _os_crs
+        if _os_crs.environ.get("CONNORS_RSI2_SHADOW", "0") == "1":
+            _crs_strat = str(pick.get("strategy") or pick.get("source_system") or "")
+            _crs_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            if _crs_ac == "EQUITY" and _crs_strat == "connors_rsi2_scanner":
+                import json as _json_crs
+                from pathlib import Path as _Path_crs
+                from datetime import datetime as _dt_crs, timezone as _tz_crs
+                _shadow_path = _Path_crs(__file__).parent.parent / "alpha_engine" / "data" / "connors_rsi2_shadow_log.jsonl"
+                _shadow_entry = {
+                    **pick,
+                    "_shadow": True,
+                    "_shadow_logged_at": _dt_crs.now(_tz_crs.utc).isoformat(),
+                    "_shadow_strategy": "connors_rsi2_scanner",
+                }
+                with open(_shadow_path, "a", encoding="utf-8") as _f_crs:
+                    _f_crs.write(_json_crs.dumps(_shadow_entry) + "\n")
+                pick["_connors_shadow_logged"] = True
+                logger.debug(
+                    "connors_rsi2 SHADOW logged: symbol=%s elite_score=%s",
+                    pick.get("symbol", "?"), pick.get("elite_score"),
+                )
+    except Exception:
+        pass  # fail-open: shadow logging must never block admission
+
     # ── EQUITY elite_score gate >= 55 (2026-05-16) ──
     # Verified on n=44 EQUITY closed picks (alpha_engine/data/closed_picks.json):
     #   elite_score <40:   n= 9  WR=22.2%
