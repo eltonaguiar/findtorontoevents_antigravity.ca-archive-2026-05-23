@@ -1679,3 +1679,47 @@ kill-switch/regime layer — all exist). Lesson: N AIs reading the same surface
 the point — the blocker is a corrupted ledger, not missing libraries. Stop the
 roadmap-review cycle; the genuine items (White's Reality Check M-065, CIRO
 M-066) are already captured.
+
+
+---
+
+## 2026-05-17 ~09:30 UTC -- External-AI Input Audit (Opus 4.7)
+
+Reviewed **7 external-AI deliverables** this session (LMArena 5-gap audit, 4
+crypto-predictor code dumps, Baidu ERNIE: 12 docx + 9 paste-ready code files).
+**Verdict: integrate none.**
+
+**Consistent failure pattern** -- external AIs have no repo access, so they
+produce plausible code that does not survive contact with the codebase:
+phantom file paths (risk/, ml_ops/, feature_repo/, execution_service/ -- none
+exist); reinvent already-validated modules (pbo_cscv.py, deflated_sharpe.py,
+position_sizing.py all exist); duplicate shipped work; assume a production HFT
+execution stack the repo deliberately is NOT. One external AI fabricated a
+tool-run result it could not execute.
+
+**Standing rule:** grep the live repo before acting on any external "already
+exists" / "already verified" claim. The bottleneck is repo-grounded execution,
+not idea generation.
+
+
+---
+
+## 2026-05-17 ~10:45 UTC -- Money-Ready /audit tab + CI hardening (Opus 4.7)
+
+Shipped the **Money Ready** tab on findtorontoevents.ca/audit (PR #1163):
+per-asset-class money_ready_verdict (DSR + PBO/CSCV + SPA gates), refreshed
+daily, with one archived snapshot per UTC day + drift vs the prior day so
+improvement/degradation is monitorable.
+
+- `tools/money_ready_snapshot.py` execs `money_ready_verdict.py --json`
+  as a **subprocess** (never imports it) -- immune to a peer editing that
+  module. Validates the output schema, fails loud on drift.
+- Daily workflow `money-ready-snapshot.yml` (06:15 UTC).
+- Design vetted by a 3-engine swarm (deepseek + xai + cerebras) -- unanimous:
+  producer must subprocess, not import.
+- CI: `Deploy Rise of the Claw` verify step fixed (PR #1165) -- a curl
+  timeout under `bash -e` (exit 28) was failing deploys; guarded all curls
+  + made the health check non-fatal. GH Actions otherwise healthy (1 real
+  failure / 100 runs; the rest are by-design push-supersede cancellations).
+
+Seed verdict 2026-05-17: MONEY_READY = COMMODITY; WATCH = CRYPTO, EQUITY, ETF.
