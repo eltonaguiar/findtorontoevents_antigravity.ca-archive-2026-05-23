@@ -3,15 +3,17 @@
 
 yfinance is hard-blocked from GitHub Actions runner IPs — Yahoo rate-limits
 the Azure shared ranges, so the ETF and Bond scanners fetch 0 data in CI
-(they work fine locally). Tiingo and Polygon are served from normal APIs
-that work from cloud IPs.
+(they work fine locally). Tiingo, Polygon, and AlphaVantage are served from
+normal APIs that work from cloud IPs.
 
 The scanners try yfinance first (fast, no key). For any symbol still missing
-they call :func:`fetch_ohlcv_failover`, which tries:
+they call :func:`fetch_ohlcv_failover`, which tries a 3-provider chain:
 
-    1. Tiingo   — key in ``TIINGO_API_KEY`` (free tier, no tight rate cap)
-    2. Polygon  — key in ``MASSIVE_API_KEY`` / ``POLYGON_API_KEY``
-                  (free tier ~5 req/min — caller should space requests)
+    1. Tiingo        — key in ``TIINGO_API_KEY`` (free tier, no tight rate cap)
+    2. Polygon       — key in ``MASSIVE_API_KEY`` / ``POLYGON_API_KEY``
+                       (free tier ~5 req/min — caller should space requests)
+    3. AlphaVantage  — key in ``ALPHAVANTAGE_API_KEY``
+                       (free tier 25 req/day; last-resort fallback)
 
 With no key configured the module is a transparent no-op (returns ``None``),
 so it is always safe to import and call.
@@ -49,9 +51,13 @@ def _polygon_key() -> Optional[str]:
     return os.environ.get("MASSIVE_API_KEY") or os.environ.get("POLYGON_API_KEY")
 
 
+def _alphavantage_key() -> Optional[str]:
+    return os.environ.get("ALPHAVANTAGE_API_KEY") or os.environ.get("ALPHA_VANTAGE_KEY")
+
+
 def failover_available() -> bool:
     """True when at least one failover provider has a key configured."""
-    return bool(_tiingo_key() or _polygon_key())
+    return bool(_tiingo_key() or _polygon_key() or _alphavantage_key())
 
 
 def _http_get_json(url: str, timeout: int = 30):
@@ -132,14 +138,64 @@ def fetch_polygon_ohlcv(symbol: str, period_days: int = 760) -> Optional[pd.Data
         return None
 
 
+def fetch_alphavantage_ohlcv(symbol: str, period_days: int = 760) -> Optional[pd.DataFrame]:
+    """Daily OHLCV from AlphaVantage TIME_SERIES_DAILY_ADJUSTED. ``None`` on no key / failure.
+
+    Free tier: 25 req/day. Use as last-resort fallback — not for high-volume loops.
+    """
+    key = _alphavantage_key()
+    if not key:
+        return None
+    outputsize = "full" if period_days > 100 else "compact"
+    url = (f"https://www.alphavantage.co/query?function=TIME_SERIES_DAILY_ADJUSTED"
+           f"&symbol={symbol.upper()}&outputsize={outputsize}&apikey={key}")
+    try:
+        payload = _http_get_json(url)
+    except (urllib.error.URLError, urllib.error.HTTPError, OSError,
+            json.JSONDecodeError) as exc:
+        logger.warning("AlphaVantage %s: fetch failed — %s", symbol, exc)
+        return None
+    if not isinstance(payload, dict):
+        return None
+    ts = payload.get("Time Series (Daily)") or payload.get("Time Series (Daily Adjusted)")
+    if not ts:
+        logger.warning("AlphaVantage %s: empty time series (note: 25 req/day limit)", symbol)
+        return None
+    cutoff = datetime.now(timezone.utc).date() - timedelta(days=period_days)
+    records = []
+    for date_str, vals in ts.items():
+        if date_str < cutoff.isoformat():
+            continue
+        try:
+            records.append({
+                "date": date_str,
+                "Open": float(vals.get("1. open", 0)),
+                "High": float(vals.get("2. high", 0)),
+                "Low": float(vals.get("3. low", 0)),
+                "Close": float(vals.get("5. adjusted close", vals.get("4. close", 0))),
+                "Volume": float(vals.get("6. volume", vals.get("5. volume", 0))),
+            })
+        except (ValueError, TypeError):
+            continue
+    if not records:
+        return None
+    col_map = {"Open": "Open", "High": "High", "Low": "Low", "Close": "Close", "Volume": "Volume"}
+    try:
+        return _frame(records, col_map, "date")
+    except (KeyError, ValueError, TypeError) as exc:
+        logger.warning("AlphaVantage %s: parse failed — %s", symbol, exc)
+        return None
+
+
 def fetch_ohlcv_failover(
     symbol: str, period_days: int = 760
 ) -> tuple[Optional[pd.DataFrame], str]:
-    """Try Tiingo, then Polygon.
+    """Try Tiingo → Polygon → AlphaVantage (3-provider chain).
 
     Returns ``(dataframe, provider)`` where *provider* is ``"tiingo"``,
-    ``"polygon"``, or ``"none"``. The provider name lets the caller pace
-    requests — Polygon's free tier needs ~13s between calls; Tiingo does not.
+    ``"polygon"``, ``"alphavantage"``, or ``"none"``. The provider name lets
+    the caller pace requests — Polygon's free tier needs ~13s between calls;
+    Tiingo and AlphaVantage do not (AlphaVantage is capped at 25 req/day).
     """
     df = fetch_tiingo_ohlcv(symbol, period_days)
     if df is not None:
@@ -149,13 +205,17 @@ def fetch_ohlcv_failover(
     if df is not None:
         logger.info("OHLCV failover: %s via Polygon (%d bars)", symbol, len(df))
         return df, "polygon"
+    df = fetch_alphavantage_ohlcv(symbol, period_days)
+    if df is not None:
+        logger.info("OHLCV failover: %s via AlphaVantage (%d bars)", symbol, len(df))
+        return df, "alphavantage"
     return None, "none"
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if not failover_available():
-        print("No TIINGO_API_KEY / MASSIVE_API_KEY — module is a no-op fallback.")
+        print("No TIINGO_API_KEY / MASSIVE_API_KEY / ALPHAVANTAGE_API_KEY — module is a no-op fallback.")
         raise SystemExit(0)
     for sym in ("SPY", "XLK", "TLT"):
         d, provider = fetch_ohlcv_failover(sym)
