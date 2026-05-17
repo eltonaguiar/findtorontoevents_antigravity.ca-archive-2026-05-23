@@ -128,8 +128,8 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 
 **Remaining Actions:**
 - [x] SHORT-only preference gate: +10 score for SHORT, -20 for LONG — superseded by harder gate: all FOREX LONG picks BLOCKED (quality_gates.py:6461, Phase 2-F 2026-05-14, FOREX_SHORT_ONLY_GATE_DISABLED=1 to rollback)
-- [ ] Re-evaluate `myfxbook_retail_contrarian` block after phantom data resolution
-- [ ] Unblock `ig_contrarian_sentiment` LONG direction (Sharpe 5.87 backtest) after phantom fix
+- [x] Re-evaluate `myfxbook_retail_contrarian` block after phantom data resolution — DONE (2026-05-17 AH): SHORT live data WR=50.0% PF=0.94 n=14 — marginal, insufficient sample. Keep current SHORT-only gate; re-evaluate when n≥50 SHORT closed.
+- [x] Unblock `ig_contrarian_sentiment` LONG direction — SUPERSEDED (2026-05-17 AH): All FOREX LONG picks now hard-blocked by M-130 directional gate (quality_gates.py:6461). ig_contrarian SHORT lives on: WR=61.4% PF=2.24 n=57 — T1-grade, keep current SHORT permission.
 - [x] Add session liquidity gate: only emit during London/NY overlap — M-078 hard gate at quality_gates.py:6479 (FOREX picks outside 08-16 UTC rejected; rollback: FOREX_SESSION_GATE_DISABLED=1)
 
 ### BOND — Priority 5

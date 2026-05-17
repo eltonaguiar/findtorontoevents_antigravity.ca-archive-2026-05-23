@@ -6495,9 +6495,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 _fx_hour = _fx_dt.hour
             except (ValueError, TypeError):
                 _fx_hour = None
-        if _fx_hour is not None and not (8 <= _fx_hour <= 16):
+        # Fail-closed: reject if timestamp missing or unparseable (can't verify session)
+        if _fx_hour is None or not (8 <= _fx_hour <= 16):
             logger.debug(
-                "Smart gate: forex_session_gate blocked (%s h=%d UTC) — outside London/NY overlap 08-16 UTC",
+                "Smart gate: forex_session_gate blocked (%s h=%s UTC) — outside London/NY overlap 08-16 UTC",
                 pick.get("symbol", "?"), _fx_hour,
             )
             return False
