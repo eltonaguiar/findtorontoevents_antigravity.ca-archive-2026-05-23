@@ -3,17 +3,22 @@ import pytest
 from unittest.mock import patch
 
 
-def _make_picks(n_won, n_lost, asset_class="COMMODITY", strategy="test_strat"):
+def _make_picks(n_won, n_lost, asset_class="COMMODITY", strategy="test_strat",
+                symbols=None, win_pnl=0.05, loss_pnl=-0.02):
+    """Build synthetic picks. `symbols` round-robins so the default sample is
+    diversified (no single-symbol concentration); pass a 1-element list to
+    build a concentrated sample for the M-070 guard tests."""
+    syms = symbols or ["AAA", "BBB", "CCC", "DDD", "EEE"]
     picks = []
     for i in range(n_won):
         picks.append({
             "strategy": strategy, "asset_class": asset_class,
-            "status": "WON", "pnl_pct": 0.05,
+            "status": "WON", "pnl_pct": win_pnl, "symbol": syms[i % len(syms)],
         })
     for i in range(n_lost):
         picks.append({
             "strategy": strategy, "asset_class": asset_class,
-            "status": "LOST", "pnl_pct": -0.02,
+            "status": "LOST", "pnl_pct": loss_pnl, "symbol": syms[i % len(syms)],
         })
     return picks
 
@@ -77,6 +82,48 @@ class TestMoneyReadyVerdict:
             with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
                 results = money_ready_verdict()
         r = results["ETF"]
-        for key in ("n_resolved", "wr", "pf", "n_ok", "wr_ok", "pf_ok", "dsr_ok", "pbo_ok", "spa_ok", "verdict"):
+        for key in ("n_resolved", "wr", "pf", "n_ok", "wr_ok", "pf_ok", "dsr_ok",
+                    "pbo_ok", "spa_ok", "verdict", "top_symbol", "top_symbol_share",
+                    "concentration_capped"):
             assert key in r, f"Missing key: {key}"
         assert r["verdict"] in ("MONEY_READY", "WATCH", "NOT_READY", "INSUFFICIENT_DATA")
+
+    def test_m070_single_symbol_concentration_caps_to_watch(self):
+        # M-070: a strong-edge class whose resolved picks are all ONE symbol
+        # is a single-name bet — must be capped at WATCH, never MONEY_READY.
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(400, 100, asset_class="COMMODITY",
+                            strategy="cot_positioning", symbols=["CT=F"])
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                results = money_ready_verdict()
+        r = results["COMMODITY"]
+        assert r["top_symbol"] == "CT=F"
+        assert r["top_symbol_share"] == pytest.approx(1.0, abs=0.01)
+        assert r["concentration_capped"] is True
+        assert r["verdict"] == "WATCH"  # NOT MONEY_READY despite strong edge
+
+    def test_m070_diversified_symbols_allow_money_ready(self):
+        # Same strong edge spread across 5 symbols — concentration guard does
+        # not trip, so the class can reach MONEY_READY.
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(400, 100, asset_class="COMMODITY",
+                            strategy="cot_positioning")
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                results = money_ready_verdict()
+        r = results["COMMODITY"]
+        assert r["top_symbol_share"] <= 0.60
+        assert r["concentration_capped"] is False
+        assert r["verdict"] in ("MONEY_READY", "WATCH")
+
+    def test_m069_slippage_flips_sub_cost_win_to_net_loss(self):
+        # M-069: a "WON" pick whose gross edge is below the round-trip cost is
+        # a real-money LOSS. COMMODITY round-trip = 12bp = 0.0012; a 7bp gross
+        # "win" (0.0007) must count as a loss after slippage.
+        from alpha_engine.money_ready_verdict import _class_stats
+        picks = _make_picks(100, 0, asset_class="COMMODITY",
+                            win_pnl=0.0007)  # 7bp gross "wins"
+        stats = _class_stats(picks)
+        # Every gross win is net-negative -> WR collapses to 0.
+        assert stats["COMMODITY"]["wr"] == pytest.approx(0.0, abs=0.01)
