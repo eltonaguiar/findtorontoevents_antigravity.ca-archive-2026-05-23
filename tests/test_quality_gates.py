@@ -1638,3 +1638,73 @@ class TestM045EquityVixFilter:
         }
         passes_smart_gate(pick)
         assert "equity_vix_filter" not in pick.get("_hf_quality_gate_reason", ""),             "M-045 must not affect CRYPTO picks"
+
+
+class TestForexCopytradeBypas:
+    """Tests for FOREX_COPYTRADER_ENABLE bypass gate (2026-05-17).
+
+    multi_asset_copytrader FOREX last-30d: WR=64.7%, PF=1.87.
+    Gate bypasses FOREX_HARD_DISABLE only for that source — everything else
+    stays blocked. Default OFF (FOREX_COPYTRADER_ENABLE=0).
+    """
+
+    @staticmethod
+    def _forex_pick(source_system: str = "multi_asset_copytrader") -> dict:
+        return {
+            "id": "forex-ct-1",
+            "symbol": "EURUSD=X",
+            "asset_class": "FOREX",
+            "source_system": source_system,
+            "strategy": "multi_asset_copytrader_fx",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 1.085,
+            "take_profit": 1.095,
+            "stop_loss": 1.080,
+            "score": 75,
+            "trust_score": 8,
+            "confidence": 0.65,
+        }
+
+    def test_gate_off_by_default_blocks_copytrader(self, monkeypatch):
+        """FOREX_COPYTRADER_ENABLE defaults OFF — copytrader still blocked."""
+        from audit_trail.quality_gates import passes_active_gate
+        monkeypatch.delenv("FOREX_COPYTRADER_ENABLE", raising=False)
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        pick = self._forex_pick()
+        assert passes_active_gate(pick) is False, (
+            "FOREX_COPYTRADER_ENABLE defaults OFF — FOREX must remain blocked"
+        )
+
+    def test_gate_on_allows_copytrader_through_hard_disable(self, monkeypatch):
+        """FOREX_COPYTRADER_ENABLE=1 allows multi_asset_copytrader through."""
+        from audit_trail.quality_gates import passes_active_gate
+        monkeypatch.setenv("FOREX_COPYTRADER_ENABLE", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        # Other gates: patch away non-relevant ones
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        pick = self._forex_pick(source_system="multi_asset_copytrader")
+        # Must pass the hard-disable gate (may still fail other gates — we check
+        # that the hard-disable code path is bypassed, not that all gates pass)
+        import audit_trail.quality_gates as qg
+        # The gate check is in passes_active_gate — verify bypass by checking
+        # that _hf_quality_gate_reason is NOT set to ns_e_forex_hard_disable
+        result = passes_active_gate(pick)
+        reason = pick.get("_hf_quality_gate_reason", "")
+        assert reason != "ns_e_forex_hard_disable", (
+            f"FOREX_COPYTRADER_ENABLE=1 must bypass hard-disable for multi_asset_copytrader, "
+            f"got reason={reason!r}"
+        )
+
+    def test_gate_on_still_blocks_other_forex_sources(self, monkeypatch):
+        """FOREX_COPYTRADER_ENABLE=1 does NOT bypass hard-disable for other sources."""
+        from audit_trail.quality_gates import passes_active_gate
+        monkeypatch.setenv("FOREX_COPYTRADER_ENABLE", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        pick = self._forex_pick(source_system="cta_replicator")
+        passes_active_gate(pick)
+        reason = pick.get("_hf_quality_gate_reason", "")
+        assert reason == "ns_e_forex_hard_disable", (
+            f"cta_replicator FOREX must still be blocked by FOREX_HARD_DISABLE, "
+            f"got reason={reason!r}"
+        )
