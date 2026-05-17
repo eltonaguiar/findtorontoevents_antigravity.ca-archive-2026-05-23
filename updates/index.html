@@ -119,6 +119,26 @@
   <div class="container" id="updatesContainer">
 
 
+    <!-- Update: May 17, 2026 ~08:00 UTC — Equities-IPO research sub-class: IPO lock-up-expiry strategy scaffolded -->
+    <div class="update-entry" style="--dot-color: #34d399;" data-tags="ipo,lockup-expiry,equities-ipo,new-asset-class,research-sidecar,penny-stocks,field-hanka,wire-up-rule,goal-1,feature,documentation" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 08:00 UTC &mdash; <strong style="color:#34d399;">&#x1F4C8; New: Equities-IPO Research Sub-Class &mdash; IPO Lock-Up-Expiry Strategy</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;">We assessed cheap-stock / IPO / penny-stock trading. Verdict: <strong>true penny stocks (&lt;$1) are not systematically tradable</strong> &mdash; 3&ndash;10% round-trip spreads eat any edge. IPO first-day pops aren't reachable without offer-price allocation. <strong>The one defensible approach is the IPO lock-up-expiry SHORT anomaly</strong> (Field &amp; Hanka 2001; Brav &amp; Gompers 2003): when 180-day insider lock-ups expire, predictable selling pressure follows.</p>
+
+        <p style="margin:0 0 10px;"><strong style="color:#34d399;">Shipped (research sidecar):</strong> <code>alpha_engine/ipo_data_pipeline.py</code> (Nasdaq IPO calendar + SEC EDGAR + Yahoo price/short-interest; lock-up-date computation) and <code>alpha_engine/ipo_lockup_strategy.py</code> (backtester: short 5 days before lock-up, cover 10 days after, 15% stop / 10% TP, 2% slippage + live signal generator). New <code>source_system='ipo_pipeline'</code>, all signals SHORT (which sidesteps the long-source-bias problem).</p>
+
+        <h4 style="margin:14px 0 6px;color:#fff;font-size:0.95em;">Before &rarr; After (filter / gate state)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.86em;margin:0 0 10px;">
+          <tr style="border-bottom:1px solid #374151;color:#9ca3af;text-align:left;"><th style="padding:4px 8px;">Aspect</th><th style="padding:4px 8px;">Before</th><th style="padding:4px 8px;">After</th></tr>
+          <tr style="border-bottom:1px solid #1f2937;"><td style="padding:4px 8px;">IPO / penny-stock coverage</td><td style="padding:4px 8px;color:#f87171;">None &mdash; no IPO strategy in repo</td><td style="padding:4px 8px;color:#34d399;">IPO lock-up-expiry scaffolded (research sidecar)</td></tr>
+          <tr style="border-bottom:1px solid #1f2937;"><td style="padding:4px 8px;">Production pick flow</td><td style="padding:4px 8px;color:#9ca3af;">unchanged</td><td style="padding:4px 8px;color:#9ca3af;"><strong>unchanged</strong> &mdash; NOT wired; emits nothing live</td></tr>
+          <tr style="border-bottom:1px solid #1f2937;"><td style="padding:4px 8px;">High-conviction / Smart Picks filter</td><td style="padding:4px 8px;color:#9ca3af;">unchanged</td><td style="padding:4px 8px;color:#9ca3af;"><strong>unchanged</strong> &mdash; no HC-filter change in this update</td></tr>
+        </table>
+
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>Wire-Up Rule:</strong> opt-in research sidecar. <code>passes_active_gate</code> admits <code>ipo_pipeline</code> ONLY after a &ge;2-year backtest clears the universal 5-gate (DSR&ge;0.95, PBO&lt;0.05, walk-forward decay&ge;0, n&ge;100, 30-day rolling-clean). WR estimates (58&ndash;62%) are literature &mdash; not yet verified on our system. No real-money sizing until the gate passes.</p>
+      </div>
+    </div>
+
     <!-- Update: May 16, 2026 ~07:00 UTC — Peer AI Review: Kimi + MiniMax vs OOS data — what's real, what's fake -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="peer-review,kimi,minimax,oos-validation,hc-filter,aggregated-picks,kimi-signal-tracking,strategy-breakdown,honest-assessment,fact-check,goal-1,documentation,feature" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 16, 2026 &mdash; 07:00 UTC &mdash; <strong style="color:#a78bfa;">&#x1F916; Peer AI Review: Kimi + MiniMax vs. OOS — What's Real, What's Fake</strong></div>
