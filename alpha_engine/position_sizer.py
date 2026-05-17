@@ -25,7 +25,59 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from indicators import rsi, ema, sma, atr, adx, bollinger_bands
+
+# ---------------------------------------------------------------------------
+# Inline indicator functions (standalone — no external `indicators` package)
+# ---------------------------------------------------------------------------
+
+def ema(series: pd.Series, span: int) -> pd.Series:
+    return series.ewm(span=span, adjust=False).mean()
+
+
+def sma(series: pd.Series, window: int) -> pd.Series:
+    return series.rolling(window, min_periods=1).mean()
+
+
+def rsi(close: pd.Series, period: int = 14) -> pd.Series:
+    delta = close.diff()
+    gain = delta.clip(lower=0).rolling(period, min_periods=1).mean()
+    loss = (-delta.clip(upper=0)).rolling(period, min_periods=1).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100 - (100 / (1 + rs))
+
+
+def atr(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> pd.Series:
+    prev_close = close.shift(1)
+    tr = pd.concat([
+        high - low,
+        (high - prev_close).abs(),
+        (low - prev_close).abs(),
+    ], axis=1).max(axis=1)
+    return tr.rolling(period, min_periods=1).mean()
+
+
+def adx(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> pd.Series:
+    prev_high = high.shift(1)
+    prev_low = low.shift(1)
+    dm_plus = (high - prev_high).clip(lower=0).where(
+        (high - prev_high) > (prev_low - low), 0.0)
+    dm_minus = (prev_low - low).clip(lower=0).where(
+        (prev_low - low) > (high - prev_high), 0.0)
+    atr_s = atr(high, low, close, period)
+    atr_safe = atr_s.replace(0, np.nan)
+    di_plus = 100 * dm_plus.rolling(period, min_periods=1).mean() / atr_safe
+    di_minus = 100 * dm_minus.rolling(period, min_periods=1).mean() / atr_safe
+    dx = (100 * (di_plus - di_minus).abs() / (di_plus + di_minus).replace(0, np.nan))
+    return dx.rolling(period, min_periods=1).mean().fillna(20.0)
+
+
+def bollinger_bands(close: pd.Series, window: int = 20) -> dict[str, pd.Series]:
+    mid = sma(close, window)
+    std = close.rolling(window, min_periods=1).std()
+    upper = mid + 2 * std
+    lower = mid - 2 * std
+    bandwidth = ((upper - lower) / mid.replace(0, np.nan)).fillna(0.0)
+    return {"mid": mid, "upper": upper, "lower": lower, "bandwidth": bandwidth}
 
 
 # ---------------------------------------------------------------------------

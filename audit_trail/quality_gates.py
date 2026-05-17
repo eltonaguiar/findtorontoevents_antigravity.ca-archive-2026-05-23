@@ -6230,15 +6230,15 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Affected sources: super_signals, ml_enhanced (these are the primary inverted-confidence emitters).
     try:
         import os as _os_m034
+        _M034_INVERSION_SOURCES = frozenset({
+            "super_signals", "luxalgo_filters",
+            # ml_enhanced removed 2026-05-16: INJ/FET/DYDX/RENDER show 85-100% WR on live site
+        })
         if (_os_m034.environ.get("CRYPTO_CONF_INVERSION_GATE", "0")
                 not in ("0", "false", "FALSE", "False")):
             _m034_ac = str(pick.get("asset_class", "") or "").upper()
             if _m034_ac == "CRYPTO":
                 _m034_src = str(pick.get("source_system", "") or "").lower()
-                _M034_INVERSION_SOURCES = frozenset({
-                    "super_signals", "luxalgo_filters",
-                    # ml_enhanced removed 2026-05-16: INJ/FET/DYDX/RENDER show 85-100% WR on live site
-                })
                 if _m034_src in _M034_INVERSION_SOURCES:
                     _conf_m034 = _normalize_confidence(pick.get("confidence", 0))
                     if _conf_m034 >= 0.85:
@@ -6247,6 +6247,38 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                             _m034_src, _conf_m034,
                         )
                         return False
+        else:
+            # Shadow-mode: gate is OFF — log picks that WOULD be blocked so we can
+            # accumulate n≥30 evidence before enabling on 2026-06-15.
+            _m034_ac_sh = str(pick.get("asset_class", "") or "").upper()
+            if _m034_ac_sh == "CRYPTO":
+                _m034_src_sh = str(pick.get("source_system", "") or "").lower()
+                if _m034_src_sh in _M034_INVERSION_SOURCES:
+                    _conf_m034_sh = _normalize_confidence(pick.get("confidence", 0))
+                    if _conf_m034_sh >= 0.85:
+                        import json as _json_m034
+                        from pathlib import Path as _Path_m034
+                        from datetime import datetime as _dt_m034, timezone as _tz_m034
+                        _m034_log = (
+                            _Path_m034(__file__).parent.parent
+                            / "alpha_engine" / "data" / "shadow_blocked_m034.jsonl"
+                        )
+                        try:
+                            with open(_m034_log, "a", encoding="utf-8") as _fh_m034:
+                                _fh_m034.write(_json_m034.dumps({
+                                    "ts": _dt_m034.now(_tz_m034.utc).isoformat(),
+                                    "symbol": pick.get("symbol"),
+                                    "strategy": pick.get("strategy"),
+                                    "source_system": pick.get("source_system"),
+                                    "confidence": pick.get("confidence"),
+                                    "asset_class": pick.get("asset_class"),
+                                }) + "\n")
+                        except Exception:
+                            pass
+                        logger.debug(
+                            "M-034 SHADOW: would-block CRYPTO/%s conf=%.3f >= 0.85 (gate OFF, review 2026-06-15)",
+                            _m034_src_sh, _conf_m034_sh,
+                        )
     except Exception:
         pass
 

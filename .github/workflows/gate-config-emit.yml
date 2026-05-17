@@ -1,0 +1,41 @@
+name: Gate Config Emit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'audit_trail/quality_gates.py'
+      - 'tools/emit_gate_config.py'
+  schedule:
+    # Regenerate daily at 05:00 UTC so the config stays fresh even if no code pushes
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+jobs:
+  emit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Emit gate_config.json
+        run: python tools/emit_gate_config.py --out audit_dashboard/data/gate_config.json
+
+      - name: Commit gate_config.json
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audit_dashboard/data/gate_config.json
+          if git diff --cached --quiet; then
+            echo "gate_config.json unchanged — no commit needed."
+          else
+            git commit -m "chore(gates): regenerate gate_config.json [skip ci]"
+            git push
+          fi
