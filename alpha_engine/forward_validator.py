@@ -2142,6 +2142,20 @@ def run_generation():
         'ag_rsi_pairs_arbitrage',
     }
 
+    # M-083: Pre-compute elite_score for signals missing it before the adjustment pipeline.
+    # Strategies that don't call compute_elite_score() at emission time arrive with
+    # elite_score=None. The downstream adjustment gates (Volume L2812, MTF L2833,
+    # GRU L2740) use signal.get('elite_score', 0|50) as the base, which anchors the
+    # final score at a junk value (e.g., fractal_sr_bounce: 0+adj→-8.2 instead of 33).
+    # Batch-enriching before the loop ensures adjustments modify the REAL score.
+    _m083_unscored = [s for s in ranked if s.get("elite_score") is None]
+    if _m083_unscored:
+        try:
+            enrich_picks_with_elite_score(_m083_unscored, DATA_DIR)
+            print(f"  [M-083] Pre-scored {len(_m083_unscored)} unscored signal(s) with elite_scorer")
+        except Exception as _m083_err:
+            print(f"  [M-083] Pre-score failed (non-fatal): {_m083_err}")
+
     new_picks = []
     for signal in ranked:
         if len(_tradeable_active) + len(new_picks) >= MAX_OPEN_PICKS:
