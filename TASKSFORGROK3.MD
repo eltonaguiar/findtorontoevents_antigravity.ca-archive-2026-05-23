@@ -67,3 +67,5 @@ All PRs swarm-reviewed (v2: Impact 95.1 / low risk / approved) + py_compile-clea
 
 ---
 *Chatlog kept per user request 2026-05-17. Goal achieved — final state above.*
+
+*Committed to main 2026-05-17 — see PRs #1120 / #1122 / #1123 / #1129.*
