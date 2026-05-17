@@ -35,7 +35,7 @@
       sharpe: 1.377,
       source: 'DSR Lopez de Prado AFML eq 14.5 + Agent A DB probe + Antigravity audit',
       tier: 'TIER_1_RENAISSANCE',
-      caveat: null
+      caveat: 'SINGLE-STRATEGY EXCEPTION: COMMODITY class verdict is NOT_READY (WR=45% < T2 floor 50%; n=160 policy-clean). This strategy passes ONLY for CT=F (cotton) / KC=F (coffee) on DSR=1.0 evidence. Class-level recovery target: WR≥50% on n≥100 policy-clean picks.'
     },
     'cftc_cot_commercial_signal': {
       class_hint: 'COMMODITY',
