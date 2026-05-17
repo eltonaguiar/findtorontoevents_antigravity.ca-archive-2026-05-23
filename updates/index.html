@@ -154,9 +154,10 @@
         <ul style="margin:0 0 10px;padding-left:20px;">
           <li><strong style="color:#34d399;">Producer</strong> &mdash; <code>tools/money_ready_snapshot.py</code> runs the verdict orchestrator as a subprocess (never imports it &mdash; decoupled from in-flight edits), validates the output schema, and writes a current snapshot + one immutable archive file per UTC day + a drift block vs the prior day. Design vetted by a 3-engine swarm (deepseek + xai + cerebras).</li>
           <li><strong style="color:#34d399;">Refresh</strong> &mdash; daily <code>money-ready-snapshot</code> workflow (06:15 UTC). Seed 2026-05-17: <strong>MONEY_READY</strong> = COMMODITY; <strong>WATCH</strong> = CRYPTO, EQUITY, ETF.</li>
-          <li><strong style="color:#fbbf24;">CI fix</strong> &mdash; the <code>Deploy Rise of the Claw</code> verify step failed deploys on a curl timeout (exit 28 under <code>bash -e</code>); guarded all curls + marked the health check non-fatal.</li>
+          <li><strong style="color:#fbbf24;">CI fix &mdash; deploy</strong> &mdash; the <code>Deploy Rise of the Claw</code> verify step failed deploys on a curl timeout (exit 28 under <code>bash -e</code>); guarded all curls + marked the health check non-fatal.</li>
+          <li><strong style="color:#fbbf24;">CI fix &mdash; secret scan</strong> &mdash; the Gitleaks <code>actions/checkout</code> did a full clone of the ~3.7&nbsp;GiB repo (10&ndash;20&nbsp;min, throttling every merge). Switched to a partial clone (<code>filter: blob:none</code>) &mdash; commit graph only, blobs fetched on demand for the diff.</li>
         </ul>
-        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Advisory only &mdash; NFA. Methodology &amp; the proposed world-class gate set: <code>reports/MONEY_READY_METHODOLOGY.md</code>. PRs #1163, #1165.</p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Advisory only &mdash; NFA. Methodology &amp; the proposed world-class gate set: <code>reports/MONEY_READY_METHODOLOGY.md</code>. PRs #1163, #1165, #1168. The tab was re-applied once after a concurrent <code>template.html</code> commit clobbered it 47&nbsp;s post-merge &mdash; storm-commit hazard logged to holographic memory.</p>
       </div>
     </div>
 
