@@ -118,6 +118,19 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~09:30 UTC — M-061 wired to dashboard, PRs confirmed, verdicts live -->
+    <div class="update-entry" style="--dot-color: #818cf8;" data-tags="m-061,money-ready,dsr,pbo,spa,dashboard,wire-up-rule,commodity,crypto,forex,equity,pr-merge,goal-1,fix,feature" data-category="trading" data-types="fix,feature">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 09:30 UTC &mdash; <strong style="color:#818cf8;">&#x1F517; M-061 Wired to Dashboard &mdash; Statistical Verdicts Now Live in Payload</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#818cf8;">Wire-Up Rule satisfied for M-061</strong> &mdash; <code>money_ready_verdict()</code> (DSR+PBO+SPA) now emits <code>money_ready_verdicts</code> block into <code>dashboard_data.json</code> via <code>audit_trail/dashboard_generator.py</code> (commit <code>a4b3f177af</code>). Fail-open import: <code>{}</code> if numpy unavailable. Current verdicts: <strong style="color:#22c55e;">COMMODITY=MONEY_READY</strong> (n=354, WR=60.2%, PF=2.28, SPA p=0.00) &bull; <strong style="color:#facc15;">CRYPTO=WATCH</strong> (n=631, WR=66.6%, PF=0.76) &bull; <strong style="color:#f87171;">FOREX=NOT_READY</strong> (n=932, WR=25.6%, PF=0.35) &bull; EQUITY/BOND=INSUFFICIENT_DATA.</li>
+          <li><strong style="color:#818cf8;">PRs confirmed closed</strong> &mdash; #1121 (LLM7 keyless): MERGED &bull; #1124 (ETF/Bond Tiingo failover): MERGED &bull; #1125 (COMMODITY direction fix): CLOSED. All outstanding swarm-review action items from PRs are complete.</li>
+          <li><strong style="color:#818cf8;">Dashboard asset-class health snapshot</strong> &mdash; COMMODITY WR=85.5% PF=7.3 n=228 &bull; EQUITY WR=53.3% PF=1.97 n=240 &bull; ETF WR=67.6% PF=2.41 n=74 (n&ge;100 needed for live sizing) &bull; CRYPTO WR=46.3% PF=1.29 n=7322 &bull; FOREX disabled (WR=35.7%, NOT_READY).</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Next gates: META_LABEL_GATE_ENFORCE=1 review ~2026-05-24 after 7-day shadow; ETF live sizing at n&ge;100 (~1&ndash;2 weeks); quan_engine autopsy 2026-05-24 pending MySQL purge (user action).</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~05:30 UTC — Gate stack enforcement + PR fixes + CI waste reduction + meta-label shadow -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="gates,m-034,m-041,m-042,pcg-5,meta-label,kelly-sizing,weekly-filter,pr-fixes,ci-waste,security,axis-4,equity,commodity,crypto,etf,bond,infra,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 05:30 UTC &mdash; <strong style="color:#f59e0b;">&#x26A1; Gate Stack Enforced + Weekly Real-Money Filter + PR Fixes + CI Waste Cut</strong></div>
