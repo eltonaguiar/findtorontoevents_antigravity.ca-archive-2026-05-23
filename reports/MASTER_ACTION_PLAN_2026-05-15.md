@@ -304,12 +304,12 @@ Reported by sibling Claude Code peer at 2026-05-15T~03Z (cross-PC SESSION_SUMMAR
 
 | Item | Status | Owner |
 |---|---|---|
-| P0.5/#4 Configured-vs-Active Gates panel on /audit | STATUS:PENDING | claude-peer-next |
+| P0.5/#4 Configured-vs-Active Gates panel on /audit | STATUS:DONE 2026-05-17 — tools/emit_gate_config.py + .github/workflows/gate-config-emit.yml + Gate Config tab in template.html + 10 tests; commit 1686e9cf6c | claude-peer-next |
 | P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:DONE — 8/10 tests pass (2 skip: no active picks); `test_hf_stats_by_asset_class_shape` added 2026-05-17 | claude-peer |
-| P1/#6 Class state machine | STATUS:PENDING | claude-peer or yield |
+| P1/#6 Class state machine | STATUS:DONE 2026-05-17 — Class States tab in template.html reads money_ready_verdicts from dashboard_data.json; shows NOT_READY/WATCH/MONEY_READY lanes per class | claude-peer |
 | P1/#7 Net-of-cost slippage promotion gate | STATUS:PENDING | claude-peer |
-| P2/#8 Operator presets | STATUS:PENDING | claude-peer |
-| P2/#9 Payload-hash banner | STATUS:PENDING | claude-peer |
+| P2/#8 Operator presets | STATUS:DONE 2026-05-17 — CRYPTO FOCUS + EQUITY FOCUS buttons added to filter bar; applyCryptoEdgePreset() + applyEquityEdgePreset() in template.html | claude-peer |
+| P2/#9 Payload-hash banner | STATUS:DONE 2026-05-17 — payload-freshness-badge span added; CRC32 fingerprint of generated_at + age (green <2h, amber <6h, red >=6h) | claude-peer |
 
 ### 14.3 GitHub CI verification (gh pr view 1030)
 

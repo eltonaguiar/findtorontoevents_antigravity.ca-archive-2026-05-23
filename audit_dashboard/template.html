@@ -1334,6 +1334,11 @@ a:hover { text-decoration: underline; }
   </script>
   <style>@keyframes pulse-glow{0%,100%{box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2)}50%{box-shadow:0 0 24px rgba(168,85,247,0.7),0 0 50px rgba(236,72,153,0.35)}}@keyframes pulse-money{0%,100%{box-shadow:0 0 22px rgba(250,204,21,0.55),0 0 50px rgba(34,197,94,0.25)}50%{box-shadow:0 0 32px rgba(250,204,21,0.85),0 0 64px rgba(34,197,94,0.45)}}</style>
   <label style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--text-dim);cursor:pointer"><input type="checkbox" id="f-hide-no-price" checked onchange="if(typeof onFilterChange==='function')onFilterChange()">Hide No-Price</label>
+  <!-- P2/#9 payload-hash banner: shows data age + 6-char fingerprint -->
+  <span id="payload-freshness-badge" style="display:none;margin-left:6px;background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.35);border-radius:6px;padding:4px 10px;font-size:11px;color:#a5b4fc;cursor:help;vertical-align:middle;font-variant-numeric:tabular-nums" title="Payload stamp: how old the dashboard_data.json is + a 6-char fingerprint of generated_at for cache-busting verification.">&#x1F4CB; <span id="payload-freshness-stamp">&#x22EF;</span></span>
+  <!-- P2/#8 operator presets: quick class-focus buttons -->
+  <button type="button" onclick="applyCryptoEdgePreset()" style="background:linear-gradient(135deg,rgba(34,211,238,0.18),rgba(6,182,212,0.1));color:#22d3ee;border:1px solid rgba(34,211,238,0.45);border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;letter-spacing:0.3px" title="Operator preset: CRYPTO only — clears all filters, sets asset class = CRYPTO, applies edge gate. Fastest way to focus on the MONEY_READY class.">CRYPTO FOCUS</button>
+  <button type="button" onclick="applyEquityEdgePreset()" style="background:linear-gradient(135deg,rgba(52,211,153,0.18),rgba(16,185,129,0.1));color:#34d399;border:1px solid rgba(52,211,153,0.45);border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;letter-spacing:0.3px" title="Operator preset: EQUITY only — clears all filters, sets asset class = EQUITY, applies WR≥55% score gate. Useful for monitoring the WATCH class.">EQUITY FOCUS</button>
   <button id="btn-clear-filters" style="background:var(--card);color:var(--text-dim);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;margin-left:4px;">Clear All</button>
   <span id="active-filter-tags" style="display:none;margin-left:8px;font-size:11px;color:var(--purple);"></span>
   <button id="btn-col-settings" style="background:var(--card);color:var(--cyan);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer;margin-left:4px;" title="Customize visible columns">&#x2699;</button>
@@ -1360,6 +1365,7 @@ a:hover { text-decoration: underline; }
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
   <button class="tab-btn" data-tab="moneyready" style="color:#34d399;background:linear-gradient(135deg,rgba(52,211,153,0.16),rgba(16,185,129,0.08));border:1px solid rgba(52,211,153,0.35);border-radius:6px;font-weight:700" title="Money-Ready Verdict - per-asset-class real-money readiness. Runs DSR + PBO/CSCV + SPA gates daily, archives each snapshot, shows drift vs the prior day. Methodology: reports/MONEY_READY_METHODOLOGY.md. NFA.">&#x1F4B5; Money Ready</button>
   <button class="tab-btn" data-tab="gateconfig" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(217,119,6,0.08));border:1px solid rgba(245,158,11,0.35);border-radius:6px;font-weight:700" title="Quality Gate Config — shows every quality gate (class-disable, timing, risk, shadow) with its current configured value vs active status. Emitted from tools/emit_gate_config.py on each quality_gates.py push.">&#x1F6E1; Gate Config</button>
+  <button class="tab-btn" data-tab="classstates" style="color:#a78bfa;background:linear-gradient(135deg,rgba(167,139,250,0.14),rgba(124,58,237,0.08));border:1px solid rgba(167,139,250,0.35);border-radius:6px;font-weight:700" title="Class State Machine — where each asset class sits in the NOT_READY → WATCH → MONEY_READY lifecycle, with gate verdicts from money_ready_verdicts payload.">&#x1F4CA; Class States</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
   <a href="anti_overfit.html" class="tab-btn" style="text-decoration:none;color:#06b6d4;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(6,182,212,0.08));border:1px solid rgba(6,182,212,0.3);border-radius:6px;" title="Anti-Overfit Audit (DSR per strategy via Lopez de Prado AFML eq 14.5). Surfaces statistically-validated edge candidates + overfit_likely rejections. Auto-refreshes hourly. Advisory only — not a production gate yet.">&#x1F9EA; Anti-Overfit (DSR)</a>
@@ -1447,6 +1453,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-audit" class="tab-content"></div>
 <div id="tab-moneyready" class="tab-content"></div>
 <div id="tab-gateconfig" class="tab-content"></div>
+<div id="tab-classstates" class="tab-content"></div>
 <div id="tab-claudetoppicks" class="tab-content">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
     <h3 style="margin-bottom:8px;color:var(--cyan)">Claude Top Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400">Curated by Claude Opus 4.6</span></h3>
@@ -13019,6 +13026,60 @@ if (_btnClearForHc) {
   });
 }
 
+// P2/#8 Operator presets — CRYPTO FOCUS and EQUITY FOCUS
+function applyCryptoEdgePreset() {
+  resetPickFilters();
+  el('f-asset').value = 'CRYPTO';
+  el('f-sort').value = 'score_desc';
+  window._hcEdgeStrict = false;
+  window._convictionOnlyFilter = false;
+  document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+  document.querySelectorAll('.tab-content').forEach(function(c){ c.classList.remove('active'); });
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+}
+function applyEquityEdgePreset() {
+  resetPickFilters();
+  el('f-asset').value = 'EQUITY';
+  el('f-sort').value = 'score_desc';
+  window._hcEdgeStrict = false;
+  window._convictionOnlyFilter = false;
+  document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+  document.querySelectorAll('.tab-content').forEach(function(c){ c.classList.remove('active'); });
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+}
+// P2/#9 Payload-hash badge — show data age + 6-char fingerprint
+(function () {
+  function simpleHash(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+    return ('000000' + h.toString(16)).slice(-6).toUpperCase();
+  }
+  function renderPayloadBadge() {
+    var d = window.DASHBOARD_DATA;
+    if (!d || !d.generated_at) return;
+    var badge = document.getElementById('payload-freshness-badge');
+    var stamp = document.getElementById('payload-freshness-stamp');
+    if (!badge || !stamp) return;
+    var genMs = new Date(d.generated_at).getTime();
+    var nowMs = Date.now();
+    var ageMin = Math.round((nowMs - genMs) / 60000);
+    var ageStr = ageMin < 60 ? ageMin + 'm' : Math.floor(ageMin / 60) + 'h ' + (ageMin % 60) + 'm';
+    var fp = simpleHash(d.generated_at);
+    var color = ageMin < 120 ? '#34d399' : ageMin < 360 ? '#fbbf24' : '#f87171';
+    stamp.innerHTML = '<span style="color:' + color + '">' + ageStr + ' ago</span> #' + fp;
+    badge.style.display = 'inline-block';
+    badge.title = 'Payload generated: ' + d.generated_at + ' | Fingerprint (CRC32 of generated_at): #' + fp + ' | Green <2h, amber <6h, red ≥6h.';
+  }
+  if (window.DASHBOARD_DATA) { renderPayloadBadge(); }
+  document.addEventListener('dashboard-data-loaded', renderPayloadBadge);
+})();
+
 // ?? TP HIT toggle - show/hide picks that already hit take profit ??
 window._showTpHitPicks = false;
 // Default _showAllPicks=true per user directive 2026-04-05: show the FULL candidate pool by
@@ -18654,6 +18715,118 @@ document.addEventListener('DOMContentLoaded', function() {
 
   var gcBtn = document.querySelector('.tab-btn[data-tab="gateconfig"]');
   if (gcBtn) gcBtn.addEventListener('click', loadGateConfig);
+})();
+</script>
+
+<!-- P1/#6 Class State Machine panel — uses money_ready_verdicts from window.DASHBOARD_DATA.
+     Shows each asset class positioned in the NOT_READY → WATCH → MONEY_READY lifecycle. -->
+<script>
+(function () {
+  var STATES = [
+    { key: 'INSUFFICIENT_DATA', label: 'INSUFFICIENT DATA', color: '#94a3b8', bg: 'rgba(148,163,184,0.10)', desc: 'n too low for statistical gates. Accumulating picks.' },
+    { key: 'NOT_READY',         label: 'NOT READY',         color: '#f87171', bg: 'rgba(248,113,113,0.10)', desc: 'Gates failing (WR/PF/n floors not met).' },
+    { key: 'WATCH',             label: 'WATCH',             color: '#fbbf24', bg: 'rgba(251,191,36,0.10)',  desc: 'Close to passing all gates. Monitor actively.' },
+    { key: 'MONEY_READY',       label: 'MONEY READY',       color: '#34d399', bg: 'rgba(52,211,153,0.10)',  desc: 'All statistical gates pass. Sizing allowed.' },
+  ];
+  var CLASS_ORDER = ['EQUITY','CRYPTO','COMMODITY','ETF','FOREX','BOND','FUTURES'];
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function num(v, dp, suf) {
+    if (v == null || isNaN(v)) return '&mdash;';
+    return Number(v).toFixed(dp == null ? 2 : dp) + (suf || '');
+  }
+
+  function render(mvData) {
+    var box = document.getElementById('tab-classstates');
+    if (!box) return;
+
+    var classMap = {};
+    if (mvData && typeof mvData === 'object') {
+      Object.keys(mvData).forEach(function(cls) {
+        var v = mvData[cls];
+        if (v && typeof v === 'object') classMap[cls] = v;
+      });
+    }
+
+    var html = '';
+    html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px">';
+    html += '<div style="font-size:17px;font-weight:800;color:#a78bfa;margin-bottom:4px">&#x1F4CA; Class State Machine &mdash; Lifecycle Position</div>';
+    html += '<div style="font-size:12px;color:#94a3b8;line-height:1.6">Where each asset class sits in the NOT_READY &rarr; WATCH &rarr; MONEY_READY lifecycle. ' +
+            'Verdicts from <code>money_ready_verdicts</code> in <code>dashboard_data.json</code>, computed daily by ' +
+            '<code>alpha_engine/money_ready_verdict.py</code>. Gate floors: n&ge;50, WR&ge;50%, PF&ge;1.5, DSR&ge;0.95. ' +
+            '<strong style="color:#fbbf24">Advisory only &mdash; NFA.</strong></div>';
+    html += '</div>';
+
+    // State machine lane header
+    html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">';
+    STATES.forEach(function(s) {
+      html += '<div style="background:' + s.bg + ';border:1px solid ' + s.color + '44;border-radius:10px;padding:10px 12px;text-align:center">';
+      html += '<div style="font-size:12px;font-weight:800;color:' + s.color + ';letter-spacing:0.4px">' + s.label + '</div>';
+      html += '<div style="font-size:10px;color:#64748b;margin-top:2px">' + esc(s.desc) + '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    // Class cards in each lane
+    html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">';
+    STATES.forEach(function(s) {
+      html += '<div style="display:flex;flex-direction:column;gap:8px">';
+      var classes = CLASS_ORDER.filter(function(cls) {
+        var v = classMap[cls];
+        return v && v.verdict === s.key;
+      });
+      if (!classes.length) {
+        html += '<div style="font-size:11px;color:#334155;border:1px dashed #1e293b;border-radius:8px;padding:10px;text-align:center">&mdash;</div>';
+      }
+      classes.forEach(function(cls) {
+        var v = classMap[cls];
+        html += '<div style="background:var(--card);border:1px solid ' + s.color + '55;border-radius:10px;padding:12px">';
+        html += '<div style="font-size:14px;font-weight:800;color:' + s.color + '">' + esc(cls) + '</div>';
+        html += '<div style="font-size:11px;color:#94a3b8;margin-top:4px;line-height:1.5">';
+        html += 'n=' + num(v.n_resolved, 0) + ' &bull; WR=' + num(v.wr * 100, 1, '%') + '<br>';
+        html += 'PF=' + (v.pf == null ? '&infin;' : num(v.pf, 2)) + '<br>';
+        // Gate pills
+        var gates = [
+          { k: 'n_ok', l: 'n' }, { k: 'wr_ok', l: 'WR' }, { k: 'pf_ok', l: 'PF' },
+          { k: 'dsr_ok', l: 'DSR' }, { k: 'pbo_ok', l: 'PBO' }, { k: 'spa_ok', l: 'SPA' }
+        ];
+        html += '<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">';
+        gates.forEach(function(g) {
+          var ok = v[g.k];
+          if (ok == null) return;
+          var c = ok === true ? '#34d399' : '#f87171';
+          html += '<span style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;color:' + c + ';border:1px solid ' + c + '44">' + g.l + (ok ? '&#x2713;' : '&#x2717;') + '</span>';
+        });
+        html += '</div>';
+        html += '</div>';
+        html += '</div>';
+      });
+      html += '</div>';
+    });
+    html += '</div>';
+
+    html += '<div style="font-size:11px;color:#64748b;margin-top:12px">Classes with no verdict entry in money_ready_verdicts are not shown. ' +
+            'ETF/BOND/FUTURES often show INSUFFICIENT_DATA until n&ge;50 clean picks accumulate.</div>';
+
+    box.innerHTML = html;
+  }
+
+  var _csLoaded = false;
+  function loadClassStates() {
+    if (_csLoaded) return;
+    _csLoaded = true;
+    var d = window.DASHBOARD_DATA;
+    if (d && d.money_ready_verdicts) {
+      render(d.money_ready_verdicts);
+    } else {
+      var box = document.getElementById('tab-classstates');
+      if (box) box.innerHTML = '<div style="padding:24px;color:#94a3b8">Dashboard data not yet loaded &mdash; try clicking the tab again in a moment.</div>';
+      _csLoaded = false;
+    }
+  }
+
+  var csBtn = document.querySelector('.tab-btn[data-tab="classstates"]');
+  if (csBtn) csBtn.addEventListener('click', loadClassStates);
 })();
 </script>
 
