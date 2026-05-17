@@ -224,3 +224,44 @@ def test_walkforward_shape(payload):
     # Should have by_class breakdown OR a generated_at timestamp at minimum
     assert "by_class" in wf or "generated_at" in wf, \
         f"walkforward missing both by_class and generated_at: keys={list(wf.keys())}"
+
+
+@skip_no_payload
+def test_hf_stats_by_asset_class_shape(payload):
+    """P0.5/#5 — hf_stats.by_asset_class contract (closes payload test gap)."""
+    hf_stats = payload.get("hf_stats")
+    assert isinstance(hf_stats, dict), \
+        f"hf_stats should be dict, got {type(hf_stats).__name__}"
+    bac = hf_stats.get("by_asset_class")
+    assert isinstance(bac, dict), \
+        f"hf_stats.by_asset_class should be dict, got {type(bac).__name__}"
+    if not bac:
+        pytest.skip("hf_stats.by_asset_class is empty")
+
+    required = {"profit_factor", "win_rate", "n"}
+    bad = []
+    for cls, row in bac.items():
+        if not isinstance(row, dict):
+            bad.append((cls, "non-dict"))
+            continue
+        missing = required - set(row.keys())
+        if missing:
+            bad.append((cls, missing))
+    assert not bad, f"hf_stats.by_asset_class rows missing keys: {bad}"
+
+    # Sanity ranges
+    for cls, row in bac.items():
+        if not isinstance(row, dict):
+            continue
+        pf = row.get("profit_factor")
+        wr = row.get("win_rate")
+        n = row.get("n")
+        if pf is not None:
+            assert isinstance(pf, (int, float)) and pf >= 0, \
+                f"hf_stats.by_asset_class[{cls}].profit_factor invalid: {pf}"
+        if wr is not None:
+            assert isinstance(wr, (int, float)) and 0 <= wr <= 100, \
+                f"hf_stats.by_asset_class[{cls}].win_rate out of range: {wr}"
+        if n is not None:
+            assert isinstance(n, int) and n >= 0, \
+                f"hf_stats.by_asset_class[{cls}].n should be int>=0: {n}"

@@ -305,7 +305,7 @@ Reported by sibling Claude Code peer at 2026-05-15T~03Z (cross-PC SESSION_SUMMAR
 | Item | Status | Owner |
 |---|---|---|
 | P0.5/#4 Configured-vs-Active Gates panel on /audit | STATUS:PENDING | claude-peer-next |
-| P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:IN-PROGRESS-claude-peer (next up) | claude-peer |
+| P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:DONE — 8/10 tests pass (2 skip: no active picks); `test_hf_stats_by_asset_class_shape` added 2026-05-17 | claude-peer |
 | P1/#6 Class state machine | STATUS:PENDING | claude-peer or yield |
 | P1/#7 Net-of-cost slippage promotion gate | STATUS:PENDING | claude-peer |
 | P2/#8 Operator presets | STATUS:PENDING | claude-peer |
