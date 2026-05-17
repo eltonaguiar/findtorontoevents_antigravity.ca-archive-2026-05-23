@@ -608,6 +608,120 @@ def etf_faber_tactical(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 6: ETF RSI2 Pullback (Short-Term Mean Reversion)
+# ---------------------------------------------------------------------------
+# Reference: Connors & Alvarez (2009) "Short Term Trading Strategies That Work"
+# RSI(2) < 10 in an uptrend = extreme oversold → 2-5 day mean-reversion bounce.
+# RSI(2) > 90 in a downtrend = extreme overbought → 2-5 day fade entry.
+#
+# Academic basis:
+#   - RSI2 oversold BUY signals on liquid ETFs: WR ~70-75% on 1-5 day holds
+#     (Connors Research, tested on SPY/QQQ/EFA 1993-2009, multiple replications)
+#   - Mean-reversion edge is strongest on highly-liquid instruments (ETFs ideal)
+#   - Trend filter (SMA50) prevents counter-trend entries in strong downtrends
+#
+# Logic:
+#   - BUY: RSI(2) < 10 AND price > SMA50 (oversold pullback in uptrend)
+#   - SELL: RSI(2) > 90 AND price < SMA50 (overbought in downtrend)
+#   - Liquidity filter: avg daily volume > 1M shares (ETFs only)
+#   - Hold target: 2-5 bars; fixed TP=4% / SL=2% (tight to stay short-term)
+#   - Confidence: 0.65 if RSI<5 or RSI>95 (extreme), 0.60 otherwise
+# ---------------------------------------------------------------------------
+def etf_rsi2_pullback(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Short-term RSI(2) mean-reversion pullback on liquid ETFs (2-5 day hold)."""
+    signals: list[dict] = []
+
+    for symbol, meta in ETF_SYMBOLS.items():
+        df = data.get(symbol)
+        if df is None or len(df) < 55:
+            continue
+
+        close = df["Close"]
+        if pd.isna(close.iloc[-1]) or close.iloc[-1] <= 0:
+            continue
+
+        # Liquidity filter: require avg daily volume > 1M shares
+        vol_ser = df.get("Volume")
+        if vol_ser is not None and len(vol_ser) >= 20:
+            avg_vol = float(vol_ser.rolling(20).mean().iloc[-1])
+            if avg_vol < 1_000_000:
+                continue
+
+        # Trend filter: SMA50
+        sma50_ser = sma(close, 50)
+        if pd.isna(sma50_ser.iloc[-1]):
+            continue
+        sma50_val = float(sma50_ser.iloc[-1])
+        price = float(close.iloc[-1])
+
+        # RSI(2) for mean-reversion signal
+        rsi2_ser = rsi(close, 2)
+        if rsi2_ser is None or len(rsi2_ser) < 2 or pd.isna(rsi2_ser.iloc[-1]):
+            continue
+        rsi2_val = float(rsi2_ser.iloc[-1])
+
+        # Determine signal direction
+        direction: str | None = None
+        if rsi2_val < 10 and price > sma50_val:
+            direction = "BUY"
+        elif rsi2_val > 90 and price < sma50_val:
+            direction = "SELL"
+        else:
+            continue
+
+        # Confidence: extreme RSI gets higher conviction
+        if direction == "BUY":
+            confidence = 0.65 if rsi2_val < 5 else 0.60
+        else:
+            confidence = 0.65 if rsi2_val > 95 else 0.60
+
+        # Fixed TP/SL for short-term mean reversion (2% SL, 4% TP → RR = 2.0)
+        stop_loss_pct = 0.02
+        take_profit_pct = 0.04
+
+        if direction == "BUY":
+            entry = price
+            tp = round(price * (1 + take_profit_pct), 4)
+            sl = round(price * (1 - stop_loss_pct), 4)
+        else:
+            entry = price
+            tp = round(price * (1 - take_profit_pct), 4)
+            sl = round(price * (1 + stop_loss_pct), 4)
+
+        rr = take_profit_pct / stop_loss_pct  # Always 2.0
+
+        signals.append({
+            "strategy": "etf_rsi2_pullback",
+            "symbol": symbol,
+            "category": "etf",
+            "signal_type": direction,
+            "entry_price": round(entry, 4),
+            "take_profit": tp,
+            "stop_loss": sl,
+            "confidence": confidence,
+            "risk_reward": rr,
+            "reason": (
+                f"RSI2 Pullback: RSI(2)={rsi2_val:.1f} "
+                f"({'oversold' if direction == 'BUY' else 'overbought'}), "
+                f"price {'>' if direction == 'BUY' else '<'} SMA50 "
+                f"({price:.2f} {'>' if direction == 'BUY' else '<'} {sma50_val:.2f}), "
+                f"target 2-5 day hold, {meta.get('name', symbol)}"
+            ),
+            "timeframe": "1d",
+            "extra": {
+                "rsi2": round(rsi2_val, 2),
+                "sma50": round(sma50_val, 4),
+                "hold_target_bars": "2-5",
+                "stop_loss_pct": stop_loss_pct,
+                "take_profit_pct": take_profit_pct,
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 ETF_STRATEGIES: dict[str, callable] = {
@@ -616,4 +730,5 @@ ETF_STRATEGIES: dict[str, callable] = {
     "etf_risk_parity_rotation": etf_risk_parity_rotation,
     "etf_trend_following": etf_trend_following,
     "etf_faber_tactical": etf_faber_tactical,
+    "etf_rsi2_pullback": etf_rsi2_pullback,
 }

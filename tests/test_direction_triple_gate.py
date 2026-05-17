@@ -45,6 +45,20 @@ def test_active_gate_rejects_blocked_forex_long(monkeypatch):
     assert passes_active_gate(pick) is False
 
 
+def test_commodity_cta_tsmom_both_directions_blocked():
+    # 2026-05-17: COMMODITY cta_cross_asset_tsmom autopsy — LONG WR=0%, SHORT WR=19%.
+    # Both directions blocked. py_compile does not catch membership bugs; this test does.
+    assert ("COMMODITY", "cta_cross_asset_tsmom", "LONG") in BLOCKED_DIRECTION_TRIPLES
+    assert ("COMMODITY", "cta_cross_asset_tsmom", "SHORT") in BLOCKED_DIRECTION_TRIPLES
+
+
+def test_forex_cta_tsmom_long_blocked_short_not():
+    # FOREX: cta_cross_asset_tsmom LONG is blocked (WR=42% sub-floor).
+    # FOREX SHORT is T1 edge (WR=71%, PF=3.61) — must NOT be blocked.
+    assert ("FOREX", "cta_cross_asset_tsmom", "LONG") in BLOCKED_DIRECTION_TRIPLES
+    assert ("FOREX", "cta_cross_asset_tsmom", "SHORT") not in BLOCKED_DIRECTION_TRIPLES
+
+
 def test_active_gate_kill_switch(monkeypatch):
     # With the kill-switch on, the direction-triple gate is a no-op (the pick
     # may still be rejected by OTHER gates, so only assert the triple gate

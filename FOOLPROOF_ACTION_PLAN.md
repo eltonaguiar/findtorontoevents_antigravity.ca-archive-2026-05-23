@@ -112,7 +112,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] Concept-drift auto-pause gate (commit 92f0e55182)
 
 **Remaining Actions:**
-- [ ] Tuesday-only hard filter: Tuesday has +18% WR lift due to institutional flow patterns
+- [REFUTED] Tuesday-only hard filter: actual data shows +4.4pp lift (not +18%) — not statistically significant enough to gate on (see reports/crypto_tuesday_dow_analysis_2026-05-16.md)
 - [ ] Cap `quan_engine` to 12% of active picks (documented volume drag source)
 - [ ] Fix confidence inversion: confidence 0.85+ had 33.9% WR vs 0.70-0.84 at 54.4% WR
 - [ ] Block `ml_crypto_predictor` below confidence 0.70 (already in STRATEGY_MIN_CONFIDENCE)

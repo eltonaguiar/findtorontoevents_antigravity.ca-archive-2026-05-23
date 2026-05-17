@@ -541,6 +541,9 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     Memory project_clean_data_symbol_wr: 22 UTC = 61.2% WR (n>1000),
     08-09 UTC is a death zone. Kill-switch: CRYPTO_HOUR_FILTER=0.
 
+    BTC-specific symbols delegate to alpha_engine.btc_hour_filter for
+    more targeted penalties (wired 2026-05-17, M-070).
+
     Returns score adjustment (negative = penalty, positive = boost).
     """
     import os as _os_chf
@@ -549,6 +552,24 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     ac = str(pick.get("asset_class", "") or "").upper()
     if ac != "CRYPTO":
         return 0
+    sym = str(pick.get("symbol") or "").upper()
+    # Strip exchange prefix (e.g. "BINANCE:BTCUSDT" -> "BTCUSDT")
+    if ":" in sym:
+        sym = sym.split(":", 1)[1]
+    is_btc = sym in ("BTCUSDT", "BTCUSD")
+
+    if is_btc:
+        # Delegate BTC symbols to the dedicated module for more targeted penalties.
+        try:
+            from alpha_engine.btc_hour_filter import btc_hour_score_adjustment
+            return btc_hour_score_adjustment(pick)  # -12 death-zone, +5 boost, 0 neutral
+        except ImportError:
+            import logging as _log_chf
+            _log_chf.getLogger(__name__).warning(
+                "btc_hour_filter not importable; falling back to inline CRYPTO penalties for BTC"
+            )
+            # Fall through to inline below
+
     try:
         from datetime import datetime, timezone
         ts_raw = pick.get("created_at") or pick.get("timestamp") or ""

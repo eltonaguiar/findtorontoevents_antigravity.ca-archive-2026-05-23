@@ -36,7 +36,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install yfinance pandas numpy
 
-      - name: Run Bond emitter
+      - name: Run Bond scanner (production)
         env:
           PYTHONPATH: ${{ github.workspace }}
           # 2026-05-12: FRED API has been timing out on every series (10 min
@@ -44,11 +44,15 @@ jobs:
           # Skip FRED entirely until reachability is restored — the ETF-aware
           # bond strategies (yield_momentum, duration_rotation, mean_reversion)
           # work fine on yfinance OHLC for TLT/IEF/SHY/LQD/HYG/AGG/BND/etc.
+          # bond_data_fred.py already checks SKIP_FRED before any network call.
           SKIP_FRED: '1'
         run: |
-          python tools/bond_emitter_spike.py
-          # Move draft to final location
-          cp alpha_engine/data/active_picks_bond_draft.json alpha_engine/data/active_picks_bond.json
+          # 2026-05-17: Replaced proof-of-concept spike (bond_emitter_spike.py, 0 picks)
+          # with the production bond_scanner.py which uses all 6 strategies, iterates
+          # BOND_SYMBOLS from config.py, and has a proper yfinance OHLCV fallback.
+          # --merge writes directly to alpha_engine/data/active_picks_bond.json AND
+          # merges into active_picks.json so the outcome_resolver picks them up.
+          python -m alpha_engine.bond_scanner --merge
 
       - name: Commit Bond picks
         env:
@@ -56,7 +60,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add alpha_engine/data/active_picks_bond.json
+          git add alpha_engine/data/active_picks_bond.json alpha_engine/data/active_picks.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0

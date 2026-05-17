@@ -686,7 +686,7 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "GOOGL": {"name": "Alphabet",  "cat": "stock"},
     "META":  {"name": "Meta",      "cat": "stock"},
     "AMD":   {"name": "AMD",       "cat": "stock"},
-    # ETFs
+    # ETFs (kept for backward compat; SPY/QQQ also live in ETF_SYMBOLS)
     "SPY":  {"name": "S&P 500 ETF",   "cat": "stock"},
     "QQQ":  {"name": "Nasdaq 100 ETF","cat": "stock"},
     # Penny / speculative
@@ -701,6 +701,26 @@ EQUITY_SYMBOLS: dict[str, dict] = {
     "AMC":  {"name": "AMC",       "cat": "meme"},
     "COIN": {"name": "Coinbase",  "cat": "stock"},
     "MSTR": {"name": "MicroStrategy","cat": "stock"},
+    # 2026-05-17: +15 liquid large-caps for RSI2 pick acceleration
+    # All already in STOCK_SYMBOLS (multi_asset_copytrader_scraper.py) so
+    # stocks_rsi2_pullback already generates picks on these. Adding here
+    # enables scanner.py --equity-only path + correct asset classification.
+    # None conflict with ETF_SYMBOLS. All in LARGE_CAP_EQUITY_SYMBOLS frozenset.
+    "JPM":  {"name": "JPMorgan Chase",  "cat": "stock"},
+    "BAC":  {"name": "Bank of America", "cat": "stock"},
+    "V":    {"name": "Visa",            "cat": "stock"},
+    "MA":   {"name": "Mastercard",      "cat": "stock"},
+    "WMT":  {"name": "Walmart",         "cat": "stock"},
+    "HD":   {"name": "Home Depot",      "cat": "stock"},
+    "PG":   {"name": "Procter & Gamble","cat": "stock"},
+    "KO":   {"name": "Coca-Cola",       "cat": "stock"},
+    "PEP":  {"name": "PepsiCo",         "cat": "stock"},
+    "JNJ":  {"name": "Johnson & Johnson","cat": "stock"},
+    "PFE":  {"name": "Pfizer",          "cat": "stock"},
+    "CVX":  {"name": "Chevron",         "cat": "stock"},
+    "AVGO": {"name": "Broadcom",        "cat": "stock"},
+    "COST": {"name": "Costco",          "cat": "stock"},
+    "LLY":  {"name": "Eli Lilly",       "cat": "stock"},
 }
 
 # Large-cap equity filter — institutional-quality names only (2026-05-15)

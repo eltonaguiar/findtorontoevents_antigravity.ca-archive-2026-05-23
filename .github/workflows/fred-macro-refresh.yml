@@ -5,6 +5,12 @@ on:
     - cron: '0 */6 * * *'  # every 6 hours
   workflow_dispatch:
 
+# The default GITHUB_TOKEN is read-only without this, so the "Commit if
+# changed" git push fails 403. (The FRED API 400s in the fetch step are
+# non-fatal warnings the sidecar tolerates — the push was the real failure.)
+permissions:
+  contents: write
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
