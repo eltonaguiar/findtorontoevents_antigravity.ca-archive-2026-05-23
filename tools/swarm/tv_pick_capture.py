@@ -48,6 +48,9 @@ from tools.swarm.swarm_pick_schema import (  # noqa: E402
 
 
 PICKS_PATH = ROOT / "audit_dashboard" / "data" / "swarm_picks.json"
+CANDIDATES_PATH = (
+    ROOT / "audit_dashboard" / "data" / "ai_leaderboard" / "swarm_pick_candidates.json"
+)
 
 
 def _utc_iso() -> str:
@@ -82,8 +85,52 @@ def _infer_asset_class(symbol: str) -> str:
     return "UNKNOWN"
 
 
-def normalize_tv_fill(raw: dict, *, source_tag: str = "tv_capture") -> dict:
-    """Map a raw TV-fill dict to the swarm_pick schema."""
+def _bare_symbol(sym) -> str:
+    """Strip an exchange prefix (BINANCE:BTCUSDT -> BTCUSDT), upper-case."""
+    return str(sym or "").split(":")[-1].strip().upper()
+
+
+def load_candidate_attribution(path: Path) -> dict:
+    """Build a {bare_symbol: models_consulted} map from a swarm-candidates file.
+
+    M-051 (`tools/ai_attribution/multi_model_pick_gen.py`) writes
+    swarm_pick_candidates.json — each candidate carries the multi-model
+    `models_consulted[]`. When a TV fill is captured this map lets the
+    fill inherit the candidate's per-engine attribution by symbol, so the
+    AI Leaderboard ranks the engines that voted the placed trade.
+    """
+    out: dict = {}
+    if not path or not path.exists():
+        return out
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return out
+    cands = data.get("candidates", data) if isinstance(data, dict) else data
+    if not isinstance(cands, list):
+        return out
+    for c in cands:
+        if not isinstance(c, dict):
+            continue
+        mc = c.get("models_consulted")
+        sym = _bare_symbol(c.get("symbol"))
+        if sym and mc:
+            out[sym] = mc          # last candidate per symbol wins
+    return out
+
+
+def normalize_tv_fill(
+    raw: dict,
+    *,
+    source_tag: str = "tv_capture",
+    candidate_map: dict | None = None,
+) -> dict:
+    """Map a raw TV-fill dict to the swarm_pick schema.
+
+    If *candidate_map* is given and the fill carries no `models_consulted`
+    of its own, the matching candidate's attribution is inherited by
+    bare-symbol match (M-051 multi-model wire-up).
+    """
     symbol = raw.get("symbol") or raw.get("ticker") or raw.get("instrument")
     direction = _normalize_direction(raw.get("side") or raw.get("direction"))
     entry = raw.get("entry_price") or raw.get("price") or raw.get("avg_price")
@@ -95,6 +142,9 @@ def normalize_tv_fill(raw: dict, *, source_tag: str = "tv_capture") -> dict:
     account = raw.get("account") or "tv_paper"
     asset_class = raw.get("asset_class") or _infer_asset_class(symbol)
     created_at = raw.get("created_at") or raw.get("timestamp") or _utc_iso()
+    models_consulted = raw.get("models_consulted") or []
+    if not models_consulted and candidate_map:
+        models_consulted = candidate_map.get(_bare_symbol(symbol), [])
     return {
         "pick_id": raw.get("pick_id") or _mint_pick_id(),
         "created_at": created_at,
@@ -110,7 +160,7 @@ def normalize_tv_fill(raw: dict, *, source_tag: str = "tv_capture") -> dict:
         "timeframe": timeframe,
         "asset_class": asset_class,
         "consensus_tier": raw.get("consensus_tier") or "tv_fill",
-        "models_consulted": raw.get("models_consulted") or [],
+        "models_consulted": models_consulted,
         "_source": source_tag,
     }
 
@@ -158,9 +208,18 @@ def main():
     p.add_argument("--source-tag", default="tv_capture",
                    help="Marker stored as pick._source (default: tv_capture)")
     p.add_argument("--picks-path", type=Path, default=PICKS_PATH)
+    p.add_argument("--candidates", type=Path, default=CANDIDATES_PATH,
+                   help="swarm_pick_candidates.json — fills inherit a matching "
+                        "candidate's models_consulted by bare-symbol (M-051). "
+                        "Missing file is non-fatal.")
     p.add_argument("--dry-run", action="store_true",
                    help="Normalize + validate but do not write")
     args = p.parse_args()
+
+    candidate_map = load_candidate_attribution(args.candidates)
+    if candidate_map:
+        print(f"# candidate attribution loaded — {len(candidate_map)} symbols",
+              file=sys.stderr)
 
     if args.tv_mcp:
         try:
@@ -185,7 +244,8 @@ def main():
     errors: list[dict] = []
     for i, r in enumerate(raw):
         try:
-            normalized.append(normalize_tv_fill(r, source_tag=args.source_tag))
+            normalized.append(normalize_tv_fill(
+                r, source_tag=args.source_tag, candidate_map=candidate_map))
         except Exception as exc:
             errors.append({"index": i, "error": str(exc)[:160], "row_keys": list(r.keys())[:8]})
 
