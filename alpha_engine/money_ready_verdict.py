@@ -129,6 +129,33 @@ def _load_blocked(asset_class: str = "") -> set[str]:
     return blocked
 
 
+def _load_blocked_symbols() -> set[str]:
+    """Return the set of blocked symbols from BLOCKED_SYMBOLS in quality_gates.py.
+
+    Picks for these symbols are excluded from per-class PF/WR calculations
+    even when the pick's strategy name is not in the strategy-level blocklists.
+    """
+    syms: set[str] = set()
+    if not GATES_PATH.exists():
+        return syms
+    text = GATES_PATH.read_text(encoding="utf-8", errors="replace")
+    in_block = False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("BLOCKED_SYMBOLS") and "=" in s and "BY_CLASS" not in s and "PAIRS" not in s:
+            if "{" in s:
+                in_block = True
+        elif in_block:
+            if s.startswith("}"):
+                in_block = False
+                continue
+            if s.startswith('"') or s.startswith("'"):
+                sym = s.split('"')[1] if '"' in s else s.split("'")[1]
+                if sym:
+                    syms.add(sym)
+    return syms
+
+
 def _load_picks() -> list[dict]:
     if not CLOSED_PATH.exists():
         return []
@@ -155,15 +182,16 @@ def _resolved(picks: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _class_stats(picks: list[dict]) -> dict[str, dict]:
-    # Build per-class blocked sets to exclude both globally blocked strategies
-    # AND per-class blocked pairs (BLOCKED_ASSET_STRATEGY_PAIRS).
-    # Without this, killed strategies inflate gross_loss in PF calculations.
-    global_blocked = _load_blocked()  # no asset_class = global blocks only
+    # Exclude picks from blocked strategies (global + per-class pairs) AND blocked symbols.
+    # Without this, killed strategies/symbols inflate gross_loss in PF calculations.
+    global_blocked = _load_blocked()
+    blocked_symbols = _load_blocked_symbols()
     by_class: dict[str, list[dict]] = defaultdict(list)
     for p in _resolved(picks):
         strat = p.get("strategy") or p.get("source_system") or ""
+        sym = str(p.get("symbol") or "")
         ac = str(p.get("asset_class") or "UNKNOWN").upper()
-        if strat in global_blocked:
+        if strat in global_blocked or sym in blocked_symbols:
             continue
         by_class[ac].append(p)
 
