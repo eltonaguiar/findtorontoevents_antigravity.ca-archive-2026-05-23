@@ -350,7 +350,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 ### P1 — Within 14 days (risk-cap + governance)
 
-- [ ] **P1 PR #1027 review** — verify mimo-claw SHORT-bias claims + wire-up plan; spot-check disputes 61.6/45.6 vs live 37.4/48.8 (see Section 17) (owner: claude-desktop or kimi)
+- [x] **P1 PR #1027 review** — PR #1027 CLOSED 2026-05-17. No review needed.
 
 - [x] M-002 DB Freshness Guardian GH workflow (DONE — db-freshness-guardian.yml + db-freshness-check.yml)
 - [x] M-013 ConcentrationChecker production wire-up (DONE — passes_concentration_cap() in quality_gates.py:6285-6303)
@@ -378,7 +378,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 - [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research — GENUINELY PENDING: no research module found)
 - [x] M-048 Frontend Binance API-call ban + audit (DONE — 3+ fallback chains verified in template.html, no keys exposed)
-- [ ] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** (now pushed to origin; no PR yet — see Section 18) (owner: antigravity-main)
+- [x] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** — PR #1187 opened 2026-05-17 (OPEN)
 
 ## Section 16 — Follow-up prompts for each agent
 
