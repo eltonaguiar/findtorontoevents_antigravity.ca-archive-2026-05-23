@@ -925,3 +925,32 @@ slice (PF 6.67) is its post-hoc winning tail = selection bias.
   PASS is an artifact of under-counting trials.
 - Honest CRYPTO verdict: strip the mining sprawl and CRYPTO non-ml_enhanced
   is PF 0.33 — a deep loser, not "sub-T2 but improvable".
+
+## 29 — NO-EDGE CLOUD BRAINSTORM SYNTHESIS (2026-05-17)
+
+4-model cloud swarm (DeepSeek, Kimi, xAI/Grok-3, OpenRouter) confirmed zero
+structural edge and converged on the highest-EV path forward.
+Full report: `NO_EDGE_BRAINSTORM_CLOUD.MD` + `reports/no_edge_brainstorm/`.
+
+### Per-class verdicts (UNANIMOUS or near-unanimous)
+| Class | Verdict | Academically-grounded path |
+|---|---|---|
+| FOREX | **STOP** (3/4 unanimous) | Abandon; redirect capital to EQUITY/ETF |
+| EQUITY | **PEAD** (DeepSeek + OpenRouter top pick) | SUE earnings drift, ex-microcap, 100bps slippage, walk-forward Sharpe >0.5 |
+| ETF | **POSITIVE** (all 4) | 12-1 cross-sectional momentum, skip last month, 0.05% slippage, CPCV by quarter |
+| COMMODITY | **Term-structure** (NOT COT/CT=F path) | EIA/USDA inventory surprise vs roll yield, deflated Sharpe >0.6, CPCV-blocked |
+| CRYPTO | **Kill ml_enhanced sprawl** | Test ONLY one order-flow hypothesis if at all |
+| BOND | Split — lowest priority | Term premium (yield-curve butterfly) if prime-broker feeds available |
+
+### What to STOP (UNANIMOUS — all 4 models)
+1. Kill `ml_enhanced` generator and all 149 variants → M-105 (already filed)
+2. Remove the kill-threshold ratchet → M-104 (already filed)
+3. Stop post-hoc strategy mining; pre-commit hypotheses before touching data
+
+### New action item
+- **M-107** — Pre-registration gate: limit ≤5 feature families per class + ONE
+  test statistic *before* looking at data (xAI's two-stage gate). Archive every
+  failed configuration; never re-test on the same sample. Implement as a
+  `reports/hypothesis_registry.json` that records family, test statistic, and
+  in-sample/out-of-sample commit hash before any backtest runs.
+  Status: [ ] PENDING
