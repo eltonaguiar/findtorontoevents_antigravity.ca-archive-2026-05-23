@@ -447,10 +447,15 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
     for ac_dash, health in dash_health.items():
         ac_up = ac_dash.upper()
         if ac_up not in class_stats:
+            # M-080: dashboard stores WR as win_rate/wr_pct (percentage) not "wr" fraction.
+            # "wr" key does not exist in asset_class_health — must use win_rate or wr_pct.
+            _raw_wr = health.get("win_rate") or health.get("wr_pct") or health.get("wr") or 0
+            _wr = float(_raw_wr) / 100 if float(_raw_wr or 0) > 1 else float(_raw_wr or 0)
+            _pf = float(health.get("pf") or health.get("profit_factor") or 0)
             class_stats[ac_up] = {
                 "n": health.get("n", 0),
-                "wr": health.get("wr") or 0.0,
-                "pf": health.get("pf") or 0.0,
+                "wr": _wr,
+                "pf": _pf,
                 "returns": [],
                 "picks": [],
                 "_source": "dashboard_fallback",

@@ -489,6 +489,15 @@ WINNER_FILTER_CONFIG = {
     "death_zone_start_utc": 21,
     "death_zone_end_utc": 24,  # 21 <= hour < 24 captures hours 21,22,23
     "death_zone_penalty": 10,  # score penalty during actual low-volume hours
+
+    # M-082: Per-strategy confidence_max overrides (provisional until n≥20 per strategy).
+    # Strategies here bypass the global confidence_max ceiling ONLY.
+    # All other checks (confidence_min, rr, banned_systems) still apply.
+    # cross_sectional_reversal: always outputs conf≥0.86; 5/5 forward-test wins blocked
+    # by the 0.85 ceiling (avg +5.88% PnL if traded). Shadow tracker data 2026-05-17 AP.
+    "strategy_confidence_max_overrides": {
+        "cross_sectional_reversal": 0.95,  # provisional; review at n=20 forward tests
+    },
 }
 
 WINNER_FILTER_STATS = {
@@ -537,12 +546,15 @@ def apply_winner_filter(signal: dict) -> tuple[bool, str]:
         except (ValueError, TypeError):
             confidence = None
     if confidence is not None:
+        strategy_name = str(signal.get("strategy") or signal.get("source_system") or "")
+        overrides = cfg.get("strategy_confidence_max_overrides", {})
+        conf_max = overrides.get(strategy_name, cfg["confidence_max"])
         if confidence < cfg["confidence_min"]:
             WINNER_FILTER_STATS["blocked_confidence"] += 1
             return False, f"confidence={confidence:.3f} < {cfg['confidence_min']} (noise zone)"
-        if confidence > cfg["confidence_max"]:
+        if confidence > conf_max:
             WINNER_FILTER_STATS["blocked_confidence"] += 1
-            return False, f"confidence={confidence:.3f} > {cfg['confidence_max']} (overfit zone)"
+            return False, f"confidence={confidence:.3f} > {conf_max} (overfit zone)"
 
     # --- Check 3: R:R ratio ---
     rr = signal.get("risk_reward")
@@ -2129,6 +2141,20 @@ def run_generation():
         'cross_exchange_funding_arb', 'super_funding_rate_carry',
         'ag_rsi_pairs_arbitrage',
     }
+
+    # M-083: Pre-compute elite_score for signals missing it before the adjustment pipeline.
+    # Strategies that don't call compute_elite_score() at emission time arrive with
+    # elite_score=None. The downstream adjustment gates (Volume L2812, MTF L2833,
+    # GRU L2740) use signal.get('elite_score', 0|50) as the base, which anchors the
+    # final score at a junk value (e.g., fractal_sr_bounce: 0+adj→-8.2 instead of 33).
+    # Batch-enriching before the loop ensures adjustments modify the REAL score.
+    _m083_unscored = [s for s in ranked if s.get("elite_score") is None]
+    if _m083_unscored:
+        try:
+            enrich_picks_with_elite_score(_m083_unscored, DATA_DIR)
+            print(f"  [M-083] Pre-scored {len(_m083_unscored)} unscored signal(s) with elite_scorer")
+        except Exception as _m083_err:
+            print(f"  [M-083] Pre-score failed (non-fatal): {_m083_err}")
 
     new_picks = []
     for signal in ranked:
