@@ -159,8 +159,12 @@ FOREX discrepancy explained:
 
     print("Key notes:")
     print("  COMMODITY all-time PF=7.71 reflects COT dedup artifact; use CB-30d PF for sizing.")
+    print("  COT over-emission: 2.85× ratio (114 raw signals → 40 unique). KNOWN LIMITATION.")
+    print("  This affects all COT-derived metrics; CB-30d n=65 accounts for dedup at dashboard level.")
     print("  EQUITY 30d raw includes pre-gate stocks_rsi2_pullback (now blocked May 16).")
     print("  FOREX all-time n=98 is post-gate only; 888 raw is pre+post combined (expected).")
+    print("  FOREX gate (M-078 + M-130): running since May 14-17 — reassess at n≥100 (~May 31).")
+    print("  CRYPTO SPA-failing strategies: P2 escalation — needs user approval to block.")
     print("  Use CB-30d (Table 2) when n≥30; trust all-time only with OOS validation.")
     print("  Tool: python tools/verify_realized_30d.py")
 
