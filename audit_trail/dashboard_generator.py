@@ -5547,6 +5547,19 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
         # PF<1.0 means gross losses exceed gross wins; never allow sizing
         # regardless of "watch" status (2026-05-15, M-048 FOREX cold-start gap).
         sizing_allowed = status in ("stable", "watch") and (pf is None or pf >= 1.0)
+        # COMMODITY headline PF (7.71 @ WR 85.5%) is a COT/CT=F over-emission
+        # + leakage artifact: CT=F is COMMODITY_BLACKLIST (Phase 2-D kill), COT
+        # edge is leakage-falsified. _build_readiness_payload already forces
+        # MONITORING via COMMODITY_FORCE_MONITOR; mirror that guard onto the
+        # raw asset_class_health dict so direct consumers (template.html,
+        # hc_filter.js, sizers) cannot read sizing_allowed=True off a phantom
+        # edge. Override: COMMODITY_FORCE_MONITOR=0 disables (default ON=safe).
+        if ac == "COMMODITY":
+            _cmod_guard = os.environ.get("COMMODITY_FORCE_MONITOR", "1") not in (
+                "0", "false", "FALSE", "False"
+            )
+            if _cmod_guard:
+                sizing_allowed = False
         out[ac] = {
             "status": status,
             "sample_tier": sample_tier,
