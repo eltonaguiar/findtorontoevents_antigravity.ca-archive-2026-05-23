@@ -93,6 +93,10 @@ jobs:
           mkdir -p tmp/audit reports/quant_auditor_deep
           STAMP=$(date -u +%Y-%m-%dT%H-%M-%SZ)
           echo "TIMESTAMP=$STAMP" >> $GITHUB_ENV
+          # The committed file is date-only (see OUT= below + the commit step);
+          # export DATE_ONLY so OUT_FILE matches it and the summary step can
+          # actually open the file the cp produced.
+          echo "DATE_ONLY=${STAMP%%T*}" >> $GITHUB_ENV
           if ! command -v claude >/dev/null 2>&1; then
             echo "::notice::claude CLI not available — emitting placeholder result for audit trail."
             cat > tmp/audit/result.json <<EOF
@@ -166,7 +170,9 @@ jobs:
             git push origin main || echo "::warning::push failed — likely concurrent main update; will retry next run"
           fi
         env:
-          OUT_FILE: reports/quant_auditor_deep/${{ env.TIMESTAMP }}.json
+          # Must match OUT= in the step body (date-only), not TIMESTAMP —
+          # the cp writes <date>.json, so the summary step must read the same.
+          OUT_FILE: reports/quant_auditor_deep/${{ env.DATE_ONLY }}.json
           STAMP: ${{ env.TIMESTAMP }}
 
       - name: Upload artifact
