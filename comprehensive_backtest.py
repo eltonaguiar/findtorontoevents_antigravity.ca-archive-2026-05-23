@@ -816,14 +816,62 @@ class BacktestOrchestrator:
         self.results: List[Tuple[StrategyDefinition, PerformanceMetrics]] = []
         self.data_cache: Dict[str, pd.DataFrame] = {}
         
+    def _try_load_real_klines(self, symbol: str, timeframe: str):
+        """Fetch REAL OHLCV via the Binance-failover chain.
+
+        Returns a DataFrame matching DataGenerator.generate_ohlcv's schema
+        (index=dates; cols close/high/low/open/volume/symbol), or None on any
+        failure or for non-crypto symbols (no real equity/forex feed wired
+        here yet). Real data is the fix for the synthetic-seed=42 overfitting
+        that drove the -0.91 backtest-forward correlation (EDGE_ADDENDUM.md).
+        """
+        try:
+            from alpha_engine.api_failover import fetch_klines, is_crypto_symbol
+        except Exception:
+            return None
+        try:
+            if not is_crypto_symbol(symbol):
+                return None  # equity/forex/futures: no real feed in this path
+            interval = str(timeframe or "1d").lower()
+            raw = fetch_klines(symbol, interval=interval, limit=1000)
+            # The failover chain's free endpoints currently cap daily history
+            # near ~90 bars; 60 is the floor where short-lookback indicators
+            # still warm up. Long-lookback (e.g. 200-MA) strategies will
+            # correctly under-sample rather than fit synthetic noise.
+            if not raw or len(raw) < 60:
+                return None
+            df = pd.DataFrame(
+                [{
+                    "ts": pd.to_datetime(int(k[0]), unit="ms"),
+                    "open": float(k[1]), "high": float(k[2]),
+                    "low": float(k[3]), "close": float(k[4]),
+                    "volume": float(k[5]),
+                } for k in raw]
+            ).set_index("ts")
+            df["symbol"] = symbol
+            return df[["close", "high", "low", "open", "volume", "symbol"]]
+        except Exception:
+            return None
+
     def load_or_generate_data(self, symbol: str, timeframe: str = "1d") -> pd.DataFrame:
-        """Load or generate price data"""
+        """Load real OHLCV (preferred) or fall back to synthetic price data.
+
+        Real crypto data is fetched first — backtesting on synthetic seed=42
+        noise is what produced the -0.91 backtest-forward correlation.
+        """
         cache_key = f"{symbol}_{timeframe}"
-        
+
         if cache_key in self.data_cache:
             return self.data_cache[cache_key]
-        
-        # Generate synthetic data
+
+        # Prefer REAL market data (crypto via Binance-failover chain).
+        real = self._try_load_real_klines(symbol, timeframe)
+        if real is not None and len(real) >= 60:
+            real.attrs["data_source"] = "real"
+            self.data_cache[cache_key] = real
+            return real
+
+        # Fallback: synthetic data — real feed unavailable or non-crypto symbol.
         data = DataGenerator.generate_ohlcv(
             symbol=symbol,
             start_date=self.config.start_date,
@@ -831,7 +879,8 @@ class BacktestOrchestrator:
             freq=timeframe,
             seed=42
         )
-        
+        data.attrs["data_source"] = "synthetic"
+
         self.data_cache[cache_key] = data
         return data
     
