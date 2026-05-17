@@ -1359,6 +1359,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="ueps" style="color:#a78bfa;background:linear-gradient(135deg,rgba(167,139,250,0.16),rgba(124,58,237,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;font-weight:700" title="US Equity Picks (UEPS) — long-term value (1y-3y+) and swing (1w-1m) US equity picks via Magic Formula × Piotroski × Acquirer's Multiple × SafetyGate composite. Building track record (n=0/100) — first weekly run scheduled.">&#x1F4C8; US Equity Picks</button>
   <!-- BTC Audit tab removed v101 — not providing value, cluttering UI -->
   <button class="tab-btn" data-tab="moneyready" style="color:#34d399;background:linear-gradient(135deg,rgba(52,211,153,0.16),rgba(16,185,129,0.08));border:1px solid rgba(52,211,153,0.35);border-radius:6px;font-weight:700" title="Money-Ready Verdict - per-asset-class real-money readiness. Runs DSR + PBO/CSCV + SPA gates daily, archives each snapshot, shows drift vs the prior day. Methodology: reports/MONEY_READY_METHODOLOGY.md. NFA.">&#x1F4B5; Money Ready</button>
+  <button class="tab-btn" data-tab="gateconfig" style="color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(217,119,6,0.08));border:1px solid rgba(245,158,11,0.35);border-radius:6px;font-weight:700" title="Quality Gate Config — shows every quality gate (class-disable, timing, risk, shadow) with its current configured value vs active status. Emitted from tools/emit_gate_config.py on each quality_gates.py push.">&#x1F6E1; Gate Config</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <a href="portfolio_history.html" class="tab-btn" style="text-decoration:none;color:#a78bfa;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(167,139,250,0.15),rgba(167,139,250,0.08));border:1px solid rgba(167,139,250,0.3);border-radius:6px;" title="Portfolios &amp; Funds - 30 simulated portfolios, strategy funds, forward-test tracking">Portfolios</a>
   <a href="anti_overfit.html" class="tab-btn" style="text-decoration:none;color:#06b6d4;display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(6,182,212,0.08));border:1px solid rgba(6,182,212,0.3);border-radius:6px;" title="Anti-Overfit Audit (DSR per strategy via Lopez de Prado AFML eq 14.5). Surfaces statistically-validated edge candidates + overfit_likely rejections. Auto-refreshes hourly. Advisory only — not a production gate yet.">&#x1F9EA; Anti-Overfit (DSR)</a>
@@ -1445,6 +1446,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-warnings" class="tab-content"></div>
 <div id="tab-audit" class="tab-content"></div>
 <div id="tab-moneyready" class="tab-content"></div>
+<div id="tab-gateconfig" class="tab-content"></div>
 <div id="tab-claudetoppicks" class="tab-content">
   <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px">
     <h3 style="margin-bottom:8px;color:var(--cyan)">Claude Top Picks <span style="font-size:12px;color:var(--text-dim);font-weight:400">Curated by Claude Opus 4.6</span></h3>
@@ -18535,6 +18537,123 @@ document.addEventListener('DOMContentLoaded', function() {
 
   var btn = document.querySelector('.tab-btn[data-tab="moneyready"]');
   if (btn) btn.addEventListener('click', loadMoneyReady);
+})();
+</script>
+
+<!-- Gate Config panel (data: data/gate_config.json, produced by
+     tools/emit_gate_config.py via gate-config-emit.yml workflow).
+     Self-contained; reads JSON only, never the gate module. -->
+<script>
+(function () {
+  var SEV_COLOR = { P0: '#f87171', P1: '#fbbf24', P2: '#94a3b8', P3: '#64748b' };
+  var STATUS_STYLE = {
+    ACTIVE:   { c: '#34d399', label: 'ACTIVE' },
+    SHADOW:   { c: '#60a5fa', label: 'SHADOW' },
+    DISABLED: { c: '#f87171', label: 'DISABLED' }
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function statusBadge(status) {
+    var s = STATUS_STYLE[status] || STATUS_STYLE.DISABLED;
+    return '<span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:10px;font-weight:800;' +
+           'letter-spacing:0.3px;color:' + s.c + ';border:1px solid ' + s.c + '55;background:' + s.c + '18">' + s.label + '</span>';
+  }
+  function sevBadge(sev) {
+    var c = SEV_COLOR[sev] || '#94a3b8';
+    return '<span style="display:inline-block;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;' +
+           'color:' + c + ';border:1px solid ' + c + '44">' + esc(sev) + '</span>';
+  }
+
+  function render(cfg) {
+    var box = document.getElementById('tab-gateconfig');
+    if (!box) return;
+    var gates = cfg.gates || [];
+
+    var html = '';
+    html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px">';
+    html += '<div style="font-size:17px;font-weight:800;color:#f59e0b;margin-bottom:4px">&#x1F6E1; Quality Gate Config &mdash; Configured vs Active</div>';
+    html += '<div style="font-size:12px;color:#94a3b8;line-height:1.6">Every quality gate with its env var, default value, and current runtime status. ' +
+            '<strong>ACTIVE</strong> = gate is enforcing. <strong>SHADOW</strong> = gate stamps picks but does not block (off by default, set env var=1 to enforce). ' +
+            '<strong>DISABLED</strong> = gate is turned off by env override. ' +
+            'Source: <code>tools/emit_gate_config.py</code> &rarr; <code>data/gate_config.json</code>.</div>';
+    html += '<div id="gc-meta" style="font-size:11px;color:#64748b;margin-top:6px"></div>';
+    html += '</div>';
+
+    // Summary row
+    html += '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px">';
+    var counts = [
+      { label: 'Total gates', val: cfg.gate_count || gates.length, c: '#e2e8f0' },
+      { label: 'Active', val: cfg.active_count || 0, c: '#34d399' },
+      { label: 'Shadow', val: cfg.shadow_count || 0, c: '#60a5fa' },
+      { label: 'Disabled', val: cfg.disabled_count || 0, c: '#f87171' }
+    ];
+    counts.forEach(function (kv) {
+      html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 16px;min-width:90px">' +
+              '<div style="font-size:20px;font-weight:800;color:' + kv.c + '">' + kv.val + '</div>' +
+              '<div style="font-size:11px;color:#94a3b8">' + kv.label + '</div></div>';
+    });
+    html += '</div>';
+
+    // Gate table
+    html += '<div style="overflow-x:auto"><table class="data-table" style="min-width:820px">';
+    html += '<thead><tr><th>Sev</th><th>ID</th><th>Label</th><th>Asset class</th>' +
+            '<th class="num">Env var</th><th class="num">Default</th><th class="num">Current</th><th>Status</th></tr></thead><tbody>';
+
+    gates.forEach(function (g) {
+      var defMismatch = g.current !== g['default'];
+      html += '<tr>';
+      html += '<td>' + sevBadge(g.severity) + '</td>';
+      html += '<td style="font-family:monospace;font-size:11px;color:#94a3b8">' + esc(g.id) + '</td>';
+      html += '<td style="font-size:12px">' + esc(g.label) + '</td>';
+      html += '<td><span style="font-size:11px;color:#a78bfa">' + esc(g.asset_class) + '</span></td>';
+      html += '<td class="num" style="font-family:monospace;font-size:10px;color:#64748b">' + esc(g.env_var) + '</td>';
+      html += '<td class="num" style="font-family:monospace">' + esc(g['default']) + '</td>';
+      html += '<td class="num" style="font-family:monospace;' + (defMismatch ? 'color:#fbbf24;font-weight:700' : '') + '">' + esc(g.current) + '</td>';
+      html += '<td>' + statusBadge(g.status) + '</td>';
+      html += '</tr>';
+      // Description row
+      html += '<tr><td colspan="8" style="padding:2px 8px 8px 8px;font-size:11px;color:#64748b;border-top:none">' +
+              esc(g.description) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+
+    html += '<div style="font-size:11px;color:#64748b;margin-top:10px;line-height:1.6">' +
+            'Yellow <code>Current</code> = env var overrides the default. Shadow gates stamp picks but do not block; set env=1 to enforce. ' +
+            'Gate config is regenerated on every <code>quality_gates.py</code> push via <code>gate-config-emit.yml</code>.</div>';
+
+    box.innerHTML = html;
+
+    var meta = document.getElementById('gc-meta');
+    if (meta) meta.innerHTML = 'Generated: ' + esc(cfg.generated_at || '?');
+  }
+
+  var _gcLoaded = false;
+  function loadGateConfig() {
+    if (_gcLoaded) return;
+    _gcLoaded = true;
+    fetch('data/gate_config.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        var box = document.getElementById('tab-gateconfig');
+        if (!box) return;
+        if (!cfg) {
+          box.innerHTML = '<div style="padding:24px;color:#94a3b8">Gate config not available &mdash; ' +
+            'run <code>python tools/emit_gate_config.py</code> or wait for the <code>gate-config-emit</code> workflow.</div>';
+          return;
+        }
+        render(cfg);
+      })
+      .catch(function () {
+        _gcLoaded = false;
+        var box = document.getElementById('tab-gateconfig');
+        if (box) box.innerHTML = '<div style="padding:24px;color:#f87171">Failed to load gate config.</div>';
+      });
+  }
+
+  var gcBtn = document.querySelector('.tab-btn[data-tab="gateconfig"]');
+  if (gcBtn) gcBtn.addEventListener('click', loadGateConfig);
 })();
 </script>
 
