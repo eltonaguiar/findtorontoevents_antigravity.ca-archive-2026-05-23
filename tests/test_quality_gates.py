@@ -1708,3 +1708,69 @@ class TestForexCopytradeBypas:
             f"cta_replicator FOREX must still be blocked by FOREX_HARD_DISABLE, "
             f"got reason={reason!r}"
         )
+
+
+class TestMetaLabelGate:
+    """A1 meta-label gate: shadow default ON, enforce via META_LABEL_GATE_ENFORCE."""
+
+    @staticmethod
+    def _equity_pick():
+        return {
+            "id": "test-meta-label-1",
+            "symbol": "AAPL",
+            "asset_class": "EQUITY",
+            "source_system": "claude_ml_moderate_mut",
+            "strategy": "equity_momentum",
+            "direction": "LONG",
+            "entry_price": 170.0,
+            "take_profit": 180.0,
+            "stop_loss": 165.0,
+            "score": 72,
+            "elite_score": 72,
+            "trust_score": 8,
+            "confidence": 0.70,
+        }
+
+    def test_shadow_disabled_with_env_0(self, monkeypatch):
+        """META_LABEL_GATE=0 disables gate entirely — no stamp."""
+        from audit_trail import quality_gates as qg
+        monkeypatch.setenv("META_LABEL_GATE", "0")
+        qg._META_LABELER_SINGLETON = None
+        qg._META_LABELER_INIT_FAILED = False
+        pick = self._equity_pick()
+        result = qg.meta_label_gate(pick)
+        assert result.get("enabled") is False
+        assert "_meta_label_pwin" not in pick
+
+    def test_enforce_mode_blocks_would_reject(self, monkeypatch):
+        """META_LABEL_GATE_ENFORCE=1 rejects picks when pwin below threshold."""
+        import unittest.mock as mock
+        from audit_trail import quality_gates as qg
+        monkeypatch.setenv("META_LABEL_GATE", "1")
+        monkeypatch.setenv("META_LABEL_GATE_ENFORCE", "1")
+        monkeypatch.setenv("META_LABEL_THRESHOLD", "0.99")
+        fake_labeler = mock.MagicMock()
+        fake_labeler.score_pick.return_value = 0.10
+        monkeypatch.setattr(qg, "_META_LABELER_SINGLETON", fake_labeler)
+        monkeypatch.setattr(qg, "_META_LABELER_INIT_FAILED", False)
+        pick = self._equity_pick()
+        result = qg.passes_active_gate(pick)
+        assert result is False, "Enforce mode must reject WOULD_REJECT picks"
+        assert pick.get("_hf_quality_gate_reason") == "meta_label_reject"
+
+    def test_enforce_mode_passes_high_pwin(self, monkeypatch):
+        """META_LABEL_GATE_ENFORCE=1 passes picks with pwin above threshold."""
+        import unittest.mock as mock
+        from audit_trail import quality_gates as qg
+        monkeypatch.setenv("META_LABEL_GATE", "1")
+        monkeypatch.setenv("META_LABEL_GATE_ENFORCE", "1")
+        monkeypatch.setenv("META_LABEL_THRESHOLD", "0.55")
+        fake_labeler = mock.MagicMock()
+        fake_labeler.score_pick.return_value = 0.85
+        monkeypatch.setattr(qg, "_META_LABELER_SINGLETON", fake_labeler)
+        monkeypatch.setattr(qg, "_META_LABELER_INIT_FAILED", False)
+        pick = self._equity_pick()
+        qg.passes_active_gate(pick)
+        assert pick.get("_hf_quality_gate_reason") != "meta_label_reject", (
+            "High pwin pick must not be rejected by meta_label_gate"
+        )

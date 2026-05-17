@@ -5618,10 +5618,10 @@ def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
     and callers MUST NOT use it to change a pass/fail outcome.
 
     Env vars:
-      * META_LABEL_GATE=0          -> disabled entirely (default OFF / no-op).
+      * META_LABEL_GATE=0          -> disabled entirely (default ON).
       * META_LABEL_THRESHOLD=0.55  -> verdict cutoff (default 0.55).
-      * META_LABEL_GATE_ENFORCE=1  -> reserved for the future enforce-mode
-                                      wire-up; this scaffold ignores it.
+      * META_LABEL_GATE_ENFORCE=1  -> enforce mode; passes_active_gate() rejects
+                                      picks with verdict==WOULD_REJECT.
 
     Fail-soft: any exception is swallowed and the pick is left untouched.
 
@@ -5632,8 +5632,8 @@ def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
         "threshold": META_LABEL_DEFAULT_THRESHOLD,
     }
     try:
-        # Default OFF — opt-in via env. Shadow mode still never enforces.
-        if os.environ.get("META_LABEL_GATE", "0") in ("0", "false", "FALSE", "False"):
+        # Default ON (shadow only) — disable with META_LABEL_GATE=0. Never enforces.
+        if os.environ.get("META_LABEL_GATE", "1") in ("0", "false", "FALSE", "False"):
             return result
         result["enabled"] = True
 
@@ -5705,15 +5705,27 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
-    # ── A1 scaffold (2026-05-16): meta-labeler SHADOW gate (NO enforcement) ──
-    # Runs the meta-labeler on every admitted candidate, stamps P(win) +
-    # verdict, and appends to the shadow log. The return value is DELIBERATELY
-    # discarded — this call cannot change which picks pass. Default OFF
-    # (META_LABEL_GATE=0). Fail-soft inside meta_label_gate().
+    # ── A1 (2026-05-16 → 2026-05-17): meta-labeler gate (shadow default ON) ──
+    # Shadow mode: scores every pick, stamps _meta_label_pwin, appends to log.
+    # Enforcement: set META_LABEL_GATE_ENFORCE=1 to reject WOULD_REJECT picks.
+    # Disable entirely: META_LABEL_GATE=0. Fail-soft inside meta_label_gate().
     try:
-        meta_label_gate(pick)
+        _ml_result = meta_label_gate(pick)
+        if (
+            os.environ.get("META_LABEL_GATE_ENFORCE", "0") == "1"
+            and _ml_result.get("enabled")
+            and _ml_result.get("verdict") == "WOULD_REJECT"
+        ):
+            logger.info(
+                "Pick rejected: meta_label_gate WOULD_REJECT pwin=%.3f threshold=%.2f symbol=%s",
+                _ml_result.get("pwin", 0),
+                _ml_result.get("threshold", 0.55),
+                pick.get("symbol", "?"),
+            )
+            pick["_hf_quality_gate_reason"] = "meta_label_reject"
+            return False
     except Exception:
-        pass  # fail-soft: shadow gate must never affect admission
+        pass  # fail-soft: meta_label gate must never affect admission on error
 
     # ── M-049: Safety status STOP gate (2026-05-15) ──
     # When safety_status verdict == STOP (Binance CB open, severe drift, etc.),
