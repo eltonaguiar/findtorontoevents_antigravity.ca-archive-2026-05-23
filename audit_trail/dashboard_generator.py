@@ -126,6 +126,7 @@ try:
         NON_CRYPTO_MAX_AGE_HOURS,
         COMMODITY_BLACKLIST,
         ETF_BLACKLIST,
+        BLOCKED_SOURCE_SYSTEMS,
     )
 
     _QUALITY_GATES_AVAILABLE = True
@@ -140,6 +141,7 @@ except ImportError as _qge:
     ASSET_CLASS_SMART_THRESHOLDS = {}
     COMMODITY_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
     ETF_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
+    BLOCKED_SOURCE_SYSTEMS: frozenset = frozenset()  # type: ignore[assignment]
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
@@ -14287,6 +14289,12 @@ def generate():
             and _ac_upper == "ETF"
             and _sym_upper in ETF_BLACKLIST
         ):
+            continue
+        # C3 / claim A3 (reports/crypto_edge_artifact_audit_2026_05_17.md):
+        # blocked source systems are statistically proven losers (PF < 1.0).
+        # passes_active_gate blocks them from NEW picks, but their historical
+        # resolved trades still polluted this verdict aggregate. Exclude them.
+        if BLOCKED_SOURCE_SYSTEMS and str(p.get("source_system") or "") in BLOCKED_SOURCE_SYSTEMS:
             continue
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
