@@ -632,3 +632,45 @@ at the dated checkpoints. A future session should re-open this section.
 named verify command, record the verdict here, and either promote (enforce /
 enable) or extend the window. Do NOT promote any of these to enforce/enabled
 without the acceptance test passing on live post-resolver-v2.1 data.
+
+---
+
+## 23 — MiMo "Money-Ready Roadmap" validated + folded in (2026-05-17)
+
+Xiaomi MiMo (after conceding its "institutional NOW" claims were overfit/decaying
+artifacts) produced a sound Money-Ready Roadmap. Validated against the repo:
+its DIAGNOSES are correct, but **2 of its proposed new modules already exist** —
+the real action is WIRE/ENABLE, not BUILD. Amended items below.
+
+### 23.1 — Re-add (M-055..M-059 — lost to a peer revert of §21)
+
+| ID | Item | Verify command | Checkpoint |
+|---|---|---|---|
+| M-055 (A1) | meta-label gate shadow→enforce | read `meta_label_shadow_log.json`; AUC≥0.55 | ~2026-06-16 |
+| M-056 (A2) | overconfidence-decay A/B verdict | `python tools/overconfidence_ab_report.py` | ~2026-06-16 |
+| M-057 (A3) | vol-scalar-cap proof | `python tools/vol_scalar_backtest.py` (needs stale-vol cohort) | when cohort appears |
+| M-058 (A6) | per-class calibrator enable | `python tools/eval_confidence_calibrator.py --oos` | next monthly refit |
+| M-059 (A7) | cross-asset COT→CRYPTO overlay | `python tools/cot_crypto_overlay.py` | when |z|>2 episode overlaps |
+
+### 23.2 — New (M-060..M-064 — from MiMo's validated roadmap)
+
+| ID | Item | MiMo proposed | CORRECTION (verified) | Effort |
+|---|---|---|---|---|
+| **M-060** | CRYPTO model-drift fix — the conf≥0.8 decay (newest-third WR 38%) is ML model miscalibration | build `confidence_recalibrator.py` (isotonic, 90d window) | **`alpha_engine/confidence_calibrator.py` ALREADY does isotonic recalibration** — do NOT build a new file. Action = (a) add a monthly auto-refit cron, (b) enable per-class via allowlist (only EQUITY passes OOS today), (c) gate on calibrated not raw confidence. Merges with M-058. | M |
+| **M-061** | Wire DSR/PBO into a per-class money-ready verdict | build `dsr_pbo.py` | **`alpha_engine/deflated_sharpe.py` (DSR) + `tools/pbo_cscv.py` (PBO/CSCV) + `anti_overfit_validator.py` ALREADY exist.** Action = wire them into ONE `money_ready_verdict(asset_class)` fn that runs all 5 LdP gates; do NOT reimplement DSR/PBO. | M |
+| **M-062** | COMMODITY COT timing-leakage patch — publication-time gate | patch `cot_positioning.py` to use COT data only after Fri 15:30 ET | VALID — complements PR #1140 (which fixed the over-emission half; this fixes the look-ahead half). Build the publication gate. | M |
+| **M-063** | FOREX: drop `multi_asset_copytrader` drag + expand universe beyond USDJPY | block source-system + add GBP/CHF/CAD pairs | VALID — drag-block is verified (n=696, WR 16.5%). Universe expansion is research. NOT an institutional unlock — cta_replicator residual is replay-resolved. | S+M |
+| **M-064** | EQUITY DB↔repo ledger sync — 44 repo picks vs 393 in MySQL `at_raw_picks` | sync pipeline | VALID — EQUITY is n-bound, not strategy-bound. Build the unified ledger view. | M |
+
+### 23.3 — Verdict on MiMo's timeline
+
+MiMo's "CRYPTO/FOREX 2-4 weeks to money-ready" is **still optimistic**: M-060/M-061
+are wire-not-build (faster than MiMo thinks) BUT the acceptance gates (DSR≥0.95,
+PBO<0.05, 30-day rolling-clean, n≥100) are calendar-bound — no class clears them
+in 2-4 weeks. Realistic: the *code* (M-060..M-064) is ~2-3 weeks; the *money-ready
+verdict* still waits on live accumulation. No class is real-money ready before
+the §21 checkpoints (~2026-06-16) at the earliest, and only if the gates pass.
+
+**Agreement:** MiMo's roadmap is ACCEPTED with the build→wire corrections above.
+Disagreement: only on timeline framing — "money-ready" is gate-earned, not
+date-earned.

@@ -44,8 +44,29 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
+
+# --- OVER-EMISSION FALSIFICATION (2026-05-13) -------------------------------
+# The COT paper pilot RE-EMITS the same weekly CFTC COT release every scanner
+# cycle (hourly). Counting each re-emission as a separate trade inflates the
+# headline: WR 90.1%->40%, PF 2.73->0.17, n=101->5 real releases once
+# consolidated. The tier was falsely TIER_1_RENAISSANCE / DSR 1.0 on n=5.
+# Falsified by:
+#   reports/cot_paper_pilot_overemission_falsified_20260513.md  (over-emission)
+#   reports/cot_timing_leakage_audit_2026-05-13.md              (look-ahead leak)
+# Three independent AI audits (MiMo, Sauna) flagged the live status JSON.
+# FIX: deduplicate trades by CFTC release week (one trade per unique weekly
+# report period) before computing n_total / wr_pct / cum_pnl / tier / dsr.
+FALSIFICATION_REFS = [
+    "reports/cot_paper_pilot_overemission_falsified_20260513.md",
+    "reports/cot_timing_leakage_audit_2026-05-13.md",
+]
+# CFTC publishes the COT report Friday ~3:30pm ET, covering positions as of the
+# PRIOR Tuesday's settlement. One COT release == one Tuesday report period.
+# Minimum unique releases before any institutional tier is allowed.
+MIN_UNIQUE_RELEASES_FOR_TIER = 20
+INSUFFICIENT_N_TIER = "SHADOW_INSUFFICIENT_N"
 
 try:
     import pymysql
@@ -89,14 +110,98 @@ def fetch_cot_picks(cur, window_days: int):
     return cur.fetchall()
 
 
+def _parse_entry_dt(value) -> datetime | None:
+    """Parse a pick entry timestamp (created_at) into a datetime, or None."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    s = str(value).strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s[:len(fmt) + 2], fmt)
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def cot_release_week_key(entry_dt: datetime | date) -> str:
+    """Map a pick's entry timestamp to its CFTC COT release week.
+
+    The CFTC COT report covers positions as of a TUESDAY settlement and is
+    published the following Friday. Every pick that fires within the same
+    publication week is a RE-EMISSION of one weekly release, not a new trade.
+
+    Dedup key = ISO year-week of the Tuesday whose report period the pick
+    belongs to. We snap the entry date back to the most recent Tuesday
+    (Monday is treated as belonging to the prior week's Tuesday release,
+    since the report is not refreshed until the next Friday). Returns a
+    stable string like "2026-W18" so trades inside one Tue->Mon cycle
+    collapse to a single release.
+    """
+    d = entry_dt.date() if isinstance(entry_dt, datetime) else entry_dt
+    # weekday(): Mon=0 .. Sun=6 ; Tuesday=1. Snap back to the latest Tuesday.
+    days_since_tuesday = (d.weekday() - 1) % 7
+    release_tuesday = d - timedelta(days=days_since_tuesday)
+    iso_year, iso_week, _ = release_tuesday.isocalendar()
+    return f"{iso_year}-W{iso_week:02d}"
+
+
+def dedupe_by_release_week(closed_rows):
+    """Collapse over-emitted picks to ONE trade per unique CFTC release week.
+
+    Same weekly COT signal re-fires hourly across multiple days; only the
+    FIRST chronological pick of each (release_week) cycle is the canonical
+    trade. Returns the deduped list sorted oldest-first, each row annotated
+    with its 'release_week' key.
+
+    This is the over-emission fix from
+    reports/cot_paper_pilot_overemission_falsified_20260513.md.
+    """
+    annotated = []
+    for r in closed_rows:
+        entry_dt = _parse_entry_dt(r.get("created_at"))
+        if entry_dt is None:
+            # No usable timestamp -> cannot assign a release week; keep as its
+            # own singleton so it is neither dropped nor merged spuriously.
+            week = f"UNKNOWN::{r.get('id')}"
+        else:
+            week = cot_release_week_key(entry_dt)
+        annotated.append((entry_dt or datetime.max, week, r))
+    # Sort oldest-first so "first chronological pick" is well-defined.
+    annotated.sort(key=lambda t: t[0])
+    seen = {}
+    for entry_dt, week, r in annotated:
+        if week not in seen:
+            r = dict(r)
+            r["release_week"] = week
+            seen[week] = r
+    # Return oldest-first.
+    return sorted(seen.values(),
+                  key=lambda r: _parse_entry_dt(r.get("created_at")) or datetime.max)
+
+
 def compute_paper_pnl(rows, base_price_usd_per_lb: float = 0.70):
-    """For each closed row compute paper-pilot P&L in USD per 1 contract.
+    """For each UNIQUE COT release compute paper-pilot P&L in USD per 1 contract.
 
     Approximation: pnl_pct × current price × contract_size.
+
+    OVER-EMISSION FIX (2026-05-13): the raw rows over-count each weekly CFTC
+    release ~20x (same signal re-fired hourly). We deduplicate to one trade
+    per release week BEFORE computing n_total / wr_pct / cum_pnl so the
+    headline reflects real signal cycles, not scanner cadence. See
+    reports/cot_paper_pilot_overemission_falsified_20260513.md.
     """
-    closed = [r for r in rows if r["status"] in ("WON", "LOST", "WIN", "LOSS", "TP_HIT", "SL_HIT")]
-    won = [r for r in closed if r["status"] in ("WON", "WIN", "TP_HIT")]
-    lost = [r for r in closed if r["status"] in ("LOST", "LOSS", "SL_HIT")]
+    raw_closed = [r for r in rows if r["status"] in ("WON", "LOST", "WIN", "LOSS", "TP_HIT", "SL_HIT")]
+    n_raw_emissions = len(raw_closed)
+
+    # DEDUPE: one canonical trade per unique CFTC weekly release.
+    closed = dedupe_by_release_week(raw_closed)
 
     notional_usd = base_price_usd_per_lb * CONTRACT_NOTIONAL_LBS  # ~$35,000
 
@@ -115,6 +220,7 @@ def compute_paper_pnl(rows, base_price_usd_per_lb: float = 0.70):
             n_losses += 1
         trades.append({
             "id": r.get("id"),
+            "release_week": r.get("release_week"),
             "status": r["status"],
             "direction": r.get("direction"),
             "entry_price": float(r.get("entry_price") or 0.0),
@@ -127,7 +233,7 @@ def compute_paper_pnl(rows, base_price_usd_per_lb: float = 0.70):
             "closed_at": str(r.get("closed_at") or ""),
         })
 
-    n_total = len(closed)
+    n_total = len(closed)  # unique COT release weeks (deduped)
     wr = (n_wins * 100.0 / n_total) if n_total else 0.0
     avg_pnl_net = (cum_pnl / n_total) if n_total else 0.0
 
@@ -140,6 +246,12 @@ def compute_paper_pnl(rows, base_price_usd_per_lb: float = 0.70):
         "avg_pnl_per_trade_usd": round(avg_pnl_net, 2),
         "expected_per_trade_low_usd": EXPECTED_NET_PER_TRADE_USD_LOW,
         "expected_per_trade_high_usd": EXPECTED_NET_PER_TRADE_USD_HIGH,
+        # Over-emission accounting: n_total is unique releases; n_raw_emissions
+        # is the pre-dedup re-emission count. ratio >> 1 == over-emission.
+        "n_unique_releases": n_total,
+        "n_raw_emissions": n_raw_emissions,
+        "over_emission_ratio": round(n_raw_emissions / n_total, 2) if n_total else None,
+        "dedup_basis": "one trade per unique CFTC COT release week (Tue report period)",
         "trades": trades,
     }
 
@@ -179,6 +291,53 @@ def graduation_gate_verdict(stats: dict, min_trades: int = 4) -> dict:
     }
 
 
+def gate_tier_and_dsr(stats: dict) -> dict:
+    """Gate the institutional tier + DSR on the DEDUPED unique-release count.
+
+    The headline TIER_1_RENAISSANCE / DSR 1.0 was an over-emission artifact:
+    it was computed on ~101 re-emissions of only 5 real CFTC releases. A tier
+    that strong (and DSR=1.0) MUST NOT be emitted on n<20 unique releases.
+
+    Returns the tier string, dsr value (null on insufficient n), and a
+    self-documenting note pointing at the falsification reports.
+    """
+    n = stats["n_total"]  # unique COT release weeks
+    if n < MIN_UNIQUE_RELEASES_FOR_TIER:
+        return {
+            "tier": INSUFFICIENT_N_TIER,
+            "dsr": None,
+            "dsr_note": (
+                f"DSR withheld: only {n} unique CFTC COT releases (need "
+                f">={MIN_UNIQUE_RELEASES_FOR_TIER}). The prior DSR=1.0 / "
+                "TIER_1_RENAISSANCE headline was an over-emission artifact "
+                "(~20x re-emission of the same weekly release inflated n and "
+                "WR). DSR=1.0 cannot be honestly emitted on this sample. See "
+                + " ; ".join(FALSIFICATION_REFS) + "."
+            ),
+            "tier_note": (
+                f"Tier downgraded to {INSUFFICIENT_N_TIER}: deduped "
+                f"n={n} < {MIN_UNIQUE_RELEASES_FOR_TIER} unique releases."
+            ),
+        }
+    # n>=20 unique releases: a tier may be assigned, but DSR still requires an
+    # honest recomputation on the deduped series (out of scope for this
+    # paper-pilot tracker), so emit null until that is wired.
+    return {
+        "tier": "TIER_PENDING_DEDUPED_DSR",
+        "dsr": None,
+        "dsr_note": (
+            f"{n} unique releases meets the n-floor; DSR must be recomputed "
+            "on the deduped release series before a tier is asserted. Prior "
+            "DSR=1.0 was computed on over-emitted data and is void. See "
+            + " ; ".join(FALSIFICATION_REFS) + "."
+        ),
+        "tier_note": (
+            f"n={n} unique releases >= floor; tier held PENDING honest "
+            "deduped DSR/PF/Sharpe recompute."
+        ),
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--window-days", type=int, default=28,
@@ -205,15 +364,22 @@ def main():
 
     stats = compute_paper_pnl(rows, args.base_price)
     gate = graduation_gate_verdict(stats)
+    tier_gate = gate_tier_and_dsr(stats)
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "strategy_name": "cot_positioning",
         "symbol": "CT=F",
         "asset_class": "COMMODITY",
-        "tier": "TIER_1_RENAISSANCE",
-        "dsr": 1.0000,
-        "evidence_source": "anti_overfit_audit DSR + Agent A DB probe + Antigravity audit",
+        # tier + dsr are GATED on deduped unique-release count. The historical
+        # TIER_1_RENAISSANCE / DSR 1.0 headline was an over-emission artifact;
+        # see falsification_refs below.
+        "tier": tier_gate["tier"],
+        "dsr": tier_gate["dsr"],
+        "dsr_note": tier_gate["dsr_note"],
+        "tier_note": tier_gate["tier_note"],
+        "falsification_refs": FALSIFICATION_REFS,
+        "evidence_source": "deduped paper-pilot ledger (one trade per CFTC COT release week)",
         "contract_spec": {
             "exchange": "ICE Futures US",
             "size_lbs": CONTRACT_NOTIONAL_LBS,

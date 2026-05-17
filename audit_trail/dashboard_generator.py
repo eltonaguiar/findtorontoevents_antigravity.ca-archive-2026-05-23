@@ -5747,7 +5747,8 @@ def enrich_health_with_recent_window(
         if not ac:
             continue
         outc = (r.get("_outcome") or r.get("status") or "").upper()
-        if outc not in ("WIN", "LOSS"):
+        # Accept both WIN/LOSS (_outcome field) and WON/LOST (status field).
+        if outc not in ("WIN", "WON", "LOSS", "LOST"):
             continue
         ts = _parse_ts(r.get("timestamp") or r.get("close_time"))
         if ts is None or ts < cutoff:
@@ -5758,7 +5759,7 @@ def enrich_health_with_recent_window(
             pnl = float(r.get("pnl_pct", 0) or 0)
         except (TypeError, ValueError):
             pnl = 0.0
-        if outc == "WIN":
+        if outc in ("WIN", "WON"):
             slot["wins"] += 1
             slot["win_pnl"] += abs(pnl)
         else:
@@ -13701,7 +13702,31 @@ def generate():
 
     # Use metric-grade closed trades for WR/PnL, but also pass the full shadow
     # closed bucket so auto-expired rows still show up as excluded transparency counts.
-    systems = collect_system_stats(active, closed, all_closed_including_expired)
+    # D2 fix (reports/crypto_edge_artifact_audit_2026_05_17.md): the systems[]
+    # leaderboard was built from the RAW closed ledger, which double-counts
+    # mirrored trades — inflating per-source PF (e.g. aggregated_picks showed
+    # systems[] PF ~4.5 vs its true deduped PF ~0.53). Dedupe on
+    # (symbol, direction, entry, pnl) first — same key as the headline-stats
+    # dedup below (~line 13794).
+    _seen_sys: set = set()
+    _closed_for_systems = []
+    # D2 review fix: validity-filter BEFORE dedup. Deduping raw `closed`
+    # first lets a breakeven / RESOLVE_FAILED row consume a dedup key and
+    # suppress a legitimate pick with the same (symbol,dir,entry,pnl) key.
+    # Matches the headline-stats ordering (_filter_valid_resolved_picks
+    # then dedup) used ~line 13822.
+    for _p in _filter_valid_resolved_picks(closed):
+        _k = (
+            str(_p.get("symbol", "")).upper(),
+            str(_p.get("direction", "") or _p.get("signal_type", "")).upper()[:1],
+            round(float(_p.get("entry_price", 0) or 0), 6),
+            round(float(_p.get("pnl_pct", 0) or 0), 4),
+        )
+        if _k in _seen_sys:
+            continue
+        _seen_sys.add(_k)
+        _closed_for_systems.append(_p)
+    systems = collect_system_stats(active, _closed_for_systems, all_closed_including_expired)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)

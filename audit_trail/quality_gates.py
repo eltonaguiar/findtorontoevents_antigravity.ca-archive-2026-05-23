@@ -1299,6 +1299,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # Portfolio optimization kills (2026-03-29 analysis)
     # Data: quan_engine_position 0% WR, 13/13 SL exits, TAOUSDT only
     "quan_engine_scalp",  # 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss
+    # Investigation doc: reports/quan_engine_scalp_investigation_2026-05-17.md
+    # SCHEDULED AUTOPSY 2026-05-24: full family autopsy (quan_engine base + position) after MySQL
+    # ghost-row purge completes (655k stale rows — PA console action pending). Fresh data needed
+    # for valid resolved_n computation. Current closed_picks.json coverage: 0 rows post-purge.
     "quan_engine",           # 2026-05-06 P0-B: 0 closed + 0 active — proactively blocked
     "quan_engine_position",  # 0% WR, -$995, 100% SL exits
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
@@ -2522,6 +2526,12 @@ BLOCKED_DIRECTION_TRIPLES = {
     # SHORT = USDJPY=X n=109, WR=71%, PF=3.61 (T1 edge — keep)
     # Direction gap: 29pp WR difference with n=60 LONG confirms mutation block.
     ("FOREX", "cta_cross_asset_tsmom", "LONG"),
+    # 2026-05-17 COMMODITY cta_cross_asset_tsmom direction autopsy:
+    # LONG n=24, WR=0%, PF=0.00 (complete wipeout); SHORT n=47, WR=19%, PF=0.39
+    # Both directions are losers — COT strategies (WR 75-80%, PF 4.5-5.0) carry COMMODITY edge.
+    # Kill both directions to isolate T1 COT performance.
+    ("COMMODITY", "cta_cross_asset_tsmom", "LONG"),
+    ("COMMODITY", "cta_cross_asset_tsmom", "SHORT"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
