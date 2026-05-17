@@ -13701,7 +13701,26 @@ def generate():
 
     # Use metric-grade closed trades for WR/PnL, but also pass the full shadow
     # closed bucket so auto-expired rows still show up as excluded transparency counts.
-    systems = collect_system_stats(active, closed, all_closed_including_expired)
+    # D2 fix (reports/crypto_edge_artifact_audit_2026_05_17.md): the systems[]
+    # leaderboard was built from the RAW closed ledger, which double-counts
+    # mirrored trades — inflating per-source PF (e.g. aggregated_picks showed
+    # systems[] PF ~4.5 vs its true deduped PF ~0.53). Dedupe on
+    # (symbol, direction, entry, pnl) first — same key as the headline-stats
+    # dedup below (~line 13794).
+    _seen_sys: set = set()
+    _closed_for_systems = []
+    for _p in closed:
+        _k = (
+            str(_p.get("symbol", "")).upper(),
+            str(_p.get("direction", "") or _p.get("signal_type", "")).upper()[:1],
+            round(float(_p.get("entry_price", 0) or 0), 6),
+            round(float(_p.get("pnl_pct", 0) or 0), 4),
+        )
+        if _k in _seen_sys:
+            continue
+        _seen_sys.add(_k)
+        _closed_for_systems.append(_p)
+    systems = collect_system_stats(active, _closed_for_systems, all_closed_including_expired)
     portfolios = collect_portfolios()
     audit_events = collect_audit_events(50)
     filter_events = collect_filter_log(50)
