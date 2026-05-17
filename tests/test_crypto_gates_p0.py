@@ -243,6 +243,16 @@ class TestM037CryptoMlScoreFloor:
         pick = _crypto_pick(ml_score=0.0)
         assert passes_active_gate(pick) is True
 
+    def test_very_low_nonzero_ml_score_blocked(self, monkeypatch):
+        """ml_score=0.001 is a real (very low) model output and MUST be blocked.
+        Only exact zero is "not populated" — any positive score is evaluated
+        against the 0.65 floor and blocked if below it. This pins the boundary:
+        > 0 passes to the floor check; 0 itself is skipped."""
+        _env_flags_isolate_p0(monkeypatch)
+        monkeypatch.setenv("CRYPTO_ML_SCORE_GATE_ENABLED", "1")
+        pick = _crypto_pick(ml_score=0.001)
+        assert passes_active_gate(pick) is False
+
     def test_gate_disabled_by_env_allows_low_ml_score(self, monkeypatch):
         """Kill-switch CRYPTO_ML_SCORE_GATE_ENABLED=0 must allow ml_score < 0.65."""
         _env_flags_isolate_p0(monkeypatch)

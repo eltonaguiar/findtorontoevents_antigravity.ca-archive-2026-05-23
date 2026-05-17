@@ -6144,6 +6144,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 # Treat ml_score=0 as "not populated" — a probability model
                 # never outputs exactly 0.0 for a real pick; zero is the default
                 # fill value for picks whose source doesn't emit ml_score yet.
+                # We use > 0 (not > epsilon) so any real non-zero score (e.g.
+                # 0.001) IS evaluated against the floor and blocked if below it.
                 if _m037_ml is not None and _m037_ml > 0:
                     try:
                         from alpha_engine.config import MIN_ML_SCORE_CRYPTO as _m037_floor
