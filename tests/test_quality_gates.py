@@ -1829,6 +1829,23 @@ class TestBlockedDirectionTriples:
                 f"combined_confidence_strategy LONG must be blocked for {ac}"
             )
 
+    def test_cta_commodity_momentum_term_both_directions_blocked(self):
+        for direction in ("LONG", "SHORT"):
+            assert ("COMMODITY", "cta_commodity_momentum_term", direction) in self._triples(), (
+                f"cta_commodity_momentum_term {direction} must be blocked for COMMODITY "
+                f"(pending_spa_scan: n=11, WR=0%, avg=-3.55%)"
+            )
+
+    def test_ml_enhanced_15m_d_short_blocked(self):
+        # 2026-05-17 P1-1: n=12 WR=17% on SELL direction — below 50% floor.
+        for strat in (
+            "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+            "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+        ):
+            assert ("CRYPTO", strat, "SHORT") in self._triples(), (
+                f"{strat} SHORT must be blocked (n=12 WR=17%)"
+            )
+
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""
         from audit_trail import quality_gates as qg

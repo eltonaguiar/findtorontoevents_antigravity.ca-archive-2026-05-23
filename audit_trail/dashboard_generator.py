@@ -46,7 +46,7 @@ except Exception:  # pragma: no cover - optional import
     _HAS_MONEY_READY = False
 
 try:
-    from tools.pending_spa_scan import scan_pending_spa as _scan_pending_spa
+    from tools.pending_spa_scan import get_pending_spa_alerts as _get_pending_spa_alerts
     _HAS_PENDING_SPA = True
 except Exception:  # pragma: no cover - optional import
     _HAS_PENDING_SPA = False
@@ -15951,7 +15951,7 @@ def generate():
         # ── Pre-SPA governance: strategies with 5≤n<20 (below SPA testability) ──
         # Surfaces early warning alerts before SPA can formally decide.
         # Fail-open: {} when tools.pending_spa_scan unavailable.
-        "pending_spa_alerts": _scan_pending_spa() if _HAS_PENDING_SPA else {},
+        "pending_spa_alerts": _get_pending_spa_alerts() if _HAS_PENDING_SPA else {},
     }
 
     # Write payload

@@ -2546,6 +2546,16 @@ BLOCKED_DIRECTION_TRIPLES = {
     ("CRYPTO", "combined_confidence_strategy", "LONG"),
     ("EQUITY", "combined_confidence_strategy", "LONG"),
     ("COMMODITY", "combined_confidence_strategy", "LONG"),
+    # 2026-05-17 cta_commodity_momentum_term direction autopsy (pending_spa_scan):
+    # n=11, WR=0%, PF=0.00, avg=-3.55% — both directions losing. Pre-SPA kill.
+    # Re-evaluate after n=20+ (est. 9 more picks). Binomial p<0.001 for WR=0 at n=11.
+    ("COMMODITY", "cta_commodity_momentum_term", "LONG"),
+    ("COMMODITY", "cta_commodity_momentum_term", "SHORT"),
+    # 2026-05-17 P1-1: ml_enhanced_*USDT_15m_D direction autopsy (closed_picks.json):
+    # Both strategies emit SELL only. BTCUSDT n=12 WR=17% avg=-0.07%; ADAUSDT n=12 WR=17% avg=-0.09%.
+    # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
+    ("CRYPTO", "ml_enhanced_BTCUSDT_15m_D_ensemble_stack", "SHORT"),
+    ("CRYPTO", "ml_enhanced_ADAUSDT_15m_D_ensemble_stack", "SHORT"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.

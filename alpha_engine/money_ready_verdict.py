@@ -49,7 +49,7 @@ GATES_PATH = REPO_ROOT / "audit_trail/quality_gates.py"
 
 # Tier-2 floors per PERFORMANCE_CHARTER.md
 MIN_N_CLASS = 50          # minimum resolved picks for a class verdict
-MIN_WR = 0.50             # win-rate floor (generic)
+MIN_WR = 0.55             # win-rate floor (default — COMMODITY/FOREX/FUTURES/ETF/BOND)
 MIN_PF = 1.5              # profit-factor floor
 DSR_THRESHOLD = 0.95      # DSR probability threshold
 PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfit prob)
@@ -59,23 +59,39 @@ MIN_STRATEGIES_FOR_PBO = 5
 SPA_ALPHA = 0.10          # family-wise alpha for SPA (looser than per-strategy 0.05)
 MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
 
-# Asset-class-specific WR floors (swarm Q1 recommendation 2026-05-17).
-# EQUITY institutional benchmarks accept 52% as viable (lower WR compensated by PF≥1.5+).
-# All other classes default to MIN_WR=50%.
-MIN_WR_BY_CLASS: dict[str, float] = {
+# Per-class WR floor for _verdict() — institutional benchmarks vary by asset class.
+# EQUITY: 52% (hedge-fund T2 floor per PERFORMANCE_CHARTER.md)
+# CRYPTO: 50% (high-volume, lower margin strategies — compensated by PF threshold)
+# Default (COMMODITY/FOREX/ETF/BOND/FUTURES): 55% (stricter institutional floor)
+CLASS_WR_FLOORS: dict[str, float] = {
     "EQUITY": 0.52,
+    "CRYPTO": 0.50,
 }
+# Alias for backwards compat with older callers that referenced MIN_WR_BY_CLASS
+MIN_WR_BY_CLASS = CLASS_WR_FLOORS
+DEFAULT_WR_FLOOR: float = MIN_WR
 
 
 # ---------------------------------------------------------------------------
 # Data loading (shared with whites_reality_check.py, deflated_sharpe.py)
 # ---------------------------------------------------------------------------
 
-def _load_blocked() -> set[str]:
+def _load_blocked(asset_class: str = "") -> set[str]:
+    """Return set of blocked strategy names.
+
+    Reads from:
+    - BLOCKED_SOURCE_SYSTEMS / BLOCKED_STRATEGIES (global strategy blocks)
+    - BLOCKED_ASSET_STRATEGY_PAIRS (per-class blocks, filtered by asset_class when given)
+
+    Including BLOCKED_ASSET_STRATEGY_PAIRS prevents closed historical picks from
+    killed strategies inflating gross_loss in per-class PF/WR calculations.
+    """
     blocked: set[str] = set()
     if not GATES_PATH.exists():
         return blocked
     text = GATES_PATH.read_text(encoding="utf-8", errors="replace")
+
+    # Pass 1: global blocks (BLOCKED_SOURCE_SYSTEMS, BLOCKED_STRATEGIES)
     in_block = False
     for line in text.splitlines():
         s = line.strip()
@@ -89,6 +105,27 @@ def _load_blocked() -> set[str]:
                 name = s.split('"')[1] if '"' in s else s.split("'")[1]
                 if name:
                     blocked.add(name)
+
+    # Pass 2: BLOCKED_ASSET_STRATEGY_PAIRS — tuples of (asset_class, strategy)
+    # Include strategies blocked for this specific asset class.
+    in_pairs = False
+    ac_upper = asset_class.upper() if asset_class else ""
+    for line in text.splitlines():
+        s = line.strip()
+        if "BLOCKED_ASSET_STRATEGY_PAIRS" in s and "=" in s:
+            in_pairs = True
+        elif in_pairs:
+            if s.startswith("}") or (s.startswith("]") and "BLOCKED" not in s):
+                in_pairs = False
+                continue
+            # Match lines like: ("CRYPTO", "ml_enhanced_APEUSDT_1d_D_ensemble_stack"),
+            if s.startswith("(") and ',' in s:
+                parts = [p.strip().strip("\"'(),") for p in s.split(",")]
+                if len(parts) >= 2:
+                    pair_ac = parts[0].strip("(\"'")
+                    pair_strat = parts[1].strip("\"')")
+                    if pair_strat and (not ac_upper or pair_ac.upper() == ac_upper):
+                        blocked.add(pair_strat)
     return blocked
 
 
@@ -118,14 +155,29 @@ def _resolved(picks: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _class_stats(picks: list[dict]) -> dict[str, dict]:
-    blocked = _load_blocked()
+    # Build per-class blocked sets to exclude both globally blocked strategies
+    # AND per-class blocked pairs (BLOCKED_ASSET_STRATEGY_PAIRS).
+    # Without this, killed strategies inflate gross_loss in PF calculations.
+    global_blocked = _load_blocked()  # no asset_class = global blocks only
     by_class: dict[str, list[dict]] = defaultdict(list)
     for p in _resolved(picks):
         strat = p.get("strategy") or p.get("source_system") or ""
-        if strat in blocked:
-            continue
         ac = str(p.get("asset_class") or "UNKNOWN").upper()
+        if strat in global_blocked:
+            continue
         by_class[ac].append(p)
+
+    # Second pass: filter per-class blocks from BLOCKED_ASSET_STRATEGY_PAIRS
+    class_blocked: dict[str, set[str]] = {}
+    filtered_by_class: dict[str, list[dict]] = defaultdict(list)
+    for ac, ps in by_class.items():
+        if ac not in class_blocked:
+            class_blocked[ac] = _load_blocked(asset_class=ac)
+        for p in ps:
+            strat = p.get("strategy") or p.get("source_system") or ""
+            if strat not in class_blocked[ac]:
+                filtered_by_class[ac].append(p)
+    by_class = filtered_by_class
 
     stats: dict[str, dict] = {}
     for ac, ps in by_class.items():
