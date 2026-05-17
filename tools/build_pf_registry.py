@@ -49,11 +49,43 @@ SCHEMA_VERSION = "1.0.0"
 # ---------------------------------------------------------------------------
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SOURCE_FILES = [
+# Fallback list — used only if JSON_PICK_SOURCES cannot be imported from the
+# dashboard generator. The canonical list is JSON_PICK_SOURCES itself, so the
+# registry ingests EXACTLY the closed-pick ledgers the /audit verdict reads.
+_FALLBACK_SOURCE_FILES = [
     "alpha_engine/data/closed_picks.json",
     "alpha_engine/data/closed_picks_fast.json",
     "battleground/data/closed_picks.json",
 ]
+
+
+def _resolve_source_files() -> tuple[list, bool]:
+    """Return (closed_pick_paths, canonical). When canonical is True the list
+    came from dashboard_generator.JSON_PICK_SOURCES — i.e. the registry input
+    is provably identical to the /audit verdict input. When False the import
+    failed and the static fallback (3 files) is used, so registry numbers are
+    NOT reconcilable with the dashboard and a warning is emitted."""
+    try:
+        sys.path.insert(0, REPO_ROOT)
+        from audit_trail.dashboard_generator import (  # type: ignore
+            JSON_PICK_SOURCES,
+        )
+        paths, seen = [], set()
+        for entry in JSON_PICK_SOURCES:
+            # entries are (system_name, active_path, closed_path)
+            closed = entry[2] if len(entry) >= 3 else None
+            if closed and closed not in seen:
+                seen.add(closed)
+                paths.append(closed)
+        if paths:
+            return paths, True
+    except Exception as exc:  # noqa: BLE001 — fail-open by design
+        print("WARN: JSON_PICK_SOURCES unavailable (%s); using 3-file fallback "
+              "— registry will NOT reconcile to /audit" % exc, file=sys.stderr)
+    return list(_FALLBACK_SOURCE_FILES), False
+
+
+SOURCE_FILES, SOURCE_FILES_CANONICAL = _resolve_source_files()
 
 OUTPUT_FILE = "audit_dashboard/data/pf_registry.json"
 
@@ -74,6 +106,45 @@ ENTRY_PRICE_ROUND = 2
 
 # Statuses that represent a genuinely closed/resolved pick.
 CLOSED_STATUSES = {"CLOSED", "WON", "LOST", "LOSS", "EXPIRED", "WIN"}
+
+
+# ---------------------------------------------------------------------------
+# Verdict policy — strategies/sources excluded from the *policy-clean* view.
+# These mirror the filters the /audit asset_class_health verdict applies
+# (PERMANENTLY_KILLED_STRATEGIES + BLOCKED_SOURCE_SYSTEMS). Without this the
+# registry's raw/dedup numbers are NOT comparable to the dashboard verdict —
+# registry CRYPTO PF includes ~5.9k quan_engine rows the dashboard drops.
+# Loaded best-effort; an import failure just yields an empty policy set
+# (policy-clean view then equals the dedup view).
+# ---------------------------------------------------------------------------
+def _load_policy_excluded() -> set:
+    excluded: set = set()
+    try:
+        sys.path.insert(0, REPO_ROOT)
+        from audit_trail.quality_gates import (  # type: ignore
+            PERMANENTLY_KILLED_STRATEGIES,
+            BLOCKED_SOURCE_SYSTEMS,
+        )
+        for s in PERMANENTLY_KILLED_STRATEGIES:
+            excluded.add(str(s).lower())
+        for s in BLOCKED_SOURCE_SYSTEMS:
+            excluded.add(str(s).lower())
+    except Exception as exc:  # noqa: BLE001 — fail-open by design
+        print("WARN: policy set unavailable (%s); policy-clean == dedup view"
+              % exc, file=sys.stderr)
+    return excluded
+
+
+POLICY_EXCLUDED = _load_policy_excluded()
+
+
+def _is_policy_excluded(row) -> bool:
+    """True if the row's strategy OR source_system is verdict-excluded."""
+    if not POLICY_EXCLUDED:
+        return False
+    strat = str(row.get("strategy") or "").lower()
+    src = str(row.get("source_system") or "").lower()
+    return strat in POLICY_EXCLUDED or src in POLICY_EXCLUDED
 
 
 # ---------------------------------------------------------------------------
@@ -374,6 +445,12 @@ def main():
     raw_class = raw_by_class(rows)
     csd, css, cs, c = aggregate(kept)
 
+    # Policy-clean view: deduped rows MINUS verdict-excluded strategies/sources.
+    # This is the view that IS comparable to /audit asset_class_health.
+    kept_policy = [r for r in kept if not _is_policy_excluded(r)]
+    _, _, _, c_policy = aggregate(kept_policy)
+    dropped_policy = len(kept) - len(kept_policy)
+
     registry = {
         "schema_version": SCHEMA_VERSION,
         "generated_utc": _now_utc(),
@@ -383,6 +460,7 @@ def main():
             "artifacts. Consumers should READ this instead of recomputing PF."
         ),
         "source_files": source_meta,
+        "source_files_canonical": SOURCE_FILES_CANONICAL,
         "methodology": {
             "dedup_key": ["strategy(source_system|strategy)", "symbol",
                           "direction", "trade_date", "entry_price~%dp" % ENTRY_PRICE_ROUND],
@@ -403,12 +481,17 @@ def main():
             "closed_rows": cls["closed_count"],
             "after_flicker_filter": cls["sane_count"],
             "deduped_rows": len(kept),
+            "policy_clean_rows": len(kept_policy),
             "dropped_not_closed": cls["dropped_open"],
             "dropped_spot_flicker": cls["dropped_flicker"],
             "dropped_duplicate_reemissions": cls["dropped_dup"],
+            "dropped_policy_excluded": dropped_policy,
         },
+        "policy_excluded_count": len(POLICY_EXCLUDED),
+        "canonical_view": "by_asset_class_policy_clean",
         "by_asset_class_raw": raw_class,
         "by_asset_class": c,
+        "by_asset_class_policy_clean": c_policy,
         "by_asset_class_strategy": cs,
         "by_asset_class_strategy_symbol": css,
         "by_asset_class_strategy_date": csd,
@@ -425,21 +508,26 @@ def main():
     print("  schema_version: %s" % SCHEMA_VERSION)
     print("  raw rows: %d | closed: %d | deduped: %d" % (
         cls["raw_count"], cls["closed_count"], len(kept)))
-    print("  dropped: not-closed=%d  spot-flicker=%d  duplicate-reemission=%d" % (
-        cls["dropped_open"], cls["dropped_flicker"], cls["dropped_dup"]))
+    print("  dropped: not-closed=%d  spot-flicker=%d  duplicate-reemission=%d"
+          "  policy-excluded=%d" % (
+              cls["dropped_open"], cls["dropped_flicker"], cls["dropped_dup"],
+              dropped_policy))
     print()
     raw_map = {r["asset_class"]: r for r in raw_class}
-    print("  %-12s %10s %10s %8s %8s" % (
-        "ASSET_CLASS", "RAW_PF", "DEDUP_PF", "RAW_n", "DEDUP_n"))
+    policy_map = {r["asset_class"]: r for r in c_policy}
+    print("  %-12s %10s %10s %12s %8s %8s" % (
+        "ASSET_CLASS", "RAW_PF", "DEDUP_PF", "POLICY_PF", "RAW_n", "POL_n"))
     for r in c:
         ac = r["asset_class"]
         rr = raw_map.get(ac, {})
-        print("  %-12s %10s %10s %8s %8s" % (
+        pp = policy_map.get(ac, {})
+        print("  %-12s %10s %10s %12s %8s %8s" % (
             ac,
             rr.get("profit_factor", "-"),
             r.get("profit_factor", "-"),
+            pp.get("profit_factor", "-"),
             rr.get("n", "-"),
-            r.get("n", "-"),
+            pp.get("n", "-"),
         ))
 
     # COMMODITY multi_asset_cot / CT=F sanity check (signal-level, per report)
