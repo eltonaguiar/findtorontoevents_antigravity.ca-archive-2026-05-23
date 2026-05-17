@@ -5493,6 +5493,85 @@ def _build_smart_gate_failure_histogram(active_picks: list) -> dict:
     return out
 
 
+def _registry_backed_ac_breakdown():
+    """M-067: build an `ac_breakdown` dict from the canonical pf_registry.json
+    (net, policy-clean view) so `compute_asset_class_health` reads ONE source
+    of truth instead of recomputing PF/WR independently.
+
+    Gated by env `AUDIT_HEALTH_SOURCE` — only active when set to "registry"
+    (default "recompute" keeps the legacy in-generator path). Returns None on
+    ANY fail-open trigger; the caller then falls back to the recompute:
+      - flag not set to "registry"
+      - pf_registry.json missing / unreadable / bad JSON
+      - schema_version missing
+      - source_files_canonical is False (registry not reconcilable to /audit)
+      - registry is STALE (generated before the closed-pick ledger's mtime)
+      - the net policy-clean view is missing or empty
+
+    The returned dict is shape-compatible with what compute_asset_class_health
+    consumes (wins / losses / win_rate / pnl / profit_factor) so the status,
+    tier and sizing logic inside that function is untouched.
+    """
+    import json as _json
+    import time as _time
+    from datetime import datetime as _dt, timezone as _tz
+
+    if os.environ.get("AUDIT_HEALTH_SOURCE", "recompute").strip().lower() != "registry":
+        return None
+    try:
+        _repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        _reg_path = os.path.join(_repo, "audit_dashboard", "data", "pf_registry.json")
+        if not os.path.isfile(_reg_path):
+            log.warning("M-067: pf_registry.json missing — fallback to recompute")
+            return None
+        with open(_reg_path, "r", encoding="utf-8") as _fh:
+            reg = _json.load(_fh)
+        if not reg.get("schema_version"):
+            log.warning("M-067: pf_registry.json has no schema_version — fallback")
+            return None
+        if not reg.get("source_files_canonical", False):
+            log.warning("M-067: pf_registry built from fallback sources "
+                        "(not reconcilable) — fallback to recompute")
+            return None
+        # Staleness: registry must be newer than the main closed-pick ledger.
+        _gen = reg.get("generated_utc")
+        _ledger = os.path.join(_repo, "alpha_engine", "data", "closed_picks.json")
+        if _gen and os.path.isfile(_ledger):
+            try:
+                _gen_ts = _dt.strptime(_gen, "%Y-%m-%dT%H:%M:%SZ").replace(
+                    tzinfo=_tz.utc).timestamp()
+                if _gen_ts < os.path.getmtime(_ledger) - 60:
+                    log.warning("M-067: pf_registry.json is STALE (generated "
+                                "%s, older than closed_picks.json) — fallback", _gen)
+                    return None
+            except (ValueError, OSError):
+                pass
+        net_view = reg.get("by_asset_class_policy_clean_net") or []
+        if not net_view:
+            log.warning("M-067: pf_registry net view empty — fallback")
+            return None
+        out: dict[str, dict] = {}
+        for row in net_view:
+            ac = str(row.get("asset_class") or "").upper()
+            if not ac or ac == "UNKNOWN":
+                continue
+            out[ac] = {
+                "wins": int(row.get("wins") or 0),
+                "losses": int(row.get("losses") or 0),
+                "win_rate": float(row.get("win_rate_pct") or 0.0),
+                "pnl": float(row.get("total_pnl_pct") or 0.0),
+                "profit_factor": row.get("profit_factor"),
+            }
+        if not out:
+            return None
+        log.info("M-067: asset_class_health SOURCED FROM pf_registry.json "
+                 "(net policy-clean view, %d classes)", len(out))
+        return out
+    except Exception as exc:  # noqa: BLE001 — fail-open by design
+        log.warning("M-067: registry-backed breakdown failed (%s) — fallback", exc)
+        return None
+
+
 def compute_asset_class_health(ac_breakdown: dict) -> dict:
     """Min-N aware health labels per asset class for dashboard UI.
 
@@ -14447,7 +14526,17 @@ def generate():
         del b["win_pnl"]
         del b["loss_pnl"]
 
-    asset_class_health = compute_asset_class_health(ac_breakdown)
+    # M-067: prefer the canonical pf_registry.json (net, policy-clean) as the
+    # single source of truth. _registry_backed_ac_breakdown() returns None —
+    # and we fall back to the in-generator recompute — unless AUDIT_HEALTH_SOURCE
+    # is "registry" AND the registry is present, canonical and fresh. The
+    # locally-built ac_breakdown is still computed above because ac_sym_pnl /
+    # ac_strat_pnl feed the concentration disclosure block below.
+    _registry_breakdown = _registry_backed_ac_breakdown()
+    if _registry_breakdown is not None:
+        asset_class_health = compute_asset_class_health(_registry_breakdown)
+    else:
+        asset_class_health = compute_asset_class_health(ac_breakdown)
 
     # 2026-05-12 P0-#2: per-class symbol concentration disclosure.
     # WARN default at share>=0.70; BLOCK opt-in via env at share>=0.85.

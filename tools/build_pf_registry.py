@@ -372,8 +372,22 @@ def _finalize(stat):
     return out
 
 
-def aggregate(kept_rows):
-    """Builds the granularities of PF/WR stats from deduped rows."""
+def _net_pnl(gross: float, asset_class: str) -> float:
+    """gross pnl_pct minus per-class round-trip slippage (M-069 fraction-unit
+    `deduct_slippage`). Fail-open to gross if charter_slippage is unavailable."""
+    try:
+        from alpha_engine.charter_slippage import deduct_slippage
+        return deduct_slippage(gross, asset_class)
+    except Exception:
+        return gross
+
+
+def aggregate(kept_rows, net: bool = False):
+    """Builds the granularities of PF/WR stats from deduped rows.
+
+    net=True deducts per-class round-trip slippage from each row's pnl before
+    aggregation — the real-money (net) view, comparable to the /audit verdict.
+    """
     by_class_strategy_date = defaultdict(_blank_stat)
     by_class_strategy_symbol = defaultdict(_blank_stat)
     by_class_strategy = defaultdict(_blank_stat)
@@ -384,7 +398,7 @@ def aggregate(kept_rows):
         strat = _strategy(r)
         sym = _norm(r.get("symbol"))
         td = _trade_date(r)
-        pnl = r["_pnl_pct"]
+        pnl = _net_pnl(r["_pnl_pct"], ac) if net else r["_pnl_pct"]
 
         _accumulate(by_class_strategy_date[(ac, strat, td)], pnl)
         _accumulate(by_class_strategy_symbol[(ac, strat, sym)], pnl)
@@ -449,6 +463,10 @@ def main():
     # This is the view that IS comparable to /audit asset_class_health.
     kept_policy = [r for r in kept if not _is_policy_excluded(r)]
     _, _, _, c_policy = aggregate(kept_policy)
+    # Net (real-money) policy-clean view: same rows, per-class round-trip
+    # slippage deducted (M-069). This is the canonical view a money-grade
+    # verdict reads — gross PF overstates edge that does not survive costs.
+    _, _, cs_policy_net, c_policy_net = aggregate(kept_policy, net=True)
     dropped_policy = len(kept) - len(kept_policy)
 
     registry = {
@@ -488,10 +506,14 @@ def main():
             "dropped_policy_excluded": dropped_policy,
         },
         "policy_excluded_count": len(POLICY_EXCLUDED),
-        "canonical_view": "by_asset_class_policy_clean",
+        "canonical_view": "by_asset_class_policy_clean_net",
+        "slippage_model": "alpha_engine.charter_slippage.deduct_slippage "
+                          "(M-069 fraction-unit round-trip bps)",
         "by_asset_class_raw": raw_class,
         "by_asset_class": c,
         "by_asset_class_policy_clean": c_policy,
+        "by_asset_class_policy_clean_net": c_policy_net,
+        "by_asset_class_strategy_policy_clean_net": cs_policy_net,
         "by_asset_class_strategy": cs,
         "by_asset_class_strategy_symbol": css,
         "by_asset_class_strategy_date": csd,
