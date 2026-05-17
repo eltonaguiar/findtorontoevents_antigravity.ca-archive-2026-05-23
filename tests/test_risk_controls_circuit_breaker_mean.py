@@ -182,3 +182,24 @@ def test_picks_with_none_pnl_pct_skipped():
     # Mean of -0.05 and -0.05 (None excluded) = -5%
     assert cb["realized_7d_pct"] == pytest.approx(-5.0, abs=0.01)
     assert cb["recent_closed_count"] == 3  # count includes None-pnl rows
+
+
+def test_none_exit_date_does_not_crash():
+    """Picks where exit_date key exists but has value None must not crash.
+
+    Issue #638: p.get("exit_date", "") returns None (not "") when the key is
+    present with value None; None >= "2026-xx-xx" raises TypeError. The fix
+    uses (p.get("exit_date") or "") to coerce None → "".
+    """
+    recent_date = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+    closed = [
+        {"exit_date": None, "closed_at": None, "pnl_pct": -0.05},   # None dates — must not crash
+        {"exit_date": recent_date, "pnl_pct": -0.05},                # valid pick in window
+    ]
+    # Must not raise TypeError
+    status = risk_controls.check_circuit_breaker(active_picks=[], closed_picks=closed)
+    cb = json.loads(risk_controls.CIRCUIT_BREAKER_PATH.read_text())
+
+    # Only the pick with a valid recent date should be counted
+    assert cb["recent_closed_count"] == 1
+    assert status in ("NORMAL", "WARNING", "EMERGENCY")
