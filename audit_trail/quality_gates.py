@@ -7109,9 +7109,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Default flipped ON (was "0") per user approval 2026-05-15: no FOREX
     # emissions until carry backtest achieves PF>1.0 / WR>45 / n>30.
     # Override: FOREX_HARD_DISABLE=0 to re-enable after carry ships.
+    #
+    # FOREX_COPYTRADER_ENABLE=1 (default OFF, shadow): bypasses this gate ONLY
+    # for source_system=multi_asset_copytrader — last-30d WR=64.7%, PF=1.87
+    # (2026-05-17 recovery; see reports/forex_copytrader_recovery_2026_05_17.md).
+    # Enable only after multi_asset_copytrader FOREX reaches n≥30 per-source.
+    _forex_bypass_src = str(pick.get("source_system") or "").strip().lower()
+    _forex_copytrader_exempt = (
+        os.environ.get("FOREX_COPYTRADER_ENABLE", "0") == "1"
+        and _forex_bypass_src == "multi_asset_copytrader"
+    )
     if str(asset_class).upper() == "FOREX" and _truthy(
         os.environ.get("FOREX_HARD_DISABLE"), "1"
-    ):
+    ) and not _forex_copytrader_exempt:
         pick["_hf_quality_gate_reason"] = "ns_e_forex_hard_disable"
         logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (NS-E rehab gate)")
         return False
