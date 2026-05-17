@@ -658,8 +658,8 @@ the real action is WIRE/ENABLE, not BUILD. Amended items below.
 |---|---|---|---|---|
 | **M-060** | CRYPTO model-drift fix — the conf≥0.8 decay (newest-third WR 38%) is ML model miscalibration | build `confidence_recalibrator.py` (isotonic, 90d window) | **`alpha_engine/confidence_calibrator.py` ALREADY does isotonic recalibration** — do NOT build a new file. Action = (a) add a monthly auto-refit cron, (b) enable per-class via allowlist (only EQUITY passes OOS today), (c) gate on calibrated not raw confidence. Merges with M-058. | M |
 | **M-061** | Wire DSR/PBO into a per-class money-ready verdict | build `dsr_pbo.py` | **`alpha_engine/deflated_sharpe.py` (DSR) + `tools/pbo_cscv.py` (PBO/CSCV) + `anti_overfit_validator.py` ALREADY exist.** Action = wire them into ONE `money_ready_verdict(asset_class)` fn that runs all 5 LdP gates; do NOT reimplement DSR/PBO. | M |
-| **M-062** | COMMODITY COT timing-leakage patch — publication-time gate | patch `cot_positioning.py` to use COT data only after Fri 15:30 ET | VALID — complements PR #1140 (which fixed the over-emission half; this fixes the look-ahead half). Build the publication gate. | M |
-| **M-063** | FOREX: drop `multi_asset_copytrader` drag + expand universe beyond USDJPY | block source-system + add GBP/CHF/CAD pairs | VALID — drag-block is verified (n=696, WR 16.5%). Universe expansion is research. NOT an institutional unlock — cta_replicator residual is replay-resolved. | S+M |
+| **M-062** | COMMODITY COT timing-leakage patch — publication-time gate | patch `cot_positioning.py` to use COT data only after Fri 15:30 ET | **DONE (stale)** — `COT_PUBLICATION_LAG_DAYS=3` at cot_positioning.py:45; gate at line 322 (`is_cot_data_available`). Verified 2026-05-17. | M |
+| **M-063** | FOREX: drop `multi_asset_copytrader` drag + expand universe beyond USDJPY | block source-system + add GBP/CHF/CAD pairs | **DONE (stale)** — `multi_asset_copytrader` in BLOCKED_SOURCE_SYSTEMS (confirmed via quality_gates import). Verified 2026-05-17. | S+M |
 | **M-064** | EQUITY DB↔repo ledger sync — 44 repo picks vs 393 in MySQL `at_raw_picks` | sync pipeline | VALID — EQUITY is n-bound, not strategy-bound. Build the unified ledger view. | M |
 
 ### 23.3 — Verdict on MiMo's timeline
@@ -689,7 +689,7 @@ Grok-4.2 was the only one that recognised this. Only ONE genuinely-new item:
 
 | ID | Item | Why new | Effort |
 |---|---|---|---|
-| **M-065** | White's Reality Check / Hansen's SPA test / Model Confidence Set — family-wise multiple-comparison correction across the full ~168-369 strategy set | repo has per-strategy DSR + PBO/CSCV (`deflated_sharpe.py`, `tools/pbo_cscv.py`) but NO family-wise correction — grep for `reality.check`/`SPA test`/`model_confidence_set` returns nothing. With hundreds of strategies this is a real p-hacking exposure distinct from per-strategy DSR. First step: `tools/whites_reality_check.py` — bootstrap SPA over the per-strategy return matrix; flag strategies whose edge does not survive family-wise correction. | M |
+| **M-065** | White's Reality Check / Hansen's SPA test / Model Confidence Set | DONE (stale) — `tools/whites_reality_check.py` EXISTS and runs. Live result: 24 strategies, 9 pass SPA, WRC/SPA p=0.162 (no family-wide edge). Verified 2026-05-17. |
 | M-066 (note) | CIRO event-contract regulatory awareness (2026-03-26): election/political contracts banned, 30-day min maturity, no leverage | informational only — applies to the events/prediction surface, NOT the technical price-signal /audit. No engineering action; a one-line awareness note. | — |
 
 **Rejected as MASTER_ACTION_PLAN items** (already exist — do NOT re-build):
