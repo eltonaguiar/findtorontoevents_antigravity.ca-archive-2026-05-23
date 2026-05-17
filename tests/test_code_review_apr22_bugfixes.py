@@ -228,6 +228,10 @@ class TestArchiveDedupGuard:
         # Use a small retention cap so we don't need 500+ picks to trigger archiving
         monkeypatch.setattr(fv_mod, "CLOSED_PICKS_RETENTION", 3)
         monkeypatch.setattr(fv_mod, "ARCHIVE_DEDUP_TAIL_LINES", 100)
+        # Disable A9 emitter-dedup so test picks with identical content are not
+        # collapsed before the archive/retention logic under test runs.
+        # (TestArchiveDedupGuard tests ARCHIVE dedup, not emitter dedup.)
+        monkeypatch.setenv("EMITTER_DEDUP", "0")
 
     @staticmethod
     def _make_pick(pick_id: str, symbol: str = "BTCUSDT", pnl: float = 1.0) -> dict:
