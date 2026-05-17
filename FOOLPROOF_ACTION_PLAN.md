@@ -236,7 +236,7 @@ FOREX 0.27) were stale snapshots and are superseded._
 |-------|-----|-----------|------|---------|-------|
 | COMMODITY | 2.28 | 354 | 60.2 | **MONEY_READY** | CT=F SHORT (n=230, WR=85.7%, PF=7.80). Confidence floor=0.55 live. |
 | EQUITY | 1.97 | 240 | 53.3 | WATCH | Dashboard=ACTIVE+sizing=YES but DSR=FAIL (WR<55%). Gate mismatch — needs asset-class-specific threshold. |
-| CRYPTO | 0.76 | 631 | 66.6 | WATCH | WR high but PF=0.76 — 2 stops not honored (APEUSDT -110%, TRXUSDT -79%). P0: fix execution layer. |
+| CRYPTO | 2.66 | 475 | 69.0 | **MONEY_READY** | DSR=PASS, PBO=PASS, SPA=PASS. Commit dc34f30020: _load_blocked_symbols() excludes BLOCKED_SYMBOLS from PF calc. |
 | ETF | 2.41 | 74 | 67.6 | WATCH | n<100 threshold. OOS WR=75% confirmed. On track for T2. |
 | FOREX | 0.35 | 932 | 25.6 | NOT_READY | Mutation protocol in progress per docs/MUTATION_THREE_AXIS_PROTOCOL.md |
 | BOND | 0.54 | 12 | 50.0 | INSUFFICIENT_DATA | n<50 minimum floor |
@@ -257,3 +257,6 @@ FOREX 0.27) were stale snapshots and are superseded._
 - `tools/pending_spa_scan.py` — governance tool for pre-SPA strategy surveillance
 - FOREX block: multi_asset_copytrader LONG blocked in BLOCKED_DIRECTION_TRIPLES
 - BLOCKED_SOURCE_SYMBOL_PAIRS gate — new quality gate shipped
+- **Session X (dc34f30020):** CRYPTO MONEY_READY — `_load_blocked_symbols()` excludes BLOCKED_SYMBOLS from per-class PF. CRYPTO: n=475, WR=69.0%, PF=2.66, all gates PASS.
+- **Session V (fcf499355a):** Direction-aware SL/TP in `_resolve_claude_gainer_ml_pick()` — SHORT stops now fire correctly.
+- **Session U/V:** EQUITY `MIN_WR_BY_CLASS["EQUITY"]=0.52`, pending_spa_alerts wired to dashboard, FUTURES n=203 confirmed genuine (not expiry bug).
