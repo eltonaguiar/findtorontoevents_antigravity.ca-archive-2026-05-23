@@ -48,7 +48,7 @@ Branch: `feat/hermes-symbol-blocks-2026-05-14` (this session). Main HEAD `80b513
 | M-025 | `overnight_intraday_reversal` EQUITY | synth Agent C #4 | EQUITY | M | none | PENDING | Implement against existing EQUITY pipeline |
 | M-026 | EQUITY day-of-week tilt (Tue/Wed long bias) | synth Agent B Kimi | EQUITY | S | none | PENDING | Env-flag opt-in DOW boost in score_booster |
 | M-027 | FUTURES Thursday short momentum (+2.56% n=9) | synth Agent B | FUTURES | S | none | PENDING | DOW gate; require n>30 before sizing |
-| M-028 | 15m timeframe quarantine (system-wide overfit-bait) | synth Agent D Bucket 2, DSR sidecar | gate | S | none | PENDING | Add to PROBATION set in config |
+| M-028 | 15m timeframe quarantine (system-wide overfit-bait) | synth Agent D Bucket 2, DSR sidecar | gate | S | none | DONE 2026-05-17 | Gate in passes_active_gate (TIMEFRAME_15M_GATE=1 enforce, =0 shadow default); whitelist via TIMEFRAME_15M_WHITELIST env; 5 tests in test_m028_15m_quarantine.py |
 | M-029 | Drift-pause auto-flip dry-run (Phase 4.1) | supreme_plan_next Bucket C#5 | risk | M | M-016 | PENDING | Coordinate w/ peer |
 | M-030 | last_signal_date in `systems` payload | supreme_plan_next Bucket D#4 | UX | S | none | PENDING | Field write in dashboard_generator |
 | M-031 | readiness.by_class payload (Codex state-machine fields) | supreme_plan_next Bucket D#1 | UX | S | none | PENDING | Add payload key + /audit consumer |
