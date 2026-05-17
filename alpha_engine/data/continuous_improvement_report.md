@@ -1,22 +1,22 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-17T21:01:38.948080+00:00
+Generated: 2026-05-17T23:01:25.569889+00:00
 
 ## Topline
 - Open positions: 140
-- Price coverage: 75.0%
-- Open average PnL: 104.2594%
-- Directional correctness: 60.95%
+- Price coverage: 74.29%
+- Open average PnL: 84.8521%
+- Directional correctness: 52.88%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (75407.6m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (335.1m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (103700.7m old)
-- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 75.0%
+- [HIGH] PEER_STALE: alpha_engine data is stale (75527.4m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (454.9m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (103820.5m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 74.3%
 - [HIGH] STRATEGY_DECAY: ml_enhanced_ETHUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 4, 'SHORT': 3})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BNBUSDT ({'LONG': 4, 'SHORT': 4})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
