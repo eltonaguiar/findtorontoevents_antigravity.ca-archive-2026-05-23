@@ -2193,6 +2193,65 @@ _ROLLING_7D_DEGRADE_LOWER = {
     k.lower(): v for k, v in ROLLING_7D_DEGRADATION_STRATEGY_PENALTIES.items()
 }
 
+# ── M-015: Dynamic decay-alert REDUCE soft-demote ────────────────────────────
+# Reads performance_alerts REDUCE rows from dashboard_data.json. Applies a
+# score penalty proportional to the WR drop so strategies with active decay
+# alerts are soft-demoted without a hard block.
+#
+# Penalty tiers (WR drop = baseline_wr - rolling_wr):
+#   > 50pp → -25   > 30pp → -20   > 15pp → -12   > 5pp → -8
+#
+# Default ON (DECAY_SOFT_DEMOTE_ENABLED default "1"). Kill-switch: DECAY_SOFT_DEMOTE_ENABLED=0.
+# Caches on dashboard_data.json mtime so hot-path file I/O is minimal.
+# ─────────────────────────────────────────────────────────────────────────────
+_DECAY_SOFT_DEMOTE_CACHE: Dict[str, Any] = {"mtime": 0.0, "penalties": {}}
+
+
+def _get_decay_soft_demote_penalty(strategy: str) -> int:
+    """Return score penalty (negative int) for a strategy with active REDUCE alert.
+
+    Returns 0 when gate is disabled, data is missing, or strategy has no alert.
+    Caches on dashboard_data.json mtime.
+    """
+    if os.environ.get("DECAY_SOFT_DEMOTE_ENABLED", "1") not in ("1", "true", "TRUE"):
+        return 0
+    try:
+        mtime = os.path.getmtime(_DASHBOARD_DATA_PATH_QG)
+        if mtime != _DECAY_SOFT_DEMOTE_CACHE["mtime"]:
+            import json as _json_dsm
+            with open(_DASHBOARD_DATA_PATH_QG, "r", encoding="utf-8") as _f:
+                dd = _json_dsm.load(_f)
+            alerts = dd.get("performance_alerts") or []
+            penalties: Dict[str, int] = {}
+            for alert in alerts:
+                if alert.get("action") != "REDUCE":
+                    continue
+                details = alert.get("details") or {}
+                strat = str(details.get("strategy") or "").lower()
+                if not strat:
+                    continue
+                rolling = details.get("rolling_wr")
+                baseline = details.get("baseline_wr")
+                if not isinstance(rolling, (int, float)) or not isinstance(baseline, (int, float)):
+                    continue
+                drop = baseline - rolling
+                if drop > 50:
+                    penalty = -25
+                elif drop > 30:
+                    penalty = -20
+                elif drop > 15:
+                    penalty = -12
+                else:
+                    penalty = -8
+                # Take the larger penalty if strategy appears in multiple alerts
+                if strat not in penalties or penalty < penalties[strat]:
+                    penalties[strat] = penalty
+            _DECAY_SOFT_DEMOTE_CACHE.update(mtime=mtime, penalties=penalties)
+        return _DECAY_SOFT_DEMOTE_CACHE["penalties"].get(strategy.lower(), 0)
+    except Exception:
+        return 0
+
+
 # Per-symbol strategy blocks: specific (strategy, symbol) pairs with proven 0% WR
 # Data: quan_engine_scalp on MATICUSDT = 0 wins / 239 losses = -35.85% PnL
 BLOCKED_STRATEGY_SYMBOL_PAIRS = {
@@ -4181,6 +4240,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         if _roll_d:
             score += _roll_d
             penalties.append(f"rolling_7d_degrade({_roll_d:+d})")
+        # M-015: dynamic decay-alert REDUCE soft-demote (stacks with static penalty)
+        _decay_penalty = _get_decay_soft_demote_penalty(strategy_l)
+        if _decay_penalty:
+            score += _decay_penalty
+            penalties.append(f"decay_alert_reduce({_decay_penalty:+d})")
 
     # 3. TRUST SCORE — DATA CORRECTED 2026-04-03 (1000 closed dashboard picks):
     #   Trust 1-3 = 38.0% WR, Trust 4-5 = 57.6% WR, Trust 6-7 = 76.9% WR
