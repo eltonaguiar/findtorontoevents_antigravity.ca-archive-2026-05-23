@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-05-17T22:44:56.626466+00:00",
-  "gate_count": 17,
+  "generated_at": "2026-05-17T23:23:13.023031+00:00",
+  "gate_count": 18,
   "active_count": 13,
-  "shadow_count": 4,
+  "shadow_count": 5,
   "disabled_count": 0,
   "gates": [
     {
@@ -239,6 +239,20 @@
       "asset_class": "ALL",
       "category": "shadow_gate",
       "severity": "P3",
+      "current": "0",
+      "active": false,
+      "status": "SHADOW"
+    },
+    {
+      "id": "SLIPPAGE_PROMOTION_GATE",
+      "label": "Net-of-Cost Slippage Promotion Gate (P1/#7)",
+      "description": "Blocks MONEY_READY promotion when post-slippage expectancy is negative. Shadow by default; promote to hard gate 2026-06-17.",
+      "env_var": "SLIPPAGE_PROMOTION_GATE_ENABLED",
+      "default": "0",
+      "active_when": "1",
+      "asset_class": "ALL",
+      "category": "shadow_gate",
+      "severity": "P1",
       "current": "0",
       "active": false,
       "status": "SHADOW"

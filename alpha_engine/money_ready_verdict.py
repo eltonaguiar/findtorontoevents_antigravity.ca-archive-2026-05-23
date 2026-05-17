@@ -30,12 +30,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+# P1/#7 — Net-of-cost slippage promotion gate.
+# Default shadow (OFF): stamps `_slippage_recommend` on verdicts that would be
+# downgraded by this gate.  Set SLIPPAGE_PROMOTION_GATE_ENABLED=1 to enforce.
+_SLIPPAGE_GATE_ENABLED: bool = (
+    os.environ.get("SLIPPAGE_PROMOTION_GATE_ENABLED", "0").strip().lower()
+    in ("1", "true", "yes", "on")
+)
 
 REPO_ROOT = Path(__file__).parent.parent
 # Ensure repo root and alpha_engine dir are importable regardless of how this file is invoked
@@ -439,6 +448,13 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
         # not a class-level edge — cannot be MONEY_READY. Downgrade to WATCH.
         if top_symbol_share > MAX_SYMBOL_CONCENTRATION:
             return "WATCH"
+        # P1/#7: Net-of-cost slippage promotion gate.
+        # When enabled, block MONEY_READY if post-slippage expectancy is negative.
+        if _SLIPPAGE_GATE_ENABLED and avg_win > 0 and avg_loss > 0:
+            slippage = SLIPPAGE_BPS.get(asset_class.upper(), DEFAULT_SLIPPAGE_BPS) / 10000.0
+            expectancy = wr * (avg_win - slippage) - (1 - wr) * (avg_loss + slippage)
+            if expectancy <= 0:
+                return "NOT_READY"
         return "MONEY_READY"
     elif wr_ok or pf_ok:
         return "WATCH"
@@ -559,7 +575,16 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
             "spa_p": spa.get("spa_p"),
             "n_spa_pass": spa.get("n_spa_pass", 0),
             "expectancy": exp_gate.get("expectancy"),
-            "expectancy_ok": exp_gate.get("expectancy_ok"),  # Warning-only; promote to hard gate after 30d shadow (2026-06-17)
+            "expectancy_ok": exp_gate.get("expectancy_ok"),
+            # P1/#7 shadow: when gate is OFF, stamp what the gate would have done
+            "_slippage_gate_enabled": _SLIPPAGE_GATE_ENABLED,
+            "_slippage_recommend": (
+                "NOT_READY"
+                if (not _SLIPPAGE_GATE_ENABLED
+                    and exp_gate.get("expectancy_ok") is False
+                    and verdict == "MONEY_READY")
+                else None
+            ),
             "verdict": verdict,
             "data_source": data_source,
             "top_symbol": top_symbol,

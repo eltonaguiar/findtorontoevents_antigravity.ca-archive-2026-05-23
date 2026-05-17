@@ -307,7 +307,7 @@ Reported by sibling Claude Code peer at 2026-05-15T~03Z (cross-PC SESSION_SUMMAR
 | P0.5/#4 Configured-vs-Active Gates panel on /audit | STATUS:DONE 2026-05-17 — tools/emit_gate_config.py + .github/workflows/gate-config-emit.yml + Gate Config tab in template.html + 10 tests; commit 1686e9cf6c | claude-peer-next |
 | P0.5/#5 Payload contract tests (`asset_class_health` + `walkforward.by_class` + `hf_stats.by_asset_class`) | STATUS:DONE — 8/10 tests pass (2 skip: no active picks); `test_hf_stats_by_asset_class_shape` added 2026-05-17 | claude-peer |
 | P1/#6 Class state machine | STATUS:DONE 2026-05-17 — Class States tab in template.html reads money_ready_verdicts from dashboard_data.json; shows NOT_READY/WATCH/MONEY_READY lanes per class | claude-peer |
-| P1/#7 Net-of-cost slippage promotion gate | STATUS:PENDING | claude-peer |
+| P1/#7 Net-of-cost slippage promotion gate | STATUS:DONE 2026-05-17 — SLIPPAGE_PROMOTION_GATE_ENABLED env var (shadow default=0); _verdict() blocks MONEY_READY when expectancy<=0 and gate ON; _slippage_recommend shadow stamp; SLIPPAGE_PROMOTION_GATE added to emit_gate_config.py; gate_config.json 17→18 gates; 10/10 tests pass (test_p1_7_slippage_promotion_gate.py); promote to hard gate 2026-06-17 | claude-peer |
 | P2/#8 Operator presets | STATUS:DONE 2026-05-17 — CRYPTO FOCUS + EQUITY FOCUS buttons added to filter bar; applyCryptoEdgePreset() + applyEquityEdgePreset() in template.html | claude-peer |
 | P2/#9 Payload-hash banner | STATUS:DONE 2026-05-17 — payload-freshness-badge span added; CRC32 fingerprint of generated_at + age (green <2h, amber <6h, red >=6h) | claude-peer |
 
@@ -342,7 +342,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 - [x] M-001 BTC UTC-hour death-zone filter (DONE — quality_gates.py:4668-4669 CRYPTO_HOUR_FILTER_DISABLED)
 - [x] M-004 CRYPTO drag autopsy + auto-quarantine (DONE — CRYPTO_CONCENTRATION_GATE shadow gate, system_concentration.json, 6/6 tests)
 - [x] M-006 HIGH_CONVICTION dashboard swap confidence→trust_score (DONE — template.html:7086 trust_score filter)
-- [ ] M-042 Cursor 3-PR verification-matrix scaffold (owner: cursor)
+- [x] M-042 Cursor 3-PR verification-matrix scaffold (DONE — tools/build_verification_matrix.py + reports/verification_matrix.json exist and run successfully)
 - [x] P0.5/#5 Payload contract tests — `asset_class_health`/`walkforward.by_class`/`hf_stats.by_asset_class` (owner: claude-peer)
 - [x] P0.5/#4 Configured-vs-Active Gates panel on /audit (owner: claude-peer) DONE 2026-05-17 commit 1686e9cf6c
 - [x] M-016 Live-vs-backtest drift circuit breaker (DONE — _passes_bt_wr_drift_gate() in quality_gates.py, 7/7 tests)
@@ -360,7 +360,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 - [x] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
 - [ ] M-044 Canonical gate-policy parity test (extend PR #1030 P0.2) (owner: cursor, blocked on #1030 merge)
 - [x] P1/#6 Class state machine (owner: claude-peer) DONE 2026-05-17 commit baa12c87ef
-- [ ] P1/#7 Net-of-cost slippage promotion gate (owner: claude-peer)
+- [x] P1/#7 Net-of-cost slippage promotion gate (DONE 2026-05-17 — shadow gate wired, 10/10 tests)
 - [x] M-040 Hermes phantom-work guard: `verify_citations.py` before any 3+ swarm round (owner: claude-current)
 
 ### P2 — Within 30 days (alpha expansion + UX)

@@ -236,6 +236,17 @@ GATE_REGISTRY: list[dict] = [
         "category": "shadow_gate",
         "severity": "P3",
     },
+    {
+        "id": "SLIPPAGE_PROMOTION_GATE",
+        "label": "Net-of-Cost Slippage Promotion Gate (P1/#7)",
+        "description": "Blocks MONEY_READY promotion when post-slippage expectancy is negative. Shadow by default; promote to hard gate 2026-06-17.",
+        "env_var": "SLIPPAGE_PROMOTION_GATE_ENABLED",
+        "default": "0",
+        "active_when": "1",
+        "asset_class": "ALL",
+        "category": "shadow_gate",
+        "severity": "P1",
+    },
 ]
 
 
