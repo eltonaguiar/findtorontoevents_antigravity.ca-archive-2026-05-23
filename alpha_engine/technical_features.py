@@ -188,6 +188,74 @@ def compute_williams_r(closes: list[float], highs: list[float], lows: list[float
     return max(-1.0, min(0.0, wr))
 
 
+# ---------------------------------------------------------------------------
+# qlib Alpha158-family factors (2026-05-17) — volume + volatility + price-volume
+# correlation. These are absent from the original 7; qlib's empirical research
+# ranks price-volume correlation and volume factors among the highest-IC
+# signals. Pure stdlib, same normalisation discipline as above.
+# ---------------------------------------------------------------------------
+
+def compute_volume_ratio(volumes: list[float], short: int = 5, long: int = 30) -> float:
+    """Volume momentum: short-window mean volume / long-window mean volume,
+    mapped to [-1, 1] (0 = volume in line with its longer baseline).
+
+    qlib VMA family. >0 means recent volume expansion (often confirms a move).
+    """
+    if len(volumes) < long:
+        return 0.0
+    short_avg = sum(volumes[-short:]) / short
+    long_avg = sum(volumes[-long:]) / long
+    if long_avg <= 0:
+        return 0.0
+    ratio = short_avg / long_avg          # ~1.0 when in line
+    # log-ratio keeps it symmetric; clip to [-1, 1].
+    val = math.log(ratio) if ratio > 0 else 0.0
+    return max(-1.0, min(1.0, val))
+
+
+def compute_price_volume_corr(closes: list[float], volumes: list[float],
+                               period: int = 30) -> float:
+    """Pearson correlation of close price vs volume over `period` bars, [-1, 1].
+
+    qlib CORR factor. Positive = price rises on rising volume (healthy trend);
+    negative = price moves against volume (distribution / exhaustion).
+    """
+    if len(closes) < period or len(volumes) < period:
+        return 0.0
+    c = closes[-period:]
+    v = volumes[-period:]
+    n = period
+    mc, mv = sum(c) / n, sum(v) / n
+    cov = sum((c[i] - mc) * (v[i] - mv) for i in range(n))
+    var_c = sum((x - mc) ** 2 for x in c)
+    var_v = sum((x - mv) ** 2 for x in v)
+    denom = math.sqrt(var_c * var_v)
+    if denom == 0:
+        return 0.0
+    return max(-1.0, min(1.0, cov / denom))
+
+
+def compute_realized_vol(closes: list[float], period: int = 30) -> float:
+    """Realized volatility — std-dev of simple returns over `period` bars,
+    clipped to [0, 1]. qlib STD factor.
+
+    A volatility *level* feature (not directional); useful for regime / sizing.
+    """
+    if len(closes) < period + 1:
+        return 0.0
+    rets = []
+    for i in range(len(closes) - period, len(closes)):
+        prev = closes[i - 1]
+        if prev > 0:
+            rets.append(closes[i] / prev - 1.0)
+    if len(rets) < 2:
+        return 0.0
+    mean = sum(rets) / len(rets)
+    var = sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)
+    std = math.sqrt(var)
+    return max(0.0, min(1.0, std * 10.0))   # ~10% bar-vol saturates to 1.0
+
+
 def compute_technical_features(closes: list[float], highs: list[float],
                                 lows: list[float], volumes: list[float]) -> dict:
     """Compute 7 proven technical indicators from OHLCV arrays.
@@ -204,6 +272,9 @@ def compute_technical_features(closes: list[float], highs: list[float],
       stoch_d30      -- 3-period SMA of %K30 [0, 1]
       cci20_norm     -- CCI 20 normalized [-1, 1]
       williams_r     -- Williams %R 14 [-1, 0]
+      vol_ratio      -- volume short/long log-ratio [-1, 1]   (qlib VMA)
+      pv_corr30      -- price-volume Pearson corr 30 [-1, 1]   (qlib CORR)
+      realized_vol30 -- realized return volatility 30 [0, 1]   (qlib STD)
     """
     return {
         "mom30": compute_mom30(closes),
@@ -213,6 +284,9 @@ def compute_technical_features(closes: list[float], highs: list[float],
         "stoch_d30": compute_stoch_d30(closes, highs, lows),
         "cci20_norm": compute_cci20(closes, highs, lows),
         "williams_r": compute_williams_r(closes, highs, lows),
+        "vol_ratio": compute_volume_ratio(volumes),
+        "pv_corr30": compute_price_volume_corr(closes, volumes),
+        "realized_vol30": compute_realized_vol(closes),
     }
 
 
@@ -227,6 +301,7 @@ def compute_all_from_klines(klines_list: list) -> dict:
             "mom30": 0.0, "rsi30": 0.5, "macd_hist_norm": 0.0,
             "stoch_k30": 0.5, "stoch_d30": 0.5, "cci20_norm": 0.0,
             "williams_r": -0.5,
+            "vol_ratio": 0.0, "pv_corr30": 0.0, "realized_vol30": 0.0,
         }
 
     closes = []
@@ -248,6 +323,7 @@ def compute_all_from_klines(klines_list: list) -> dict:
             "mom30": 0.0, "rsi30": 0.5, "macd_hist_norm": 0.0,
             "stoch_k30": 0.5, "stoch_d30": 0.5, "cci20_norm": 0.0,
             "williams_r": -0.5,
+            "vol_ratio": 0.0, "pv_corr30": 0.0, "realized_vol30": 0.0,
         }
 
     return compute_technical_features(closes, highs, lows, volumes)
