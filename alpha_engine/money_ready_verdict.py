@@ -58,6 +58,32 @@ PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfi
 MIN_STRATEGIES_FOR_PBO = 5
 SPA_ALPHA = 0.10          # family-wise alpha for SPA (looser than per-strategy 0.05)
 MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
+# M-076: Number of independent source systems (strategy families) per asset class
+# for DSR nb_trials. Each source system is a trial in the multiple-testing sense
+# (Bailey & Lopez de Prado, 2014). nb_trials=1 (old default) is the
+# "selected-best fallacy" — it assumes the class aggregate is a single
+# pre-registered strategy when in reality it combines picks from N independent
+# source systems. Higher nb_trials → more deflation → stricter DSR gate.
+#
+# Counts derived from alpha_engine/config.py strategy families + copy-trader
+# intel sources active per asset class as of 2026-05-17:
+#   COMMODITY=3: cot_positioning, antigravity_commodity, hyrotrader_commodity
+#   CRYPTO=14:   antigravity (8 families) + hyrotrader + copy-trader (4) + funding-rate
+#   FOREX=6:     antigravity_forex (3) + carry-trade + hyrotrader + copy-trader
+#   EQUITY=8:    antigravity_equity (5) + hyrotrader + copy-trader + earnings
+#   ETF=3:       antigravity_etf (2) + sector-rotation
+#   BOND=1:      only antigravity_bond (single family)
+#   FUTURES=2:   antigravity_futures + cot_positioning
+ASSET_CLASS_SOURCE_SYSTEMS: dict[str, int] = {
+    "COMMODITY": 3,
+    "CRYPTO": 14,
+    "FOREX": 6,
+    "EQUITY": 8,
+    "ETF": 3,
+    "BOND": 1,
+    "FUTURES": 2,
+}
+
 # M-070: a class whose resolved picks are dominated by ONE symbol is not a
 # class-level edge — it is a single-name bet. When the top symbol exceeds this
 # share of resolved picks, the verdict is capped at WATCH (cannot be
@@ -271,37 +297,50 @@ def _class_stats(picks: list[dict]) -> dict[str, dict]:
 # DSR gate (per-class aggregate — treat all class picks as one strategy)
 # ---------------------------------------------------------------------------
 
-def _dsr_gate(returns: list[float]) -> dict[str, Any]:
+def _dsr_gate(returns: list[float], nb_trials: int = 1) -> dict[str, Any]:
+    """DSR gate for a single asset class's aggregate returns.
+
+    nb_trials must reflect the actual number of independent source systems
+    (strategy families) contributing picks to this asset class — not 1.
+    nb_trials=1 is the "selected-best fallacy": it assumes the class aggregate
+    is a single pre-registered strategy when in reality it combines picks from
+    N independent source systems, each a trial in the multiple-testing sense
+    (Bailey & Lopez de Prado, 2014).
+    """
     try:
         try:
             from alpha_engine.deflated_sharpe import returns_stats, sharpe_variance, deflated_sharpe_ratio
         except ImportError:
             from deflated_sharpe import returns_stats, sharpe_variance, deflated_sharpe_ratio
     except ImportError:
-        return {"ok": None, "note": "deflated_sharpe not importable", "dsr_score": None}
+        return {"ok": None, "note": "deflated_sharpe not importable", "dsr_score": None, "nb_trials": nb_trials}
 
     arr = np.array(returns, dtype=float)
     if len(arr) < 10:
-        return {"ok": None, "note": f"n={len(arr)} too small for DSR", "dsr_score": None}
+        return {"ok": None, "note": f"n={len(arr)} too small for DSR", "dsr_score": None, "nb_trials": nb_trials}
 
     mu, sd = arr.mean(), arr.std()
     if sd == 0:
-        return {"ok": False, "note": "zero variance returns", "dsr_score": 0.0}
+        return {"ok": False, "note": "zero variance returns", "dsr_score": 0.0, "nb_trials": nb_trials}
 
     sr = mu / sd * np.sqrt(252)  # annualised daily SR approximation
     stats = returns_stats(list(returns))
     horizon = len(arr)
     sr_var = sharpe_variance(sr, horizon, stats["skewness"], stats["kurtosis"])
-    # nb_trials=1 — we're testing the class aggregate, not a selected-best strategy
     dsr = deflated_sharpe_ratio(
         estimated_sharpe=sr,
         sr_variance=sr_var,
-        nb_trials=1,
+        nb_trials=nb_trials,
         backtest_horizon=horizon,
         skew=stats["skewness"],
         kurtosis=stats["kurtosis"],
     )
-    return {"ok": dsr >= DSR_THRESHOLD, "dsr_score": round(dsr, 4), "note": ""}
+    return {
+        "ok": dsr >= DSR_THRESHOLD,
+        "dsr_score": round(dsr, 4),
+        "note": "",
+        "nb_trials": nb_trials,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -481,7 +520,8 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
                 pf = float(h.get("pf") or h.get("profit_factor") or 0)
                 data_source = "dashboard_fallback"
 
-        dsr = _dsr_gate(returns)
+        nb_trials = ASSET_CLASS_SOURCE_SYSTEMS.get(ac, 1)
+        dsr = _dsr_gate(returns, nb_trials=nb_trials)
         pbo = _pbo_gate(ac_picks)
         spa = _spa_gate(ac_picks)
         top_symbol = stats.get("top_symbol", "")
