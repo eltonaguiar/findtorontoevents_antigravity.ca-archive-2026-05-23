@@ -127,15 +127,13 @@ def fetch_etf_data(
     locally). Download in small chunks, each with retry + backoff, and keep
     whatever partial data succeeds rather than aborting the entire scan.
     """
-    if not _HAS_YFINANCE:
-        logger.error("yfinance not installed — cannot fetch ETF data")
-        return {}
-
     data: dict[str, pd.DataFrame] = {}
     tickers = list(symbols.keys())
 
     def _download_chunk(chunk: list[str]):
         """Download one chunk with retry + linear backoff. None on total failure."""
+        if not _HAS_YFINANCE:
+            return None  # no yfinance in this env -> fall through to failover
         for attempt in range(1, retries + 1):
             try:
                 raw = yf.download(
