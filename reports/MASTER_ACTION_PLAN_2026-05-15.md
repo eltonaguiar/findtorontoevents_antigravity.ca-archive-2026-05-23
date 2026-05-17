@@ -376,7 +376,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 ### P3 — Backlog (research / nice-to-have)
 
-- [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research — GENUINELY PENDING: no research module found)
+- [x] M-039 Cross-commodity spread research module DONE 2026-05-17 — tools/research/commodity_spread_momentum.py + 8 tests; CL/NG spread PROMISING (spread_pnl=+0.0138), CT/KC PROMISING (+0.0475); register in hypothesis_registry.json before formal backtest
 - [x] M-048 Frontend Binance API-call ban + audit (DONE — 3+ fallback chains verified in template.html, no keys exposed)
 - [x] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** — PR #1187 opened 2026-05-17 (OPEN)
 
