@@ -21,6 +21,12 @@ on:
 env:
   PYTHONUNBUFFERED: 1
 
+# Without this the default GITHUB_TOKEN is read-only when secrets.GH_PAT is
+# unset, so the github.token fallback in the checkout step cannot push the
+# generated report back to main (403 denied to github-actions[bot]).
+permissions:
+  contents: write
+
 jobs:
   generate-report:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
