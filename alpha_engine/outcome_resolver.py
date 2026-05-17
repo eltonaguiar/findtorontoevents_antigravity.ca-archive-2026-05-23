@@ -702,18 +702,24 @@ def _resolve_asset_class(pick: dict) -> str:
     Yahoo Finance suffix or the existing _is_non_crypto() heuristic. Returns
     the uppercase canonical key the threshold map uses ("CRYPTO", "FOREX", ...)
     or "" when nothing can be inferred (caller falls back to default).
+
+    Symbol suffixes (=X → FOREX, =F → COMMODITY/FUTURES) are always trusted
+    over the asset_class field — they are unambiguous Yahoo Finance markers and
+    cannot be overridden by a misclassified upstream pick (e.g. USDJPY=X
+    tagged as BOND by cta_replicator).
     """
+    sym = str(pick.get("symbol", "") or "")
+    # Suffix check first — unambiguous; beats any upstream asset_class tag
+    if sym.endswith("=X"):
+        return "FOREX"
+    if sym.endswith("=F"):
+        return "COMMODITY"
     raw = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
     if raw:
         # Some upstream writers use "STOCKS" / "FX" — normalize a few aliases.
         aliases = {"STOCKS": "EQUITY", "FX": "FOREX", "COMMODITIES": "COMMODITY",
                    "BONDS": "BOND", "INDICES": "INDEX"}
         return aliases.get(raw, raw)
-    sym = str(pick.get("symbol", "") or "")
-    if sym.endswith("=X"):
-        return "FOREX"
-    if sym.endswith("=F"):
-        return "COMMODITY"
     if _is_non_crypto(pick):
         return "EQUITY"
     return "CRYPTO"
@@ -2831,17 +2837,22 @@ def _triple_barrier_asset_class(pick: dict) -> str:
 
     Self-contained — does NOT depend on any helper added by the
     resolver-fix PR (#463) so this wire-up can land independently.
+
+    Symbol suffixes (=X → FOREX, =F → COMMODITY) always beat the asset_class
+    field — they are unambiguous Yahoo Finance markers (same guard as the main
+    _resolve_asset_class() fix for USDJPY=X misclassified as BOND).
     """
+    sym = str(pick.get("symbol", "") or "")
+    # Suffix check first — unambiguous; beats any upstream asset_class tag
+    if sym.endswith("=X"):
+        return "FOREX"
+    if sym.endswith("=F"):
+        return "COMMODITY"
     raw = str(pick.get("asset_class") or pick.get("category") or "").upper().strip()
     aliases = {"STOCKS": "EQUITY", "FX": "FOREX", "COMMODITIES": "COMMODITY",
                "BONDS": "BOND", "INDICES": "INDEX"}
     if raw:
         return aliases.get(raw, raw)
-    sym = str(pick.get("symbol", "") or "")
-    if sym.endswith("=X"):
-        return "FOREX"
-    if sym.endswith("=F"):
-        return "COMMODITY"
     if _is_non_crypto(pick):
         return "EQUITY"
     return "CRYPTO"
