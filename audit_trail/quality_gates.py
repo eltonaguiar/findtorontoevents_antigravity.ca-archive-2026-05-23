@@ -3561,7 +3561,9 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif _ac_quality == "COMMODITY":
         # 2026-05-14 Grok audit: COT commercial positioning is the COMMODITY edge.
         # COT z-score > +1.0 + direction alignment → +2.8pp WR lift, PF > 4.5.
-        # Check if pick has COT data and directionally aligns with commercial positioning.
+        # NOTE (2026-05-17): cot_net_z is not populated by any scanner — gate is wired
+        # but effectively dead until CFTC data enrichment is added to the pick pipeline.
+        # Blocker tracked in FOOLPROOF_ACTION_PLAN §COMMODITY.
         _cot_z = _float(pick.get("cot_net_z") or 0)
         _cot_direction = str(pick.get("cot_commercial_direction", "") or "").upper()
         if _cot_z > 1.0 and _cot_direction == _dir_up:
@@ -6473,7 +6475,33 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
-
+    # ── FOREX session liquidity gate (2026-05-17, M-078) ──
+    # FOOLPROOF line 133: convert London/NY overlap from +8 bonus to hard gate.
+    # Empirical: picks outside 08-16 UTC are low-liquidity retail noise.
+    # Only SHORT picks reach this gate (FOREX LONG already blocked above).
+    # Rollback: FOREX_SESSION_GATE_DISABLED=1
+    if (
+        str(pick.get("asset_class", "") or "").upper() == "FOREX"
+        and os.environ.get("FOREX_SESSION_GATE_DISABLED", "0") != "1"
+    ):
+        _fx_ts_raw = (
+            pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+        )
+        _fx_hour = None
+        if _fx_ts_raw:
+            try:
+                from datetime import datetime as _fx_dt_cls
+                _fx_dt = _fx_dt_cls.fromisoformat(str(_fx_ts_raw).replace("Z", "+00:00"))
+                _fx_hour = _fx_dt.hour
+            except (ValueError, TypeError):
+                _fx_hour = None
+        # Fail-closed: reject if timestamp missing or unparseable (can't verify session)
+        if _fx_hour is None or not (8 <= _fx_hour <= 16):
+            logger.debug(
+                "Smart gate: forex_session_gate blocked (%s h=%s UTC) — outside London/NY overlap 08-16 UTC",
+                pick.get("symbol", "?"), _fx_hour,
+            )
+            return False
 
     # ── CONNORS_RSI2 shadow emission (2026-05-17, M-068) ──
     # connors_rsi2_scanner has validated backtest: WR=75.7%, n=74, Sharpe=4.84

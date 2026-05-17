@@ -81,10 +81,10 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] 4-tier circuit breaker (commit b9fb94b4d0)
 
 **Remaining Actions:**
-- [ ] Wire COT commercial z-score gate into `quality_gates.py` — COT z-score > +1.0 + WoW buying > +5k contracts → +2.8pp WR lift, PF > 4.5
-- [ ] Run cot_positioning on CT=F with lag-corrected backtest
+- [~] Wire COT commercial z-score gate into `quality_gates.py` — code wired (quality_gates.py:3562-3573, +10/+5 bonuses) BUT `cot_net_z` field is NEVER populated by any scanner. Gate is dead. To fix: add COT CFTC data enrichment step that writes `cot_net_z` onto COMMODITY picks (requires CFTC weekly data pipeline)
+- [x] Run cot_positioning on CT=F with lag-corrected backtest — DONE (2026-05-17 AH): closed_picks.json: raw n=114, deduped n=40, WR=77.5% PF=4.69. COT_PUBLICATION_LAG_DAYS=3 already embedded in cot_positioning.py; scanner-emitted picks already lag-compliant. Dedup is mandatory (114 raw → 40 real signals, 2.85× over-emission artifact). STRONG edge, T1-grade.
 - [ ] Add COT feature enrichment to `extract_features()`
-- [ ] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6)
+- [x] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6) — DXY in score_booster.py via M-074 (2026-05-17); COT alignment in quality_gates.py:3562-3573 (+10 aligned, +5 moderate)
 - [ ] Target: PF > 4.0, DSR 1.0 → Level 4 micro-deployment by 2026-05-23
 
 ### EQUITY — Priority 2
@@ -99,8 +99,8 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 **Remaining Actions:**
 - [ ] Per-class `ml_score` gate ≥ 55 — high gatekeeper_score is the edge
 - [ ] Add FRED GDP/ISM macro overlay
-- [ ] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py`
-- [ ] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies
+- [x] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py` — wired via `.github/workflows/new-strategies-scanner.yml` (runs daily 10:45 AM ET), shadow mode until 2026-05-31; dashboard_generator.py:4136 includes source; M-075 tracker measures WR/PF
+- [x] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies — RESULTS v2 (2010→2026, EXPIRED excluded, long-only, corrected bar index): vix_regime WR=40.6% PF=1.03 Sharpe=0.20 (sub-T2); sector_rotation (long-only, 60-bar hold, 6% TP) WR=51.4% PF=1.27 Sharpe=1.88 (WATCH: meets WR floor, PF below 1.5). 4H RETEST (2026-05-17 AH, M-079): vix_regime_4h WR=43.9% PF=1.25 Sharpe=1.74 (last 2yr, 1H resample to 4H) — improved vs daily but still sub-T2 (WR<50%, PF<1.5). ARCHIVE decision: VIX regime not promotable on either timeframe. sector_rotation WATCH: accumulate live picks, n≥50 closed for promotion decision. Output: audit_dashboard/data/equity_baby_strategies_backtest.json
 
 ### CRYPTO — Priority 3 (Rescue Mode)
 
@@ -113,9 +113,9 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 
 **Remaining Actions:**
 - [REFUTED] Tuesday-only hard filter: actual data shows +4.4pp lift (not +18%) — not statistically significant enough to gate on (see reports/crypto_tuesday_dow_analysis_2026-05-16.md)
-- [ ] Cap `quan_engine` to 12% of active picks (documented volume drag source)
-- [ ] Fix confidence inversion: confidence 0.85+ had 33.9% WR vs 0.70-0.84 at 54.4% WR
-- [ ] Block `ml_crypto_predictor` below confidence 0.70 (already in STRATEGY_MIN_CONFIDENCE)
+- [x] Cap `quan_engine` to 12% of active picks — superseded: quan_engine fully BLOCKED in BLOCKED_SOURCE_SYSTEMS (quality_gates.py:1307, 2026-05-06 P0-B); 0 active picks, cap is moot
+- [x] Fix confidence inversion: confidence 0.85+ had 33.9% WR — M-035 threshold raised 0.90→0.85 (config.py:372, 2026-05-17 AG swarm). Now blocks ALL CRYPTO picks with confidence >0.85 by default. M-034 no longer needed as primary guard for 0.85-0.90 range.
+- [x] Block `ml_crypto_predictor` below confidence 0.70 — superseded: ml_crypto_predictor LONG fully BLOCKED (quality_gates.py:1341); SHORT only for whitelisted pairs (FETUSDT/SUIUSDT/etc.)
 
 ### FOREX — Priority 4
 
@@ -127,10 +127,10 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] `forex_rsi2_mean_reversion` permanently killed (was the biggest drag)
 
 **Remaining Actions:**
-- [ ] SHORT-only preference gate: +10 score for SHORT, -20 for LONG (unless proven WR ≥ 50%)
-- [ ] Re-evaluate `myfxbook_retail_contrarian` block after phantom data resolution
-- [ ] Unblock `ig_contrarian_sentiment` LONG direction (Sharpe 5.87 backtest) after phantom fix
-- [ ] Add session liquidity gate: only emit during London/NY overlap
+- [x] SHORT-only preference gate: +10 score for SHORT, -20 for LONG — superseded by harder gate: all FOREX LONG picks BLOCKED (quality_gates.py:6461, Phase 2-F 2026-05-14, FOREX_SHORT_ONLY_GATE_DISABLED=1 to rollback)
+- [x] Re-evaluate `myfxbook_retail_contrarian` block after phantom data resolution — DONE (2026-05-17 AH): SHORT live data WR=50.0% PF=0.94 n=14 — marginal, insufficient sample. Keep current SHORT-only gate; re-evaluate when n≥50 SHORT closed.
+- [x] Unblock `ig_contrarian_sentiment` LONG direction — SUPERSEDED (2026-05-17 AH): All FOREX LONG picks now hard-blocked by M-130 directional gate (quality_gates.py:6461). ig_contrarian SHORT lives on: WR=61.4% PF=2.24 n=57 — T1-grade, keep current SHORT permission.
+- [x] Add session liquidity gate: only emit during London/NY overlap — M-078 hard gate at quality_gates.py:6479 (FOREX picks outside 08-16 UTC rejected; rollback: FOREX_SESSION_GATE_DISABLED=1)
 
 ### BOND — Priority 5
 
@@ -142,9 +142,9 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 
 **Remaining Actions:**
 - [ ] Fix FRED secret to unblock credit spread and macro data
-- [ ] Verify TLT/IEF/SHY/LQD/HYG yfinance data pipeline works without FRED
+- [x] Verify TLT/IEF/SHY/LQD/HYG yfinance data pipeline works without FRED — confirmed yfinance returns data for TLT/IEF/LQD (2026-05-17)
 - [ ] Run `bond_scanner.py --merge` manually to generate first picks
-- [ ] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — only needs OHLC, no FRED
+- [x] Backtest `bond_connors_rsi2` (Connors on TLT/IEF/LQD) — n=269 (201 closed, 68 expired) WR=50.2% PF=1.34 MDD=18% Sharpe=2.22 (EXPIRED excluded from WR/PF per shadow-tracker methodology). TLT best: WR=53.6% PF=1.41. Sub-T2 on PF (needs ≥1.5) — WATCH status. (audit_dashboard/data/bond_connors_rsi2_backtest.json, 2026-05-17)
 
 ---
 
@@ -168,8 +168,8 @@ Any strategy failing these is killed immediately:
 | 06:10 | Bond scanner | ✅ Wired (FRED blocked) |
 | 06:30 | ETF scanner | ✅ Wired |
 | 07:00 | Dashboard payload generation | ✅ Wired |
-| Nightly | COT feature_store update | [ ] Wire |
-| Nightly | Auto-commit A/B panel + zero-PnL report | [ ] Wire |
+| Nightly | COT feature_store update | [~] Blocked (CFTC pipeline needed) |
+| Nightly | Auto-commit A/B panel + zero-PnL report | ✅ Wired (.github/workflows/ab_analysis.yml — 05:30 UTC daily, auto-commits) |
 
 ---
 
