@@ -8,7 +8,7 @@ on:
       - 'config/drift_params.json'
       - 'config/asset_class_map.json'
   schedule:
-    - cron: '10 * * * *'
+    - cron: '10 */6 * * *'  # Every 6h (was hourly — saved ~360 min/day compute)
   workflow_dispatch:
 
 permissions:

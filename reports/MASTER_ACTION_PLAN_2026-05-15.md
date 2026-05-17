@@ -610,3 +610,25 @@ Cross-reference: `feedback_use_claude_peers_not_redis_bus` + `security_db_creds_
 | M-053 | 4-AI stat-validation cross-check | all | claude-desktop | 4 engines compute PF/WR from dashboard_data.json, surface divergence |
 | M-054 | ai-hedge-fund (virattt/ai-hedge-fund) integration spike | crypto/equity | (unassigned) | read repo, propose adapter |
 
+
+---
+
+## 21 — Future-state checkpoint items (time-gated — verify in later sessions)
+
+The LMArena/OLLAMA 9-item action program (A1-A9) shipped + merged 2026-05-17
+across PRs #1120/#1122/#1123/#1127/#1129/#1135. All CODE is done. The items
+below are NOT code work — they need real elapsed live data and must be checked
+at the dated checkpoints. A future session should re-open this section.
+
+| ID | Item | Code state | Checkpoint | Acceptance test | How to verify |
+|---|---|---|---|---|---|
+| **M-055 (A1)** | meta-label gate shadow→enforce | `meta_label_gate` SHADOW-only in `quality_gates.py`; `META_LABEL_GATE_ENFORCE` reserved/inert | **~2026-06-16** (30d shadow log) | meta-labeler retrain hits validation AUC ≥ 0.55 on chronological held-out 20%, and 30d shadow log shows the gate's WOULD_REJECT picks underperform PASS picks | run `meta_labeler.train()`; read `audit_dashboard/data/meta_label_shadow_log.json`; if AUC≥0.55 + separation holds, wire a `return False` path behind `META_LABEL_GATE_ENFORCE=1` |
+| **M-056 (A2)** | overconfidence-decay A/B verdict | hash-bucketed A/B live in `score_booster.py` (`OVERCONFIDENCE_DECAY`), arms stamped `_overconfidence_arm` | **~2026-06-16** (30d A/B, need n≥50/arm) | arm B (decay) top-quartile realized WR ≥ arm A (control) − 1pp | run `python tools/overconfidence_ab_report.py`; verdict TREATMENT-OK / REGRESSION |
+| **M-057 (A3)** | vol-scalar-cap proof | `vol_scalar_cap` opt-in in `position_sizing.py`; backtest INCONCLUSIVE (cap never binds on current cohort) | when a stale-low-vol cohort appears (scalar > 2.0) | Sharpe lift ≥ +0.2 at equal-or-better MDD | re-run `python tools/vol_scalar_backtest.py` once a qualifying cohort exists |
+| **M-058 (A6)** | per-class calibrator enable | calibrators refit; global `CONFIDENCE_CALIBRATION_ENABLED` left OFF (only EQUITY passes OOS; FOREX calibrator is a sign-flip hazard) | next monthly refit | per-class OOS ρ ≥ 0.15 AND ρ > raw | run `python tools/eval_confidence_calibrator.py --oos`; enable ONLY classes that pass via a per-class allowlist (do NOT flip the global flag) |
+| **M-059 (A7)** | cross-asset COT→CRYPTO overlay | `tools/cot_crypto_overlay.py` built; backtest INCONCLUSIVE-NO-DATA (COT z never breached ±2 on the pick window) | when a pick cohort overlaps an extreme-COT (|z|>2) episode | overlay raises CRYPTO Sharpe ≥ +0.15 OOS, ρ < 0.3 to directional alpha | re-run `python tools/cot_crypto_overlay.py`; persist the COT series for a longer window |
+
+**Checkpoint rule:** at each `~2026-06-16` checkpoint, a session should run the
+named verify command, record the verdict here, and either promote (enforce /
+enable) or extend the window. Do NOT promote any of these to enforce/enabled
+without the acceptance test passing on live post-resolver-v2.1 data.

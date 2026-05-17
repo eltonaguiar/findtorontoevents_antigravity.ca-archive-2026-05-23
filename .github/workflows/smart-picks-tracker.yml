@@ -28,6 +28,15 @@ jobs:
           python-version: '3.12'
 
       - name: Run smart picks engine + tracker
+        env:
+          # M-034: block CRYPTO super_signals/luxalgo_filters at conf>=0.85 (anti-correlated WR)
+          CRYPTO_CONF_INVERSION_GATE: "1"
+          # PCG-5: enforce portfolio gates (regime, duplicate, concentration, profit-lock, correlation)
+          PCG5_ENFORCE: "1"
+          # M-042: COMMODITY SHORT-only (cta_replicator LONG WR=0%, LONG already hard-blocked)
+          COMMODITY_SHORT_ONLY: "1"
+          # A1 meta-label shadow gate — shadow mode only (AUC=0.5795, 941 post-v2.1 picks)
+          META_LABEL_GATE: "1"
         run: |
           cd alpha_engine
           python smart_picks_engine.py || true

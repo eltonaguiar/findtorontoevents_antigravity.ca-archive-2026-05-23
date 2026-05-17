@@ -65,6 +65,9 @@ jobs:
           python -m alpha_engine.etf_scanner $MERGE_FLAG
         env:
           PYTHONPATH: ${{ github.workspace }}
+          TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
 
       - name: Commit merged ETF picks
         if: ${{ inputs.merge != 'false' }}
@@ -99,6 +102,11 @@ jobs:
   bond-scan:
     name: Bond Scanner
     runs-on: ubuntu-latest
+    # Sequential after etf-scan: both jobs commit active_picks.json, and two
+    # concurrent commits race — the loser's rebase-retry conflicts and its
+    # picks are dropped (observed: ETF picks lost while Bond's persisted).
+    needs: etf-scan
+    if: ${{ always() }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -127,6 +135,9 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           SKIP_FRED: '1'
           PYTHONPATH: ${{ github.workspace }}
+          TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
 
       - name: Commit merged Bond picks
         if: ${{ inputs.merge != 'false' }}

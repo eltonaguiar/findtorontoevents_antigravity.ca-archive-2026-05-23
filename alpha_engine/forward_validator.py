@@ -866,6 +866,16 @@ ARCHIVE_DEDUP_TAIL_LINES = 1000
 
 def save_closed_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    # A9 (2026-05-17): emitter/resolver idempotency. Re-emissions get a FRESH
+    # id every cycle, so the id-dedup below cannot catch them -- 41% of the
+    # ledger was duplicate re-emissions (reports/pf_registry_2026-05-17.md).
+    # Stamp a deterministic dedup_key and drop re-emissions BEFORE writing.
+    # Env-gated (EMITTER_DEDUP=1 default ON), fail-soft -- never crashes.
+    try:
+        from alpha_engine.emitter_dedup import dedup_closed_picks as _a9_dedup
+        picks, _ = _a9_dedup(picks, label="closed_picks(hot)")
+    except Exception as _a9_err:  # pragma: no cover - defensive
+        print(f"  [EMITTER_DEDUP] WARNING: import/guard failed ({_a9_err})")
     # Deduplicate by pick ID -- prevents phantom duplicates from re-opening
     seen_ids = set()
     deduped = []

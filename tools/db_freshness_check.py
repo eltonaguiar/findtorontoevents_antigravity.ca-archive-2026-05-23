@@ -42,6 +42,10 @@ THRESHOLDS: Dict[str, Dict[str, int]] = {
         "green_max_minutes": 240,   # 4h
         "yellow_max_minutes": 720,  # 12h
     },
+    "signal_outcomes": {
+        "green_max_minutes": 360,   # 6h — resolved picks may land slower than raw picks
+        "yellow_max_minutes": 1440, # 24h
+    },
     "backtests": {
         "green_max_minutes": 2880,  # 48h
         "yellow_max_minutes": 10080,  # 1 week
@@ -223,6 +227,45 @@ def check_resolver_outputs(conn: Any) -> Dict[str, Any]:
     return result
 
 
+def check_signal_outcomes(conn: Any) -> Dict[str, Any]:
+    """Check freshness of most recent outcome in at_signal_outcomes.
+
+    This is the production outcome table written by the universal resolver
+    when PICK_OUTCOMES_MYSQL_ENABLED=1.  Freshness here tells us whether
+    resolved picks are making it to MySQL (vs ghost rows / empty tables).
+    """
+    result: Dict[str, Any] = {
+        "check": "signal_outcomes",
+        "table": "at_signal_outcomes",
+        "status": "RED",
+        "minutes_stale": None,
+        "last_resolved_at": None,
+        "n_resolved_today": 0,
+        "n_total": 0,
+    }
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT MAX(exit_time), "
+                "  SUM(CASE WHEN DATE(exit_time) = CURDATE() THEN 1 ELSE 0 END), "
+                "  COUNT(*) "
+                "FROM at_signal_outcomes"
+            )
+            row = cur.fetchone()
+            if row:
+                last_at, n_today, n_total = row
+                result["last_resolved_at"] = str(last_at) if last_at else None
+                result["n_resolved_today"] = int(n_today or 0)
+                result["n_total"] = int(n_total or 0)
+                minutes = _minutes_since(last_at)
+                result["minutes_stale"] = round(minutes, 1) if minutes is not None else None
+                result["status"] = _grade(minutes, THRESHOLDS["signal_outcomes"])
+    except Exception as exc:
+        log.warning("signal_outcomes check error: %s", exc)
+        result["error"] = str(exc)
+    return result
+
+
 def check_backtests(conn: Any) -> Dict[str, Any]:
     """Check freshness of most recent backtest trade insertion."""
     result: Dict[str, Any] = {
@@ -293,10 +336,12 @@ def run_freshness_check(output_path: Optional[str] = None) -> Dict[str, Any]:
         stocks_conn = _connect_stocks()
         checks.append(check_live_picks(stocks_conn))
         checks.append(check_resolver_outputs(stocks_conn))
+        checks.append(check_signal_outcomes(stocks_conn))
     except RuntimeError as exc:
         log.error("Stocks DB connect failed: %s", exc)
         checks.append({"check": "live_picks", "status": "RED", "error": str(exc)})
         checks.append({"check": "resolver_outputs", "status": "RED", "error": str(exc)})
+        checks.append({"check": "signal_outcomes", "status": "RED", "error": str(exc)})
     finally:
         if stocks_conn:
             try:

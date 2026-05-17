@@ -110,6 +110,16 @@ except ImportError:
     def filter_direction_conflicts(picks, strategy="trust_weighted"):
         return picks
 
+# Charter §7 execution-cost model — converts gross pnl_pct to net (after
+# round-trip slippage) for the asset-class verdict aggregate. See
+# reports/crypto_edge_artifact_audit_2026_05_17.md (C2 / claim A4).
+try:
+    from alpha_engine.charter_slippage import deduct_slippage
+except ImportError:
+    def deduct_slippage(pnl_pct_gross, asset_class=None):  # type: ignore[misc]
+        """Fallback: no-op if charter_slippage unavailable (PF stays gross)."""
+        return pnl_pct_gross
+
 # Quality gates for high-quality picks filtering
 try:
     from audit_trail.quality_gates import (
@@ -126,6 +136,7 @@ try:
         NON_CRYPTO_MAX_AGE_HOURS,
         COMMODITY_BLACKLIST,
         ETF_BLACKLIST,
+        BLOCKED_SOURCE_SYSTEMS,
     )
 
     _QUALITY_GATES_AVAILABLE = True
@@ -140,6 +151,7 @@ except ImportError as _qge:
     ASSET_CLASS_SMART_THRESHOLDS = {}
     COMMODITY_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
     ETF_BLACKLIST: frozenset = frozenset()  # type: ignore[assignment]
+    BLOCKED_SOURCE_SYSTEMS: frozenset = frozenset()  # type: ignore[assignment]
     is_corrupted_outcome_row = lambda p: False  # type: ignore[assignment]
 
     def passes_active_gate(p):
@@ -5735,7 +5747,8 @@ def enrich_health_with_recent_window(
         if not ac:
             continue
         outc = (r.get("_outcome") or r.get("status") or "").upper()
-        if outc not in ("WIN", "LOSS"):
+        # Accept both WIN/LOSS (_outcome field) and WON/LOST (status field).
+        if outc not in ("WIN", "WON", "LOSS", "LOST"):
             continue
         ts = _parse_ts(r.get("timestamp") or r.get("close_time"))
         if ts is None or ts < cutoff:
@@ -5746,7 +5759,7 @@ def enrich_health_with_recent_window(
             pnl = float(r.get("pnl_pct", 0) or 0)
         except (TypeError, ValueError):
             pnl = 0.0
-        if outc == "WIN":
+        if outc in ("WIN", "WON"):
             slot["wins"] += 1
             slot["win_pnl"] += abs(pnl)
         else:
@@ -14288,6 +14301,12 @@ def generate():
             and _sym_upper in ETF_BLACKLIST
         ):
             continue
+        # C3 / claim A3 (reports/crypto_edge_artifact_audit_2026_05_17.md):
+        # blocked source systems are statistically proven losers (PF < 1.0).
+        # passes_active_gate blocks them from NEW picks, but their historical
+        # resolved trades still polluted this verdict aggregate. Exclude them.
+        if BLOCKED_SOURCE_SYSTEMS and str(p.get("source_system") or "") in BLOCKED_SOURCE_SYSTEMS:
+            continue
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
                 "active": 0,
@@ -14307,7 +14326,11 @@ def generate():
             b["closed"] += 1
             if not _is_valid_resolved_pick(p):
                 continue  # Skip stale/snapshot closures from asset class stats
-            pnl = float(p.get("pnl_pct", 0) or 0)
+            # C2 / claim A4 (reports/crypto_edge_artifact_audit_2026_05_17.md):
+            # the verdict aggregate must use NET pnl (after round-trip
+            # execution cost), not gross. A near-zero gross "win" is a real
+            # loss after fees; gross PF overstates the edge.
+            pnl = deduct_slippage(float(p.get("pnl_pct", 0) or 0), ac)
             b["pnl"] += pnl
             sym = str(p.get("symbol") or "")
             if sym:

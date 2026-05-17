@@ -52,7 +52,7 @@ API_CONSULT = REPO / "tools" / "swarm" / "api_consult.py"
 CLI_ENGINES = {"claude", "gemini", "opencode", "kilo", "copilot", "agent", "kimi", "openclaude"}
 # PTY_ENGINES set removed 2026-05-04 with freebuff. Restore if a new PTY/TUI
 # engine is added later — also restore call_pty_engine() and pty_driver.py.
-API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations"}
+API_ENGINES = {"deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter", "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations", "ofox"}
 
 # Cursor `agent` CLI ships outside %APPDATA%/npm — its installer drops a
 # .cmd shim under %LOCALAPPDATA%/cursor-agent/. _resolve_cli() only probes
@@ -201,8 +201,19 @@ def _read_prompt(args: argparse.Namespace) -> str:
 
 def _strip_code_fences(s: str) -> str:
     s = s.strip()
+    # Primary: whole string is a code fence (no preamble).
     m = re.match(r"^```(?:json)?\s*\n?(.*?)\n?```\s*$", s, re.DOTALL)
-    return m.group(1).strip() if m else s
+    if m:
+        return m.group(1).strip()
+    # Secondary: reasoning preamble before a code fence (kilo, groq, deepseek-r1
+    # often emit "Here's the JSON:\n```json\n{...}\n```"). Extract just the
+    # fenced block so _extract_json_object can parse it directly.
+    m2 = re.search(r"```(?:json)?\s*\n?(.*?)\n?```", s, re.DOTALL)
+    if m2:
+        candidate = m2.group(1).strip()
+        if candidate.startswith("{"):
+            return candidate
+    return s
 
 
 # Smart-quote / typographic punctuation -> ASCII. The local `ollama` CLI on
@@ -1193,7 +1204,8 @@ def main() -> int:
             "verdict": "COMMENT_ONLY", "confidence": "LOW",
             "summary": "Worker did not return valid JSON. See raw output.",
             "strengths": [], "concerns": [],
-            "commentary_text": raw[:2000] or "(empty)",
+            "commentary_text": raw or "(empty)",
+            "_parse_status": "non_json_fallback",
             "fabrication_risk": {"level": "HIGH", "notes": "non-JSON output, schema-invalid"},
             "_swarm_meta": {
                 "raw_path": str(raw_path), "engine": eng, "ts": _now(),

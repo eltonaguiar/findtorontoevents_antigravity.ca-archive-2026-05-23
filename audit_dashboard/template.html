@@ -852,6 +852,14 @@ a:hover { text-decoration: underline; }
   <div style="margin-top:6px;color:#94a3b8;font-size:0.92em">
     <strong style="color:#fde68a">No asset class</strong> currently passes industry-standard real-money thresholds (DSR&gt;0.95, PBO&lt;0.05, WFE&gt;60%, live-Sharpe&gt;0.5, n&ge;100). The one DSR=1.0 candidate (<code>cot_positioning + CT=F</code>) is in 4-week paper-pilot SHADOW per <a href="/audit/paper_pilot.html" style="color:#06b6d4">paper_pilot.html</a>; see also <a href="/audit/real_money.html" style="color:#06b6d4">real_money.html</a> for the 10-step Lopez de Prado readiness gate. <strong>NFA</strong> &mdash; no real-money sizing without explicit greenlight + all gates clear.
   </div>
+  <div style="margin-top:5px;color:#94a3b8;font-size:0.88em">
+    <strong style="color:#fca5a5">&#x26A0; COMMODITY filter-survival gap (2026-05-17):</strong>
+    dashboard shows WR=85.5% (n=228) vs raw WR=60.2% (n=354). The &minus;126 difference is picks excluded by
+    <code>_is_valid_resolved_pick()</code> (missing / corrupt pnl_pct — concentrated in losing cta_replicator
+    and combined_confidence trades). The 85.5% reflects only picks with validated pnl data, not the full cohort.
+    Raw 60.2% is the conservative estimate. FOREX: WR=57.8% but PF=0.85 — wins avg 0.62% vs losses avg 1.00%
+    (tight-TP / wide-SL asymmetry); total PnL=&minus;15.84% confirms it is net-negative despite majority wins.
+  </div>
 </div>
 
 <!-- ML calibration inversion banner (Phase J 2026-05-15, per Kimi protocol operationalization plan).

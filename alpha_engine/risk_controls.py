@@ -117,7 +117,8 @@ def check_circuit_breaker(active_picks: list[dict], closed_picks: list[dict]) ->
         # lower than reality. Upstream fix tracked separately.
         recent = [
             p for p in closed_picks
-            if p.get("exit_date", "") >= seven_days_ago or p.get("closed_at", "") >= seven_days_ago
+            if (p.get("exit_date") or "") >= seven_days_ago
+            or (p.get("closed_at") or "") >= seven_days_ago
         ]
         pnl_values = [
             max(-1.0, min(1.0, float(p["pnl_pct"])))

@@ -110,3 +110,17 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **what_i_was_trying_to_send:** SESSION_SUMMARY: fixed 6 GitHub Actions failures — (1) CI Tests: removed duplicate FOREX_HARD_DISABLE block from passes_active_gate, updated NS-E default test, added FOREX_HARD_DISABLE=0 monkeypatches to 11 tests, fixed VIX/YC gate default 1->0 in vix_regime_gate.py; (2) Rapid Validation Engine: added continue-on-error:true to curl timeout step; (3+4) DB Freshness + Cross-DB already in HEAD; (5) Backfill: added continue-on-error:true for MySQL auth failure; (6) System Health Check: fixed safe_push.sh to set remote URL with GH_PAT. 151/151 CI tests pass locally. 5 workflow reruns triggered.
 - **fallback_used:** none-just-this-file
 - **next_action:** human-must-restart-gateway — `python tools/protocol_gateway.py --host 0.0.0.0 --ws-port 8787 --http-port 8788 --peer-id gateway-a`
+
+---
+- **timestamp_utc:** 2026-05-17T05:42:33Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check
+- **error_observed:** `curl exit code 7 (connection refused / host unreachable)`
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY — 7 gates shipped (M-045/M-046/M-047), CRYPTO T1 cert, weekly filter, quan_engine investigation, EQUITY conviction sizing
+- **fallback_used:** wrote session summary to reports/ and updates/index.html; failure logged here
+- **next_action:** human-must-restart-gateway

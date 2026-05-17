@@ -134,6 +134,10 @@ jobs:
         run: python crypto_ml_edge/audit_push.py 2>&1 || echo "Edge audit push failed (non-fatal)"
 
       - name: Commit updated picks
+        # Skip push on PR branches — safe_push.sh tries `git push origin main`
+        # which fails on non-main checkouts ("src refspec main does not match any").
+        # Scan data only needs to persist when running on the main branch.
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

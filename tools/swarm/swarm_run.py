@@ -59,7 +59,7 @@ ALL_ENGINES = (
     "openclaude",
     # freebuff (PTY engine) removed 2026-05-04.
     "deepseek", "cerebras", "xai", "inception", "ollama_cloud", "ollama_local", "openrouter",
-    "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations",
+    "nous", "groq", "huggingface", "gemini_api", "github_models", "pollinations", "ofox",
 )
 
 # Named engine bundles. Selectable via --preset / YAML `preset:` and listed by
@@ -72,7 +72,7 @@ ENGINE_PRESETS: dict[str, list[str]] = {
     "all-paid-api": ["deepseek", "xai", "cerebras", "inception", "ollama_cloud", "groq", "huggingface"],
     "all-keyless-local": ["ollama_local"],
     "all-cli":      ["claude", "gemini", "kilo", "opencode", "copilot", "agent"],
-    "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local"],
+    "all-free-api": ["groq", "gemini_api", "github_models", "pollinations", "ollama_local", "ofox"],
     # 2026-05-13 (Agent#3 finding): 10-persona swarm rounds were all Opus-4.7
     # underneath = fake diversity. Force non-Opus mix for genuine cross-vendor
     # consensus. xai=Grok-4 (xAI), deepseek=DeepSeek-V3, groq=Llama-3.3-70B (Meta),

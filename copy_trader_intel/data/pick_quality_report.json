@@ -1,25 +1,25 @@
 {
-  "generated_at": "2026-05-17T02:26:49.001752+00:00",
+  "generated_at": "2026-05-17T06:36:58.495235+00:00",
   "metrics": {
-    "total_non_crypto": 44,
-    "flagged_count": 2,
-    "pass_count": 42,
-    "pass_rate": 95.5,
-    "avg_confidence": 0.647,
-    "avg_risk_reward": 1.43,
+    "total_non_crypto": 48,
+    "flagged_count": 4,
+    "pass_count": 44,
+    "pass_rate": 91.7,
+    "avg_confidence": 0.639,
+    "avg_risk_reward": 1.5,
     "direction_balance": {
-      "long": 29,
-      "short": 15,
-      "ratio": "29L/15S",
-      "pct_long": 65.9
+      "long": 31,
+      "short": 17,
+      "ratio": "31L/17S",
+      "pct_long": 64.6
     },
     "freshness_hours": 0.0,
     "coverage": {
       "futures": 1,
       "bond": 1,
+      "commodity": 16,
       "equity": 9,
-      "forex": 21,
-      "commodity": 12
+      "forex": 21
     }
   },
   "flagged_picks": [
@@ -34,13 +34,34 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::ZN=F::2026-05-17_0226",
+      "id": "multi_asset_futures_bb_mean_reversion::ZN=F::2026-05-17_0636",
       "symbol": "ZN=F",
       "category": "bond",
       "strategy": "futures_bb_mean_reversion",
       "direction": "LONG",
       "issues": [
         "confidence 0.08 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::KC=F::2026-05-17_0636",
+      "symbol": "KC=F",
+      "category": "commodity",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.09 < 0.50 minimum",
+        "TP distance 15.2% exceeds commodity max 15.0%"
+      ]
+    },
+    {
+      "id": "cc_EURUSD=X_L_202605170340",
+      "symbol": "EURUSD=X",
+      "category": "forex",
+      "strategy": "combined_confidence",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.00 < 0.50 minimum"
       ]
     }
   ],
@@ -72,7 +93,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 41,
-    "commodity_class_count": 12
+    "total_picks": 45,
+    "commodity_class_count": 16
   }
 }

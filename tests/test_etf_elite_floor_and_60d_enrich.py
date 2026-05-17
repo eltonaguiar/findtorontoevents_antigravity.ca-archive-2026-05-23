@@ -68,6 +68,23 @@ class AssetClassHealth60dEnrichTests(TestCase):
         enrich_health_with_recent_window(ach, recent_closed)
         self.assertEqual(ach["BOND"]["n_60d"], 3)
 
+    def test_won_lost_status_accepted(self):
+        # Actual resolver output uses WON/LOST (not WIN/LOSS) in the status field.
+        # The enrichment function must accept both spellings.
+        from audit_trail.dashboard_generator import enrich_health_with_recent_window
+        now = datetime.now(timezone.utc)
+        ts = (now - timedelta(days=5)).isoformat()
+        recent_closed = [
+            {"asset_class": "EQUITY", "status": "WON", "pnl_pct": 2.0, "timestamp": ts},
+            {"asset_class": "EQUITY", "status": "WON", "pnl_pct": 2.0, "timestamp": ts},
+            {"asset_class": "EQUITY", "status": "LOST", "pnl_pct": -1.0, "timestamp": ts},
+        ]
+        ach = {"EQUITY": {}}
+        enrich_health_with_recent_window(ach, recent_closed)
+        self.assertEqual(ach["EQUITY"]["n_60d"], 3)
+        self.assertAlmostEqual(ach["EQUITY"]["wr_60d"], 66.7, places=1)
+        self.assertAlmostEqual(ach["EQUITY"]["pf_60d"], 4.0, places=2)
+
 
 class HealthOutputHasNAliasTests(TestCase):
     def test_n_alias_present(self):

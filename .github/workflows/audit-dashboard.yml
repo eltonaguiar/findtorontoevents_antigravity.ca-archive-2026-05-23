@@ -47,6 +47,7 @@ name: Unified Audit Dashboard
       - 'tools/hyro_pick_performance_validator.py'
       - 'tools/hyro_ml_pick_optimizer.py'
       - 'tools/db_health_check.py'
+      - 'tools/paper_trade_mysql_writer.py'
       - 'copy_trader_intel/technical_analyzer.py'
       - 'copy_trader_intel/non_crypto_consensus.py'
       - 'copy_trader_intel/non_crypto_quality_enhancer.py'
@@ -187,6 +188,24 @@ jobs:
         run: python -m audit_trail.universal_pick_resolver
         timeout-minutes: 20  # 2026-04-16: was 8 — resolver was hitting step cap under load
         continue-on-error: true
+        env:
+          PICK_OUTCOMES_MYSQL_ENABLED: '1'
+
+      - name: Sync paper trades to MySQL (paper_trades + paper_portfolio_daily)
+        id: paper_trade_mysql_sync
+        continue-on-error: true
+        env:
+          PICK_OUTCOMES_MYSQL_ENABLED: '1'
+          PAPER_TRADE_MYSQL_ENABLED: '1'
+          DB_STOCKS_HOST: mysql.50webs.com
+          DB_STOCKS_USER: ejaguiar1_stocks
+          DB_STOCKS_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          DB_PASS_STOCKS: ${{ secrets.DB_PASS_STOCKS || secrets.MYSQL_PASSWORD }}
+          DB_NAME_STOCKS: ${{ secrets.DB_NAME_STOCKS || vars.DB_STOCKS_NAME || 'ejaguiar1_stocks' }}
+          DB_STOCKS_NAME: ejaguiar1_stocks
+        run: |
+          pip install pymysql -q 2>/dev/null || true
+          python tools/paper_trade_mysql_writer.py || echo "Paper trade MySQL writer skipped (no paper positions or config missing)"
 
       - name: Fetch stock prices (server-side)
         id: fetch_stock_prices

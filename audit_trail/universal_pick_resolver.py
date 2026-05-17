@@ -480,8 +480,13 @@ _SCORING_FIELDS = [
     "grade", "Score", "quality_score", "conviction_tier",
     # Copy trader specific
     "whale_score", "institutional_score", "hf_conviction_tier",
-    # Prediction market specific  
+    # Prediction market specific
     "pm_consensus", "pm_confidence", "prediction_market_sources",
+    # C5 (crypto_edge_artifact_audit_2026_05_17.md §C5): preserve original
+    # signal timestamps so analytics can distinguish signal_time from the
+    # run-time stamp written into pick["timestamp"] by _extract_pick_fields.
+    # Without these, age_hours / staleness metrics read run-time as entry age.
+    "signal_time", "entry_time", "closed_at", "opened_at", "resolved_at",
 ]
 
 
@@ -659,6 +664,122 @@ def _is_closed_like_raw_pick(raw: dict) -> bool:
     except (TypeError, ValueError):
         pass
     return False
+
+
+def _write_outcomes_to_mysql(resolved_picks: list) -> int:
+    """Upsert resolved pick outcomes into ejaguiar1_stocks.at_signal_outcomes.
+
+    Gated by PICK_OUTCOMES_MYSQL_ENABLED env var (truthy = on).
+    Returns number of picks written / updated.
+    """
+    if not os.environ.get("PICK_OUTCOMES_MYSQL_ENABLED", "").lower() in ("1", "true", "yes", "on"):
+        logging.info("[mysql] PICK_OUTCOMES_MYSQL_ENABLED not set — skipping outcomes write")
+        return 0
+
+    try:
+        import pymysql
+    except ImportError:
+        logging.warning("[mysql] pymysql not installed — skipping outcomes write")
+        return 0
+
+    host = os.environ.get("DB_STOCKS_HOST", os.environ.get("DB_HOST", "mysql.50webs.com"))
+    port = int(os.environ.get("DB_STOCKS_PORT", os.environ.get("DB_PORT", "3306")))
+    user = os.environ.get("DB_STOCKS_USER", os.environ.get("AUDIT_DB_USER", ""))
+    password = os.environ.get("DB_PASS_STOCKS", os.environ.get("DB_STOCKS_PASSWORD", os.environ.get("AUDIT_DB_PASS", "")))
+    database = os.environ.get("DB_STOCKS_NAME", os.environ.get("DB_NAME_STOCKS", "ejaguiar1_stocks"))
+
+    UPSERT_SQL = """
+        INSERT INTO at_signal_outcomes
+            (symbol, direction, source_system, strategy, asset_class,
+             entry_price, take_profit, stop_loss, exit_price,
+             outcome, pnl_pct, opened_at, closed_at)
+        VALUES
+            (%(symbol)s, %(direction)s, %(source_system)s, %(strategy)s, %(asset_class)s,
+             %(entry_price)s, %(take_profit)s, %(stop_loss)s, %(exit_price)s,
+             %(outcome)s, %(pnl_pct)s, %(opened_at)s, %(closed_at)s)
+        ON DUPLICATE KEY UPDATE
+            exit_price  = VALUES(exit_price),
+            outcome     = VALUES(outcome),
+            pnl_pct     = VALUES(pnl_pct),
+            closed_at   = VALUES(closed_at)
+    """
+
+    written = 0
+    try:
+        conn = pymysql.connect(
+            host=host, port=port, user=user,
+            password=password, database=database,
+            charset="utf8mb4", autocommit=True,
+        )
+        with conn.cursor() as cur:
+            for pick in resolved_picks:
+                try:
+                    symbol = str(pick.get("symbol", pick.get("ticker", "")))[:50]
+                    if not symbol:
+                        continue
+                    direction = str(pick.get("direction", pick.get("side", "LONG"))).upper()[:10]
+                    source_system = str(pick.get("system", pick.get("source_system", pick.get("source", ""))))[:100]
+                    strategy = str(pick.get("strategy", pick.get("algorithm_name", "")))[:100]
+                    asset_class = str(pick.get("asset_class", "CRYPTO"))[:20]
+
+                    entry_price = float(pick.get("entry_price", pick.get("entry", 0)) or 0)
+                    tp = float(pick.get("take_profit", pick.get("tp", 0)) or 0)
+                    sl = float(pick.get("stop_loss", pick.get("sl", 0)) or 0)
+                    exit_price = float(pick.get("exit_price", pick.get("exit", pick.get("current_price", 0))) or 0)
+
+                    status = str(pick.get("status", pick.get("outcome", ""))).upper()
+                    if status in ("WON", "WIN", "TP", "TP_HIT", "TAKE_PROFIT"):
+                        outcome = "TP_HIT"
+                    elif status in ("LOST", "LOSS", "SL", "SL_HIT", "STOP_LOSS"):
+                        outcome = "SL_HIT"
+                    elif status in ("EXPIRED", "TIME_EXIT", "TIME", "TIMEOUT"):
+                        outcome = "EXPIRED"
+                    elif status in ("OPEN", "ACTIVE"):
+                        outcome = "OPEN"
+                    else:
+                        outcome = status or "OPEN"
+
+                    pnl_pct = round(float(pick.get("pnl_pct", pick.get("pnl", 0)) or 0), 4)
+
+                    # Parse timestamps
+                    def _parse_ts(ts):
+                        if not ts:
+                            return None
+                        try:
+                            if isinstance(ts, str):
+                                return ts.replace("T", " ").replace("Z", "")[:19]
+                            return str(ts)[:19]
+                        except Exception:
+                            return None
+
+                    opened_at = _parse_ts(pick.get("opened_at", pick.get("enter_date", pick.get("timestamp", None))))
+                    closed_at = _parse_ts(pick.get("closed_at", pick.get("exit_date", pick.get("resolved_at", None))))
+
+                    params = {
+                        "symbol": symbol,
+                        "direction": direction,
+                        "source_system": source_system,
+                        "strategy": strategy,
+                        "asset_class": asset_class,
+                        "entry_price": entry_price,
+                        "take_profit": tp,
+                        "stop_loss": sl,
+                        "exit_price": exit_price,
+                        "outcome": outcome,
+                        "pnl_pct": pnl_pct,
+                        "opened_at": opened_at,
+                        "closed_at": closed_at,
+                    }
+                    cur.execute(UPSERT_SQL, params)
+                    written += 1
+                except Exception as e:
+                    logging.warning(f"[mysql] failed to write pick {symbol}: {e}")
+
+        logging.info(f"[mysql] wrote/updated {written} outcomes to at_signal_outcomes")
+    except Exception as e:
+        logging.warning(f"[mysql] connection/upsert error: {e}")
+
+    return written
 
 
 def main():
@@ -926,6 +1047,13 @@ def main():
     # Cap resolved picks at 5000 (LRU)
     if len(all_resolved) > 5000:
         all_resolved = all_resolved[-5000:]
+
+    # --- Sync resolved outcomes to MySQL (at_signal_outcomes) ---
+    try:
+        written = _write_outcomes_to_mysql(all_resolved)
+        log.info(f"MySQL sync: %d outcomes written to at_signal_outcomes", written)
+    except Exception as exc:
+        log.warning(f"MySQL sync skipped (non-fatal): %s", exc)
 
     # Fix 2026-05-04: enrich all picks with asset_class if missing (92% were UNKNOWN)
     def enrich_pick_with_asset_class(pick):

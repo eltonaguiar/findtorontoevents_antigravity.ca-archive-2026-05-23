@@ -30,6 +30,8 @@ jobs:
           CURRENCY_LAYER_API_KEY: ${{ secrets.CURRENCY_LAYER_API_KEY }}
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: |
           python3 - <<'PYEOF'
           import os
@@ -38,6 +40,8 @@ jobs:
           cl_key  = os.environ.get('CURRENCY_LAYER_API_KEY', '')
           odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
           odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
+          massive_key = os.environ.get('MASSIVE_API_KEY', '')
+          fmp_key     = os.environ.get('FMP_API_KEY', '')
 
           config = f"""<?php
           /**
@@ -68,8 +72,8 @@ jobs:
           $ODDS_API_IO_KEY  = '{odds_io_key}';
 
           // Supplemental data API keys
-          $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
-          $MASSIVE_API_KEY = 'fy4jr0InvOwOQuK43jLspga5xqhQr0Lq';
+          $FMP_API_KEY     = '{fmp_key}';
+          $MASSIVE_API_KEY = '{massive_key}';
           ?>
           """
           with open('live-monitor/api/db_config.php', 'w') as f:
@@ -125,6 +129,8 @@ jobs:
           FTP_PASS: ${{ secrets.FTP_PASS }}
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
         run: |
           if [ -z "$FTP_USER" ]; then
             echo "::warning::50webs FTP credentials not configured. Skipping."
@@ -135,6 +141,8 @@ jobs:
           import os
           odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
           odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
+          massive_key = os.environ.get('MASSIVE_API_KEY', '')
+          fmp_key     = os.environ.get('FMP_API_KEY', '')
           config = f"""<?php
           error_reporting(0);
           ini_set('display_errors', '0');
@@ -151,8 +159,8 @@ jobs:
           $sports_dbname     = 'ejaguiar1_sportsbet';
           $THE_ODDS_API_KEY = '{odds_key}';
           $ODDS_API_IO_KEY  = '{odds_io_key}';
-          $FMP_API_KEY     = 'iF4K10WedJZINDhUWGXlGAiA57rn4sRD';
-          $MASSIVE_API_KEY = 'fy4jr0InvOwOQuK43jLspga5xqhQr0Lq';
+          $FMP_API_KEY     = '{fmp_key}';
+          $MASSIVE_API_KEY = '{massive_key}';
           ?>
           """
           with open('live-monitor/api/db_config.php', 'w') as f:

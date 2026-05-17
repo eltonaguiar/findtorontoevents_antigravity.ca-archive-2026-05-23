@@ -29,6 +29,10 @@ def _base_pick(**overrides):
         # Fresh timestamp so age/staleness gates stay stable as wall-clock moves
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "source_tier": "PROVEN",
+        # CRYPTO consensus gate (2026-05-17) requires >=3 source systems; provide
+        # baseline 3 so tests that don't probe the consensus gate aren't blocked.
+        # Tests specifically for the consensus gate override source_systems=[].
+        "source_systems": ["pm_whale_signals", "alpha_engine", "mega_mutation"],
     }
     pick.update(overrides)
     return pick
@@ -451,7 +455,7 @@ def _smart_pick_crypto_long():
         asset_class="CRYPTO",
         direction="LONG",
         score=72,
-        elite_score=15,
+        elite_score=55,  # was 15 — confidence_trap gate penalises high-conf+low-elite combos
         trust_score=6,
         trust_label="TRUSTWORTHY",
         trust_tier="PROVEN",
@@ -514,12 +518,17 @@ def test_smart_gate_crypto_long_only_ignores_non_crypto(monkeypatch) -> None:
 
 
 def test_smart_gate_accepts_buy_alias(monkeypatch) -> None:
-    """BUY is treated as equivalent to LONG (legacy alias used by some sources)."""
+    """BUY is treated as equivalent to LONG by SMART_PICKS_CRYPTO_LONG_ONLY (legacy alias).
+
+    M-036 (2026-05-17) hard-blocks BUY for CRYPTO at the active-gate level (PF=0.38),
+    so we disable it here to test the LONG-only filter flag in isolation.
+    """
+    monkeypatch.setenv("CRYPTO_BUY_DIRECTION_GATE_ENABLED", "0")
     monkeypatch.setattr(qg, "SMART_PICKS_CRYPTO_LONG_ONLY", True)
     buy_pick = _smart_pick_crypto_long()
     buy_pick["direction"] = "BUY"
     long_pick = _smart_pick_crypto_long()
-    # Either both pass or both fail on downstream criteria, but the new filter
+    # Either both pass or both fail on downstream criteria, but the LONG-only filter
     # must not reject BUY while accepting LONG.
     assert passes_smart_gate(buy_pick) == passes_smart_gate(long_pick)
 
@@ -1365,11 +1374,14 @@ class TestM034ConfidenceInversionGate:
         """When CRYPTO_CONF_INVERSION_GATE=0 (default), high-conf picks must not be blocked by M-034."""
         monkeypatch.setenv("CRYPTO_CONF_INVERSION_GATE", "0")
         monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        # confidence=0.88 is in the proven 0.85-0.90 band (WR=82%, PF=11.8).
+        # Kept below the separate CRYPTO_HIGH_CONF_GUARD threshold (0.90) so this
+        # test is a clean unit-test of M-034 alone.
         pick = _base_pick(
             asset_class="CRYPTO",
             source_system="pm_whale_signals",  # not in inversion sources
             symbol="BTCUSDT",
-            confidence=0.91,
+            confidence=0.88,
             score=65,
         )
         from audit_trail.quality_gates import passes_active_gate
@@ -1548,3 +1560,217 @@ class TestNSCCryptoUTCHourFilter:
         passes_active_gate(pick)
         reason = pick.get("_hf_quality_gate_reason", "")
         assert "ns_c_crypto_utc_death_zone" not in reason, "NS-C must only apply to CRYPTO"
+
+
+# ── M-045: EQUITY VIX filter gate tests (2026-05-17) ──
+
+class TestM045EquityVixFilter:
+    """EQUITY VIX filter gate (M-045): block EQUITY picks when VIX > threshold."""
+
+    def _equity_pick(self) -> dict:
+        return {
+            "id": "m045-equity-1",
+            "symbol": "AAPL",
+            "asset_class": "EQUITY",
+            "source_system": "battleground",
+            "strategy": "equity_test",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 180.0,
+            "take_profit": 200.0,
+            "stop_loss": 170.0,
+            "score": 75,
+            "trust_score": 10,
+            "confidence": 0.70,
+            "forward_validated": True,
+            "strat_fwd_trades": 120,
+            "strat_fwd_wr": 0.58,
+        }
+
+    def test_gate_off_by_default_allows_pick(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        monkeypatch.delenv("EQUITY_VIX_FILTER", raising=False)
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is True, "M-045 is off by default — pick must pass"
+
+    def test_gate_on_high_vix_blocks_equity(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("EQUITY_VIX_FILTER_THRESHOLD", "25.0")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: 30.0)
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is False, "M-045: VIX=30 > 25 must block EQUITY"
+
+    def test_gate_on_low_vix_allows_equity(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("EQUITY_VIX_FILTER_THRESHOLD", "25.0")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: 14.0)
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is True, "M-045: VIX=14 < 25 must allow EQUITY"
+
+    def test_gate_fail_open_when_vix_unavailable(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: None)
+        pick = self._equity_pick()
+        assert passes_smart_gate(pick) is True, "M-045: VIX=None must fail-open"
+
+    def test_non_equity_not_affected(self, monkeypatch):
+        from audit_trail.quality_gates import passes_smart_gate
+        import audit_trail.vix_regime_gate as vrg
+        monkeypatch.setenv("EQUITY_VIX_FILTER", "1")
+        monkeypatch.setenv("EQUITY_VIX_FILTER_THRESHOLD", "25.0")
+        monkeypatch.setattr(vrg, "get_cached_vix", lambda: 35.0)
+        pick = {
+            "id": "m045-crypto-1", "symbol": "BTCUSDT", "asset_class": "CRYPTO",
+            "source_system": "copy_trader", "strategy": "copy_hl_test",
+            "status": "OPEN", "direction": "LONG",
+            "entry_price": 60000.0, "take_profit": 70000.0, "stop_loss": 55000.0,
+            "score": 75, "trust_score": 8, "confidence": 0.70,
+        }
+        passes_smart_gate(pick)
+        assert "equity_vix_filter" not in pick.get("_hf_quality_gate_reason", ""),             "M-045 must not affect CRYPTO picks"
+
+
+class TestForexCopytradeBypas:
+    """Tests for FOREX_COPYTRADER_ENABLE bypass gate (2026-05-17).
+
+    multi_asset_copytrader FOREX last-30d: WR=64.7%, PF=1.87.
+    Gate bypasses FOREX_HARD_DISABLE only for that source — everything else
+    stays blocked. Default OFF (FOREX_COPYTRADER_ENABLE=0).
+    """
+
+    @staticmethod
+    def _forex_pick(source_system: str = "multi_asset_copytrader") -> dict:
+        return {
+            "id": "forex-ct-1",
+            "symbol": "EURUSD=X",
+            "asset_class": "FOREX",
+            "source_system": source_system,
+            "strategy": "multi_asset_copytrader_fx",
+            "status": "OPEN",
+            "direction": "LONG",
+            "entry_price": 1.085,
+            "take_profit": 1.095,
+            "stop_loss": 1.080,
+            "score": 75,
+            "trust_score": 8,
+            "confidence": 0.65,
+        }
+
+    def test_gate_off_by_default_blocks_copytrader(self, monkeypatch):
+        """FOREX_COPYTRADER_ENABLE defaults OFF — copytrader still blocked."""
+        from audit_trail.quality_gates import passes_active_gate
+        monkeypatch.delenv("FOREX_COPYTRADER_ENABLE", raising=False)
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        pick = self._forex_pick()
+        assert passes_active_gate(pick) is False, (
+            "FOREX_COPYTRADER_ENABLE defaults OFF — FOREX must remain blocked"
+        )
+
+    def test_gate_on_allows_copytrader_through_hard_disable(self, monkeypatch):
+        """FOREX_COPYTRADER_ENABLE=1 allows multi_asset_copytrader through."""
+        from audit_trail.quality_gates import passes_active_gate
+        monkeypatch.setenv("FOREX_COPYTRADER_ENABLE", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        # Other gates: patch away non-relevant ones
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        pick = self._forex_pick(source_system="multi_asset_copytrader")
+        # Must pass the hard-disable gate (may still fail other gates — we check
+        # that the hard-disable code path is bypassed, not that all gates pass)
+        import audit_trail.quality_gates as qg
+        # The gate check is in passes_active_gate — verify bypass by checking
+        # that _hf_quality_gate_reason is NOT set to ns_e_forex_hard_disable
+        result = passes_active_gate(pick)
+        reason = pick.get("_hf_quality_gate_reason", "")
+        assert reason != "ns_e_forex_hard_disable", (
+            f"FOREX_COPYTRADER_ENABLE=1 must bypass hard-disable for multi_asset_copytrader, "
+            f"got reason={reason!r}"
+        )
+
+    def test_gate_on_still_blocks_other_forex_sources(self, monkeypatch):
+        """FOREX_COPYTRADER_ENABLE=1 does NOT bypass hard-disable for other sources."""
+        from audit_trail.quality_gates import passes_active_gate
+        monkeypatch.setenv("FOREX_COPYTRADER_ENABLE", "1")
+        monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        pick = self._forex_pick(source_system="cta_replicator")
+        passes_active_gate(pick)
+        reason = pick.get("_hf_quality_gate_reason", "")
+        assert reason == "ns_e_forex_hard_disable", (
+            f"cta_replicator FOREX must still be blocked by FOREX_HARD_DISABLE, "
+            f"got reason={reason!r}"
+        )
+
+
+class TestMetaLabelGate:
+    """A1 meta-label gate: shadow default ON, enforce via META_LABEL_GATE_ENFORCE."""
+
+    @staticmethod
+    def _equity_pick():
+        return {
+            "id": "test-meta-label-1",
+            "symbol": "AAPL",
+            "asset_class": "EQUITY",
+            "source_system": "claude_ml_moderate_mut",
+            "strategy": "equity_momentum",
+            "direction": "LONG",
+            "entry_price": 170.0,
+            "take_profit": 180.0,
+            "stop_loss": 165.0,
+            "score": 72,
+            "elite_score": 72,
+            "trust_score": 8,
+            "confidence": 0.70,
+        }
+
+    def test_shadow_disabled_with_env_0(self, monkeypatch):
+        """META_LABEL_GATE=0 disables gate entirely — no stamp."""
+        from audit_trail import quality_gates as qg
+        monkeypatch.setenv("META_LABEL_GATE", "0")
+        qg._META_LABELER_SINGLETON = None
+        qg._META_LABELER_INIT_FAILED = False
+        pick = self._equity_pick()
+        result = qg.meta_label_gate(pick)
+        assert result.get("enabled") is False
+        assert "_meta_label_pwin" not in pick
+
+    def test_enforce_mode_blocks_would_reject(self, monkeypatch):
+        """META_LABEL_GATE_ENFORCE=1 rejects picks when pwin below threshold."""
+        import unittest.mock as mock
+        from audit_trail import quality_gates as qg
+        monkeypatch.setenv("META_LABEL_GATE", "1")
+        monkeypatch.setenv("META_LABEL_GATE_ENFORCE", "1")
+        monkeypatch.setenv("META_LABEL_THRESHOLD", "0.99")
+        fake_labeler = mock.MagicMock()
+        fake_labeler.score_pick.return_value = 0.10
+        monkeypatch.setattr(qg, "_META_LABELER_SINGLETON", fake_labeler)
+        monkeypatch.setattr(qg, "_META_LABELER_INIT_FAILED", False)
+        pick = self._equity_pick()
+        result = qg.passes_active_gate(pick)
+        assert result is False, "Enforce mode must reject WOULD_REJECT picks"
+        assert pick.get("_hf_quality_gate_reason") == "meta_label_reject"
+
+    def test_enforce_mode_passes_high_pwin(self, monkeypatch):
+        """META_LABEL_GATE_ENFORCE=1 passes picks with pwin above threshold."""
+        import unittest.mock as mock
+        from audit_trail import quality_gates as qg
+        monkeypatch.setenv("META_LABEL_GATE", "1")
+        monkeypatch.setenv("META_LABEL_GATE_ENFORCE", "1")
+        monkeypatch.setenv("META_LABEL_THRESHOLD", "0.55")
+        fake_labeler = mock.MagicMock()
+        fake_labeler.score_pick.return_value = 0.85
+        monkeypatch.setattr(qg, "_META_LABELER_SINGLETON", fake_labeler)
+        monkeypatch.setattr(qg, "_META_LABELER_INIT_FAILED", False)
+        pick = self._equity_pick()
+        qg.passes_active_gate(pick)
+        assert pick.get("_hf_quality_gate_reason") != "meta_label_reject", (
+            "High pwin pick must not be rejected by meta_label_gate"
+        )

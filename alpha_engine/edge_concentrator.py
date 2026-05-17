@@ -30,7 +30,7 @@ Bugs fixed vs the original sketch (2026-05-16 review):
   - active_positions: was bare int, never decremented → TTL dict keyed by pick ID
   - auto_pause uses only concentrator-accepted trades, NOT the upstream raw history
   - MIN_TIER_TRADES: 50 → 20 (50 was filtering everything; 11/193 strats had n≥50)
-  - IC burn-in: <10 trades now blocks (was pass-through — new families always slipped)
+  - IC burn-in: <10 trades → WARN+pass by default (IC_BURN_STRICT=1 to hard-block)
   - Regime tokens mapped from smart_picks_engine vocab (bull/bear/neutral → BULL/BEAR/CHOPPY)
   - scipy removed → pure-numpy Spearman
   - State persisted to disk so weekly caps survive cron restarts
@@ -57,7 +57,8 @@ log = logging.getLogger("EdgeConcentrator")
 _CFG: dict = {
     "min_ic": 0.05,
     "ic_window_days": 20,
-    "ic_min_trades": 10,           # require burn-in; block new families until proven
+    "ic_min_trades": 10,           # warn/block threshold; see ic_burn_strict
+    "ic_burn_strict": os.getenv("IC_BURN_STRICT", "0") == "1",  # False=WARN+pass, True=BLOCK
     "tier_window_days": 90,
     "min_tier_trades": 20,         # charter floor (was 50 — too strict for real data)
     "min_tier_wr": 0.50,
@@ -341,8 +342,11 @@ class EdgeConcentrator:
             and t.get("score") is not None
         ]
         if len(family) < _CFG["ic_min_trades"]:
-            log.debug("edge_concentrator: %s only %d trades in IC window — BLOCK", source_system, len(family))
-            return False
+            if _CFG["ic_burn_strict"]:
+                log.debug("edge_concentrator: %s only %d trades in IC window — BLOCK (strict)", source_system, len(family))
+                return False
+            log.info("edge_concentrator: %s only %d trades in IC window — WARN (pass-through; set IC_BURN_STRICT=1 to block)", source_system, len(family))
+            return True
 
         scores = [float(t["score"]) for t in family]
         pnls = [float(t["pnl_pct"]) for t in family]

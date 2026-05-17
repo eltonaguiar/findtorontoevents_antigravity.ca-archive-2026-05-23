@@ -1,3 +1,17 @@
+"""DBMF CTA Commodity-Momentum Replication Strategy.
+
+Replicates iMGP DBi Managed Futures ETF (DBMF) methodology:
+  - 8-commodity 12m-1m momentum (trend-following)
+  - LONG-only by design: CTA funds go long trending commodities; short positions
+    are expressed via futures roll or by simply not holding the commodity.
+    This module is intentionally LONG-only — no SHORT signals are generated.
+    Rationale: COMMODITY class has M-042 SHORT-only gate active; DBMF signals
+    complement this by identifying trend-up (momentum) commodities for research.
+
+Fixed 2026-05-17:
+  - resample('M') → resample('ME') (pandas >= 2.2)
+  - data['Close'].squeeze() for yfinance multi-level columns
+"""
 import yfinance as yf
 import numpy as np
 import pandas as pd
@@ -42,8 +56,9 @@ def get_monthly_returns(ticker: str, months: int) -> float:
             logger.warning(f"Insufficient data for {ticker}")
             return 0.0
             
-        # Calculate total return
-        total_return = (data['Close'].iloc[-1] / data['Close'].iloc[0]) - 1
+        # Calculate total return (.squeeze() handles multi-level yfinance columns)
+        close = data['Close'].squeeze()
+        total_return = float(close.iloc[-1] / close.iloc[0]) - 1
         return total_return
         
     except Exception as e:
@@ -63,8 +78,8 @@ def calculate_trend_strength(prices: pd.Series) -> float:
     slope = np.polyfit(x, y, 1)[0]
     
     # Normalize by price level to get percentage slope
-    normalized_slope = (slope / prices.iloc[-1]) * 100
-    return normalized_slope
+    normalized_slope = (slope / float(prices.iloc[-1])) * 100
+    return float(normalized_slope)
 
 def get_price_history(ticker: str, months: int) -> pd.Series:
     """
@@ -80,8 +95,9 @@ def get_price_history(ticker: str, months: int) -> pd.Series:
             logger.warning(f"No price data for {ticker}")
             return pd.Series()
             
-        # Resample to monthly frequency, using month-end close
-        monthly_data = data['Close'].resample('M').last()
+        # Resample to monthly frequency (.squeeze() handles yfinance multi-level columns)
+        close = data['Close'].squeeze()
+        monthly_data = close.resample('ME').last()
         return monthly_data
         
     except Exception as e:
