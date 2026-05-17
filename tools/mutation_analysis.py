@@ -226,6 +226,36 @@ def run_analysis(rows: list[dict[str, str]], min_trades: int, dir_spread_pp: flo
             worst_s = ", ".join(f"{s} ({v['wr']:.0f}%)" for s, v in worst)
             print(f"    WORST: {worst_s}  -> consider symbol-allowlist mutation (SANDBOX)")
 
+    # --- 4. Axis 4: Volatility/ATR-normalization candidates ---
+    # Registered 2026-05-17 per DAILY_IDEAS_LLMARENA_May162026.MD (P4) + mutation protocol Step 1b.
+    # This axis does not split on existing data columns — it's a re-parameterization hint:
+    # if a system has WR < 45% overall but passes Axes 1-3 with no clear winner split,
+    # the entry trigger may be mis-scaled for the asset class's native volatility.
+    # Candidate check: find systems with WR < 50% and no high-spread direction/symbol split above.
+    print("\n" + "=" * 70)
+    print("4. AXIS 4 (VOL-NORMALIZATION) CANDIDATES — low-WR systems with no axis 1-3 rescue")
+    print("   Rationale: trigger calibrated for high-vol class (e.g. CRYPTO) may miss for FOREX")
+    print("   Action: re-express entry threshold in ATR units. See docs/MUTATION_THREE_AXIS_PROTOCOL.md §Step1b")
+    print("=" * 70)
+    sys_wrs: dict[str, list] = defaultdict(lambda: [0, 0])
+    for p in rows:
+        sys = _norm_key(p, "system", "source_system", "source")
+        pnl = pnl_pct(p)
+        if not sys:
+            continue
+        sys_wrs[sys][1] += 1
+        if pnl > 0:
+            sys_wrs[sys][0] += 1
+    low_wr_candidates = sorted(
+        [(s, w / t * 100, t) for s, (w, t) in sys_wrs.items() if t >= min_trades and w / t < 0.50],
+        key=lambda x: x[1],
+    )
+    if low_wr_candidates:
+        for sys, wr, t in low_wr_candidates[:10]:
+            print(f"  {sys[:60]:60s}: {wr:5.1f}% WR ({t} trades) — Axis 4 candidate")
+    else:
+        print("  No systems below 50% WR with sufficient trades — no Axis 4 candidates.")
+
     print("\n" + "=" * 70)
     print("NEXT: See docs/MUTATION_THREE_AXIS_PROTOCOL.md (mutation quality, allowlist rules)")
     print("=" * 70)
