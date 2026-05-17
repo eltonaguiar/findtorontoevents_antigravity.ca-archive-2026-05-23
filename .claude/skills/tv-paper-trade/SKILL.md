@@ -22,14 +22,29 @@ Place, close, and manage positions across 5 paper trading portfolios via Trading
 **DO NOT use mouse coordinates** — row y-positions shift with scroll/window size. Use DOM:
 
 ### Step 1: Open dropdown
+A bare `.click()` no longer opens it on TV 3.1.0.7818 — dispatch the full
+pointer-event sequence:
 ```javascript
-mcp__tradingview-desktop__ui_evaluate(expression=`document.querySelector('button.dropdownButton-dm1wtgNn').click(); 'opened'`)
+mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
+  var b=document.querySelector('button.dropdownButton-dm1wtgNn');
+  if(!b)return 'nobtn';
+  var r=b.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  ['pointerover','pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){
+    var ev=t.indexOf('pointer')===0
+      ?new PointerEvent(t,{bubbles:true,cancelable:true,clientX:cx,clientY:cy,pointerId:1})
+      :new MouseEvent(t,{bubbles:true,cancelable:true,clientX:cx,clientY:cy});
+    b.dispatchEvent(ev);
+  });
+  return 'opened';
+})()`)
 ```
 
 ### Step 2: Click target account row by exact text
 ```javascript
 mcp__tradingview-desktop__ui_evaluate(expression=`(function(){
-  var divs = document.querySelectorAll('div.middle-RDCgMoEQ.hasTitle-RDCgMoEQ');
+  // Hash-agnostic: TV rotates the class hash (was middle-RDCgMoEQ,
+  // now middle-fY6nuScj on 3.1.0.7818). Match by stable class prefixes.
+  var divs = document.querySelectorAll('div[class*="middle-"][class*="hasTitle-"]');
   for (var i=0; i<divs.length; i++) {
     if (divs[i].textContent.trim() === 'TARGET_NAME') { divs[i].click(); return 'clicked'; }
   }
