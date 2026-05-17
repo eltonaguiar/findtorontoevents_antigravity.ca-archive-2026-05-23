@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-17T10:14:18.848215+00:00",
+  "generated_at": "2026-05-17T10:26:15.845304+00:00",
   "generated_date": "2026-05-17",
   "source": "alpha_engine/money_ready_verdict.py --json",
   "classes": {
@@ -47,46 +47,45 @@
       "n_ok": true,
       "wr_ok": true,
       "pf_ok": true,
-      "dsr_ok": false,
-      "dsr_score": 0.0,
+      "dsr_ok": null,
+      "dsr_score": null,
       "pbo_ok": null,
       "pbo": null,
-      "spa_ok": false,
-      "spa_p": 0.522,
+      "spa_ok": null,
+      "spa_p": null,
       "n_spa_pass": 0,
       "verdict": "WATCH",
       "data_source": "dashboard_fallback",
       "details": {
         "dsr": {
-          "ok": false,
-          "dsr_score": 0.0,
-          "note": ""
+          "ok": null,
+          "note": "n=7 too small for DSR",
+          "dsr_score": null
         },
         "pbo": {
           "ok": null,
-          "note": "need \u22652 strategies with n\u226520, got 1",
+          "note": "need \u22652 strategies with n\u226520, got 0",
           "pbo": null
         },
         "spa": {
-          "ok": false,
-          "spa_p": 0.522,
-          "n_spa_pass": 0,
-          "n_strategies_tested": 1,
-          "note": ""
+          "ok": null,
+          "note": "no strategies with n\u226520",
+          "spa_p": null,
+          "n_spa_pass": 0
         }
       }
     },
     "FOREX": {
-      "n_resolved": 932,
-      "wr": 0.2564,
-      "pf": 0.3478,
+      "n_resolved": 618,
+      "wr": 0.3333,
+      "pf": 0.53,
       "n_ok": true,
       "wr_ok": false,
       "pf_ok": false,
       "dsr_ok": false,
       "dsr_score": 0.0,
-      "pbo_ok": true,
-      "pbo": 0.0,
+      "pbo_ok": null,
+      "pbo": null,
       "spa_ok": true,
       "spa_p": 0.0,
       "n_spa_pass": 1,
@@ -99,90 +98,89 @@
           "note": ""
         },
         "pbo": {
-          "ok": true,
-          "pbo": 0.0,
-          "n_strategies": 6,
-          "note": ""
+          "ok": null,
+          "note": "n_strategies=4 < 5 \u2014 PBO statistically unreliable (N/A)",
+          "pbo": null,
+          "n_strategies": 4
         },
         "spa": {
           "ok": true,
           "spa_p": 0.0,
           "n_spa_pass": 1,
-          "n_strategies_tested": 6,
+          "n_strategies_tested": 4,
           "note": ""
         }
       }
     },
     "CRYPTO": {
-      "n_resolved": 631,
-      "wr": 0.6656,
-      "pf": 0.7618,
+      "n_resolved": 475,
+      "wr": 0.6905,
+      "pf": 2.6639,
       "n_ok": true,
       "wr_ok": true,
-      "pf_ok": false,
-      "dsr_ok": false,
-      "dsr_score": 0.0,
+      "pf_ok": true,
+      "dsr_ok": true,
+      "dsr_score": 1.0,
       "pbo_ok": true,
-      "pbo": 0.0,
+      "pbo": 0.0483,
       "spa_ok": true,
       "spa_p": 0.0,
-      "n_spa_pass": 7,
-      "verdict": "WATCH",
+      "n_spa_pass": 5,
+      "verdict": "MONEY_READY",
       "data_source": "closed_picks",
       "details": {
         "dsr": {
-          "ok": false,
-          "dsr_score": 0.0,
+          "ok": true,
+          "dsr_score": 1.0,
           "note": ""
         },
         "pbo": {
           "ok": true,
-          "pbo": 0.0,
-          "n_strategies": 14,
+          "pbo": 0.0483,
+          "n_strategies": 9,
           "note": ""
         },
         "spa": {
           "ok": true,
           "spa_p": 0.0,
-          "n_spa_pass": 7,
-          "n_strategies_tested": 14,
+          "n_spa_pass": 5,
+          "n_strategies_tested": 9,
           "note": ""
         }
       }
     },
     "FUTURES": {
-      "n_resolved": 203,
-      "wr": 0.0296,
-      "pf": 0.0643,
-      "n_ok": true,
-      "wr_ok": false,
-      "pf_ok": false,
-      "dsr_ok": false,
-      "dsr_score": 0.0,
+      "n_resolved": 2,
+      "wr": 1.0,
+      "pf": null,
+      "n_ok": false,
+      "wr_ok": true,
+      "pf_ok": true,
+      "dsr_ok": null,
+      "dsr_score": null,
       "pbo_ok": null,
       "pbo": null,
-      "spa_ok": false,
-      "spa_p": 0.464,
+      "spa_ok": null,
+      "spa_p": null,
       "n_spa_pass": 0,
-      "verdict": "NOT_READY",
+      "verdict": "INSUFFICIENT_DATA",
       "data_source": "closed_picks",
       "details": {
         "dsr": {
-          "ok": false,
-          "dsr_score": 0.0,
-          "note": ""
+          "ok": null,
+          "note": "n=2 too small for DSR",
+          "dsr_score": null
         },
         "pbo": {
           "ok": null,
-          "note": "need \u22652 strategies with n\u226520, got 1",
+          "note": "need \u22652 strategies with n\u226520, got 0",
           "pbo": null
         },
         "spa": {
-          "ok": false,
-          "spa_p": 0.464,
-          "n_spa_pass": 0,
-          "n_strategies_tested": 1,
-          "note": ""
+          "ok": null,
+          "note": "no strategies with n\u226520",
+          "spa_p": null,
+          "n_spa_pass": 0
         }
       }
     },
@@ -191,7 +189,7 @@
       "wr": 0.5,
       "pf": 0.54,
       "n_ok": false,
-      "wr_ok": true,
+      "wr_ok": false,
       "pf_ok": false,
       "dsr_ok": null,
       "dsr_score": null,
@@ -298,10 +296,10 @@
   },
   "summary": {
     "money_ready": [
-      "COMMODITY"
+      "COMMODITY",
+      "CRYPTO"
     ],
     "watch": [
-      "CRYPTO",
       "EQUITY",
       "ETF"
     ],
