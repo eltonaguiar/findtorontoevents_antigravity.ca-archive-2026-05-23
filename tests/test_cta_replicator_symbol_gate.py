@@ -55,6 +55,7 @@ class TestSourceSymbolGate:
         monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
         monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
         monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")  # M-078: isolation test, not time-dependent
         pick = _pick(symbol="USDJPY=X", asset_class="FOREX")
         assert passes_active_gate(pick) is True, "cta_replicator USDJPY=X must pass when FOREX gates isolated"
 
