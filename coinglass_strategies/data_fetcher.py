@@ -12,6 +12,13 @@ from typing import Dict, List, Optional
 
 import requests
 
+# ── M-039: Exchange spread divergence (2026-05-17) ─────────────────────────
+# When the same asset trades at significantly different prices across exchanges,
+# it often signals a false breakout or manipulation. Default OFF (shadow mode)
+# until multi-exchange price feed is fully wired.
+# Enable: EXCHANGE_DIVERGENCE_GATE=1
+EXCHANGE_DIVERGENCE_THRESHOLD = float(os.getenv("EXCHANGE_DIVERGENCE_THRESHOLD", "0.005"))
+
 logger = logging.getLogger(__name__)
 
 _BINANCE_FAPI_BASES = [
@@ -554,3 +561,41 @@ def fetch_atr(symbol: str, period: int = 14) -> Optional[float]:
         tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
         trs.append(tr)
     return sum(trs) / len(trs) if trs else None
+
+
+# ── M-039: Exchange spread divergence helpers (2026-05-17) ─────────────────
+
+
+def compute_exchange_spread_divergence(prices_by_exchange: Dict[str, float]) -> float:
+    """Return spread divergence ratio: (max_price - min_price) / avg_price.
+
+    > 0.005 (0.5%) = significant divergence, likely false breakout or manipulation.
+    Returns 0.0 when fewer than 2 exchanges are provided.
+
+    Args:
+        prices_by_exchange: mapping of exchange name -> last price for the same asset.
+    """
+    if len(prices_by_exchange) < 2:
+        return 0.0
+    prices = list(prices_by_exchange.values())
+    avg = sum(prices) / len(prices)
+    if avg == 0.0:
+        return 0.0
+    return (max(prices) - min(prices)) / avg
+
+
+def is_exchange_divergence_high(symbol: str) -> bool:
+    """Return True if exchange spread divergence exceeds threshold (filter false breakouts).
+
+    Stub: always returns False until a multi-exchange price feed is wired.
+    When wired, call compute_exchange_spread_divergence() with live prices from
+    Binance + Bybit + OKX and compare against EXCHANGE_DIVERGENCE_THRESHOLD.
+
+    Gate is default OFF — enable via EXCHANGE_DIVERGENCE_GATE=1 env var.
+
+    Wiring plan:
+      Target: audit_trail/quality_gates.py::passes_active_gate / passes_smart_gate
+      Expected: wire when fetch_bybit / fetch_okx last-price endpoints confirmed stable.
+    """
+    # Stub: return False until multi-exchange live price feed is wired
+    return False
