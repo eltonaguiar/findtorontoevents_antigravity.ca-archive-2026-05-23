@@ -88,6 +88,27 @@ def load_strategy_returns(min_n: int = DEFAULT_MIN_N) -> dict[str, list[float]]:
     return {k: v for k, v in by_strat.items() if len(v) >= min_n}
 
 
+def winsorize_returns(
+    strategy_returns: dict[str, list[float]], sigma: float = 5.0
+) -> dict[str, list[float]]:
+    """Winsorize per-strategy returns at ±sigma standard deviations.
+
+    Standard quant practice for SPA robustness — caps extreme outliers that
+    would otherwise dominate bootstrap test statistics. Does NOT remove picks;
+    only clips their PnL contribution.
+    """
+    result: dict[str, list[float]] = {}
+    for name, rets in strategy_returns.items():
+        arr = np.array(rets, dtype=float)
+        mu, sd = arr.mean(), arr.std()
+        if sd == 0:
+            result[name] = rets
+            continue
+        lower, upper = mu - sigma * sd, mu + sigma * sd
+        result[name] = list(np.clip(arr, lower, upper))
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Hansen's SPA / White's Reality Check
 # ---------------------------------------------------------------------------
@@ -291,6 +312,8 @@ def main() -> None:
     parser.add_argument("--n-boot", type=int, default=DEFAULT_N_BOOT, help=f"Bootstrap iterations (default {DEFAULT_N_BOOT})")
     parser.add_argument("--min-n", type=int, default=DEFAULT_MIN_N, help=f"Minimum resolved picks per strategy (default {DEFAULT_MIN_N})")
     parser.add_argument("--alpha", type=float, default=DEFAULT_ALPHA, help=f"Significance level (default {DEFAULT_ALPHA})")
+    parser.add_argument("--winsorize", type=float, default=0.0, metavar="SIGMA",
+                        help="Winsorize returns at ±SIGMA std devs before testing (0=off, 5=typical)")
     parser.add_argument("--json", dest="as_json", action="store_true", help="Output JSON")
     parser.add_argument("--out", type=Path, help="Write to file instead of stdout")
     args = parser.parse_args()
@@ -300,7 +323,12 @@ def main() -> None:
         print(f"No strategies with >={args.min_n} resolved picks found.", file=sys.stderr)
         sys.exit(1)
 
+    if args.winsorize > 0:
+        strat_returns = winsorize_returns(strat_returns, sigma=args.winsorize)
+
     result = whites_spa_test(strat_returns, n_boot=args.n_boot, alpha=args.alpha)
+    if args.winsorize > 0:
+        result["winsorized_sigma"] = args.winsorize
 
     if args.as_json:
         print(json.dumps(result, indent=2))
