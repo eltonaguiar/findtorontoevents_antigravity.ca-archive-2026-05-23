@@ -205,6 +205,14 @@ jobs:
           # Triple-barrier labeling: stamps triple_barrier_label on closed picks
           # outcome_resolver.py::apply_triple_barrier_labels — enabled 2026-05-14
           TRIPLE_BARRIER_ENABLED: "1"
+          # M-034: CRYPTO confidence-inversion gate — super_signals/luxalgo_filters conf>=0.85 anti-correlate WR
+          # Shadow-verified 2026-05-17: 0 false-reject on elite sources (mega_mutation/kimi/baby_strats)
+          CRYPTO_CONF_INVERSION_GATE: "1"
+          # PCG-5 enforce: portfolio gates (regime+duplicate+concentration+profit-lock+correlation)
+          # Shadow log (186 entries): 0 bad REJECT patterns on live picks; JNJ duplicate correctly caught
+          PCG5_ENFORCE: "1"
+          # M-042: COMMODITY SHORT-only gate (cta_replicator LONG WR=0%, multi_asset_cot/copytrader SHORT WR=77%)
+          COMMODITY_SHORT_ONLY: "1"
         run: |
           echo "============================================"
           echo "  ALPHA ENGINE v2.0 - Premium Signal Service"
