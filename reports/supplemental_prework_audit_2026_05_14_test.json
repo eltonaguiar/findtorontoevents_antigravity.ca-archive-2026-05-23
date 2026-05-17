@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-16T07:41:53.620031+00:00",
+  "generated_at": "2026-05-17T03:50:21.104415+00:00",
   "checks": {
     "cot_db_verifier_dry_run": {
       "status": "COMPLETE",
@@ -9,9 +9,9 @@
     },
     "cot_db_verifier_live_run": {
       "status": "PARTIAL",
-      "exit_code": 4,
+      "exit_code": 3,
       "stdout_excerpt": "",
-      "stderr_excerpt": "# connecting to mysql.50webs.com:3306 db=ejaguiar1_stocks\nERROR: connection failed: (1045, \"Access denied for user 'ejaguiar1_stocks'@'142.198.176.179' (using password: YES)\")",
+      "stderr_excerpt": "ERROR: no DB password found in any of: DB_PASS_STOCKS, MYSQL_PASSWORD, DB_STOCKS_PASSWORD, DB_PASSWORD, AUDIT_DB_PASS\n\nSet DB_PASS_STOCKS env var (or one of the legacy fallbacks).",
       "note": "PARTIAL means runtime credential/network blocker captured."
     },
     "dsr_browser_gate_wired": {

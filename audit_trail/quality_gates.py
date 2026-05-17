@@ -8093,14 +8093,98 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_m045
             _vix_m045 = _get_vix_m045()
             _vix_ceil = float(os.environ.get("EQUITY_VIX_FILTER_THRESHOLD", "25.0"))
-            if _vix_m045 is not None and _vix_m045 > _vix_ceil:
+            _blocked_m045 = _vix_m045 is not None and _vix_m045 > _vix_ceil
+            if _blocked_m045:
                 logger.debug(
                     "M-045 equity_vix_filter: EQUITY blocked — VIX=%.1f > %.1f threshold (symbol=%s)",
                     _vix_m045, _vix_ceil, _sym,
                 )
+            # Shadow log: append each evaluation for trigger-rate monitoring
+            try:
+                import json as _json_m045
+                import datetime as _dt_m045
+                from pathlib import Path as _Path_m045
+                _vlog = _Path_m045("reports") / "vix_gate_shadow_log.jsonl"
+                _vlog.parent.mkdir(exist_ok=True)
+                with open(_vlog, "a", encoding="utf-8") as _vf:
+                    _vf.write(_json_m045.dumps({
+                        "ts": _dt_m045.datetime.now(_dt_m045.timezone.utc).isoformat(),
+                        "symbol": _sym,
+                        "vix_value": _vix_m045,
+                        "threshold": _vix_ceil,
+                        "blocked": _blocked_m045,
+                    }) + "\n")
+            except Exception:
+                pass
+            if _blocked_m045:
                 return False
         except Exception:
             pass  # fail-open: VIX unavailable → allow pick
+
+    # ── M-046: COMMODITY per-source concentration cap (2026-05-17) ──────────────
+    # Swarm review flagged: cftc_cot_commercial_signal = 51.6% of COMMODITY picks
+    # (HHI=0.485, threshold 0.25). Single-strategy failure = 51.6% position loss.
+    # Cap: no single source_system may exceed COMMODITY_MAX_SOURCE_PCT (default 30%)
+    # of the total unresolved (OPEN) COMMODITY picks in active_picks.json.
+    # Fail-open: if pick count unavailable, allow pick. Default OFF (shadow).
+    # Enable with COMMODITY_SOURCE_CAP=1.
+    if _ac == "COMMODITY" and os.environ.get("COMMODITY_SOURCE_CAP", "0") == "1":
+        try:
+            _src = str(pick.get("source_system") or "").strip().lower()
+            _cap_pct = float(os.environ.get("COMMODITY_MAX_SOURCE_PCT", "0.30"))
+            import json as _json_m046
+            from pathlib import Path as _Path_m046
+            _ap = _Path_m046(__file__).resolve().parent.parent / "alpha_engine" / "data" / "active_picks.json"
+            if _ap.exists():
+                _all_comm = [
+                    p for p in _json_m046.loads(_ap.read_text())
+                    if str(p.get("asset_class") or "").upper() == "COMMODITY"
+                    and str(p.get("status") or "").upper() == "OPEN"
+                ]
+                _total_comm = len(_all_comm)
+                if _total_comm >= 5:
+                    _src_count = sum(
+                        1 for p in _all_comm
+                        if str(p.get("source_system") or "").strip().lower() == _src
+                    )
+                    _src_share = _src_count / _total_comm
+                    if _src_share >= _cap_pct:
+                        logger.debug(
+                            "M-046 commodity_source_cap: blocked %s — source '%s' at %.1f%% (cap=%.0f%%, n=%d)",
+                            _sym, _src, _src_share * 100, _cap_pct * 100, _total_comm,
+                        )
+                        return False
+        except Exception:
+            pass  # fail-open
+
+    # ── M-047: EQUITY shadow floor at elite_score>=50 (2026-05-17) ──────────────
+    # OOS data shows elite>=45 gives PF=2.20 (n=39 OOS) — promising but small.
+    # Shadow gate: log picks that pass the current >=55 floor but ALSO pass >=50
+    # so we can accumulate OOS n without changing production behavior.
+    # Logging only — never blocks. Enable with EQUITY_SHADOW_FLOOR_50=1.
+    if _ac == "EQUITY" and os.environ.get("EQUITY_SHADOW_FLOOR_50", "0") == "1":
+        try:
+            _elite = float(pick.get("elite_score") or pick.get("score") or 0)
+            if 50 <= _elite < 55:
+                logger.info(
+                    "M-047 equity_shadow_floor_50: SHADOW-PASS symbol=%s elite=%.0f (passes>=50, fails>=55)",
+                    _sym, _elite,
+                )
+                # Append to shadow log for OOS accumulation
+                from pathlib import Path as _Path_m047
+                import json as _json_m047
+                _slog = _Path_m047("reports") / "equity_shadow_floor_log.jsonl"
+                _slog.parent.mkdir(exist_ok=True)
+                with open(_slog, "a", encoding="utf-8") as _sf:
+                    import datetime as _dt_m047
+                    _sf.write(_json_m047.dumps({
+                        "ts": _dt_m047.datetime.now(_dt_m047.timezone.utc).isoformat(),
+                        "symbol": _sym,
+                        "elite_score": _elite,
+                        "source_system": pick.get("source_system"),
+                    }) + "\n")
+        except Exception:
+            pass  # fail-open: logging never blocks
 
     return True
 
