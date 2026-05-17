@@ -245,9 +245,11 @@ def check_signal_outcomes(conn: Any) -> Dict[str, Any]:
     }
     try:
         with conn.cursor() as cur:
+            # at_signal_outcomes has no exit_time column; closed_at is when
+            # the outcome resolved (schema verified 2026-05-15).
             cur.execute(
-                "SELECT MAX(exit_time), "
-                "  SUM(CASE WHEN DATE(exit_time) = CURDATE() THEN 1 ELSE 0 END), "
+                "SELECT MAX(closed_at), "
+                "  SUM(CASE WHEN DATE(closed_at) = CURDATE() THEN 1 ELSE 0 END), "
                 "  COUNT(*) "
                 "FROM at_signal_outcomes"
             )
@@ -292,10 +294,12 @@ def check_backtests(conn: Any) -> Dict[str, Any]:
             table = row[0]
             result["table"] = table
 
-            # Max created_at or timestamp column
+            # Pick the freshness column: created_at if present, else
+            # imported_at (bt_backtest_trades' row-insertion time — schema
+            # verified 2026-05-15; it has no created_at/timestamp column).
             cur.execute(f"SHOW COLUMNS FROM {table} LIKE 'created_at'")
             has_created = bool(cur.fetchone())
-            ts_col = "created_at" if has_created else "timestamp"
+            ts_col = "created_at" if has_created else "imported_at"
 
             cur.execute(f"SELECT MAX({ts_col}), COUNT(*) FROM {table}")
             row = cur.fetchone()
