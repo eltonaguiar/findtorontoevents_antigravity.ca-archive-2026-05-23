@@ -48,6 +48,7 @@ var HC_GATE_PARAMS_EMBEDDED = {
   scoreFloorETF: 50,         // new per-class floor
   forexRelaxedWRMinPct: 40, // lowered from 65 -> 40 to match FOREX reality
   confidenceMax: 0.80,  // 2026-05-16: lowered 0.90→0.80 — OOS backtest shows 0.80-0.90 is the actual danger zone (PF=0.96, WR collapses); >0.90 was already blocked but 0.80-0.90 band is worse than random
+  commodityConfidenceMin: 0.60,  // 2026-05-17: 0.60-0.70 COMMODITY bucket WR=79%/PF=5.63/n=236 valid resolved; sub-0.60 picks lack the COT-signal conviction that drives COMMODITY edge (cftc_cot_commercial_signal WR=75%/PF=4.52, cot_positioning WR=80%/PF=4.94)
   confidenceFwdTradesMax: 20,
   confidenceExtremeMax: 0.95,
   confidenceExtremeFwdTradesMax: 30,
@@ -411,6 +412,13 @@ function evaluateHcGates1to9(pick, opt) {
   var cMax = params.confidenceMax || 0.90;
   var cFwd = params.confidenceFwdTradesMax || 20;
   if (cf > cMax && fwdN < cFwd) return false;
+
+  // Gate 7c: COMMODITY confidence floor — sub-0.60 picks lack COT-signal conviction
+  // 0.60-0.70 bucket: WR=79%/PF=5.63/n=236 valid resolved (2026-05-17 session-o analysis)
+  if (assetClass === 'COMMODITY') {
+    var commConfMin = Number(params.commodityConfidenceMin) || 0;
+    if (commConfMin > 0 && cf < commConfMin) return false;
+  }
 
   // Gate 7b: REMOVED 2026-04-23 per whatif-analysis (confidence is anti-predictive on crypto)
   // Previous evidence: PF 0.61 on n=126 picks — but larger analysis shows flat/non-predictive
