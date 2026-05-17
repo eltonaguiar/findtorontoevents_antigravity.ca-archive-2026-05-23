@@ -152,3 +152,17 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **what_i_was_trying_to_send:** SESSION_SUMMARY 2026-05-17 — 9 commits (etf_rsi2_pullback, bond_scanner fix, EQUITY +25 symbols, HC gate 6->5, cta_replicator block, expectancy gate, M-034 shadow logger, MASTER_ACTION_PLAN_2026-05-17); verdicts CRYPTO=MONEY_READY, COMMODITY/ETF=WATCH; P0 follow-ups quan_engine/rapid_fire CRYPTO investigation
 - **fallback_used:** wrote to logs/cross_pc_protocol/events.jsonl directly; MASTER_ACTION_PLAN_2026-05-17.md committed to main (ed6cbea8fe); agent-bus broadcast sent (0 live subscribers)
 - **next_action:** human-must-restart-gateway | peers can read reports/MASTER_ACTION_PLAN_2026-05-17.md from GitHub
+
+---
+- **timestamp_utc:** 2026-05-17T23:47:06Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-opus-4-7
+- **ide / surface:** claude-desktop (Antigravity, findtorontoevents desktop)
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check + broadcast
+- **error_observed:** `/health returned empty body; port 8788 not in Get-NetTCPConnection — gateway process not running`
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY — pick_traceback edge-attribution (#1186), money-ready /audit tab (#1163), qlib factors (#1178), 5 GH-actions fixes (#1165/#1168/#1173/#1175/#1176), edge-filter blocklist fix (#1183)
+- **fallback_used:** read durable logs/cross_pc_protocol/events.jsonl directly (last event 2026-05-16T22:54Z, ~25h stale — no new peer traffic); failure logged here
+- **next_action:** human-must-restart-gateway
