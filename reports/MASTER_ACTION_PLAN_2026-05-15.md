@@ -53,7 +53,7 @@ Branch: `feat/hermes-symbol-blocks-2026-05-14` (this session). Main HEAD `80b513
 | M-030 | last_signal_date in `systems` payload | supreme_plan_next Bucket D#4 | UX | S | none | PENDING | Field write in dashboard_generator |
 | M-031 | readiness.by_class payload (Codex state-machine fields) | supreme_plan_next Bucket D#1 | UX | S | none | PENDING | Add payload key + /audit consumer |
 | M-032 | FRED macro filter wire-up (regime context) | supreme_plan_next Bucket C#4 | feature | S | FRED_API_KEY secret | PENDING | Add secret + reader module |
-| M-033 | Hard-disable `claude_gainer_st` aggregator stale refresh + `last_signal_at` reconcile | checkpoint P0#6 | data | S | none | PENDING | Refresh `systems` payload against live blacklist |
+| M-033 | Hard-disable `claude_gainer_st` aggregator stale refresh + `last_signal_at` reconcile | checkpoint P0#6 | data | S | none | DONE 2026-05-17 | collect_system_stats: _permanently_killed_lower check → is_stale=True, is_blocked_aggregator=True, active_picks=0, status=BLOCKED, last_signal_at=None. 6/6 tests pass (test_m033_blocked_aggregator.py). Swarm option D implemented. |
 | M-034 | Confidence-inversion gate (cloud-agent +56 lines) | supreme_plan_review CRYPTO row | CRYPTO | S | independent reproduction first | BLOCKED-on-validation `reports/cloud_agent_claims_validation_2026-05-12.md` | Independent reproduce; gate at write not just read |
 | M-035 | hf_stats refresh workflow_dispatch trigger | synth P0 immediate | infra | S | none | PENDING | `gh workflow run audit-dashboard.yml --ref main` |
 | M-036 | ETF universe expansion (XLF/XLE/XLK) to n→150 | supreme_plan_review ETF | ETF | M | none | PENDING | Add tickers + emit |

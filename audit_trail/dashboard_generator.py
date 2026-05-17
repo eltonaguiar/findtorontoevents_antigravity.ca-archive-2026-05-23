@@ -9955,6 +9955,14 @@ def collect_system_stats(active, closed, all_closed=None):
                 "short_flat": 0,
             }
 
+    # M-033: Load permanently-killed strategies so their source systems
+    # are marked stale/blocked in the dashboard (fail-open).
+    try:
+        from audit_trail.quality_gates import PERMANENTLY_KILLED_STRATEGIES as _PKS
+        _permanently_killed_lower = {str(s).lower() for s in _PKS}
+    except Exception:
+        _permanently_killed_lower = set()
+
     result = []
     for name, s in sorted(systems.items()):
         if name in _HIDDEN_SYSTEMS:
@@ -10079,10 +10087,18 @@ def collect_system_stats(active, closed, all_closed=None):
             "cap_value_pct": 500.0,  # Layer-2 constant — see pnl_cap_thresholds_audit
         }
         _is_stale, _stale_days = _compute_system_staleness(s["last_ts"])
+        # M-033: If this system's name matches a PERMANENTLY_KILLED_STRATEGIES entry,
+        # it is a blocked aggregator. Override staleness + active_picks so the dashboard
+        # does not falsely show it as healthy when its source strategy is killed.
+        _is_blocked_aggregator = name.lower() in _permanently_killed_lower
+        if _is_blocked_aggregator:
+            _is_stale = True
+            _stale_days = _stale_days if _stale_days else 0
+            s["last_ts"] = None  # No valid signal from a killed system
         result.append(
             {
                 "name": name,
-                "active_picks": s["active"],
+                "active_picks": 0 if _is_blocked_aggregator else s["active"],
                 "closed_picks": s["closed"],
                 "resolved_picks": total,
                 "capped_vs_raw_pnl_gap": _capped_vs_raw_pnl_gap,
@@ -10114,8 +10130,9 @@ def collect_system_stats(active, closed, all_closed=None):
                 "last_signal_at": s["last_ts"],
                 "last_signal_date": (s["last_ts"] or "")[:10] or None,  # M-030: plain YYYY-MM-DD for UI staleness badge
                 "is_stale": _is_stale,
+                "is_blocked_aggregator": _is_blocked_aggregator,
                 "stale_days": _stale_days,
-                "status": _compute_system_status(s, total),
+                "status": "BLOCKED" if _is_blocked_aggregator else _compute_system_status(s, total),
                 "audited_wr_pct": (
                     round(
                         system_audits[name]["weighted_sum"]
