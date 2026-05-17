@@ -696,3 +696,58 @@ Grok-4.2 was the only one that recognised this. Only ONE genuinely-new item:
 live WebSocket feeds, kill-switch, circuit breaker, regime gating, position
 sizing, shadow mode, DSR, transaction-cost model. The roadmaps' Pillars 1-5
 mostly re-describe existing infrastructure.
+
+## 25 — M-067: make /audit verdict READ the canonical PF registry (swarm-planned 2026-05-17)
+
+Follow-up to PRs #1150-1152 (COMMODITY sizing guard, killed-strategy aggregate
+exclude, canonical PF registry + reconcile gate). The reconcile gate currently
+shows **6/9 asset classes diverge** — the `/audit` `asset_class_health` verdict
+is recomputed inside `dashboard_generator.py` and is inflated vs the canonical
+`pf_registry.json` (COMMODITY tile 7.71 vs registry 1.25, EQUITY 1.65 vs 0.74).
+
+**M-067 goal:** `asset_class_health` READS the registry instead of recomputing,
+so the two cannot diverge. Planned by a 3-agent swarm (investigator: 64 consumer
+refs; Plan agent: 6-task design; red-team: 10-risk register). Effort **~10-12h**,
+single PR, fresh branch. Status: PLANNED — not yet built.
+
+### 25.1 — Task breakdown
+
+| # | Task | Notes |
+|---|---|---|
+| T1 | `_registry_backed_ac_breakdown()` in `dashboard_generator.py` (~L5484) — read `pf_registry.json`, map `by_asset_class_policy_clean` rows to the `ac_breakdown` shape `compute_asset_class_health` already expects (`wins/losses/win_rate/pnl/profit_factor`). Return `None` on any fail-open trigger. | Seam chosen so status/tier/sizing logic inside the fn is UNTOUCHED. |
+| T2 | Swap at call site (~L14393) behind rollback flag `AUDIT_HEALTH_SOURCE` (default `registry`, `recompute` forces legacy). Keep the in-generator `ac_breakdown` build — concentration block still needs `ac_sym_pnl`/`ac_strat_pnl`. | `log.warning` on every fallback. |
+| T3 | **Slippage — registry must carry NET pnl.** Add per-class `deduct_slippage` to `build_pf_registry.py::_accumulate` (or a `by_asset_class_policy_clean_net` view). | OVERRIDES the Plan agent's "accept gross" — see red-team R6. |
+| T4 | Unify asset-class tagging — `build_pf_registry.py` imports `_derive_asset_class` from the generator (fall back to crude inference). Fixes EQUITY keying mismatch. | RISKIEST step — verify `_derive_asset_class` is a pure function first. |
+| T5 | CI re-order in `audit-dashboard.yml` — registry builds BEFORE the generator; commit `pf_registry.json` to the data-commit file list; add a registry rebuild inside the conflict-recovery re-run branch. | See red-team R1/R2. |
+| T6 | Repurpose `reconcile_pf_registry.py` — once `asset_class_health` IS the registry it would compare itself; re-point it to compare registry vs an INDEPENDENT in-memory recompute, else the gate is dead code. | See red-team R3. |
+
+### 25.2 — Red-team must-fix risks (HIGH severity)
+
+- **R6 honesty regression** — registry PF is GROSS; the current verdict deducts
+  slippage (`deduct_slippage`, L14357). COMMODITY's top win is ~7bp gross vs a
+  12bp round-trip cost — gross-as-verdict literally flips COMMODITY from loser
+  to "winner". T3 above is mandatory, not optional.
+- **R1/R2 registry never committed** — `pf_registry.json` is built in CI but
+  NOT in the data-commit file list; after M-067 the generator reads it, so a
+  stale/missing file silently publishes hour-old or absent verdict numbers.
+- **R5 staleness** — generator's registry reader must compare `generated_utc`
+  against the closed-pick ledger mtimes; fall back to recompute (or stamp
+  `stale_registry=True`) if older. Drop `continue-on-error` once load-bearing.
+- **R8/R9 live-sizing reaction** — `risk_policy_check.is_forex_sizing_allowed`
+  + `per_class_position_caps` read `asset_class_health` PF/`sizing_allowed`.
+  Dedup changes `n` (tier boundaries) and PF (sizing threshold). Before merge:
+  diff old-vs-new `asset_class_health` per class; gate on NO class flipping
+  blocked→allowed without independent sign-off. Registry filter pipeline must
+  match the verdict gates (add `_is_valid_resolved_pick`, ETF/COMMODITY symbol
+  blacklists, sports exclusion to the registry).
+
+### 25.3 — Acceptance
+
+`build_pf_registry.py` + `dashboard_generator` run in the new CI order, then
+`reconcile_pf_registry.py` (repurposed) exits 0 — independent recompute agrees
+with the registry-sourced verdict within `|dPF|<=0.25`, `|dn|<=20%`. No class
+flips blocked→allowed unreviewed. Rollback: `AUDIT_HEALTH_SOURCE=recompute`.
+
+Companion item **M-068**: EQUITY DB↔repo ledger sync (dup of M-064) — EQUITY
+n=31 registry vs 393 dashboard is partly the MySQL `at_raw_picks` vs repo gap;
+T4 tagging-unify closes the tagging half, M-064/M-068 closes the source half.
