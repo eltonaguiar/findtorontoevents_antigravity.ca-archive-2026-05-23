@@ -6003,6 +6003,73 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on gate error
 
+    # ── M-038: NUPL regime filter — block CRYPTO LONG in euphoria (2026-05-17) ──
+    # Expert finding: NUPL > 0.75 historically precedes major corrections (Adamant/Glassnode).
+    # Source: Coin Metrics Community API (free) via tools.research.nupl_regime.
+    # Shadow mode by default (NUPL_GATE_ENFORCE=0) — logs but does NOT block until
+    # Coin Metrics API reliability is confirmed in production. Enable: NUPL_GATE_ENFORCE=1.
+    # Threshold tunable: NUPL_EUPHORIA_THRESHOLD (default 0.75).
+    # Fails open when NUPL API unavailable. Kill-switch: NUPL_GATE_ENFORCE=0 (already default).
+    try:
+        _m038_ac = str(pick.get("asset_class", "") or "").upper()
+        _m038_dir = str(pick.get("direction", pick.get("side", "")) or "").upper().strip()
+        if _m038_ac == "CRYPTO" and _m038_dir in ("LONG", "BUY"):
+            from tools.research.nupl_regime import is_crypto_long_blocked_by_nupl
+            _nupl_blocked, _nupl_reason = is_crypto_long_blocked_by_nupl()
+            if _nupl_blocked:
+                logger.info(
+                    "M-038 NUPL euphoria gate: CRYPTO LONG rejected — %s (symbol=%s)",
+                    _nupl_reason, pick.get("symbol", "?"),
+                )
+                return False
+    except Exception:
+        pass  # fail-open: never block picks on NUPL gate error
+
+    # ── M-039: Exchange spread divergence filter (shadow mode, 2026-05-17) ──
+    # When the same CRYPTO asset trades at significantly different prices across
+    # exchanges, it often signals a false breakout or manipulation.
+    # Default OFF (EXCHANGE_DIVERGENCE_GATE=0) — enable when multi-exchange feed wired.
+    # Fails open on any exception. Stub: is_exchange_divergence_high always returns False
+    # until live multi-exchange price data is plumbed in.
+    try:
+        import os as _os_m039
+        if _os_m039.environ.get("EXCHANGE_DIVERGENCE_GATE", "0") not in ("0", "false", "FALSE", "False"):
+            _m039_ac = str(pick.get("asset_class", "") or "").upper()
+            if _m039_ac == "CRYPTO":
+                _m039_sym = str(pick.get("symbol", "") or "")
+                from coinglass_strategies.data_fetcher import is_exchange_divergence_high
+                if is_exchange_divergence_high(_m039_sym):
+                    logger.info(
+                        "M-039 exchange_spread_divergence: CRYPTO pick rejected "
+                        "(symbol=%s)",
+                        _m039_sym,
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never block picks on exchange divergence gate error
+
+    # ── M-040: OBI Order Flow Imbalance signal (shadow mode, 2026-05-17) ──
+    # OBI = (bid_vol - ask_vol) / (bid_vol + ask_vol); OFI = rolling z-score.
+    # Cold-start safe: returns blocked=False for first 12 samples (first ~12h).
+    # Shadow mode default (OBI_GATE_ENFORCE=0): logs to
+    #   audit_dashboard/data/obi_shadow_log.json but does NOT block picks.
+    # Enable enforcement after 30-day shadow validates signal quality:
+    #   OBI_GATE_ENFORCE=1 + OBI_SELL_THRESHOLD=-2.0
+    # Kill-switch: OBI_SHADOW_LOG=0 disables logging; OBI_GATE_ENFORCE=0 (default)
+    # keeps shadow-only. Fail-open: any import/runtime error is silently swallowed.
+    if str(pick.get("asset_class", "") or "").upper() == "CRYPTO" and os.getenv("OBI_SHADOW_LOG", "1") == "1":
+        try:
+            from crypto_signal_engine.obiflow import evaluate_obi_signal as _eval_obi
+            _obi = _eval_obi(symbol)  # bid/ask not available at gate time — cold-start safe
+            if _obi.get("blocked"):
+                logger.info(
+                    "M-040 obi_sell_pressure: OFI z=%.2f < threshold (symbol=%s) — rejected",
+                    _obi.get("ofi_zscore", 0.0), symbol,
+                )
+                return False
+        except Exception:
+            pass  # never let OBI break the gate
+
     # ── KS concept-drift auto-pause gate (2026-05-14) ──
     # When KS_D > DRIFT_PAUSE_RATIO × critical, CRYPTO and FOREX emissions are
     # paused. Current live state: KS_D/critical = 6.6× (SEVERE). Fail-open.
