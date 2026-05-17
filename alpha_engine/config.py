@@ -290,6 +290,23 @@ SOURCE_VOLUME_CAP_DOC: dict[str, dict[str, float]] = {
 # ---------------------------------------------------------------------------
 CRYPTO_UTC_HOUR_FILTER: bool = os.environ.get("CRYPTO_UTC_HOUR_FILTER", "1") not in ("0", "false", "FALSE", "False")
 
+# ---------------------------------------------------------------------------
+# P1 quality gates (expert_feedback_action_plan_2026-05-17.md)
+# ---------------------------------------------------------------------------
+
+# ETF tight gate — score >= 60 for real-money allocation.
+# ETF observed PF=2.25 / WR=66.7% at the looser 35-point floor (n=75).
+# Tightening to 60 concentrates edge further.
+# Default OFF; enable with ETF_TIGHT_GATE=1 when n >= 100 is confirmed.
+# Implemented in audit_trail/quality_gates.py passes_smart_gate().
+SMART_PICKS_MIN_SCORE_ETF_TIGHT = 60  # tight gate for real-money; standard is 35
+
+# CRYPTO source-consensus floor — require >= 3 source systems to agree.
+# Targets the 7,766 → ~300 reduction to concentrate on proven T1 picks.
+# Default 3 (env-var override: CRYPTO_MIN_SOURCE_CONSENSUS).
+# Implemented in audit_trail/quality_gates.py passes_smart_gate().
+CRYPTO_MIN_SOURCE_CONSENSUS: int = int(os.getenv("CRYPTO_MIN_SOURCE_CONSENSUS", "3"))
+
 # EQUITY confidence inversion penalty — env-var reference
 # Implemented in audit_trail/quality_gates.py calculate_smart_score() ~line 3251.
 # Applies -15 score penalty when EQUITY pick confidence > 0.70.
@@ -326,6 +343,21 @@ STRATEGY_MIN_CONFIDENCE: dict[str, float] = {
 }
 MIN_COPY_TRADER_PF = 1.5    # Was 10.01 — too strict, blocked 90% of sources (2026-05-01 fix)
 MIN_CLOSED_TRADES = 10     # Was 50 — too strict for newer sources (2026-05-01 fix)
+
+# ---------------------------------------------------------------------------
+# P0 CRYPTO hard-gate thresholds (expert feedback 2026-05-17)
+# All three are env-var overridable at admission time.
+# ---------------------------------------------------------------------------
+# M-035: confidence > 0.90 = overfit cliff (WR=14.4% empirical)
+CRYPTO_MAX_CONFIDENCE = 0.90
+
+# M-036: direction="BUY" is anti-predictive for CRYPTO (PF=0.38 / WR=28.9%)
+# Only LONG / SHORT are valid directional values for CRYPTO picks.
+CRYPTO_BLOCKED_DIRECTIONS = frozenset({"BUY"})
+
+# M-037: ml_score floor — bottom 30% = 32.5% WR, top 30% = 60% WR
+MIN_ML_SCORE_CRYPTO = 0.65
+
 CRYPTO_SYMBOL_REGEX = r'^[A-Z0-9]+USDT$'
 
 # ---------------------------------------------------------------------------

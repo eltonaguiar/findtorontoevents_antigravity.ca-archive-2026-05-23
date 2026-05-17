@@ -5908,6 +5908,101 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass
 
+    # ── M-035: CRYPTO confidence overfit cliff — hard gate (2026-05-17) ──
+    # Expert finding: CRYPTO picks with confidence > 0.90 have WR=14.4% (overfit).
+    # This gate is distinct from the softer P0.5-4 guard above — M-035 is a
+    # named, auditable gate with a clear mutation ID and env-var kill-switch.
+    # Kill-switch: CRYPTO_CONF_OVERFIT_GATE_ENABLED=0. Fail-open.
+    try:
+        import os as _os_m035
+        if _os_m035.environ.get(
+            "CRYPTO_CONF_OVERFIT_GATE_ENABLED", "1"
+        ) not in ("0", "false", "FALSE", "False"):
+            _m035_ac = str(pick.get("asset_class", "") or "").upper()
+            if _m035_ac == "CRYPTO":
+                try:
+                    _m035_conf = float(pick.get("confidence") or 0)
+                except (TypeError, ValueError):
+                    _m035_conf = 0.0
+                try:
+                    from alpha_engine.config import CRYPTO_MAX_CONFIDENCE as _m035_max_conf
+                except ImportError:
+                    _m035_max_conf = 0.90
+                _m035_threshold = float(
+                    _os_m035.environ.get("CRYPTO_MAX_CONFIDENCE", str(_m035_max_conf))
+                )
+                if _m035_conf > _m035_threshold:
+                    logger.info(
+                        "M-035 crypto_conf_overfit_cliff: confidence=%.3f > %.2f (WR=14.4%%) "
+                        "— rejected (symbol=%s)",
+                        _m035_conf, _m035_threshold, pick.get("symbol", "?"),
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never block picks on gate error
+
+    # ── M-036: CRYPTO direction="BUY" hard-blocked (2026-05-17) ──
+    # Expert finding: CRYPTO direction="BUY" PF=0.38 / WR=28.9% vs LONG PF=3.14 / WR=54.9%.
+    # "BUY" is anti-predictive for CRYPTO; only LONG / SHORT are valid.
+    # Kill-switch: CRYPTO_BUY_DIRECTION_GATE_ENABLED=0. Fail-open.
+    try:
+        import os as _os_m036
+        if _os_m036.environ.get(
+            "CRYPTO_BUY_DIRECTION_GATE_ENABLED", "1"
+        ) not in ("0", "false", "FALSE", "False"):
+            _m036_ac = str(pick.get("asset_class", "") or "").upper()
+            if _m036_ac == "CRYPTO":
+                _m036_dir = str(pick.get("direction", "") or "").upper().strip()
+                try:
+                    from alpha_engine.config import CRYPTO_BLOCKED_DIRECTIONS as _m036_blocked
+                except ImportError:
+                    _m036_blocked = frozenset({"BUY"})
+                if _m036_dir in _m036_blocked:
+                    logger.info(
+                        "M-036 crypto_buy_direction_blocked: direction=%s (PF=0.38 vs LONG PF=3.14) "
+                        "— rejected (symbol=%s)",
+                        _m036_dir, pick.get("symbol", "?"),
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never block picks on gate error
+
+    # ── M-037: CRYPTO ml_score floor (2026-05-17) ──
+    # Expert finding: bottom 30% of ml_score CRYPTO picks have WR=32.5%;
+    # top 30% (ml_score >= 0.65) have WR=60%. Gate is env-var overridable.
+    # Kill-switch: CRYPTO_ML_SCORE_GATE_ENABLED=0. Fail-open (picks without
+    # ml_score populated are NOT blocked — fill-rate may be partial).
+    try:
+        import os as _os_m037
+        if _os_m037.environ.get(
+            "CRYPTO_ML_SCORE_GATE_ENABLED", "1"
+        ) not in ("0", "false", "FALSE", "False"):
+            _m037_ac = str(pick.get("asset_class", "") or "").upper()
+            if _m037_ac == "CRYPTO":
+                _m037_ml = pick.get("ml_score")
+                if _m037_ml is not None:
+                    try:
+                        _m037_ml = float(_m037_ml)
+                    except (TypeError, ValueError):
+                        _m037_ml = None
+                if _m037_ml is not None:
+                    try:
+                        from alpha_engine.config import MIN_ML_SCORE_CRYPTO as _m037_floor
+                    except ImportError:
+                        _m037_floor = 0.65
+                    _m037_min = float(
+                        _os_m037.environ.get("MIN_ML_SCORE_CRYPTO", str(_m037_floor))
+                    )
+                    if _m037_ml < _m037_min:
+                        logger.info(
+                            "M-037 crypto_ml_score_below_floor: ml_score=%.3f < %.2f "
+                            "(bottom-30%% tier WR=32.5%%) — rejected (symbol=%s)",
+                            _m037_ml, _m037_min, pick.get("symbol", "?"),
+                        )
+                        return False
+    except Exception:
+        pass  # fail-open: never block picks on gate error
+
     # ── KS concept-drift auto-pause gate (2026-05-14) ──
     # When KS_D > DRIFT_PAUSE_RATIO × critical, CRYPTO and FOREX emissions are
     # paused. Current live state: KS_D/critical = 6.6× (SEVERE). Fail-open.
@@ -7460,6 +7555,42 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
             logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
                          _etf_elite, _etf_floor)
+            return False
+
+    # ── ETF tight gate (P1, expert_feedback_action_plan_2026-05-17.md) ──
+    # ETF confirmed PF=2.25 / WR=66.7% at n=75 with standard floor (35).
+    # ETF_TIGHT_GATE=1 raises score requirement to 60 for real-money sizing.
+    # Default OFF. Enable in prod .env when n >= 100 is confirmed.
+    if _ac == "ETF" and os.environ.get("ETF_TIGHT_GATE", "0") == "1":
+        try:
+            _etf_tight_score = float(pick.get("score", 0) or 0)
+        except (TypeError, ValueError):
+            _etf_tight_score = 0.0
+        from alpha_engine.config import SMART_PICKS_MIN_SCORE_ETF_TIGHT as _ETF_TIGHT_FLOOR
+        if _etf_tight_score < _ETF_TIGHT_FLOOR and not _forward_bypass and not _pair_exc_active:
+            logger.debug(
+                "Pick rejected: ETF tight gate score=%.0f < floor=%.0f",
+                _etf_tight_score, _ETF_TIGHT_FLOOR,
+            )
+            return False
+
+    # ── CRYPTO source-consensus floor (P1, expert_feedback_action_plan_2026-05-17.md) ──
+    # Expert finding: 7,766 CRYPTO picks but only ~250-300 are T1.
+    # Require >= CRYPTO_MIN_SOURCE_CONSENSUS source systems to agree before
+    # promoting to smart picks. Default=3, overridable via env-var.
+    # This targets the 25x signal overproduction driving 47.2% class-wide WR.
+    if _ac == "CRYPTO":
+        from alpha_engine.config import CRYPTO_MIN_SOURCE_CONSENSUS as _CRYPTO_MIN_SC
+        _crypto_src_systems = pick.get("source_systems", [])
+        if isinstance(_crypto_src_systems, str):
+            _crypto_src_systems = [s.strip() for s in _crypto_src_systems.split(",") if s.strip()]
+        _crypto_agreement = _float(pick.get("agreement_count", 0))
+        _crypto_n_sources = max(len(_crypto_src_systems), int(_crypto_agreement))
+        if _crypto_n_sources < _CRYPTO_MIN_SC and not _forward_bypass and not _pair_exc_active:
+            logger.debug(
+                "Pick rejected: CRYPTO source consensus %d < floor %d",
+                _crypto_n_sources, _CRYPTO_MIN_SC,
+            )
             return False
 
     # Golden criteria disqualifiers — picks that empirically lose
