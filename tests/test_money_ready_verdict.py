@@ -117,6 +117,32 @@ class TestMoneyReadyVerdict:
         assert r["concentration_capped"] is False
         assert r["verdict"] in ("MONEY_READY", "WATCH")
 
+    def test_expectancy_computed_in_verdict(self):
+        # M-expectancy: post-cost expectancy fields must be present in every verdict.
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(n_won=60, n_lost=40, asset_class="EQUITY",
+                            strategy="test_edge", win_pnl=0.05, loss_pnl=-0.02)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                results = money_ready_verdict()
+        r = results["EQUITY"]
+        assert "expectancy" in r, "expectancy key missing from verdict"
+        assert "expectancy_ok" in r, "expectancy_ok key missing from verdict"
+        # With WR=60%, avg_win=5%, avg_loss=2% the post-cost expectancy should be positive
+        assert r["expectancy"] is not None
+        assert r["expectancy_ok"] is True
+
+    def test_expectancy_negative_when_losses_dominate(self):
+        # Edge case: tiny wins, large losses -> negative post-cost expectancy
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(n_won=70, n_lost=30, asset_class="CRYPTO",
+                            strategy="bad_ratio", win_pnl=0.001, loss_pnl=-0.10)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                results = money_ready_verdict()
+        r = results["CRYPTO"]
+        assert r["expectancy_ok"] is False
+
     def test_m069_slippage_flips_sub_cost_win_to_net_loss(self):
         # M-069: a "WON" pick whose gross edge is below the round-trip cost is
         # a real-money LOSS. COMMODITY round-trip = 12bp = 0.0012; a 7bp gross

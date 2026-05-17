@@ -66,6 +66,18 @@ MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
 # own concentration disclosure WARNs at 0.70; a money-ready verdict is stricter.
 MAX_SYMBOL_CONCENTRATION = 0.60
 
+# Per-class post-cost slippage estimates (bps, basis points)
+SLIPPAGE_BPS: dict[str, float] = {
+    "CRYPTO": 15.0,   # ~10-20bps taker
+    "EQUITY": 10.0,   # market impact + spread
+    "COMMODITY": 12.0,
+    "ETF": 8.0,
+    "FOREX": 5.0,     # tight spreads
+    "BOND": 8.0,
+    "FUTURES": 10.0,
+}
+DEFAULT_SLIPPAGE_BPS: float = 10.0
+
 # Per-class WR floor for _verdict() — institutional benchmarks vary by asset class.
 # EQUITY: 52% (hedge-fund T2 floor per PERFORMANCE_CHARTER.md)
 # CRYPTO: 50% (high-volume, lower margin strategies — compensated by PF threshold)
@@ -255,6 +267,10 @@ def _class_stats(picks: list[dict]) -> dict[str, dict]:
         if sym_counts:
             top_symbol, top_count = max(sym_counts.items(), key=lambda kv: kv[1])
         top_symbol_share = (top_count / n) if n else 0.0
+        win_vals = [v for v in nets if v > 0]
+        loss_vals = [abs(v) for v in nets if v < 0]
+        avg_win = sum(win_vals) / len(win_vals) if win_vals else 0.0
+        avg_loss = sum(loss_vals) / len(loss_vals) if loss_vals else 0.0
         stats[ac] = {
             "n": n,
             "wr": round(wr, 4),
@@ -263,6 +279,8 @@ def _class_stats(picks: list[dict]) -> dict[str, dict]:
             "picks": ps,
             "top_symbol": top_symbol,
             "top_symbol_share": round(top_symbol_share, 4),
+            "avg_win": avg_win,
+            "avg_loss": avg_loss,
         }
     return stats
 
@@ -402,7 +420,8 @@ def _spa_gate(picks: list[dict]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
-             asset_class: str = "", top_symbol_share: float = 0.0) -> str:
+             asset_class: str = "", top_symbol_share: float = 0.0,
+             avg_win: float = 0.0, avg_loss: float = 0.0) -> str:
     n_ok = n >= MIN_N_CLASS
     if not n_ok:
         return "INSUFFICIENT_DATA"
@@ -425,6 +444,32 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
         return "WATCH"
     else:
         return "NOT_READY"
+
+
+def _expectancy_gate(wr: float, avg_win: float, avg_loss: float,
+                     asset_class: str) -> dict[str, Any]:
+    """Compute post-cost expectancy: E = WR*adj_win - (1-WR)*adj_loss.
+
+    Warning-only; promote to hard gate after 30d shadow (2026-06-17).
+    Returns a dict with keys: expectancy (float), expectancy_ok (bool|None).
+    expectancy_ok is None when avg_win or avg_loss data is unavailable.
+    """
+    slippage = SLIPPAGE_BPS.get(asset_class.upper(), DEFAULT_SLIPPAGE_BPS) / 10000.0
+    if avg_win <= 0 or avg_loss <= 0:
+        return {"expectancy": None, "expectancy_ok": None,
+                "note": "avg_win or avg_loss unavailable (no pick data)"}
+    adj_win = avg_win - slippage
+    adj_loss = avg_loss + slippage
+    expectancy = wr * adj_win - (1 - wr) * adj_loss
+    expectancy_ok = expectancy > 0
+    return {
+        "expectancy": round(expectancy, 6),
+        "expectancy_ok": expectancy_ok,
+        "adj_win": round(adj_win, 6),
+        "adj_loss": round(adj_loss, 6),
+        "slippage_bps": SLIPPAGE_BPS.get(asset_class.upper(), DEFAULT_SLIPPAGE_BPS),
+        "note": "",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -491,9 +536,13 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
         spa = _spa_gate(ac_picks)
         top_symbol = stats.get("top_symbol", "")
         top_symbol_share = stats.get("top_symbol_share", 0.0)
+        avg_win = stats.get("avg_win", 0.0)
+        avg_loss = stats.get("avg_loss", 0.0)
         verdict = _verdict(n, wr, pf, dsr, pbo, spa, asset_class=ac,
-                           top_symbol_share=top_symbol_share)
+                           top_symbol_share=top_symbol_share,
+                           avg_win=avg_win, avg_loss=avg_loss)
         wr_floor = MIN_WR_BY_CLASS.get(ac.upper(), MIN_WR)
+        exp_gate = _expectancy_gate(wr, avg_win, avg_loss, asset_class=ac)
 
         results[ac] = {
             "n_resolved": n,
@@ -509,6 +558,8 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
             "spa_ok": spa.get("ok"),
             "spa_p": spa.get("spa_p"),
             "n_spa_pass": spa.get("n_spa_pass", 0),
+            "expectancy": exp_gate.get("expectancy"),
+            "expectancy_ok": exp_gate.get("expectancy_ok"),  # Warning-only; promote to hard gate after 30d shadow (2026-06-17)
             "verdict": verdict,
             "data_source": data_source,
             "top_symbol": top_symbol,
@@ -516,7 +567,7 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
             "concentration_capped": (
                 top_symbol_share > MAX_SYMBOL_CONCENTRATION
             ),
-            "details": {"dsr": dsr, "pbo": pbo, "spa": spa},
+            "details": {"dsr": dsr, "pbo": pbo, "spa": spa, "expectancy": exp_gate},
         }
 
     return results
