@@ -811,108 +811,94 @@ date-promised. No class goes live before ~2026-06-16 at the earliest.
 
 ## 27 — Per-asset-class plan adjustment from deep edge research (2026-05-17)
 
-4-agent research pass (3 per-class repo-grounded + 1 DAILY_IDEAS corpus miner).
-All numbers from `pf_registry.json::by_asset_class_policy_clean_net` (canonical
-net-of-slippage). Verdict up front: **every class is sub-T2 (PF<1.5) once
-leakage + killed strategies are excluded.** The DAILY_IDEAS corpus is ~80%
-convergence-trap noise; the genuine signal is folded in below.
+4-agent research pass (3 per-class repo-grounded + 1 DAILY_IDEAS corpus
+miner). All numbers from `pf_registry.json::by_asset_class_policy_clean_net`
+(canonical net-of-slippage). Verdict: **every class is sub-T2 (PF<1.5) once
+leakage + killed strategies are excluded.** DAILY_IDEAS corpus is ~80%
+convergence-trap noise; genuine signal folded in below.
+
+NUMBERING NOTE: M-076/M-077 are already taken (DSR nb_trials, COT dedup —
+shipped in code by a peer). M-055/M-056/M-057 are existing A1/A2/A6 items.
+This section's new items start at **M-088** to avoid collision (the earlier
+draft of this section mis-numbered them M-073..M-087 / M-055..M-057).
 
 ### 27.1 — CRYPTO  (net PF 1.28 / WR 45% / n=1941 — sub-T2)
 
-- **Edge IS real but buried under a low-confidence drag.** Policy-clean by
-  confidence: HI(>=0.7) PF 6.84 n=119, MID(0.5-0.7) PF 2.30 n=123, LO(<0.5)
-  PF 0.21 n=536. (This supersedes the stale "confidence inverts on CRYPTO"
-  memory — that was ghost-polluted pre-resolver-v2 data.)
+- Edge IS real but buried under a low-confidence drag. Policy-clean by
+  confidence: HI(>=0.7) PF 6.84 n=119, MID(0.5-0.7) PF 2.30 n=123,
+  LO(<0.5) PF 0.21 n=536. (Supersedes the stale "confidence inverts on
+  CRYPTO" memory — ghost-polluted pre-resolver-v2 data.)
 - Carriers: `ensemble` (n=410 PF 1.47), `mega_mutation` (n=72 PF 2.19),
-  `st_fear_greed_contrarian` (n=81 PF 7.87). Drags inside the clean view:
-  `rapid_fire` PF 0.37, `sell_the_rally`, `ema_stack`, `connors_rsi2`.
-- **M-073** — hard confidence>=0.5 floor at the EXECUTION gate (highest-EV
-  single change; projects PF>=2 on n>=242). **M-074** — investigate-before-kill
-  `rapid_fire`/`sell_the_rally`/`ema_stack` (PF<0.4 in the clean view).
-  **M-075** — wire a real emission path for funding-rate + basis (modules
-  exist, emit n<=2 today). **M-076** — `edge_concentrator.py`: regime-routed
-  strategy allocation + ATR-dynamic SL (corpus net-new; targets the measured
-  78.9% SL-hit failure).
+  `st_fear_greed_contrarian` (n=81 PF 7.87). Drags: `rapid_fire` PF 0.37,
+  `sell_the_rally`, `ema_stack`, `connors_rsi2`.
+- **M-088** hard confidence>=0.5 floor at the EXECUTION gate (highest-EV
+  single change). **M-089** investigate-before-kill the crypto drags.
+  **M-090** wire a real emission path for funding-rate + basis (modules
+  exist, emit n<=2). **M-091** `edge_concentrator.py` — regime-routed
+  allocation + ATR-dynamic SL (corpus net-new; targets the 78.9% SL-hit
+  failure).
 
 ### 27.2 — EQUITY  (net PF 0.72 / WR 35% / n=31 — non-functional)
 
-- n=31 is below every charter floor — EQUITY is **not trading**, not "losing".
-  The whole clean book = one mediocre `multi_asset_copytrader` + AMD losses
-  (AMD n=12 WR 8% PF 0.15 — the dominant bleeder).
-- **The classic equity edges are not missing — they were KILLED.** PEAD,
-  `Value + Quality` (killed at n=14 WR 86% PF 10.5), `Consecutive Beats`,
-  `Earnings Drift` are all coded + wired AND in `PERMANENTLY_KILLED_STRATEGIES`
-  with suspiciously positive small-n stats — the same misfire pattern the
-  CT=F kill-threshold correction already documented once.
-- **M-077** — forensic re-audit of the 7 killed equity strategies: classify
-  each as leakage-kill (keep) or threshold-miscalibration-kill (eligible for
-  mutate-before-kill reinstatement); produce `reports/deep_dive_equity_*.md`.
-  **M-078** — quarantine AMD from EQUITY emissions. **M-079** — add a
-  short-interest / borrow-fee short-squeeze strategy (the one true code gap).
-  Do NOT size EQUITY until n>=100 clean at PF>=1.5.
+- n=31 below every charter floor — EQUITY is not trading. Clean book = one
+  mediocre `multi_asset_copytrader` + AMD losses (AMD n=12 WR 8% PF 0.15).
+- The classic equity edges were KILLED: PEAD, `Value + Quality` (killed at
+  n=14 WR 86% PF 10.5), `Consecutive Beats`, `Earnings Drift` — all coded +
+  wired AND in `PERMANENTLY_KILLED_STRATEGIES` on suspect small-n stats.
+- **M-092** forensic re-audit of the 7 killed equity strategies (leakage-kill
+  vs threshold-miscalibration-kill); `reports/deep_dive_equity_*.md`.
+  **M-093** quarantine AMD. **M-094** add a short-interest/borrow-fee
+  short-squeeze strategy. Do NOT size EQUITY until n>=100 clean at PF>=1.5.
 
 ### 27.3 — COMMODITY  (net PF 1.17 / WR 45% / n=160 — hollow)
 
-- The headline is **~49% CT=F** (78/160 trades, PF ~4.8) — COT-publication
-  look-ahead leakage, on probation. Strip CT=F: COMMODITY is ~PF 0.35 /
-  WR 16% — every non-cotton symbol loses.
-- **M-080** — recompute the registry with the M-008 CFTC publication-lag fix
-  so the headline reflects leak-free reality; keep CT=F probation, never
-  trade it. **M-081** — cut `cta_cross_asset_tsmom` CL=F (PF 0.37) + NG=F
-  (PF 0.00) via `commodity_kill_switch`. **M-082** — soak the dormant CLEAN
-  edges: flip `COMMODITY_SEASONAL_ENABLED=1`, wire `commodity_carry_momo.py`
-  (term-structure carry) into the scanner forward-test-only.
-- **M-057 (corpus net-new, high-leverage):** `score_booster` enrichment is
-  crypto-gated — COMMODITY's actionable score range (~30-55) sits entirely
-  below the ~60 floor, so COMMODITY emits ~0 picks for a SCORING-BIAS reason,
-  not a strategy-quality reason. Decouple score_booster from crypto-only gating.
+- Headline ~49% CT=F (78/160, PF ~4.8) — COT-publication look-ahead leakage,
+  on probation. Strip CT=F: COMMODITY is ~PF 0.35 / WR 16%.
+- **M-095** recompute the registry with the CFTC publication-lag fix; keep
+  CT=F probation, never trade it. **M-096** cut `cta_cross_asset_tsmom`
+  CL=F (PF 0.37) + NG=F (PF 0.00) via `commodity_kill_switch`. **M-097**
+  soak the dormant CLEAN edges: flip `COMMODITY_SEASONAL_ENABLED=1`, wire
+  `commodity_carry_momo.py` forward-test-only. **M-098** decouple
+  `score_booster` from crypto-only gating — COMMODITY scores (~30-55) sit
+  below the ~60 floor, so COMMODITY emits ~0 picks for a SCORING-BIAS reason.
 
 ### 27.4 — FOREX  (net PF 0.33 / WR 27% / n=392 — hard-disabled, correctly)
 
 - Keep `FOREX_HARD_DISABLE=1`. Only apparent winner: `cta_cross_asset_tsmom`
-  USDJPY-SHORT (n=109, 70% WR) — single-pair, single-direction, in one
-  yen-weakening regime; treat as regime-conditional, not durable.
-- **M-083** — cut the drag: `forex_carry_momentum` (PF 0.13, 5% WR — a broken
-  naive-momentum strategy, NOT real carry) + all JPY-cross LONG signals;
-  add to `fx_kill_switch._KNOWN_TOXIC_FOREX_STRATEGIES`. **M-084** — run
+  USDJPY-SHORT (n=109, 70% WR) — single-pair, single-direction, one
+  yen-weakening regime; regime-conditional, not durable.
+- **M-099** cut the drag: `forex_carry_momentum` (PF 0.13, broken naive
+  momentum) + all JPY-cross LONG signals. **M-100** run
   `tools/research/forex_carry.py --backtest` (true FRED rate-differential
-  carry — the sanctioned `FOREX_HARD_DISABLE` unlock path); reopen FOREX
-  only if it clears PF>1.0 / WR>45% / n>30 OOS.
+  carry — the sanctioned unlock); reopen FOREX only if it clears PF>1.0 /
+  WR>45% / n>30 OOS.
 
 ### 27.5 — ETF / BOND / FUTURES  (thin-sample — do NOT expand)
 
-- **ETF** — canonical n~1 (`no_trades`); the dashboard's n=74 PF 2.49 is
-  pre-policy-filter and the 74 "closed" picks are not in `closed_picks.json`
-  — a **ledger leak**. Strategies (dual-momentum, Faber) are coded but NOT in
-  the `smart_picks_engine` "etf" allowlist. **M-085** — fix the ledger leak;
-  wire `etf_*` into the allowlist; add a VIX/yield-curve regime overlay;
-  accumulate to n>=100.
-- **BOND** — canonical n=1, and that single row is a `cta_fx_multifactor`
-  USDJPY=X **FOREX pair mis-tagged BOND** with corrupted TP/SL. **M-086** —
-  fix the mis-classification; wire `bond_*` into the "bond" allowlist; route
-  `bond_yield_curve_inversion` (paper-only) into the accumulator.
+- **ETF** — canonical n~1; the dashboard n=74 PF 2.49 is pre-policy-filter
+  and those picks are not in `closed_picks.json` — a ledger leak. **M-101**
+  fix the leak; wire `etf_*` into the "etf" allowlist; add a VIX/yield-curve
+  overlay; accumulate to n>=100.
+- **BOND** — canonical n=1, and that row is a `cta_fx_multifactor` USDJPY=X
+  FOREX pair mis-tagged BOND with corrupted TP/SL. **M-102** fix the
+  mis-classification; wire `bond_*` into the "bond" allowlist.
 - **FUTURES** — canonical n=12 PF 0.96. The dashboard n=203 WR-3% is the
-  non-crypto-resolver replay-bug artifact (`SL_HIT_REPLAY` x197), NOT real
-  performance. "FUTURES" is currently commodity-futures (CT=F/SI=F/HG=F)
-  double-counted. `futures_momentum` is killed. **M-087** — quarantine the
-  203-row artifact from verdict aggregates; fix the FUTURES vs COMMODITY
-  taxonomy; route `cot_positioning` onto financial futures (ES/NQ/ZN).
+  non-crypto-resolver replay-bug artifact, not real. **M-103** quarantine
+  the 203-row artifact; fix the FUTURES vs COMMODITY taxonomy; route
+  `cot_positioning` onto financial futures (ES/NQ/ZN).
 
 ### 27.6 — Cross-cutting (highest-leverage systemic finding)
 
-**M-055/M-056 — kill-without-replacement ratchet.** Strategy kill thresholds
-fire on small-n rolling windows calibrated on the same in-sample data — a
-self-reinforcing ratchet that kills strategies (futures_momentum, the equity
-edges, CT=F) faster than replacements are added. This explains the
-"stuck-in-paper for months" state better than any per-class edge gap.
-Recalibrate kill thresholds on walk-forward (not in-sample rolling) data and
-add a zero-kill-pressure incubator runway. **This gates everything above** —
-without it, M-073..M-087 just feed the same ratchet.
+**M-104 — kill-without-replacement ratchet.** Kill thresholds fire on
+small-n in-sample rolling windows — a self-reinforcing ratchet that kills
+strategies faster than replacements are added. Explains the "stuck-in-paper
+for months" state. Recalibrate kill thresholds on walk-forward (not
+in-sample rolling) data + add a zero-kill-pressure incubator runway. **This
+gates everything above.**
 
 ### 27.7 — Sequencing
 
-Cross-cutting M-055/M-056 first (stop the ratchet) → then the per-class CUTS
-(M-074/M-081/M-083 — remove measured drags) → then the per-class WIRING
-(M-075/M-082/M-085/M-086 — activate dormant clean edges) → then the per-class
-ADDS (M-076/M-079/M-084) → forward-accumulate → re-verify at n>=100. No class
-is real-money ready; this is the research-to-money path, gate-earned.
+M-104 first (stop the ratchet) -> per-class CUTS (M-089/M-096/M-099) ->
+WIRING (M-090/M-097/M-098/M-101/M-102) -> ADDS (M-091/M-094/M-100) ->
+forward-accumulate -> re-verify at n>=100. No class is real-money ready;
+this is the research-to-money path, gate-earned.
