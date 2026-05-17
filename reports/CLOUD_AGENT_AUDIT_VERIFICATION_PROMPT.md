@@ -129,3 +129,34 @@ Append these tightenings to the cloud agent's instructions:
    `audit_dashboard/data/dashboard_data.json` from that exact path — not a CDN,
    cache, or alternate source. Closes the "is the audited file the live file"
    gap.
+
+
+---
+
+## §0 PROOF-OF-ACCESS GATE (MANDATORY — read FIRST, prepend to the agent prompt)
+
+Some cloud agents cannot clone the repo and will CONFABULATE — they adopt this
+prompt's structure and invent file paths, strategy names, pick IDs, and stats
+that look authoritative but do not exist (observed: an Ernie/Baidu run invented
+`alpha_engine/emitters/*.py`, strategies `mom_breakout_v3` / `vol_arb_vix_es` /
+`momentum_bonds_tlt`, and pick IDs `cp_88471` — NONE exist in the repo).
+
+**The agent MUST pass this gate before ANY finding is accepted. Paste, verbatim,
+at the TOP of the report:**
+
+1. `git rev-parse HEAD` — the real current commit SHA of the cloned repo.
+2. `git log -1 --format=%ci` — the real date of that commit.
+3. **Three real strategy names** copied from `alpha_engine/data/strategy_performance.json`
+   (top-level keys) — NOT invented. Real examples that DO exist:
+   `multi_asset_cot`, `kimi_signal_tracking`, `alpha_engine_fast`,
+   `signal_validation`, `copy_trader_intel`. If the agent's three names are not
+   in that file, the whole report is rejected.
+4. **One real line quoted with its line number** from `audit_trail/quality_gates.py`
+   around the `passes_active_gate` definition (~line 5631).
+5. The real total row count of `alpha_engine/data/closed_picks.json`.
+
+**Rejection rule:** if the agent cannot produce items 1-5 from a real clone, it
+MUST say so explicitly ("I could not access the repo") and STOP. Any report that
+contains strategy names, file paths, or pick IDs absent from items 1-5's
+verifiable sources is to be discarded in full. Cite a file:line for EVERY
+numeric claim; an uncitable number is a fabricated number.
