@@ -674,3 +674,25 @@ the §21 checkpoints (~2026-06-16) at the earliest, and only if the gates pass.
 **Agreement:** MiMo's roadmap is ACCEPTED with the build→wire corrections above.
 Disagreement: only on timeline framing — "money-ready" is gate-earned, not
 date-earned.
+
+
+---
+
+## 24 — Multi-AI "real-money roadmap" validated → 1 new item (2026-05-17)
+
+Four external AIs (Sonnet 4.6, ppl-sonar, Grok-4.2, ChatGPT o3) each produced a
+"real-money-ready roadmap" — all audited the PUBLIC `premium.html`, not the repo.
+Validated by direct grep (`reports/multi_ai_realmoney_roadmap_validation_2026-05-17.md`):
+**~80% of their claimed gaps are FALSE** — walk-forward, circuit-breaker/kill-switch,
+HMM regime, position-sizing, DSR/PBO/anti-overfit all already exist in the repo.
+Grok-4.2 was the only one that recognised this. Only ONE genuinely-new item:
+
+| ID | Item | Why new | Effort |
+|---|---|---|---|
+| **M-065** | White's Reality Check / Hansen's SPA test / Model Confidence Set — family-wise multiple-comparison correction across the full ~168-369 strategy set | repo has per-strategy DSR + PBO/CSCV (`deflated_sharpe.py`, `tools/pbo_cscv.py`) but NO family-wise correction — grep for `reality.check`/`SPA test`/`model_confidence_set` returns nothing. With hundreds of strategies this is a real p-hacking exposure distinct from per-strategy DSR. First step: `tools/whites_reality_check.py` — bootstrap SPA over the per-strategy return matrix; flag strategies whose edge does not survive family-wise correction. | M |
+| M-066 (note) | CIRO event-contract regulatory awareness (2026-03-26): election/political contracts banned, 30-day min maturity, no leverage | informational only — applies to the events/prediction surface, NOT the technical price-signal /audit. No engineering action; a one-line awareness note. | — |
+
+**Rejected as MASTER_ACTION_PLAN items** (already exist — do NOT re-build):
+live WebSocket feeds, kill-switch, circuit breaker, regime gating, position
+sizing, shadow mode, DSR, transaction-cost model. The roadmaps' Pillars 1-5
+mostly re-describe existing infrastructure.
