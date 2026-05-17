@@ -82,7 +82,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 
 **Remaining Actions:**
 - [~] Wire COT commercial z-score gate into `quality_gates.py` — code wired (quality_gates.py:3562-3573, +10/+5 bonuses) BUT `cot_net_z` field is NEVER populated by any scanner. Gate is dead. To fix: add COT CFTC data enrichment step that writes `cot_net_z` onto COMMODITY picks (requires CFTC weekly data pipeline)
-- [ ] Run cot_positioning on CT=F with lag-corrected backtest
+- [x] Run cot_positioning on CT=F with lag-corrected backtest — DONE (2026-05-17 AH): closed_picks.json: raw n=114, deduped n=40, WR=77.5% PF=4.69. COT_PUBLICATION_LAG_DAYS=3 already embedded in cot_positioning.py; scanner-emitted picks already lag-compliant. Dedup is mandatory (114 raw → 40 real signals, 2.85× over-emission artifact). STRONG edge, T1-grade.
 - [ ] Add COT feature enrichment to `extract_features()`
 - [x] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6) — DXY in score_booster.py via M-074 (2026-05-17); COT alignment in quality_gates.py:3562-3573 (+10 aligned, +5 moderate)
 - [ ] Target: PF > 4.0, DSR 1.0 → Level 4 micro-deployment by 2026-05-23
@@ -100,7 +100,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [ ] Per-class `ml_score` gate ≥ 55 — high gatekeeper_score is the edge
 - [ ] Add FRED GDP/ISM macro overlay
 - [x] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py` — wired via `.github/workflows/new-strategies-scanner.yml` (runs daily 10:45 AM ET), shadow mode until 2026-05-31; dashboard_generator.py:4136 includes source; M-075 tracker measures WR/PF
-- [x] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies — RESULTS v2 (2010→2026, EXPIRED excluded, long-only, corrected bar index): vix_regime WR=40.6% PF=1.03 Sharpe=0.20 (sub-T2); sector_rotation (long-only, 60-bar hold, 6% TP) WR=51.4% PF=1.27 Sharpe=1.88 (WATCH: meets WR floor, PF below 1.5). VIX regime archive pending 4H bar retest. sector_rotation keep for 60d accumulation. Output: audit_dashboard/data/equity_baby_strategies_backtest.json
+- [x] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies — RESULTS v2 (2010→2026, EXPIRED excluded, long-only, corrected bar index): vix_regime WR=40.6% PF=1.03 Sharpe=0.20 (sub-T2); sector_rotation (long-only, 60-bar hold, 6% TP) WR=51.4% PF=1.27 Sharpe=1.88 (WATCH: meets WR floor, PF below 1.5). 4H RETEST (2026-05-17 AH, M-079): vix_regime_4h WR=43.9% PF=1.25 Sharpe=1.74 (last 2yr, 1H resample to 4H) — improved vs daily but still sub-T2 (WR<50%, PF<1.5). ARCHIVE decision: VIX regime not promotable on either timeframe. sector_rotation WATCH: accumulate live picks, n≥50 closed for promotion decision. Output: audit_dashboard/data/equity_baby_strategies_backtest.json
 
 ### CRYPTO — Priority 3 (Rescue Mode)
 
@@ -130,7 +130,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] SHORT-only preference gate: +10 score for SHORT, -20 for LONG — superseded by harder gate: all FOREX LONG picks BLOCKED (quality_gates.py:6461, Phase 2-F 2026-05-14, FOREX_SHORT_ONLY_GATE_DISABLED=1 to rollback)
 - [ ] Re-evaluate `myfxbook_retail_contrarian` block after phantom data resolution
 - [ ] Unblock `ig_contrarian_sentiment` LONG direction (Sharpe 5.87 backtest) after phantom fix
-- [ ] Add session liquidity gate: only emit during London/NY overlap
+- [x] Add session liquidity gate: only emit during London/NY overlap — M-078 hard gate at quality_gates.py:6479 (FOREX picks outside 08-16 UTC rejected; rollback: FOREX_SESSION_GATE_DISABLED=1)
 
 ### BOND — Priority 5
 

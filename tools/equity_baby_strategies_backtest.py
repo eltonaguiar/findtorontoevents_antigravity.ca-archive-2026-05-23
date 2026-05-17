@@ -360,9 +360,150 @@ def run_sector_rotation_backtest(start: str) -> dict:
     }
 
 
+def run_vix_regime_4h_backtest() -> dict:
+    """equity_vix_regime_momentum 4H retest (swarm AG recommendation).
+
+    Swarm AG flagged WR=40.6% on daily bars may be due to slow signal —
+    VIX contango edge might be cleaner at higher resolution. Uses 1H bars
+    resampled to 4H (yfinance limit: last 730 days only).
+    SMA and momentum periods scaled to 4H bars:
+      50-day SMA → 100 4H bars (50 trading days × ~2 bars/day)
+      21-day mom  →  42 4H bars
+      Max hold 30 daily → 45 4H bars (~22 trading days equivalent)
+    """
+    try:
+        import yfinance as yf
+        import pandas as pd
+    except ImportError:
+        return {"error": "yfinance/pandas required"}
+
+    from datetime import datetime as _dt, timedelta as _td
+    _end = _dt.now()
+    _start = _end - _td(days=728)
+    start_str = _start.strftime("%Y-%m-%d")
+    end_str = _end.strftime("%Y-%m-%d")
+
+    symbols = ["SPY", "QQQ", "IWM", "^VIX", "^VIX3M"]
+    print(f"[vix_regime_4h] Fetching 1H bars {start_str}→{end_str} …")
+
+    raw1h: dict = {}
+    for sym in symbols:
+        h = yf.Ticker(sym).history(start=start_str, end=end_str, interval="1h", auto_adjust=True)
+        if not h.empty:
+            raw1h[sym] = h
+
+    if "^VIX" not in raw1h or "^VIX3M" not in raw1h:
+        return {"error": "VIX 1H data unavailable"}
+
+    # Resample 1H → 4H (US market hours: 4 bars/4H session block)
+    def resample_4h(df: "pd.DataFrame") -> "pd.DataFrame":
+        return df.resample("4h").agg({
+            "Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"
+        }).dropna(subset=["Close"])
+
+    raw4h: dict = {}
+    for sym, df in raw1h.items():
+        r = resample_4h(df)
+        if not r.empty:
+            raw4h[sym] = r
+
+    SMA_P = 100   # 100 × 4H ≈ 50 trading days
+    MOM_P = 42    # 42 × 4H ≈ 21 trading days
+    MAX_HOLD_4H = 45
+    TP_PCT = 0.04  # tighter TP for intraday resolution
+    SL_PCT = 0.025
+
+    trades: list[dict] = []
+
+    for sym in ("SPY", "QQQ", "IWM"):
+        if sym not in raw4h:
+            continue
+        df = raw4h[sym]
+        if "^VIX" not in raw4h or "^VIX3M" not in raw4h:
+            continue
+        vix_df = raw4h["^VIX"]
+        vix3m_df = raw4h["^VIX3M"]
+
+        dates = [str(d)[:16] for d in df.index]
+        closes = df["Close"].tolist()
+        highs = df["High"].tolist()
+        lows = df["Low"].tolist()
+        sma_vals = _sma(closes, SMA_P)
+
+        vix_by_dt = {str(d)[:16]: float(v) for d, v in zip(vix_df.index, vix_df["Close"])}
+        vix3m_by_dt = {str(d)[:16]: float(v) for d, v in zip(vix3m_df.index, vix3m_df["Close"])}
+
+        next_entry_bar = SMA_P + MOM_P
+        for i in range(SMA_P + MOM_P, len(closes)):
+            if i < next_entry_bar:
+                continue
+
+            date = dates[i]
+            close = closes[i]
+            sma = sma_vals[i]
+            vix = vix_by_dt.get(date)
+            vix3m = vix3m_by_dt.get(date)
+            if math.isnan(sma) or vix is None or vix3m is None:
+                continue
+
+            mom = close / closes[i - MOM_P] - 1
+
+            is_long = None
+            if vix < vix3m and close > sma and mom > 0:
+                is_long = True
+
+            if is_long is None:
+                continue
+
+            entry = close
+            tp = entry * (1 + TP_PCT)
+            sl = entry * (1 - SL_PCT)
+
+            outcome, exit_price, hold = _resolve_trade(
+                entry, tp, sl, closes, highs, lows, is_long, i, max_hold=MAX_HOLD_4H
+            )
+            pnl_pct = (exit_price - entry) / entry if is_long else (entry - exit_price) / entry
+            pnl_usd = CAPITAL_PER_TRADE * pnl_pct if outcome != "EXPIRED" else 0.0
+
+            trades.append({
+                "symbol": sym,
+                "entry_date": date,
+                "exit_date": dates[min(i + hold, len(dates) - 1)],
+                "direction": "LONG",
+                "entry_price": round(entry, 4),
+                "exit_price": round(exit_price, 4),
+                "outcome": outcome,
+                "pnl_pct": round(pnl_pct * 100 if outcome != "EXPIRED" else 0, 4),
+                "pnl_usd": round(pnl_usd, 2),
+                "vix": round(vix, 2),
+                "vix3m": round(vix3m, 2),
+            })
+            next_entry_bar = i + hold + 1
+
+    results = _backtest_trades(trades)
+    results["note"] = (
+        "WR/PF on closed (WIN/LOSS) only; EXPIRED (45-bar timeout) excluded. "
+        "4H bars: 1H resampled, last ~2 years only (yfinance limit). "
+        "Long-only (VIX contango + price > SMA100 + 42-bar positive momentum)."
+    )
+    return {
+        "strategy": "equity_vix_regime_momentum_4h",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "spec": "VIX contango LONG-only on SPY/QQQ/IWM, 4H bars, SMA100 + 42-bar mom, TP=4% SL=2.5%",
+        "config": {
+            "start": start_str, "end": end_str, "interval": "4h",
+            "symbols": ["SPY", "QQQ", "IWM"], "tp_pct": TP_PCT, "sl_pct": SL_PCT,
+            "sma_period": SMA_P, "mom_period": MOM_P, "max_hold_bars": MAX_HOLD_4H,
+        },
+        "results": results,
+        "trades": trades,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--start", default="2010-01-01")
+    parser.add_argument("--vix4h", action="store_true", help="Also run VIX regime 4H retest")
     args = parser.parse_args()
 
     vix_result = run_vix_regime_backtest(args.start)
@@ -373,6 +514,15 @@ def main() -> None:
         "equity_vix_regime_momentum": vix_result,
         "equity_sector_rotation_momentum": sector_result,
     }
+
+    if args.vix4h:
+        vix4h_result = run_vix_regime_4h_backtest()
+        output["equity_vix_regime_momentum_4h"] = vix4h_result
+        r4 = vix4h_result.get("results", {})
+        print(
+            f"[vix_regime_4h] n={r4.get('n_closed')}/{r4.get('n_trades')} WR={r4.get('win_rate_pct')}% "
+            f"PF={r4.get('profit_factor')} MDD={r4.get('max_drawdown_pct')}% Sharpe={r4.get('sharpe_annualized')}"
+        )
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(output, indent=2), encoding="utf-8")

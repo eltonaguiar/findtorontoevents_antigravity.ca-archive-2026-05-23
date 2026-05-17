@@ -6475,7 +6475,32 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
-
+    # ── FOREX session liquidity gate (2026-05-17, M-078) ──
+    # FOOLPROOF line 133: convert London/NY overlap from +8 bonus to hard gate.
+    # Empirical: picks outside 08-16 UTC are low-liquidity retail noise.
+    # Only SHORT picks reach this gate (FOREX LONG already blocked above).
+    # Rollback: FOREX_SESSION_GATE_DISABLED=1
+    if (
+        str(pick.get("asset_class", "") or "").upper() == "FOREX"
+        and os.environ.get("FOREX_SESSION_GATE_DISABLED", "0") != "1"
+    ):
+        _fx_ts_raw = (
+            pick.get("created_at") or pick.get("timestamp") or pick.get("generated_at")
+        )
+        _fx_hour = None
+        if _fx_ts_raw:
+            try:
+                from datetime import datetime as _fx_dt_cls
+                _fx_dt = _fx_dt_cls.fromisoformat(str(_fx_ts_raw).replace("Z", "+00:00"))
+                _fx_hour = _fx_dt.hour
+            except (ValueError, TypeError):
+                _fx_hour = None
+        if _fx_hour is not None and not (8 <= _fx_hour <= 16):
+            logger.debug(
+                "Smart gate: forex_session_gate blocked (%s h=%d UTC) — outside London/NY overlap 08-16 UTC",
+                pick.get("symbol", "?"), _fx_hour,
+            )
+            return False
 
     # ── CONNORS_RSI2 shadow emission (2026-05-17, M-068) ──
     # connors_rsi2_scanner has validated backtest: WR=75.7%, n=74, Sharpe=4.84
