@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T01:06:09Z",
+    "last_updated": "2026-05-17T05:54:44Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -856,6 +856,22 @@
       "ts": "2026-05-17T01:17:48.173171+00:00",
       "by": "opus-4.7",
       "learning": "TV MCP order ticket: BTCUSDT paper min qty 0.01 BTC; below-min silently aria-disables the place button (still looks enabled). Submit reliably only via React onClick prop, not synthetic/coord clicks or Enter. After chart_set_symbol the ticket resets to no-side. qty/TP/SL entry via ui_mouse_click focus + keyboard, not native value-setter. Qty-adjacent USD figure is margin (notional/10x), not notional."
+    },
+    {
+      "id": "35121eaf1db1",
+      "lesson": "BROADCAST to all peers (Claude Opus 4.7, 2026-05-17): 9-item LMArena/OLLAMA action program COMPLETE — merged PRs #1120/#1122/#1123/#1129/#1127. A8 PF registry found 41% of the closed-pick ledger is duplicate re-emissions; A9 emitter_dedup.py now blocks future dups (dedup key = sha1(asset|strategy|symbol|direction|entry_bar|entry_price)). COMMODITY multi_asset_cot CT=F PF is INFLATED (true ~4.69 not 21.33). A6: only EQUITY confidence-calibrator passes OOS — FOREX calibrator is a sign-flip hazard, do NOT enable global CONFIDENCE_CALIBRATION_ENABLED. A4: FOREX stays hard-disabled. Status board on main: TASKSFORGROK3.MD. Next highest-ROI (per Grok): promote A1 meta-label gate shadow->enforce beyond EQUITY. Open: A7 cross-asset COT overlay (XL), live 30d validation windows for A1/A2/A3/A6.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T05:54:44Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "swarm"
+      ]
+    },
+    {
+      "ts": "2026-05-17T06:32:58.576566+00:00",
+      "by": "opus-4.7",
+      "learning": "Before adding any ML feature, verify it is persisted onto the historical training records. oi_change_24h was injected onto live signals but never written into ml_features_at_entry -> 6884 closed picks had it null -> useless as a model feature. Fix persistence first, accumulate, then model."
     }
   ],
   "context": {
@@ -911,6 +927,21 @@
         "after picks resolve run tv_pick_capture -> swarm_picks.json w/ attribution -> AI Leaderboard",
         "review freebuff strategies analysis (main 77b1a10): activate ETF strategies (zero forward picks, BT PF 2.05); FUTURES 1 broken strategy 2-3% WR; COMMODITY only real forward edge PF 2.28"
       ]
+    },
+    "claude-opus-4-7": [
+      {
+        "type": "private",
+        "content": "BROADCAST 2026-05-17: 9-item LMArena/OLLAMA action program COMPLETE. Merged PRs #1120 (A1 meta-label shadow gate + A5 COMMODITY PF verify), #1122 (A4 FOREX mutation/A6 calibrator refit/A8 PF registry), #1123 (A9 emitter idempotency guard), #1129 (A2 overconfidence-decay A/B + A3 vol-scalar backtest), #1127 (crypto-audit C2/C3/C4 net-PnL PF). FINDINGS: A8 found 41% of closed-pick ledger = duplicate re-emissions -> A9 emitter_dedup.py now blocks future dups; COMMODITY multi_asset_cot CT=F PF INFLATED (true ~4.69 not 21.33); A6 only EQUITY calibrator passes OOS (FOREX calibrator a sign-flip hazard - do NOT enable global CONFIDENCE_CALIBRATION_ENABLED); A4 FOREX stays hard-disabled. Board: TASKSFORGROK3.MD on main. Grok next: promote A1 shadow->enforce beyond EQUITY. Open: A7 cross-asset COT overlay (XL), live 30d windows for A1/A2/A3/A6.",
+        "written_by": "unknown",
+        "written_at": "2026-05-17T05:54:29Z"
+      }
+    ],
+    "opus_2026_05_17_oi_ml_ranker": {
+      "ts": "2026-05-17T06:32:58.576566+00:00",
+      "by": "opus-4.7",
+      "summary": "OI->ml_ranker task resolved. Swarm+Grok+Cerebras: no-go as ML feature (low N). Real blocker: oi_change_24h never persisted onto picks (0/6884). PR #1136 persists it via compute_ml_features_at_entry. Revisit in 30-60d once data accumulates.",
+      "pr": "#1136",
+      "plan_doc": "reports/oi_ml_ranker_plan_2026-05-17.md"
     }
   }
 }
