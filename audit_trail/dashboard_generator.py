@@ -5747,7 +5747,8 @@ def enrich_health_with_recent_window(
         if not ac:
             continue
         outc = (r.get("_outcome") or r.get("status") or "").upper()
-        if outc not in ("WIN", "LOSS"):
+        # Accept both WIN/LOSS (_outcome field) and WON/LOST (status field).
+        if outc not in ("WIN", "WON", "LOSS", "LOST"):
             continue
         ts = _parse_ts(r.get("timestamp") or r.get("close_time"))
         if ts is None or ts < cutoff:
@@ -5758,7 +5759,7 @@ def enrich_health_with_recent_window(
             pnl = float(r.get("pnl_pct", 0) or 0)
         except (TypeError, ValueError):
             pnl = 0.0
-        if outc == "WIN":
+        if outc in ("WIN", "WON"):
             slot["wins"] += 1
             slot["win_pnl"] += abs(pnl)
         else:
