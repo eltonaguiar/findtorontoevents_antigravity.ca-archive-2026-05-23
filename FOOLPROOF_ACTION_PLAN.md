@@ -99,7 +99,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 **Remaining Actions:**
 - [ ] Per-class `ml_score` gate ≥ 55 — high gatekeeper_score is the edge
 - [ ] Add FRED GDP/ISM macro overlay
-- [ ] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py`
+- [x] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py` — wired via `.github/workflows/new-strategies-scanner.yml` (runs daily 10:45 AM ET), shadow mode until 2026-05-31; dashboard_generator.py:4136 includes source; M-075 tracker measures WR/PF
 - [ ] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies
 
 ### CRYPTO — Priority 3 (Rescue Mode)
