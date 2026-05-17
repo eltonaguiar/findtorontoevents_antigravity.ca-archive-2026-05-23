@@ -49,7 +49,7 @@ GATES_PATH = REPO_ROOT / "audit_trail/quality_gates.py"
 
 # Tier-2 floors per PERFORMANCE_CHARTER.md
 MIN_N_CLASS = 50          # minimum resolved picks for a class verdict
-MIN_WR = 0.50             # win-rate floor
+MIN_WR = 0.50             # win-rate floor (generic)
 MIN_PF = 1.5              # profit-factor floor
 DSR_THRESHOLD = 0.95      # DSR probability threshold
 PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfit prob)
@@ -58,6 +58,13 @@ PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfi
 MIN_STRATEGIES_FOR_PBO = 5
 SPA_ALPHA = 0.10          # family-wise alpha for SPA (looser than per-strategy 0.05)
 MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
+
+# Asset-class-specific WR floors (swarm Q1 recommendation 2026-05-17).
+# EQUITY institutional benchmarks accept 52% as viable (lower WR compensated by PF≥1.5+).
+# All other classes default to MIN_WR=50%.
+MIN_WR_BY_CLASS: dict[str, float] = {
+    "EQUITY": 0.52,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -273,12 +280,13 @@ def _spa_gate(picks: list[dict]) -> dict[str, Any]:
 # Verdict logic
 # ---------------------------------------------------------------------------
 
-def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict) -> str:
+def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict, asset_class: str = "") -> str:
     n_ok = n >= MIN_N_CLASS
     if not n_ok:
         return "INSUFFICIENT_DATA"
 
-    wr_ok = wr >= MIN_WR
+    wr_floor = MIN_WR_BY_CLASS.get(asset_class.upper(), MIN_WR)
+    wr_ok = wr >= wr_floor
     pf_ok = pf >= MIN_PF
 
     dsr_ok = dsr.get("ok") is True
@@ -350,14 +358,15 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
         dsr = _dsr_gate(returns)
         pbo = _pbo_gate(ac_picks)
         spa = _spa_gate(ac_picks)
-        verdict = _verdict(n, wr, pf, dsr, pbo, spa)
+        verdict = _verdict(n, wr, pf, dsr, pbo, spa, asset_class=ac)
+        wr_floor = MIN_WR_BY_CLASS.get(ac.upper(), MIN_WR)
 
         results[ac] = {
             "n_resolved": n,
             "wr": round(wr, 4),
             "pf": round(pf, 4) if pf != float("inf") else None,
             "n_ok": n >= MIN_N_CLASS,
-            "wr_ok": wr >= MIN_WR,
+            "wr_ok": wr >= wr_floor,
             "pf_ok": pf >= MIN_PF,
             "dsr_ok": dsr.get("ok"),
             "dsr_score": dsr.get("dsr_score"),
