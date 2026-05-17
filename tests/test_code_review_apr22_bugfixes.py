@@ -235,12 +235,21 @@ class TestArchiveDedupGuard:
 
     @staticmethod
     def _make_pick(pick_id: str, symbol: str = "BTCUSDT", pnl: float = 1.0) -> dict:
+        # Each pick needs a DISTINCT entry_price: emitter_dedup.compute_dedup_key
+        # hashes (asset_class|strategy|symbol|direction|entry_bar|entry_price).
+        # Without a varying field every pick collides on one dedup_key and the
+        # emitter-dedup layer (added after this test) collapses them — so the
+        # retention/archive assertions saw 1 pick instead of N. Derive a unique
+        # entry_price from pick_id so each pick is a genuinely distinct signal.
+        _suffix = "".join(ch for ch in pick_id if ch.isdigit())
+        _seed = int(_suffix) if _suffix else abs(hash(pick_id)) % 100000
         return {
             "id": pick_id,
             "symbol": symbol,
             "strategy": "test_strategy",
             "pnl_pct": pnl,
             "exit_reason": "TP_HIT" if pnl > 0 else "SL_HIT",
+            "entry_price": 100.0 + _seed * 0.01,
         }
 
     def _load_archive_lines(self, tmp_path) -> list[dict]:
