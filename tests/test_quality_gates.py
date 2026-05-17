@@ -25,7 +25,7 @@ def _base_pick(**overrides):
         "elite_score": None,
         "trust_score": 6,
         "trust_label": "MODERATE",
-        "confidence": 0.88,
+        "confidence": 0.80,
         # Fresh timestamp so age/staleness gates stay stable as wall-clock moves
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "source_tier": "PROVEN",
@@ -105,7 +105,7 @@ def test_active_gate_keeps_verified_prediction_market_pick_tradeable() -> None:
         trust_score=6,
         trust_label="MODERATE",
         score=61,
-        confidence=0.87,
+        confidence=0.80,
     )
 
     assert passes_active_gate(pick) is True
@@ -307,7 +307,7 @@ def test_audited_pm_consensus_can_pass_score_floor_with_strong_history() -> None
         strategy="prediction_market_consensus",
         symbol="BTCUSDT",
         score=72,
-        confidence=0.87,
+        confidence=0.80,
         forward_validated=True,
         forward_wr=0.94,
         forward_trades=45,
@@ -1377,14 +1377,13 @@ class TestM034ConfidenceInversionGate:
         """When CRYPTO_CONF_INVERSION_GATE=0 (default), high-conf picks must not be blocked by M-034."""
         monkeypatch.setenv("CRYPTO_CONF_INVERSION_GATE", "0")
         monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        # confidence=0.88 is in the proven 0.85-0.90 band (WR=82%, PF=11.8).
-        # Kept below the separate CRYPTO_HIGH_CONF_GUARD threshold (0.90) so this
-        # test is a clean unit-test of M-034 alone.
+        # confidence=0.84: below M-035 ceiling (0.85 exclusive), so M-035 does not
+        # interfere — this tests a realistic production scenario for M-034.
         pick = _base_pick(
             asset_class="CRYPTO",
             source_system="pm_whale_signals",  # not in inversion sources
             symbol="BTCUSDT",
-            confidence=0.88,
+            confidence=0.84,
             score=65,
         )
         from audit_trail.quality_gates import passes_active_gate
@@ -1704,6 +1703,10 @@ class TestForexCopytradeBypas:
         from audit_trail.quality_gates import passes_active_gate
         monkeypatch.setenv("FOREX_COPYTRADER_ENABLE", "1")
         monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
+        # Disable M-130 directional gate + M-078 session gate so FOREX_HARD_DISABLE
+        # is the first gate to fire and set _hf_quality_gate_reason.
+        monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
+        monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
         pick = self._forex_pick(source_system="cta_replicator")
         passes_active_gate(pick)
         reason = pick.get("_hf_quality_gate_reason", "")

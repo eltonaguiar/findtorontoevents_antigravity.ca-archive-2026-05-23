@@ -1,14 +1,34 @@
 {
   "generated_at": "2026-05-17T14:31:20.177171+00:00",
   "source": "cross_market_consensus",
-  "total_signals_aggregated": 7,
+  "total_signals_aggregated": 10,
   "symbols_analyzed": 6,
   "consensus_signals": 4,
   "high_conviction_count": 0,
   "consensus": {
     "BTCUSDT": {
-      "direction": "LONG",
-      "score": 0.285,
+      "direction": "SHORT",
+      "score": 0.7283,
+      "sources": 2,
+      "source_list": [
+        "kalshi_signal_agent",
+        "polymarket_whale_tracker"
+      ],
+      "high_conviction": true
+    },
+    "ETHUSDT": {
+      "direction": "SHORT",
+      "score": 0.3248,
+      "sources": 2,
+      "source_list": [
+        "kalshi_signal_agent",
+        "polymarket_prediction"
+      ],
+      "high_conviction": false
+    },
+    "SOLUSDT": {
+      "direction": "SHORT",
+      "score": 0.1896,
       "sources": 1,
       "source_list": [
         "polymarket_whale_tracker"
@@ -58,19 +78,19 @@
     {
       "id": "pm_consensus_BTCUSDT_202605171431",
       "symbol": "BTCUSDT",
-      "direction": "LONG",
-      "confidence": 0.778,
+      "direction": "SHORT",
+      "confidence": 0.95,
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
       "category": "crypto",
-      "signal_type": "BUY",
+      "signal_type": "SELL",
       "status": "OPEN",
       "entry_price": 0,
       "take_profit": 0,
       "stop_loss": 0,
       "consensus_data": {
-        "score": 0.285,
-        "num_sources": 1,
+        "score": 0.7283,
+        "num_sources": 2,
         "sources": [
           "polymarket_whale_tracker"
         ],
@@ -86,7 +106,7 @@
       "forward_wr": null,
       "forward_trades": null,
       "trader_label": null,
-      "type_label": null
+      "type_label": "\ud83d\udd2e PM Consensus"
     },
     {
       "id": "pm_consensus_ETHUSDT_202605171431",
@@ -130,7 +150,7 @@
       "strategy": "prediction_market_consensus",
       "source_system": "prediction_market_agents",
       "category": "crypto",
-      "signal_type": "BUY",
+      "signal_type": "SELL",
       "status": "OPEN",
       "entry_price": 0,
       "take_profit": 0,

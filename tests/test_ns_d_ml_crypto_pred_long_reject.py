@@ -102,7 +102,7 @@ def test_ns_d_behavior_long_picks_rejected():
         "symbol": "BTCUSDT",
         "asset_class": "CRYPTO",
         "score": 95,
-        "confidence": 0.9,
+        "confidence": 0.80,
     }
     assert passes_active_gate(pick) is False
     assert pick.get("_hf_quality_gate_reason") == "ns_d_ml_crypto_pred_long_reject"

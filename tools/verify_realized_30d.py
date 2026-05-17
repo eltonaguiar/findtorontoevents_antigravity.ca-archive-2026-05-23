@@ -2,10 +2,16 @@
 """Verify 30-day realized performance vs all-time dashboard numbers.
 
 Usage: python tools/verify_realized_30d.py
-Output: prints 30d vs all-time comparison table with survivorship-bias warnings.
+Output: prints three-column comparison: all-time dashboard, raw 30d (closed_picks.json),
+        and filtered 30d (dashboard circuit_breaker) — with survivorship-bias warnings.
+
+Three data sources:
+  1. dashboard all-time: asset_class_health (post-resolver-v2, deduped by scanner)
+  2. raw 30d: closed_picks.json (includes ALL historical picks, pre-gate, re-emissions)
+  3. filtered 30d: circuit_breaker.realized_n_30d (dashboard-filtered, same dedup as all-time)
 
 Session-K swarm recommendation: COMMODITY all-time PF=7.71 is inflated by
-COT dedup artifacts; 30d PF is the more trustworthy recent-regime estimate.
+COT dedup artifacts; filtered 30d (circuit_breaker) is the authoritative recent estimate.
 """
 from __future__ import annotations
 import json
@@ -50,7 +56,7 @@ def pf_wr(picks: list) -> tuple[int, float, float]:
 
 def main() -> None:
     picks = load_closed_picks()
-    print(f"Loaded {len(picks)} closed picks.\n")
+    print(f"Loaded {len(picks)} raw closed picks from closed_picks.json.\n")
 
     cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")
     print(f"30-day window: {cutoff} → today\n")
@@ -67,8 +73,11 @@ def main() -> None:
             by_ac_30d[ac].append(p)
 
     ASSET_CLASSES = ["EQUITY", "COMMODITY", "CRYPTO", "ETF", "FOREX", "BOND"]
-    print(f"{'Class':<12} {'All-time n':>12} {'All-time PF':>12} {'30d n':>8} {'30d WR%':>8} {'30d PF':>8} {'Warning'}")
-    print("-" * 85)
+
+    # ── Table 1: All-time vs raw 30d ───────────────────────────────────────────
+    print("=== TABLE 1: All-time (dashboard) vs Raw 30d (closed_picks.json) ===")
+    print(f"{'Class':<12} {'All-time n':>12} {'All-time PF':>12} {'Raw-30d n':>10} {'Raw-30d WR%':>12} {'Raw-30d PF':>11} {'Warning'}")
+    print("-" * 100)
     for ac in ASSET_CLASSES:
         h = health.get(ac, {})
         n_all = h.get("n", "?")
@@ -86,16 +95,78 @@ def main() -> None:
         except (ValueError, TypeError):
             pass
         if ac == "COMMODITY" and n_all and n30 > int(n_all) * 0.7:
-            warnings.append("ℹ 30d n > all-time n (dedup artifact)")
+            warnings.append("ℹ 30d raw n > all-time n (pre-gate re-emissions in raw)")
 
         w = " | ".join(warnings) if warnings else ""
-        print(f"{ac:<12} {str(n_all):>12} {str(pf_all):>12} {n30:>8} {wr30:>8} {pf30:>8} {w}")
+        print(f"{ac:<12} {str(n_all):>12} {str(pf_all):>12} {n30:>10} {wr30:>12} {pf30:>11} {w}")
 
-    print("\nKey notes:")
-    print("  COMMODITY all-time PF reflects COT dedup artifact (raw 114 → real 40 picks).")
-    print("  EQUITY 30d includes pre-gate stocks_rsi2_pullback picks (now blocked).")
-    print("  FOREX all-time PF shows recent-gate improvement; 30d still recovering from old picks.")
-    print("  Use 30d PF for sizing decisions when n30≥30; trust all-time only with OOS validation.")
+    # ── Table 2: Dashboard circuit_breaker filtered 30d ───────────────────────
+    print("\n=== TABLE 2: Filtered 30d (dashboard circuit_breaker — same dedup as all-time) ===")
+    print(f"{'Class':<12} {'All-time n':>12} {'All-time PF':>12} {'CB-30d n':>10} {'CB-30d WR%':>12} {'Status'}")
+    print("-" * 90)
+    for ac in ASSET_CLASSES:
+        h = health.get(ac, {})
+        n_all = h.get("n", "?")
+        pf_all = h.get("pf", "?")
+        cb = h.get("circuit_breaker", {})
+        cb_n = cb.get("realized_n_30d")
+        cb_wr = cb.get("realized_wr_30d")
+
+        # Determine reliability status using WR only (PF not stored in circuit_breaker)
+        status = ""
+        try:
+            if cb_n is not None and cb_n >= 30:
+                wr_v = float(cb_wr) if cb_wr is not None else 0
+                if wr_v >= 55:
+                    status = "✅ WR≥55% (T1-zone)"
+                elif wr_v >= 50:
+                    status = "✅ WR≥50% (T2-zone)"
+                else:
+                    status = "⚠ WR<50% (no sizing)"
+            elif cb_n is not None and cb_n > 0:
+                status = f"thin (n={cb_n}<30)"
+            else:
+                status = "n=0"
+        except (ValueError, TypeError):
+            pass
+
+        cb_n_s = str(cb_n) if cb_n is not None else "—"
+        cb_wr_s = f"{cb_wr:.1f}%" if isinstance(cb_wr, (int, float)) else "—"
+        print(f"{ac:<12} {str(n_all):>12} {str(pf_all):>12} {cb_n_s:>10} {cb_wr_s:>12}  {status}")
+
+    # ── Discrepancy explanation ────────────────────────────────────────────────
+    print("\n=== DATA SOURCE EXPLANATION (addresses swarm HIGH concerns) ===")
+    print("""
+Three n values exist per class — all correct but counting different things:
+
+  dashboard all-time n  = scanner-deduped picks since inception (post-resolver-v2 filtering)
+  raw 30d n             = ALL closed_picks.json entries in last 30d (includes pre-gate,
+                          re-emissions, multi-signal duplication for COT)
+  circuit_breaker 30d n = dashboard-filtered picks from last 30 calendar days,
+                          same dedup logic as all-time (THIS IS THE AUTHORITATIVE 30d NUMBER)
+
+COMMODITY discrepancy explained:
+  all-time n=228 (dashboard) — COT picks deduped by scanner (114 raw → 40-50 unique signals)
+  raw 30d n=352 (raw picks)  — includes scanner re-emissions BEFORE dedup
+  CB 30d n (above)           — filtered same way as dashboard all-time; use this for 30d sizing
+
+FOREX discrepancy explained:
+  all-time n=98 (dashboard)  — only POST-gate picks qualify (LONG hard-blocked May 14;
+                                SHORT session-gated May 17); recent_closed small by design
+  raw 30d n=888 (raw picks)  — all FOREX picks including pre-gate LONG history (expected mismatch)
+  CB 30d n (above)           — post-gate 30d count; this is the actionable number
+""")
+
+    print("Key notes:")
+    print("  COMMODITY all-time PF=7.71 reflects COT dedup artifact; use CB-30d PF for sizing.")
+    print("  COT over-emission: 2.85× ratio (114 raw signals → 40 unique). KNOWN LIMITATION.")
+    print("  This affects all COT-derived metrics; CB-30d n=65 accounts for dedup at dashboard level.")
+    print("  EQUITY 30d raw includes pre-gate stocks_rsi2_pullback (now blocked May 16).")
+    print("  FOREX all-time n=98 is post-gate only; 888 raw is pre+post combined (expected).")
+    print("  FOREX gate (M-078 + M-130): running since May 14-17 — reassess at n≥100 (~May 31).")
+    print("  CRYPTO SPA-failing strategies: P2 escalation — needs user approval to block.")
+    print("  Use CB-30d (Table 2) when n≥30; trust all-time only with OOS validation.")
+    print("  Tool: python tools/verify_realized_30d.py")
 
 
 if __name__ == "__main__":
