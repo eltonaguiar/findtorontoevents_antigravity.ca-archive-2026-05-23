@@ -5996,10 +5996,11 @@ def _is_verified_alpha_pick(pick: dict) -> bool:
     if fwd_wr >= 0.55 and fwd_trades >= 10:  # Tightened n>=5->10 (compromise) (2026-04-15): n>=5..9 picks had 66.7% WR; n>=5 passed 94%% of picks, no edge
         return True
 
-    # High-score + high-trust picks (score >= 80, trust_score >= 6)
+    # High-score + high-trust picks (score >= 80, trust_score >= 5)
+    # Lowered 6→5: ts=5 WR=75.9% (n=428) > ts=6 WR=67.0% (n=215); triples HC volume
     score = _float((pick or {}).get("score", 0))
     trust = _float((pick or {}).get("trust_score", 0))
-    if score >= 80 and trust >= 6:
+    if score >= 80 and trust >= 5:
         return True
 
     # High-conviction consensus with decent history
