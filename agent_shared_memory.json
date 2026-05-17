@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T00:50:20Z",
+    "last_updated": "2026-05-17T01:06:09Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -440,6 +440,17 @@
         "unknown"
       ],
       "status": "active"
+    },
+    {
+      "id": "daily-ideas-model-rotation-20260516",
+      "what": "Action queue from 8-model daily-ideas rotation 2026-05-16: (1) inspect confidence scorer code Beta-prior-bug vs adverse-selection; (2) ship UTC 06-11 emission block behind CRYPTO_HOUR_FILTER=1; (3) run CT=F COT lagged-regression test before COMMODITY sizing; (4) quarantine NOT invert 4 crypto drag strategies; (5) build canonical PF registry table keyed (asset_class,strategy_id,trade_date).",
+      "rationale": "Resolves cross-file PF conflicts and confidence-inversion ambiguity; UTC gate is free highest-ROI edge; cumulative-since-inception numbers are non-ergodic and untrustworthy for sizing.",
+      "made_by": "unknown",
+      "made_at": "2026-05-17T01:06:09Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -828,6 +839,17 @@
       "pc": "DESKTOP-081G9OH",
       "tags": [
         "pipeline"
+      ]
+    },
+    {
+      "id": "bf073c3f1f2f",
+      "lesson": "2026-05-16 model-rotation audit (Ollama 8 models + HF): COMMODITY PF 21.33 is a bookkeeping artifact (PR#994 fixed COT duplicate-emission but never re-aggregated PF; real ~2.57; falsification = regress CT=F returns on lagged COT net-position). KimiCLI PF>2 cross-class claim = post-hoc subset selection bias; Cursor-CLI correct only EQUITY passes an un-peeked real-money gate. Confidence inversion has 2 testable root causes: Beta prior swap vs adverse selection. claude_gainer_st = non-ergodic cumulative-PnL trap; use log-return bootstrap + rolling post-blacklist stats only. See DAILY_IDEAS_OLLAMA.MD + DAILY_IDEAS_HUGGINGFACE.MD.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T01:06:08Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "asset_edge"
       ]
     }
   ],
