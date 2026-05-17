@@ -65,10 +65,15 @@ Confirmed gaps (all evidence-cited; convergence across ≥2 engines = signal):
    **expectancy** gate: `E = WR·avg_win − (1−WR)·avg_loss > 0` (post-cost).
 3. **n≥100 is too low** for stable DSR/PBO. Raise to n≥250 (≥500 for CRYPTO
    given the volume). At n=100 a 60% WR has a 95% CI of [49.7%, 69.8%].
-4. **`money_ready_verdict._dsr_gate()` passes `nb_trials=1`** → the DSR
-   collapses to a plain Sharpe significance test, applying no multiple-testing
-   correction at class level. `nb_trials` should reflect the number of source
-   systems feeding the class. (kilo, code-level — fix before trusting DSR.)
+4. **`money_ready_verdict._dsr_gate()` passes `nb_trials=1`** — kilo flagged
+   this as a missing multiple-testing correction. **Re-checked 2026-05-17, 3/3
+   swarm consensus (deepseek + xai + cerebras): DEFENSIBLE, not a bug.** DSR
+   deflation (AFML eq 14.5) corrects the Sharpe of an *argmax-over-N* selected
+   config; the gate tests the *pooled* return series of the whole class, which
+   is not a selection step, so the expected-max term is correctly zero at
+   `nb_trials=1`. Upstream filtering (blocklist, quality gates) is a genuine
+   but *separate* selection bias — it needs its own adjustment, not an inflated
+   `nb_trials` inside this call. No code change.
 5. **No regime conditioning** — an edge that only worked in a 2020-21 bull
    passes. Require pass on ≥2–3 distinct regimes (bull/bear/sideways).
 6. **Survivorship bias** — "resolved picks" excludes strategies killed early,
@@ -87,7 +92,9 @@ Confirmed gaps (all evidence-cited; convergence across ≥2 engines = signal):
 Post-cost, an asset class is money-ready when ALL hold:
 1. n ≥ 250 clean resolved picks (≥500 CRYPTO).
 2. Expectancy `E > 0` post-cost (replaces WR+PF dual gate).
-3. DSR ≥ 0.99 with `nb_trials` = real source-system count.
+3. DSR ≥ 0.99. Keep `nb_trials=1` for the class-aggregate test (see critique
+   #4 — pooling is not selection). Selection bias from upstream filtering is
+   handled separately, not by inflating `nb_trials` here.
 4. PBO ≤ 0.05 with reported 95% CI.
 5. Walk-forward: decay ≥ 0 **and** every fold's OOS WR ≥ a floor (decay-sign
    alone is meaningless if OOS WR is 5%).

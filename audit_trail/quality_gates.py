@@ -6282,6 +6282,27 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never break admission on drift gate
 
+    # M-028: 15m timeframe quarantine (default shadow=stamp-only, enforce via TIMEFRAME_15M_GATE=1).
+    # All 15m ML models scored as OVERFIT_LIKELY in anti_overfit_audit.json (DSR<0.5), except
+    # DYDXUSDT_15m (already in BLOCKED_SYMBOLS). Score penalty -30 exists in calculate_smart_score
+    # but doesn't block at active-picks level. This gate makes enforcement explicit.
+    # Whitelist: strategies where operator has confirmed edge (TIMEFRAME_15M_WHITELIST env var,
+    # comma-separated). Kill-switch: TIMEFRAME_15M_GATE=0. Fail-open always.
+    try:
+        if os.environ.get("TIMEFRAME_15M_GATE", "0") not in ("0", "false", "FALSE", "False"):
+            if _is_15m_model(strategy):
+                _whitelist_raw = os.environ.get("TIMEFRAME_15M_WHITELIST", "")
+                _whitelist = {s.strip().lower() for s in _whitelist_raw.split(",") if s.strip()}
+                if strategy.lower() not in _whitelist:
+                    logger.debug(
+                        "Pick rejected: M-028 15m timeframe quarantine strategy=%s; "
+                        "set TIMEFRAME_15M_WHITELIST=%s to exempt",
+                        strategy, strategy,
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never break admission on timeframe gate
+
     # M-013: Concentration cap (default ON, 2026-05-15). Per-symbol share cap:
     # CRYPTO≤15%, COMMODITY≤30%, EQUITY≤10%, ETF≤15%, FOREX≤20%, BOND≤50%, FUTURES≤30%.
     # MIN_ACTIVE_FOR_CAP=10 prevents cold-start lockout for low-n classes.

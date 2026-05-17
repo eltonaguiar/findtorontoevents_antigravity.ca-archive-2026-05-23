@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-05-17T18:53:26.676655+00:00",
+  "strategy": "cot_positioning",
+  "symbol": "CT=F",
+  "spec": "master-plan Action #3 \u2014 friction-adjusted Step 7 MC + DSR gate",
+  "friction_model": {
+    "per_fill_ticks": 0.5,
+    "fills_per_round_trip": 2,
+    "vol_state": "rolling 20-trade |pnl| stdev quartile",
+    "vol_multiplier_by_quartile": {
+      "0": 0.75,
+      "1": 1.0,
+      "2": 1.25,
+      "3": 1.5
+    },
+    "tick_pct_of_notional": 0.014286,
+    "round_trip_commission_usd": 10.0
+  },
+  "vol_quartile_distribution": {
+    "0": 25,
+    "1": 45,
+    "2": 25,
+    "3": 24
+  },
+  "raw_pnl_summary": {
+    "n": 119,
+    "mean_pct": 0.0351,
+    "stdev_pct": 0.0341,
+    "wins": 99,
+    "losses": 20
+  },
+  "friction_adjusted_pnl_summary": {
+    "n": 119,
+    "mean_pct": 0.0194,
+    "stdev_pct": 0.0343,
+    "wins": 99,
+    "losses": 20,
+    "slippage_drag_pct": 0.0157
+  },
+  "raw_dsr": {
+    "n": 119,
+    "sr": 1.0305,
+    "skew": -1.2934,
+    "kurt": 3.6788,
+    "n_trials": 500,
+    "sr_expected": 3.0525,
+    "z_dsr": -12.5897,
+    "dsr": 0.0
+  },
+  "friction_adjusted_dsr": {
+    "n": 119,
+    "sr": 0.5642,
+    "skew": -1.3587,
+    "kurt": 3.6606,
+    "n_trials": 500,
+    "sr_expected": 3.0525,
+    "z_dsr": -19.2177,
+    "dsr": 0.0
+  },
+  "ror_mc_friction_adjusted": {
+    "$5000": {
+      "starter": 5000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 4838.2,
+      "final_equity_p05": 4694.19,
+      "final_equity_p50": 4840.92,
+      "final_equity_p95": 4974.77,
+      "max_drawdown_mean_pct": 3.709,
+      "max_drawdown_p95_pct": 6.38
+    },
+    "$10000": {
+      "starter": 10000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 9838.2,
+      "final_equity_p05": 9694.19,
+      "final_equity_p50": 9840.92,
+      "final_equity_p95": 9974.78,
+      "max_drawdown_mean_pct": 1.857,
+      "max_drawdown_p95_pct": 3.193
+    },
+    "$25000": {
+      "starter": 25000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 24838.2,
+      "final_equity_p05": 24694.19,
+      "final_equity_p50": 24840.92,
+      "final_equity_p95": 24974.78,
+      "max_drawdown_mean_pct": 0.743,
+      "max_drawdown_p95_pct": 1.277
+    },
+    "$50000": {
+      "starter": 50000,
+      "sims": 10000,
+      "seq_trades": 50,
+      "margin_call_count": 0,
+      "margin_call_pct": 0.0,
+      "final_equity_mean": 49838.2,
+      "final_equity_p05": 49694.18,
+      "final_equity_p50": 49840.92,
+      "final_equity_p95": 49974.77,
+      "max_drawdown_mean_pct": 0.372,
+      "max_drawdown_p95_pct": 0.639
+    }
+  },
+  "gate": {
+    "metric": "friction_adjusted_dsr",
+    "threshold": 0.85,
+    "n_trials_used": 500,
+    "observed": 0.0,
+    "verdict": "FAIL",
+    "rule": "per master-plan: CT=F NOT LIVE_ELIGIBLE if DSR < 0.85"
+  },
+  "caveat": "v1 vol-state proxy uses rolling-|pnl|-stdev quartile because trading_picks lacks per-trade ATR. v2 should join an ATR snapshot from the price-cache table. Slippage tick estimate (0.5) is industry-typical for CT=F outside US session hours; refine after broker confirms execution venue.",
+  "nfa": "Research surface only."
+}

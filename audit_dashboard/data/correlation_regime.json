@@ -1,0 +1,428 @@
+{
+  "generated_at": "2026-05-17T18:52:52.044379+00:00",
+  "spec": "master-plan Action #5; Citadel R3 blind-spot",
+  "config": {
+    "current_window_days": 30,
+    "baseline_window_days": 60,
+    "pair_alert_threshold": 0.5,
+    "pair_baseline_ceiling": 0.3,
+    "regime_thresholds": {
+      "elevated_mean_abs": 0.35,
+      "crisis_mean_abs": 0.55
+    }
+  },
+  "classes_resolved": [
+    "BOND",
+    "COMMODITY_GOLD",
+    "CRYPTO",
+    "EQUITY",
+    "ETF_SMALLCAP",
+    "FOREX_USD",
+    "FUTURES_COT"
+  ],
+  "class_to_ticker": {
+    "BOND": "TLT",
+    "COMMODITY_GOLD": "GLD",
+    "CRYPTO": "BTC-USD",
+    "EQUITY": "SPY",
+    "ETF_SMALLCAP": "IWM",
+    "FOREX_USD": "UUP",
+    "FUTURES_COT": "CT=F"
+  },
+  "n_observations_total": 411,
+  "current_correlation_matrix": [
+    [
+      1.0,
+      0.6772,
+      -0.1244,
+      0.715,
+      0.7584,
+      -0.5167,
+      0.301
+    ],
+    [
+      0.6772,
+      1.0,
+      -0.0003,
+      0.719,
+      0.6979,
+      -0.6841,
+      0.2712
+    ],
+    [
+      -0.1244,
+      -0.0003,
+      1.0,
+      0.056,
+      -0.0256,
+      -0.1146,
+      -0.1928
+    ],
+    [
+      0.715,
+      0.719,
+      0.056,
+      1.0,
+      0.9066,
+      -0.7196,
+      0.2607
+    ],
+    [
+      0.7584,
+      0.6979,
+      -0.0256,
+      0.9066,
+      1.0,
+      -0.7659,
+      0.4263
+    ],
+    [
+      -0.5167,
+      -0.6841,
+      -0.1146,
+      -0.7196,
+      -0.7659,
+      1.0,
+      -0.408
+    ],
+    [
+      0.301,
+      0.2712,
+      -0.1928,
+      0.2607,
+      0.4263,
+      -0.408,
+      1.0
+    ]
+  ],
+  "baseline_correlation_matrix": [
+    [
+      1.0,
+      0.0183,
+      0.0552,
+      0.2432,
+      0.1978,
+      -0.1771,
+      -0.0079
+    ],
+    [
+      0.0183,
+      1.0,
+      0.2464,
+      0.2444,
+      0.312,
+      -0.4202,
+      0.119
+    ],
+    [
+      0.0552,
+      0.2464,
+      1.0,
+      -0.0934,
+      0.0496,
+      -0.3848,
+      -0.0361
+    ],
+    [
+      0.2432,
+      0.2444,
+      -0.0934,
+      1.0,
+      0.8477,
+      -0.288,
+      0.0439
+    ],
+    [
+      0.1978,
+      0.312,
+      0.0496,
+      0.8477,
+      1.0,
+      -0.2673,
+      -0.1031
+    ],
+    [
+      -0.1771,
+      -0.4202,
+      -0.3848,
+      -0.288,
+      -0.2673,
+      1.0,
+      -0.1266
+    ],
+    [
+      -0.0079,
+      0.119,
+      -0.0361,
+      0.0439,
+      -0.1031,
+      -0.1266,
+      1.0
+    ]
+  ],
+  "pairs": [
+    {
+      "pair": "EQUITY__ETF_SMALLCAP",
+      "current_corr": 0.9066,
+      "baseline_corr": 0.8477,
+      "delta": 0.059,
+      "abs_current": 0.9066,
+      "flagged": true,
+      "just_crossed": false
+    },
+    {
+      "pair": "ETF_SMALLCAP__FOREX_USD",
+      "current_corr": -0.7659,
+      "baseline_corr": -0.2673,
+      "delta": -0.4986,
+      "abs_current": 0.7659,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__ETF_SMALLCAP",
+      "current_corr": 0.7584,
+      "baseline_corr": 0.1978,
+      "delta": 0.5606,
+      "abs_current": 0.7584,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "EQUITY__FOREX_USD",
+      "current_corr": -0.7196,
+      "baseline_corr": -0.288,
+      "delta": -0.4317,
+      "abs_current": 0.7196,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "COMMODITY_GOLD__EQUITY",
+      "current_corr": 0.719,
+      "baseline_corr": 0.2444,
+      "delta": 0.4745,
+      "abs_current": 0.719,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__EQUITY",
+      "current_corr": 0.715,
+      "baseline_corr": 0.2432,
+      "delta": 0.4718,
+      "abs_current": 0.715,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "COMMODITY_GOLD__ETF_SMALLCAP",
+      "current_corr": 0.6979,
+      "baseline_corr": 0.312,
+      "delta": 0.386,
+      "abs_current": 0.6979,
+      "flagged": true,
+      "just_crossed": false
+    },
+    {
+      "pair": "COMMODITY_GOLD__FOREX_USD",
+      "current_corr": -0.6841,
+      "baseline_corr": -0.4202,
+      "delta": -0.2638,
+      "abs_current": 0.6841,
+      "flagged": true,
+      "just_crossed": false
+    },
+    {
+      "pair": "BOND__COMMODITY_GOLD",
+      "current_corr": 0.6772,
+      "baseline_corr": 0.0183,
+      "delta": 0.659,
+      "abs_current": 0.6772,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__FOREX_USD",
+      "current_corr": -0.5167,
+      "baseline_corr": -0.1771,
+      "delta": -0.3396,
+      "abs_current": 0.5167,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "ETF_SMALLCAP__FUTURES_COT",
+      "current_corr": 0.4263,
+      "baseline_corr": -0.1031,
+      "delta": 0.5294,
+      "abs_current": 0.4263,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "FOREX_USD__FUTURES_COT",
+      "current_corr": -0.408,
+      "baseline_corr": -0.1266,
+      "delta": -0.2815,
+      "abs_current": 0.408,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "BOND__FUTURES_COT",
+      "current_corr": 0.301,
+      "baseline_corr": -0.0079,
+      "delta": 0.3089,
+      "abs_current": 0.301,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "COMMODITY_GOLD__FUTURES_COT",
+      "current_corr": 0.2712,
+      "baseline_corr": 0.119,
+      "delta": 0.1522,
+      "abs_current": 0.2712,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "EQUITY__FUTURES_COT",
+      "current_corr": 0.2607,
+      "baseline_corr": 0.0439,
+      "delta": 0.2168,
+      "abs_current": 0.2607,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "CRYPTO__FUTURES_COT",
+      "current_corr": -0.1928,
+      "baseline_corr": -0.0361,
+      "delta": -0.1566,
+      "abs_current": 0.1928,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "BOND__CRYPTO",
+      "current_corr": -0.1244,
+      "baseline_corr": 0.0552,
+      "delta": -0.1796,
+      "abs_current": 0.1244,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "CRYPTO__FOREX_USD",
+      "current_corr": -0.1146,
+      "baseline_corr": -0.3848,
+      "delta": 0.2702,
+      "abs_current": 0.1146,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "CRYPTO__EQUITY",
+      "current_corr": 0.056,
+      "baseline_corr": -0.0934,
+      "delta": 0.1494,
+      "abs_current": 0.056,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "CRYPTO__ETF_SMALLCAP",
+      "current_corr": -0.0256,
+      "baseline_corr": 0.0496,
+      "delta": -0.0751,
+      "abs_current": 0.0256,
+      "flagged": false,
+      "just_crossed": false
+    },
+    {
+      "pair": "COMMODITY_GOLD__CRYPTO",
+      "current_corr": -0.0003,
+      "baseline_corr": 0.2464,
+      "delta": -0.2467,
+      "abs_current": 0.0003,
+      "flagged": false,
+      "just_crossed": false
+    }
+  ],
+  "summary": {
+    "mean_abs_current": 0.4448,
+    "regime_state": "ELEVATED",
+    "n_pairs_flagged": 10,
+    "n_pairs_just_crossed": 7,
+    "sleeve_sizing_scalar": 0.5552
+  },
+  "alerts": [
+    {
+      "pair": "ETF_SMALLCAP__FOREX_USD",
+      "current_corr": -0.7659,
+      "baseline_corr": -0.2673,
+      "delta": -0.4986,
+      "abs_current": 0.7659,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__ETF_SMALLCAP",
+      "current_corr": 0.7584,
+      "baseline_corr": 0.1978,
+      "delta": 0.5606,
+      "abs_current": 0.7584,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "EQUITY__FOREX_USD",
+      "current_corr": -0.7196,
+      "baseline_corr": -0.288,
+      "delta": -0.4317,
+      "abs_current": 0.7196,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "COMMODITY_GOLD__EQUITY",
+      "current_corr": 0.719,
+      "baseline_corr": 0.2444,
+      "delta": 0.4745,
+      "abs_current": 0.719,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__EQUITY",
+      "current_corr": 0.715,
+      "baseline_corr": 0.2432,
+      "delta": 0.4718,
+      "abs_current": 0.715,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__COMMODITY_GOLD",
+      "current_corr": 0.6772,
+      "baseline_corr": 0.0183,
+      "delta": 0.659,
+      "abs_current": 0.6772,
+      "flagged": true,
+      "just_crossed": true
+    },
+    {
+      "pair": "BOND__FOREX_USD",
+      "current_corr": -0.5167,
+      "baseline_corr": -0.1771,
+      "delta": -0.3396,
+      "abs_current": 0.5167,
+      "flagged": true,
+      "just_crossed": true
+    }
+  ],
+  "consumption_notes": "Multiply per-sleeve target allocation by `sleeve_sizing_scalar` before submission to the execution layer. A CRISIS regime should ALSO trigger the master HALT flag per memory feedback_halt_flag_must_be_hardcoded.md (refuse fills, not just log).",
+  "nfa": "Diagnostic only. No automatic sizing change; consumer wiring deferred."
+}

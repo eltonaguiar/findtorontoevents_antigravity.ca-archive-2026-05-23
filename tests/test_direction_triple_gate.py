@@ -59,6 +59,13 @@ def test_forex_cta_tsmom_long_blocked_short_not():
     assert ("FOREX", "cta_cross_asset_tsmom", "SHORT") not in BLOCKED_DIRECTION_TRIPLES
 
 
+def test_ig_contrarian_sentiment_long_blocked_short_preserved():
+    # ig_contrarian_sentiment LONG autopsy: WR=16.3% n=196 (closed_picks, FOREX class).
+    # SHORT WR=60.7% n=56 — T1 edge, must NOT be blocked.
+    assert ("FOREX", "ig_contrarian_sentiment", "LONG") in BLOCKED_DIRECTION_TRIPLES
+    assert ("FOREX", "ig_contrarian_sentiment", "SHORT") not in BLOCKED_DIRECTION_TRIPLES
+
+
 def test_active_gate_kill_switch(monkeypatch):
     # With the kill-switch on, the direction-triple gate is a no-op (the pick
     # may still be rejected by OTHER gates, so only assert the triple gate
