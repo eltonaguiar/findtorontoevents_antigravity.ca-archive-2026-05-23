@@ -2533,6 +2533,13 @@ BLOCKED_DIRECTION_TRIPLES = {
     # n<100 but binomial test is conclusive; re-evaluate if n reaches 100+ post-purge (2026-05-24).
     ("COMMODITY", "cta_cross_asset_tsmom", "LONG"),
     ("COMMODITY", "cta_cross_asset_tsmom", "SHORT"),
+    # 2026-05-17 multi_asset_copytrader FOREX direction autopsy (M-063):
+    # LONG n=603, WR=10.9%, PF=0.140 — JPY-cross concentration is the killer
+    # (EURJPY=X WR=1.9%/n=154, USDJPY=X WR=3.0%/n=133, GBPJPY=X WR=10.3%/n=87, AUDJPY=X WR=3.6%/n=84).
+    # SHORT n=93, WR=52.7%, PF=1.351 — sub-T2 PF but not a loser; watch for improvement.
+    # Non-JPY pairs show real edge (EURGBP=X WR=70.8%/PF=3.437, GBPUSD=X WR=66.7%/PF=2.449).
+    # Kill the LONG direction to stop the JPY-cross bleed while SHORT accumulates data.
+    ("FOREX", "multi_asset_copytrader", "LONG"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
