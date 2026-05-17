@@ -118,6 +118,25 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~11:30 UTC — Session X+: P0/P1 gates + FUTURES audit + swarm remaining analysis -->
+    <div class="update-entry" style="--dot-color: #f97316;" data-tags="p0-gates,futures-audit,multi-asset-copytrader,cta-commodity,ml-enhanced-15m,pending-spa,equity-watch,class-wr-floors,direction-triples,swarm-analysis,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 11:30 UTC &mdash; <strong style="color:#f97316;">&#x1F6E1; P0/P1 Gate Sweep + FUTURES Audit + Swarm Remaining Analysis</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Gate additions (all backed by closed_picks.json evidence, all tests passing 12/12):</strong></p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><code>cta_commodity_momentum_term</code> LONG+SHORT blocked — pending_spa_scan: n=11, WR=0%, avg=&minus;3.55% (pre-SPA kill, binomial p&lt;0.001)</li>
+          <li><code>ml_enhanced_BTCUSDT/ADAUSDT_15m_D_ensemble_stack</code> SHORT blocked — SELL-only strategies, n=12, WR=17%</li>
+          <li><code>multi_asset_copytrader</code> LONG+SHORT blocked for <strong>FUTURES</strong> — BUY n=147 WR=2.0%, SELL n=56 WR=5.4%; same CT=F/SI=F/HG=F symbols show WR=85.7% under COT strategies</li>
+        </ul>
+        <p style="margin:0 0 8px;"><strong>FUTURES classification audit</strong> (<a href="../reports/futures_classification_audit_2026_05_17.md" style="color:#818cf8">report</a>): All 203 FUTURES picks from <code>multi_asset_copytrader</code>. Root cause is <em>strategy failure</em>, not misclassification. The =F suffix classification is correct; the strategy has zero edge on commodity futures.</p>
+        <p style="margin:0 0 8px;"><strong>Per-class WR floors recalibrated</strong> in <code>money_ready_verdict.py</code>: EQUITY=52% (institutional T2 floor), CRYPTO=50%, default=55%. Added <code>CLASS_WR_FLOORS</code> dict + <code>DEFAULT_WR_FLOOR</code> alias.</p>
+        <p style="margin:0 0 8px;"><strong>pending_spa governance</strong>: <code>get_pending_spa_alerts()</code> added to <code>tools/pending_spa_scan.py</code>. Dashboard wired to use the structured API. Nightly CI step added to <code>audit-drift-telemetry.yml</code> (every 6h, warn-only shadow period).</p>
+        <p style="margin:0 0 8px;"><strong>EQUITY WATCH root cause</strong> (<a href="../reports/equity_watch_root_cause_2026_05_17.md" style="color:#818cf8">report</a>): DSR/SPA null because local closed_picks has n=44 vs dashboard n=240. MySQL sync pending 2026-05-24. Path to MONEY_READY: post-purge when n&ge;100 enables statistical tests.</p>
+        <p style="margin:0 0 6px;"><strong>Strategy dormancy verdict:</strong> 153/209 strategies dormant is <em>expected</em> — ml_enhanced 15m variants superseded by 1d/4h variants. No CI runner failure. 73 active picks across 6 live source systems.</p>
+        <p style="margin:0 0 0;font-size:11px;color:#64748b;">Commits: b274d48797 (P0/P1 gates) · 221d91846e (FUTURES block + EQUITY report) &mdash; 12/12 direction-triple tests pass</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~20:30 UTC — Session W: M-069 slippage 100x units bug fix -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="m-069,slippage,units-bug,deduct-slippage,charter-slippage,asset-class-health,verdict,commodity,crypto,equity,forex,p1,goal-1,fix" data-category="trading" data-types="fix">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 20:30 UTC &mdash; <strong style="color:#ef4444;">&#x1F41B; Session W: M-069 &mdash; 100&times; Slippage Units Bug Fixed in the /audit Verdict</strong></div>
