@@ -31,7 +31,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 
 ---
 
-## Consecutive no-progress count: 5 (post-escalation)
+## Consecutive no-progress count: 6 (post-escalation)
 
 | Run | Date | Progress? |
 |-----|------|-----------|
@@ -39,7 +39,8 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 | Post-resume run 2 | 2026-05-15 | None |
 | Post-resume run 3 | 2026-05-16 06:11Z | None — wrote LOOP_ESCALATION_2026-05-16.md |
 | Post-escalation run | 2026-05-16 06:17Z | None |
-| **This run** | 2026-05-17 | None |
+| 2026-05-17 06:12Z | 2026-05-17 | None |
+| **This run** | 2026-05-17 06:14Z | None — B10 Gate 2 still 0/10 UEPS closed picks; bypass flag ✅ confirmed; B22 pending operator |
 
 ---
 
@@ -61,5 +62,5 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 ## Loop state
 
 **STOPPED** — second escalation (`LOOP_ESCALATION_2026-05-16.md`).
-Stop criterion met: 3+ consecutive no-progress iterations post-resume (now 5 consecutive).
+Stop criterion met: 3+ consecutive no-progress iterations post-resume (now 6 consecutive).
 Resume after operator actions above.
