@@ -355,7 +355,7 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 - [x] M-002 DB Freshness Guardian GH workflow (DONE — db-freshness-guardian.yml + db-freshness-check.yml)
 - [x] M-013 ConcentrationChecker production wire-up (DONE — passes_concentration_cap() in quality_gates.py:6285-6303)
 - [x] M-017 Position sizer rebuild standalone (DONE 2026-05-17 — inline indicators fix, 16/16 tests)
-- [ ] M-018 Slippage + execution-cost model wired into PF/Sharpe (owner: unassigned, depends on M-041)
+- [x] M-018 Slippage + execution-cost model wired into PF/Sharpe — DONE (stale). charter_slippage.deduct_slippage wired in dashboard_generator.py:14575; pf_registry.json carries by_asset_class_policy_clean_net (net-of-slippage PF). Corrected 2026-05-17.
 - [ ] M-021 COT lag-corrected re-run + paper-pilot ≥75% on n=100 (owner: COT-pipeline author)
 - [x] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
 - [ ] M-044 Canonical gate-policy parity test (extend PR #1030 P0.2) (owner: cursor, blocked on #1030 merge)
@@ -953,4 +953,4 @@ Full report: `NO_EDGE_BRAINSTORM_CLOUD.MD` + `reports/no_edge_brainstorm/`.
   failed configuration; never re-test on the same sample. Implement as a
   `reports/hypothesis_registry.json` that records family, test statistic, and
   in-sample/out-of-sample commit hash before any backtest runs.
-  Status: [ ] PENDING
+  Status: [x] DONE 2026-05-17 — reports/hypothesis_registry.json (5 hypotheses pre-filed); H-005 futures_momentum inversion archived as first REFUTED entry
