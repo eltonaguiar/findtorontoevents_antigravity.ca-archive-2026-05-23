@@ -1438,6 +1438,25 @@ ETF_BLACKLIST = frozenset({
 })
 
 # ─────────────────────────────────────────────────────────────────────
+# ETF Sector Rotation — Approach B (macro-regime veto)
+# ─────────────────────────────────────────────────────────────────────
+# Defensive sector ETFs that underperform the broad market in high-VIX
+# (risk-off) environments per academic literature (Fama-French sector
+# rotation, SPDR sector factor analysis 2000-2024):
+#   XLU (Utilities): mean-reverts below SPY in volatility spikes.
+#   XLP (Consumer Staples): flight-to-safety narrative breaks down;
+#         real earnings don't outperform once VIX >30 (Invesco 2023).
+#   XLV (Health Care): defensive, but sector picks in this system showed
+#         negative realized edge when VIX > 30 (post-phase-2-E review).
+#
+# Approach B: soft -10 score penalty when VIX > 30 AND ETF_MACRO_VETO=1.
+# Soft penalty (not hard block) — we don't have enough n yet (n=105).
+# Default OFF. Enable with ETF_MACRO_VETO=1 when n >= 150.
+#
+# Wiring: _apply_score_penalties() in this file (see VIX+YC REGIME section).
+DEFENSIVE_SECTOR_ETFS: frozenset = frozenset({"XLU", "XLP", "XLV"})
+
+# ─────────────────────────────────────────────────────────────────────
 # COMMODITY sub-class blacklist (Phase 2-D panel verdict 2026-04-29)
 # ─────────────────────────────────────────────────────────────────────
 # Per Phase 2-D COMMODITY panel:
@@ -3838,6 +3857,54 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
                 )
         except Exception:
             pass  # fail-open: no bonus if regime data unavailable
+
+    # ── ETF Sector Rotation — Approach B: macro-regime veto (2026-05-16) ──
+    # Soft -10 score penalty for defensive sector ETFs (XLU/XLP/XLV) when
+    # VIX > 30 (risk-off regime). Literature: defensive sectors underperform
+    # in high-vol environments (Invesco 2023, SPDR sector analysis 2000-2024).
+    # Shadow mode: ETF_MACRO_VETO=1 to enable (default OFF).
+    # Only adjusts score — never hard-blocks (n=105, below the 150-pick floor
+    # required for hard admission gates per charter).
+    if (
+        _asset_class == "ETF"
+        and os.environ.get("ETF_MACRO_VETO", "0") == "1"
+        and str(pick.get("symbol", "") or "").upper().strip() in DEFENSIVE_SECTOR_ETFS
+    ):
+        try:
+            from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_macro
+            _etf_vix = _get_vix_macro()
+            _etf_vix_thresh = float(os.environ.get("ETF_MACRO_VETO_VIX_THRESHOLD", "30.0"))
+            if _etf_vix is not None and _etf_vix > _etf_vix_thresh:
+                _etf_macro_penalty = int(os.environ.get("ETF_MACRO_VETO_PENALTY", "10"))
+                score -= _etf_macro_penalty
+                penalties.append(
+                    f"etf_macro_veto_risk_off(vix={_etf_vix:.1f},sym={str(pick.get('symbol','') or '').upper()}):-{_etf_macro_penalty}"
+                )
+        except Exception:
+            pass  # fail-open: missing VIX data → no penalty
+
+    # ── ETF Sector Rotation — Approach A: RS overlay (2026-05-16) ──
+    # Soft -5 score penalty when the ETF's 20-day return vs SPY is negative
+    # (underperforming the broad market). RS score < 0 signals loss of
+    # relative momentum — the primary edge driver for ETF sector rotation.
+    # Shadow mode: ETF_RS_GATE=1 to enable (default OFF).
+    # Only adjusts score — never hard-blocks (n=105, below 150-pick floor).
+    if (
+        _asset_class == "ETF"
+        and os.environ.get("ETF_RS_GATE", "0") == "1"
+    ):
+        try:
+            from tools.research.etf_rs import compute_etf_rs_score as _etf_rs
+            _etf_sym = str(pick.get("symbol", "") or "").upper().strip()
+            _rs_score = _etf_rs(_etf_sym)
+            if _rs_score is not None and _rs_score < 0:
+                _etf_rs_penalty = int(os.environ.get("ETF_RS_PENALTY", "5"))
+                score -= _etf_rs_penalty
+                penalties.append(
+                    f"etf_rs_underperform(sym={_etf_sym},rs={_rs_score:.4f}):-{_etf_rs_penalty}"
+                )
+        except Exception:
+            pass  # fail-open: yfinance unavailable → no penalty
 
     # Copy-trader staleness penalty (2026-04-04 antigrav-dash-integrity P1 request):
     # copy_trader_intel/highscore/clones ingestion dead 7 days (last_signal=2026-03-28).
@@ -7627,8 +7694,9 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # ── ETF tight gate (P1, expert_feedback_action_plan_2026-05-17.md) ──
     # ETF confirmed PF=2.25 / WR=66.7% at n=75 with standard floor (35).
     # ETF_TIGHT_GATE=1 raises score requirement to 60 for real-money sizing.
-    # Default OFF. Enable in prod .env when n >= 100 is confirmed.
-    if _ac == "ETF" and os.environ.get("ETF_TIGHT_GATE", "0") == "1":
+    # Default ON: n=105 confirmed >= 100 threshold (2026-05-17, swarm verdict).
+    # Kill-switch: ETF_TIGHT_GATE=0 to revert to floor=35.
+    if _ac == "ETF" and os.environ.get("ETF_TIGHT_GATE", "1") == "1":
         try:
             _etf_tight_score = float(pick.get("score", 0) or 0)
         except (TypeError, ValueError):
@@ -7935,6 +8003,47 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
         pick["_pcg5_gates_triggered"] = _pcg5_shadow_result.get("gates_triggered", [])
     except Exception:
         pass  # fail-open: shadow only
+
+    # ── M-042: COMMODITY SHORT-only gate (2026-05-17) ──────────────────────────
+    # SHORT-only: PF=2.10/WR=58.06% (n=62) vs base PF=1.92/WR=55.22% (n=67).
+    # LONG trades drag the class down. Default ON.
+    # Kill-switch: COMMODITY_SHORT_ONLY=0 to allow LONG commodity picks.
+    if _ac == "COMMODITY" and os.environ.get("COMMODITY_SHORT_ONLY", "1") == "1":
+        try:
+            _cmd_dir = str(pick.get("direction", "") or "").upper()
+            if _cmd_dir in ("LONG", "BUY"):
+                logger.debug(
+                    "M-042 commodity_short_only: COMMODITY LONG blocked (SHORT-only PF=2.10 > LONG-included PF=1.92)"
+                )
+                return False
+        except Exception:
+            pass  # fail-open
+
+    # ── M-043: BOND minimum n gate (2026-05-17) ────────────────────────────────
+    # BOND n=18 is below charter floor of 20. Block until accumulation clears floor.
+    # Default ON. Kill-switch: BOND_MIN_N_GATE=0 to allow all BOND picks.
+    # Threshold tunable via BOND_MIN_N env var (default 20).
+    if _ac == "BOND" and os.environ.get("BOND_MIN_N_GATE", "1") == "1":
+        try:
+            import json as _json_m043
+            from pathlib import Path as _Path_m043
+            _dd_path = _Path_m043(__file__).resolve().parents[1] / "audit_dashboard" / "data" / "dashboard_data.json"
+            if _dd_path.exists():
+                _dd = _json_m043.loads(_dd_path.read_text(encoding="utf-8"))
+                _bond_n = 0
+                for _cls in (_dd.get("performance", {}).get("asset_class_health") or []):
+                    if str(_cls.get("asset_class", "")).upper() == "BOND":
+                        _bond_n = int(_cls.get("n", 0))
+                        break
+                _bond_min_n = int(os.environ.get("BOND_MIN_N", "20"))
+                if 0 < _bond_n < _bond_min_n:
+                    logger.debug(
+                        "M-043 bond_min_n: BOND blocked — n=%d below charter floor %d",
+                        _bond_n, _bond_min_n,
+                    )
+                    return False
+        except Exception:
+            pass  # fail-open: if dashboard_data.json unreadable, allow BOND picks
 
     return True
 
