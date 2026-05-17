@@ -5516,7 +5516,13 @@ def _registry_backed_ac_breakdown():
     import time as _time
     from datetime import datetime as _dt, timezone as _tz
 
-    if os.environ.get("AUDIT_HEALTH_SOURCE", "recompute").strip().lower() != "registry":
+    # M-067 default flipped to "registry" 2026-05-17 after the per-class
+    # sizing_allowed diff (reports/m067_sizing_diff_2026-05-17.md) confirmed
+    # NO blocked->allowed flip — the only change is EQUITY allowed->blocked,
+    # which is protective (registry net PF 0.72 correctly blocks what the
+    # inflated recompute's PF 2.04 wrongly allowed). Rollback: set
+    # AUDIT_HEALTH_SOURCE=recompute to restore the legacy in-generator path.
+    if os.environ.get("AUDIT_HEALTH_SOURCE", "registry").strip().lower() != "registry":
         return None
     try:
         _repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

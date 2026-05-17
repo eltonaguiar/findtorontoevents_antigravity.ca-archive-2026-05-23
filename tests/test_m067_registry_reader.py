@@ -15,10 +15,9 @@ def _reader():
     return mod._registry_backed_ac_breakdown
 
 
-def test_flag_off_returns_none(monkeypatch):
-    # Default / unset / "recompute" -> reader is inert, caller recomputes.
-    monkeypatch.delenv("AUDIT_HEALTH_SOURCE", raising=False)
-    assert _reader()() is None
+def test_flag_recompute_returns_none(monkeypatch):
+    # M-067 default flipped to "registry" 2026-05-17. Only an EXPLICIT
+    # AUDIT_HEALTH_SOURCE=recompute now disables the reader (rollback path).
     monkeypatch.setenv("AUDIT_HEALTH_SOURCE", "recompute")
     assert _reader()() is None
 
