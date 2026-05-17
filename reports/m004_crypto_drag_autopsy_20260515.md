@@ -3,6 +3,25 @@
 **Source:** `audit_dashboard/data/dashboard_data.json` generated_at 2026-05-15T20:20Z
 **CRYPTO aggregate:** PF=1.30, WR=46.1%, n=8122 (resolved_n = wins+losses post `_is_valid_resolved_pick` filter)
 
+> ## ⚠️ CORRECTION 2026-05-17 — DO NOT ACT ON THE "HIGH-PF STARS" SECTION
+>
+> A reproduction-grade audit (`reports/crypto_edge_artifact_audit_2026_05_17.md`)
+> found this report's "High-PF stars" table is **wrong**:
+> - The `closed` counts are `closed_picks`, NOT valid resolved trades.
+>   `kimi_signal_tracking` real verified sample is **n=21** (1182 of 1203 are
+>   `excluded_closed`), not 1198 — a 57× overstatement.
+> - `aggregated_picks` is a **loser**, not a star: `system_clean_metrics`
+>   shows PF 0.54 / avg -0.70 / total PnL -82.55 — contradicting the
+>   `systems[]` PF 5.60 cited here.
+> - The high WR/PF is largely a **fixed-TP artifact**: aggregated_picks 70%
+>   of wins land at exactly +3.5%, signal_validation 81% at exactly +3.0% --
+>   wins credited at nominal TP, not verified exit fills.
+>
+> **The recommendation to "scale kimi_signal_tracking / aggregated_picks into
+> active picks" is withdrawn -- it rests on inflated sample sizes.** Use
+> `resolved_picks` (not `closed_picks`) as n, and require n>=100 valid resolved
+> before promoting any system. See the 2026-05-17 audit for full evidence.
+
 ## quan_engine post-5% cap (PRIMARY QUESTION)
 
 `quan_engine` current: closed=555, WR=33.2%, PF=1.25

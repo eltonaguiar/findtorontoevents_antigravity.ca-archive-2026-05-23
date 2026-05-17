@@ -4,11 +4,11 @@
 
 ## Executive Summary
 
-- **CRYPTO**: PF=3.09 | WR=63.9% | N=330 | Expectancy=0.908% | Kelly=10.00% | Active matches=19
-- **EQUITY**: PF=5.13 | WR=74.5% | N=51 | Expectancy=2.827% | Kelly=10.00% | Active matches=2
+- **CRYPTO**: PF=3.14 | WR=64.2% | N=330 | Expectancy=0.919% | Kelly=10.00% | Active matches=23
+- **EQUITY**: PF=3.24 | WR=64.2% | N=109 | Expectancy=2.255% | Kelly=10.00% | Active matches=7
 - **COMMODITY**: PF=2.10 | WR=58.1% | N=62 | Expectancy=1.515% | Kelly=7.61% | Active matches=5
 - **FOREX**: PF=1.68 | WR=54.5% | N=22 | Expectancy=0.178% | Kelly=5.50% | Active matches=0
-- **ETF**: PF=1.32 | WR=57.1% | N=105 | Expectancy=0.347% | Kelly=3.46% | Active matches=3
+- **ETF**: PF=1.32 | WR=57.1% | N=105 | Expectancy=0.347% | Kelly=3.46% | Active matches=15
 
 ## CRYPTO Top Picks Filter
 
@@ -18,14 +18,14 @@
   - Score ≥ 0
   - Confidence ≥ 0.0
 
-- **Historical Performance**: PF=3.09, WR=63.9%, n=330
-- **Expectancy**: 0.908% per trade
+- **Historical Performance**: PF=3.14, WR=64.2%, n=330
+- **Expectancy**: 0.919% per trade
 - **Kelly Size**: 10.00% of account per pick
-- **Simulated Return**: 34.8% (max DD 1.5%)
+- **Simulated Return**: 35.3% (max DD 1.1%)
 
 ### Walk-Forward Validation
-- In-Sample: PF=1.48, WR=57.7%, n=97
-- Out-of-Sample (last 30d): PF=3.79, WR=66.5%, n=233
+- In-Sample: PF=1.47, WR=57.7%, n=97
+- Out-of-Sample (last 30d): PF=3.88, WR=67.0%, n=233
 
 ### Concentration Risk
 - Max strategy share: **30.9%** (`claude_ml_moderate_mut`)
@@ -33,48 +33,52 @@
 - ✅ Concentration within acceptable limits
 
 ### Current Open Picks Matching Filter
-Count: **19**
+Count: **23**
 | Symbol | Direction | Score | Conf | Strategy |
 |--------|-----------|-------|------|----------|
-| JUPUSDT | LONG | 64 | 0.663 | claude_ml_moderate_m |
-| STXUSDT | LONG | 63 | 0.639 | claude_ml_moderate_m |
-| IMXUSDT | LONG | 58 | 0.639 | claude_ml_moderate_m |
-| OPUSDT | LONG | 47 | 0.615 | claude_ml_moderate_m |
-| TIAUSDT | LONG | 43 | 0.639 | claude_ml_moderate_m |
-| ADAUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
+| JUPUSDT | LONG | 54 | 0.663 | claude_ml_moderate_m |
+| STXUSDT | LONG | 53 | 0.639 | claude_ml_moderate_m |
+| IMXUSDT | LONG | 48 | 0.639 | claude_ml_moderate_m |
+| TIAUSDT | LONG | 33 | 0.639 | claude_ml_moderate_m |
+| OPUSDT | LONG | 25 | 0.615 | claude_ml_moderate_m |
 | LINKUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
 | DOTUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
+| ADAUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
+| NEARUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
 | UNIUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
-| APTUSDT | LONG | 25 | 0.685 | st_fear_greed_contra |
 
 ## EQUITY Top Picks Filter
 
 - **Criteria**:
   - Direction: `LONG`
-  - Elite Score ≥ 60
+  - Elite Score ≥ 45
   - Score ≥ 0
   - Confidence ≥ 0.0
-  - ⚠️ Few active picks this week; filter is statistically proven but pipeline is thin
 
-- **Historical Performance**: PF=5.13, WR=74.5%, n=51
-- **Expectancy**: 2.827% per trade
+- **Historical Performance**: PF=3.24, WR=64.2%, n=109
+- **Expectancy**: 2.255% per trade
 - **Kelly Size**: 10.00% of account per pick
-- **Simulated Return**: 15.4% (max DD 0.6%)
+- **Simulated Return**: 28.9% (max DD 1.5%)
 
 ### Walk-Forward Validation
-- In-Sample: PF=6.68, WR=80.0%, n=30
-- Out-of-Sample (last 30d): PF=3.96, WR=66.7%, n=21
+- In-Sample: PF=4.36, WR=71.4%, n=70
+- Out-of-Sample (last 30d): PF=2.20, WR=51.3%, n=39
 
 ### Concentration Risk
-- Max strategy share: **41.2%** (`rs-breakout-scout`)
-- Herfindahl-Hirschman Index: **0.220**
-- ⚠️ Concentration warning: 'rs-breakout-scout' dominates 41.2% of picks
+- Max strategy share: **20.2%** (`rs-breakout-scout`)
+- Herfindahl-Hirschman Index: **0.122**
+- ✅ Concentration within acceptable limits
 
 ### Current Open Picks Matching Filter
-Count: **2**
+Count: **7**
 | Symbol | Direction | Score | Conf | Strategy |
 |--------|-----------|-------|------|----------|
+| ADBE | LONG | 61.0 | 0.8394949095977403 | magic_formula_x_piot |
+| JNJ | LONG | 56.0 | 0.749 | non_crypto_consensus |
+| QCOM | LONG | 56.0 | 0.7568448837868481 | magic_formula_x_piot |
+| META | LONG | 56.0 | 0.7227077359346457 | magic_formula_x_piot |
 | AAPL | LONG | 56 | 0.68 | rs-breakout-scout |
+| HD | LONG | 55.0 | 0.7191432823129251 | magic_formula_x_piot |
 | NVDA | LONG | 41 | 0.52 | mtf-align-scout |
 
 ## COMMODITY Top Picks Filter
@@ -154,12 +158,19 @@ Count: **0**
 - ✅ Concentration within acceptable limits
 
 ### Current Open Picks Matching Filter
-Count: **3**
+Count: **15**
 | Symbol | Direction | Score | Conf | Strategy |
 |--------|-----------|-------|------|----------|
-| XLK | LONG | 40 | 0.52 | mtf-align-scout |
-| QQQ | LONG | 9 | 0.52 | mtf-align-scout |
-| SPY | LONG | 2 | 0.56 | adx-trend-scout |
+| LABD | SHORT | 64 | 0.819 | leveraged_etf_decay |
+| QQQ | LONG | 62.0 | 0.85 | etf_faber_tactical |
+| SPY | LONG | 62.0 | 0.85 | etf_faber_tactical |
+| JDST | SHORT | 59 | 0.74 | leveraged_etf_decay |
+| SOXS | SHORT | 58 | 0.706 | leveraged_etf_decay |
+| SQQQ | SHORT | 58 | 0.7 | etf_dual_momentum |
+| EFA | LONG | 57.0 | 0.78 | etf_faber_tactical |
+| SOXL | LONG | 57.0 | 0.78 | etf_dual_momentum |
+| GLD | LONG | 50 | 0.75 | etf_faber_tactical |
+| XLK | LONG | 50.0 | 0.63 | etf_sector_momentum |
 
 ## Risk Controls
 - Max per-pick: Kelly 0.25-fraction (capped at 10% of account)

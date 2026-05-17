@@ -143,15 +143,13 @@ def fetch_bond_data(
     aborting the scan. Download in small chunks, each with retry + backoff,
     and keep whatever partial data succeeds. (Mirrors etf_scanner.fetch_etf_data.)
     """
-    if not _HAS_YFINANCE:
-        logger.error("yfinance not installed — cannot fetch bond ETF data")
-        return {}
-
     data: dict[str, pd.DataFrame] = {}
     tickers = list(symbols.keys())
 
     def _download_chunk(chunk: list[str]):
         """Download one chunk with retry + linear backoff. None on total failure."""
+        if not _HAS_YFINANCE:
+            return None  # no yfinance in this env -> fall through to failover
         for attempt in range(1, retries + 1):
             try:
                 raw = yf.download(
@@ -198,6 +196,34 @@ def fetch_bond_data(
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Bond {symbol}: data error — {e}")
                 continue
+
+    # Failover: yfinance is blocked from GitHub Actions runner IPs, so in CI
+    # the chunks above yield nothing. Fill any missing symbol from Tiingo /
+    # Polygon (no-op when no key is configured).
+    missing = [s for s in tickers if s not in data]
+    if missing:
+        try:
+            from ohlcv_failover import (  # type: ignore
+                fetch_ohlcv_failover, failover_available, POLYGON_RATE_SLEEP,
+            )
+        except ImportError:
+            from alpha_engine.ohlcv_failover import (  # type: ignore
+                fetch_ohlcv_failover, failover_available, POLYGON_RATE_SLEEP,
+            )
+        if failover_available():
+            logger.info("Bond: %d symbols missing from yfinance — trying failover",
+                        len(missing))
+            for idx, symbol in enumerate(missing):
+                provider = "none"
+                try:
+                    df, provider = fetch_ohlcv_failover(symbol)
+                    if df is not None and len(df) >= 60:
+                        data[symbol] = df
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("Bond %s: failover error — %s", symbol, e)
+                # Pace requests: Polygon free tier needs ~13s; Tiingo does not.
+                if idx < len(missing) - 1:
+                    time.sleep(POLYGON_RATE_SLEEP if provider == "polygon" else 0.4)
 
     logger.info(f"Bond data fetched: {len(data)}/{len(symbols)} symbols")
     return data

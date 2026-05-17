@@ -20,15 +20,13 @@
 ## Decisions
 
 - **CRYPTO**: Deploy filter with direction=LONG, strategies=7 families.
-  - Rationale: PF=3.09 > 1.3, WR=63.9% > 0.5, n=330 ≥ 30.
-  - Walk-forward: IS PF=1.48, OOS PF=3.79.
+  - Rationale: PF=3.14 > 1.3, WR=64.2% > 0.5, n=330 ≥ 30.
+  - Walk-forward: IS PF=1.47, OOS PF=3.88.
+  - ✅ Max DD 1.1% within 20.0% threshold.
+- **EQUITY**: Deploy filter with direction=LONG, elite_score≥45.
+  - Rationale: PF=3.24 > 1.3, WR=64.2% > 0.5, n=109 ≥ 30.
+  - Walk-forward: IS PF=4.36, OOS PF=2.20.
   - ✅ Max DD 1.5% within 20.0% threshold.
-- **EQUITY**: Deploy filter with direction=LONG, elite_score≥60.
-  - Rationale: PF=5.13 > 1.3, WR=74.5% > 0.5, n=51 ≥ 30.
-  - Walk-forward: IS PF=6.68, OOS PF=3.96.
-  - ✅ Max DD 0.6% within 20.0% threshold.
-  - ⚠️ Filter warning: Few active picks this week; filter is statistically proven but pipeline is thin
-  - ⚠️ Concentration warning: 'rs-breakout-scout' dominates 41.2% of picks
 - **COMMODITY**: Deploy filter with direction=SHORT.
   - Rationale: PF=2.10 > 1.3, WR=58.1% > 0.5, n=62 ≥ 30.
   - Walk-forward: IS PF=3.78, OOS PF=1.71.
