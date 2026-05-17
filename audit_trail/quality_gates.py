@@ -2540,6 +2540,12 @@ BLOCKED_DIRECTION_TRIPLES = {
     # Non-JPY pairs show real edge (EURGBP=X WR=70.8%/PF=3.437, GBPUSD=X WR=66.7%/PF=2.449).
     # Kill the LONG direction to stop the JPY-cross bleed while SHORT accumulates data.
     ("FOREX", "multi_asset_copytrader", "LONG"),
+    # 2026-05-17 combined_confidence_strategy LONG autopsy (closed_picks.json):
+    # LONG (BUY) n=10, WR=10%, binomial p≈0.011 vs H0=WR≥50% — pre-SPA kill.
+    # SHORT (SELL) n=9, WR=56% — marginal edge, keep. Re-evaluate at n=20+.
+    ("CRYPTO", "combined_confidence_strategy", "LONG"),
+    ("EQUITY", "combined_confidence_strategy", "LONG"),
+    ("COMMODITY", "combined_confidence_strategy", "LONG"),
 }
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.

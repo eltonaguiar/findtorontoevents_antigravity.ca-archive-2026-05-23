@@ -1280,7 +1280,10 @@ class TestM044GateParity:
         """Snapshot test: per-class concentration caps must match expected values."""
         from alpha_engine.concentration_cap import DEFAULT_CAPS_PCT
         expected = {
-            "CRYPTO": 15,
+            # CRYPTO lowered 15→10 (2026-05-17): ml_enhanced_APEUSDT family had
+            # 7 correlated SHORTs open when APEUSDT gapped 110% — all exited at
+            # $0.2098 for -100% to -111% each. 10% limits family gap-risk.
+            "CRYPTO": 10,
             "COMMODITY": 30,
             "EQUITY": 10,
             "ETF": 15,
@@ -1818,6 +1821,13 @@ class TestBlockedDirectionTriples:
 
     def test_forex_multi_asset_copytrader_long_blocked(self):
         assert ("FOREX", "multi_asset_copytrader", "LONG") in self._triples()
+
+    def test_combined_confidence_strategy_long_blocked_across_classes(self):
+        # 2026-05-17: BUY n=10 WR=10% binomial p≈0.011 — pre-SPA direction kill.
+        for ac in ("CRYPTO", "EQUITY", "COMMODITY"):
+            assert (ac, "combined_confidence_strategy", "LONG") in self._triples(), (
+                f"combined_confidence_strategy LONG must be blocked for {ac}"
+            )
 
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""
