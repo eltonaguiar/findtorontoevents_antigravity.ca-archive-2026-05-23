@@ -64,12 +64,13 @@ def compute_realized_wr_30d(
         if str(r.get("asset_class", "")).upper() != target:
             continue
         outc = (r.get("_outcome") or r.get("status") or "").upper()
-        if outc not in ("WIN", "LOSS"):
+        # Accept both "WIN"/"LOSS" (_outcome field) and "WON"/"LOST" (status field).
+        if outc not in ("WIN", "WON", "LOSS", "LOST"):
             continue
         ts = _parse_timestamp(r.get("timestamp") or r.get("close_time"))
         if ts is None or ts < cutoff:
             continue
-        if outc == "WIN":
+        if outc in ("WIN", "WON"):
             wins += 1
         else:
             losses += 1
