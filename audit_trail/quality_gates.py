@@ -7709,6 +7709,44 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             )
             return False
 
+    # ── M-041: Swarm single-tier gate (2026-05-17) ─────────────────────────────
+    # 22/38 swarm picks have tier=single (1/1 vote) and zero WR/PF backing.
+    # Default ON. Bypass for _forward_bypass (proven single-source strategies).
+    # Kill-switch: SWARM_TIER_GATE=0.
+    if os.environ.get("SWARM_TIER_GATE", "1") == "1":
+        try:
+            _swarm_tier = str(pick.get("swarm_tier", "") or "").lower()
+            if _swarm_tier == "single" and not _forward_bypass and not _pair_exc_active:
+                logger.debug(
+                    "M-041 swarm_single_tier_block: tier=single has no forward validation (symbol=%s)",
+                    pick.get("symbol", "?"),
+                )
+                return False
+        except Exception:
+            pass  # fail-open
+
+    # ── M-044: CRYPTO minimum signal age (2026-05-17) ──────────────────────────
+    # Swarm finding: many CRYPTO picks are within first 24h of signal generation.
+    # Early-lifecycle trades have lower WR — filter until signal ages 24h.
+    # Default OFF (CRYPTO_MIN_TRADE_AGE=0). Enable: CRYPTO_MIN_TRADE_AGE=24.
+    if _ac == "CRYPTO":
+        try:
+            _min_age_h = int(os.environ.get("CRYPTO_MIN_TRADE_AGE", "0"))
+            if _min_age_h > 0:
+                from datetime import datetime as _dt_m044, timezone as _tz_m044
+                _sig_ts = pick.get("signal_timestamp", pick.get("created_at", pick.get("entry_time", "")))
+                if _sig_ts:
+                    _sig_dt = _dt_m044.fromisoformat(str(_sig_ts).rstrip("Z")).replace(tzinfo=_tz_m044.utc)
+                    _age_h = (_dt_m044.now(_tz_m044.utc) - _sig_dt).total_seconds() / 3600
+                    if _age_h < _min_age_h:
+                        logger.debug(
+                            "M-044 crypto_min_trade_age: signal age %.1fh < %dh floor (symbol=%s)",
+                            _age_h, _min_age_h, pick.get("symbol", "?"),
+                        )
+                        return False
+        except Exception:
+            pass  # fail-open: bad timestamp → skip gate
+
     # ── CRYPTO source-consensus floor (P1, expert_feedback_action_plan_2026-05-17.md) ──
     # Expert finding: 7,766 CRYPTO picks but only ~250-300 are T1.
     # Require >= CRYPTO_MIN_SOURCE_CONSENSUS source systems to agree before

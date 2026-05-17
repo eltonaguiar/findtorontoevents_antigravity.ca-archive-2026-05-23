@@ -24,7 +24,12 @@ FOREX_CODES: frozenset[str] = frozenset({
 })
 
 BOND_SYMBOLS: frozenset[str] = frozenset({
-    "TLT", "IEF", "SHY", "LQD", "HYG", "AGG", "BND", "EMB",
+    # Core rates / investment grade (2→14 expansion 2026-05-17)
+    "TLT", "IEF", "SHY", "LQD", "AGG", "BND",
+    # High yield / credit
+    "HYG", "JNK", "SJNK", "BKLN",
+    # Specialty: EM, TIPS, munis, IG intermediate
+    "EMB", "TIP", "MUB", "IGIB",
 })
 
 ETF_SYMBOLS: frozenset[str] = frozenset({
