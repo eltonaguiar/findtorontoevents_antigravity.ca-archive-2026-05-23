@@ -5681,6 +5681,31 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
     return out
 
 
+def _build_slippage_validation(closed_picks: list) -> dict:
+    """M-041: Wire slippage_validator scaffold into dashboard payload.
+
+    Analyzes bid-ask slippage per strategy and asset class against closed picks.
+    Returns summary with flagged strategies (WARNING/CRITICAL) for the /audit
+    dashboard slippage panel. Fail-open: returns {} on any error.
+    """
+    try:
+        from audit_trail.slippage_validator import validate_closed_picks
+        if not closed_picks:
+            return {}
+        result = validate_closed_picks(closed_picks)
+        flagged = result.get("flagged_strategies", {})
+        summary = result.get("summary", {})
+        return {
+            "generated_at": result.get("generated_at", ""),
+            "summary": summary,
+            "flagged_strategies": flagged,
+            "asset_class_stats": result.get("asset_class_stats", {}),
+        }
+    except Exception as _sv_err:
+        log.debug("M-041 slippage_validation skip (fail-open): %s", _sv_err)
+        return {}
+
+
 def _build_readiness_payload(asset_class_health: dict, generated_at: str) -> dict:
     """M-031: Build readiness.by_class payload from asset_class_health.
 
@@ -16098,6 +16123,13 @@ def generate():
         # Surfaces early warning alerts before SPA can formally decide.
         # Fail-open: {} when tools.pending_spa_scan unavailable.
         "pending_spa_alerts": _get_pending_spa_alerts() if _HAS_PENDING_SPA else {},
+
+        # ── M-041: Slippage validation (PR #1026 scaffold wire-in) ──
+        # Analyzes bid-ask spread slippage per strategy/asset-class against
+        # closed picks. Flags strategies where slippage > 10% of avg PnL
+        # (WARNING) or > 25% (CRITICAL). Observability-only — no gate logic.
+        # Fail-open: {} on any error.
+        "slippage_validation": _build_slippage_validation(closed),
     }
 
     # Write payload
