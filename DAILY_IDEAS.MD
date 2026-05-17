@@ -1613,3 +1613,27 @@ See DAILY_IDEAS_PROMPTS.MD "Comet Browser arena.ai Prompt 2026-05-16" for the fu
 | AuditEnsemble_LONG WR=94.7% | Recent: n=9, WR=33.3%, PF=0.99 (losing) | STALE |
 
 Real institutional edges (recent_closed, verified): mega_mutation/macd_rsi_m048 (n=45, WR=71%, PF=4.95), baby_strats_forward/vwap_deviation_reversion_eth (n=59, WR=61%, PF=2.53), kimi_riseoftheclaw/rs-breakout-scout (n=36, WR=75%, PF=4.38), dna_winner_picks/claude_ml_moderate_mut (n=101, WR=61%, PF=2.49), COT SHORT (WR=56-62%, PF=1.85-2.41).
+
+## 2026-05-17 — Grok 4.3 (WSL): Cross-agent daily_ideas corpus review (30+ files) + Phase 2 plan
+
+User provided the full list of daily_ideas / DAILY_IDEAS*.MD files from main tree + worktrees + reports/ + grok_sessions/ (Grok, Cursor, Kimi, Copilot, Ollama, NVIDIA, HuggingFace, LLM Arena, synthesis, edge_per_class, etc.).
+
+**Review outcome vs live repo state:**
+- The "FUTURES =F classification fix" flagged as the next step in the 2026-05-16 handoff report was **already shipped** in that session. `audit_trail/dashboard_generator.py:_derive_asset_class` now has first-class `contract_type` support (index/rates/currency_future → FUTURES) + robust =F root logic that correctly routes COMMODITY vs FUTURES (with explicit-hint escape for our own futures emitters). FUTURES tile is now populated.
+- Current per-class reality (post all 05-16 shipments): COMMODITY Tier-1 verified clean post COT dedup (PF ~2.57+), EQUITY Tier-2 (PF~1.56), ETF/CRYPTO building, FOREX in mutation, BOND/FUTURES thin but unblocked.
+- Free API audit: Strong production stack (yfinance universal, Binance public, Coingecko, DefiLlama TVL/capital flows, CFTC COT, FRED partial, CME public). Gaps repeatedly called out: high-quality free earnings/PEAD data (SEC EDGAR / Nasdaq), options flow (Polygon free tier + CBOE), futures OI/roll-yield (CME direct), FX carry differentials, deeper on-chain.
+- World-class gap analysis (AQR factors/carry/momentum, DE Shaw PEAD, DBMF/KMLM CTA momentum+roll, Bridgewater macro, FX carry) synthesized into concrete P1 scaffolds and backtests.
+
+**Top recommended Phase 2 actions** (ranked by impact × verifiability from the corpus):
+1. PEAD full backtest + emitter integration for EQUITY.
+2. CTA/DBMF replication scaffold (`tools/research/dbmf_replication.py`) for COMMODITY sustainability.
+3. FOREX carry factor scaffold + gate.
+4. ETF sector rotation relative strength + macro overlay.
+5. PCG-5 portfolio gate stack (shadow mode first).
+6. `tools/free_data_audit.py` + close 2-3 highest-leverage free gaps above.
+
+Full details, free API table, world-class gap matrix, and verification checklist live in the committed report:
+`reports/per_asset_class_edge_phase2_free_api_audit_2026-05-16.md` (PR on `docs/phase2-per-asset-edge-free-api-2026-05-16`).
+
+All changes keep the "75/75 quality_gates + live dashboard_generator run + per-class PF uplift" bar. Goal remains: profitable predictions with positive profit factor **per asset class** via statistical edge that beats costs.
+
