@@ -54,9 +54,11 @@ class TestDetectProviders:
         assert "deepseek" in detected
         assert "groq" in detected
 
-    def test_no_keys_returns_empty(self):
+    def test_no_keys_returns_llm7_keyless(self):
+        # LLM7.io is a keyless provider — always usable even with no API keys.
         with patch.dict("os.environ", {}, clear=True):
-            assert detect_providers() == []
+            detected = detect_providers()
+        assert "llm7" in detected
 
     def test_detection_order_matches_provider_order(self):
         with patch.dict(
@@ -98,12 +100,13 @@ class TestLLMClientConstruction:
         assert client.provider_name == "groq"
         assert client.available is True
 
-    def test_auto_detect_no_key_is_unavailable(self):
+    def test_auto_detect_no_key_falls_back_to_llm7(self):
+        # With no API keys, LLMClient falls back to the keyless LLM7 provider.
         with patch.dict("os.environ", {}, clear=True):
             client = LLMClient()
-        assert client.available is False
-        assert client.provider_name is None
-        assert client.model is None
+        assert client.available is True
+        assert client.provider_name == "llm7"
+        assert client.model is not None
 
     def test_model_override(self):
         with patch.dict("os.environ", {"DEEPSEEK_API": "k"}, clear=True):
