@@ -1,0 +1,157 @@
+{
+  "generated_at": "2026-05-17T18:53:25.556924+00:00",
+  "spec": "master-plan P0-#1 + 4-engine swarm Q2 BOTH consensus",
+  "thresholds": {
+    "pf_delta_ok": 0.5,
+    "wr_delta_pp_ok": 3.0,
+    "n_ratio_ok": 0.15
+  },
+  "verdict_counts": {
+    "DB_MISSING": 3,
+    "DIVERGENT": 1,
+    "DASHBOARD_INFLATED": 1
+  },
+  "n_audited": 5,
+  "rows": [
+    {
+      "system": "claude_gainer_st",
+      "db": null,
+      "dashboard": {
+        "n": 1971,
+        "wins": 103,
+        "losses": 45,
+        "win_rate_pct": 69.6,
+        "profit_factor": 2.62,
+        "total_pnl_pct": 83.99,
+        "max_drawdown": 17.42,
+        "last_signal_at": "2026-05-17 16:01:26",
+        "asset_classes": [
+          "CRYPTO"
+        ],
+        "toxic_concentration": null,
+        "toxic_symbol": null
+      },
+      "verdict": "DB_MISSING"
+    },
+    {
+      "system": "copy_trader_intel",
+      "db": {
+        "n": 376,
+        "wins": 124,
+        "losses": 210,
+        "win_rate_pct": 32.98,
+        "profit_factor": 1.158,
+        "gross_win": 968.07,
+        "gross_loss": 836.01,
+        "total_pnl_pct": 132.06,
+        "first_ts": "2026-03-19 11:50:50",
+        "last_ts": "2026-05-17 16:41:39"
+      },
+      "dashboard": {
+        "n": 378,
+        "wins": 4,
+        "losses": 4,
+        "win_rate_pct": 50.0,
+        "profit_factor": 1.67,
+        "total_pnl_pct": 2.67,
+        "max_drawdown": 2.98,
+        "last_signal_at": "2026-05-17T15:34:01.169166+00:00",
+        "asset_classes": [
+          "CRYPTO"
+        ],
+        "toxic_concentration": null,
+        "toxic_symbol": null
+      },
+      "verdict": "DIVERGENT",
+      "flags": [
+        "PF_DIVERGENT_-0.51",
+        "WR_DIVERGENT_-17.0pp"
+      ],
+      "pf_delta": -0.512,
+      "wr_delta_pp": -17.02,
+      "n_ratio_pct": 0.53
+    },
+    {
+      "system": "kimi_signal_tracking",
+      "db": {
+        "n": 510,
+        "wins": 88,
+        "losses": 418,
+        "win_rate_pct": 17.25,
+        "profit_factor": 0.216,
+        "gross_win": 971.47,
+        "gross_loss": 4497.08,
+        "total_pnl_pct": -3525.61,
+        "first_ts": "2026-02-17 20:22:40",
+        "last_ts": "2026-04-10 22:49:04"
+      },
+      "dashboard": {
+        "n": 1151,
+        "wins": 17,
+        "losses": 3,
+        "win_rate_pct": 85.0,
+        "profit_factor": 10.51,
+        "total_pnl_pct": 50.21,
+        "max_drawdown": 2.0,
+        "last_signal_at": "2026-05-16T03:10:00Z",
+        "asset_classes": [
+          "CRYPTO",
+          "FOREX"
+        ],
+        "toxic_concentration": null,
+        "toxic_symbol": null
+      },
+      "verdict": "DASHBOARD_INFLATED",
+      "flags": [
+        "PF_DIVERGENT_-10.29",
+        "WR_DIVERGENT_-67.8pp",
+        "N_DIVERGENT_55.7pct"
+      ],
+      "pf_delta": -10.294,
+      "wr_delta_pp": -67.75,
+      "n_ratio_pct": 55.69
+    },
+    {
+      "system": "ml_crypto_pred_v12",
+      "db": null,
+      "dashboard": {
+        "n": 122,
+        "wins": 10,
+        "losses": 8,
+        "win_rate_pct": 55.6,
+        "profit_factor": 2.53,
+        "total_pnl_pct": 20.45,
+        "max_drawdown": 11.0,
+        "last_signal_at": "2026-02-22T13:38:39.951010+00:00",
+        "asset_classes": [
+          "CRYPTO"
+        ],
+        "toxic_concentration": null,
+        "toxic_symbol": null
+      },
+      "verdict": "DB_MISSING"
+    },
+    {
+      "system": "signal_validation",
+      "db": null,
+      "dashboard": {
+        "n": 357,
+        "wins": 43,
+        "losses": 17,
+        "win_rate_pct": 57.3,
+        "profit_factor": 4.35,
+        "total_pnl_pct": 89.81,
+        "max_drawdown": 8.14,
+        "last_signal_at": "2026-05-16T10:51:29.566366",
+        "asset_classes": [
+          "CRYPTO",
+          "FOREX"
+        ],
+        "toxic_concentration": null,
+        "toxic_symbol": null
+      },
+      "verdict": "DB_MISSING"
+    }
+  ],
+  "nfa": "Read-only diagnostic. Does not modify DB or production gates."
+}

@@ -56,6 +56,11 @@ os.environ.setdefault("COT_MATCH_GATE_ENABLED", "0")
 # ETF scoping, etc.) and would fail spuriously. Gates' own tests set env explicitly.
 os.environ.setdefault("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
 os.environ.setdefault("FOREX_SYMBOL_GATE_ENABLED", "0")
+# M-078 FOREX session gate (2026-05-17): fail-closed outside 08-16 UTC.
+# Test fixtures use datetime.now() for timestamps, making tests time-dependent.
+# All FOREX pick tests (both LONG and SHORT) fail after 16 UTC without this.
+# Tests specifically exercising M-078 must pop this env in their setUp.
+os.environ.setdefault("FOREX_SESSION_GATE_DISABLED", "1")
 # Concentration cap reads live DB state. In CI (and local runs with active picks),
 # the cap fires on BTCUSDT/EURUSD=X etc. and breaks tests that fixture those symbols
 # for OTHER gates. Tests that specifically exercise the cap (test_quality_gates.py,

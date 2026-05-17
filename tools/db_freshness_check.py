@@ -294,12 +294,23 @@ def check_backtests(conn: Any) -> Dict[str, Any]:
             table = row[0]
             result["table"] = table
 
-            # Pick the freshness column: created_at if present, else
-            # imported_at (bt_backtest_trades' row-insertion time — schema
-            # verified 2026-05-15; it has no created_at/timestamp column).
+            # Pick the freshness column. Prefer created_at, fall back to
+            # imported_at. Both may be absent if the schema changes — in
+            # that case skip the staleness check (YELLOW, not RED).
             cur.execute(f"SHOW COLUMNS FROM {table} LIKE 'created_at'")
             has_created = bool(cur.fetchone())
-            ts_col = "created_at" if has_created else "imported_at"
+            cur.execute(f"SHOW COLUMNS FROM {table} LIKE 'imported_at'")
+            has_imported = bool(cur.fetchone())
+
+            if has_created:
+                ts_col = "created_at"
+            elif has_imported:
+                ts_col = "imported_at"
+            else:
+                result["status"] = "YELLOW"
+                result["error"] = f"no timestamp column in {table} — schema check needed"
+                log.warning("backtests freshness: no created_at or imported_at in %s", table)
+                return result
 
             cur.execute(f"SELECT MAX({ts_col}), COUNT(*) FROM {table}")
             row = cur.fetchone()

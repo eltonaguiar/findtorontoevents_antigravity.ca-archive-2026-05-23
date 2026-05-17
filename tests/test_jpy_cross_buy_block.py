@@ -55,6 +55,11 @@ def _clear_rollback_flag(monkeypatch):
     # the JPY-cross BUY rule specifically; bypass the class-wide halt so
     # rule-specific assertions are reachable.
     monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+    # FOREX smart gate blocks all LONG/BUY picks; disable for JPY-rule isolation.
+    monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+    # M-078 FOREX session gate is time-dependent (08-16 UTC fail-closed);
+    # disable for isolation tests not testing session behavior.
+    monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
     yield
 
 

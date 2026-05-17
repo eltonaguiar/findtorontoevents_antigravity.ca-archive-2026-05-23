@@ -90,6 +90,10 @@ def _clear_flags(monkeypatch):
     # NS-E defaulted ON 2026-05-15 (FOREX class-wide halt). Disable here so
     # trust-tier logic under test is reachable for FOREX picks.
     monkeypatch.setenv("FOREX_HARD_DISABLE", "0")
+    # FOREX smart gate blocks LONG picks; disable for trust-tier isolation tests.
+    monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+    # M-078 FOREX session gate is time-dependent; disable for isolation tests.
+    monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
     yield
 
 
