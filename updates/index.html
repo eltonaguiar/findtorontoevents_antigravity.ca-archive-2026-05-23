@@ -117,6 +117,21 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 17, 2026 ~22:30 UTC — Session Y: connors_rsi2_scanner shadow + EQUITY path, swarm grade A -->
+    <div class="update-entry" style="--dot-color: #818cf8;" data-tags="equity,connors-rsi2,shadow,m-068,swarm-grade-a,meta-labeler,overconfidence-decay,goal-1,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 22:30 UTC &mdash; <strong style="color:#818cf8;">&#x1F50D; Session Y: M-068 connors_rsi2 Shadow + EQUITY Path Analysis &mdash; Swarm Grade A</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#818cf8;">M-068: connors_rsi2_scanner shadow emission wired</strong> (commit <code>750df89282</code>) &mdash; Adds shadow hook in <code>quality_gates.py</code>: when <code>CONNORS_RSI2_SHADOW=1</code>, EQUITY picks from <code>connors_rsi2_scanner</code> are logged to <code>data/connors_rsi2_shadow_log.jsonl</code> <em>bypassing the elite_score≥55 gate</em> that was blocking all signals. Review gate: 2026-06-17. Backtest: WR=75.7%, n=74, Sharpe=4.84 (<code>walk_forward_gate.py</code>).</li>
+          <li><strong>EQUITY MONEY_READY path</strong>: DSR/SPA require ≥2 strategies with n≥20 each. Only <code>stocks_rsi2_pullback</code> currently qualifies. <code>connors_rsi2_scanner</code> shadow is the fastest path to a 2nd testable strategy. Once it accumulates n≥20 shadow picks with WR≥55%+PF≥1.5 → promote to live → EQUITY MONEY_READY unlocked. Full analysis: <code>reports/equity_money_ready_path_20260517.md</code>.</li>
+          <li><strong>Meta-labeler gate status</strong>: AUC=0.5795 &gt; 0.55 ✅ — already wired in shadow mode (<code>quality_gates.py:5765</code>). Enforcement trigger: shadow log shows ≥50 scored picks + median pwin&gt;0.60 + false-positive rate&lt;5%. 30-day shadow started 2026-05-17.</li>
+          <li><strong>OVERCONFIDENCE_DECAY A/B</strong>: Running (<code>score_booster.py:627</code>), 8421 closed picks untagged (expected — tags only on new picks). Report: <code>python tools/overconfidence_ab_report.py</code> shows INSUFFICIENT-N.</li>
+          <li><strong>Swarm grade A (run_20260517T103805Z)</strong>: Q1=shadow-without-score-gate; Q2=enforce after 50 picks+pwin&gt;0.60; Q3=FOREX ATR reclassified P4; Q4=P3 vol-scalar cap backtest &gt; P4. Top 3 next: connors shadow, vol-scalar cap backtest, transcript scan triage.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Commits: <code>750df89282</code> (M-068) &bull; 109/109 quality_gate tests pass &bull; <strong>MONEY_READY: COMMODITY, CRYPTO</strong> &bull; EQUITY WATCH (path: connors_rsi2 shadow → n≥20 → DSR/SPA)</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~21:30 UTC — M-070: money_ready_verdict net-of-slippage + concentration guard -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="m-070,m-069,money-ready,money-ready-verdict,slippage,concentration,ct-f,commodity,crypto,verdict,goal-1,fix" data-category="trading" data-types="fix">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 21:30 UTC &mdash; <strong style="color:#f59e0b;">&#x1F50D; M-070: Money-Ready Verdict Corrected &mdash; COMMODITY MONEY_READY &rarr; WATCH</strong></div>
