@@ -268,17 +268,20 @@ explicit 30-day acceptance gates.
 
 ## 8. IMPLEMENTATION STATUS — 2026-05-16 (branch `lmarena-edge-proposals-20260516`)
 
-| Proposal | Shipped this pass | What |
+| Proposal | Shipped | What |
 |---|---|---|
 | **P4** | ✅ doc | Axis 4 (volatility/threshold-normalization) added to `docs/MUTATION_THREE_AXIS_PROTOCOL.md` Step 1b — research-only, zero production risk. |
-| **P2** | ✅ code | `_apply_overconfidence_decay` added to `alpha_engine/score_booster.py` + applied to active picks after the UTC-hour block. Decays score excess above 80 (×0.8 on excess, capped −10). Env kill-switch `OVERCONFIDENCE_DECAY=0`. Audit confirmed NO overlap: `_calibrate_confidence` keys on `confidence`, `conviction_stack` keys on direction×regime, this keys on aggregate `score`. py_compile + unit-tested (85→−1, 100→−4, 200→−10, kill-switch→0). |
-| **P1** | ⏸ spec only | Leak audit done (§3 P1) — F9 `forward_wr` flagged as genuine look-ahead risk; `build_dataset` lacks temporal split. NOT wired — too risky untested per swarm. Repair F9 + add purged walk-forward split before wiring `meta_label_gate`. |
-| **P3** | ⏸ deferred | Realized-vol sizing — needs a backtest against the pro-cyclical-sizing failure mode before any code. Deferred to its own PR. |
+| **P2** | ✅ code | `_apply_overconfidence_decay` in `alpha_engine/score_booster.py`, applied to active picks after the UTC-hour block. Decays score excess above 80 (×0.8 on excess, cap −10). Env kill `OVERCONFIDENCE_DECAY=0`. NO overlap: `_calibrate_confidence` keys on `confidence`, `conviction_stack` on direction×regime, this on aggregate `score`. py_compile + unit-tested (85→−1, 100→−4, 200→−10, off→0). |
+| **P1** | ✅ code (leak-fix) | `alpha_engine/meta_labeler.py`: (a) **F9 `forward_wr` removed** from the trained-model feature vector (10-dim→9-dim, `NUM_FEATURES=9`) — kills the look-ahead leak; `heuristic_score()` keeps it for legit LIVE scoring. (b) `build_dataset` now **sorts picks chronologically** (`_pick_epoch`) so the `[:split]` split is genuinely past→future. (c) `train()` adds an **EMBARGO purge gap** (`EMBARGO_RATIO=0.01`). py_compile + unit-tested (9-dim vector, ascending-epoch sort, no-ts→last). Production `meta_label_gate` wiring still needs a clean retrain at AUC≥0.55 on the fixed pipeline. |
+| **P3** | ✅ code (guard) | `volatility_target_size` in `alpha_engine/backtest/position_sizing.py` gains opt-in `vol_scalar_cap=(lo,hi)` — clamps the raw inverse-vol scalar BEFORE position-pct bounds, blocking stale-low-vol oversizing (the pro-cyclical failure mode). Default `None` = prior behaviour unchanged (opt-in sidecar). py_compile + unit-tested. |
 
-**Net:** 2 of 4 shipped (P4 doc, P2 code). P1 + P3 blocked on verification work
-that cannot be done safely without a clean backtest. Acceptance gates in §3
-still bind — P2's decay must show no top-quartile WR regression over 30d A/B
-(`OVERCONFIDENCE_DECAY` flag enables clean A/B) before it is considered proven.
+**Net: 4 of 4 shipped as code/doc, all py_compile-clean + unit-tested.**
+What remains is *live validation*, not code — the §3 acceptance gates still bind:
+P2 decay must show no top-quartile WR regression over a 30d A/B
+(`OVERCONFIDENCE_DECAY` flag); P1's `meta_label_gate` needs a clean retrain on
+post-resolver-v2.1 data at AUC≥0.55 before wiring into `passes_active_gate`;
+P3's `vol_scalar_cap` needs a backtest confirming Sharpe≥+0.2 before a caller
+opts in. No proposal is "proven edge" until those run — by design.
 
 ---
 *Generated 2026-05-16. Companion files: `DAILY_IDEAS_OLLAMA.MD`,

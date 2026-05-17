@@ -130,18 +130,40 @@ class PositionSizer:
         price: float,
         annualized_vol: float,
         target_vol: float = 0.15,
+        vol_scalar_cap: Optional[Tuple[float, float]] = None,
     ) -> PositionSizeResult:
         """
         Volatility targeting: size positions inversely proportional to volatility.
-        
+
         Higher vol → smaller position. Lower vol → bigger position.
         Target portfolio vol = target_vol.
+
+        P3 guard (DAILY_IDEAS_LLMARENA_May162026.MD, swarm-vetted 2026-05-16)
+        ------------------------------------------------------------------
+        FAILURE MODE: `annualized_vol` is a LAGGED realized-vol estimate. In a
+        regime shift the estimate trails the truth, so the raw scalar
+        `target_vol / annualized_vol` makes sizing PRO-CYCLICAL — undersized
+        going INTO a vol spike, oversized AFTER it — which raises turnover and
+        can LOWER risk-adjusted return despite looking correct on iid backtests.
+
+        `vol_scalar_cap=(lo, hi)` (opt-in; default None = unchanged behaviour)
+        clamps the raw inverse-vol scalar `target_vol/annualized_vol` BEFORE the
+        position-pct bounds. The `hi` cap is the real guard: it stops a stale
+        near-zero vol estimate from blowing the position up. Keep `lo` SMALL
+        (≈0.0 — let `min_position_pct` floor it); a large `lo` would wrongly
+        force genuinely high-vol assets UP to a minimum size, defeating
+        vol-targeting. Recommended: `(0.0, 2.0)`. This is an opt-in sidecar:
+        callers that do not pass it get the previous behaviour exactly.
         """
         if annualized_vol <= 0:
             annualized_vol = 0.20  # Default 20%
 
         # Weight = target_vol / stock_vol (inversely proportional)
-        target_weight = target_vol / annualized_vol
+        vol_scalar = target_vol / annualized_vol
+        if vol_scalar_cap is not None:
+            lo, hi = vol_scalar_cap
+            vol_scalar = min(max(vol_scalar, lo), hi)
+        target_weight = vol_scalar
         target_weight = min(max(target_weight, self.min_position_pct), self.max_position_pct)
 
         target_value = self.portfolio_value * target_weight
