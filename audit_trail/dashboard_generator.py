@@ -10158,6 +10158,33 @@ def collect_system_stats(active, closed, all_closed=None):
     return result
 
 
+# ── M-012: DSR audit lookup (anti_overfit_audit.json → per-strategy DSR) ──
+# Loaded once, keyed by strategy name. Fail-open: {} when file missing.
+_DSR_AUDIT_CACHE: dict | None = None
+
+
+def _load_dsr_audit() -> dict:
+    """Load anti_overfit_audit.json and return {strategy_name: {dsr, verdict}}."""
+    global _DSR_AUDIT_CACHE
+    if _DSR_AUDIT_CACHE is not None:
+        return _DSR_AUDIT_CACHE
+    try:
+        path = ROOT / "audit_dashboard" / "data" / "anti_overfit_audit.json"
+        if path.exists():
+            raw = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            _DSR_AUDIT_CACHE = {
+                s["strategy"]: {"dsr_score": s.get("dsr"), "dsr_verdict": s.get("verdict")}
+                for s in raw.get("strategies", [])
+                if "strategy" in s
+            }
+        else:
+            _DSR_AUDIT_CACHE = {}
+    except Exception as _e:
+        log.warning("M-012: failed to load anti_overfit_audit.json: %s", _e)
+        _DSR_AUDIT_CACHE = {}
+    return _DSR_AUDIT_CACHE
+
+
 def _build_strategy_breakdown(strat_dict):
     """Build per-strategy stats list from raw strategy dict.
 
@@ -10246,6 +10273,12 @@ def _build_strategy_breakdown(strat_dict):
                         "stat_rigor_block computation failed for strategy=%s n=%d: %s",
                         strat_name, len(_series_pct), _e,
                     )
+        # ── M-012: Stamp DSR score + verdict from anti_overfit_audit.json ──
+        # Enables HC filter DSR gate (hc_filter.js extracts p.dsr_score /
+        # p.dsr_verdict). Fail-open: fields are null when audit data is absent.
+        _dsr_entry = _load_dsr_audit().get(strat_name, {})
+        row["dsr_score"] = _dsr_entry.get("dsr_score")
+        row["dsr_verdict"] = _dsr_entry.get("dsr_verdict")
         result.append(row)
     result.sort(key=lambda x: x["resolved"], reverse=True)
     return result
