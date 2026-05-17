@@ -7262,10 +7262,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # emissions until carry backtest achieves PF>1.0 / WR>45 / n>30.
     # Override: FOREX_HARD_DISABLE=0 to re-enable after carry ships.
     #
-    # FOREX_COPYTRADER_ENABLE=1 (default OFF, shadow): bypasses this gate ONLY
-    # for source_system=multi_asset_copytrader — last-30d WR=64.7%, PF=1.87
-    # (2026-05-17 recovery; see reports/forex_copytrader_recovery_2026_05_17.md).
-    # Enable only after multi_asset_copytrader FOREX reaches n≥30 per-source.
+    # FOREX_COPYTRADER_ENABLE=1 (default OFF): bypasses this gate ONLY
+    # for source_system=multi_asset_copytrader. DO NOT ENABLE — all-time
+    # closed_picks shows WR=16.5%, PF=0.23, n=696. Prior comment citing
+    # WR=64.7% was erroneous (no timestamp filter worked on closed_picks).
+    # Enable ONLY if n≥30 clean per-source with verified WR≥50%, PF≥1.5.
     _forex_bypass_src = str(pick.get("source_system") or "").strip().lower()
     _forex_copytrader_exempt = (
         os.environ.get("FOREX_COPYTRADER_ENABLE", "0") == "1"
