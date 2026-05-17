@@ -1280,7 +1280,10 @@ class TestM044GateParity:
         """Snapshot test: per-class concentration caps must match expected values."""
         from alpha_engine.concentration_cap import DEFAULT_CAPS_PCT
         expected = {
-            "CRYPTO": 15,
+            # CRYPTO lowered 15→10 (2026-05-17): ml_enhanced_APEUSDT family had
+            # 7 correlated SHORTs open when APEUSDT gapped 110% — all exited at
+            # $0.2098 for -100% to -111% each. 10% limits family gap-risk.
+            "CRYPTO": 10,
             "COMMODITY": 30,
             "EQUITY": 10,
             "ETF": 15,
@@ -1773,4 +1776,72 @@ class TestMetaLabelGate:
         qg.passes_active_gate(pick)
         assert pick.get("_hf_quality_gate_reason") != "meta_label_reject", (
             "High pwin pick must not be rejected by meta_label_gate"
+        )
+
+
+class TestBlockedDirectionTriples:
+    """Runtime membership checks for BLOCKED_DIRECTION_TRIPLES (Q5 swarm audit 2026-05-17).
+
+    py_compile only catches syntax; these tests catch tuple format errors,
+    wrong string casing, and silent membership bugs introduced by direct edits.
+    """
+
+    def _triples(self):
+        from audit_trail.quality_gates import BLOCKED_DIRECTION_TRIPLES
+        return BLOCKED_DIRECTION_TRIPLES
+
+    def test_set_is_nonempty(self):
+        assert len(self._triples()) > 0
+
+    def test_all_entries_are_3_tuples_of_strings(self):
+        for entry in self._triples():
+            assert isinstance(entry, tuple) and len(entry) == 3, (
+                f"Expected (asset_class, strategy, direction) 3-tuple, got: {entry!r}"
+            )
+            for part in entry:
+                assert isinstance(part, str) and part, (
+                    f"Each element must be a non-empty string, got: {part!r} in {entry!r}"
+                )
+
+    def test_directions_are_normalised(self):
+        valid_directions = {"LONG", "SHORT"}
+        for ac, strat, direction in self._triples():
+            assert direction.upper() in valid_directions, (
+                f"Direction must be LONG or SHORT, got {direction!r} for {ac}/{strat}"
+            )
+
+    def test_commodity_cta_cross_asset_tsmom_long_blocked(self):
+        assert ("COMMODITY", "cta_cross_asset_tsmom", "LONG") in self._triples()
+
+    def test_commodity_cta_cross_asset_tsmom_short_blocked(self):
+        assert ("COMMODITY", "cta_cross_asset_tsmom", "SHORT") in self._triples()
+
+    def test_forex_cta_cross_asset_tsmom_long_blocked(self):
+        assert ("FOREX", "cta_cross_asset_tsmom", "LONG") in self._triples()
+
+    def test_forex_multi_asset_copytrader_long_blocked(self):
+        assert ("FOREX", "multi_asset_copytrader", "LONG") in self._triples()
+
+    def test_combined_confidence_strategy_long_blocked_across_classes(self):
+        # 2026-05-17: BUY n=10 WR=10% binomial p≈0.011 — pre-SPA direction kill.
+        for ac in ("CRYPTO", "EQUITY", "COMMODITY"):
+            assert (ac, "combined_confidence_strategy", "LONG") in self._triples(), (
+                f"combined_confidence_strategy LONG must be blocked for {ac}"
+            )
+
+    def test_passes_active_gate_rejects_blocked_triple(self):
+        """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""
+        from audit_trail import quality_gates as qg
+        pick = {
+            "asset_class": "COMMODITY",
+            "source_system": "cta_cross_asset_tsmom",
+            "signal_type": "LONG",
+            "symbol": "CL=F",
+            "confidence": 0.9,
+            "status": "active",
+            "smart_score": 999,
+        }
+        result = qg.passes_active_gate(pick)
+        assert result is False, (
+            "passes_active_gate must return False for COMMODITY/cta_cross_asset_tsmom/LONG"
         )

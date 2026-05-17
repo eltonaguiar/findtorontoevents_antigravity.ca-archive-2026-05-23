@@ -174,3 +174,44 @@ Note: PR #1139 (audit/hourly-07z-v2) was closed **without merge** at 07:37 UTC.
 **Action required:** none. Main CI green on last completed runs. Three direct commits to main at 08:03–08:08Z have pending CI — verify next hour. PRs #1144, #1145, #1143 all opened this hour; check next hour for CI results.
 
 **Run context:** Verdict unchanged (GREEN → GREEN). No chronic-workflow list change. File pushed via MCP (git push returned 403). [skip ci]
+
+---
+
+## 09:00 UTC
+
+**Verdict:** GREEN ✅ *(no change from 08:00 UTC)*
+
+**Main CI Tests (last 5):** Sourced from PR branch check runs (MCP-only environment — no `gh` CLI or direct workflow-run API). Most recent CI Tests completions:
+
+| Check | PR #1142 (merged 07:55Z) | PR #1144 (merged 08:08Z) |
+|---|---|---|
+| test (3.11) | ✅ success (08:02Z) | ✅ success (08:16Z) |
+| test (3.12) | ✅ success (08:07Z) | ✅ success (08:18Z) |
+| gate | ✅ success (08:14Z) | ✅ success (08:28Z) |
+| scan | ✅ success | ✅ success |
+| Gitleaks secret scan | ✅ success | ✅ success |
+| Grep for stale hardcoded DB passwords | ✅ success | ✅ success |
+
+PRs #1149–#1152 (merged 08:27–09:04Z) touched audit/workflow/docs/skill paths — CI Tests not triggered as PR checks (path filter excludes these). Push-to-main CI Tests would have fired for each merge commit but results are not queryable without gh CLI.
+
+Merges since 08:00 UTC: #1149 feat(skill)/swarm-transcript-scan (08:48Z), #1150 fix(audit)/COMMODITY-sizing-guard (08:57Z), #1151 feat(audit)/canonical-PF-registry (09:02Z), #1152 ci(audit)/PF-registry-reconcile-gate (09:04Z). All docs/audit/workflow paths only — no Python test path changed.
+
+**Pending CI (direct-to-main pushes this hour — results not queryable via MCP):**
+
+| SHA | Time | Message |
+|---|---|---|
+| `e2e5a4504adb` | 08:34Z | feat(hc_filter): add COMMODITY confidence floor gate |
+| `817753896bbe` | 08:40Z | fix(hc_filter): lower COMMODITY confidence floor 0.60→0.55 |
+| `41eab5a492c4` | 08:53Z | fix(gates): block multi_asset_copytrader FOREX LONG |
+| `5b99dad8eb5b` | 08:53Z | fix(audit): force COMMODITY sizing_allowed=False |
+| `915782926ddd` | 09:05Z | feat(tools): White's Reality Check / Hansen's SPA test (M-065) ← in-flight at query time |
+
+Typical CI Tests runtime is 10–18 min; `915782926ddd` launched at 09:05Z, still running at 09:07Z. Verify result at 10:00Z.
+
+**Chronic workflows:** none confirmed. Per-workflow gh CLI queries unavailable (MCP-only environment). All completed check runs on PRs #1149–#1152 are `success`; no cancellations observed.
+
+**Open PRs:** 0 open PRs — nothing to classify.
+
+**Action required:** none. Main CI green on all confirmed runs. Watch for `915782926ddd` (White's Reality Check / SPA test tools commit) result at 10:00Z — if that touches `tools/tests/` it may trigger CI Tests on push-to-main.
+
+**Run context:** Verdict unchanged (GREEN → GREEN). No chronic-workflow list change. No commit per Step 5. [skip ci]

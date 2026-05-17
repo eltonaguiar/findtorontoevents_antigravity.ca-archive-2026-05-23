@@ -138,5 +138,7 @@ def test_evaluate_all_classes_emits_verdict_per_class():
     assert out["CRYPTO"]["realized_n_30d"] == 0
 
 
-def test_default_min_realized_n_is_30():
-    assert DEFAULT_MIN_REALIZED_N == 30
+def test_default_min_realized_n_is_20():
+    # Lowered 30→20 (2026-05-17) so ETF (~25 resolved/30d) gets circuit-breaker
+    # coverage. 2σ trip still requires WR<28% at n=20 — false-positive guard holds.
+    assert DEFAULT_MIN_REALIZED_N == 20

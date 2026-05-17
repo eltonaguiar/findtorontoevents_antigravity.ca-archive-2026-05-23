@@ -25,7 +25,11 @@ from typing import Any
 
 
 DEFAULT_LOOKBACK_DAYS: int = 30
-DEFAULT_MIN_REALIZED_N: int = 30
+# Lowered 30→20 (2026-05-17 swarm Q5): ETF has ~25 resolved/30d which always
+# cold-started at 30, preventing circuit-breaker coverage. At n=20 a 2σ trip
+# still requires WR<28% (binomial σ≈11%), so the guard against thin-sample
+# false positives holds. BOND (n≈12 total) still cold-starts, which is correct.
+DEFAULT_MIN_REALIZED_N: int = 20
 DEFAULT_SIGMA_THRESHOLD: float = 2.0
 
 

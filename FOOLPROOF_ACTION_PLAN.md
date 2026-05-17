@@ -223,3 +223,37 @@ FOREX 0.27) were stale snapshots and are superseded._
 3. **Swarm pick provenance** — current `swarm_picks_data.picks` (38 entries) is single-model (claude-opus-4-7) with persona prompts, NOT multi-model. Route personas to genuinely different underlying models (Sonnet, Haiku, Grok, DeepSeek) for real ensemble diversity.
 4. **Statistical-edge finder** — implement Lopez de Prado PBO/CPCV harness (not just per-strategy backtest) so we surface edges that survive structural overfitting. Memory `project_cpcv_gap_2026_04_28` already says it's missing.
 5. **Cross-AI stat validation** — 4 different AIs run our performance numbers from `audit_dashboard/data/dashboard_data.json` and report WR/PF. If 4 AIs converge to the same numbers (e.g. all four say COMMODITY PF 2.08 / WR 48.7%), trust climbs. If not, surface the divergence.
+
+---
+
+## Amendment 2026-05-17 (Session U — verified corrections)
+
+> **Facts updated from live dashboard_data.json + swarm review run_20260517T093946Z**
+
+### Corrected health snapshot (as of 2026-05-17 ~10:30 UTC)
+
+| Class | PF | resolved n | WR % | Verdict | Notes |
+|-------|-----|-----------|------|---------|-------|
+| COMMODITY | 2.28 | 354 | 60.2 | **MONEY_READY** | CT=F SHORT (n=230, WR=85.7%, PF=7.80). Confidence floor=0.55 live. |
+| EQUITY | 1.97 | 240 | 53.3 | WATCH | Dashboard=ACTIVE+sizing=YES but DSR=FAIL (WR<55%). Gate mismatch — needs asset-class-specific threshold. |
+| CRYPTO | 0.76 | 631 | 66.6 | WATCH | WR high but PF=0.76 — 2 stops not honored (APEUSDT -110%, TRXUSDT -79%). P0: fix execution layer. |
+| ETF | 2.41 | 74 | 67.6 | WATCH | n<100 threshold. OOS WR=75% confirmed. On track for T2. |
+| FOREX | 0.35 | 932 | 25.6 | NOT_READY | Mutation protocol in progress per docs/MUTATION_THREE_AXIS_PROTOCOL.md |
+| BOND | 0.54 | 12 | 50.0 | INSUFFICIENT_DATA | n<50 minimum floor |
+| FUTURES | 0.06 | 203 | 3.0 | NOT_READY | **NOT n=0** (prior plan was wrong). n=203 but WR=3% — likely expiry/rollover classification error, not strategy failure. |
+
+### P0 Action Items (Immediate — session U findings)
+
+1. **[P0] CRYPTO stop-loss enforcement audit** — APEUSDT SHORT: SL=$0.121, exit=$0.2098 (73% past stop). Stops are NOT being honored in the live execution system. Audit `alpha_engine/risk/`, `alpha_engine/execution/`. Disable CRYPTO SHORT strategies until fix confirmed.
+2. **[P0] Pre-block `combined_confidence` strategy** — n=19, WR=31.6%. Swarm verdict: pre-block now (requires explicit user approval per CLAUDE.md). Add to `BLOCKED_ASSET_STRATEGY_PAIRS` in `audit_trail/quality_gates.py`.
+3. **[P1] FUTURES pipeline audit** — n=203, WR=3% is likely `=F` expiry classification error (same as prior COMMODITY bug). Investigate symbol resolver for futures rollover logic.
+4. **[P1] Wire pending_spa_scan.py to nightly gate** — `tools/pending_spa_scan.py` is standalone. Should be called from `audit_trail/quality_gates.py` nightly scan and surface alerts on dashboard.
+5. **[P2] Asset-class-specific DSR thresholds** — Add `EQUITY_MIN_WR=0.52` (vs generic 0.55) to `alpha_engine/money_ready_verdict.py`. Resolve ACTIVE/WATCH mismatch.
+
+### Completed this session (2026-05-17)
+- M-061: `money_ready_verdict()` DSR+PBO+SPA per-class verdict — committed, wired to dashboard
+- Gate 7c: COMMODITY confidence floor=0.55 — live in `hc_filter.js`
+- White's Reality Check + winsorization — 9 strategies confirmed real edge, not outlier-driven
+- `tools/pending_spa_scan.py` — governance tool for pre-SPA strategy surveillance
+- FOREX block: multi_asset_copytrader LONG blocked in BLOCKED_DIRECTION_TRIPLES
+- BLOCKED_SOURCE_SYMBOL_PAIRS gate — new quality gate shipped

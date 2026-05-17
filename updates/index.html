@@ -118,6 +118,111 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~18:30 UTC — Session V: PF registry de-contamination, /audit verdict reconciliation -->
+    <div class="update-entry" style="--dot-color: #10b981;" data-tags="pf-registry,asset-class-health,reconciliation,commodity,crypto,quan-engine,sizing-guard,canonical-ledger,m-067,swarm-plan,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 18:30 UTC &mdash; <strong style="color:#10b981;">&#x1F9EE; Session V: /audit Verdict De-Contaminated &mdash; Canonical PF Registry + Reconciliation Gate</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Finding:</strong> the <code>/audit</code> per-asset-class verdict (<code>asset_class_health</code>) was systematically <strong style="color:#f87171;">inflated</strong> &mdash; it recomputed PF/WR with no independent cross-check. An independent canonical ledger disagreed on 6 of 9 asset classes.</p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#10b981;">COMMODITY sizing guard</strong> (PR #1150) &mdash; <code>asset_class_health.COMMODITY.sizing_allowed</code> was <code>true</code> off a headline <strong>PF 7.71</strong> that is the CT=F/COT leakage artifact. Now forced <code>false</code> &mdash; sizers cannot act on a phantom edge.</li>
+          <li><strong style="color:#10b981;">Killed-strategy aggregate exclude</strong> (PR #1150) &mdash; the <code>quan_engine</code> family (in <code>PERMANENTLY_KILLED_STRATEGIES</code>, ~70% of the CRYPTO ledger at PF 0.38) was killed at emit-time but still dragged the verdict aggregate. Now excluded from <code>asset_class_health</code>.</li>
+          <li><strong style="color:#10b981;">Canonical PF registry</strong> (PR #1151) &mdash; <code>build_pf_registry.py</code> now ingests the full 32-ledger source set, deduplicates re-emissions (~41% dup rate), and exposes a policy-clean view comparable to the verdict. <code>reconcile_pf_registry.py</code> cross-checks it and exits non-zero on divergence; wired into the hourly pipeline (PR #1152).</li>
+        </ul>
+        <p style="margin:0 0 8px;"><strong>Before / after &mdash; per-asset-class PF (verdict tile &rarr; canonical registry, policy-clean):</strong></p>
+        <table style="border-collapse:collapse;font-size:0.86em;margin:0 0 10px;">
+          <tr style="color:#9ca3af;"><th style="text-align:left;padding:2px 14px 2px 0;">Class</th><th style="text-align:left;padding:2px 14px 2px 0;">/audit tile (before)</th><th style="text-align:left;padding:2px 0;">Canonical registry (after)</th></tr>
+          <tr><td style="padding:2px 14px 2px 0;">COMMODITY</td><td style="padding:2px 14px 2px 0;color:#f87171;">PF 7.71</td><td style="padding:2px 0;color:#34d399;">PF 1.25</td></tr>
+          <tr><td style="padding:2px 14px 2px 0;">CRYPTO</td><td style="padding:2px 14px 2px 0;color:#f87171;">PF 1.33</td><td style="padding:2px 0;color:#34d399;">PF 1.24</td></tr>
+          <tr><td style="padding:2px 14px 2px 0;">EQUITY</td><td style="padding:2px 14px 2px 0;color:#f87171;">PF 1.65</td><td style="padding:2px 0;color:#34d399;">PF 0.74</td></tr>
+          <tr><td style="padding:2px 14px 2px 0;">FOREX</td><td style="padding:2px 14px 2px 0;color:#f87171;">PF 0.85</td><td style="padding:2px 0;color:#34d399;">PF 0.36</td></tr>
+        </table>
+        <p style="margin:0 0 8px;"><strong style="color:#fbbf24;">Honest verdict:</strong> after de-contamination every asset class is sub- or near-floor. The registry &mdash; not the tile &mdash; is verdict-grade. No class is real-money ready.</p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>Next (M-067, swarm-planned):</strong> make the generator READ the registry so the two cannot diverge &mdash; planned by a 3-agent swarm (10-risk register, slippage-honesty + CI-ordering must-fixes). See <code>reports/MASTER_ACTION_PLAN_2026-05-15.md</code> &sect;25. PRs: #1150 / #1151 / #1152.</p>
+      </div>
+    </div>
+
+    <!-- Update: May 17, 2026 ~11:00 UTC — Session V: All P0/P1/P2 complete, swarm grade A -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="session-v,swarm-grade-a,equity-52pct,futures-audit,pending-spa-dashboard,stop-loss-fix,goal-1,fix,feature" data-category="trading" data-types="fix,feature">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 11:00 UTC &mdash; <strong style="color:#22c55e;">&#x2705; Session V: All P0/P1/P2 Closed &mdash; Swarm Grade A</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#22c55e;">Swarm final review grade: A</strong> &mdash; Deepseek verdict: <em>"All P0/P1/P2 action items completed with verified fixes and tests passing, leaving only blocked items requiring PA console access."</em> Run: <code>swarm_runs/run_20260517T095402Z/</code></li>
+          <li><strong style="color:#22c55e;">pending_spa_alerts wired to dashboard payload</strong> (commit <code>25bf5676eb</code>) &mdash; <code>audit_trail/dashboard_generator.py</code> now includes <code>pending_spa_alerts</code> key alongside <code>money_ready_verdicts</code>. Fail-open import.</li>
+          <li><strong style="color:#22c55e;">EQUITY DSR floor 52%</strong> (commit <code>25bf5676eb</code>) &mdash; <code>MIN_WR_BY_CLASS = {"EQUITY": 0.52}</code> in <code>alpha_engine/money_ready_verdict.py</code>. Swarm recommends EQUITY→MONEY_READY at n≥100. Current n=240, WR=53.3%, PF=1.97: wr_ok now True. Verdict upgrade pending DSR confirmation.</li>
+          <li><strong style="color:#22c55e;">FUTURES WR=3% root-cause closed</strong> &mdash; Not a data bug. All 203 picks are from <code>futures_momentum</code> strategy, killed 2026-05-06 (147/197 LOST hit -3% stop). Historical evidence of correct kill decision. No pipeline fix needed.</li>
+          <li><strong style="color:#22c55e;">OPEN SHORT re-scan</strong> &mdash; 21 active SHORT picks with SL set. 0 picks have current_price already past SL. Stop-loss direction fix applies going forward.</li>
+          <li><strong style="color:#f59e0b;">Remaining blockers</strong> &mdash; MySQL ghost-row purge (655k stale rows, PA console) &bull; UEPS_ENABLE_PEAD=1 (PA console). Both confirmed blocked, not actionable from Claude Code.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Swarm prompt: <code>tools/swarm/prompts/session_review_2026_05_17v.md</code> &bull; All 6/6 money_ready_verdict tests pass &bull; 112/112 quality_gates+verdict tests pass</p>
+      </div>
+    </div>
+
+    <!-- Update: May 17, 2026 ~10:30 UTC — Session U: pending_spa_scan, CRYPTO stop-loss P0, swarm review -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="pending-spa,crypto,stop-loss,p0,swarm,combined-confidence,governance,futures,session-u,goal-1,fix,feature" data-category="trading" data-types="fix,feature">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 10:30 UTC &mdash; <strong style="color:#f59e0b;">&#x26A0;&#xFE0F; Session U: Pre-SPA Governance + CRYPTO Stop-Loss P0 + Swarm Review</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#f59e0b;">pending_spa_scan.py</strong> (commit <code>a7fab78fb9</code>) &mdash; New governance tool: surfaces strategies with 5&le;n&lt;20 (below SPA testability threshold of n=20). Emits PENDING_SPA / INSUFFICIENT / LOW_WR alerts for early governance. Results: 14 PENDING_SPA, 121 INSUFFICIENT, <strong style="color:#f87171;">4 alerts</strong>: <code>combined_confidence</code> (n=19, WR=31.6% &#x2190; <strong>P0: pre-block recommended</strong>), <code>cta_commodity_momentum_term</code> (n=11, WR=0%), 2 ML CRYPTO stacks (n=12, WR=16.7%). CLI: <code>python tools/pending_spa_scan.py</code></li>
+          <li><strong style="color:#f87171;">CRYPTO P0: Stop-loss not being honored</strong> &mdash; Root cause analysis of CRYPTO WATCH (WR=66.6%, PF=0.76): APEUSDT SHORT had SL at $0.121 but exited at $0.2098 (73% past stop), generating a -110% loss. TRXUSDT LONG: genuine -79% crash loss. Without these 2 catastrophic exits, elite CRYPTO strategies run PF 2&ndash;60+. <strong style="color:#ef4444;">Action required: audit execution layer stop-loss enforcement before next CRYPTO sizing.</strong></li>
+          <li><strong style="color:#818cf8;">Swarm Review (Session U)</strong> &mdash; Deepseek review of 6 open questions. Verdicts: Q3 (combined_confidence pre-block) = <strong>pre-block now</strong>; Q2 (stop-loss enforcement) = <strong>P0 audit</strong>; Q5 (FUTURES WR=3%) = <strong>likely data pipeline/expiry-date issue, not genuine strategy failure</strong>. Q1 (EQUITY gate mismatch: dashboard=ACTIVE vs verdict=WATCH) = needs asset-class-specific DSR thresholds. Swarm run: <code>swarm_runs/run_20260517T093946Z/</code></li>
+          <li><strong style="color:#34d399;">Fact correction: FUTURES n=203</strong> &mdash; Prior action plans stated FUTURES n=0. Current dashboard shows n=203, WR=3.0%, PF=0.06 &mdash; NOT starved, but catastrophically bad. Swarm flags this as likely expiry/rollover classification error, not genuine strategy failure. Investigation pending.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">pending_spa_scan: <code>tools/pending_spa_scan.py</code> &bull; Swarm prompt: <code>tools/swarm/prompts/session_review_2026_05_17u.md</code> &bull; All 6 tests pass (money_ready_verdict test suite)</p>
+      </div>
+    </div>
+
+    <!-- Update: May 17, 2026 ~09:30 UTC — M-061 wired to dashboard, PRs confirmed, verdicts live -->
+    <div class="update-entry" style="--dot-color: #818cf8;" data-tags="m-061,money-ready,dsr,pbo,spa,dashboard,wire-up-rule,commodity,crypto,forex,equity,pr-merge,goal-1,fix,feature" data-category="trading" data-types="fix,feature">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 09:30 UTC &mdash; <strong style="color:#818cf8;">&#x1F517; M-061 Wired to Dashboard &mdash; Statistical Verdicts Now Live in Payload</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#818cf8;">Wire-Up Rule satisfied for M-061</strong> &mdash; <code>money_ready_verdict()</code> (DSR+PBO+SPA) now emits <code>money_ready_verdicts</code> block into <code>dashboard_data.json</code> via <code>audit_trail/dashboard_generator.py</code> (commit <code>a4b3f177af</code>). Fail-open import: <code>{}</code> if numpy unavailable. Current verdicts: <strong style="color:#22c55e;">COMMODITY=MONEY_READY</strong> (n=354, WR=60.2%, PF=2.28, SPA p=0.00) &bull; <strong style="color:#facc15;">CRYPTO=WATCH</strong> (n=631, WR=66.6%, PF=0.76) &bull; <strong style="color:#f87171;">FOREX=NOT_READY</strong> (n=932, WR=25.6%, PF=0.35) &bull; EQUITY/BOND=INSUFFICIENT_DATA.</li>
+          <li><strong style="color:#818cf8;">PRs confirmed closed</strong> &mdash; #1121 (LLM7 keyless): MERGED &bull; #1124 (ETF/Bond Tiingo failover): MERGED &bull; #1125 (COMMODITY direction fix): CLOSED. All outstanding swarm-review action items from PRs are complete.</li>
+          <li><strong style="color:#818cf8;">Dashboard asset-class health snapshot</strong> &mdash; COMMODITY WR=85.5% PF=7.3 n=228 &bull; EQUITY WR=53.3% PF=1.97 n=240 &bull; ETF WR=67.6% PF=2.41 n=74 (n&ge;100 needed for live sizing) &bull; CRYPTO WR=46.3% PF=1.29 n=7322 &bull; FOREX disabled (WR=35.7%, NOT_READY).</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Next gates: META_LABEL_GATE_ENFORCE=1 review ~2026-05-24 after 7-day shadow; ETF live sizing at n&ge;100 (~1&ndash;2 weeks); quan_engine autopsy 2026-05-24 pending MySQL purge (user action).</p>
+      </div>
+    </div>
+
+    <!-- Update: May 17, 2026 ~05:30 UTC — Gate stack enforcement + PR fixes + CI waste reduction + meta-label shadow -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="gates,m-034,m-041,m-042,pcg-5,meta-label,kelly-sizing,weekly-filter,pr-fixes,ci-waste,security,axis-4,equity,commodity,crypto,etf,bond,infra,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 05:30 UTC &mdash; <strong style="color:#f59e0b;">&#x26A1; Gate Stack Enforced + Weekly Real-Money Filter + PR Fixes + CI Waste Cut</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;">Comprehensive session delivering the <strong>money-maker-readyv2</strong> weekly filter, enabling 5 production gates, unblocking 3 open PRs, and cleaning up CI/security debt.</p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong style="color:#f59e0b;">Weekly real-money filter</strong> &mdash; <code>reports/weekly_filter_20260517T0447Z.md</code>: Kelly-sized position table for EQUITY (kimi, $738/pick, OOS WR=66.1%), COMMODITY (SHORT-only multi_asset_cot/copytrader, $500/pick, WR=77.4%), CRYPTO ELITE (7-source basket, $618/pick), ETF (paper-only until n&ge;100). Total max live exposure: 61.9% / $10k account.</li>
+          <li><strong style="color:#f59e0b;">5 production gates enabled</strong> in <code>alpha-engine-live.yml</code> + <code>smart-picks-tracker.yml</code>: M-034 (CRYPTO confidence-inversion, 0 false-rejects verified), PCG-5 (portfolio stack &mdash; regime/duplicate/concentration/profit-lock/correlation), M-042 (COMMODITY SHORT-only), M-041 (swarm single-tier gate), A1 meta-label shadow (AUC=0.5795 on 941 post-resolver-v2.1 picks &mdash; shadow only, not enforced).</li>
+          <li><strong style="color:#f59e0b;">PR fixes</strong> &mdash; #1121: 2 tests updated for LLM7.io keyless provider; #1124: AlphaVantage added as 3rd OHLCV failover (Tiingo&rarr;Polygon&rarr;AlphaVantage) + API keys wired in workflow; #1125: COMMODITY <code>direction=LONG</code>&rarr;<code>SHORT</code> corrected in GROK report (Comet audit verified multi_asset_cot LONG WR=0%).</li>
+          <li><strong style="color:#f59e0b;">CI waste &amp; security</strong> &mdash; Audit Drift Telemetry: hourly&rarr;every 6h (&minus;360 min/day); ML Discord Status cron suspended (webhook already off); DB Freshness Guardian pip cache added; hardcoded <code>MASSIVE_API_KEY</code>/<code>FMP_API_KEY</code> removed from deploy workflow, now from GitHub secrets.</li>
+          <li><strong style="color:#f59e0b;">Axis 4 registered</strong> in <code>tools/mutation_analysis.py</code>: ATR/volatility-normalization mutation candidates now surfaced in the 4-section autopsy output. BOND symbols expanded 8&rarr;14 (added JNK/SJNK/BKLN/TIP/MUB/IGIB). M-044 CRYPTO signal-age gate skeleton added.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">All commits to <code>main</code>. Meta-label enforcement review in 7 days after shadow log accumulation. ETF live sizing unlocks at n&ge;100 (est. 1&ndash;2 weeks). EQUITY OOS WR=66.1% (7 walk-forward folds) is the forward signal; historical dashboard WR=53.2% is pre-filter baseline.</p>
+      </div>
+    </div>
+
+    <!-- Update: May 17, 2026 ~17:00 UTC — Sessions Q/R/S: FOREX block, White's RC, COMMODITY floor, M-061 verdict -->
+    <div class="update-entry" style="--dot-color: #f472b6;" data-tags="forex,multi-asset-copytrader,whites-reality-check,spa-test,hansen,commodity,confidence-floor,hc-filter,m-061,m-063,m-065,dsr,pbo,money-ready,quality-gates,swarm-review,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 17:00 UTC &mdash; <strong style="color:#f472b6;">&#x1F4CA; Sessions Q/R/S: FOREX JPY-Cross Block + White&#x2019;s Reality Check + M-061 Unified Verdict</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;"><strong style="color:#f472b6;">M-063 &mdash; multi_asset_copytrader FOREX LONG direction block</strong> (commit <code>99a92d8d38</code>): LONG n=603, WR=10.9%, PF=0.140 driven by JPY-cross concentration (EURJPY WR=1.9%, USDJPY WR=3.0%). Non-JPY pairs show real edge (EURGBP PF=3.437, GBPUSD PF=2.449) but n too small to unlock. SHORT (n=93, WR=52.7%, PF=1.351) kept. Re-evaluate at n=150.</p>
+        <p style="margin:0 0 10px;"><strong style="color:#fbbf24;">M-065 &mdash; White&#x2019;s Reality Check / Hansen&#x2019;s SPA Test</strong> (<code>tools/whites_reality_check.py</code>, commit <code>915782926d</code>): Family-wise multiple-comparison correction across all 24 testable strategies. <strong>RC p=0.000, SPA p=0.000 &mdash; family-wide edge SURVIVES correction.</strong> 9/24 strategies pass SPA: <code>cot_positioning</code> (+3.28%/pick, n=134) and <code>cftc_cot_commercial_signal</code> (+2.97%/pick, n=131) confirmed genuine COMMODITY edge. Confirmed losers: <code>forex_carry_momentum</code>, <code>myfxbook_retail_contrarian</code>, <code>cta_cross_asset_tsmom</code>. &#xB1;5&#x3C3; winsorize sensitivity check confirms same 9 strategies pass &mdash; not driven by outliers.</p>
+        <p style="margin:0 0 10px;"><strong style="color:#34d399;">hc_filter.js Gate 7c &mdash; COMMODITY confidence floor</strong> (commit <code>e26a0fcad5</code>): Floor set at 0.55 (not 0.60) &mdash; cot_positioning emits confidence as low as 0.55; a 0.60 floor would cut 17.2% of picks with WR=80%/PF=4.94. Verified empirically from closed_picks.json. Sub-0.55 COMMODITY picks are now filtered.</p>
+        <p style="margin:0 0 10px;"><strong style="color:#a78bfa;">M-061 &mdash; money_ready_verdict()</strong> (<code>alpha_engine/money_ready_verdict.py</code>, commit <code>3498093cc2</code>): Unified DSR + PBO/CSCV + SPA verdict per asset class. Live: <strong>COMMODITY=MONEY_READY</strong> (n=354, WR=60.2%, PF=2.28, DSR=PASS, SPA=PASS); CRYPTO=WATCH (WR=66.6% but PF=0.76 below T2); FOREX=NOT_READY. 6 tests pass. CLI: <code>python alpha_engine/money_ready_verdict.py [--class X] [--json]</code></p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>M-062 confirmed already done</strong> &mdash; COT_PUBLICATION_LAG_DAYS=3 + _is_cot_row_public() guard in cot_positioning.py (line 45/283). No look-ahead bias. &bull; SPA report: <code>reports/whites_reality_check_2026-05-17.md</code> &bull; Winsorized sensitivity: <code>reports/whites_reality_check_winsorized_2026-05-17.md</code> &bull; 4848+6 tests pass.</p>
+      </div>
+    </div>
+
+    <!-- Update: May 17, 2026 ~10:00 UTC — CI failures fixed, EdgeConcentrator shipped, FOREX mutation analysis -->
+    <div class="update-entry" style="--dot-color: #6366f1;" data-tags="ci,crypto,forex,commodity,edge-concentrator,quality-gates,m-036,mutation-analysis,swarm-review,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 10:00 UTC &mdash; <strong style="color:#6366f1;">&#x1F6E1; CI Green: 4821 Tests Pass + EdgeConcentrator + FOREX Mutation Analysis</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 10px;"><strong>35 pre-existing CI failures</strong> fixed across three test files. Root causes: (1) M-036 gate hard-blocks <code>direction="BUY"</code> for CRYPTO (PF=0.38 vs LONG PF=3.14 &mdash; empirically verified); (2) new CRYPTO source-consensus floor requires <code>source_systems&ge;3</code>; (3) CRYPTO_HIGH_CONF_GUARD (threshold 0.90) is a separate gate from M-034 &mdash; isolated tests now target the right gate. Full suite: <strong>4821 passed, 0 failed</strong>.</p>
+        <p style="margin:0 0 10px;"><strong style="color:#a78bfa;">EdgeConcentrator shipped</strong> (<code>alpha_engine/edge_concentrator.py</code>) as opt-in sidecar (<code>EDGE_CONCENTRATOR_ENABLED=1</code>). 5-layer post-scoring gate: auto-pause (7-day rolling PF&lt;1.0), TTL capacity (max 3 concurrent), regime router (BEAR=SHORT-only), Spearman IC (20-day rolling), strategy tier (n&ge;20, WR&gt;50%, PF&gt;1.30). IC burn-in defaults to WARN+pass; set <code>IC_BURN_STRICT=1</code> for hard-block. Two toxic CRYPTO systems blocked: <code>spot_perp_basis_arb</code> (PF=0.62) and <code>super consensus</code> (WR=22.3%).</p>
+        <p style="margin:0 0 10px;"><strong style="color:#34d399;">FOREX Mutation Analysis</strong> complete (<code>reports/FOREX_mutation_analysis_2026_05_17.md</code>). Key finding: <strong>FOREX LONG WR=15.0%, PF=0.20</strong> (n=713) is the class killer; <strong>FOREX SHORT WR=60.3%, PF=1.74</strong> (n=219) is T2-grade. All major LONG losers already gated via BLOCKED_DIRECTION_TRIPLES + PERMANENTLY_KILLED_STRATEGIES. FOREX SHORT-only live flow now in effect &mdash; dashboard stats will improve as stale LONG picks expire.</p>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;"><strong>Also:</strong> PR #1125 opened to correct COMMODITY COT direction (SHORT not LONG per Grok Comet audit: COT SHORT WR=62.1%/PF=1.85 vs COT LONG WR=33%/PF=0.14). Swarm review (deepseek + kilo) validated all work. Session agentmemory updated.</p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~08:30 UTC -- ETF/Bond CI scanner pipeline fixed end-to-end + 6 undeclared deps -->
     <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="etf,bond,ci-pipeline,yfinance,requirements,failover,tiingo,polygon,llm7,oi-change,transcript-scanner,infra,goal-1,fix,feature" data-category="infra" data-types="fix,feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 08:30 UTC &mdash; <strong style="color:#22d3ee;">&#x1F527; ETF/Bond CI Scanner Pipeline Fixed End-to-End</strong></div>
@@ -344,7 +449,7 @@
 
     <!-- Update: May 17, 2026 ~05:40 UTC — M-046/M-047 gates + CRYPTO T1 certification + weekly filter -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="gates,commodity,crypto,equity,vix,kelly,weekly-filter,t1-certification,goal-1,swarm-review" data-category="trading" data-types="feature,documentation">
-      <div class="update-date">May 17, 2026 &mdash; 05:40 UTC &mdash; <strong style="color:#22c55e;">&#x1F6E1; 7 Gates + CRYPTO T1 + Weekly Filter</strong></div>
+      <div class="update-date">May 17, 2026 &mdash; LIVE (updated hourly)</div>
       <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
         <p style="margin:0 0 8px;"><strong style="color:#fbbf24;">Session deliverables (autonomous loop, swarm round 5 reviewed):</strong></p>
         <ul style="margin:0 0 10px;padding-left:18px;">
@@ -9308,10 +9413,10 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          Mar 11, 2026 &mdash; 04:57 PM EST | Hourly Portfolio Update
+          May 17, 2026 &mdash; 05:10 AM EST | Hourly Portfolio Update
         </h4>
-        <p><strong>27 active, 3 waiting</strong> | 28 open positions | 45 closed trades | W/L: 26/19 (58% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
-        <p><strong>Top 3:</strong> HTF Weekly Momentum (+1.02%), Consensus Plays (+0.77%), Proven Only (+0.68%)</p>
+        <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
+        <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
         <table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:0.88em;">
           <tr style="border-bottom:1px solid #2a2a3e;">
             <th style="text-align:left; padding:3px;">#</th>
@@ -9323,39 +9428,46 @@
             <th style="text-align:left; padding:3px;">Closed</th>
             <th style="text-align:left; padding:3px;">Status</th>
           </tr>
-          <tr><td>1</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+1.02%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>2</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.77%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.68%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>4</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.58%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>5</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>6</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>7</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.50%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>8</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.39%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>9</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.35%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>10</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>11</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>12</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.25%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>13</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>14</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>15</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>16</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.21%</strong></td><td>1</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>17</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.20%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>18</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.10%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>19</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>2</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>20</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>21</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.06%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>22</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>23</td><td><strong>Futures: Index & Commodities</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>24</td><td><strong>ETFs: Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>25</td><td><strong>Tournament: All Assets</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>26</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>27</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>28</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.28%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>29</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.31%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>30</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.37%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>1</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+1.43%</strong></td><td>0</td><td>17</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>2</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.61%</strong></td><td>2</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>3</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.37%</strong></td><td>0</td><td>22</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>4</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.11%</strong></td><td>3</td><td>22</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>5</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.11%</strong></td><td>1</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>6</td><td><strong>Tournament: All Assets</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>3</td><td>9</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>7</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>1</td><td>5</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>8</td><td><strong>High Consensus</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.05%</strong></td><td>1</td><td>19</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>9</td><td><strong>Futures: Index & Commodities</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>10</td><td><strong>ETFs: Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>11</td><td><strong>Golden Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>1</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>12</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.17%</strong></td><td>2</td><td>6</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>13</td><td><strong>Sentiment Divergence</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.21%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>14</td><td><strong>Small Position</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.27%</strong></td><td>2</td><td>12</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>15</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.32%</strong></td><td>2</td><td>8</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>16</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#ef4444"><strong>-0.34%</strong></td><td>1</td><td>11</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>17</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-0.35%</strong></td><td>1</td><td>13</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>18</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#ef4444"><strong>-0.36%</strong></td><td>1</td><td>18</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>19</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444"><strong>-0.39%</strong></td><td>0</td><td>23</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>20</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#ef4444"><strong>-0.46%</strong></td><td>2</td><td>9</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>21</td><td><strong>Regime Filtered</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.51%</strong></td><td>0</td><td>15</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>22</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-1.54%</strong></td><td>3</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>23</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-1.66%</strong></td><td>4</td><td>11</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>24</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-1.80%</strong></td><td>1</td><td>27</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>25</td><td><strong>Basis & Carry</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-1.87%</strong></td><td>2</td><td>10</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>26</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-2.01%</strong></td><td>2</td><td>29</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>27</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-2.35%</strong></td><td>2</td><td>6</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>28</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444"><strong>-2.56%</strong></td><td>3</td><td>26</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>29</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-2.84%</strong></td><td>1</td><td>25</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>30</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-3.74%</strong></td><td>2</td><td>38</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>31</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#ef4444"><strong>-3.75%</strong></td><td>1</td><td>13</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>32</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-3.88%</strong></td><td>1</td><td>29</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>33</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-3.96%</strong></td><td>2</td><td>31</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>34</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-4.27%</strong></td><td>2</td><td>28</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>35</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-4.41%</strong></td><td>2</td><td>30</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>36</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-4.76%</strong></td><td>3</td><td>17</td><td style="color:#22c55e">ACTIVE</td></tr>
         </table>
-        <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $670,678.30. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
+        <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -9804,43 +9916,49 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated Mar 11, 04:57 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 17, 05:10 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
             <th>#</th><th>Portfolio</th><th>Type</th><th>Capital</th><th>P&amp;L%</th>
             <th>Open</th><th>Closed</th><th>Status</th>
           </tr>
-          <tr><td>1</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+1.02%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>2</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.77%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>3</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.68%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>4</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.58%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>5</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>6</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.51%</strong></td><td>3</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>7</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.50%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>8</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.39%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>9</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.35%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>10</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>11</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.28%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>12</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.25%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>13</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.23%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>14</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>2</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>15</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.22%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>16</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.21%</strong></td><td>1</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>17</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.20%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>18</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.10%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>19</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>2</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>20</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#22c55e"><strong>+0.07%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>21</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#22c55e"><strong>+0.06%</strong></td><td>0</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>22</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>23</td><td><strong>Futures: Index & Commodities</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>24</td><td><strong>ETFs: Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
-          <tr><td>25</td><td><strong>Tournament: All Assets</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>1</td><td>0</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>26</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#ef4444"><strong>-0.05%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>27</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.08%</strong></td><td>0</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>28</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.28%</strong></td><td>1</td><td>2</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>29</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.31%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
-          <tr><td>30</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.37%</strong></td><td>2</td><td>1</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>1</td><td><strong>Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+1.43%</strong></td><td>0</td><td>17</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>2</td><td><strong>Beaten Majors Long-Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.61%</strong></td><td>2</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>3</td><td><strong>Claude's Best</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.37%</strong></td><td>0</td><td>22</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>4</td><td><strong>Momentum Riders</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.11%</strong></td><td>3</td><td>22</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>5</td><td><strong>Relative Strength Recovery</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.11%</strong></td><td>1</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>6</td><td><strong>Tournament: All Assets</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>3</td><td>9</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>7</td><td><strong>Fear & Greed Contrarian</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#22c55e"><strong>+0.09%</strong></td><td>1</td><td>5</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>8</td><td><strong>High Consensus</strong></td><td>Signal</td><td>$10K</td><td style="color:#22c55e"><strong>+0.05%</strong></td><td>1</td><td>19</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>9</td><td><strong>Futures: Index & Commodities</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>10</td><td><strong>ETFs: Sector Rotation</strong></td><td>Signal</td><td>$10K</td><td style="color:inherit"><strong>+0.00%</strong></td><td>0</td><td>0</td><td style="color:#eab308">WAITING</td></tr>
+          <tr><td>11</td><td><strong>Golden Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.03%</strong></td><td>1</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>12</td><td><strong>Stocks: Best Picks</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.17%</strong></td><td>2</td><td>6</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>13</td><td><strong>Sentiment Divergence</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.21%</strong></td><td>0</td><td>3</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>14</td><td><strong>Small Position</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.27%</strong></td><td>2</td><td>12</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>15</td><td><strong>Forex: Carry & Momentum</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-0.32%</strong></td><td>2</td><td>8</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>16</td><td><strong>HTF Weekly Momentum</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#ef4444"><strong>-0.34%</strong></td><td>1</td><td>11</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>17</td><td><strong>RSI Capitulation Sniper</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-0.35%</strong></td><td>1</td><td>13</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>18</td><td><strong>Hoffman Elite Combo</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#ef4444"><strong>-0.36%</strong></td><td>1</td><td>18</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>19</td><td><strong>Prop: Conservative</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444"><strong>-0.39%</strong></td><td>0</td><td>23</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>20</td><td><strong>Prop: Swing Trader</strong></td><td style="color:#eab308">Prop</td><td>$200K</td><td style="color:#ef4444"><strong>-0.46%</strong></td><td>2</td><td>9</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>21</td><td><strong>Regime Filtered</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-0.51%</strong></td><td>0</td><td>15</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>22</td><td><strong>Stocks: Short-Term Reversal</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-1.54%</strong></td><td>3</td><td>4</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>23</td><td><strong>Multi-Asset: Diversified</strong></td><td style="color:#a78bfa">Non-Crypto</td><td>$10K</td><td style="color:#ef4444"><strong>-1.66%</strong></td><td>4</td><td>11</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>24</td><td><strong>Proven Only</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-1.80%</strong></td><td>1</td><td>27</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>25</td><td><strong>Basis & Carry</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-1.87%</strong></td><td>2</td><td>10</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>26</td><td><strong>Regime Aligned</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-2.01%</strong></td><td>2</td><td>29</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>27</td><td><strong>Deep Drawdown DCA</strong></td><td style="color:#06b6d4">Deep Value</td><td>$10K</td><td style="color:#ef4444"><strong>-2.35%</strong></td><td>2</td><td>6</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>28</td><td><strong>Prop: Aggressive</strong></td><td style="color:#eab308">Prop</td><td>$100K</td><td style="color:#ef4444"><strong>-2.56%</strong></td><td>3</td><td>26</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>29</td><td><strong>Consensus Plays</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-2.84%</strong></td><td>1</td><td>25</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>30</td><td><strong>Fresh Signals</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-3.74%</strong></td><td>2</td><td>38</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>31</td><td><strong>HTF Trend Follower</strong></td><td style="color:#f97316">HTF</td><td>$10K</td><td style="color:#ef4444"><strong>-3.75%</strong></td><td>1</td><td>13</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>32</td><td><strong>High Conviction</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-3.88%</strong></td><td>1</td><td>29</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>33</td><td><strong>Contrarian</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-3.96%</strong></td><td>2</td><td>31</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>34</td><td><strong>Score Leaders</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-4.27%</strong></td><td>2</td><td>28</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>35</td><td><strong>Anti-Meme</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-4.41%</strong></td><td>2</td><td>30</td><td style="color:#22c55e">ACTIVE</td></tr>
+          <tr><td>36</td><td><strong>R:R Kings</strong></td><td>Signal</td><td>$10K</td><td style="color:#ef4444"><strong>-4.76%</strong></td><td>3</td><td>17</td><td style="color:#22c55e">ACTIVE</td></tr>
         </table>
         <p><em>Honest assessment (CORRECTED): After removing all synthetic/stale data, returns range from -0.23% to +3.40%. RSI Capitulation leads at +3.40%. Most portfolios show small gains (+0.3% to +1.5%). Two are slightly underwater. No portfolio has blown since the data cleanup. Win rate across all clean closed trades: 100% (33 wins, 0 losses — but small sample size, all within hours).</em></p>
 

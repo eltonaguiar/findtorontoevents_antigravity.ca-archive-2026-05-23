@@ -77,6 +77,36 @@ class TestExtractJson:
     def test_returns_none_on_empty(self):
         assert _extract_json("") is None
 
+    def test_extracts_json_after_prose_preamble(self):
+        # Swarm Q4 live validation (2026-05-17): prose before the fence must not
+        # prevent JSON extraction. Real engine responses often prepend explanatory
+        # text before the code block.
+        text = (
+            "Here is my analysis of the findings:\n\n"
+            "The strategy shows a clear edge in the COMMODITY space.\n\n"
+            "```json\n"
+            '[{"system": "cot_positioning", "verdict": "MONEY_READY"}]\n'
+            "```"
+        )
+        result = _extract_json(text)
+        assert result == [{"system": "cot_positioning", "verdict": "MONEY_READY"}]
+
+    def test_extracts_nested_json_object_after_preamble(self):
+        text = (
+            "Based on my review:\n\n"
+            "```json\n"
+            '{"verdict": "DONE", "summary": "all gates pass"}\n'
+            "```"
+        )
+        result = _extract_json(text)
+        assert result == {"verdict": "DONE", "summary": "all gates pass"}
+
+    def test_fenced_block_wins_over_bare_object_in_preamble(self):
+        # When there's a bare {..} in prose AND a fenced block, prefer the fence.
+        text = 'This is bad json {garbage} below is the real payload\n```json\n{"ok": true}\n```'
+        result = _extract_json(text)
+        assert result == {"ok": True}
+
 
 # ---------------------------------------------------------------------------
 # LLM path

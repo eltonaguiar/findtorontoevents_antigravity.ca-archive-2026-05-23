@@ -39,6 +39,18 @@ except Exception:  # pragma: no cover - optional import
     def load_risk_policy(*args, **kwargs):
         return {}
 
+try:
+    from alpha_engine.money_ready_verdict import money_ready_verdict as _money_ready_verdict
+    _HAS_MONEY_READY = True
+except Exception:  # pragma: no cover - optional import
+    _HAS_MONEY_READY = False
+
+try:
+    from tools.pending_spa_scan import scan_pending_spa as _scan_pending_spa
+    _HAS_PENDING_SPA = True
+except Exception:  # pragma: no cover - optional import
+    _HAS_PENDING_SPA = False
+
 from audit_trail.pnl_ingest_sanity import clamp_pnl_pct_for_pick
 
 # Cross-AI PR review (2026-04-28) HIGH cleanup item: the canonical
@@ -5547,6 +5559,19 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
         # PF<1.0 means gross losses exceed gross wins; never allow sizing
         # regardless of "watch" status (2026-05-15, M-048 FOREX cold-start gap).
         sizing_allowed = status in ("stable", "watch") and (pf is None or pf >= 1.0)
+        # COMMODITY headline PF (7.71 @ WR 85.5%) is a COT/CT=F over-emission
+        # + leakage artifact: CT=F is COMMODITY_BLACKLIST (Phase 2-D kill), COT
+        # edge is leakage-falsified. _build_readiness_payload already forces
+        # MONITORING via COMMODITY_FORCE_MONITOR; mirror that guard onto the
+        # raw asset_class_health dict so direct consumers (template.html,
+        # hc_filter.js, sizers) cannot read sizing_allowed=True off a phantom
+        # edge. Override: COMMODITY_FORCE_MONITOR=0 disables (default ON=safe).
+        if ac == "COMMODITY":
+            _cmod_guard = os.environ.get("COMMODITY_FORCE_MONITOR", "1") not in (
+                "0", "false", "FALSE", "False"
+            )
+            if _cmod_guard:
+                sizing_allowed = False
         out[ac] = {
             "status": status,
             "sample_tier": sample_tier,
@@ -14305,6 +14330,28 @@ def generate():
     _etf_blacklist_active = (
         os.environ.get("ETF_IWM_GLD_KILL_DISABLED", "0") != "1"
     )
+    # 2026-05-17 P0: PERMANENTLY_KILLED_STRATEGIES (e.g. quan_engine /
+    # quan_engine_scalp / quan_engine_position) are documented dead strategies
+    # that passes_active_gate blocks at emit-time. Their historical resolved
+    # rows (quan_engine alone = ~5.9k closed picks @ PF 0.38, 70% of the
+    # CRYPTO ledger) still polluted asset_class_health, dragging the CRYPTO
+    # verdict aggregate down to a quan_engine-weighted average. The existing
+    # BLOCKED_SOURCE_SYSTEMS filter (below) only checks source_system; the
+    # quan_engine family is killed at the STRATEGY level, so it slipped
+    # through. Honour the existing kill in the verdict aggregate too.
+    # Rollback: KILLED_STRATEGY_AGG_EXCLUDE_DISABLED=1.
+    _killed_strat_excl_active = (
+        os.environ.get("KILLED_STRATEGY_AGG_EXCLUDE_DISABLED", "0") != "1"
+    )
+    _killed_strat_lower: set = set()
+    if _killed_strat_excl_active:
+        try:
+            from audit_trail.quality_gates import PERMANENTLY_KILLED_STRATEGIES
+            _killed_strat_lower = {
+                str(s).lower() for s in PERMANENTLY_KILLED_STRATEGIES
+            }
+        except Exception:
+            _killed_strat_lower = set()
     for p in active + closed:
         if is_corrupted_outcome_row(p):
             continue
@@ -14330,6 +14377,16 @@ def generate():
         # passes_active_gate blocks them from NEW picks, but their historical
         # resolved trades still polluted this verdict aggregate. Exclude them.
         if BLOCKED_SOURCE_SYSTEMS and str(p.get("source_system") or "") in BLOCKED_SOURCE_SYSTEMS:
+            continue
+        # 2026-05-17 P0: also drop rows whose strategy OR source_system is in
+        # PERMANENTLY_KILLED_STRATEGIES (quan_engine family etc.). Killed at
+        # the strategy level, so BLOCKED_SOURCE_SYSTEMS (source-keyed) missed
+        # them — they were silently inflating the closed-row count and
+        # dragging the verdict aggregate.
+        if _killed_strat_lower and (
+            str(p.get("strategy") or "").lower() in _killed_strat_lower
+            or str(p.get("source_system") or "").lower() in _killed_strat_lower
+        ):
             continue
         if ac not in ac_breakdown:
             ac_breakdown[ac] = {
@@ -15885,6 +15942,16 @@ def generate():
         "verified_alpha": verified_alpha_summary,
         "research_reports": research_reports,
         "pcg5_shadow_summary": _pcg5_shadow_summary,
+
+        # ── M-061: Statistical readiness (DSR + PBO + SPA per class) ──
+        # Richer than M-031 readiness: uses actual pick-level returns for
+        # Deflated Sharpe Ratio, Probability of Backtest Overfitting, and
+        # Stochastic Permutation test. Fail-open: {} when numpy unavailable.
+        "money_ready_verdicts": _money_ready_verdict() if _HAS_MONEY_READY else {},
+        # ── Pre-SPA governance: strategies with 5≤n<20 (below SPA testability) ──
+        # Surfaces early warning alerts before SPA can formally decide.
+        # Fail-open: {} when tools.pending_spa_scan unavailable.
+        "pending_spa_alerts": _scan_pending_spa() if _HAS_PENDING_SPA else {},
     }
 
     # Write payload

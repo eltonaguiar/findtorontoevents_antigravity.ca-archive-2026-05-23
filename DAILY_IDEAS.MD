@@ -1637,3 +1637,45 @@ Full details, free API table, world-class gap matrix, and verification checklist
 
 All changes keep the "75/75 quality_gates + live dashboard_generator run + per-class PF uplift" bar. Goal remains: profitable predictions with positive profit factor **per asset class** via statistical edge that beats costs.
 
+
+## 2026-05-17 — Session V: /audit verdict de-contamination + canonical PF registry (PRs #1150-1152)
+
+Strategic repo assessment found the root blocker is not strategy edge but the
+**measurement layer**: the `/audit` `asset_class_health` verdict recomputes
+PF/WR inside `dashboard_generator.py` with no independent cross-check, and was
+systematically inflated.
+
+Shipped:
+- **PR #1150** — COMMODITY `sizing_allowed` forced `false` (headline PF 7.71 is
+  the CT=F/COT leak); `PERMANENTLY_KILLED_STRATEGIES` (quan_engine family, ~70%
+  of the CRYPTO ledger @ PF 0.38) excluded from the verdict aggregate.
+- **PR #1151** — `build_pf_registry.py` ingests the full 32-ledger source set,
+  dedups re-emissions (~41% dup rate), exposes `by_asset_class_policy_clean`;
+  `reconcile_pf_registry.py` cross-checks registry vs verdict, exits 2 on
+  divergence.
+- **PR #1152** — both wired into the hourly `audit-dashboard.yml` pipeline.
+
+Reconciliation result — 6/9 classes diverge. Canonical (policy-clean) PF:
+COMMODITY 1.25 (tile 7.71), CRYPTO 1.24 (tile 1.33), EQUITY 0.74 (tile 1.65),
+FOREX 0.36 (tile 0.85). **Every class is sub- or near-floor.** No class is
+real-money ready; the registry, not the tile, is verdict-grade.
+
+### IDEA-V1: M-067 — generator reads the registry (swarm-planned)
+
+Make `asset_class_health` READ `pf_registry.json` instead of recomputing, so
+the two cannot diverge. Planned by a 3-agent swarm (investigator: 64 consumer
+refs; Plan agent: 6-task design; red-team: 10-risk register). Must-fix risks:
+slippage-honesty (registry PF is gross — gross-as-verdict flips COMMODITY from
+loser to winner), registry never committed, staleness detection, live-sizing
+reaction to PF/n shifts. Full plan: `MASTER_ACTION_PLAN_2026-05-15.md` §25.
+
+### IDEA-V2: external-AI roadmap convergence trap — STOP the intake
+
+8 external-AI "real-money roadmaps" (Ernie, GLM, MiMo, Sauna, Sonnet-4.6,
+ppl-sonar, Grok-4.2, ChatGPT-o3, gpt-5-search) all audited the PUBLIC dashboard
+surface, not the repo, and invented the same false gaps (no execution/risk/
+kill-switch/regime layer — all exist). Lesson: N AIs reading the same surface
+≠ verification. Library shopping-lists (vectorbt/ccxt/Riskfolio/Prefect) miss
+the point — the blocker is a corrupted ledger, not missing libraries. Stop the
+roadmap-review cycle; the genuine items (White's Reality Check M-065, CIRO
+M-066) are already captured.

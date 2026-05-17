@@ -537,6 +537,18 @@ jobs:
           python -m audit_trail.dashboard_generator
           python -m audit_dashboard.blueprint_generator
 
+      - name: Rebuild canonical PF registry + reconcile vs /audit verdict
+        # A8 / Move #1: build_pf_registry.py is the single-source-of-truth PF
+        # ledger (deduped, policy-clean). reconcile_pf_registry.py cross-checks
+        # it against the freshly-generated asset_class_health and exits 2 on
+        # divergence. NON-BLOCKING for now (continue-on-error) — the divergence
+        # table is surfaced in the CI log so drift is visible; flip to a hard
+        # gate once the verdict surface and the registry agree.
+        continue-on-error: true
+        run: |
+          python tools/build_pf_registry.py
+          python tools/reconcile_pf_registry.py || echo "PF reconciliation divergence — see table above (non-fatal until verdict aligns)"
+
       - name: Validate per-asset quality gates
         env:
           QUALITY_GATE_MODE: ${{ vars.QUALITY_GATE_MODE || 'warn' }}
