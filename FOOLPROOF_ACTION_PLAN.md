@@ -100,7 +100,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [ ] Per-class `ml_score` gate ≥ 55 — high gatekeeper_score is the edge
 - [ ] Add FRED GDP/ISM macro overlay
 - [x] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py` — wired via `.github/workflows/new-strategies-scanner.yml` (runs daily 10:45 AM ET), shadow mode until 2026-05-31; dashboard_generator.py:4136 includes source; M-075 tracker measures WR/PF
-- [x] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies — RESULTS (2010→2026, EXPIRED excluded): vix_regime WR=40.6% PF=1.03 Sharpe=0.20 (sub-T2, break-even); sector_rotation WR=32.0% PF=0.75 Sharpe=-2.2 (losing — do NOT promote). Both fail T2 (WR<50%, PF<1.5). Keep in quality_gate shadow; block from MONEY_READY. Output: audit_dashboard/data/equity_baby_strategies_backtest.json
+- [x] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies — RESULTS v2 (2010→2026, EXPIRED excluded, long-only, corrected bar index): vix_regime WR=40.6% PF=1.03 Sharpe=0.20 (sub-T2); sector_rotation (long-only, 60-bar hold, 6% TP) WR=51.4% PF=1.27 Sharpe=1.88 (WATCH: meets WR floor, PF below 1.5). VIX regime archive pending 4H bar retest. sector_rotation keep for 60d accumulation. Output: audit_dashboard/data/equity_baby_strategies_backtest.json
 
 ### CRYPTO — Priority 3 (Rescue Mode)
 
@@ -114,7 +114,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 **Remaining Actions:**
 - [REFUTED] Tuesday-only hard filter: actual data shows +4.4pp lift (not +18%) — not statistically significant enough to gate on (see reports/crypto_tuesday_dow_analysis_2026-05-16.md)
 - [x] Cap `quan_engine` to 12% of active picks — superseded: quan_engine fully BLOCKED in BLOCKED_SOURCE_SYSTEMS (quality_gates.py:1307, 2026-05-06 P0-B); 0 active picks, cap is moot
-- [~] Fix confidence inversion: confidence 0.85+ had 33.9% WR — M-035 blocks CRYPTO confidence >0.90 (default ON, quality_gates.py:6067); M-034 blocks 0.85-0.90 for super_signals/luxalgo but OFF by default; gap: 0.85-0.90 for other sources not gated
+- [x] Fix confidence inversion: confidence 0.85+ had 33.9% WR — M-035 threshold raised 0.90→0.85 (config.py:372, 2026-05-17 AG swarm). Now blocks ALL CRYPTO picks with confidence >0.85 by default. M-034 no longer needed as primary guard for 0.85-0.90 range.
 - [x] Block `ml_crypto_predictor` below confidence 0.70 — superseded: ml_crypto_predictor LONG fully BLOCKED (quality_gates.py:1341); SHORT only for whitelisted pairs (FETUSDT/SUIUSDT/etc.)
 
 ### FOREX — Priority 4

@@ -368,8 +368,11 @@ MIN_CLOSED_TRADES = 10     # Was 50 — too strict for newer sources (2026-05-01
 # P0 CRYPTO hard-gate thresholds (expert feedback 2026-05-17)
 # All three are env-var overridable at admission time.
 # ---------------------------------------------------------------------------
-# M-035: confidence > 0.90 = overfit cliff (WR=14.4% empirical)
-CRYPTO_MAX_CONFIDENCE = 0.90
+# M-035: confidence > 0.85 = inversion zone (WR drops below 40% empirically).
+# Raised from 0.90→0.85 (2026-05-17 AG swarm recommendation) to close the gap
+# previously left open between M-034 (0.85-0.90, OFF) and M-035 (0.90, ON).
+# M-034 is no longer needed as the sole guard for 0.85-0.90 since M-035 now covers it.
+CRYPTO_MAX_CONFIDENCE = 0.85
 
 # M-036: direction="BUY" is anti-predictive for CRYPTO (PF=0.38 / WR=28.9%)
 # Only LONG / SHORT are valid directional values for CRYPTO picks.

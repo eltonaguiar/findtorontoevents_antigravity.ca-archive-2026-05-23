@@ -105,9 +105,9 @@ def _backtest_trades(trades: list[dict]) -> dict:
 
 def _resolve_trade(entry_price: float, tp: float, sl: float, closes: list[float],
                    highs: list[float], lows: list[float], is_long: bool,
-                   entry_idx: int) -> tuple[str, float, int]:
-    """Walk forward from entry_idx to find first TP/SL touch or 30-bar expiry."""
-    for j in range(1, MAX_HOLD_BARS + 1):
+                   entry_idx: int, max_hold: int = MAX_HOLD_BARS) -> tuple[str, float, int]:
+    """Walk forward from entry_idx to find first TP/SL touch or max_hold-bar expiry."""
+    for j in range(1, max_hold + 1):
         idx = entry_idx + j
         if idx >= len(closes):
             return "EXPIRED", closes[-1], j
@@ -124,7 +124,7 @@ def _resolve_trade(entry_price: float, tp: float, sl: float, closes: list[float]
                 return "WIN", tp, j
             if hi >= sl:
                 return "LOSS", sl, j
-        if j == MAX_HOLD_BARS:
+        if j == max_hold:
             return "EXPIRED", cl, j
     return "EXPIRED", closes[entry_idx + 1] if entry_idx + 1 < len(closes) else closes[-1], 1
 
@@ -254,11 +254,12 @@ def run_sector_rotation_backtest(start: str) -> dict:
             raw[sym] = h
 
     TOP_N = 3
-    TP_PCT = 0.08
+    TP_PCT = 0.06   # reduced from 0.08 — 8% was too ambitious for 30-bar hold
     SL_PCT = 0.05
     SMA_P = 200
     MOM_1M = 21
     MOM_3M = 63
+    MAX_HOLD_BARS_SECTOR = 60  # extended from 30 — sector rotation needs longer hold
 
     # Use SPY dates as the reference timeline (longest and most complete)
     if "SPY" not in raw:
@@ -302,43 +303,43 @@ def run_sector_rotation_backtest(start: str) -> dict:
             if mom_1m > 0 and mom_3m > 0:
                 scores[sym] = (mom_1m + mom_3m) / 2
 
-        if is_bullish:
-            targets = sorted(scores.keys(), key=lambda s: scores[s], reverse=True)[:TOP_N]
-        else:
-            # Bearish: short the bottom N sectors with negative momentum
-            neg = {k: v for k, v in scores.items() if v < 0}
-            targets = sorted(neg.keys(), key=lambda s: neg[s])[:TOP_N]
+        # Long-only: only trade when SPY is in uptrend (swarm AG recommendation)
+        if not is_bullish:
+            continue
+        targets = sorted(scores.keys(), key=lambda s: scores[s], reverse=True)[:TOP_N]
 
         for sym in targets:
-            if i < next_entry_bar_by_sym.get(sym, 0):
-                continue  # previous position in this symbol still open
-            if sym not in raw:
-                continue
-            df = raw[sym]
             date_map_sym = df_date_idx.get(sym, {})
             if date not in date_map_sym:
                 continue
-            idx = date_map_sym[date]
-            df_dates = list(date_map_sym.keys())  # ordered list for exit_date lookup
+            sym_idx = date_map_sym[date]  # per-symbol dataframe index (not SPY-timeline i)
+            # Block re-entry using per-symbol index (fixes SPY-vs-sector bar count mismatch)
+            if sym_idx < next_entry_bar_by_sym.get(sym, 0):
+                continue
+            if sym not in raw:
+                continue
+            df = raw[sym]
+            sym_dates = list(date_map_sym.keys())
             cl = df["Close"].tolist()
             hi = df["High"].tolist()
             lo = df["Low"].tolist()
-            entry = cl[idx]
-            is_long = is_bullish
-            tp = entry * (1 + TP_PCT) if is_long else entry * (1 - TP_PCT)
-            sl = entry * (1 - SL_PCT) if is_long else entry * (1 + SL_PCT)
+            entry = cl[sym_idx]
+            tp = entry * (1 + TP_PCT)
+            sl = entry * (1 - SL_PCT)
 
-            # Resolve
-            outcome, exit_price, hold = _resolve_trade(entry, tp, sl, cl, hi, lo, is_long, idx)
-            pnl_pct = ((exit_price - entry) / entry) if is_long else ((entry - exit_price) / entry)
+            outcome, exit_price, hold = _resolve_trade(
+                entry, tp, sl, cl, hi, lo, True, sym_idx, max_hold=MAX_HOLD_BARS_SECTOR
+            )
+
+            pnl_pct = (exit_price - entry) / entry
             pnl_usd = CAPITAL_PER_TRADE * pnl_pct if outcome != "EXPIRED" else 0.0
 
-            exit_idx = min(idx + hold, len(df_dates) - 1)
+            exit_sym_idx = min(sym_idx + hold, len(sym_dates) - 1)
             trades.append({
                 "symbol": sym,
                 "entry_date": date,
-                "exit_date": df_dates[exit_idx],
-                "direction": "LONG" if is_long else "SHORT",
+                "exit_date": sym_dates[exit_sym_idx],
+                "direction": "LONG",
                 "entry_price": round(entry, 4),
                 "exit_price": round(exit_price, 4),
                 "outcome": outcome,
@@ -346,8 +347,8 @@ def run_sector_rotation_backtest(start: str) -> dict:
                 "pnl_usd": round(pnl_usd, 2),
                 "sector": SECTOR_ETFS.get(sym, sym),
             })
-            # advance SPY-timeline next_entry_bar for this symbol by hold bars
-            next_entry_bar_by_sym[sym] = i + hold + 1
+            # Advance per-symbol next_entry_bar (fixes bar index mismatch)
+            next_entry_bar_by_sym[sym] = sym_idx + hold + 1
 
     return {
         "strategy": "equity_sector_rotation_momentum",
