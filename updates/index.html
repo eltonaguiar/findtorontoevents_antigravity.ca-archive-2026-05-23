@@ -117,6 +117,24 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 17, 2026 — Session AC: M-074 DXY inverse booster for COMMODITY -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="dxy,commodity,score-booster,usd,inverse-correlation,m-074,goal-1,feature,wiring" data-category="trading" data-types="feature,wiring">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; <strong style="color:#f59e0b;">&#x1F4C8; Session AC: M-074 DXY Inverse Booster for COMMODITY Picks</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p>Wired USD-inverse score adjustment for COMMODITY picks (<code>alpha_engine/dxy_booster.py</code>).
+        When DXY (US Dollar Index) trends below its 20-day SMA with negative 5-day momentum (USD weakening),
+        COMMODITY LONG picks receive a +6 score boost — consistent with Gorton &amp; Rouwenhorst (2006) and IMF commodity price research.
+        When DXY is strengthening (above SMA20, 5d &gt;+0.5%), LONG picks are penalized −3 and SHORT picks boosted +4.</p>
+        <ul>
+          <li><strong>dxy_booster.py</strong>: <code>dxy_score_adjustment(pick)</code> — COMMODITY-only, fail-open, kill-switch via <code>DXY_BOOSTER_DISABLED=1</code></li>
+          <li><strong>dxy_state_updater.py</strong>: fetches <code>DX-Y.NYB</code> via yfinance, computes SMA20 + 5d momentum, writes <code>alpha_engine/data/dxy_state.json</code></li>
+          <li><strong>dxy-state-update.yml</strong>: daily GH Actions workflow at 13:30 UTC (9:30 AM ET) Mon-Fri</li>
+          <li><strong>Current state (2026-05-17)</strong>: DXY=99.270, SMA20=98.430, 5d=+1.46% → STRONG (LONG penalty active)</li>
+          <li>25/25 tests pass; stale-state threshold 26h tolerates one missed daily run</li>
+        </ul>
+        <p>Source: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity/tree/main/alpha_engine/dxy_booster.py" style="color:#f59e0b;">alpha_engine/dxy_booster.py</a></p>
+      </div>
+    </div>
     <!-- Update: May 17, 2026 ~24:00 UTC — Session AA: M-073 btc_hour_filter wiring + banner corrections -->
     <div class="update-entry" style="--dot-color: #34d399;" data-tags="btc,hour-filter,score-booster,commodity,crypto,banner,money-ready,m-073,circuit-breaker,realized-wr,slippage,goal-1,fix,wiring" data-category="trading" data-types="fix,wiring">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 24:00 UTC &mdash; <strong style="color:#34d399;">&#x1F527; Session AA: M-073 btc_hour_filter Wiring + Dashboard Banner Corrections</strong></div>

@@ -949,6 +949,28 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
         log.info("CRYPTO hour filter: %d picks adjusted (death-zone penalty or 22-UTC boost)",
                  hour_filter_adjusted)
 
+    # ── COMMODITY DXY inverse booster (2026-05-17, M-074) ──
+    # When USD is weakening (DXY below 20-day SMA and 5d change <-0.5%),
+    # COMMODITY LONG picks get +6 score boost (Gorton/Rouwenhorst 2006).
+    # When USD is strengthening, LONG picks get -3 and SHORT picks get +4.
+    # State file: alpha_engine/data/dxy_state.json (updated daily by dxy_state_updater.py).
+    # Kill-switch: DXY_BOOSTER_DISABLED=1
+    dxy_adjusted = 0
+    try:
+        from alpha_engine.dxy_booster import dxy_score_adjustment
+        for pick in active_picks:
+            adj = dxy_score_adjustment(pick)
+            if adj != 0:
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, int(old + adj))
+                pick.setdefault("_penalties", [])
+                pick["_penalties"].append(f"dxy_inverse({adj:+d})")
+                dxy_adjusted += 1
+    except ImportError:
+        log.warning("dxy_booster not importable — skipping COMMODITY DXY adjustment")
+    if dxy_adjusted:
+        log.info("COMMODITY DXY booster: %d picks adjusted", dxy_adjusted)
+
     # ── Overconfidence-score decay (P2, 2026-05-16; A/B harness A2, 2026-05-17) ──
     # Decays the score excess above 80 (non-ergodic cumulative-PnL trap).
     # Modes: OVERCONFIDENCE_DECAY=1 (A/B split, default) / 0 (kill-switch off).
