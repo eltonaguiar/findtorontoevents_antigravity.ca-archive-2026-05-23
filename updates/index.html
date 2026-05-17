@@ -118,6 +118,22 @@
 
   <div class="container" id="updatesContainer">
 
+    <!-- Update: May 17, 2026 ~19:30 UTC — PEAD Equity shadow validation started, review gate 2026-06-14 -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="pead,equity,shadow-validation,review-gate,production-scanner,goal-1,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 19:30 UTC &mdash; <strong style="color:#a78bfa;">&#x23F3; PEAD Equity Shadow Validation Started &mdash; Review Gate: 2026-06-14</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Status: <span style="color:#fbbf24;">SHADOW MODE — do NOT set <code>PEAD_EQUITY_ENABLED=1</code> in prod until review gate passes.</span></strong></p>
+        <ul style="margin:0 0 10px;padding-left:20px;">
+          <li><strong>Strategy:</strong> PEAD (Post-Earnings Announcement Drift) — 2-day post-earnings drift, EQUITY top-100 universe. OOS walkforward: WR=62.2%, 8/8 folds consistent, T2 WF-VERIFIED.</li>
+          <li><strong>Wired as opt-in sidecar</strong> in <code>alpha_engine/production_scanner.py</code> (line ~3928). Shadow signals log to <code>data/pead_shadow_log.jsonl</code> but are NOT added to <code>active_picks.json</code>.</li>
+          <li><strong>Promotion criteria:</strong> ≥100 shadow picks AND paper PF ≥ 1.5 AND WR ≥ 50% over ≥4 weeks of live data.</li>
+          <li><strong>Review date: 2026-06-14.</strong> A scheduled Claude Code job will fire on that date to audit shadow log results and decide: promote to live, extend shadow period, or kill.</li>
+          <li><strong>Kill-switch:</strong> <code>PEAD_EQUITY_ENABLED=0</code> (default — production is safe). Enable shadow logging only: <code>PEAD_EQUITY_ENABLED=1</code> in a non-prod environment.</li>
+        </ul>
+        <p style="margin:0;color:#9ca3af;font-size:0.88em;">Ref: <code>reports/equity_walkforward_validation_2026-05-16.md</code> &bull; <code>alpha_engine/production_scanner.py:3928</code> &bull; Scheduled review: <strong>2026-06-14 ~09:23 local</strong></p>
+      </div>
+    </div>
+
     <!-- Update: May 17, 2026 ~18:30 UTC — Session V: PF registry de-contamination, /audit verdict reconciliation -->
     <div class="update-entry" style="--dot-color: #10b981;" data-tags="pf-registry,asset-class-health,reconciliation,commodity,crypto,quan-engine,sizing-guard,canonical-ledger,m-067,swarm-plan,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; 18:30 UTC &mdash; <strong style="color:#10b981;">&#x1F9EE; Session V: /audit Verdict De-Contaminated &mdash; Canonical PF Registry + Reconciliation Gate</strong></div>

@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T09:51:55Z",
+    "last_updated": "2026-05-17T10:01:36Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -472,6 +472,28 @@
         "unknown"
       ],
       "status": "active"
+    },
+    {
+      "id": "22c56d06717a",
+      "what": "session-v-w-key-fixes-2026-05-17",
+      "rationale": "FIXED: Stop-loss direction bug (SHORT picks now honor SL correctly). WIRED: pending_spa_scan to dashboard payload. CONFIRMED: FUTURES WR=3% is pre-kill historical data not a bug. BLOCKED by parallel agent: combined_confidence. EQUITY DSR floor set to 52%. Swarm grade A on all sessions S-W.",
+      "made_by": "unknown",
+      "made_at": "2026-05-17T10:00:46Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "4291aae17d23",
+      "what": "pead-equity-shadow-review-20260614",
+      "rationale": "PEAD_EQUITY_ENABLED stays OFF in prod until 2026-06-14 review gate. Shadow wired in production_scanner.py:3928. Promotion criteria: >=100 shadow picks, paper PF>=1.5, WR>=50% over >=4 weeks. Scheduled review fires 2026-06-14. See updates/index.html 2026-05-17 entry.",
+      "made_by": "unknown",
+      "made_at": "2026-05-17T10:01:15Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -912,6 +934,46 @@
         "pf_registry",
         "commodity",
         "crypto"
+      ]
+    },
+    {
+      "id": "7984431ec808",
+      "lesson": "SHORT SL fires at live_price>=sl not <=sl. Mirror outcome_resolver.py L1378-1391 for any new resolver function.",
+      "context": "alpha_engine/outcome_resolver.py P0 stop-loss fix 2026-05-17",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T10:01:26Z",
+      "pc": "Elton2026",
+      "tags": [
+        "stop-loss",
+        "short",
+        "resolver"
+      ]
+    },
+    {
+      "id": "7256245d3d51",
+      "lesson": "EQUITY MIN_WR=0.52 in money_ready_verdict.py (institutional accepts 52% WR if PF>=1.5). Generic floor is 0.50.",
+      "context": "MIN_WR_BY_CLASS dict, alpha_engine/money_ready_verdict.py 2026-05-17",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T10:01:36Z",
+      "pc": "Elton2026",
+      "tags": [
+        "equity",
+        "dsr",
+        "wr-floor",
+        "money-ready"
+      ]
+    },
+    {
+      "id": "97f58ebc6005",
+      "lesson": "pending_spa_scan.py in tools/ surfaces strategies 5<=n<20 before SPA testability. Wired to dashboard_generator as pending_spa_alerts key (fail-open).",
+      "context": "Pre-SPA governance wiring 2026-05-17",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T10:01:36Z",
+      "pc": "Elton2026",
+      "tags": [
+        "spa",
+        "governance",
+        "dashboard"
       ]
     }
   ],
