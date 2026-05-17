@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T07:39:48Z",
+    "last_updated": "2026-05-17T07:58:27Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -883,6 +883,22 @@
       "tags": [
         "pipeline"
       ]
+    },
+    {
+      "ts": "2026-05-17T07:53:43.034595+00:00",
+      "by": "opus-4.7",
+      "learning": "In a storm-commit shared checkout, local origin/main ref goes stale fast and .github/ can be gitignored+absent locally. Use gh api (GET/PUT contents, POST git/refs) to branch+edit+PR files the local checkout cannot touch; verify gh pr view --files before merging to catch phantom peer-file reverts from a stale base."
+    },
+    {
+      "id": "71fb77f86a41",
+      "lesson": "2026-05-17 CRYPTO audit follow-up: PRs #1127/#1130/#1132 all merged. C1 migration flagged 1842 trading_picks rows NOMINAL_TP_LEGACY. MATERIALITY: those 1842 = 22.3% of resolved rows but only 0.02% of total PnL (avg pnl -0.013%) -> flag-only is correct, numeric re-resolution would move <0.1% of book PnL, deferred. Grok+Gemini consulted. LESSON: run the cheap materiality query before any heavy data-migration. updates/index.html entry added.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-17T07:58:27Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline"
+      ]
     }
   ],
   "context": {
@@ -953,6 +969,33 @@
       "summary": "OI->ml_ranker task resolved. Swarm+Grok+Cerebras: no-go as ML feature (low N). Real blocker: oi_change_24h never persisted onto picks (0/6884). PR #1136 persists it via compute_ml_features_at_entry. Revisit in 30-60d once data accumulates.",
       "pr": "#1136",
       "plan_doc": "reports/oi_ml_ranker_plan_2026-05-17.md"
+    },
+    "opus_2026_05_17_session_close": {
+      "ts": "2026-05-17T07:53:43.034595+00:00",
+      "by": "opus-4.7",
+      "summary": "Session closed — 10 PRs merged, 0 open. ETF/Bond CI pipeline fixed end-to-end (failover verified live: Bond 8 picks persisted via Tiingo). LLM7 keyless provider, OI persistence, archive-dedup test, 6 undeclared deps declared, D2 dedup fix (peer PR owned), transcript-scanner tool built.",
+      "prs_merged": [
+        "#1113",
+        "#1114",
+        "#1115",
+        "#1118",
+        "#1119",
+        "#1121",
+        "#1124",
+        "#1128",
+        "#1131",
+        "#1133",
+        "#1136",
+        "#1137",
+        "#1132",
+        "#1141"
+      ],
+      "key_findings": [
+        "yfinance + 5 more pkgs imported by 235+ modules but undeclared in requirements.txt — systemic CI ModuleNotFoundError root cause (#1137)",
+        "a failover placed after an early-return is dead code (#1131)",
+        "oi_change_24h never persisted onto picks — must persist + accumulate 30-60d before any ML feature (#1136)",
+        "new tool tools/swarm/transcript_action_scan.py — chunked missed-TODO scanner for long session JSONLs"
+      ]
     }
   }
 }
