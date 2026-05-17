@@ -58,9 +58,14 @@ def _load(rel: str):
 
 
 def _registry_policy_map(registry: dict) -> dict:
-    """asset_class -> {pf, n} from the policy-clean (verdict-comparable) view."""
+    """asset_class -> {pf, n} from the canonical net policy-clean view (M-067):
+    deduped, verdict-excluded strategies removed, AND per-class round-trip
+    slippage deducted — apples-to-apples with the /audit money-grade verdict.
+    Falls back to the gross policy-clean view for older registry schemas."""
     out = {}
-    for r in registry.get("by_asset_class_policy_clean", []):
+    rows = (registry.get("by_asset_class_policy_clean_net")
+            or registry.get("by_asset_class_policy_clean", []))
+    for r in rows:
         out[str(r.get("asset_class", "")).upper()] = {
             "pf": r.get("profit_factor"),
             "n": r.get("n"),
