@@ -1679,3 +1679,34 @@ kill-switch/regime layer — all exist). Lesson: N AIs reading the same surface
 the point — the blocker is a corrupted ledger, not missing libraries. Stop the
 roadmap-review cycle; the genuine items (White's Reality Check M-065, CIRO
 M-066) are already captured.
+
+
+---
+
+## 2026-05-17 ~09:30 UTC — External-AI Input Audit (Opus 4.7)
+
+Reviewed **7 external-AI deliverables** this session (LMArena 5-gap audit, 4
+crypto-predictor code dumps, Baidu ERNIE: 12 docx + 9 "paste-ready" code
+files). **Verdict: integrate none.**
+
+**Consistent failure pattern** — external AIs have no repo access, so they
+produce plausible code that does not survive contact with the codebase:
+- Phantom file paths: `risk/`, `ml_ops/`, `feature_repo/`, `execution_service/`,
+  `picks.COMMODITY_recent.json`, `tools/verify_resolver.py` — none exist.
+- Reinvent already-validated modules: ERNIE pbo() / dsr reinvent
+  `tools/pbo_cscv.py::compute_pbo` + `alpha_engine/deflated_sharpe.py::deflated_sharpe_ratio`;
+  its position sizer duplicates `alpha_engine/position_sizing.py::get_kelly_fraction`.
+- Duplicate shipped work: a `multi_model_swarm.py` stub vs the already-shipped
+  `tools/ai_attribution/multi_model_vote.py` + `multi_model_pick_gen.py`.
+- Assume a production HFT execution stack the repo deliberately is NOT
+  (paper-first, NFA — no auto-execution engine).
+- One external AI **fabricated a tool-run result** it could not execute.
+
+**Already built (do NOT rebuild):** `alpha_engine/money_ready_verdict.py`
+(16 KB) + `tests/test_money_ready_verdict.py` exist on main — an external plan
+told us to "create" it.
+
+**Lesson / standing rule:** grep the live repo before acting on any external
+"already exists" / "already verified" claim. The real bottleneck is
+repo-grounded execution, not idea generation — stop soliciting external-AI
+idea rounds; they converge on the same generic gaps and none survive.
