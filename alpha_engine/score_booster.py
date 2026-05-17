@@ -552,18 +552,24 @@ def _apply_crypto_hour_filter(pick: dict) -> int:
     ac = str(pick.get("asset_class", "") or "").upper()
     if ac != "CRYPTO":
         return 0
-    # Delegate BTC symbols to the dedicated module (fail-open: falls through on ImportError).
-    try:
-        from alpha_engine.btc_hour_filter import btc_hour_score_adjustment
-        adj = btc_hour_score_adjustment(pick)
-        if adj != 0:
-            return adj
-        # adj == 0 means either non-BTC symbol or neutral hour; non-BTC falls through.
-        sym = str(pick.get("symbol") or "").upper()
-        if "BTC" in sym:
-            return 0  # BTC in neutral hour — no inline override needed
-    except ImportError:
-        pass
+    sym = str(pick.get("symbol") or "").upper()
+    # Strip exchange prefix (e.g. "BINANCE:BTCUSDT" -> "BTCUSDT")
+    if ":" in sym:
+        sym = sym.split(":", 1)[1]
+    is_btc = sym in ("BTCUSDT", "BTCUSD")
+
+    if is_btc:
+        # Delegate BTC symbols to the dedicated module for more targeted penalties.
+        try:
+            from alpha_engine.btc_hour_filter import btc_hour_score_adjustment
+            return btc_hour_score_adjustment(pick)  # -12 death-zone, +5 boost, 0 neutral
+        except ImportError:
+            import logging as _log_chf
+            _log_chf.getLogger(__name__).warning(
+                "btc_hour_filter not importable; falling back to inline CRYPTO penalties for BTC"
+            )
+            # Fall through to inline below
+
     try:
         from datetime import datetime, timezone
         ts_raw = pick.get("created_at") or pick.get("timestamp") or ""
@@ -942,6 +948,28 @@ def run_score_booster(payload_path: Path | None = None) -> dict:
     if hour_filter_adjusted:
         log.info("CRYPTO hour filter: %d picks adjusted (death-zone penalty or 22-UTC boost)",
                  hour_filter_adjusted)
+
+    # ── COMMODITY DXY inverse booster (2026-05-17, M-074) ──
+    # When USD is weakening (DXY below 20-day SMA and 5d change <-0.5%),
+    # COMMODITY LONG picks get +6 score boost (Gorton/Rouwenhorst 2006).
+    # When USD is strengthening, LONG picks get -3 and SHORT picks get +4.
+    # State file: alpha_engine/data/dxy_state.json (updated daily by dxy_state_updater.py).
+    # Kill-switch: DXY_BOOSTER_DISABLED=1
+    dxy_adjusted = 0
+    try:
+        from alpha_engine.dxy_booster import dxy_score_adjustment
+        for pick in active_picks:
+            adj = dxy_score_adjustment(pick)
+            if adj != 0:
+                old = _float(pick.get("score", 0))
+                pick["score"] = max(0, int(old + adj))
+                pick.setdefault("_penalties", [])
+                pick["_penalties"].append(f"dxy_inverse({adj:+d})")
+                dxy_adjusted += 1
+    except ImportError:
+        log.warning("dxy_booster not importable — skipping COMMODITY DXY adjustment")
+    if dxy_adjusted:
+        log.info("COMMODITY DXY booster: %d picks adjusted", dxy_adjusted)
 
     # ── Overconfidence-score decay (P2, 2026-05-16; A/B harness A2, 2026-05-17) ──
     # Decays the score excess above 80 (non-ergodic cumulative-PnL trap).
