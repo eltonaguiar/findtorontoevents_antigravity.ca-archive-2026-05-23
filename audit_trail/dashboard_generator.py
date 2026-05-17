@@ -17398,6 +17398,42 @@ def build_html(payload, ueps_active_picks=None, ueps_closed_picks=None):
     ext_kb = external_data_path.stat().st_size / 1024
     log.info("  External data: %s (%.1f KB)", external_data_path, ext_kb)
 
+    # M-004: Write per-system concentration summary for quality_gates auto-quarantine.
+    # Computes {asset_class: {system_name: {pf, vol_pct, resolved_n}}} so passes_active_gate
+    # can check if a source system has >40% concentration AND PF<1 without loading the full
+    # dashboard_data.json. Fail-open: any exception here must not prevent dashboard generation.
+    try:
+        _systems_list = payload.get("systems", [])
+        _class_totals: dict = {}
+        for _sys in _systems_list:
+            for _ac in (_sys.get("asset_classes") or []):
+                _class_totals[_ac] = _class_totals.get(_ac, 0) + (_sys.get("resolved_picks") or 0)
+        _conc_out: dict = {}
+        for _sys in _systems_list:
+            _sys_name = _sys.get("name", "")
+            _pf = _sys.get("profit_factor")
+            _n = _sys.get("resolved_picks") or 0
+            for _ac in (_sys.get("asset_classes") or []):
+                _total = _class_totals.get(_ac, 0)
+                _vol_pct = round(_n / _total * 100, 2) if _total > 0 else 0.0
+                if _ac not in _conc_out:
+                    _conc_out[_ac] = {}
+                _conc_out[_ac][_sys_name] = {
+                    "pf": _pf,
+                    "vol_pct": _vol_pct,
+                    "resolved_n": _n,
+                }
+        _conc_path = ROOT / "audit_trail" / "data" / "system_concentration.json"
+        _conc_path.parent.mkdir(parents=True, exist_ok=True)
+        _conc_path.write_text(
+            json.dumps({"generated_at": payload.get("generated_at", ""), "by_class": _conc_out},
+                       indent=2, default=str),
+            encoding="utf-8",
+        )
+        log.info("  M-004: system_concentration.json written (%d classes)", len(_conc_out))
+    except Exception as _m004_err:
+        log.warning("M-004: failed to write system_concentration.json: %s", _m004_err)
+
     if not template_path.exists():
         log.warning("audit_dashboard/template.html not found, skipping HTML build")
         return

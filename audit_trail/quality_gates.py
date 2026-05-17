@@ -310,6 +310,11 @@ _STREAK_CACHE = _load_streak_cache()
 _ACTIVE_PICKS_CACHE: Dict[str, Any] = {"ts": 0.0, "picks": []}
 _ACTIVE_PICKS_CACHE_TTL_SEC = 30.0
 
+# M-004: system concentration cache — loaded from audit_trail/data/system_concentration.json
+# written by dashboard_generator. Refreshed every 5 minutes. Fail-open (empty if file absent).
+_SYSTEM_CONCENTRATION_CACHE: Dict[str, Any] = {"ts": 0.0, "by_class": {}}
+_SYSTEM_CONCENTRATION_CACHE_TTL_SEC = 300.0
+
 # M-049: safety_status verdict cache — checked at most once per 60s to avoid
 # calling get_safety_status() on every pick (it reads dashboard_data.json).
 _SAFETY_STATUS_CACHE: Dict[str, Any] = {"ts": 0.0, "verdict": None}
@@ -367,6 +372,39 @@ def _reset_active_picks_cache() -> None:
     """Force the next call to re-read disk. Test helper."""
     _ACTIVE_PICKS_CACHE["ts"] = 0.0
     _ACTIVE_PICKS_CACHE["picks"] = []
+
+
+def _cached_system_concentration() -> dict:
+    """Return {asset_class: {system_name: {pf, vol_pct, resolved_n}}}, TTL 5min.
+
+    M-004: written by dashboard_generator to audit_trail/data/system_concentration.json.
+    Fail-open: returns {} if file missing or unparseable.
+    """
+    import time as _time_sc
+    now = _time_sc.time()
+    if (now - _SYSTEM_CONCENTRATION_CACHE["ts"]) < _SYSTEM_CONCENTRATION_CACHE_TTL_SEC:
+        return _SYSTEM_CONCENTRATION_CACHE.get("by_class") or {}
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "data",
+        "system_concentration.json",
+    )
+    by_class: dict = {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        by_class = d.get("by_class", {}) or {}
+    except Exception:
+        pass  # fail-open: empty dict if file missing
+    _SYSTEM_CONCENTRATION_CACHE["ts"] = now
+    _SYSTEM_CONCENTRATION_CACHE["by_class"] = by_class
+    return by_class
+
+
+def _reset_system_concentration_cache() -> None:
+    """Force the next call to re-read disk. Test helper."""
+    _SYSTEM_CONCENTRATION_CACHE["ts"] = 0.0
+    _SYSTEM_CONCENTRATION_CACHE["by_class"] = {}
 
 
 # Quality thresholds
@@ -6302,6 +6340,41 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     return False
     except Exception:
         pass  # fail-open: never break admission on timeframe gate
+
+    # M-004: CRYPTO drag auto-quarantine. Source systems with >40% vol concentration
+    # AND PF<1 in a given asset class are quarantined (default shadow=log-only).
+    # Enforcement: CRYPTO_CONCENTRATION_GATE=1. Kill-switch: =0. Fail-open always.
+    # Data source: audit_trail/data/system_concentration.json (written by dashboard_generator).
+    # No current CRYPTO system exceeds 40% concentration — this is a guard for future regressions.
+    try:
+        _m4_gate_enabled = os.environ.get("CRYPTO_CONCENTRATION_GATE", "0") not in (
+            "0", "false", "FALSE", "False"
+        )
+        _m4_source = str(pick.get("source_system") or "").strip().lower()
+        _m4_ac = str(pick.get("asset_class") or "").upper().strip()
+        if _m4_source and _m4_ac:
+            _m4_conc = _cached_system_concentration()
+            _m4_cls = _m4_conc.get(_m4_ac, {})
+            _m4_sys = _m4_cls.get(_m4_source, {})
+            _m4_vol_pct = float(_m4_sys.get("vol_pct") or 0)
+            _m4_pf = _m4_sys.get("pf")
+            _m4_pf_val = float(_m4_pf) if _m4_pf is not None else None
+            if _m4_vol_pct > 40.0 and _m4_pf_val is not None and _m4_pf_val < 1.0:
+                if _m4_gate_enabled:
+                    pick["_hf_quality_gate_reason"] = "m004_crypto_concentration_quarantine"
+                    logger.debug(
+                        "Pick rejected: M-004 concentration quarantine source=%s class=%s vol=%.1f%% PF=%.2f",
+                        _m4_source, _m4_ac, _m4_vol_pct, _m4_pf_val,
+                    )
+                    return False
+                else:
+                    logger.debug(
+                        "Pick shadow-rejected (M-004 shadow): source=%s class=%s vol=%.1f%% PF=%.2f "
+                        "(set CRYPTO_CONCENTRATION_GATE=1 to enforce)",
+                        _m4_source, _m4_ac, _m4_vol_pct, _m4_pf_val,
+                    )
+    except Exception:
+        pass  # fail-open: never block picks on concentration cache error
 
     # M-013: Concentration cap (default ON, 2026-05-15). Per-symbol share cap:
     # CRYPTO≤15%, COMMODITY≤30%, EQUITY≤10%, ETF≤15%, FOREX≤20%, BOND≤50%, FUTURES≤30%.
