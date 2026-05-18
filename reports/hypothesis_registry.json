@@ -220,6 +220,28 @@
         "next_step": "EQUITY SUE-PEAD is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The breadth-expanded design did its job (rendered a verdict). Kill #6 of the edge hunt. A future PEAD retry must use a materially different construction (e.g. SUE x analyst-revision interaction, sector-neutral cross-sectional ranking) AND clear edge_stability_harness before any claim.",
         "report": "reports/h010_equity_pead_2026-05-18.md"
       }
+    },
+    {
+      "id": "H-014",
+      "asset_class": "CRYPTO",
+      "family": "onchain_network_activity_zscore",
+      "description": "On-chain network-activity signals predict forward BTC returns. STRAND B of the post-edge-hunt strategic fork: a genuinely-NEW input class the pick system has never ingested. Three real on-chain metrics, none price/volume-derived: (1) active-address momentum - rolling z-score of the daily change in unique on-chain addresses (blockchain.com n-unique-addresses); (2) transaction-count momentum - rolling z-score of the daily change in confirmed on-chain transactions (blockchain.com n-transactions); (3) stablecoin-supply change - rolling z-score of the daily change in aggregate USDT+USDC on-chain token supply / market cap (CoinGecko market_chart). Combined into one composite on-chain conviction z. Economic direction: rising network activity + expanding stablecoin supply (dry powder entering) is a demand/adoption signal -> LONG; contracting -> SHORT. Direction-signed.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "min_window_n": 80,
+        "post_cost_survival_pct": 60,
+        "validation": "edge_stability_harness.is_admissible() (UNMODIFIED import) on the FULL signal-generated continuous-position pick series with purged + embargoed walk-forward (5-day embargo); PLUS a post-cost gate - realistic crypto round-trip cost (taker fee + slippage per leg) must leave >= 60% of gross edge. BOTH must pass."
+      },
+      "economic_prior": "On-chain network activity (active addresses, transaction count) is a direct, non-price measure of blockchain usage/adoption; Metcalfe-style network-value models (Peterson 2018, Woo NVT) tie address growth to value. Stablecoin supply growth proxies fresh fiat capital staged on-chain ('dry powder'). These are information sources the existing pick emitters (price/volume technicals, COT, funding, term structure, earnings) have NEVER seen. STRAND B of reports/STRATEGIC_FORK_SYNTHESIS_2026-05-18.md (Option 1 - new input class).",
+      "status": "PENDING_IMPLEMENTATION",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": "blockchain.com charts API (n-unique-addresses, n-transactions) + CoinGecko market_chart (USDT/USDC market cap) - to be fetched at backtest time; cache committed alongside the research module",
+      "result": null,
+      "banned_check": "NOT funding-rate / fear&greed / RSI / yield-curve / COT - this is on-chain network data, a new input class per the STRAND B mandate.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path. Pre-registered BEFORE backtest logic per M-107."
     }
   ],
   "option3_structure_alpha": [
