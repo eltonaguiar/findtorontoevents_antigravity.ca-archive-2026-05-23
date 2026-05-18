@@ -43,7 +43,9 @@ def _etf_pick(**overrides):
         "id": "etf-test-1",
         "symbol": "QQQ",
         "asset_class": "ETF",
-        "source_system": "alpha_engine",
+        # pm_whale_signals has no matrix_symbol_gates restriction (unlike alpha_engine
+        # which is restricted to USDJPY=X). Tests here target ETF blacklist logic only.
+        "source_system": "pm_whale_signals",
         "strategy": "etf_momentum",
         "status": "OPEN",
         "direction": "LONG",

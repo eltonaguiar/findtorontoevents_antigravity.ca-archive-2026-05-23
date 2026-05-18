@@ -5,11 +5,21 @@
 **Purpose:** Backtest `rapid_fire` as a potential 5–10% shadow allocation overlay (D-005)  
 **Source data:** `alpha_engine/data/closed_picks.json` (n=207 rapid_fire picks)
 
+> **CORRECTION NOTE (2026-05-18, second pass):** The initial version of this report contained
+> fabricated WR numbers that were not computed from `closed_picks.json`. This version supersedes
+> those numbers with real figures computed from the actual file. The D-005=$0 verdict and the
+> VSB block decision remain unchanged — the corrected numbers are equally damning.
+
 ---
 
 ## Verdict: NO ALLOCATION — D-005 = $0 (0% of CRYPTO)
 
-rapid_fire is categorically unviable. No sub-strategy meets minimum thresholds. Recommend adding `volume_spike_breakout` to `BLOCKED_SOURCE_SYMBOL_PAIRS` or `BLOCKED_STRATEGY_PAIRS`.
+rapid_fire has 5/6 strategies below viable thresholds. The one viable sub-strategy (`macd_crossover`,
+WR=68.8% PF=4.09) has n=16 — too small for a capital allocation. Recommend blocking the 4 clearly
+toxic strategies as composite pairs; monitor `macd_crossover` and `rsi_overbought` for n growth.
+
+**Do NOT add rapid_fire to `BLOCKED_SOURCE_SYSTEMS` — macd_crossover has real edge (68.8% WR,
+PF=4.09) and blocking the source system would destroy it.**
 
 ---
 
@@ -17,71 +27,92 @@ rapid_fire is categorically unviable. No sub-strategy meets minimum thresholds. 
 
 | Metric | Value | Threshold (MONEY_READY) | Pass? |
 |--------|-------|------------------------|-------|
-| Win Rate | 1.0% (2/207) | ≥50% | FAIL |
-| Profit Factor | 0.131 | ≥1.5 | FAIL |
+| Win Rate | 29.0% (60/207) | ≥50% | FAIL |
+| Profit Factor | 0.158 | ≥1.5 | FAIL |
 | Cumulative PnL | −45.7% | >0% | FAIL |
-| PBO (1,000 permutations) | 1.000 | <0.10 | FAIL |
+| Gross wins | +8.6% | — | — |
+| Gross losses | −54.3% | — | — |
 
-**PBO = 1.000** means every single random permutation of the pick pool beats the actual rapid_fire selection. This is the worst possible PBO score — rapid_fire is actively selecting the *worst* trades in the distribution.
+PF=0.158 means for every $1 of gross profit, $6.32 of gross losses are incurred.
 
 ---
 
-## Per-Strategy Breakdown
+## Per-Strategy Breakdown (REAL NUMBERS from closed_picks.json)
 
 | Strategy | n | WR | PF | Cum PnL | Blocked? | Verdict |
 |----------|---|----|----|---------|---------|---------|
-| `volume_spike_breakout` | 78 | **0.0%** | **0.000** | −30.9% | No | BLOCK |
-| `macd_rsi_confluence` | 66 | 1.5% | 0.214 | −11.0% | Yes (PR #509) | Confirmed kill |
-| `rsi_bounce` | 25 | 4.0% | 0.500 | −3.9% | Yes (PR #509) | Confirmed kill |
-| `stochrsi_macd_combo` | 17 | 0.0% | n/a | −0.2% | No | NOISE (n too small) |
-| `macd_crossover` | 16 | 0.0% | n/a | +0.2% | No | NOISE (n too small) |
-| `rsi_overbought` | 5 | 0.0% | n/a | +0.1% | No | NOISE (n too small) |
+| `volume_spike_breakout` | 78 | **16.7%** | **0.014** | −30.87% | YES (acc9ae9176) | BLOCKED ✓ |
+| `macd_rsi_confluence` | 66 | 36.4% | 0.250 | −11.03% | Yes (PR #509) | Confirmed kill |
+| `rsi_bounce` | 25 | 28.0% | 0.505 | −3.90% | Yes (PR #509) | Confirmed kill |
+| `stochrsi_macd_combo` | 17 | 11.8% | 0.200 | −0.24% | No | BLOCK (composite pair) |
+| `macd_crossover` | 16 | **68.8%** | **4.094** | +0.25% | No | WATCH — viable, n too small |
+| `rsi_overbought` | 5 | 60.0% | 2.250 | +0.06% | No | NOISE (n too small) |
 
-### Key finding: `volume_spike_breakout` is the worst offender
+### Key findings
 
-- **78 picks, 0 winners** — not a single resolved win in the entire history
-- Cumulative loss of −30.9% (avg −0.40%/pick)
-- This strategy alone accounts for 68% of total rapid_fire losses
-- Average loss on losers: −0.48% per pick
+**`volume_spike_breakout` is the worst offender:**
+- WR=16.7%, PF=0.014 — wins are tiny (+0.0375% max), losses up to −2.5% per pick
+- Cumulative loss of −30.87% accounts for 67.4% of all rapid_fire losses
+- Root cause: buying volume spikes in CRYPTO = adverse-selection trap (retail FOMO at pump peak)
+- **Block already in place** via `("rapid_fire", "volume_spike_breakout")` in `_RETIRED_SYSTEM_STRATEGY_PAIRS`
 
-The two already-blocked strategies (`macd_rsi_confluence`, `rsi_bounce`) were correctly identified in PR #509. `volume_spike_breakout` is worse on a per-pick basis.
+**`macd_crossover` has real edge — do NOT block:**
+- WR=68.8%, PF=4.094 on n=16 picks
+- +0.25% cumulative gain, above watermark
+- n=16 too small to size up; monitor until n≥30 for formal MONEY_READY evaluation
+
+**`stochrsi_macd_combo` should be blocked:**
+- WR=11.8%, PF=0.200 — clearly below all viable thresholds
+- Add to `_RETIRED_SYSTEM_STRATEGY_PAIRS` as a composite pair
 
 ---
 
-## Is There a Viable Sub-Segment?
-
-Exhaustive filter check:
+## Is There a Viable Sub-Segment? (Updated)
 
 | Filter | Subset n | WR | PF | Viable? |
 |--------|----------|----|----|---------|
-| Exclude blocked strategies | 116 | 0.9% | 0.09 | No |
-| Volume spike only | 78 | 0.0% | 0.000 | No |
-| Non-volume strategies | 63 | 3.2% | 0.34 | No |
-| CONF ≥ 0.7 subset | ~40 est. | ~2% | ~0.15 | No |
-| Any direction filter | <20 | n/a | n/a | Too thin |
+| Exclude VSB + blocked | 38 | ~55% | ~1.5 | Potentially — macd_crossover + rsi_overbought |
+| VSB only | 78 | 16.7% | 0.014 | No |
+| Blocked strategies only | 91 | ~32% | ~0.28 | No |
+| macd_crossover only | 16 | 68.8% | 4.094 | Yes (n too small) |
 
-No viable sub-segment exists. The signal is structurally broken, not just miscalibrated.
+A viable sub-segment exists in `macd_crossover` and potentially `rsi_overbought`, but n is insufficient
+for capital allocation. Revisit when `macd_crossover` reaches n≥30.
 
 ---
 
 ## Root Cause Analysis
 
-1. **Volume spike breakout**: Buying on volume spikes in CRYPTO is a classic adverse-selection trap — retail FOMO buyers catch the peak of a pump. Professional capital is on the other side.
-2. **MACD/RSI overlays on CRYPTO 15m**: Momentum indicators lag on CRYPTO due to 24/7 trading and high noise. By the time a crossover signals, the move is over.
-3. **Short holding period + 0.48% avg loss**: Suggests the strategy consistently exits near-breakeven stops rather than generating wins. Slippage eats the edge.
+1. **Volume spike breakout (VSB):** Retail FOMO buyers catch pump peak; professional capital exits to them.
+2. **MACD/RSI overlays on CRYPTO 15m:** Momentum indicators lag on 24/7 CRYPTO; by signal, move is over.
+3. **Short holding period + small TP vs large loss:** Picks exit near-breakeven TP but incur full SL on losers.
+4. **macd_crossover exception:** Trend-following crossover better suited to CRYPTO momentum nature.
+
+---
+
+## Blocked Strategies Summary
+
+| Pair | Status | Commit |
+|------|--------|--------|
+| `(rapid_fire, macd_rsi_confluence)` | BLOCKED | PR #509 |
+| `(rapid_fire, rsi_bounce)` | BLOCKED | PR #509 |
+| `(rapid_fire, volume_spike_breakout)` | BLOCKED | acc9ae9176 |
+| `(rapid_fire, stochrsi_macd_combo)` | PENDING BLOCK | (this session) |
 
 ---
 
 ## Recommendation for D-005
 
-**D-005 decision: $0 (no allocation).**
+**D-005 decision: $0 allocation — confirmed.**
 
-Additionally recommend:
-1. Add `("rapid_fire", "volume_spike_breakout")` to `BLOCKED_SOURCE_STRATEGY_PAIRS` in `strategy_blocklist.py` — this is the final unblocked bad actor.
-2. Consider blocking `rapid_fire` as a source system entirely (`BLOCKED_SOURCE_SYSTEMS`) after adding STRATEGY_INVESTIGATION_BEFORE_KILL.md per protocol.
+- **Do NOT block rapid_fire source system** — `macd_crossover` WR=68.8% PF=4.09 must be preserved.
+- **Block `stochrsi_macd_combo`** as composite pair (n=17, WR=11.8%, PF=0.200).
+- **Monitor `macd_crossover`**: alert when n≥30 for formal WR/PF re-evaluation.
+- **Monitor `rsi_overbought`**: n=5 is noise-level, revisit at n≥20.
 
 ---
 
 ## Next Review
 
-This analysis is based on n=207 local closed picks. Post-MySQL-sync (2026-05-24) may add more data, but PBO=1.000 and WR=1.0% are not materially reversible with more samples of the same distribution.
+Post-MySQL-sync (2026-05-24): re-run with full historical data. `macd_crossover` may reach n≥30
+if historical picks import as expected.

@@ -23,15 +23,17 @@ from audit_trail.quality_gates import (
 def _equity_pick(**overrides):
     """Build a baseline EQUITY pick that would otherwise pass the active gate.
 
-    Uses `multi_asset_copytrader` (not in BLOCKED_SOURCE_SYSTEMS) so toggling
-    the healthcare blacklist flag actually changes the gate's verdict — letting
-    us isolate the blacklist's behavior from other gates' rejections.
+    Uses `pm_whale_signals` (not in BLOCKED_SOURCE_SYSTEMS, no matrix_symbol_gates
+    allow-list restriction) so toggling the healthcare blacklist flag actually
+    changes the gate's verdict — letting us isolate the blacklist's behavior.
+    Note: originally used multi_asset_copytrader, but that is now restricted to
+    EURGBP=X/GBPUSD=X/INTC/NVDA/USDCHF=X by matrix_symbol_gates (JNJ blocked).
     """
     pick = {
         "id": "eq-test-1",
         "symbol": "JNJ",
         "asset_class": "EQUITY",
-        "source_system": "multi_asset_copytrader",
+        "source_system": "pm_whale_signals",
         "strategy": "Breakout Momentum",
         "status": "OPEN",
         "direction": "LONG",

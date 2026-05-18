@@ -2688,6 +2688,19 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "ml_enhanced_ADAUSDT"),                      # n=10  WR=40% PF=1.000 break-even
     ("CRYPTO", "ml_enhanced_ADAUSDT_15m_B_lightgbm"),       # n=28  WR=61% PF=1.076 sub-1.2
     ("CRYPTO", "ml_enhanced_APTUSDT"),                      # n=10  WR=40% PF=1.112 sub-1.2
+    # ── 2026-05-18: super_signals CRYPTO — 3-agent swarm consensus BLOCK ──
+    # docs/STRATEGY_INVESTIGATION_super_signals_CRYPTO_2026-05-18.md (complete):
+    #   WR=33% PF=0.65 n=139 MDD=105% — both kill criteria met (PF<1, n>=100).
+    # super_signals EQUITY (WR=55.7% PF=1.27) retains edge — per-class block only.
+    # Unblock when: regime gate implemented + CRYPTO subset PF≥1.5 in n≥50 regime bucket.
+    ("CRYPTO", "super_signals"),                            # n=139 WR=33% PF=0.65 MDD=105%
+    # ── 2026-05-18: aggregated_picks CRYPTO — kill criteria met ──
+    # docs/STRATEGY_INVESTIGATION_aggregated_picks_CRYPTO_2026-05-18.md (complete):
+    #   WR=35% PF=0.93 n=106 MDD=39% — both kill criteria met (PF<1, n>=100).
+    # All aggregated_picks CRYPTO are LONG only — no SHORT subset to protect.
+    # aggregated_picks overall n=389 PF=6.90 (other classes healthy) — per-class block only.
+    # Unblock when: aggregator confidence filter tightened + CRYPTO PF≥1.5 on n≥50 re-test.
+    ("CRYPTO", "aggregated_picks"),                         # n=106 WR=35% PF=0.93 MDD=39%
 }
 
 
@@ -5795,6 +5808,18 @@ BLOCKED_SYMBOLS_BY_CLASS: Dict[str, frozenset] = {
     "FOREX": frozenset({"NZDUSD=X", "EURJPY=X", "USDCHF=X", "AUDUSD=X"}),
 }
 
+# H-024b anti-carry FOREX LONG block (2026-05-18).
+# H-024 harness (tools/hypothesis/h024_g10_carry_harness.py) confirmed:
+#   AUDJPY=X LONG: n=95 WR=3%   GBPJPY=X LONG: n=94 WR=9%   CADJPY=X LONG: n=36 WR=3%
+# (EURJPY=X already in BLOCKED_SYMBOLS_BY_CLASS — all-direction block.)
+# SHORT side has insufficient data (n<10) — not blocked. Direction-specific.
+# Kill-switch: FOREX_CARRY_LONG_GATE_ENABLED=0.
+FOREX_CARRY_LONG_BLOCKED_SYMBOLS: frozenset = frozenset({
+    "AUDJPY=X",   # n=95 WR=3%  carry unwind structural loser — H-024b
+    "GBPJPY=X",   # n=94 WR=9%  carry unwind structural loser — H-024b
+    "CADJPY=X",   # n=36 WR=3%  carry unwind structural loser — H-024b
+})
+
 # Source-system × symbol autopsy blocks (2026-05-17).
 # cta_replicator COMMODITY losers per reports/FOREX_mutation_analysis_2026_05_17.md §Axis2:
 #   CL=F: n=47, WR=19.1%, PF=0.39   NG=F: n=24, WR=0.0%   ZC=F: n=8, WR=0.0%
@@ -5812,6 +5837,10 @@ def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
     Kill-switch: ``FOREX_SYMBOL_GATE_ENABLED=0`` disables (returns True for
     everything). Default enabled. Case-insensitive on the symbol; only FOREX
     is affected — other classes always pass.
+
+    H-024b (2026-05-18): additionally blocks LONG picks on high-carry JPY crosses
+    (AUDJPY, GBPJPY, CADJPY) that show catastrophic WR (3-9%) from carry unwind.
+    Kill-switch: ``FOREX_CARRY_LONG_GATE_ENABLED=0``.
     """
     import os as _os_fsg
 
@@ -5823,7 +5852,16 @@ def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
     if ac != "FOREX":
         return True
     sym = str(pick.get("symbol", "") or "").strip().upper()
-    return sym not in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset())
+    if sym in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset()):
+        return False
+    # H-024b: block LONG direction on high-carry JPY cross pairs
+    if (_os_fsg.environ.get("FOREX_CARRY_LONG_GATE_ENABLED", "1") or "1") not in (
+        "0", "false", "FALSE", "False"
+    ):
+        direction = str(pick.get("direction", pick.get("side", "")) or "").upper()
+        if direction in ("LONG", "BUY") and sym in FOREX_CARRY_LONG_BLOCKED_SYMBOLS:
+            return False
+    return True
 
 
 def _get_forex_carry_yield(symbol: str) -> Optional[float]:
@@ -6008,7 +6046,7 @@ def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
     and callers MUST NOT use it to change a pass/fail outcome.
 
     Env vars:
-      * META_LABEL_GATE=0          -> disabled entirely (default ON).
+      * META_LABEL_GATE=1          -> enable shadow mode (default OFF).
       * META_LABEL_THRESHOLD=0.55  -> verdict cutoff (default 0.55).
       * META_LABEL_GATE_ENFORCE=1  -> enforce mode; passes_active_gate() rejects
                                       picks with verdict==WOULD_REJECT.
@@ -6022,8 +6060,8 @@ def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
         "threshold": META_LABEL_DEFAULT_THRESHOLD,
     }
     try:
-        # Default ON (shadow only) — disable with META_LABEL_GATE=0. Never enforces.
-        if os.environ.get("META_LABEL_GATE", "1") in ("0", "false", "FALSE", "False"):
+        # Default OFF (opt-in shadow) — enable with META_LABEL_GATE=1. Never enforces.
+        if os.environ.get("META_LABEL_GATE", "0") not in ("1", "true", "TRUE", "True"):
             return result
         result["enabled"] = True
 

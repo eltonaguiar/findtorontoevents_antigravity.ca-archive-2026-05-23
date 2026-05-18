@@ -32,6 +32,7 @@ def test_sanity_gate_off_allows_extreme_risk_reward(monkeypatch):
     monkeypatch.delenv("AUDIT_PICK_SANITY_GATE", raising=False)
     monkeypatch.setenv("PHASE1_CONF_GATE_ENABLED", "0")
     monkeypatch.setenv("PHASE1_CONF_DEADZONE_ENABLED", "0")
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
     pick = _crypto_pick(risk_reward=50.0)
     assert passes_active_gate(pick) is True
 

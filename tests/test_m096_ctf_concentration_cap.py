@@ -52,6 +52,12 @@ def _common_env(monkeypatch):
     monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
     monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
     monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
+    # M-002 ctf_weekly_cap fires before M-096 and can block CT=F picks based on
+    # 7-day window live data. Disable so tests isolate M-096 path only.
+    monkeypatch.setenv("COMMODITY_CTF_WEEKLY_CAP", "off")
+    # matrix_symbol_gates restricts multi_asset_cot to CT=F only; disable so
+    # M-096 tests that probe non-CT=F symbols (HG=F) aren't blocked by matrix gate.
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
 
 
 class TestM096CTFConcentrationCap:

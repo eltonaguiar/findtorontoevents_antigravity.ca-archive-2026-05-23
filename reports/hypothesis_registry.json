@@ -430,7 +430,16 @@
   "notes": [
     "Once a hypothesis is tested and FAILS acceptance criteria, move to archived_failures with failure evidence. Never re-test on the same data sample.",
     "Max 5 active hypotheses per asset class at any time.",
-    "H-001 is the only LIVE_TESTING entry - all others require implementation before testing."
+    "H-001 is the only LIVE_TESTING entry - all others require implementation before testing.",
+    {
+      "id": "MONITOR-001",
+      "subject": "myfxbook_retail_contrarian SHORT \u2014 FOREX",
+      "decision": "MONITOR",
+      "decided_at": "2026-05-18",
+      "evidence": "n=14 WR=50.0% PF=0.94 \u2014 below charter n>=30 floor. LONG already blocked (WR=10.6%). 3-agent swarm: 3/3 MONITOR.",
+      "hard_trigger": "Block immediately if PF < 0.80 at any point before n=30. Mandatory reassessment at n=30.",
+      "next_review": "2026-08-16"
+    }
   ],
   "unrealized_research": [
     {
@@ -685,11 +694,12 @@
       "description": "Anti-carry block for FOREX: block LONG picks in high-carry pairs (EURJPY, AUDJPY, GBPJPY, CADJPY). H-024 harness showed these have catastrophic WR (2.5%, 6.1%, 10.0%). Flip: SHORT high-carry pairs or simply block long direction.",
       "economic_prior": "Carry unwind events (risk-off) systematically wipe LONG high-carry positions. Our strategies enter long-carry but are not momentum-timing the entry. Carry pairs are only safe SHORT per our current strategy base.",
       "data_source": "FRED G10 rates \u2014 same as H-024. No new data needed.",
-      "status": "PRE_REGISTERED",
+      "status": "IMPLEMENTED",
       "registered_at": "2026-05-18",
-      "result": null,
+      "result": "Wired 2026-05-18: FOREX_CARRY_LONG_BLOCKED_SYMBOLS in quality_gates.py. Blocks AUDJPY/GBPJPY/CADJPY LONG picks (WR 3-9% catastrophic). SHORT not blocked (n<10 insufficient data). Kill-switch: FOREX_CARRY_LONG_GATE_ENABLED=0.",
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107. Proposed gate: block LONG picks in currency pairs where carry_spread > +1.0 (high-carry direction).",
-      "derivation_note": "Derived from H-024 finding: EURGBP WR=70%, USDCHF WR=82% (low/neutral carry) vs EURJPY WR=2.5%, AUDJPY WR=6.1% (high carry). Anti-carry filter more consistent with actual edge."
+      "derivation_note": "Derived from H-024 finding: EURGBP WR=70%, USDCHF WR=82% (low/neutral carry) vs EURJPY WR=2.5%, AUDJPY WR=6.1% (high carry). Anti-carry filter more consistent with actual edge.",
+      "implemented_at": "2026-05-18"
     }
   ],
   "c2_fullbook": [
@@ -804,6 +814,33 @@
       "data_sample_lock": null,
       "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/et1_scaffold_2026_05_18.md. Reproducer: python tools/et1_etf_creation_redemption_research.py"
+    }
+  ],
+  "co1_commodity_inventory_surprise": [
+    {
+      "id": "H-027",
+      "asset_class": "COMMODITY",
+      "family": "commodity_physical_inventory_surprise",
+      "description": "Physical commodity inventory-surprise signal (proposal CO-1, ranked #2 of 14 in reports/new_strategy_proposals_2026_05_18.md). Physical commodity prices are anchored to inventory levels; the published EIA weekly petroleum/natgas stocks, USDA WASDE crop stocks, and LME/COMEX warehouse stocks are scheduled reports whose surprise vs expectation moves the curve. The ledger oil_inventory_momentum strategy uses a PRICE-MOMENTUM PROXY for inventory; CO-1 uses the ACTUAL PUBLISHED INVENTORY NUMBER. inventory_surprise(W) = actual_stocks(W) - expected_stocks(W). signal_z = strictly-past rolling 26-observation z-score of the inventory surprise. Direction: a DRAW vs expectation (z<0, bullish supply news) -> LONG the commodity ETF proxy; a BUILD vs expectation (z>0, bearish) -> SHORT; direction = -sign(z). Tested as a FULL continuous-position cross-sectional book (one resolved record per proxy per day, NO |z| self-selection) over commodity ETF proxies (USO crude / UNG natgas / UGA gasoline / UHN distillate / DBA agriculture / DBB base-metals) -- the legitimate H-008/H-019/H-020/H-026 density construction. Trades the slower-adjusting ETF on the multi-day drift (proposal risk mitigation), not the report-day spike. Weekly inventory carries a known ~5-day publication lag; each value is stamped at its PUBLICATION date and a position on day D sees only surprises published strictly before D; entry strictly D+1.",
+      "consensus_mode": "seasonal_proxy",
+      "consensus_disclosure": "No free real analyst-consensus inventory feed exists. CO-1 uses a DOCUMENTED trailing-seasonal expectation proxy: expected_stocks(W) blends the same calendar week ~52 weeks earlier (strictly-past seasonal anchor) with the recent 4-week trailing trend, built only from strictly-past published numbers. This is NOT a real consensus surprise and is labelled seasonal_proxy everywhere. A genuine consensus feed (e.g. API/Reuters survey) would sharpen the signal and constitute a different test.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible() imported UNMODIFIED",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80,
+        "validation": "edge_stability_harness.is_admissible() UNMODIFIED (EFF_MIN / MIN_WINDOW_N / MIN_STABLE_WINDOWS never touched) on the FULL continuous-position resolved series (one record per proxy-day); strictly look-ahead-free (surprise z computed from publications strictly before the position date, weekly inventory stamped at its ~5-day-lagged publication date and forward-filled strictly-past onto the daily grid, entry D+1); PLUS a post-cost gate -- net edge must retain >= 60% of gross after a 12bps commodity-ETF round-trip. BOTH gates must pass."
+      },
+      "economic_prior": "Inventory is the single most direct supply/demand balance indicator for a physical commodity (Deaton-Laroque storage / convenience-yield theory). A draw vs an expected build is a genuine fundamental surprise that shifts the curve, predictable for a short horizon. The data is free but the consensus is fragmented -- assembly cost is the moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
+      "data_source": "FREE only: EIA open-data API api.eia.gov/v2 (weekly petroleum + natural-gas inventory series; free registration key read from the EIA_API_KEY environment variable, never hard-coded); USDA NASS / WASDE (free, no key -- crop ending-stocks, documented route for agricultural proxies); LME / COMEX warehouse stock reports (free public daily/weekly, documented route for base-metals proxies); yfinance (free, no-key daily price series for the commodity ETF proxies USO/UNG/UGA/UHN/DBA/DBB). No paid feed. If a free inventory tape is unavailable the module degrades to a clearly-labelled synthetic series and reports UNTESTED-data-gap -- never a fabricated pass.",
+      "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010). ADJACENT to PENDING_IMPLEMENTATION H-004 (inventory_surprise_roll_yield) -- but H-004 is a BUNDLED hypothesis (inventory surprise COMBINED WITH the front-minus-second futures curve shape, validated by deflated-Sharpe). CO-1/H-027 deliberately ISOLATES the pure published-inventory-surprise signal with NO roll-yield component and validates it through edge_stability_harness, so the harness attributes edge to one input not a two-input bundle. They are separable and complementary; H-027 is not a duplicate or re-parameterisation of H-004. Not an M-107 banned family.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": null,
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/co1_scaffold_2026_05_18.md. Reproducer: python tools/co1_commodity_inventory_surprise_research.py"
     }
   ]
 }

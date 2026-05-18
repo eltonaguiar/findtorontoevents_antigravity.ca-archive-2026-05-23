@@ -277,14 +277,20 @@ def fetch_live_prices(symbols: list[str], asset_class: str) -> dict[str, float]:
     # Bug-2 fix 2026-05-18: fail loud on a non-empty non-crypto symbol set that
     # yields ZERO prices — almost always a symbol-format mismatch (EURUSD vs
     # EURUSD=X) or a yfinance outage, NOT a real "all stayed open" result.
+    # In APPLY mode this raises (refuse to mass-skip). In DRY-RUN mode it emits
+    # a GitHub Actions `::warning::` annotation so the silent-pass shows up in
+    # the workflow run summary instead of disappearing into stderr noise.
     if asset_class != "CRYPTO" and symbols and not prices:
-        print(f"# FAIL-LOUD: 0/{len(symbols)} {asset_class} prices fetched — "
-              f"likely symbol-format mismatch or yfinance outage. "
-              f"Sample: {symbols[:5]}", file=sys.stderr)
+        msg = (f"active_picks_sync: 0/{len(symbols)} {asset_class} prices "
+               f"fetched — likely symbol-format mismatch (e.g. EURUSD vs "
+               f"EURUSD=X) or yfinance outage. Sample: {symbols[:5]}")
         if os.environ.get("ACTIVE_PICKS_SYNC_APPLY") == "1":
+            print(f"# FAIL-LOUD: {msg}", file=sys.stderr)
             raise RuntimeError(
-                f"active_picks_sync: 0/{len(symbols)} {asset_class} prices "
-                f"in APPLY mode — refusing to proceed (would mass-skip).")
+                f"{msg} — APPLY mode, refusing to proceed (would mass-skip).")
+        # DRY-RUN: surface as a workflow annotation, not a silent green pass.
+        print(f"::warning title=active_picks_sync zero-prices::{msg}")
+        print(f"# WARN (dry-run): {msg}", file=sys.stderr)
 
     return prices
 

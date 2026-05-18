@@ -83,14 +83,16 @@ def test_blacklisted_commodity_rejected(sym):
 # Pass-through: kept symbols (HG/PL) still merit gate review
 # ────────────────────────────────────────────────────────────────────────
 
-def test_hg_copper_passes():
+def test_hg_copper_passes(monkeypatch):
     """Copper (HG=F) is a metal that the panel verdict KEEPS."""
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
     pick = _baseline_commodity_pick("HG=F")
     assert passes_active_gate(pick) is True
 
 
-def test_pl_platinum_passes():
+def test_pl_platinum_passes(monkeypatch):
     """Platinum (PL=F) is a metal that the panel verdict KEEPS."""
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
     pick = _baseline_commodity_pick("PL=F")
     assert passes_active_gate(pick) is True
 
@@ -120,6 +122,7 @@ def test_non_commodity_symbol_unaffected():
 def test_blacklisted_passes_when_rollback_flag_set(monkeypatch):
     """COMMODITY_SUBCLASS_KILL_DISABLED=1 restores legacy permissive behavior."""
     monkeypatch.setenv("COMMODITY_SUBCLASS_KILL_DISABLED", "1")
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
     pick = _baseline_commodity_pick("CL=F")
     assert passes_active_gate(pick) is True
 
@@ -134,9 +137,14 @@ def test_smart_gate_inherits_commodity_kill():
     assert passes_smart_gate(pick) is False
 
 
-def test_ct_f_probation_passes():
+def test_ct_f_probation_passes(monkeypatch):
     """CT=F was promoted from COMMODITY_BLACKLIST to PROBATION_STATUS.
     It should no longer be rejected by the commodity blacklist gate."""
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
+    # Disable live-data concentration caps (M-002 weekly cap, M-096 CTF cap)
+    # so the test isolates the blacklist gate, not real-time market conditions.
+    monkeypatch.setenv("COMMODITY_CTF_WEEKLY_CAP", "off")
+    monkeypatch.setenv("COMMODITY_CTF_CAP", "0")
     pick = _baseline_commodity_pick("CT=F")
     assert passes_active_gate(pick) is True
 

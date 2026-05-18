@@ -71,6 +71,10 @@ def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude sanity gate uses CRYPTO-scale TP/SL from _base_pick
+    # (entry=100, TP=110, SL=95 → 10%/5%) which is implausible for FOREX — disable
+    # so this test stays focused on the trust-score path only.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -154,8 +158,12 @@ def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr(monkeypatch) 
     assert passes_active_gate(pick) is False
 
 
-def test_active_gate_keeps_equity_marginal_forward_wr_above_class_floor() -> None:
+def test_active_gate_keeps_equity_marginal_forward_wr_above_class_floor(monkeypatch) -> None:
     """41.9% forward WR with n>=20 must remain visible — was false-positive blocked at 0.45."""
+    # matrix_symbol_gates.json has an allowlist for multi_asset_copytrader that does not
+    # include AAPL (allowlist was tightened post-mutation analysis). Disable matrix gate
+    # so this test isolates the forward-WR path only.
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
     pick = _base_pick(
         source_system="multi_asset_copytrader",
         asset_class="EQUITY",
@@ -184,6 +192,9 @@ def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monke
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude sanity gate rejects FOREX picks using _base_pick's CRYPTO-scale
+    # TP/SL (entry=100, TP=110 = 10%) as implausible for FOREX. Disable for isolation.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
@@ -386,8 +397,10 @@ def test_hf_threshold_a_blocks_smart_gate_when_fwd_lags_bt() -> None:
 
 
 def test_smart_gate_blocks_highly_concentrated_non_verified_strategy() -> None:
+    # alpha_engine is now restricted by matrix_symbol_gates to USDJPY=X only;
+    # use mega_mutation (no matrix restriction) to isolate the concentration gate.
     pick = _base_pick(
-        source_system="alpha_engine",
+        source_system="mega_mutation",
         strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
         symbol="FETUSDT",
         score=82,
@@ -774,6 +787,9 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude sanity gate rejects FOREX picks using _base_pick's CRYPTO-scale
+    # TP/SL (entry=100, TP=110 = 10%) as implausible for FOREX (cap=6%). Disable.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -1718,10 +1734,16 @@ class TestForexCopytradeBypas:
         from audit_trail.quality_gates import passes_active_gate
         monkeypatch.setenv("FOREX_COPYTRADER_ENABLE", "1")
         monkeypatch.setenv("FOREX_HARD_DISABLE", "1")
-        # Disable M-130 directional gate + M-078 session gate so FOREX_HARD_DISABLE
-        # is the first gate to fire and set _hf_quality_gate_reason.
+        # Disable FOREX LONG short-only gate (fires before FOREX_HARD_DISABLE and blocks
+        # without stamping _hf_quality_gate_reason) so FOREX_HARD_DISABLE is the first
+        # named gate to fire and set the reason for non-copytrader sources.
+        monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
+        # Disable directional + session gates so FOREX_HARD_DISABLE is the gate under test.
         monkeypatch.setenv("FOREX_DIRECTIONAL_GATE_ENABLED", "0")
         monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+        # matrix_symbol_gates restricts cta_replicator to USDJPY=X; disable so
+        # FOREX_HARD_DISABLE is the gate that fires and sets the reason.
+        monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
         pick = self._forex_pick(source_system="cta_replicator")
         passes_active_gate(pick)
         reason = pick.get("_hf_quality_gate_reason", "")
@@ -1732,7 +1754,7 @@ class TestForexCopytradeBypas:
 
 
 class TestMetaLabelGate:
-    """A1 meta-label gate: shadow default ON, enforce via META_LABEL_GATE_ENFORCE."""
+    """A1 meta-label gate: shadow default OFF (opt-in META_LABEL_GATE=1), enforce via META_LABEL_GATE_ENFORCE."""
 
     @staticmethod
     def _equity_pick():

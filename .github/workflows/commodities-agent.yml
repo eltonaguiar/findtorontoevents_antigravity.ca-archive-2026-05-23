@@ -167,6 +167,16 @@ jobs:
                     f"— real-empty market, not a data failure")
           EOF
 
+      - name: COT contrarian paper pilot (21-contract universe, writes paper signals only)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONUNBUFFERED: '1'
+        run: |
+          pip install requests -q 2>/dev/null || true
+          python -m alpha_engine.commodity_cot_contrarian \
+            || echo "::warning::commodity_cot_contrarian run failed (non-fatal paper pilot)"
+        continue-on-error: true
+
       - name: Commit results
         env:
           TOKEN_FOR_PUSH: ${{ secrets.GH_PAT || github.token }}
@@ -174,6 +184,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add non_crypto_agent/data/commodities_picks.json
+          git add alpha_engine/data/commodity_cot_contrarian_signals.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0
