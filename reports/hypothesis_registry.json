@@ -187,6 +187,26 @@
         "next_step": "BOND 2s10s slope-momentum is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The continuous-position design did its job (rendered a verdict); the signal itself has no stable edge.",
         "redesign_report": "reports/h008_bond_2s10s_redesign_2026-05-18.md"
       }
+    },
+    {
+      "id": "H-010",
+      "asset_class": "EQUITY",
+      "family": "PEAD_post_earnings_drift",
+      "description": "Post-earnings-announcement drift (PEAD): liquid US equities (ex-microcap, price>$5, large-cap universe) with a large positive standardized-unexpected-earnings (SUE) surprise drift UP over the 20-60 trading-day window after the announcement; large negative SUE surprises drift DOWN. SUE = (actual EPS - estimated EPS) standardized by the rolling std of the firm's past surprises. Direction-signed: LONG on positive SUE, SHORT on negative SUE. Entry STRICTLY after the announcement timestamp (no look-ahead).",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 100,
+        "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records (one per earnings event); purged+embargoed walk-forward (5-day embargo between train/test); 100bps round-trip slippage applied to every forward return before WON/LOST resolution"
+      },
+      "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989) and surviving decades of out-of-sample tests - the most academically robust anomaly in the literature. A sound prior is NOT an edge; only the harness verdict counts.",
+      "status": "PENDING_IMPLEMENTATION",
+      "registered_at": "2026-05-18",
+      "registered_commit": "85b987e58bb00a99ebfd0f4975200937f7832546",
+      "data_sample_lock": null,
+      "result": null
     }
   ],
   "archived_failures": [
