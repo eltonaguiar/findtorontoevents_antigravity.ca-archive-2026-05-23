@@ -44,10 +44,18 @@
         "validation": "10-fold walk-forward (5yr in-sample / 1yr OOS). Reject if any fold < 0.2 Sharpe."
       },
       "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989), partially persists in mid/large-cap post-costs",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "UNTESTED",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null
+      "result": {
+        "verdict": "UNTESTED",
+        "run_date": "2026-05-18",
+        "harness_windows_scored": 1,
+        "harness_windows_required": 3,
+        "reason": "yfinance earnings data too sparse for harness: only 1/3 required windows had sufficient events (MIN_WINDOW_N=80). Not a fail \u2014 data gap prevents verdict. Retest with paid data (Compustat/AlphaVantage).",
+        "eff": -0.14,
+        "source": "reports/forward_signal_research_2026-05-18.md"
+      }
     },
     {
       "id": "H-003",
@@ -62,10 +70,18 @@
         "validation": "20 rolling 3-year windows, 2016-2026. Stop if any 3yr window Sharpe < 0."
       },
       "economic_prior": "Jegadeesh & Titman (1993) momentum; ETF liquidity eliminates microstructure noise; skip-last-month avoids reversal bias",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "KILLED",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null
+      "result": {
+        "verdict": "REJECTED",
+        "run_date": "2026-05-18",
+        "harness_windows_scored": 85,
+        "harness_windows_positive": 49,
+        "harness_windows_negative": 36,
+        "reason": "Signs split 49+/36- across 85 windows; harness requires >= 3 same-sign windows passing eff>=0.3. ETF 12-1 momentum does not show stable directional edge on free yfinance data.",
+        "source": "reports/forward_signal_research_2026-05-18.md"
+      }
     },
     {
       "id": "H-004",
@@ -79,10 +95,16 @@
         "validation": "CPCV blocked by contract cycle. Full transaction costs. DSR 95% CI lower bound > 0."
       },
       "economic_prior": "Storage model (Deaton-Laroque): convenience yield theory; inventory surprises shift curve shape, predictable for 1-3 weeks",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "UNTESTED",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null
+      "result": {
+        "verdict": "UNTESTED",
+        "run_date": "2026-05-18",
+        "reason": "EIA API key required (api.eia.gov, free registration). No EIA_API_KEY env var set. FRED does not redistribute EIA weekly inventory STOCKS series. Register at eia.gov/opendata/register.php and set EIA_API_KEY to run this hypothesis.",
+        "events": 0,
+        "source": "reports/forward_signal_research_2026-05-18.md"
+      }
     },
     {
       "id": "H-005",
@@ -103,6 +125,68 @@
         "verdict": "FAILED - inversion does NOT fix it",
         "evidence": "LONG avg_pnl=-0.0274 (n=148), SHORT avg_pnl=-0.0276 (n=54). Both directions lose equally. Not a signal inversion bug - symmetrically failing. Requires operator approval to block.",
         "action": "OPERATOR_DECISION_REQUIRED: add ('FUTURES','futures_momentum') to BLOCKED_ASSET_STRATEGY_PAIRS"
+      }
+    },
+    {
+      "id": "H-006",
+      "asset_class": "CRYPTO",
+      "family": "funding_rate_contrarian",
+      "description": "Perpetual funding-rate z-score (contrarian) x forward perpetual return. Long when funding extreme-high (shorts get paid), short when extreme-low.",
+      "test_statistic": "eff (effect size) via edge_stability_harness, same sign >= 3 of 5 windows",
+      "acceptance_criteria": {
+        "min_eff": 0.3,
+        "min_windows": 3,
+        "min_events_per_window": 80
+      },
+      "economic_prior": "Funding-rate mean-reversion: extreme positive rates (market long-heavy) predict short-term reversal",
+      "status": "KILLED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "REJECTED",
+        "run_date": "2026-05-18",
+        "reason": "INSUFFICIENT DATA \u2014 only 58 total signal events; harness requires >= 80 per 14-day window. Not a noise-reject but a data-coverage limit.",
+        "events": 58,
+        "source": "reports/new_signal_research_2026-05-18.md"
+      }
+    },
+    {
+      "id": "H-007",
+      "asset_class": "COMMODITY",
+      "family": "roll_yield",
+      "description": "Front-to-second-month futures roll-yield z-score predicts 14-day returns (contango bearish, backwardation bullish).",
+      "test_statistic": "eff via edge_stability_harness",
+      "acceptance_criteria": {
+        "min_eff": 0.3,
+        "min_windows": 3
+      },
+      "economic_prior": "Storage model: convenience yield from backwardation; contango creates negative roll cost for longs",
+      "status": "KILLED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "REJECTED",
+        "run_date": "2026-05-18",
+        "reason": "Too few resolved events per 14-day window (insufficient yfinance density). Supplementary 60-day check: signs split 4+/2- (needs 3 same-sign). Not a clean pass.",
+        "source": "reports/new_signal_research_2026-05-18.md"
+      }
+    },
+    {
+      "id": "H-008",
+      "asset_class": "BOND",
+      "family": "yield_curve_momentum",
+      "description": "2s10s yield-curve-slope momentum z-score x forward Treasury-futures return. Long when slope rising, short when falling.",
+      "test_statistic": "eff via edge_stability_harness",
+      "acceptance_criteria": {
+        "min_eff": 0.3,
+        "min_windows": 3
+      },
+      "economic_prior": "Yield curve slope predicts future monetary regime; steepening precedes economic expansion (bond bearish)",
+      "status": "KILLED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "REJECTED",
+        "run_date": "2026-05-18",
+        "reason": "Only 1 of 3 required harness windows had sufficient events. Supplementary 90-day: 0/1 windows reach eff>=0.3.",
+        "source": "reports/new_signal_research_2026-05-18.md"
       }
     }
   ],
