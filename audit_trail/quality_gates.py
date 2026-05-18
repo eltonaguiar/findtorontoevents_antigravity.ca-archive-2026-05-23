@@ -2173,6 +2173,15 @@ BLOCKED_STRATEGIES = {
     # B_lightgbm variant for JTO failing; D_ensemble variants have n<5 — insufficient.
     # Session CZ autopsy from closed_picks.json.
     ("ml_enhanced_JTOUSDT_1d_B_lightgbm", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_AVAXUSDT_1d_B_lightgbm CRYPTO — SHORT WR=44%, n=25.
+    # All 25 picks SHORT direction, no LONG. WR=44% < 50% floor; no direction rescue.
+    # B_lightgbm variant for AVAX failing on 1d SHORT (15m_D variant also underperforming).
+    # Session DA autopsy from closed_picks.json.
+    ("ml_enhanced_AVAXUSDT_1d_B_lightgbm", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_HBARUSDT_1d_D_ensemble_stack CRYPTO — LONG WR=43%, n=28.
+    # All 28 picks LONG direction, no SHORT. WR=43% < 50% floor; no direction rescue.
+    # D_ensemble_stack variant for HBAR failing on 1d LONG. Session DA autopsy.
+    ("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "CRYPTO"),
 }
 
 
