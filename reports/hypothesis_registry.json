@@ -120,17 +120,21 @@
         "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records; purged+embargoed walk-forward (5-day embargo between train/test)"
       },
       "economic_prior": "Funding is a crowding tax; extreme funding marks one-sided positioning that mean-reverts. xAI cloud-harvest candidate (PICK_IMPROVEMENT_HARVEST_CLOUD_2026-05-18).",
-      "status": "UNTESTED - insufficient data density",
+      "status": "REJECTED - sign-unstable on deep archive (P2 retest)",
       "registered_at": "2026-05-18",
       "registered_commit": "892d5163d019abbac6c6e10cce08885597e55ffb",
-      "data_sample_lock": "Binance/Bybit/OKX funding-rate history fetched 2026-05-18 (BTC/ETH/SOL/BNB/XRP perps), yfinance close for forward return",
+      "data_sample_lock": "Binance fapi funding-rate history fetched 2026-05-18, PAGINATED to full multi-year span (10 perps: BTC/ETH/SOL/BNB/XRP/ADA/AVAX/LINK/DOGE/LTC, ~2020-2026); basis from Binance premiumIndexKlines; perp daily close for forward return. Cache: reports/h006_funding_cache_2026-05-18.json",
       "result": {
         "tested_at": "2026-05-18",
-        "tested_by": "tools/new_signal_research.py",
-        "n": 58,
-        "verdict": "UNTESTED - INSUFFICIENT DATA",
-        "evidence": "Only 58 signal events across 5 perps. Free Binance funding history is capped at ~1000 rows (~333 days at 3 fundings/day); the harness needs >= 80 resolved events with >= 15 winners + >= 15 losers per 14-day window. Cannot render an eff-stability verdict. NOT admissible, NOT wired.",
-        "next_step": "Needs a denser/longer funding-rate archive (paid) to test honestly."
+        "tested_by": "tools/new_signal_research.py (Fork 2 — UNTESTED, 58 events) then tools/h006_funding_research.py (P2 deep-archive retest)",
+        "n": 4838,
+        "verdict": "REJECTED - sign-unstable (regime noise) on a properly deep sample",
+        "evidence": "P2 fixed the data-archive problem: the Fork 2 run used a single limit=1000 fapi call (58 events); /fapi/v1/fundingRate caps 1000 rows PER REQUEST, not in total. tools/h006_funding_research.py paginates the FULL history via startTime/endTime — 4838 signal events across 10 perps spanning ~6 years (2020-05 -> 2026-05, ~2191 funding-days/symbol). Harness verdict: the canonical 14-day windowing still scored only 2 windows (extreme funding z-scores cluster in regime episodes, so most 14-day buckets fall below the 80-pick / 15-winner-15-loser floor). The supplementary 30-day windowing — a fair eff-stability look at the same records — scored 21 windows, 8 strong, but the eff SIGN SPLITS 4+/4- (fails same-sign stability). Pooled purged+embargoed walk-forward WR 49.7% (coin-flip). Same failure mode as method_a_score and H-007: in-sample separation that flips sign across regimes. NOT admissible, NOT wired, NOT sized.",
+        "eff_per_window_14d": [-0.18, 0.16],
+        "eff_per_window_30d_supplementary": [-0.38, -0.26, -0.36, 0.59, 0.28, -0.25, -0.68, -0.04, 0.26, 0.34, -0.03, 0.24, 0.47, -0.04, -0.38, 0.01, -0.23, 0.12, -0.27, -0.25, 0.43],
+        "is_admissible": false,
+        "report": "reports/h006_crypto_funding_rate_2026-05-18.md",
+        "next_step": "Kill #6. The data-archive excuse is removed — a deeper sample renders a sign-unstable fail, not an untested verdict. Do not re-test funding z-score x basis on this sample. Forcing 14-day density via a lower |z| threshold would be p-hacking the window count, not edge discovery."
       }
     },
     {
