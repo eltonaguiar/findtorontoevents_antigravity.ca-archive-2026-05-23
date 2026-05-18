@@ -7,9 +7,11 @@ new CT=F picks are shadow-stamped (COMMODITY_CTF_CAP=0, default) or hard-rejecte
 import json
 import os
 import pytest
-from unittest.mock import patch, MagicMock
 from pathlib import Path
 from audit_trail.quality_gates import passes_smart_gate
+
+# Path M-096 reads from
+_ACTIVE_PICKS_PATH = Path(__file__).resolve().parents[1] / "alpha_engine" / "data" / "active_picks.json"
 
 
 def _base_ctf_pick(**overrides):
@@ -51,105 +53,121 @@ def _build_active_picks(ct_f_count: int, other_count: int) -> list:
     return picks
 
 
+@pytest.fixture()
+def fake_active_picks(request):
+    """Fixture: write fake active_picks, restore original on teardown."""
+    original = _ACTIVE_PICKS_PATH.read_text(encoding="utf-8") if _ACTIVE_PICKS_PATH.exists() else None
+
+    def _write(picks: list):
+        _ACTIVE_PICKS_PATH.write_text(json.dumps(picks), encoding="utf-8")
+
+    def _teardown():
+        if original is not None:
+            _ACTIVE_PICKS_PATH.write_text(original, encoding="utf-8")
+        else:
+            _ACTIVE_PICKS_PATH.unlink(missing_ok=True)
+
+    request.addfinalizer(_teardown)
+    return _write
+
+
+@pytest.fixture()
+def hide_active_picks(request):
+    """Fixture: temporarily rename active_picks.json so it appears missing."""
+    backup = _ACTIVE_PICKS_PATH.with_suffix(".bak_m096test")
+    existed = _ACTIVE_PICKS_PATH.exists()
+    if existed:
+        if backup.exists():
+            backup.unlink()
+        _ACTIVE_PICKS_PATH.rename(backup)
+
+    def _restore():
+        if existed and backup.exists():
+            backup.rename(_ACTIVE_PICKS_PATH)
+
+    request.addfinalizer(_restore)
+
+
+def _common_env(monkeypatch):
+    """Disable gates that would block COMMODITY LONG picks before M-096."""
+    monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+    monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
+    monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
+
+
 class TestM096CTFConcentrationCap:
 
-    def test_ctf_shadow_when_above_cap_default_mode(self, monkeypatch, tmp_path):
+    def test_ctf_shadow_when_above_cap_default_mode(self, monkeypatch, fake_active_picks):
         """Default (COMMODITY_CTF_CAP=0): CT=F pick stamped with shadow flag when >35%."""
         # 9 CT=F out of 10 total = 90% → above 35% cap
-        active_picks = _build_active_picks(ct_f_count=9, other_count=1)
-        ap_file = tmp_path / "active_picks.json"
-        ap_file.write_text(json.dumps(active_picks))
+        fake_active_picks(_build_active_picks(ct_f_count=9, other_count=1))
         monkeypatch.setenv("COMMODITY_CTF_CAP", "0")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
-        monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
-        with patch("pathlib.Path.exists", return_value=True), \
-             patch("pathlib.Path.read_text", return_value=json.dumps(active_picks)):
-            pick = _base_ctf_pick()
-            # Shadow mode: should pass but stamp shadow flag
-            result = passes_smart_gate(pick)
-            # Gate in shadow mode doesn't block
-            if result is False:
-                pytest.skip("pick blocked by other gate before M-096 shadow check")
-            assert pick.get("_ctf_concentration_shadow") is True or result is True, (
-                "Shadow mode: must stamp _ctf_concentration_shadow=True or allow through"
-            )
+        _common_env(monkeypatch)
+        pick = _base_ctf_pick()
+        result = passes_smart_gate(pick)
+        # Gate in shadow mode doesn't block
+        if result is False:
+            pytest.skip("pick blocked by other gate before M-096 shadow check")
+        assert pick.get("_ctf_concentration_shadow") is True or result is True, (
+            "Shadow mode: must stamp _ctf_concentration_shadow=True or allow through"
+        )
 
-    def test_ctf_hard_reject_when_above_cap_enforce_mode(self, monkeypatch, tmp_path):
+    def test_ctf_hard_reject_when_above_cap_enforce_mode(self, monkeypatch, fake_active_picks):
         """COMMODITY_CTF_CAP=1: CT=F pick must be REJECTED when CT=F >= 35% of active."""
         # 9 CT=F out of 10 total = 90% → above 35%
-        active_picks = _build_active_picks(ct_f_count=9, other_count=1)
+        fake_active_picks(_build_active_picks(ct_f_count=9, other_count=1))
         monkeypatch.setenv("COMMODITY_CTF_CAP", "1")
         monkeypatch.setenv("COMMODITY_CTF_MAX_PCT", "0.35")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
-        monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
-        with patch("pathlib.Path.exists", return_value=True), \
-             patch("pathlib.Path.read_text", return_value=json.dumps(active_picks)):
-            pick = _base_ctf_pick()
-            result = passes_smart_gate(pick)
-            assert result is False, (
-                f"M-096 enforce: CT=F at 90% concentration must be blocked. Got True."
-            )
+        _common_env(monkeypatch)
+        pick = _base_ctf_pick()
+        result = passes_smart_gate(pick)
+        assert result is False, (
+            f"M-096 enforce: CT=F at 90% concentration must be blocked. Got True."
+        )
 
-    def test_ctf_passes_when_below_cap(self, monkeypatch):
+    def test_ctf_passes_when_below_cap(self, monkeypatch, fake_active_picks):
         """CT=F pick passes when its concentration is below the cap."""
         # 3 CT=F out of 10 = 30% → below 35% cap
-        active_picks = _build_active_picks(ct_f_count=3, other_count=7)
+        fake_active_picks(_build_active_picks(ct_f_count=3, other_count=7))
         monkeypatch.setenv("COMMODITY_CTF_CAP", "1")
         monkeypatch.setenv("COMMODITY_CTF_MAX_PCT", "0.35")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
-        monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
-        with patch("pathlib.Path.exists", return_value=True), \
-             patch("pathlib.Path.read_text", return_value=json.dumps(active_picks)):
-            pick = _base_ctf_pick()
-            result = passes_smart_gate(pick)
-            assert result is True, (
-                f"M-096: CT=F at 30% should pass the 35% cap. Got False."
-            )
+        _common_env(monkeypatch)
+        pick = _base_ctf_pick()
+        result = passes_smart_gate(pick)
+        assert result is True, (
+            f"M-096: CT=F at 30% should pass the 35% cap. Got False."
+        )
 
-    def test_non_ctf_symbol_unaffected(self, monkeypatch):
+    def test_non_ctf_symbol_unaffected(self, monkeypatch, fake_active_picks):
         """Non-CT=F COMMODITY picks are not affected by M-096."""
-        active_picks = _build_active_picks(ct_f_count=9, other_count=1)
+        fake_active_picks(_build_active_picks(ct_f_count=9, other_count=1))
         monkeypatch.setenv("COMMODITY_CTF_CAP", "1")
         monkeypatch.setenv("COMMODITY_CTF_MAX_PCT", "0.35")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
-        monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
-        with patch("pathlib.Path.exists", return_value=True), \
-             patch("pathlib.Path.read_text", return_value=json.dumps(active_picks)):
-            pick = _base_ctf_pick(symbol="HG=F")
-            result = passes_smart_gate(pick)
-            assert result is True, (
-                "M-096 must not affect non-CT=F COMMODITY picks. HG=F should pass."
-            )
+        _common_env(monkeypatch)
+        pick = _base_ctf_pick(symbol="HG=F")
+        result = passes_smart_gate(pick)
+        assert result is True, (
+            "M-096 must not affect non-CT=F COMMODITY picks. HG=F should pass."
+        )
 
-    def test_fail_open_when_no_data(self, monkeypatch):
+    def test_fail_open_when_no_data(self, monkeypatch, hide_active_picks):
         """M-096 fails open: CT=F pick passes when active_picks.json missing."""
         monkeypatch.setenv("COMMODITY_CTF_CAP", "1")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
-        monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
-        with patch("pathlib.Path.exists", return_value=False):
-            pick = _base_ctf_pick()
-            result = passes_smart_gate(pick)
-            assert result is True, (
-                "M-096 fail-open: must allow CT=F when no active_picks data available."
-            )
+        _common_env(monkeypatch)
+        pick = _base_ctf_pick()
+        result = passes_smart_gate(pick)
+        assert result is True, (
+            "M-096 fail-open: must allow CT=F when no active_picks data available."
+        )
 
-    def test_skip_when_fewer_than_5_commodity_picks(self, monkeypatch):
+    def test_skip_when_fewer_than_5_commodity_picks(self, monkeypatch, fake_active_picks):
         """M-096 skips check when total COMMODITY picks < 5 (insufficient sample)."""
-        active_picks = _build_active_picks(ct_f_count=3, other_count=0)  # n=3 < 5
+        fake_active_picks(_build_active_picks(ct_f_count=3, other_count=0))  # n=3 < 5
         monkeypatch.setenv("COMMODITY_CTF_CAP", "1")
         monkeypatch.setenv("COMMODITY_CTF_MAX_PCT", "0.35")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("COT_DEDUP_GATE_ENABLED", "0")
-        monkeypatch.setenv("COMMODITY_SHORT_ONLY", "0")
-        with patch("pathlib.Path.exists", return_value=True), \
-             patch("pathlib.Path.read_text", return_value=json.dumps(active_picks)):
-            pick = _base_ctf_pick()
-            result = passes_smart_gate(pick)
-            assert result is True, (
-                "M-096: with < 5 COMMODITY picks, gate should skip (insufficient sample)."
-            )
+        _common_env(monkeypatch)
+        pick = _base_ctf_pick()
+        result = passes_smart_gate(pick)
+        assert result is True, (
+            "M-096: with < 5 COMMODITY picks, gate should skip (insufficient sample)."
+        )
