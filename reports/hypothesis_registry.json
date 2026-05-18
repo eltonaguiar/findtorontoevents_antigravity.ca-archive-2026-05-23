@@ -500,7 +500,7 @@
         "validation": "edge_stability_harness.is_admissible() UNMODIFIED; full continuous-position resolved series; purged + embargoed walk-forward (5-day embargo); post-cost gate: net edge >= 60% gross after 30bps crypto round-trip. BOTH gates must pass."
       },
       "economic_prior": "SOPR > 1: coins moved at profit (sell pressure). SOPR < 1: capitulation bottom. Cross-sectional ranking isolates relative signal from beta. Glassnode realized_profit/realized_loss is the correct construction per swarm correction 2026-05-18. Academic: Checkmate (2021) 'Bitcoin SOPR revisited'; Liu & Tsyvinski (2021 JF) crypto network factors (1-4 week horizon).",
-      "status": "PRE_REGISTERED",
+      "status": "UNTESTED - data-gap (free Dune cex.flows path; SOPR path needs paid Glassnode)",
       "registered_at": "2026-05-18",
       "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier $29/mo needed for 8-asset coverage. Free tier = BTC+ETH only (insufficient for cross-sectional spread \u00e2\u20ac\u201d need 4+ assets). Operator decision required before build. Fallback: CryptoQuant realized_profit_loss (verify free-tier asset coverage).",
       "swarm_corrections_2026_05_18": [
@@ -508,7 +508,18 @@
         "Use Glassnode realized_profit / realized_loss or SOPR directly",
         "Beta-neutrality via equal-dollar sizing both legs, not exchange-flow netting"
       ],
-      "result": null,
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/h018_netflow_research.py (free Dune Analytics cex.flows netflow construction; the registered SOPR/Glassnode construction needs a paid feed)",
+        "verdict": "UNTESTED - data-gap, explicitly NOT a pass",
+        "n": 1172,
+        "windows_scored": 0,
+        "is_admissible": false,
+        "evidence": "Built the C-2 exchange net-flow cross-sectional spread on FREE Dune Analytics cex.flows (Spellbook exchange-attributed flows). One auto-generated SQL query (query_id 7528980, cached at tools/cache/h018_dune_netflow_cache.json - 8550 rows, 0 extra Dune credits on re-run). cex.flows is EVM-only: it cleanly covered 12 EVM majors (AAVE/ARB/AVAX/BNB/CRV/ETH/LDO/LINK/MATIC/MKR/OP/UNI) but NONE of the 10 H-018 spec majors' non-EVM members - BTC/SOL/XRP/ADA/DOGE/LTC are all missing (BTC/SOL need cex.addresses native-chain joins; XRP/ADA/DOGE/LTC labels thin). netflow_z = strictly-past 30d z-score of daily (inflow-outflow); daily cross-sectional rank; LONG 2 largest-outflow, SHORT 2 largest-inflow; beta removed by demeaning the 4-leg returns; entry D+1, 1-day hold; harness fed |netflow_z| as the score field on 1172 leg-coin-day records. The UNMODIFIED edge_stability_harness scored ZERO windows: cex.flows free history is only ~18 months (from 2024-11-18) and the daily-rebalanced LONG-2/SHORT-2 spec emits just 4 records/traded-day, so across 293 traded days the densest 14-day window held only 56 records - every window below the 80-record / >=15-winner / >=15-loser floor. is_admissible()=False but this is a structural density gap, NOT a sign-stability verdict. Pooled in-sample WR 53.3% and gross 14.6bps are informational only (zero windows = no statistical weight); cost-gate also fails informationally (30bps round-trip > 14.6bps gross).",
+        "next_step": "Per task rules: thin coverage (<5 windows of >=80) => UNTESTED, not a pass. To render a real harness verdict WITHOUT touching harness thresholds: (a) the registered H-018 construction is SOPR/realized-profit via Glassnode realized_profit/realized_loss (Standard ~$29/mo, 8-asset) - operator paid-data decision; (b) a FULL-BOOK cross-sectional resolution (one record per coin-day, not 4 legs) ~3x density but changes the registered LONG-2/SHORT-2 spec - must re-register as a new hypothesis. Free Dune cex.flows alone cannot test H-018 as specified.",
+        "report": "reports/h018_netflow_research_2026-05-18.md",
+        "reproducer": "python tools/h018_netflow_research.py  (uses tools/cache/h018_dune_netflow_cache.json; --refresh re-executes the Dune query)"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
     }
   ],
@@ -622,6 +633,49 @@
       "registered_at": "2026-05-18",
       "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    }
+  ],
+  "c2_fullbook": [
+    {
+      "id": "H-019",
+      "asset_class": "CRYPTO",
+      "family": "exchange_netflow_cross_sectional_fullbook",
+      "description": "CRYPTO exchange-netflow cross-sectional FULL-BOOK. Every EVM coin on every day is one resolved record; the records forward return is signed by the coins cross-sectional netflow_z rank weight (top-ranked-outflow = +1 long weight, bottom-ranked-inflow = -1 short weight, linearly scaled and demeaned to a market-neutral book). Continuous-position book held and daily-rebalanced - the H-008 (BOND, 57k records) / H-014 (onchain) density pattern. SAME economic prior as H-018 (exchange-netflow cross-sectional signal); DIFFERENT resolution construction registered explicitly per M-107 to give the harness real window density WITHOUT a |z| self-selection. netflow_z = strictly-past 30-day z-score of daily (exchange inflow - outflow) from free Dune cex.flows. Entry D+1, 1-day hold. Universe: the 12 EVM majors cex.flows covers cleanly (AAVE/ARB/AVAX/BNB/CRV/ETH/LDO/LINK/MATIC/MKR/OP/UNI); BTC/SOL/XRP absent (EVM-only feed) - coverage caveat.",
+      "test_statistic": "walk_forward eff = (mean_rank_weight_mag|WON - mean_rank_weight_mag|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible() UNMODIFIED",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80,
+        "validation": "edge_stability_harness.is_admissible() imported UNMODIFIED (EFF_MIN / MIN_WINDOW_N / MIN_STABLE_WINDOWS never touched); full continuous-position FULL-BOOK resolved series (one record per coin-day); strictly look-ahead-free (netflow_z past-only, entry D+1); purged + embargoed walk-forward (5-day embargo); post-cost gate: net edge >= 60% gross after 30bps crypto round-trip. BOTH gates must pass."
+      },
+      "economic_prior": "Coins seeing the largest exchange OUTFLOW (accumulation to cold storage) should out-perform coins seeing the largest INFLOW (distribution = sell pressure) cross-sectionally. The FULL-BOOK rank-weighting uses the entire cross-section as signal rather than only the 4 extreme legs - this is the legitimate continuous-position density construction proven on H-008/H-014, NOT a threshold relaxation and NOT p-hacking. Liu & Tsyvinski (2021 JF) crypto network factors (1-4 week horizon).",
+      "banned_check": "NOT H-014 - H-014 used aggregate on-chain ADDRESS COUNTS; H-019 uses exchange-ATTRIBUTED flow (Dune cex.flows labeled CEX wallet inflow/outflow), a distinct input. NOT funding rate, NOT COT positioning, NOT Fear & Greed. SAME prior as H-018 but registered separately because the resolution construction (FULL-BOOK one-record-per-coin-day vs H-018 LONG-2/SHORT-2 four-leg spread) differs - M-107 requires explicit re-registration, not a silent spec change.",
+      "status": "REJECTED",
+      "registered_at": "2026-05-18",
+      "data_source": "Free Dune Analytics cex.flows Spellbook table. RE-USES the cached H-018 raw result tools/cache/h018_dune_netflow_cache.json (8550 rows, 12 EVM coins, ~18mo) - 0 extra Dune credits. No paid feed.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any backtest. No caller in any pick-generation / scoring path.",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/h019_netflow_fullbook.py (free Dune Analytics cex.flows FULL-BOOK construction; re-used the cached H-018 raw result, 0 extra Dune credits)",
+        "verdict": "REJECTED - clean harness kill (#10)",
+        "n": 5409,
+        "windows_scored": 37,
+        "windows_strong": 12,
+        "is_admissible": false,
+        "evidence": "The FULL-BOOK continuous-position construction (the H-008/H-014 density pattern) resolved one record per EVM-coin per day from the SAME cached Dune cex.flows data (query_id 7528980, 8550 rows). Each coin gets a linear cross-sectional netflow_z rank weight in [-1,+1], demeaned to a market-neutral book; entry D+1, exit D+2, 1-day hold; harness score field = |rank_weight| (conviction magnitude). This lifted record density ~4.6x vs H-018 (5409 records vs 1172): every 14-day window now holds ~154 records, clearing the 80-record / >=15-winner / >=15-loser floor. The UNMODIFIED edge_stability_harness scored 37 windows and rendered a real verdict: 12 windows are strong (|eff|>=0.30) but the eff sign SPLITS 11 positive / 1 negative - no stable same-sign separation across the required 3+ windows, so is_admissible()=False. This is a genuine harness kill, NOT a density gap. The cost gate also fails decisively: gross edge is only 3.39 bps/coin-trade vs a 30 bps round-trip cost (net -26.6 bps, cost-survival -786%). Pooled in-sample WR 48.5%. Coverage: 12 EVM coins with a netflow_z signal; MATIC contributes 0 records (Binance price series ends 2024-09-09, MATIC->POL delist) and MKR is partial - effective tradeable universe ~11 EVM coins. BTC/SOL/XRP absent (cex.flows is EVM-only) - coverage caveat.",
+        "cost_gate": {
+          "gross_edge_bps": 3.385,
+          "net_edge_bps": -26.615,
+          "cost_bps": 30.0,
+          "cost_survival_pct": -786.25,
+          "passes": false
+        },
+        "next_step": "Clean harness KILL (#10). Exchange netflow cross-sectional rank weight does NOT predict crypto returns with stable same-sign separation on this 12-EVM-coin / 18-month sample, AND the gross signal (3.4 bps) is far too thin to clear a 30 bps round-trip even if it had been stable. Do NOT re-test this construction on this data. A future retry needs a materially different signal - the registered H-018 SOPR/realized-profit construction via paid Glassnode (Standard ~$29/mo, 8-asset) is the operator paid-data decision path. Free Dune cex.flows netflow, in BOTH the H-018 LONG-2/SHORT-2 and the H-019 FULL-BOOK construction, does not yield an admissible CRYPTO edge.",
+        "report": "reports/h019_netflow_fullbook_2026-05-18.md",
+        "reproducer": "python tools/h019_netflow_fullbook.py  (uses cached tools/cache/h018_dune_netflow_cache.json; no Dune re-query)"
+      }
     }
   ]
 }
