@@ -220,6 +220,36 @@
         "next_step": "EQUITY SUE-PEAD is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The breadth-expanded design did its job (rendered a verdict). Kill #6 of the edge hunt. A future PEAD retry must use a materially different construction (e.g. SUE x analyst-revision interaction, sector-neutral cross-sectional ranking) AND clear edge_stability_harness before any claim.",
         "report": "reports/h010_equity_pead_2026-05-18.md"
       }
+    },
+    {
+      "id": "H-014",
+      "asset_class": "CRYPTO",
+      "family": "onchain_network_activity_zscore",
+      "description": "On-chain network-activity signals predict forward BTC returns. STRAND B of the post-edge-hunt strategic fork: a genuinely-NEW input class the pick system has never ingested. Three real on-chain metrics, none price/volume-derived: (1) active-address momentum - rolling z-score of the daily change in unique on-chain addresses (blockchain.com n-unique-addresses); (2) transaction-count momentum - rolling z-score of the daily change in confirmed on-chain transactions (blockchain.com n-transactions); (3) stablecoin-supply change - rolling z-score of the daily change in aggregate USDT+USDC on-chain token supply / market cap (CoinGecko market_chart). Combined into one composite on-chain conviction z. Economic direction: rising network activity + expanding stablecoin supply (dry powder entering) is a demand/adoption signal -> LONG; contracting -> SHORT. Direction-signed.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "min_window_n": 80,
+        "post_cost_survival_pct": 60,
+        "validation": "edge_stability_harness.is_admissible() (UNMODIFIED import) on the FULL signal-generated continuous-position pick series with purged + embargoed walk-forward (5-day embargo); PLUS a post-cost gate - realistic crypto round-trip cost (taker fee + slippage per leg) must leave >= 60% of gross edge. BOTH must pass."
+      },
+      "economic_prior": "On-chain network activity (active addresses, transaction count) is a direct, non-price measure of blockchain usage/adoption; Metcalfe-style network-value models (Peterson 2018, Woo NVT) tie address growth to value. Stablecoin supply growth proxies fresh fiat capital staged on-chain ('dry powder'). These are information sources the existing pick emitters (price/volume technicals, COT, funding, term structure, earnings) have NEVER seen. STRAND B of reports/STRATEGIC_FORK_SYNTHESIS_2026-05-18.md (Option 1 - new input class).",
+      "status": "REJECTED - tested, sign-unstable, harness fail (and post-cost fail)",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": "blockchain.com charts API (n-unique-addresses 2912d, n-transactions 2916d, 2018-05..2026-05) + CoinGecko market_chart USDT+USDC (365d) + repo failover-chain daily closes for 8 crypto majors; cache committed at tools/data/onchain_cache.json",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/onchain_crypto_research.py",
+        "verdict": "REJECTED - all 3 on-chain signals are clean harness kills (NOT data-insufficient)",
+        "evidence": "Three real on-chain signals - S1 active-address momentum (blockchain.com n-unique-addresses), S2 transaction-count momentum (blockchain.com n-transactions), S3 stablecoin-supply change (CoinGecko USDT+USDC market cap) - resolved as a continuous-position book against the 5-day forward returns of 8 liquid crypto majors. The density problem that left Fork-2 H-006/H-008 UNTESTED was solved by multi-asset resolution (the same construction as the H-008 BOND redesign): S1 7944 records / 71 scored 14-day windows, S2 7952 records / 71 windows, S3 2632 records / 23 windows - the unmodified edge_stability_harness rendered a REAL eff-stability verdict on every signal. All three FAIL: eff is strong (|eff|>=0.30) in 24/26/13 windows respectively but the sign SPLITS (S1 13+/11-, S2 14+/12-, S3 6+/7-) - fails the >=3 same-sign requirement. is_admissible()=False for all three. This is the identical failure mode that killed method_a_score and the prior 7 edge-hunt candidates: in-sample separation that flips sign across regimes. Pooled walk-forward WR is coin-flip (S1 49.5%, S2 48.8%, S3 50.9%). The post-cost gate ALSO fails all three: gross per-trade edge is -10.9bps / -24.1bps / +18.7bps - none clears the 30bps round-trip cost (taker 10bps + slippage 5bps, both legs), so net edge is negative and cost-survival is 0% / 0% / -60.5% vs the 60%-of-gross floor.",
+        "harness_construction": "FULL continuous-position record list (one record per on-chain day x resolution-asset, NO |z| self-selection per H3); entry strictly after the on-chain signal date AND within 3 days of it (signal dates predating an asset's price history are dropped, not collapsed onto a stale earliest bar); harness imported verbatim, EFF_MIN/MIN_WINDOW_N/MIN_STABLE_WINDOWS untouched.",
+        "next_step": "On-chain network-activity momentum is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. A future on-chain retry must use a materially different construction (e.g. exchange-specific net-flow from a paid CryptoQuant/Glassnode feed, or whale-cohort address clustering) AND clear edge_stability_harness + the post-cost gate before any claim. NOT wired, NOT sized; paper-only posture stands.",
+        "report": "reports/onchain_crypto_research_2026-05-18.md"
+      },
+      "banned_check": "NOT funding-rate / fear&greed / RSI / yield-curve / COT - this is on-chain network data, a new input class per the STRAND B mandate.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path. Pre-registered BEFORE backtest logic per M-107."
     }
   ],
   "option3_structure_alpha": [
