@@ -58,6 +58,7 @@ try:
         etf_faber_tactical,
         etf_rsi2_pullback,
         etf_sector_dual_momentum,
+        etf_cross_sectional_momentum,
     )
 except ImportError:
     from etf_strategies import (
@@ -68,6 +69,7 @@ except ImportError:
         etf_faber_tactical,
         etf_rsi2_pullback,
         etf_sector_dual_momentum,
+        etf_cross_sectional_momentum,
     )
 
 # Optional: yfinance for data fetching
@@ -96,6 +98,10 @@ STRATEGIES = [
     # E-002 (2026-05-18): Antonacci dual momentum — absolute + relative vs SPY
     # Academic basis: Antonacci (2014) — 75%+ winning months, Sharpe ~0.95
     ("etf_sector_dual_momentum", etf_sector_dual_momentum),
+    # H-003 (2026-05-18): Cross-sectional 12-1 momentum on 20-ETF universe
+    # Academic basis: Jegadeesh & Titman (1993) — momentum; skip-last-month reversal fix.
+    # Top 3 positive-momentum ETFs ranked by 12m-1m return. Gate: ETF_CS_MOM_ENABLED.
+    ("etf_cross_sectional_momentum", etf_cross_sectional_momentum),
 ]
 
 # Last-run data-fetch diagnostics. Populated by run_etf_scanner() so the CLI
