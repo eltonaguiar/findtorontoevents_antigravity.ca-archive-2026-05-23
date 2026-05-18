@@ -97,6 +97,43 @@ helper, env-gated by `PICK_AUDIT_TRAIL_ENABLED` (default OFF, sidecar — per th
 Wire-Up Rule). Until that writer ships, `trace_pick.py` falls back to `at_filter_log`
 (reject rows only). Expected wire-up: follow-up PR after this skill lands.
 
+## UI element → pick-quality impact (the fast path)
+
+Every button / tab / filter on `/audit` is a *filter over the same pick set*. To find
+what any UI element does to pick quality:
+
+1. **Identify the element** — `audit_dashboard/audit_frontend_manifest.json` is the
+   codified list of all 47 buttons, 17 tabs, 31 filters, 10 ?Guide concepts (each with
+   element id, handler, WIRED/ORPHANED status). Auto-refreshed daily by
+   `tools/audit_frontend_manifest.py` (`.github/workflows/audit-frontend-manifest.yml`).
+2. **Measure its pick-quality impact** — `tools/edge_finder.py` applies the element's
+   filter and reports per-asset-class WR / PF / avg-pnl vs the unfiltered baseline:
+   `python tools/edge_finder.py --surface smart_picks` (or `--filter "elite_score>=60"`).
+   `--search` finds the field-threshold combo that maximizes PF.
+3. **Trace one pick through it** — `scripts/trace_pick.py --symbol X` shows which gates
+   that pick passed/failed, i.e. which surface it qualifies for.
+4. **Full per-surface trace** — once the `at_pick_surface_eval` writer is wired, every
+   pick carries `in_active / in_smart_picks / in_high_conviction / in_money_ready` flags
+   + the frozen gate-input snapshot, so HC-vs-Smart-vs-Money-Ready divergence is one query.
+
+Known result (2026-05-18): Smart Picks genuinely lifts CRYPTO/EQUITY into profit on its
+filtered subset; the High Conviction button is not DB-verifiable (trust data missing);
+the Money Ready *button* is orphaned (dead). See `reports/` for the per-button audit.
+
+## Where /audit lives on GitHub + how it deploys
+
+- **Repo:** `github.com/eltonaguiar/findtorontoevents_antigravity.ca`.
+- **Source of `/audit`:** `audit_dashboard/` — edit `template.html` (NEVER `index.html`,
+  which is generated). Filter JS: `hc_filter.js`, `money_ready_filter.js`.
+- **Build:** `audit_trail/dashboard_generator.py` turns DB + JSON → `index.html` +
+  `dashboard_data.json`. Gates: `audit_trail/quality_gates.py`.
+- **Deploy:** `.github/workflows/audit-dashboard.yml` — hourly cron (`:10`),
+  `generate-and-deploy` job runs the generator, commits the data, then **FTP-deploys to
+  3 sites** (findtorontoevents.ca / tdotevent.ca / torontoevent.net). Not GitHub Pages.
+- **An AI agent reviewing `/audit` starts at:** `audit_dashboard/template.html` (UI) +
+  `audit_dashboard/audit_frontend_manifest.json` (element index) → `quality_gates.py`
+  (gate logic) → `dashboard_generator.py` (build) → `audit-dashboard.yml` (deploy).
+
 ## Common Mistakes
 
 - **Citing a JSON aggregate as "what the page shows"** — `/audit` tiles are live-computed in `template.html` JS; `by_asset_class` in `dashboard_data.json` is raw/pre-noise-filter. Use `asset_class_health` or `pf_registry.json` for verdict-grade numbers.

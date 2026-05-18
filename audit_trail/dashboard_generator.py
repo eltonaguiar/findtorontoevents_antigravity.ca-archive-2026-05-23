@@ -17100,6 +17100,26 @@ def generate():
     except Exception as e:
         log.warning("Smart picks calculation failed (non-fatal): %s", e)
     payload["picks"]["smart_picks"] = smart_picks
+    # ── opt-in pick-surface snapshot — populates at_pick_surface_eval so every
+    # /audit surface (Smart Picks / High Conviction / Money Ready) is traceable.
+    # Env-gated (PICK_SURFACE_SNAPSHOT_ENABLED, default OFF) — pure sidecar,
+    # fail-open, zero production behavior change. See tools/pick_surface_snapshot.py.
+    try:
+        from tools.pick_surface_snapshot import (
+            is_enabled as _pss_enabled,
+            snapshot_pick as _pss_snap,
+            write_rows as _pss_write,
+        )
+        if _pss_enabled():
+            _smart_ids = {id(_sp) for _sp in smart_picks}
+            _pss_rows = [
+                _pss_snap(_ap, {"in_active": 1,
+                                "in_smart_picks": 1 if id(_ap) in _smart_ids else 0})
+                for _ap in payload["picks"]["active"]
+            ]
+            log.info("  Pick-surface snapshot: wrote %d rows", _pss_write(_pss_rows))
+    except Exception as e:  # never break dashboard generation
+        log.warning("Pick-surface snapshot failed (non-fatal): %s", e)
     if _QUALITY_GATES_AVAILABLE:
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
         quality_stats.update(
