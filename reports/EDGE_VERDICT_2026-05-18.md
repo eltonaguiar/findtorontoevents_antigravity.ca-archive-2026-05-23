@@ -27,9 +27,30 @@ the measured result of rigorous, walk-forward, leakage-controlled testing.
 | COT commercial-net z-score | SI/YM 63% hit pooled | 13yr real CFTC backtest, no look-ahead: 53.8% pooled, year-unstable, both contracts collapsed 2024 | regime-dependent — DEAD |
 | `cot_positioning` strategy | PF 4.64, DSR 1.0, SPA-pass | concentration check: 85% CT=F; ex-CT=F n=20 WR 30% PF 0.51 | leakage artifact — DEAD |
 | CRYPTO `ml_enhanced_*` | PF 41–999, SPA-pass | placeholder-stat artifact (near-zero avg_loss inflates mean; SPA can't detect) | artifact — DEAD |
+| qlib `pv_corr30` | new factor (#1178) | 10-ETF clean-universe backtest: −0.14% tercile spread, 14+/19− years | DEAD |
+| qlib `vol_ratio` | new factor (#1178) | clean-universe backtest: mixed-sign, not year-stable | DEAD |
 
-Five "edges" — every one a fake-positive caught **in analysis, before real
+Seven "edges" tested — six fake-positives caught **in analysis, before real
 money.** That is the win condition of the kill-loop, not a failure.
+
+## The lone survivor — `realized_vol30`
+
+`tools/qlib_factor_research.py` (10-ETF clean universe, 1994–2026 weekly,
+no look-ahead) tested the three qlib factors directly. `pv_corr30` and
+`vol_ratio` are dead. **`realized_vol30` survived the first screen:**
+top-minus-bottom-tercile 4-week forward-return spread **+0.60%**, 25 positive /
+8 negative years.
+
+This is the first non-dead candidate of the session — but **not a money-ready
+edge**, and not claimed as one:
+- The pass is borderline (25 ≥ 3×8 = 24, by one year).
+- The 8 negatives cluster — 2012–2015 is four consecutive negative years, a
+  regime where high realised vol underperformed. Not random scatter.
+- +0.60% per 4 weeks is small and **pre-cost**; high-vol weeks are exactly when
+  slippage is worst — realistic costs likely eat most of it.
+
+Verdict: `realized_vol30` is the one candidate worth a deeper, **cost-adjusted**
+walk-forward test before any claim. It is a lead, not an edge.
 
 ## What is durable (keep, build on)
 
@@ -41,13 +62,16 @@ money.** That is the win condition of the kill-loop, not a failure.
 - The kill-loop: `controlled-test → leakage-control → walk-forward`. Three
   rounds, three kills, zero fake edges shipped.
 
-## Why the in-house candidate queue is exhausted
+## Candidate queue — status
 
-The two remaining candidates cannot be tested without a build:
-
-- **Regime-conditioned scores** — `closed_picks.json` carries regime on
-  3 / 8421 picks. The only regime timeseries (`regime_performance_history.json`)
-  is 6 distinct days, one regime. Testing needs a regime-timeseries backfill.
+- **qlib factors** — TESTED (clean-universe backtest, not the noise ledger):
+  `pv_corr30` dead, `vol_ratio` dead, `realized_vol30` borderline survivor
+  (see above). qlib no longer needs a ledger backfill — `qlib_factor_research.py`
+  tests factors directly.
+- **Regime-conditioned scores** — still untestable: `closed_picks.json` carries
+  regime on 3 / 8421 picks; the only regime timeseries
+  (`regime_performance_history.json`) is 6 distinct days, one regime. Needs a
+  regime-timeseries backfill before it can be tested.
 - **qlib factors** (`pv_corr30` etc., shipped in #1178) — not in the ledger;
   need an OHLCV-factor backfill per pick.
 
