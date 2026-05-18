@@ -5052,6 +5052,34 @@ def main():
             _ap["kill_switch_active"] = _ks_active
             _ap["kill_switch_severity"] = _ks_severity
         active_export = sanitize_active_picks(active_export, "alpha_engine_scanner")
+        # --- BOOK-LEVEL DIRECTION-CONFLICT RECONCILER (env-gated, shadow-first) ---
+        # Removes delta-cancelling opposing-direction pick pairs (same symbol
+        # carrying both LONG and SHORT). Hygiene fix per
+        # reports/opposing_legs_finding_2026-05-18.md — NOT an edge claim.
+        # DIRECTION_CONFLICT_RECONCILER unset/"0" (default) = SHADOW: log the
+        # would-be drops, leave the book unchanged. "1"/"true"/"yes"/"on" =
+        # ENFORCE: remove the dropped picks. Fail-open: any error -> book
+        # unchanged.
+        try:
+            from alpha_engine.conflict_reconciler import (
+                reconcile_direction_conflicts as _reconcile_conflicts,
+                summarize as _summarize_conflicts,
+            )
+            _recon_kept, _recon_dropped = _reconcile_conflicts(active_export)
+            if _recon_dropped:
+                _recon_flag = str(
+                    os.environ.get("DIRECTION_CONFLICT_RECONCILER", "0") or "0"
+                ).strip().lower()
+                _recon_on = _recon_flag in ("1", "true", "yes", "on")
+                _recon_msg = _summarize_conflicts(_recon_dropped)
+                if _recon_on:
+                    active_export = _recon_kept
+                    print(f"  [conflict_reconciler] ENFORCE: {_recon_msg}")
+                else:
+                    print(f"  [conflict_reconciler] SHADOW (no change): would drop {_recon_msg}")
+        except Exception as _recon_err:
+            # Fail-open: reconciler must never block the active-book export.
+            print(f"  [conflict_reconciler] skipped (fail-open): {_recon_err}")
         active_path = DATA_DIR / "active_picks.json"
         with open(active_path, "w", encoding="utf-8") as f:
             json.dump(active_export, f, indent=2, ensure_ascii=False, default=str)
