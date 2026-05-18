@@ -85,8 +85,8 @@
 | ID | Action | Priority | ETA | Status |
 |---|---|---|---|---|
 | **M-105** | **Quarantine entire ml_enhanced family** — add source-prefix block in money_ready_verdict for CRYPTO until each of 147 variants passes per-variant SPA (n≥20 each). Downgrade CRYPTO to NOT_READY immediately. | **P0** | **2026-05-18** | **SHADOW** (gate wired 2026-05-18; set ML_ENHANCED_CRYPTO_QUARANTINE=1 to enforce — needs operator approval) |
-| C-1 | Write STRATEGY_INVESTIGATION for quan_engine + block CRYPTO | P0 | 2026-05-24 | PENDING |
-| C-2 | Write STRATEGY_INVESTIGATION for rapid_fire + block CRYPTO | P0 | 2026-05-24 | PENDING |
+| C-1 | Write STRATEGY_INVESTIGATION for quan_engine + block CRYPTO | P0 | 2026-05-24 | DONE (investigation in docs/STRATEGY_INVESTIGATION_quan_engine_CRYPTO_2026-05-18.md; globally blocked since 2026-05-06) |
+| C-2 | Write STRATEGY_INVESTIGATION for rapid_fire + block CRYPTO | P0 | 2026-05-24 | DONE (investigation in docs/STRATEGY_INVESTIGATION_rapid_fire_CRYPTO_2026-05-18.md; NO BLOCK — positive Kelly, DATA QUALITY FLAG pending data audit) |
 | C-3 | M-034 CRYPTO_CONF_INVERSION_GATE enable | P1 | 2026-06-15 | SHADOW (logger wired today) |
 | C-4 | BTC UTC-hour filter (reject 08-09Z, boost 22Z) | P1 | 2026-05-24 | In quality_gates, verify active |
 | C-5 | Funding rate arb on ETH/DOGE/AVAX | P2 | 2026-06-01 | Research |
@@ -269,7 +269,7 @@
 | I-2 | Regime conditioning — require edge on ≥2 regimes (bull/bear/sideways) | P1 | 2026-06-01 | PENDING |
 | I-3 | MDD ≤ 20% + CVaR tail-risk gate (tbot.augustwheel lesson: 1 bad trade = 69% losses) | P0 | 2026-05-31 | PENDING |
 | I-4 | Per-symbol autopsy workflow — auto-flag symbol+strategy with n≥20 and WR divergence | P1 | 2026-05-31 | PENDING |
-| I-5 | Slippage model wire-up (PR #1026 scaffold) → post-cost PF/Sharpe | P0 | 2026-05-24 | PENDING |
+| I-5 | Slippage model wire-up (PR #1026 scaffold) → post-cost PF/Sharpe | P0 | 2026-05-24 | DONE (charter_slippage wired to outcome_resolver + dashboard_generator + money_ready_verdict; SLIPPAGE_PROMOTION_GATE=shadow — needs operator approval to enforce) |
 | I-6 | Concentration gate: top-symbol <30% + top-strategy <30% + top-regime <30% | P1 | 2026-05-31 | PARTIAL (symbol only) |
 | I-7 | M-034 CRYPTO_CONF_INVERSION_GATE enable | P1 | 2026-06-15 | SHADOW (logger wired) |
 | I-8 | META_LABEL_GATE_ENFORCE=1 review | P1 | 2026-05-24 | SHADOW |
