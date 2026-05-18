@@ -602,6 +602,21 @@ def test_ml_enhanced_injusdt_15m_blocked_crypto_only() -> None:
     assert is_strategy_blocked("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "EQUITY") is False
     assert is_strategy_blocked("ml_enhanced_INJUSDT_1d_B_lightgbm", "CRYPTO") is False  # different variant, keep
 
+
+def test_ml_enhanced_trxusdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_TRXUSDT_1d_B_lightgbm CRYPTO: LONG WR=12%, n=26.
+    All LONG, no SHORT rescue path, B_lightgbm variant TRX-specific failure."""
+    assert is_strategy_blocked("ml_enhanced_TRXUSDT_1d_B_lightgbm", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_TRXUSDT_1d_B_lightgbm", "EQUITY") is False
+    assert is_strategy_blocked("ml_enhanced_TRXUSDT_1d_D_ensemble_stack", "CRYPTO") is False
+
+
+def test_ml_enhanced_apeusdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_APEUSDT_1d_D_ensemble_stack CRYPTO: SHORT WR=33%, n=30.
+    All SHORT, no LONG rescue path. Three-axis mutation exhausted."""
+    assert is_strategy_blocked("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "EQUITY") is False
+
 # ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
 #
 # Helper that canonicalizes closed-pick exit_reason strings into one of:

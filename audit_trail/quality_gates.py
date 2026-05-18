@@ -2157,6 +2157,17 @@ BLOCKED_STRATEGIES = {
     # Blocking specifically to prevent the 4% SHORT drag while 1d variant earns.
     # Session CZ autopsy from closed_picks.json.
     ("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_TRXUSDT_1d_B_lightgbm CRYPTO — LONG WR=12%, n=26.
+    # All 26 picks LONG direction, no SHORT. No rescue via direction flip or symbol
+    # pivot (strategy name is TRX-specific). B_lightgbm variant for TRX is broken;
+    # other TRX variants (D_ensemble_stack 1h/4h/1d) have n=1 — too small to assess.
+    # Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_TRXUSDT_1d_B_lightgbm", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_APEUSDT_1d_D_ensemble_stack CRYPTO — SHORT WR=33%, n=30.
+    # All 30 picks SHORT direction, no LONG. WR=33% < 50% floor; no direction rescue.
+    # Three-axis mutation exhausted: only one symbol (APE), one direction (SHORT),
+    # one timeframe (1d). Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "CRYPTO"),
 }
 
 
