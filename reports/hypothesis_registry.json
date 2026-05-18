@@ -191,6 +191,35 @@
         "next_step": "BOND 2s10s slope-momentum is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The continuous-position design did its job (rendered a verdict); the signal itself has no stable edge.",
         "redesign_report": "reports/h008_bond_2s10s_redesign_2026-05-18.md"
       }
+    },
+    {
+      "id": "H-010",
+      "asset_class": "EQUITY",
+      "family": "PEAD_post_earnings_drift",
+      "description": "Post-earnings-announcement drift (PEAD): liquid US equities (ex-microcap, price>$5, large-cap universe) with a large positive standardized-unexpected-earnings (SUE) surprise drift UP over the 20-60 trading-day window after the announcement; large negative SUE surprises drift DOWN. SUE = (actual EPS - estimated EPS) standardized by the rolling std of the firm's past surprises. Direction-signed: LONG on positive SUE, SHORT on negative SUE. Entry STRICTLY after the announcement timestamp (no look-ahead).",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 100,
+        "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records (one per earnings event); purged+embargoed walk-forward (5-day embargo between train/test); 100bps round-trip slippage applied to every forward return before WON/LOST resolution"
+      },
+      "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989) and surviving decades of out-of-sample tests - the most academically robust anomaly in the literature. A sound prior is NOT an edge; only the harness verdict counts.",
+      "status": "REJECTED - tested, sign-unstable harness fail",
+      "registered_at": "2026-05-18",
+      "registered_commit": "85b987e58bb00a99ebfd0f4975200937f7832546",
+      "data_sample_lock": "yfinance earnings_dates (limit=48, ~12yr) + yfinance daily auto-adjusted close, 242 large-cap US equities fetched 2026-05-18. AlphaVantage EARNINGS (deep history) was the intended primary but its free-tier 25-requests/day quota was exhausted during the run; yfinance carried the sample.",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/h010_pead_research.py",
+        "n": 6988,
+        "verdict": "REJECTED - tested, sign-unstable (regime noise)",
+        "evidence": "6988 SUE-driven post-earnings-drift picks across 242 large-cap liquid US equities (ex-microcap by construction + price>$5 floor), 30-trading-day drift hold, 100bps round-trip slippage, entry strictly after the announcement date. The harness scored 22 fourteen-day walk-forward windows (all n>=80) - the cross-sectional-breadth universe expansion solved the density problem that left H-006/H-008 untestable in Fork 2. The harness rendered a REAL verdict: 5 of 22 windows reach |eff|>=0.30 but the sign SPLITS 3 positive / 2 negative - fails the same-sign stability requirement. is_admissible()=False. Pooled walk-forward WR 52.7% net of slippage (a hair above coin-flip). This is the identical failure mode that killed method_a_score and H-008: in-sample separation that flips sign across regimes. A CLEAN harness kill - not a data-coverage gap. PEAD is the most academically robust anomaly in the literature, but a sound prior is not an edge; in this universe / hold / cost configuration the |SUE| conviction magnitude does not stably separate winners from losers.",
+        "data_caveat": "yfinance get_earnings_dates supplies the Reported-vs-Estimate EPS pair and the announcement date; SUE is standardized by the std of each firm's own strictly-prior surprises (>=4 prior events required - no look-ahead). AlphaVantage EARNINGS would give ~30yr of history with explicit reportedDate/reportTime, but its 25/day free quota blocks a 242-ticker run; the failover chain (AlphaVantage->FMP->Finnhub->yfinance) is built and FMP returns 403 on the free-tier key. A deeper/cleaner intraday-timestamped earnings feed could be re-tested, but the sign instability here is a genuine harness-level fail.",
+        "next_step": "EQUITY SUE-PEAD is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The breadth-expanded design did its job (rendered a verdict). Kill #6 of the edge hunt. A future PEAD retry must use a materially different construction (e.g. SUE x analyst-revision interaction, sector-neutral cross-sectional ranking) AND clear edge_stability_harness before any claim.",
+        "report": "reports/h010_equity_pead_2026-05-18.md"
+      }
     }
   ],
   "archived_failures": [
