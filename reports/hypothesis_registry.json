@@ -173,17 +173,19 @@
         "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records; purged+embargoed walk-forward (5-day embargo)"
       },
       "economic_prior": "Yield-curve slope momentum proxies the rate regime; steepening/flattening trends are persistent over multi-week horizons. DeepSeek + xAI cloud-harvest candidate.",
-      "status": "UNTESTED - insufficient data density",
+      "status": "REJECTED - tested, sign-unstable harness fail",
       "registered_at": "2026-05-18",
       "registered_commit": "892d5163d019abbac6c6e10cce08885597e55ffb",
-      "data_sample_lock": "FRED DGS2/DGS10 + yfinance ZN/ZB futures fetched 2026-05-18",
+      "data_sample_lock": "FRED DGS2/DGS10 (1980+) + yfinance Treasury duration ladder (ZT/ZF/ZN/ZB futures + SHY/IEI/IEF/TLH/TLT/GOVT ETFs) fetched 2026-05-18",
       "result": {
         "tested_at": "2026-05-18",
-        "tested_by": "tools/new_signal_research.py",
-        "n": 2358,
-        "verdict": "UNTESTED - INSUFFICIENT WINDOW DENSITY",
-        "evidence": "2358 signal events on ZN/ZB. FRED DGS2/DGS10 fetched fine (FRED_API_KEY present). Canonical 14-day harness scored only 1 window (eff -0.13, below the 0.30 floor); supplementary 60/90-day windows still scored < 3. The 2s10s slope changes slowly so signal events cluster and most 14-day windows lack the 15-winner + 15-loser split the harness needs. NOT admissible, NOT wired.",
-        "next_step": "Needs a daily-granularity Treasury-futures intraday series or a longer history so the harness can score >= 3 windows; do not claim a fail until properly windowed."
+        "tested_by": "tools/new_signal_research.py (Fork 2, UNTESTED) then tools/h008_bond_research.py (P1 continuous-position redesign, VERDICT)",
+        "n": 57117,
+        "verdict": "REJECTED - tested, sign-unstable (regime noise)",
+        "evidence": "P1 redesign per PATH_TO_PROVEN_EDGE_2026-05-18.md: re-modelled the signal as a CONTINUOUS-POSITION book (one resolved record per instrument-day, no |z| threshold) over a 10-instrument Treasury duration ladder. This gave the harness 57117 records and 496 SCORED 14-day windows (Fork 2 scored only 1). The harness rendered a real verdict: 326/496 windows reach |eff|>=0.30 but the sign SPLITS 144 positive / 182 negative - fails the same-sign stability requirement. is_admissible()=False. In-sample equal-weight book Sharpe 0.04 (near zero). This is the identical failure mode that killed method_a_score: in-sample separation that flips sign across regimes. A clean kill, not a data-coverage gap.",
+        "data_caveat": "FRED yields are settle-lagged 1 day so the signal for a position dated D uses curve data strictly before D - no look-ahead. Treasury ETFs are auto-adjusted total-return proxies for the duration buckets; futures are continuous-front.",
+        "next_step": "BOND 2s10s slope-momentum is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The continuous-position design did its job (rendered a verdict); the signal itself has no stable edge.",
+        "redesign_report": "reports/h008_bond_2s10s_redesign_2026-05-18.md"
       }
     }
   ],
