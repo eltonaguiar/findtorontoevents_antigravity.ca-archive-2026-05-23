@@ -8291,6 +8291,40 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             )
             return False
 
+    # ── PR-E1: ETF VIX<25 gate (2026-05-18, Kimi PR-E1 / swarm consensus) ──────
+    # Backtest evidence (Kimi MASTER_ACTION_PLAN): when VIX≥25, ETF PF drops
+    # sharply (high-vol regimes crush sector momentum). Gate: block ALL ETF picks
+    # when VIX≥25. Shadow mode (default): stamps _etf_vix_gate_shadow=True but
+    # does NOT hard-reject. Set ETF_VIX_GATE_ENFORCE=1 to enforce.
+    # Kill-switch: ETF_VIX_GATE_ENABLED=0. Fail-open (no VIX data → skip gate).
+    if _ac == "ETF" and os.environ.get("ETF_VIX_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+        try:
+            from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_etf
+            _etf_vix = _get_vix_etf()
+            _etf_vix_thr = float(os.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
+            if _etf_vix is not None and _etf_vix >= _etf_vix_thr:
+                _etf_vix_enforce = os.environ.get("ETF_VIX_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False")
+                if _etf_vix_enforce:
+                    logger.info(
+                        "PR-E1 ETF VIX gate: REJECTED VIX=%.1f >= %.1f (symbol=%s)",
+                        _etf_vix, _etf_vix_thr, pick.get("symbol", "?"),
+                    )
+                    try:
+                        if _pll_tracer_m110 and _pll_pick_id_m110:
+                            _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", f"ETF_VIX_GATE:vix={_etf_vix:.1f}>={_etf_vix_thr:.1f}", rule_id="RULE-REGIME", pick_values={"symbol": pick.get("symbol"), "vix": _etf_vix})
+                    except Exception:
+                        pass
+                    return False
+                else:
+                    pick["_etf_vix_gate_shadow"] = True
+                    pick["_etf_vix_value"] = _etf_vix
+                    logger.debug(
+                        "PR-E1 ETF VIX gate: SHADOW VIX=%.1f >= %.1f (symbol=%s) — set ETF_VIX_GATE_ENFORCE=1 to enforce",
+                        _etf_vix, _etf_vix_thr, pick.get("symbol", "?"),
+                    )
+        except Exception:
+            pass  # fail-open: VIX data unavailable → skip gate
+
     # ── M-041: Swarm single-tier gate (2026-05-17) ─────────────────────────────
     # 22/38 swarm picks have tier=single (1/1 vote) and zero WR/PF backing.
     # Default ON. Bypass for _forward_bypass (proven single-source strategies).
