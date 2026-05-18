@@ -29,6 +29,8 @@ class Endpoint:
     notes: str = ""
     enabled: bool = True        # False = registered but not callable (no key path)
     extra_headers: tuple[tuple[str, str], ...] = ()  # provider-specific headers
+    tier: str = "smart"         # "smart" = reasoning-grade (verdict consults);
+    #                             "fast"  = quick/cheap (breadth, not verdicts)
 
 
 # ---------------------------------------------------------------------------
@@ -41,10 +43,11 @@ ENDPOINTS: list[Endpoint] = [
              "DeepSeek reasoner — strongest cross-vendor second opinion."),
     Endpoint("groq", ("GROQ_API_KEY",),
              "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile",
-             "Groq — fast; also serves Kimi K2 / gpt-oss-120b."),
+             "Groq — fast; also serves Kimi K2 / gpt-oss-120b.", tier="fast"),
     Endpoint("cerebras", ("CEREBRAS_API", "CEREBRAS_API_KEY"),
              "https://api.cerebras.ai/v1", "llama-3.3-70b",
-             "Cerebras — 30 RPM / 14.4k RPD free; gpt-oss-120b available."),
+             "Cerebras — 30 RPM / 14.4k RPD free; gpt-oss-120b available.",
+             tier="fast"),
     Endpoint("xai-grok", ("XAI_API_KEY",),
              "https://api.x.ai/v1", "grok-3", "xAI Grok."),
     Endpoint("openrouter", ("OPENROUTER", "OPENROUTER_API_KEY"),
@@ -60,12 +63,13 @@ ENDPOINTS: list[Endpoint] = [
              "Use codestral-latest for code-heavy tasks."),
     Endpoint("mistral-codestral", ("MISTRA_API_KEY_FREE", "MISTRAL_API_KEY"),
              "https://api.mistral.ai/v1", "codestral-latest",
-             "Mistral Codestral — 256K ctx, code-specialised, ~1 RPS/500K TPM."),
+             "Mistral Codestral — 256K ctx, code-specialised, ~1 RPS/500K TPM.",
+             tier="fast"),
     Endpoint("llm7", ("LLM7_API_KEY_FREE", "LLM7_API_KEY"),
              "https://api.llm7.io/v1", "qwen2.5-coder-32b",
              "LLM7.io free — qwen2.5-coder-32b, 131K ctx, 120 RPM with token. "
              "REQUIRES a browser User-Agent header (bot-protection 403 without).",
-             extra_headers=(("User-Agent", "Mozilla/5.0"),)),
+             extra_headers=(("User-Agent", "Mozilla/5.0"),), tier="fast"),
     # ---- registered, not yet callable ----
     Endpoint("chutes", ("CHUTES_API_KEY_FREE", "CHUTES_API_KEY"),
              "https://llm.chutes.ai/v1", "zai-org/GLM-5-TEE",
@@ -81,7 +85,7 @@ ENDPOINTS: list[Endpoint] = [
              "OVHcloud AI Endpoints — Qwen3-Coder-30B, 262K ctx, 2 RPM anon. "
              "GET KEY: OVHcloud manager -> Public Cloud -> AI Endpoints -> "
              "API keys; store as OVH_AI_ENDPOINTS_KEY. Disabled until then.",
-             enabled=False),
+             enabled=False, tier="fast"),
 ]
 
 
@@ -128,6 +132,11 @@ def available_endpoints() -> list[Endpoint]:
     """Endpoints that are enabled AND have a resolvable API key right now."""
     return [e for e in ENDPOINTS
             if e.enabled and resolve_key(e.env_vars)]
+
+
+def smart_endpoints() -> list[Endpoint]:
+    """Callable reasoning-grade endpoints — for verdict-grade consults."""
+    return [e for e in available_endpoints() if e.tier == "smart"]
 
 
 def build_headers(endpoint: Endpoint, key: str) -> dict[str, str]:
