@@ -2520,7 +2520,49 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
         hit_tp = hit["reason"] == "TP_HIT_REPLAY"
         hit_sl = hit["reason"] == "SL_HIT_REPLAY"
 
+        # M-112 (2026-05-18): price-scale mismatch guard. Some upstream writers
+        # emit futures/equity picks with entry_price/tp/sl stored as a
+        # normalized ~0-1 ratio (e.g. YM=F entry_price=0.2606) while the Yahoo
+        # OHLC feed for that symbol returns raw index levels (YM=F ~49000).
+        # A gapped bar in _scan_ohlc_for_touch then credits the raw bar OPEN as
+        # the fill, so compute_pnl(0.2606, 49000) explodes to ~18,900,000%.
+        # Root-cause fix: if the resolved exit price and the stored entry price
+        # differ by more than an order of magnitude (10x), the two are on
+        # different unit scales — refuse to resolve and flag for upstream repair
+        # rather than writing a corrupt PnL into closed_picks.json / analytics.
+        if entry > 0 and exit_price > 0:
+            _scale_ratio = max(exit_price / entry, entry / exit_price)
+            if _scale_ratio > 10.0:
+                log.warning(
+                    "PNL_SCALE_MISMATCH: %s ac=%s entry=%.6f exit=%.6f "
+                    "ratio=%.1fx — entry/OHLC on different unit scales, "
+                    "skipping (not writing corrupt PnL)",
+                    symbol, asset_class, entry, exit_price, _scale_ratio,
+                )
+                pick["_pnl_scale_mismatch"] = True
+                pick["_pnl_scale_ratio"] = round(_scale_ratio, 2)
+                report["no_price"] += 1
+                continue
+
         pnl_pct = compute_pnl(entry, exit_price, direction)
+
+        # M-111 parity: PnL sanity cap. resolve_single_pick() already clamps
+        # implausible PnL from price-unit mismatches; this parallel non-crypto
+        # bar-replay path lacked the same guard, which let the YM=F 18.9M%
+        # row reach closed_picks.json. Defense-in-depth behind the scale guard.
+        _pnl_cap = _pnl_sanity_cap_for(asset_class)
+        if abs(pnl_pct) > _pnl_cap:
+            log.warning(
+                "PNL_IMPLAUSIBLE: %s ac=%s pnl=%.4f > cap=%.2f "
+                "(entry=%.6f exit=%.6f) — marking _pnl_implausible=True, skipping",
+                symbol, asset_class, pnl_pct, _pnl_cap, entry, exit_price,
+            )
+            pick["_pnl_implausible"] = True
+            pick["_pnl_implausible_raw"] = round(pnl_pct, 6)
+            pick["_pnl_implausible_cap"] = _pnl_cap
+            report["no_price"] += 1
+            continue
+
         outcome = classify_outcome(pnl_pct, asset_class=asset_class or None)
 
         # v2: stamp resolver_version + preserve legacy fields if present.
