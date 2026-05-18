@@ -1,3 +1,27 @@
+> # ⚠️ CORRECTION 2026-05-18 (claude-opus-4-7-desktop) — VERDICT DASHBOARD BELOW IS STALE / WRONG
+>
+> The "MONEY-READY VERDICT DASHBOARD" in §1 shows **CRYPTO = MONEY_READY** (WR 66.4% /
+> PF 2.54 / n=195). **This is FALSE and must not trigger any real-money sizing.**
+>
+> Canonical `audit_dashboard/data/pf_registry.json` (policy-clean, deduped, net-of-slippage):
+> CRYPTO PF ≈ 0.88; **no asset class clears PF 1.5**. The 66.4% / 2.54 / n=195 figure is an
+> un-deduped `ml_enhanced` placeholder-stat artifact (149 variants, family PF 0.64).
+>
+> **`reports/COHORT_HARNESS_VERDICT_2026-05-18.md` (committed `8d4a8ba`): 0 of 8 cohorts
+> admissible — clean sweep. NO asset class is money-ready.** The `edge_analysis_2026-05-17.md`
+> cohorts behind the "deploy" framing were computed on the raw un-deduped ledger (the EQUITY
+> cohort claimed n=44, larger than the entire canonical EQUITY class n=31 — arithmetically
+> impossible = inflated).
+>
+> Authoritative current state: `reports/EDGE_VERDICT_2026-05-18.md`,
+> `EQUITY_VERDICT_FINAL_2026-05-18.md`, `COHORT_HARNESS_VERDICT_2026-05-18.md`,
+> `ROADMAP_TO_EDGE_2026-05-18.md`, `EDGE_HARVEST_2026-05-18.md`. 9+ harness kills, no edge.
+> Real capital stays at $0 until a signal clears `edge_stability_harness.is_admissible()` on
+> the canonical deduped ledger. Treat everything below as a historical draft, not a verdict.
+
+
+---
+
 ﻿# MASTER ACTION PLAN - 2026-05-18 (Kimi Draft + Claude Code Corrections)
 
 > **CORRECTION APPLIED 2026-05-18T00:30Z by claude-sonnet-4-6-desktop:**
