@@ -8455,8 +8455,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # ── PR-E1: ETF VIX<25 gate (2026-05-18, Kimi PR-E1 / swarm consensus) ──────
     # Backtest evidence (Kimi MASTER_ACTION_PLAN): when VIX≥25, ETF PF drops
     # sharply (high-vol regimes crush sector momentum). Gate: block ALL ETF picks
-    # when VIX≥20. Shadow mode (default): stamps _etf_vix_gate_shadow=True but
-    # does NOT hard-reject. Set ETF_VIX_GATE_ENFORCE=1 to enforce.
+    # when VIX≥20. Enforce mode (default ON 2026-05-18): hard-rejects ETF picks
+    # when VIX≥20. Kill-switch: ETF_VIX_GATE_ENFORCE=0 to revert to shadow mode.
     # Kill-switch: ETF_VIX_GATE_ENABLED=0. Fail-open (no VIX data → skip gate).
     # Threshold lowered from 25.0 → 20.0 per swarm calibration (2026-05-18):
     # 25.0 only fires in extreme vol events; 20.0 catches early stress regime.
@@ -8466,7 +8466,7 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             _etf_vix = _get_vix_etf()
             _etf_vix_thr = float(os.environ.get("ETF_VIX_GATE_THRESHOLD", "20.0"))
             if _etf_vix is not None and _etf_vix >= _etf_vix_thr:
-                _etf_vix_enforce = os.environ.get("ETF_VIX_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False")
+                _etf_vix_enforce = os.environ.get("ETF_VIX_GATE_ENFORCE", "1") not in ("0", "false", "FALSE", "False")
                 if _etf_vix_enforce:
                     logger.info(
                         "PR-E1 ETF VIX gate: REJECTED VIX=%.1f >= %.1f (symbol=%s)",
