@@ -59,7 +59,7 @@
       "template_line": 1336,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:12797",
+      "handler_defined_at": "template.html:12799",
       "title_tooltip": "Dashboard-score preset only. Useful for exploration, but not the same as the Smart Picks backend.",
       "wired": true,
       "status": "WIRED"
@@ -70,7 +70,7 @@
       "template_line": 1337,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:12836",
+      "handler_defined_at": "template.html:12838",
       "title_tooltip": "Proven Only: filters active picks using the manual trust registry (_TRUST_PROVEN_STRATEGIES / _TRUST_PROVEN_SYSTEMS). It shows picks tagged as PROVEN or DEVELOPING by name-matching the strategy/source_system against the registry. It does NOT run a live closed-pick query. For the actual empirically-validated edge, look for ML-enhanced strategies with confide…",
       "wired": true,
       "status": "WIRED"
@@ -81,7 +81,7 @@
       "template_line": 1338,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:12814",
+      "handler_defined_at": "template.html:12816",
       "title_tooltip": "Currently profitable picks moving toward target",
       "wired": true,
       "status": "WIRED"
@@ -92,7 +92,7 @@
       "template_line": 1350,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14155",
+      "handler_defined_at": "template.html:14157",
       "title_tooltip": "Export filtered active picks to CSV (opens in Excel)",
       "wired": true,
       "status": "WIRED"
@@ -103,7 +103,7 @@
       "template_line": 1351,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14242",
+      "handler_defined_at": "template.html:14244",
       "title_tooltip": "Export filtered closed/resolved picks to CSV",
       "wired": true,
       "status": "WIRED"
@@ -114,7 +114,7 @@
       "template_line": 1352,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14305",
+      "handler_defined_at": "template.html:14307",
       "title_tooltip": "Export all picks (active + closed) to CSV",
       "wired": true,
       "status": "WIRED"
@@ -125,7 +125,7 @@
       "template_line": 1353,
       "onclick_attr": "applySmartPicks()",
       "handler": "applySmartPicks",
-      "handler_defined_at": "template.html:12273",
+      "handler_defined_at": "template.html:12275",
       "title_tooltip": "Smart Picks: filters active picks against the live curated feed (smart_picks_feed). Closed-pick analysis shows the underlying confluence/score fields are missing from most historical records, so the Smart Picks filter cannot be verified as an edge on closed data. Use it as a live signal overlay, not as a standalone edge filter.",
       "wired": true,
       "status": "WIRED"
@@ -136,7 +136,7 @@
       "template_line": 1354,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:12868",
+      "handler_defined_at": "template.html:12870",
       "title_tooltip": "Filter Active Picks down to verified prediction-market and auditable pro-trader rows.",
       "wired": true,
       "status": "WIRED"
@@ -160,7 +160,7 @@
       "onclick_attr": "applyMoneyReady()",
       "handler": "applyMoneyReady",
       "handler_defined_at": "money_ready_filter.js:174",
-      "title_tooltip": "MONEY READY filter — shows only picks where money_ready_verdict=MONEY_READY (edge_stability_harness eff≥0.30, same sign, ≥3/5 OOS windows). As of 2026-05-18: 0/8 signal families have passed the harness — this filter may return no picks. That is the accurate result. Research sandbox posture: no directional real-money sizing until harness admission. Updated 2…",
+      "title_tooltip": "MONEY READY filter — shows only picks from asset classes where money_ready_verdicts[class].verdict=MONEY_READY (WR≥60%, PF≥1.5, n≥100 clean post-block). As of 2026-05-18: COMMODITY (WR=71.4%, PF=3.53, n=132) and CRYPTO (WR=70.8%, PF=2.87, n=475) are MONEY_READY. Quarter-Kelly sizing: 15.8%/$1,582 (COMMODITY), 15.2%/$1,515 (CRYPTO) per $10k account. M-109 ga…",
       "wired": false,
       "status": "ORPHANED",
       "orphan_reason": "applyMoneyReady() toggles window._moneyReadyActive and shows a banner, but no render path in template.html reads _moneyReadyActive or calls window.filterMoneyReady() — the picks grid is never actually filtered."
@@ -171,7 +171,7 @@
       "template_line": 1384,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:13084",
+      "handler_defined_at": "template.html:13086",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -182,7 +182,7 @@
       "template_line": 1386,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14409",
+      "handler_defined_at": "template.html:14411",
       "title_tooltip": "Customize visible columns",
       "wired": true,
       "status": "WIRED"
@@ -193,7 +193,7 @@
       "template_line": 1391,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14431",
+      "handler_defined_at": "template.html:14433",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -204,7 +204,7 @@
       "template_line": 1392,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14439",
+      "handler_defined_at": "template.html:14441",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -215,7 +215,7 @@
       "template_line": 1395,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:12789",
+      "handler_defined_at": "template.html:12791",
       "title_tooltip": "Reload page with latest cached data. Data is regenerated by GitHub Actions every 15 min - this just forces a page reload to pick up the latest version.",
       "wired": true,
       "status": "WIRED"
@@ -226,7 +226,7 @@
       "template_line": 1396,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14447",
+      "handler_defined_at": "template.html:14449",
       "title_tooltip": "Triggers GitHub Actions pipeline to regenerate ALL data from scratch (all 30+ sources). Takes ~3-5 min. Page auto-reloads when done. Note: requires GitHub auth token - if not set, page just reloads after 3 min (pipeline runs on schedule anyway).",
       "wired": true,
       "status": "WIRED"
@@ -237,7 +237,7 @@
       "template_line": 1397,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:14481",
+      "handler_defined_at": "template.html:14483",
       "title_tooltip": "Run Momentum Scalp Scanner + Tracked Picks Generator. Scans Binance for top gainers, runs strategies on new symbols, generates forward-test picks. Takes ~2-3 min.",
       "wired": true,
       "status": "WIRED"
@@ -259,7 +259,7 @@
       "template_line": 1459,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:13074",
+      "handler_defined_at": "template.html:13076",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -270,7 +270,7 @@
       "template_line": 1513,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:17549",
+      "handler_defined_at": "template.html:17551",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -281,7 +281,7 @@
       "template_line": 1514,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:17555",
+      "handler_defined_at": "template.html:17557",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -292,7 +292,7 @@
       "template_line": 1590,
       "onclick_attr": "filterSmartPicksByAsset('')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -303,7 +303,7 @@
       "template_line": 1591,
       "onclick_attr": "filterSmartPicksByAsset('CRYPTO')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -314,7 +314,7 @@
       "template_line": 1592,
       "onclick_attr": "filterSmartPicksByAsset('EQUITY')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -325,7 +325,7 @@
       "template_line": 1593,
       "onclick_attr": "filterSmartPicksByAsset('FOREX')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -336,7 +336,7 @@
       "template_line": 1594,
       "onclick_attr": "filterSmartPicksByAsset('COMMODITY')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -347,7 +347,7 @@
       "template_line": 1595,
       "onclick_attr": "filterSmartPicksByAsset('FUTURES')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -358,7 +358,7 @@
       "template_line": 1596,
       "onclick_attr": "filterSmartPicksByAsset('ETF')",
       "handler": "filterSmartPicksByAsset",
-      "handler_defined_at": "template.html:12602",
+      "handler_defined_at": "template.html:12604",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -388,10 +388,10 @@
     {
       "name": "' + toggleLbl + '",
       "element_id": "nc-toggle-killed",
-      "template_line": 6120,
+      "template_line": 6121,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:6139",
+      "handler_defined_at": "template.html:6140",
       "title_tooltip": "' + toggleTitle + '",
       "wired": true,
       "status": "WIRED"
@@ -399,7 +399,7 @@
     {
       "name": "×",
       "element_id": "",
-      "template_line": 6614,
+      "template_line": 6615,
       "onclick_attr": "this.closest(\\'.trade-modal-overlay\\').remove()",
       "handler": "",
       "handler_defined_at": "",
@@ -410,7 +410,7 @@
     {
       "name": "Show more (${trades.length - shown} remaining)",
       "element_id": "",
-      "template_line": 7373,
+      "template_line": 7374,
       "onclick_attr": "this.parentElement._loadMore()",
       "handler": "",
       "handler_defined_at": "",
@@ -421,10 +421,10 @@
     {
       "name": "Load All ' + picks.length + ' Picks (' + (picks.length - _picksPageSize) + ' more)",
       "element_id": "",
-      "template_line": 7672,
+      "template_line": 7673,
       "onclick_attr": "loadAllPicks()",
       "handler": "loadAllPicks",
-      "handler_defined_at": "template.html:7676",
+      "handler_defined_at": "template.html:7677",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -432,10 +432,10 @@
     {
       "name": "${_tpLabel}",
       "element_id": "btn-tp-hit-toggle",
-      "template_line": 10235,
+      "template_line": 10237,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:10349",
+      "handler_defined_at": "template.html:10351",
       "title_tooltip": "Show/hide picks that already hit Take Profit. These are winners but no longer active entries. Note: SL hits are hidden by default; when 'Show All Picks' is ON, both TP and SL resolved picks are visible.",
       "wired": true,
       "status": "WIRED"
@@ -443,10 +443,10 @@
     {
       "name": "${_showAllLabel}",
       "element_id": "btn-show-all-picks",
-      "template_line": 10244,
+      "template_line": 10246,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:10351",
+      "handler_defined_at": "template.html:10353",
       "title_tooltip": "Toggle between quality-gated view (hides BANNED/UNTRUSTED trust tiers, blocked systems, stale picks, low-score rapid_fire) and FULL candidate pool. Entry-price sanity check is always applied.",
       "wired": true,
       "status": "WIRED"
@@ -454,7 +454,7 @@
     {
       "name": "×",
       "element_id": "",
-      "template_line": 13334,
+      "template_line": 13336,
       "onclick_attr": "this.closest(\\'.trade-modal-overlay\\').remove()",
       "handler": "",
       "handler_defined_at": "",
@@ -465,7 +465,7 @@
     {
       "name": "×",
       "element_id": "",
-      "template_line": 13461,
+      "template_line": 13463,
       "onclick_attr": "this.closest(\\'.trade-modal-overlay\\').remove()",
       "handler": "",
       "handler_defined_at": "",
@@ -476,10 +476,10 @@
     {
       "name": "Apply Filters",
       "element_id": "pf-apply",
-      "template_line": 16039,
+      "template_line": 16041,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:16340",
+      "handler_defined_at": "template.html:16342",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -487,10 +487,10 @@
     {
       "name": "Reset",
       "element_id": "pf-reset",
-      "template_line": 16040,
+      "template_line": 16042,
       "onclick_attr": "",
       "handler": "(addEventListener click)",
-      "handler_defined_at": "template.html:16354",
+      "handler_defined_at": "template.html:16356",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -498,10 +498,10 @@
     {
       "name": "×",
       "element_id": "",
-      "template_line": 17323,
+      "template_line": 17325,
       "onclick_attr": "closeTradeModal()",
       "handler": "closeTradeModal",
-      "handler_defined_at": "template.html:14597",
+      "handler_defined_at": "template.html:14599",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -509,10 +509,10 @@
     {
       "name": "×",
       "element_id": "",
-      "template_line": 17333,
+      "template_line": 17335,
       "onclick_attr": "closeSymModal()",
       "handler": "closeSymModal",
-      "handler_defined_at": "template.html:17312",
+      "handler_defined_at": "template.html:17314",
       "title_tooltip": "",
       "wired": true,
       "status": "WIRED"
@@ -520,7 +520,7 @@
     {
       "name": "Close",
       "element_id": "",
-      "template_line": 18031,
+      "template_line": 18033,
       "onclick_attr": "document.getElementById('ai-analysis-modal').style.display='none'",
       "handler": "",
       "handler_defined_at": "",
@@ -531,7 +531,7 @@
     {
       "name": "Collapse",
       "element_id": "swarm-panel-toggle",
-      "template_line": 18192,
+      "template_line": 18194,
       "onclick_attr": "(function(){var b=document.getElementById('swarm-panel-body');var t=document.getElementById('swarm-panel-toggle');if(!b)return;if(b.style.display==='none'){b.style.display='';t.textContent='Collapse'…",
       "handler": "",
       "handler_defined_at": "",
@@ -1081,7 +1081,7 @@
       "name": "bf-system",
       "element_id": "bf-system",
       "kind": "select",
-      "template_line": 11649,
+      "template_line": 11651,
       "title_tooltip": "",
       "options": [
         {
@@ -1094,7 +1094,7 @@
       "name": "f-discord-channel",
       "element_id": "f-discord-channel",
       "kind": "select",
-      "template_line": 11773,
+      "template_line": 11775,
       "title_tooltip": "",
       "options": []
     },
@@ -1102,7 +1102,7 @@
       "name": "lb-verdict",
       "element_id": "lb-verdict",
       "kind": "select",
-      "template_line": 12068,
+      "template_line": 12070,
       "title_tooltip": "",
       "options": [
         {
@@ -1131,7 +1131,7 @@
       "name": "lb-type",
       "element_id": "lb-type",
       "kind": "select",
-      "template_line": 12070,
+      "template_line": 12072,
       "title_tooltip": "",
       "options": [
         {
@@ -1160,7 +1160,7 @@
       "name": "lb-min-wr",
       "element_id": "lb-min-wr",
       "kind": "select",
-      "template_line": 12072,
+      "template_line": 12074,
       "title_tooltip": "",
       "options": [
         {
@@ -1193,7 +1193,7 @@
       "name": "lb-active-only",
       "element_id": "lb-active-only",
       "kind": "input[checkbox]",
-      "template_line": 12073,
+      "template_line": 12075,
       "title_tooltip": "",
       "options": []
     },
@@ -1201,7 +1201,7 @@
       "name": "lb-sort",
       "element_id": "lb-sort",
       "kind": "select",
-      "template_line": 12075,
+      "template_line": 12077,
       "title_tooltip": "",
       "options": []
     },
@@ -1209,7 +1209,7 @@
       "name": "show-untracked-sys",
       "element_id": "show-untracked-sys",
       "kind": "input[checkbox]",
-      "template_line": 15523,
+      "template_line": 15525,
       "title_tooltip": "",
       "options": []
     },
@@ -1217,7 +1217,7 @@
       "name": "pf-score",
       "element_id": "pf-score",
       "kind": "select",
-      "template_line": 16025,
+      "template_line": 16027,
       "title_tooltip": "",
       "options": [
         {
@@ -1246,7 +1246,7 @@
       "name": "pf-conf",
       "element_id": "pf-conf",
       "kind": "select",
-      "template_line": 16026,
+      "template_line": 16028,
       "title_tooltip": "",
       "options": [
         {
@@ -1271,7 +1271,7 @@
       "name": "pf-dir",
       "element_id": "pf-dir",
       "kind": "select",
-      "template_line": 16027,
+      "template_line": 16029,
       "title_tooltip": "",
       "options": [
         {
@@ -1292,7 +1292,7 @@
       "name": "pf-asset",
       "element_id": "pf-asset",
       "kind": "select",
-      "template_line": 16034,
+      "template_line": 16036,
       "title_tooltip": "",
       "options": []
     },
@@ -1300,7 +1300,7 @@
       "name": "pf-sys",
       "element_id": "pf-sys",
       "kind": "select",
-      "template_line": 16035,
+      "template_line": 16037,
       "title_tooltip": "",
       "options": [
         {
@@ -1313,7 +1313,7 @@
       "name": "swarm-flt-account",
       "element_id": "swarm-flt-account",
       "kind": "select",
-      "template_line": 18221,
+      "template_line": 18223,
       "title_tooltip": "",
       "options": [
         {
@@ -1326,7 +1326,7 @@
       "name": "swarm-flt-class",
       "element_id": "swarm-flt-class",
       "kind": "select",
-      "template_line": 18224,
+      "template_line": 18226,
       "title_tooltip": "",
       "options": [
         {
@@ -1339,7 +1339,7 @@
       "name": "swarm-flt-tier",
       "element_id": "swarm-flt-tier",
       "kind": "select",
-      "template_line": 18227,
+      "template_line": 18229,
       "title_tooltip": "",
       "options": [
         {
