@@ -7746,6 +7746,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     _ghost_sym = str(pick.get("symbol", "") or "").upper().strip()
     if _ghost_sym and (asset_class, strategy, _ghost_sym) in BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES:
         logger.debug("Pick rejected: ghost-row cohort (class+strategy+symbol triple)")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "asset_strategy_symbol_triples", f"ghost_row_cohort ({asset_class},{strategy},{_ghost_sym})", rule_id="RULE-BLOCK", pick_values={"symbol": _ghost_sym, "strategy": strategy, "asset_class": asset_class})
+        except Exception:
+            pass
         return False
 
     # Non-crypto: require moderate trust + minimum raw score (audited history can bypass)
@@ -7805,6 +7810,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 logger.debug(
                     "Pick rejected: non-crypto raw score below active-display floor"
                 )
+                try:
+                    if _pll_tracer_m110 and _pll_pick_id_m110:
+                        _pll_tracer_m110.log_filter(_pll_pick_id_m110, "score_booster", f"raw_score={raw_active_score:.0f}<{ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE}", rule_id="RULE-THRESH", pick_values={"symbol": pick.get("symbol"), "raw_active_score": raw_active_score, "asset_class": asset_class})
+                except Exception:
+                    pass
                 return False
 
     # ── Non-Crypto Quality Gate ──
