@@ -5795,6 +5795,18 @@ BLOCKED_SYMBOLS_BY_CLASS: Dict[str, frozenset] = {
     "FOREX": frozenset({"NZDUSD=X", "EURJPY=X", "USDCHF=X", "AUDUSD=X"}),
 }
 
+# H-024b anti-carry FOREX LONG block (2026-05-18).
+# H-024 harness (tools/hypothesis/h024_g10_carry_harness.py) confirmed:
+#   AUDJPY=X LONG: n=95 WR=3%   GBPJPY=X LONG: n=94 WR=9%   CADJPY=X LONG: n=36 WR=3%
+# (EURJPY=X already in BLOCKED_SYMBOLS_BY_CLASS — all-direction block.)
+# SHORT side has insufficient data (n<10) — not blocked. Direction-specific.
+# Kill-switch: FOREX_CARRY_LONG_GATE_ENABLED=0.
+FOREX_CARRY_LONG_BLOCKED_SYMBOLS: frozenset = frozenset({
+    "AUDJPY=X",   # n=95 WR=3%  carry unwind structural loser — H-024b
+    "GBPJPY=X",   # n=94 WR=9%  carry unwind structural loser — H-024b
+    "CADJPY=X",   # n=36 WR=3%  carry unwind structural loser — H-024b
+})
+
 # Source-system × symbol autopsy blocks (2026-05-17).
 # cta_replicator COMMODITY losers per reports/FOREX_mutation_analysis_2026_05_17.md §Axis2:
 #   CL=F: n=47, WR=19.1%, PF=0.39   NG=F: n=24, WR=0.0%   ZC=F: n=8, WR=0.0%
@@ -5812,6 +5824,10 @@ def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
     Kill-switch: ``FOREX_SYMBOL_GATE_ENABLED=0`` disables (returns True for
     everything). Default enabled. Case-insensitive on the symbol; only FOREX
     is affected — other classes always pass.
+
+    H-024b (2026-05-18): additionally blocks LONG picks on high-carry JPY crosses
+    (AUDJPY, GBPJPY, CADJPY) that show catastrophic WR (3-9%) from carry unwind.
+    Kill-switch: ``FOREX_CARRY_LONG_GATE_ENABLED=0``.
     """
     import os as _os_fsg
 
@@ -5823,7 +5839,16 @@ def passes_forex_symbol_gate(pick: Dict[str, Any]) -> bool:
     if ac != "FOREX":
         return True
     sym = str(pick.get("symbol", "") or "").strip().upper()
-    return sym not in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset())
+    if sym in BLOCKED_SYMBOLS_BY_CLASS.get("FOREX", frozenset()):
+        return False
+    # H-024b: block LONG direction on high-carry JPY cross pairs
+    if (_os_fsg.environ.get("FOREX_CARRY_LONG_GATE_ENABLED", "1") or "1") not in (
+        "0", "false", "FALSE", "False"
+    ):
+        direction = str(pick.get("direction", pick.get("side", "")) or "").upper()
+        if direction in ("LONG", "BUY") and sym in FOREX_CARRY_LONG_BLOCKED_SYMBOLS:
+            return False
+    return True
 
 
 def _get_forex_carry_yield(symbol: str) -> Optional[float]:
