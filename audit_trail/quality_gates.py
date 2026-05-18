@@ -9013,7 +9013,12 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                 _ctf_max_pct = float(os.environ.get("COMMODITY_CTF_MAX_PCT", "0.35"))
                 import json as _json_m096
                 from pathlib import Path as _Path_m096
-                _ap_m096 = _Path_m096(__file__).resolve().parent.parent / "alpha_engine" / "data" / "active_picks.json"
+                _ap_m096_override = os.environ.get("COMMODITY_CTF_ACTIVE_PICKS_PATH", "")
+                _ap_m096 = (
+                    _Path_m096(_ap_m096_override)
+                    if _ap_m096_override
+                    else _Path_m096(__file__).resolve().parent.parent / "alpha_engine" / "data" / "active_picks.json"
+                )
                 if _ap_m096.exists():
                     _all_comm_m096 = [
                         p for p in _json_m096.loads(_ap_m096.read_text())
