@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-18T21:40:25.080405+00:00",
+  "generated_at": "2026-05-18T23:18:10.455777+00:00",
   "method": "Newey-West-style autocorrelation correction with Bartlett kernel; L = max(1, floor(n^0.25))",
   "config": {
     "min_n": 30,
@@ -111,23 +111,55 @@
       "flag": "HIGH_AUTOCORR"
     },
     {
-      "n": 138,
-      "n_eff": 58.19,
-      "deflation_pct": 57.84,
+      "n": 256,
+      "n_eff": 102.02,
+      "deflation_pct": 60.15,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.5727,
+          "rho": 0.414,
+          "bartlett_weight": 0.8
+        },
+        {
+          "lag": 2,
+          "rho": 0.4401,
+          "bartlett_weight": 0.6
+        },
+        {
+          "lag": 3,
+          "rho": 0.2541,
+          "bartlett_weight": 0.4
+        },
+        {
+          "lag": 4,
+          "rho": 0.2889,
+          "bartlett_weight": 0.2
+        }
+      ],
+      "L": 4,
+      "asset_class": "FOREX",
+      "strategy": "ig_contrarian_sentiment",
+      "mean_pnl_pct": -0.0021,
+      "flag": "HIGH_AUTOCORR"
+    },
+    {
+      "n": 140,
+      "n_eff": 58.95,
+      "deflation_pct": 57.89,
+      "autocorr_lags": [
+        {
+          "lag": 1,
+          "rho": 0.5736,
           "bartlett_weight": 0.75
         },
         {
           "lag": 2,
-          "rho": 0.3795,
+          "rho": 0.3807,
           "bartlett_weight": 0.5
         },
         {
           "lag": 3,
-          "rho": 0.266,
+          "rho": 0.2674,
           "bartlett_weight": 0.25
         }
       ],
@@ -179,33 +211,6 @@
       "asset_class": "CRYPTO",
       "strategy": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
       "mean_pnl_pct": -0.2873,
-      "flag": "HIGH_AUTOCORR"
-    },
-    {
-      "n": 255,
-      "n_eff": 116.66,
-      "deflation_pct": 54.25,
-      "autocorr_lags": [
-        {
-          "lag": 1,
-          "rho": 0.411,
-          "bartlett_weight": 0.75
-        },
-        {
-          "lag": 2,
-          "rho": 0.4432,
-          "bartlett_weight": 0.5
-        },
-        {
-          "lag": 3,
-          "rho": 0.2522,
-          "bartlett_weight": 0.25
-        }
-      ],
-      "L": 3,
-      "asset_class": "FOREX",
-      "strategy": "ig_contrarian_sentiment",
-      "mean_pnl_pct": -0.002,
       "flag": "HIGH_AUTOCORR"
     },
     {
@@ -329,25 +334,25 @@
       "flag": "HIGH_AUTOCORR"
     },
     {
-      "n": 47,
-      "n_eff": 30.38,
-      "deflation_pct": 35.36,
+      "n": 48,
+      "n_eff": 30.97,
+      "deflation_pct": 35.48,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.1637,
+          "rho": 0.1804,
           "bartlett_weight": 0.6667
         },
         {
           "lag": 2,
-          "rho": 0.4931,
+          "rho": 0.464,
           "bartlett_weight": 0.3333
         }
       ],
       "L": 2,
       "asset_class": "EQUITY",
       "strategy": "stocks_rsi2_pullback",
-      "mean_pnl_pct": 0.0097,
+      "mean_pnl_pct": 0.0089,
       "flag": "HIGH_AUTOCORR"
     },
     {
@@ -370,28 +375,6 @@
       "asset_class": "CRYPTO",
       "strategy": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
       "mean_pnl_pct": -0.0481,
-      "flag": "MODERATE_AUTOCORR"
-    },
-    {
-      "n": 71,
-      "n_eff": 54.7,
-      "deflation_pct": 22.96,
-      "autocorr_lags": [
-        {
-          "lag": 1,
-          "rho": -0.02,
-          "bartlett_weight": 0.6667
-        },
-        {
-          "lag": 2,
-          "rho": 0.487,
-          "bartlett_weight": 0.3333
-        }
-      ],
-      "L": 2,
-      "asset_class": "COMMODITY",
-      "strategy": "cta_cross_asset_tsmom",
-      "mean_pnl_pct": -0.0199,
       "flag": "MODERATE_AUTOCORR"
     },
     {
@@ -422,6 +405,28 @@
       "flag": "MODERATE_AUTOCORR"
     },
     {
+      "n": 72,
+      "n_eff": 57.8,
+      "deflation_pct": 19.72,
+      "autocorr_lags": [
+        {
+          "lag": 1,
+          "rho": -0.0313,
+          "bartlett_weight": 0.6667
+        },
+        {
+          "lag": 2,
+          "rho": 0.431,
+          "bartlett_weight": 0.3333
+        }
+      ],
+      "L": 2,
+      "asset_class": "COMMODITY",
+      "strategy": "cta_cross_asset_tsmom",
+      "mean_pnl_pct": -0.0189,
+      "flag": "MODERATE_AUTOCORR"
+    },
+    {
       "n": 30,
       "n_eff": 30.0,
       "deflation_pct": 0.0,
@@ -446,124 +451,124 @@
   ],
   "by_class": [
     {
-      "n": 363,
-      "n_eff": 99.1,
-      "deflation_pct": 72.7,
+      "n": 366,
+      "n_eff": 101.1,
+      "deflation_pct": 72.38,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.6972,
+          "rho": 0.6935,
           "bartlett_weight": 0.8
         },
         {
           "lag": 2,
-          "rho": 0.7222,
+          "rho": 0.7,
           "bartlett_weight": 0.6
         },
         {
           "lag": 3,
-          "rho": 0.5701,
+          "rho": 0.5595,
           "bartlett_weight": 0.4
         },
         {
           "lag": 4,
-          "rho": 0.5618,
+          "rho": 0.5573,
           "bartlett_weight": 0.2
         }
       ],
       "L": 4,
       "asset_class": "COMMODITY",
-      "mean_pnl_pct": 0.0154
+      "mean_pnl_pct": 0.0152
     },
     {
-      "n": 792,
-      "n_eff": 170.6,
-      "deflation_pct": 78.46,
+      "n": 793,
+      "n_eff": 172.91,
+      "deflation_pct": 78.2,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.8052,
+          "rho": 0.7944,
           "bartlett_weight": 0.8333
         },
         {
           "lag": 2,
-          "rho": 0.7267,
+          "rho": 0.7143,
           "bartlett_weight": 0.6667
         },
         {
           "lag": 3,
-          "rho": 0.6994,
+          "rho": 0.6881,
           "bartlett_weight": 0.5
         },
         {
           "lag": 4,
-          "rho": 0.6571,
+          "rho": 0.6464,
           "bartlett_weight": 0.3333
         },
         {
           "lag": 5,
-          "rho": 0.5818,
+          "rho": 0.572,
           "bartlett_weight": 0.1667
         }
       ],
       "L": 5,
       "asset_class": "CRYPTO",
-      "mean_pnl_pct": -0.0192
+      "mean_pnl_pct": -0.0201
     },
     {
-      "n": 55,
-      "n_eff": 31.31,
-      "deflation_pct": 43.08,
+      "n": 57,
+      "n_eff": 32.36,
+      "deflation_pct": 43.23,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.3101,
+          "rho": 0.3263,
           "bartlett_weight": 0.6667
         },
         {
           "lag": 2,
-          "rho": 0.5148,
+          "rho": 0.4898,
           "bartlett_weight": 0.3333
         }
       ],
       "L": 2,
       "asset_class": "EQUITY",
-      "mean_pnl_pct": 0.003
+      "mean_pnl_pct": 0.0017
     },
     {
-      "n": 954,
-      "n_eff": 952.75,
-      "deflation_pct": 0.13,
+      "n": 956,
+      "n_eff": 296.25,
+      "deflation_pct": 69.01,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": -0.0002,
+          "rho": 0.5265,
           "bartlett_weight": 0.8333
         },
         {
           "lag": 2,
-          "rho": 0.0012,
+          "rho": 0.4678,
           "bartlett_weight": 0.6667
         },
         {
           "lag": 3,
-          "rho": -0.0002,
+          "rho": 0.3528,
           "bartlett_weight": 0.5
         },
         {
           "lag": 4,
-          "rho": -0.0002,
+          "rho": 0.3851,
           "bartlett_weight": 0.3333
         },
         {
           "lag": 5,
-          "rho": 0.0011,
+          "rho": 0.3492,
           "bartlett_weight": 0.1667
         }
       ],
       "L": 5,
       "asset_class": "FOREX",
-      "mean_pnl_pct": 0.0078
+      "mean_pnl_pct": -0.0024
     },
     {
       "n": 203,
