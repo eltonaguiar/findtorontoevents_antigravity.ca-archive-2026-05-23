@@ -237,10 +237,20 @@
         "validation": "TWO gates, BOTH must pass: (a) net carry after all costs leaves >= 60% of gross funding collected; (b) the per-cycle net-carry return series clears tools/edge_stability_harness.py is_admissible() (eff>=0.30, same sign, >=3/5 walk-forward windows)."
       },
       "economic_prior": "Funding rate is the contractual payment perp longs pay perp shorts (or vice versa) each 8h to tether the perp to spot. A delta-neutral book that shorts the crowded side is PAID this rate as a structural carry - it provides the financing/liquidity rather than predicting direction. DeepSeek week-1 concrete pick from the strategic-fork cloud swarm (STRATEGIC_FORK_SYNTHESIS_2026-05-18). Highest base rate of the three strategic options (~15-20% realistic). A sound prior is NOT an edge; only the harness verdict + cost-survival gate count.",
-      "status": "REGISTERED - pending backtest",
+      "status": "REJECTED - tested, cost-survival fail (kill #8)",
       "registered_at": "2026-05-18",
+      "registered_commit": "e1b73670fc3",
       "data_sample_lock": "Binance fapi paginated multi-year fundingRate history (BTC/ETH/SOL/BNB/XRP/ADA/AVAX/LINK/DOGE/LTC perps) + perp & spot daily klines, 2+ years, fetched 2026-05-18 via the api_failover chain (Binance fapi mirrors -> Bybit v5 -> OKX).",
-      "result": null
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/funding_arb_research.py",
+        "n": 21900,
+        "verdict": "REJECTED - cost-survival gate fail (clean kill #8)",
+        "evidence": "21,900 real 8h funding cycles across 10 liquid Binance USDT-M perps (2,190 per symbol = full 2 years at 3 cycles/day), fetched via paginated startTime/endTime fapi calls (the single fundingRate call caps at ~1000 rows). The delta-neutral book always positions on the PAID side of funding (short perp when funding>0, long perp when funding<0) and only holds a cycle when gross funding clears the per-cycle running cost. TWO-GATE result: Gate (b) HARNESS PASSES - the per-cycle net-carry series is stably admissible (13 strong windows, all same-sign positive, eff +1.69..+3.86) because by construction held cycles always have net>0. But Gate (a) COST-SURVIVAL FAILS HARD: net carry is only 5.71% of gross funding collected (threshold 60%). Per-cycle running cost ~2.05bp (amortised round-trip 4-fill fees+slippage over a 30-cycle hold + 6%/yr borrow + rehedge drag) is LARGER than the typical 8h funding rate for liquid majors (~0.7bp median). Only 740 of 21,900 cycles (3.4%) had funding large enough to clear costs; across the full opportunity set the cost model eats 94% of the gross funding. This is the well-documented reason retail funding-arb does not work at retail fee tiers: the contractual carry is real but thin, and round-trip taker costs dominate it.",
+        "data_caveat": "Costs are a harsh-but-fair retail model (Binance 5bp perp / 10bp spot taker, 1.5bp half-spread slippage per fill, 6%/yr short-leg borrow). A maker-rebate or VIP-tier fee schedule, or a longer hold that amortises entry/exit further, would lift survival - but the per-cycle borrow + rehedge drag alone (~0.6bp) still consumes a large share of median funding. The harness PASS on gate (b) is a construction artifact (held cycles are net-positive by definition), not an independent edge confirmation - the cost-survival gate is the binding constraint here.",
+        "next_step": "Funding-rate arbitrage is kill #8. The structural carry is genuine but does not survive realistic retail round-trip costs. Do NOT re-test this construction on this sample. A future retry would need a materially cheaper cost structure (exchange maker rebates / VIP fee tier / a venue with funding meaningfully above the ~2bp/cycle cost floor) before it could plausibly clear the 60% survival gate.",
+        "report": "reports/funding_arb_research_2026-05-17.md"
+      }
     }
   ],
   "archived_failures": [
