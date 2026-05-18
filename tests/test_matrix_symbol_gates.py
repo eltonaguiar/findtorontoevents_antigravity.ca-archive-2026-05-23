@@ -61,6 +61,25 @@ def test_matrix_allow_only(monkeypatch, tmp_path):
     assert blocked is True
 
 
+def test_m003_multi_asset_cot_allow_includes_metals():
+    """M-003 COMMODITY diversification: multi_asset_cot allow-list must include
+    HG=F (copper) and PL=F (platinum) so COT positioning picks for kept metals
+    can pass through the matrix gate and dilute CT=F concentration below 40% cap.
+    ZW=F (wheat) remains on the block-list and is never in allow."""
+    import json
+    from pathlib import Path
+
+    gates_path = Path(__file__).resolve().parents[1] / "alpha_engine" / "data" / "matrix_symbol_gates.json"
+    data = json.loads(gates_path.read_text(encoding="utf-8"))
+    allow = data.get("allow", {}).get("multi_asset_cot", [])
+    block = data.get("block", {}).get("multi_asset_cot", [])
+    assert "HG=F" in allow, "M-003: HG=F must be in multi_asset_cot allow-list"
+    assert "PL=F" in allow, "M-003: PL=F must be in multi_asset_cot allow-list"
+    assert "CT=F" in allow, "CT=F must remain in multi_asset_cot allow-list"
+    assert "ZW=F" not in allow, "ZW=F must NOT be in allow-list (it is in block)"
+    assert "ZW=F" in block, "ZW=F must remain blocked for multi_asset_cot"
+
+
 def test_sandbox_relabel_curated(monkeypatch, tmp_path):
     monkeypatch.setenv("SANDBOX_MUTATION_EXPERIMENTS", "1")
     import alpha_engine.sandbox_mutation_experiments as sb

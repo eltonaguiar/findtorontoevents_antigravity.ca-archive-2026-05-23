@@ -847,6 +847,128 @@ def etf_sector_dual_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 8: Cross-Sectional 12-1 Momentum (H-003)
+# ---------------------------------------------------------------------------
+# Reference: Jegadeesh & Titman (1993) — momentum; Asness (1997) — ETF application.
+# Universe: sector ETFs + broad market + factor ETFs (excl. ETF_BLACKLIST IWM/GLD/SLV).
+# Signal: rank by 12-month return with 1-month lag (skip last 21 days to avoid reversal).
+# Filter: must have positive absolute momentum (r12m > 0).
+# Top 3 qualifying ETFs → LONG signals; monthly rebalance cadence (no daily flip).
+# H-003 acceptance: Sharpe ≥ 0.7 on 20+ rolling 3-year windows, Slippage 5bps.
+# ---------------------------------------------------------------------------
+
+# Broader universe for cross-sectional ranking (ETF_BLACKLIST excluded by gate)
+_H003_UNIVERSE = [
+    # Sector (11 SPDRs)
+    "XLK", "XLV", "XLF", "XLY", "XLP", "XLI", "XLE", "XLB", "XLU", "XLRE", "XLC",
+    # Broad market (3, excl. IWM which is in ETF_BLACKLIST)
+    "SPY", "QQQ", "DIA",
+    # Factor ETFs (4)
+    "MTUM", "QUAL", "USMV", "VLUE",
+    # International (2)
+    "EEM", "EFA",
+]
+# Symbols in ETF_BLACKLIST — exclude from universe to avoid gate rejection
+_ETF_BLACKLIST_EXCLUDE = frozenset({"IWM", "GLD", "SLV"})
+
+
+def etf_cross_sectional_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """H-003: Cross-sectional 12-1 momentum on liquid US ETFs (AUM > $100M).
+
+    Ranks all ETFs in _H003_UNIVERSE by 12-month return with 1-month skip
+    (avoids short-term reversal bias). Longs top 3 with positive absolute
+    momentum (beats cash/T-bills). No SHORT signals — cross-sectional
+    momentum is asymmetric on ETF baskets.
+
+    Gate: ETF_CS_MOM_ENABLED (default ON).
+    """
+    import os as _os
+    if _os.getenv("ETF_CS_MOM_ENABLED", "1").strip().lower() in ("0", "false", "no", "off"):
+        return []
+
+    signals: list[dict] = []
+    ranked: list[tuple[float, str, pd.DataFrame]] = []
+
+    for symbol in _H003_UNIVERSE:
+        if symbol in _ETF_BLACKLIST_EXCLUDE:
+            continue
+        df = data.get(symbol)
+        if df is None or len(df) < 253:
+            continue
+
+        close = df["Close"] if "Close" in df.columns else df.iloc[:, 0]
+        if isinstance(close, pd.DataFrame):
+            close = close.iloc[:, 0]
+        close = close.squeeze()
+        if pd.isna(float(close.iloc[-1])) or float(close.iloc[-1]) <= 0:
+            continue
+
+        # 12-month return with 1-month lag (day[-22] vs day[-253])
+        if len(close) < 253:
+            continue
+        ret_12m_1m = float(close.iloc[-22] / close.iloc[-253] - 1)
+
+        # Absolute momentum filter: must beat cash (positive trend)
+        if ret_12m_1m <= 0.0:
+            continue
+
+        ranked.append((ret_12m_1m, symbol, df))
+
+    if not ranked:
+        return signals
+
+    ranked.sort(reverse=True)  # highest 12m-1m return first
+
+    for rank, (ret_12m, symbol, df) in enumerate(ranked[:3], start=1):
+        close = df["Close"] if "Close" in df.columns else df.iloc[:, 0]
+        if isinstance(close, pd.DataFrame):
+            close = close.iloc[:, 0]
+        close = close.squeeze()
+        high = df["High"] if "High" in df.columns else df.iloc[:, 1]
+        low = df["Low"] if "Low" in df.columns else df.iloc[:, 2]
+        if isinstance(high, pd.DataFrame):
+            high = high.iloc[:, 0]
+        if isinstance(low, pd.DataFrame):
+            low = low.iloc[:, 0]
+
+        entry, tp, sl = _etf_tp_sl(close, high, low, "BUY", tp_mult=2.5, sl_mult=1.5)
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.20:
+            continue
+
+        # Confidence: base 0.60 + momentum strength + rank discount
+        confidence = round(min(0.82, 0.60 + min(ret_12m, 0.40) * 0.4 - (rank - 1) * 0.03), 2)
+        confidence = max(0.55, confidence)
+
+        signals.append({
+            "strategy": "etf_cross_sectional_momentum",
+            "symbol": symbol,
+            "category": "etf",
+            "signal_type": "BUY",
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"H-003 cross-sectional rank={rank}/{len(ranked)}: {symbol} "
+                f"12m-1m={ret_12m*100:.1f}% (absolute mom positive)"
+            ),
+            "timeframe": "1mo",
+            "max_hold_bars": 22,
+            "momentum_rank": rank,
+            "universe_size": len(ranked),
+            "ret_12m_1m": round(ret_12m, 4),
+            "asset_class": "ETF",
+            "direction": "LONG",
+            "status": "OPEN",
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 ETF_STRATEGIES: dict[str, callable] = {
@@ -857,4 +979,5 @@ ETF_STRATEGIES: dict[str, callable] = {
     "etf_faber_tactical": etf_faber_tactical,
     "etf_rsi2_pullback": etf_rsi2_pullback,
     "etf_sector_dual_momentum": etf_sector_dual_momentum,
+    "etf_cross_sectional_momentum": etf_cross_sectional_momentum,
 }

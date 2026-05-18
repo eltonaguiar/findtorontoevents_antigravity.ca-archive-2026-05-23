@@ -96,8 +96,12 @@ jobs:
                   return None
 
           # Get active picks
-          r = requests.get(f'{API_BASE}/penny_stock_picks.php?action=picks&limit=50', headers=HEADERS, timeout=30)
-          data = safe_json(r, 'picks')
+          try:
+              r = requests.get(f'{API_BASE}/penny_stock_picks.php?action=picks&limit=50', headers=HEADERS, timeout=30)
+              data = safe_json(r, 'picks')
+          except Exception as e:
+              print(f'picks: connection error ({e}) - skipping track')
+              exit(0)
           if not data or not data.get('ok') or not data.get('picks'):
               print('No active picks to track')
               exit(0)
@@ -119,14 +123,17 @@ jobs:
                   print(f'{sym}: ERROR - {e}')
 
           if updates:
-              r = requests.post(
-                  f'{API_BASE}/penny_stock_picks.php?action=track&key=livetrader2026',
-                  json={'updates': updates},
-                  headers=HEADERS,
-                  timeout=30
-              )
-              result = safe_json(r, 'track') or {}
-              print(f'Tracked {result.get(\"updated\", 0)} picks')
+              try:
+                  r = requests.post(
+                      f'{API_BASE}/penny_stock_picks.php?action=track&key=livetrader2026',
+                      json={'updates': updates},
+                      headers=HEADERS,
+                      timeout=30
+                  )
+                  result = safe_json(r, 'track') or {}
+                  print(f'Tracked {result.get(\"updated\", 0)} picks')
+              except Exception as e:
+                  print(f'track: connection error ({e}) - skipping update')
           else:
               print('No price updates available')
           "

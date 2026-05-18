@@ -58,6 +58,7 @@ try:
         etf_faber_tactical,
         etf_rsi2_pullback,
         etf_sector_dual_momentum,
+        etf_cross_sectional_momentum,
     )
 except ImportError:
     from etf_strategies import (
@@ -68,6 +69,7 @@ except ImportError:
         etf_faber_tactical,
         etf_rsi2_pullback,
         etf_sector_dual_momentum,
+        etf_cross_sectional_momentum,
     )
 
 # Optional: yfinance for data fetching
@@ -96,6 +98,10 @@ STRATEGIES = [
     # E-002 (2026-05-18): Antonacci dual momentum — absolute + relative vs SPY
     # Academic basis: Antonacci (2014) — 75%+ winning months, Sharpe ~0.95
     ("etf_sector_dual_momentum", etf_sector_dual_momentum),
+    # H-003 (2026-05-18): Cross-sectional 12-1 momentum on 20-ETF universe
+    # Academic basis: Jegadeesh & Titman (1993) — momentum; skip-last-month reversal fix.
+    # Top 3 positive-momentum ETFs ranked by 12m-1m return. Gate: ETF_CS_MOM_ENABLED.
+    ("etf_cross_sectional_momentum", etf_cross_sectional_momentum),
 ]
 
 # Last-run data-fetch diagnostics. Populated by run_etf_scanner() so the CLI
@@ -335,6 +341,21 @@ def _merge_into_active_picks(signals: list[dict]) -> None:
         if not (p.get("source_system") == "etf_scanner" and
                 (p.get("strategy"), p.get("symbol")) in new_keys)
     ]
+
+    # Normalise fields required by the outcome_resolver before appending:
+    #   id — resolver skips picks with empty id in the DB update loop
+    #   direction — resolver needs LONG/SHORT (not signal_type BUY/SELL) for TP/SL scan
+    #   status — resolver's is_unresolved() only acts on recognised statuses
+    import hashlib as _hashlib
+    for s in signals:
+        if not s.get("id"):
+            raw = f"{s.get('symbol')}-{s.get('strategy')}-{s.get('signal_type','')}-{s.get('timestamp','')}"
+            s["id"] = "etf-" + _hashlib.md5(raw.encode()).hexdigest()[:12]
+        if not s.get("direction"):
+            sig = str(s.get("signal_type", "")).upper()
+            s["direction"] = "LONG" if sig in ("BUY", "LONG") else "SHORT"
+        if not s.get("status"):
+            s["status"] = "OPEN"
 
     # Append new
     existing.extend(signals)

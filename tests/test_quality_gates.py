@@ -575,6 +575,15 @@ def test_is_strategy_blocked_edge_discovery_strategies() -> None:
     assert is_strategy_blocked("vix_reversal", "FUTURES") is True
     assert is_strategy_blocked("vix_reversal", "ETF") is True
 
+
+def test_seasonal_factor_rotation_blocked_crypto_only() -> None:
+    """seasonal_factor_rotation CRYPTO: 0/11 WR (auto_tuner), PF=0.63 (pf_registry).
+    All mutation axes exhausted — both LONG and SHORT below 50% floor.
+    Scoped to CRYPTO only; other asset classes unaffected."""
+    assert is_strategy_blocked("seasonal_factor_rotation", "CRYPTO") is True
+    assert is_strategy_blocked("seasonal_factor_rotation", "EQUITY") is False
+    assert is_strategy_blocked("seasonal_factor_rotation", "COMMODITY") is False
+
 # ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
 #
 # Helper that canonicalizes closed-pick exit_reason strings into one of:
