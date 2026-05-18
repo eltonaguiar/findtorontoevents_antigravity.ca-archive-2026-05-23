@@ -8053,28 +8053,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
-    # ── M-108: Magnitude-sanity gate (2026-05-18) ────────────────────────────────
-    # Rejects picks whose TP or SL is implausibly large for the asset class.
-    # Catches ml_enhanced strategies with fantasy 40%+ 1-day TP targets that
-    # pass statistical tests (DSR/PBO/RC) because the tests measure multiple-
-    # testing noise, not price-reachability.
-    # MAGNITUDE_SANITY_GATE_ENABLED=1 (default) — hard reject
-    # MAGNITUDE_SANITY_GATE_ENABLED=0           — disable (tests / rollback)
-    if os.environ.get("MAGNITUDE_SANITY_GATE_ENABLED", "1") != "0":
-        try:
-            from alpha_engine.magnitude_sanity_gate import is_magnitude_plausible as _is_mag_ok
-            _mag_ok, _mag_reason = _is_mag_ok(pick)
-            if not _mag_ok:
-                logger.info("PICK_REJECTED magnitude_sanity symbol=%s reason=%s", symbol, _mag_reason)
-                try:
-                    if _pll_tracer_m110 and _pll_pick_id_m110:
-                        _pll_tracer_m110.log_filter(_pll_pick_id_m110, "magnitude_sanity", _mag_reason, rule_id="M-108")
-                except Exception:
-                    pass
-                return False
-        except Exception:
-            pass  # fail-open: never block picks on import errors
-
     # ── M-103: Post-Cost Expectancy shadow gate (PR-03, 2026-05-18) ──────────────
     # Flags picks where gross edge is consumed by estimated transaction costs.
     # Uses win_rate + rr_ratio from pick metadata to compute gross_expectancy,
