@@ -5680,6 +5680,28 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "min_candidate_n": min_candidate_n,
             "min_stable_n": min_stable_n,
         }
+    # Guarantee all 6 canonical trading classes always appear so dashboard
+    # consumers and tests never need to guard against a missing key.
+    _CANONICAL = {"CRYPTO", "EQUITY", "FOREX", "COMMODITY", "ETF", "BOND"}
+    _stub = {
+        "status": "insufficient_data",
+        "sample_tier": "insufficient",
+        "sizing_allowed": False,
+        "n": 0,
+        "resolved_n": 0,
+        "win_rate": 0.0,
+        "total_pnl_pct": 0.0,
+        "profit_factor": None,
+        "wr_pct": 0.0,
+        "pf": None,
+        "pnl_pct": 0.0,
+        "min_display_n": min_display_n,
+        "min_candidate_n": min_candidate_n,
+        "min_stable_n": min_stable_n,
+    }
+    for _cls in _CANONICAL:
+        if _cls not in out:
+            out[_cls] = dict(_stub)
     return out
 
 
