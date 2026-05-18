@@ -19,6 +19,29 @@ from cross_pc_protocol.client import ProtocolClient
 from cross_pc_protocol.inbox_drain import startup_inbox_check
 
 
+def _discover_gateway() -> tuple[str, str]:
+    """Return (http_base, ws_url) by checking env → GATEWAY_ADDRESS.json → localhost fallback."""
+    env_http = os.environ.get("CHATBIBLE_GATEWAY_HTTP", "").strip()
+    env_ws = os.environ.get("CHATBIBLE_GATEWAY_WS", "").strip()
+    if env_http:
+        ws = env_ws or env_http.replace("http://", "ws://").replace(":8788", ":8787")
+        return env_http, ws
+    addr_file = REPO_ROOT / "GATEWAY_ADDRESS.json"
+    if addr_file.exists():
+        try:
+            data = json.loads(addr_file.read_text(encoding="utf-8"))
+            http = data.get("http_base", "")
+            ws = data.get("ws_url", "")
+            if http:
+                return http, ws or http.replace("http://", "ws://").replace(":8788", ":8787")
+        except Exception:
+            pass
+    return "http://127.0.0.1:8788", "ws://127.0.0.1:8787"
+
+
+_GATEWAY_HTTP, _GATEWAY_WS = _discover_gateway()
+
+
 def _runtime_default() -> str:
     return str(os.environ.get("CROSS_PC_RUNTIME", "cursor")).strip().lower() or "cursor"
 
@@ -117,8 +140,8 @@ def main() -> int:
         choices=["cursor", "claude", "hermes", "freebuff", "agent"],
         help="Runtime identity namespace used when --peer-id is omitted.",
     )
-    parser.add_argument("--ws-url", default="ws://127.0.0.1:8787")
-    parser.add_argument("--http-base", default="http://127.0.0.1:8788")
+    parser.add_argument("--ws-url", default=_GATEWAY_WS)
+    parser.add_argument("--http-base", default=_GATEWAY_HTTP)
     sub = parser.add_subparsers(dest="mode", required=True)
 
     send_p = sub.add_parser("send")
