@@ -13,11 +13,12 @@ used as the primary ranking signal alongside ml_composite.
 Wire-in: called by alpha_engine/elite_scorer.py::enrich_picks_with_elite_score()
 before the final sort step. Adds `strategy_rolling_wr` field to each pick.
 
-Ranking composite (M-108):
-    rank_score = 0.50 * strategy_rolling_wr_norm
+Ranking composite (M-108 v2 — 2026-05-18):
+    rank_score = 0.70 * strategy_rolling_wr_norm
                 + 0.30 * ml_composite_norm
-                + 0.20 * confidence_norm
-where _norm values are 0-1 scaled. Falls back to ml_composite if strategy
+Confidence REMOVED: eff-stability harness shows confidence eff=0.174 (WEAK,
+below 0.30 floor) and peer harness shows sign-split across windows.
+Including it was adding noise. Falls back to ml_composite alone if strategy
 has insufficient history (n < MIN_N).
 """
 
@@ -214,10 +215,10 @@ def compute_rank_score(pick: dict) -> float:
     """
     Composite rank score for pick ordering (higher = better).
 
-    Weights (M-108):
-        50% strategy_rolling_wr (if n >= MIN_N, else 0-weighted)
-        30% ml_composite (0-1 normalized; fallback: confidence)
-        20% confidence (0-1)
+    Weights (M-108 v2 — confidence removed per eff-stability harness):
+        70% strategy_rolling_wr (if n >= MIN_N)
+        30% ml_composite (0-1 normalized)
+    Fallback (no strategy history): 100% ml_composite.
 
     All components clamped to [0, 1].
     """
@@ -253,10 +254,12 @@ def compute_rank_score(pick: dict) -> float:
             except (TypeError, ValueError):
                 pass
 
-        score = 0.50 * strat_wr_f + 0.30 * ml_comp + 0.20 * conf
+        # v2 (2026-05-18): confidence DROPPED (eff=0.174 WEAK, peer harness sign-split)
+        # New weights: 70% strategy_rolling_wr + 30% ml_composite
+        score = 0.70 * strat_wr_f + 0.30 * ml_comp
     else:
-        # No strategy history: fall back to ml_composite + confidence
-        score = 0.60 * ml_comp + 0.40 * conf
+        # No strategy history: fall back to ml_composite only
+        score = ml_comp
 
     return round(score, 6)
 

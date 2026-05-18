@@ -131,8 +131,8 @@ class TestComputeRankScore:
             "confidence": 0.8,
         }
         score = compute_rank_score(p)
-        # Should use fallback: 0.6*0.7 + 0.4*0.8 = 0.74
-        assert abs(score - (0.6 * 0.7 + 0.4 * 0.8)) < 1e-4
+        # Fallback: 100% ml_composite = 0.7 (confidence removed per v2)
+        assert abs(score - 0.7) < 1e-4
 
     def test_score_clamped_to_0_1(self):
         p = {
