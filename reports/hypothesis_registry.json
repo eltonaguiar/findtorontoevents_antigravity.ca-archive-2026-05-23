@@ -373,13 +373,20 @@
         "validation": "edge_stability_harness.is_admissible() imported UNMODIFIED on the full signal-generated record series; purged+embargoed walk-forward; PLUS post-cost gate net edge >= 60% of gross after 30bps crypto round-trip"
       },
       "economic_prior": "Perp funding settles every 8h at fixed UTC clock times; positions that cannot pay funding are force-liquidated, and thin books at the settlement minute overshoot then mean-revert. This is a settlement-CLOCK liquidity-event signal. Free-data #4 candidate in reports/DEEP_DIVE_MONEYREADY_2026-05-18.md. A sound prior is NOT an edge; only the harness + cost verdict count.",
-      "status": "UNTESTED",
+      "status": "REJECTED - tested, sign-unstable + cost-gate fail (kill #9)",
       "registered_at": "2026-05-18",
       "data_sample_lock": "Binance free 1-min klines + /fapi/v1/fundingRate history (settlement timestamps), ~10 USDT-M perps, multi-month span, to be fetched 2026-05-18",
       "result": {
-        "verdict": "UNTESTED",
-        "reason": "Pre-registered per M-107 BEFORE backtest. Free-data build approved by operator 2026-05-18. tools/c3_funding_settlement_research.py to be run.",
-        "source": "reports/DEEP_DIVE_MONEYREADY_2026-05-18.md"
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/c3_funding_settlement_research.py",
+        "n": 1205,
+        "verdict": "REJECTED - sign-unstable harness fail AND cost-survival fail",
+        "evidence": "10 Binance USDT-M perps, 7 months, 1205 picks. Harness scored 8 fourteen-day windows. 3 strong windows, eff [-0.25,-0.03,+0.12,+0.08,-0.61,-0.13,-0.47,+0.49] - sign splits 1+/2-, fails same-sign. is_admissible()=False. Gross WR 57.8% but gross edge only +1.3bps/trade; 30bps round-trip -> net -28.7bps, cost-survival -2186%. Both gates fail.",
+        "is_admissible": false,
+        "cost_survival_pct": -2186.25,
+        "report": "reports/c3_funding_settlement_research_2026-05-18.md",
+        "next_step": "Kill #9. Do NOT re-test this construction on this sample.",
+        "note": "Verdict re-applied 2026-05-18 after peer registry-restore (commit 55b1cbfccb) reverted it to UNTESTED."
       },
       "banned_check": "NOT H-006/H-012 (those used funding rate as a DIRECTIONAL price predictor / delta-neutral carry). H-017 predicts nothing from the funding RATE direction \u2014 it fades a mechanical liquidity dislocation anchored on the settlement CLOCK TIME. Funding magnitude is used only as a one-sided-positioning gate, not as a direction signal. NOT F&G/RSI, NOT COT, NOT yield-curve.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path until it clears the harness."
