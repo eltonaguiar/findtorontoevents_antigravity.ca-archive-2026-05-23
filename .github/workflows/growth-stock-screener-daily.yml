@@ -73,19 +73,21 @@ jobs:
             echo "no picks file emitted — skipping commit"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add audit_dashboard/data/growth_stock_picks.json
-          if git diff --staged --quiet; then
-            echo "no changes — skipping commit"
-            exit 0
+          if [ -f .github/scripts/safe_commit_push.sh ]; then
+            bash .github/scripts/safe_commit_push.sh "chore(growth-screener): refresh picks [skip ci]" audit_dashboard/data/growth_stock_picks.json
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add audit_dashboard/data/growth_stock_picks.json
+            if git diff --staged --quiet; then
+              echo "no changes - skipping commit"
+              exit 0
+            fi
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git add audit_dashboard/data/growth_stock_picks.json
+            git commit -m "chore(growth-screener): refresh picks [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-          git stash || true
-          git pull --rebase origin "${GITHUB_REF_NAME}" || true
-          git stash pop || true
-          git add audit_dashboard/data/growth_stock_picks.json
-          git commit -m "chore(growth-screener): refresh picks [skip ci]"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Step summary
         if: always()
