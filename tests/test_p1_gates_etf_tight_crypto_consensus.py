@@ -117,7 +117,7 @@ def _base_crypto_pick_with_fwd(**overrides):
     pick = dict(_base_crypto_pick_no_fwd())
     pick.update({
         "id": "crypto-fwd-1",
-        "strategy": "ml_enhanced_injusdt_1h_d_ensemble_stack",
+        "strategy": "ml_enhanced_FETUSDT_1d_B_lightgbm",
         "forward_wr": 0.766,
         "forward_trades": 50,
         "strat_fwd_wr": 0.766,

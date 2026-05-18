@@ -1905,6 +1905,25 @@ class TestBlockedDirectionTriples:
                 f"{pair} must NOT be blocked — _B_lightgbm is elite (PF=9.70 WR=81.6%)"
             )
 
+    def test_m109_extended_ml_enhanced_quarantine(self):
+        # M-109: 16 additional ml_enhanced variants blocked (n>=10, PF<1.2).
+        # Source: strategy_performance.json autopsy 2026-05-18. 10 active picks blocked.
+        from audit_trail import quality_gates as qg
+        pairs = set(qg.BLOCKED_ASSET_STRATEGY_PAIRS)
+        m109_blocks = [
+            ("CRYPTO", "ml_enhanced_TRXUSDT"),
+            ("CRYPTO", "ml_enhanced_HBARUSDT_1d_D_ensemble_stack"),
+            ("CRYPTO", "ml_enhanced_JTOUSDT_1d_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_AVAXUSDT"),
+            ("CRYPTO", "ml_enhanced_SUIUSDT"),
+            ("CRYPTO", "ml_enhanced_POLUSDT_1d_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_ADAUSDT_15m_B_lightgbm"),
+        ]
+        for pair in m109_blocks:
+            assert pair in pairs, (
+                f"{pair} must be in BLOCKED_ASSET_STRATEGY_PAIRS (M-109 extended ml_enhanced quarantine)"
+            )
+
     def test_futures_multi_asset_copytrader_monitor_mode(self):
         # 2026-05-18 OPERATOR DECISION (Hermes 3d08ab72ea): moved from hard-block to
         # MONITORED_FUTURES_STRATEGIES (zero-sized, stats accumulation).
@@ -1932,6 +1951,131 @@ class TestBlockedDirectionTriples:
         assert result is False, (
             "passes_active_gate must return False for COMMODITY/cta_cross_asset_tsmom/LONG"
         )
+
+
+class TestPostCostGateWinRateNormalization:
+    """M-103 PR-03: post-cost gate must normalize percentage win_rate (0-100) to decimal (0-1)."""
+
+    def test_gate_computes_shadow_flag_with_percentage_win_rate(self, monkeypatch):
+        """bt_win_rate=40.0 (40%) + rr_ratio=1.0 → negative gross expectancy → shadow flag."""
+        import unittest.mock as mock
+        monkeypatch.setenv("POST_COST_GATE_MODE", "shadow")
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        monkeypatch.setenv("CRYPTO_QUARANTINE", "0")
+        monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
+        # PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=1 (default) returns True before the post-cost gate
+        monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
+
+        pick = _base_pick(
+            asset_class="CRYPTO",
+            symbol="BTCUSDT",
+            score=65,
+            bt_win_rate=40.0,   # 40% stored as percentage
+            rr_ratio=1.0,       # RR=1:1 → gross exp = 0.40*1 - 0.60 = -0.20 < 0
+        )
+
+        cost_mock = mock.MagicMock()
+        cost_mock.total_cost_pct = 0.0
+
+        with mock.patch(
+            "audit_trail.transaction_cost_model.get_cost_assumption_for_pick",
+            return_value=cost_mock,
+        ):
+            passes_active_gate(pick)
+
+        # With normalization: _pce_wr = 40/100 = 0.40, gross = 0.40*1 - 0.60 = -0.20
+        # Without normalization: _pce_wr = 40.0, condition 0 < 40 < 1 = False → gate skips
+        assert pick.get("_post_cost_shadow_reject") is True, (
+            "Shadow flag missing — win_rate normalization (40.0 → 0.40) may have failed"
+        )
+        assert abs(pick.get("_post_cost_gross_exp", 0) - (-0.20)) < 0.001
+
+    def test_gate_correctly_handles_decimal_win_rate(self, monkeypatch):
+        """bt_win_rate=0.40 (already decimal) must work same as 40.0 percentage."""
+        import unittest.mock as mock
+        monkeypatch.setenv("POST_COST_GATE_MODE", "shadow")
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        monkeypatch.setenv("CRYPTO_QUARANTINE", "0")
+        monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
+        monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
+
+        pick = _base_pick(
+            asset_class="CRYPTO",
+            symbol="BTCUSDT",
+            score=65,
+            bt_win_rate=0.40,   # already decimal
+            rr_ratio=1.0,
+        )
+        cost_mock = mock.MagicMock()
+        cost_mock.total_cost_pct = 0.0
+        with mock.patch(
+            "audit_trail.transaction_cost_model.get_cost_assumption_for_pick",
+            return_value=cost_mock,
+        ):
+            passes_active_gate(pick)
+        assert pick.get("_post_cost_shadow_reject") is True
+
+
+class TestEtfVixGate:
+    """PR-E1 (enforce default ON 2026-05-18): ETF picks blocked when VIX >= 20."""
+
+    def _etf_pick(self, **kw):
+        from datetime import datetime, timezone
+        base = dict(
+            asset_class="ETF", symbol="SPY", strategy="sector_momentum",
+            source_system="etf_scanner", status="OPEN", direction="LONG",
+            entry_price=500.0, take_profit=520.0, stop_loss=490.0,
+            score=70, elite_score=None, trust_score=6, trust_label="MODERATE",
+            confidence=0.80, timestamp=datetime.now(timezone.utc).isoformat(),
+            source_tier="PROVEN",
+            source_systems=["etf_scanner", "alpha_engine", "mega_mutation"],
+            forward_validated=True, forward_wr=60, forward_trades=25,
+        )
+        base.update(kw)
+        return base
+
+    def test_etf_blocked_when_vix_above_threshold(self, monkeypatch):
+        """ETF pick must be rejected when VIX >= 20 (enforce mode, default ON)."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=21.0):
+            assert passes_smart_gate(pick) is False
+
+    def test_etf_allowed_when_vix_below_threshold(self, monkeypatch):
+        """ETF pick must be allowed when VIX < 20."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=15.0):
+            assert passes_smart_gate(pick) is True
+
+    def test_etf_vix_gate_kill_switch_disables_gate(self, monkeypatch):
+        """ETF_VIX_GATE_ENABLED=0 must disable the gate entirely."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "0")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=99.0):
+            # Gate is disabled — VIX=99 should not block (may still fail other gates)
+            result = passes_smart_gate(pick)
+            assert pick.get("_etf_vix_gate_shadow") is None, "Gate disabled but shadow stamp found"
+
+    def test_etf_vix_gate_shadow_mode_stamps_not_rejects(self, monkeypatch):
+        """ETF_VIX_GATE_ENFORCE=0 must stamp shadow flag without the ETF VIX gate blocking."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "0")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with (
+            mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=25.0),
+            # Disable the combined VIX+YC gate so we can reach the ETF-specific gate
+            mock.patch("audit_trail.vix_regime_gate.should_reject_combined", return_value=False),
+            mock.patch("audit_trail.vix_regime_gate.should_reject_equity_pick", return_value=False),
+        ):
+            passes_smart_gate(pick)
+            assert pick.get("_etf_vix_gate_shadow") is True, "Shadow stamp missing in shadow mode"
 
 
 class TestMlEnhancedQuarantine:

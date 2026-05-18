@@ -126,15 +126,40 @@
       "data_sample_lock": "Binance fapi funding-rate history fetched 2026-05-18, PAGINATED to full multi-year span (10 perps: BTC/ETH/SOL/BNB/XRP/ADA/AVAX/LINK/DOGE/LTC, ~2020-2026); basis from Binance premiumIndexKlines; perp daily close for forward return. Cache: reports/h006_funding_cache_2026-05-18.json",
       "result": {
         "tested_at": "2026-05-18",
-        "tested_by": "tools/new_signal_research.py (Fork 2 — UNTESTED, 58 events) then tools/h006_funding_research.py (P2 deep-archive retest)",
+        "tested_by": "tools/new_signal_research.py (Fork 2 \u00e2\u20ac\u201d UNTESTED, 58 events) then tools/h006_funding_research.py (P2 deep-archive retest)",
         "n": 4838,
         "verdict": "REJECTED - sign-unstable (regime noise) on a properly deep sample",
-        "evidence": "P2 fixed the data-archive problem: the Fork 2 run used a single limit=1000 fapi call (58 events); /fapi/v1/fundingRate caps 1000 rows PER REQUEST, not in total. tools/h006_funding_research.py paginates the FULL history via startTime/endTime — 4838 signal events across 10 perps spanning ~6 years (2020-05 -> 2026-05, ~2191 funding-days/symbol). Harness verdict: the canonical 14-day windowing still scored only 2 windows (extreme funding z-scores cluster in regime episodes, so most 14-day buckets fall below the 80-pick / 15-winner-15-loser floor). The supplementary 30-day windowing — a fair eff-stability look at the same records — scored 21 windows, 8 strong, but the eff SIGN SPLITS 4+/4- (fails same-sign stability). Pooled purged+embargoed walk-forward WR 49.7% (coin-flip). Same failure mode as method_a_score and H-007: in-sample separation that flips sign across regimes. NOT admissible, NOT wired, NOT sized.",
-        "eff_per_window_14d": [-0.18, 0.16],
-        "eff_per_window_30d_supplementary": [-0.38, -0.26, -0.36, 0.59, 0.28, -0.25, -0.68, -0.04, 0.26, 0.34, -0.03, 0.24, 0.47, -0.04, -0.38, 0.01, -0.23, 0.12, -0.27, -0.25, 0.43],
+        "evidence": "P2 fixed the data-archive problem: the Fork 2 run used a single limit=1000 fapi call (58 events); /fapi/v1/fundingRate caps 1000 rows PER REQUEST, not in total. tools/h006_funding_research.py paginates the FULL history via startTime/endTime \u00e2\u20ac\u201d 4838 signal events across 10 perps spanning ~6 years (2020-05 -> 2026-05, ~2191 funding-days/symbol). Harness verdict: the canonical 14-day windowing still scored only 2 windows (extreme funding z-scores cluster in regime episodes, so most 14-day buckets fall below the 80-pick / 15-winner-15-loser floor). The supplementary 30-day windowing \u00e2\u20ac\u201d a fair eff-stability look at the same records \u00e2\u20ac\u201d scored 21 windows, 8 strong, but the eff SIGN SPLITS 4+/4- (fails same-sign stability). Pooled purged+embargoed walk-forward WR 49.7% (coin-flip). Same failure mode as method_a_score and H-007: in-sample separation that flips sign across regimes. NOT admissible, NOT wired, NOT sized.",
+        "eff_per_window_14d": [
+          -0.18,
+          0.16
+        ],
+        "eff_per_window_30d_supplementary": [
+          -0.38,
+          -0.26,
+          -0.36,
+          0.59,
+          0.28,
+          -0.25,
+          -0.68,
+          -0.04,
+          0.26,
+          0.34,
+          -0.03,
+          0.24,
+          0.47,
+          -0.04,
+          -0.38,
+          0.01,
+          -0.23,
+          0.12,
+          -0.27,
+          -0.25,
+          0.43
+        ],
         "is_admissible": false,
         "report": "reports/h006_crypto_funding_rate_2026-05-18.md",
-        "next_step": "Kill #6. The data-archive excuse is removed — a deeper sample renders a sign-unstable fail, not an untested verdict. Do not re-test funding z-score x basis on this sample. Forcing 14-day density via a lower |z| threshold would be p-hacking the window count, not edge discovery."
+        "next_step": "Kill #6. The data-archive excuse is removed \u00e2\u20ac\u201d a deeper sample renders a sign-unstable fail, not an untested verdict. Do not re-test funding z-score x basis on this sample. Forcing 14-day density via a lower |z| threshold would be p-hacking the window count, not edge discovery."
       }
     },
     {
@@ -191,6 +216,96 @@
         "next_step": "BOND 2s10s slope-momentum is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The continuous-position design did its job (rendered a verdict); the signal itself has no stable edge.",
         "redesign_report": "reports/h008_bond_2s10s_redesign_2026-05-18.md"
       }
+    },
+    {
+      "id": "H-010",
+      "asset_class": "EQUITY",
+      "family": "PEAD_post_earnings_drift",
+      "description": "Post-earnings-announcement drift (PEAD): liquid US equities (ex-microcap, price>$5, large-cap universe) with a large positive standardized-unexpected-earnings (SUE) surprise drift UP over the 20-60 trading-day window after the announcement; large negative SUE surprises drift DOWN. SUE = (actual EPS - estimated EPS) standardized by the rolling std of the firm's past surprises. Direction-signed: LONG on positive SUE, SHORT on negative SUE. Entry STRICTLY after the announcement timestamp (no look-ahead).",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 100,
+        "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records (one per earnings event); purged+embargoed walk-forward (5-day embargo between train/test); 100bps round-trip slippage applied to every forward return before WON/LOST resolution"
+      },
+      "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989) and surviving decades of out-of-sample tests - the most academically robust anomaly in the literature. A sound prior is NOT an edge; only the harness verdict counts.",
+      "status": "REJECTED - tested, sign-unstable harness fail",
+      "registered_at": "2026-05-18",
+      "registered_commit": "85b987e58bb00a99ebfd0f4975200937f7832546",
+      "data_sample_lock": "yfinance earnings_dates (limit=48, ~12yr) + yfinance daily auto-adjusted close, 242 large-cap US equities fetched 2026-05-18. AlphaVantage EARNINGS (deep history) was the intended primary but its free-tier 25-requests/day quota was exhausted during the run; yfinance carried the sample.",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/h010_pead_research.py",
+        "n": 6988,
+        "verdict": "REJECTED - tested, sign-unstable (regime noise)",
+        "evidence": "6988 SUE-driven post-earnings-drift picks across 242 large-cap liquid US equities (ex-microcap by construction + price>$5 floor), 30-trading-day drift hold, 100bps round-trip slippage, entry strictly after the announcement date. The harness scored 22 fourteen-day walk-forward windows (all n>=80) - the cross-sectional-breadth universe expansion solved the density problem that left H-006/H-008 untestable in Fork 2. The harness rendered a REAL verdict: 5 of 22 windows reach |eff|>=0.30 but the sign SPLITS 3 positive / 2 negative - fails the same-sign stability requirement. is_admissible()=False. Pooled walk-forward WR 52.7% net of slippage (a hair above coin-flip). This is the identical failure mode that killed method_a_score and H-008: in-sample separation that flips sign across regimes. A CLEAN harness kill - not a data-coverage gap. PEAD is the most academically robust anomaly in the literature, but a sound prior is not an edge; in this universe / hold / cost configuration the |SUE| conviction magnitude does not stably separate winners from losers.",
+        "data_caveat": "yfinance get_earnings_dates supplies the Reported-vs-Estimate EPS pair and the announcement date; SUE is standardized by the std of each firm's own strictly-prior surprises (>=4 prior events required - no look-ahead). AlphaVantage EARNINGS would give ~30yr of history with explicit reportedDate/reportTime, but its 25/day free quota blocks a 242-ticker run; the failover chain (AlphaVantage->FMP->Finnhub->yfinance) is built and FMP returns 403 on the free-tier key. A deeper/cleaner intraday-timestamped earnings feed could be re-tested, but the sign instability here is a genuine harness-level fail.",
+        "next_step": "EQUITY SUE-PEAD is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. The breadth-expanded design did its job (rendered a verdict). Kill #6 of the edge hunt. A future PEAD retry must use a materially different construction (e.g. SUE x analyst-revision interaction, sector-neutral cross-sectional ranking) AND clear edge_stability_harness before any claim.",
+        "report": "reports/h010_equity_pead_2026-05-18.md"
+      }
+    },
+    {
+      "id": "H-014",
+      "asset_class": "CRYPTO",
+      "family": "onchain_network_activity_zscore",
+      "description": "On-chain network-activity signals predict forward BTC returns. STRAND B of the post-edge-hunt strategic fork: a genuinely-NEW input class the pick system has never ingested. Three real on-chain metrics, none price/volume-derived: (1) active-address momentum - rolling z-score of the daily change in unique on-chain addresses (blockchain.com n-unique-addresses); (2) transaction-count momentum - rolling z-score of the daily change in confirmed on-chain transactions (blockchain.com n-transactions); (3) stablecoin-supply change - rolling z-score of the daily change in aggregate USDT+USDC on-chain token supply / market cap (CoinGecko market_chart). Combined into one composite on-chain conviction z. Economic direction: rising network activity + expanding stablecoin supply (dry powder entering) is a demand/adoption signal -> LONG; contracting -> SHORT. Direction-signed.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "min_window_n": 80,
+        "post_cost_survival_pct": 60,
+        "validation": "edge_stability_harness.is_admissible() (UNMODIFIED import) on the FULL signal-generated continuous-position pick series with purged + embargoed walk-forward (5-day embargo); PLUS a post-cost gate - realistic crypto round-trip cost (taker fee + slippage per leg) must leave >= 60% of gross edge. BOTH must pass."
+      },
+      "economic_prior": "On-chain network activity (active addresses, transaction count) is a direct, non-price measure of blockchain usage/adoption; Metcalfe-style network-value models (Peterson 2018, Woo NVT) tie address growth to value. Stablecoin supply growth proxies fresh fiat capital staged on-chain ('dry powder'). These are information sources the existing pick emitters (price/volume technicals, COT, funding, term structure, earnings) have NEVER seen. STRAND B of reports/STRATEGIC_FORK_SYNTHESIS_2026-05-18.md (Option 1 - new input class).",
+      "status": "REJECTED - tested, sign-unstable, harness fail (and post-cost fail)",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": "blockchain.com charts API (n-unique-addresses 2912d, n-transactions 2916d, 2018-05..2026-05) + CoinGecko market_chart USDT+USDC (365d) + repo failover-chain daily closes for 8 crypto majors; cache committed at tools/data/onchain_cache.json",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/onchain_crypto_research.py",
+        "verdict": "REJECTED - all 3 on-chain signals are clean harness kills (NOT data-insufficient)",
+        "evidence": "Three real on-chain signals - S1 active-address momentum (blockchain.com n-unique-addresses), S2 transaction-count momentum (blockchain.com n-transactions), S3 stablecoin-supply change (CoinGecko USDT+USDC market cap) - resolved as a continuous-position book against the 5-day forward returns of 8 liquid crypto majors. The density problem that left Fork-2 H-006/H-008 UNTESTED was solved by multi-asset resolution (the same construction as the H-008 BOND redesign): S1 7944 records / 71 scored 14-day windows, S2 7952 records / 71 windows, S3 2632 records / 23 windows - the unmodified edge_stability_harness rendered a REAL eff-stability verdict on every signal. All three FAIL: eff is strong (|eff|>=0.30) in 24/26/13 windows respectively but the sign SPLITS (S1 13+/11-, S2 14+/12-, S3 6+/7-) - fails the >=3 same-sign requirement. is_admissible()=False for all three. This is the identical failure mode that killed method_a_score and the prior 7 edge-hunt candidates: in-sample separation that flips sign across regimes. Pooled walk-forward WR is coin-flip (S1 49.5%, S2 48.8%, S3 50.9%). The post-cost gate ALSO fails all three: gross per-trade edge is -10.9bps / -24.1bps / +18.7bps - none clears the 30bps round-trip cost (taker 10bps + slippage 5bps, both legs), so net edge is negative and cost-survival is 0% / 0% / -60.5% vs the 60%-of-gross floor.",
+        "harness_construction": "FULL continuous-position record list (one record per on-chain day x resolution-asset, NO |z| self-selection per H3); entry strictly after the on-chain signal date AND within 3 days of it (signal dates predating an asset's price history are dropped, not collapsed onto a stale earliest bar); harness imported verbatim, EFF_MIN/MIN_WINDOW_N/MIN_STABLE_WINDOWS untouched.",
+        "next_step": "On-chain network-activity momentum is a genuine harness fail at the verdict level - do NOT re-test this signal family on this sample. A future on-chain retry must use a materially different construction (e.g. exchange-specific net-flow from a paid CryptoQuant/Glassnode feed, or whale-cohort address clustering) AND clear edge_stability_harness + the post-cost gate before any claim. NOT wired, NOT sized; paper-only posture stands.",
+        "report": "reports/onchain_crypto_research_2026-05-18.md"
+      },
+      "banned_check": "NOT funding-rate / fear&greed / RSI / yield-curve / COT - this is on-chain network data, a new input class per the STRAND B mandate.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path. Pre-registered BEFORE backtest logic per M-107."
+    }
+  ],
+  "option3_structure_alpha": [
+    {
+      "id": "H-012",
+      "asset_class": "CRYPTO",
+      "family": "perp_funding_rate_arbitrage_delta_neutral",
+      "description": "Delta-neutral perpetual funding-rate arbitrage (basis carry). Hold spot long + short the perpetual (or, when funding is persistently negative, flip to long-perp/short-spot). Position takes ZERO directional view on price - it collects the contractual 8h funding cash flow paid by the crowded side of perp demand. This is STRUCTURE alpha (paid to carry), NOT signal alpha. It is explicitly NOT H-006: H-006 (kill #6) used funding rate as a DIRECTIONAL price predictor; H-012 predicts nothing - it harvests a cash flow and stays delta-neutral. The research question: does the funding collected, NET of all costs (taker fees both legs entry+exit, perp+spot, rebalancing drag, borrow on the short leg, half-spread slippage per leg), exceed zero with a stable sign across walk-forward windows.",
+      "test_statistic": "walk_forward eff on the per-cycle net-carry return series via edge_stability_harness.is_admissible(); plus a cost-survival gate (net carry >= 60% of gross funding collected)",
+      "acceptance_criteria": {
+        "cost_survival_min": 0.6,
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "validation": "TWO gates, BOTH must pass: (a) net carry after all costs leaves >= 60% of gross funding collected; (b) the per-cycle net-carry return series clears tools/edge_stability_harness.py is_admissible() (eff>=0.30, same sign, >=3/5 walk-forward windows)."
+      },
+      "economic_prior": "Funding rate is the contractual payment perp longs pay perp shorts (or vice versa) each 8h to tether the perp to spot. A delta-neutral book that shorts the crowded side is PAID this rate as a structural carry - it provides the financing/liquidity rather than predicting direction. DeepSeek week-1 concrete pick from the strategic-fork cloud swarm (STRATEGIC_FORK_SYNTHESIS_2026-05-18). Highest base rate of the three strategic options (~15-20% realistic). A sound prior is NOT an edge; only the harness verdict + cost-survival gate count.",
+      "status": "REJECTED - tested, cost-survival fail (kill #8)",
+      "registered_at": "2026-05-18",
+      "registered_commit": "e1b73670fc3",
+      "data_sample_lock": "Binance fapi paginated multi-year fundingRate history (BTC/ETH/SOL/BNB/XRP/ADA/AVAX/LINK/DOGE/LTC perps) + perp & spot daily klines, 2+ years, fetched 2026-05-18 via the api_failover chain (Binance fapi mirrors -> Bybit v5 -> OKX).",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/funding_arb_research.py",
+        "n": 21900,
+        "verdict": "REJECTED - cost-survival gate fail (clean kill #8)",
+        "evidence": "21,900 real 8h funding cycles across 10 liquid Binance USDT-M perps (2,190 per symbol = full 2 years at 3 cycles/day), fetched via paginated startTime/endTime fapi calls (the single fundingRate call caps at ~1000 rows). The delta-neutral book always positions on the PAID side of funding (short perp when funding>0, long perp when funding<0) and only holds a cycle when gross funding clears the per-cycle running cost. TWO-GATE result: Gate (b) HARNESS PASSES - the per-cycle net-carry series is stably admissible (13 strong windows, all same-sign positive, eff +1.69..+3.86) because by construction held cycles always have net>0. But Gate (a) COST-SURVIVAL FAILS HARD: net carry is only 5.71% of gross funding collected (threshold 60%). Per-cycle running cost ~2.05bp (amortised round-trip 4-fill fees+slippage over a 30-cycle hold + 6%/yr borrow + rehedge drag) is LARGER than the typical 8h funding rate for liquid majors (~0.7bp median). Only 740 of 21,900 cycles (3.4%) had funding large enough to clear costs; across the full opportunity set the cost model eats 94% of the gross funding. This is the well-documented reason retail funding-arb does not work at retail fee tiers: the contractual carry is real but thin, and round-trip taker costs dominate it.",
+        "data_caveat": "Costs are a harsh-but-fair retail model (Binance 5bp perp / 10bp spot taker, 1.5bp half-spread slippage per fill, 6%/yr short-leg borrow). A maker-rebate or VIP-tier fee schedule, or a longer hold that amortises entry/exit further, would lift survival - but the per-cycle borrow + rehedge drag alone (~0.6bp) still consumes a large share of median funding. The harness PASS on gate (b) is a construction artifact (held cycles are net-positive by definition), not an independent edge confirmation - the cost-survival gate is the binding constraint here.",
+        "next_step": "Funding-rate arbitrage is kill #8. The structural carry is genuine but does not survive realistic retail round-trip costs. Do NOT re-test this construction on this sample. A future retry would need a materially cheaper cost structure (exchange maker rebates / VIP fee tier / a venue with funding meaningfully above the ~2bp/cycle cost floor) before it could plausibly clear the 60% survival gate.",
+        "report": "reports/funding_arb_research_2026-05-17.md"
+      }
     }
   ],
   "archived_failures": [
@@ -201,6 +316,41 @@
       "data_sample": "closed_picks.json as of 2026-05-17",
       "result": "REFUTED - LONG WR=2.0%, SHORT WR=1.9%, avg_pnl symmetric at -0.027. Do not re-test inversion on this sample.",
       "action_taken": "Escalated to operator for block approval"
+    }
+  ],
+  "strand_b_new_input_class": [
+    {
+      "id": "H-013",
+      "asset_class": "EQUITY/ETF",
+      "family": "options_flow_implied_signal",
+      "description": "Options-flow / options-implied signal as a GENUINELY NEW input class \u2014 the system has never ingested options-derived data (prior signals were price/volume technicals, COT, funding rate, futures term structure, earnings surprise \u2014 all exhausted, 7 harness kills). Three options-IMPLIED sub-signals computed from real CBOE/Yahoo options data on liquid US index/ETF underlyings: (a) put/call volume ratio z-score from the CBOE daily market-statistics put/call ratios (TOTAL / INDEX / ETP \u2014 real exchange options volume); (b) IV skew via the CBOE SKEW Index (^SKEW \u2014 derived from OTM SPX option prices, the 25-delta-style tail-skew proxy); (c) a VIX-term-structure / unusual-options-activity signal from the ^VIX9D/^VIX/^VIX3M implied-vol curve. A dealer-gamma proxy is computed for documentation from the live CBOE option-chain snapshot but is EXCLUDED from the harness verdict because no free historical option-chain OI series exists to build a gamma time series (honest H2 boundary \u2014 a snapshot is not a backtestable signal). Direction-signed contrarian: extreme high put/call or skew (crowded fear / expensive tails) signals a SPY mean-reversion LONG; extreme low signals SHORT. Entry STRICTLY after the signal date.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, via tools/edge_stability_harness.is_admissible() (imported UNMODIFIED); plus a post-cost gate \u2014 net edge must retain >= 60% of gross after realistic round-trip options cost.",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80,
+        "validation": "edge_stability_harness.is_admissible() on resolved-pick records (one per signal event, status WON/LOST from the direction-signed post-cost forward return on the underlying); records are the FULL signal-generated series \u2014 NOT a self-selected liked-trades subset. Purged + embargoed walk-forward (5-day embargo). BOTH the harness AND the cost-survival gate must pass to call it an edge. If free options history cannot supply >= 5 windows at n>=80 the honest verdict is UNTESTED \u2014 data-insufficient, explicitly NOT a pass."
+      },
+      "economic_prior": "Options order flow carries information not in the cash tape: dealers/market-makers hedge, and crowded option positioning (extreme put/call, expensive tail skew) marks one-sided sentiment that historically mean-reverts. This is the strategic-fork Option 1 (new input class) \u2014 the only path that adds information the system has never seen. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate after 7 kills is poor.",
+      "status": "REJECTED - tested, all 3 sub-signals harness-killed (sign-unstable)",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": "CBOE daily market-statistics put/call 2020-01-02..2026-05-16 (1602 trading days) + Yahoo ^VIX/^VIX9D/^VIX3M/^SKEW + 11-ETF basket, fetched 2026-05-18; cache tools/cache/options_flow_cboe_cache.json",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/options_flow_research.py",
+        "verdict": "REJECTED - tested, sign-unstable harness fail (8th straight kill)",
+        "n": "sub-signal A put/call: 16896 records / 155 scored windows; B IV-skew: 15411 / 137; C VIX-term: 15851 / 148",
+        "evidence": "Three options-IMPLIED sub-signals tested as a continuous-position book over an 11-ETF liquid US-equity basket (the H-008-redesign pattern - gives the 14-day harness windows real density without lowering any threshold). The harness rendered a real verdict on all three and REJECTED all three: (A) put/call volume ratio - strong in 92/155 windows but sign splits 50+/42-; (B) IV skew (CBOE SKEW Index) - strong in 84/137, sign splits 39+/45-; (C) VIX9D/VIX3M term-structure slope - strong in 87/148, sign splits 49+/38-. None has the >=3 same-sign stability the harness requires - the identical failure mode that killed method_a_score and the prior 7 candidates: in-sample separation that does not hold a stable sign out-of-sample. The post-cost gate ALSO fails independently: A keeps only 43.4% of gross after 6bp round-trip cost, C keeps 42.6%, B has a non-positive gross edge. Pooled post-cost WR is 49.1-49.9% (coin-flip) on all three. is_admissible() = False for all three.",
+        "cost_gate": "FAIL - A 43.4% / C 42.6% of gross retained (60% required); B gross edge non-positive",
+        "dealer_gamma": "A dealer-gamma (GEX) proxy was computed from a single live CBOE SPY option-chain snapshot but EXCLUDED from the verdict: no free historical option-chain OI archive exists, so a gamma time series cannot be built or walk-forward tested. Reporting a snapshot as a passing options signal would be an H2 proxy violation. Documentation only.",
+        "next_step": "Options flow is a genuine harness fail at the verdict level - a NEW input class did not break the 7-kill pattern. Do NOT re-test put/call ratio, CBOE SKEW, or VIX term structure on this sample. A true dealer-gamma signal would need a paid historical chain-OI feed (Polygon options / ORATS / CBOE DataShop) to be testable at all - that is the only honest options-flow follow-up, and it is a paid-data decision for the operator.",
+        "report": "reports/options_flow_research_2026-05-18.md",
+        "harness_output": "reports/options_flow_harness_output_2026-05-18.json",
+        "reproducer": "python tools/options_flow_research.py  (uses tools/cache/options_flow_cboe_cache.json; --refresh-cache to re-fetch)"
+      },
+      "banned_check": "NOT a rebuild of any killed family \u2014 options flow is NEW. Explicitly NOT fear&greed/RSI contrarian (no RSI, no F&G index), NOT funding-rate (H-006/H-012), NOT yield-curve (H-008), NOT COT (H-001/cot_positioning). Signal inputs are options-market-only: CBOE put/call ratios, CBOE SKEW, VIX implied-vol term structure."
     }
   ],
   "notes": [
