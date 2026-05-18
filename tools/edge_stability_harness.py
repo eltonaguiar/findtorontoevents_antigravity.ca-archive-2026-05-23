@@ -286,6 +286,53 @@ def is_admissible(field: str, window_days: int = 14, regime: bool = False) -> bo
     return evaluate(field, window_days)["admissible"]
 
 
+def get_admissibility_badge(window_days: int = 14) -> dict[str, dict]:
+    """Return a mapping of every score field → its harness admissibility verdict.
+
+    Importable by dashboard generators, quality gates, or any code that needs
+    to know which scores are harness-verified before ranking or gating picks.
+
+    Example return:
+        {
+            "risk_reward": {"admissible": True,  "sign": "-", "windows_strong": 3, ...},
+            "confidence":  {"admissible": False, "sign": "mixed", ...},
+            ...
+        }
+
+    The 'admissible' bool is the single gate: if False, that score should NOT
+    be used to rank picks, set thresholds, or drive conviction tiers.
+    """
+    badge: dict[str, dict] = {}
+    for field in SCORE_FIELDS:
+        result = evaluate(field, window_days)
+        eff_trend = [
+            e["eff"] for e in result["per_window_eff"]
+            if e["eff"] is not None
+        ]
+        badge[field] = {
+            "field": result["field"],
+            "admissible": result["admissible"],
+            "sign": result["sign"],
+            "reason": result["reason"],
+            "windows_scored": result["windows_scored"],
+            "windows_strong": result["windows_strong"],
+            "strong_positive": result["strong_positive"],
+            "strong_negative": result["strong_negative"],
+            "eff_trend": eff_trend,
+        }
+    return badge
+
+
+def admissible_scores(window_days: int = 14) -> list[str]:
+    """Convenience: return list of score field names that are harness-admissible.
+
+    If empty, no existing score should gate picks — every candidate signal
+    must clear this harness before it is trusted.
+    """
+    badge = get_admissibility_badge(window_days)
+    return [k for k, v in badge.items() if v["admissible"]]
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
