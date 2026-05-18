@@ -190,3 +190,65 @@ def is_crypto(pick: dict[str, Any]) -> bool:
 def is_non_crypto(pick: dict[str, Any]) -> bool:
     """Return True if pick is NOT crypto (forex/equity/ETF/futures/bond)."""
     return normalize_asset_class(pick) != "crypto"
+
+
+# ── CRYPTO liquidity gate (ADV) ────────────────────────────────────────────
+# Screens out illiquid / penny / meme coins from CRYPTO picks.
+# Uses CoinGecko free /coins/markets endpoint; cached hourly in
+# alpha_engine/data/coingecko_adv_cache.json. Fail-open (returns True) if
+# CoinGecko is unreachable or symbol not found in snapshot.
+#
+# Min ADV thresholds sourced from supplement doc asset_class_data_supplements:
+#   MAJOR (BTC/ETH/…):     >= $500M USD 24h volume
+#   ALTCOIN:               >= $50M  USD 24h volume
+#   Below threshold:       not liquid enough for production picks
+
+import json as _json
+import time as _time
+from pathlib import Path as _Path
+
+_COINGECKO_CACHE_PATH = _Path(__file__).resolve().parent / "data" / "coingecko_adv_cache.json"
+_COINGECKO_CACHE_TTL_SECONDS = 3600  # 1 hour
+_ADV_THRESHOLD_USD = 50_000_000      # $50M 24h volume minimum for ALTCOIN
+_ADV_MAJOR_SYMBOLS = frozenset({"BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"})
+_ADV_MAJOR_THRESHOLD_USD = 500_000_000  # $500M for majors
+
+
+def _load_coingecko_adv_cache() -> dict:
+    """Load cached CoinGecko 24h volume data. Returns {} on any error."""
+    try:
+        if not _COINGECKO_CACHE_PATH.exists():
+            return {}
+        data = _json.loads(_COINGECKO_CACHE_PATH.read_text(encoding="utf-8"))
+        cache_age = _time.time() - float(data.get("_fetched_at", 0))
+        if cache_age > _COINGECKO_CACHE_TTL_SECONDS * 2:
+            return {}  # too stale to trust
+        return data
+    except Exception:
+        return {}
+
+
+def is_liquid_crypto(symbol: str | None) -> bool:
+    """Return True if a CRYPTO symbol has sufficient 24h ADV (fail-open on missing data).
+
+    Gate: 24h USD volume >= $50M for altcoins, >= $500M for BTC/ETH majors.
+    Uses alpha_engine/data/coingecko_adv_cache.json (updated hourly by
+    tools/coingecko_adv_fetcher.py or the production scanner warm-up path).
+
+    Fail-open: returns True (passes the gate) when:
+    - Symbol not in cache (unlisted or cache miss)
+    - Cache file missing or unreadable
+    - CoinGecko data unavailable
+    """
+    if not symbol:
+        return True  # fail-open
+    sym = str(symbol).upper().strip()
+    cache = _load_coingecko_adv_cache()
+    if not cache:
+        return True  # fail-open: no cache available
+    adv_map: dict = cache.get("adv_by_symbol", {})
+    if sym not in adv_map:
+        return True  # fail-open: symbol not in snapshot
+    adv_usd = float(adv_map[sym])
+    threshold = _ADV_MAJOR_THRESHOLD_USD if sym in _ADV_MAJOR_SYMBOLS else _ADV_THRESHOLD_USD
+    return adv_usd >= threshold
