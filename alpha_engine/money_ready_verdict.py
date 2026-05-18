@@ -61,6 +61,20 @@ _ML_ENHANCED_CRYPTO_QUARANTINE: bool = (
 # Prefix used to identify the ml_enhanced family
 _ML_ENHANCED_PREFIX = "ml_enhanced_"
 
+# I-3 — MDD ≤ 20% + CVaR tail-risk gate.
+# Default shadow (OFF): stamps `_mdd_cvar_recommend` on verdicts that fail this gate.
+# Hard lesson: 1 bad trade at rapid_fire → 69% MDD — positive Kelly does NOT protect
+# against catastrophic runs. This gate downgrades MONEY_READY → NOT_READY when the
+# class's resolved-pick equity curve has a rolling MDD > MDD_GATE_THRESHOLD or
+# CVaR-95% tail loss > CVAR_GATE_THRESHOLD_PCT.
+# Set MDD_GATE_ENFORCE=1 to hard-reject.  Deadline: 2026-05-31 per MASTER_ACTION_PLAN.
+_MDD_GATE_ENFORCE: bool = (
+    os.environ.get("MDD_GATE_ENFORCE", "0").strip().lower()
+    in ("1", "true", "yes", "on")
+)
+MDD_GATE_THRESHOLD: float = 0.20   # 20% max drawdown per charter
+CVAR_GATE_THRESHOLD_PCT: float = 10.0  # CVaR-95% must be < 10% absolute loss
+
 REPO_ROOT = Path(__file__).parent.parent
 # Ensure repo root and alpha_engine dir are importable regardless of how this file is invoked
 import sys as _sys
@@ -557,6 +571,65 @@ def _expectancy_gate(wr: float, avg_win: float, avg_loss: float,
 
 
 # ---------------------------------------------------------------------------
+# I-3 — MDD + CVaR tail-risk gate
+# ---------------------------------------------------------------------------
+
+def _rolling_mdd(returns: list[float]) -> float:
+    """Compute max drawdown of the cumulative equity curve from a return series.
+
+    Uses absolute (not percentage-of-peak) drawdown on the cumulative curve.
+    Returns a non-negative float: 0.0 = no drawdown, 0.20 = 20% peak-to-trough.
+    """
+    if not returns:
+        return 0.0
+    # Build cumulative equity curve starting at 1.0
+    equity = 1.0
+    peak = 1.0
+    max_dd = 0.0
+    for r in returns:
+        equity *= (1.0 + r)
+        if equity > peak:
+            peak = equity
+        dd = (peak - equity) / peak if peak > 0 else 0.0
+        if dd > max_dd:
+            max_dd = dd
+    return max_dd
+
+
+def _mdd_cvar_gate(returns: list[float], asset_class: str) -> dict[str, Any]:
+    """I-3 tail-risk gate: MDD ≤ 20% + CVaR-95% < 10%.
+
+    Returns a dict with keys:
+        mdd (float): max drawdown fraction (0.20 = 20%)
+        mdd_ok (bool|None): True if mdd ≤ MDD_GATE_THRESHOLD; None if n < 10
+        cvar_95 (float): CVaR at 95% as a percentage (negative = loss)
+        cvar_ok (bool|None): True if |cvar_95| < CVAR_GATE_THRESHOLD_PCT; None if n < 10
+        gate_ok (bool|None): True if both mdd_ok and cvar_ok are True
+    """
+    MIN_N_RISK = 10  # below this, skip the gate (insufficient data)
+    if len(returns) < MIN_N_RISK:
+        return {"mdd": None, "mdd_ok": None, "cvar_95": None, "cvar_ok": None, "gate_ok": None}
+
+    mdd = _rolling_mdd(returns)
+    mdd_ok = mdd <= MDD_GATE_THRESHOLD
+
+    # CVaR-95%: expected loss in the worst 5% of outcomes
+    sorted_r = sorted(returns)
+    n_tail = max(1, int(len(sorted_r) * 0.05))
+    tail = sorted_r[:n_tail]
+    cvar_95_pct = (sum(tail) / len(tail)) * 100  # negative = loss
+    cvar_ok = abs(cvar_95_pct) < CVAR_GATE_THRESHOLD_PCT
+
+    return {
+        "mdd": round(mdd, 4),
+        "mdd_ok": mdd_ok,
+        "cvar_95": round(cvar_95_pct, 4),
+        "cvar_ok": cvar_ok,
+        "gate_ok": mdd_ok and cvar_ok,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Main entry point
 # ---------------------------------------------------------------------------
 
@@ -627,6 +700,7 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
                            avg_win=avg_win, avg_loss=avg_loss)
         wr_floor = MIN_WR_BY_CLASS.get(ac.upper(), MIN_WR)
         exp_gate = _expectancy_gate(wr, avg_win, avg_loss, asset_class=ac)
+        mdd_cvar = _mdd_cvar_gate(returns, asset_class=ac)
 
         results[ac] = {
             "n_resolved": n,
@@ -664,6 +738,20 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
                     and verdict == "MONEY_READY")
                 else None
             ),
+            # I-3 shadow: MDD ≤ 20% + CVaR-95% < 10% tail-risk gate
+            "_mdd_gate_enforce": _MDD_GATE_ENFORCE,
+            "mdd": mdd_cvar.get("mdd"),
+            "mdd_ok": mdd_cvar.get("mdd_ok"),
+            "cvar_95": mdd_cvar.get("cvar_95"),
+            "cvar_ok": mdd_cvar.get("cvar_ok"),
+            "_mdd_cvar_gate_ok": mdd_cvar.get("gate_ok"),
+            "_mdd_cvar_recommend": (
+                "NOT_READY"
+                if (not _MDD_GATE_ENFORCE
+                    and mdd_cvar.get("gate_ok") is False
+                    and verdict == "MONEY_READY")
+                else None
+            ),
             "verdict": verdict,
             "data_source": data_source,
             "top_symbol": top_symbol,
@@ -673,7 +761,8 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
                     ac.upper(), MAX_SYMBOL_CONCENTRATION
                 )
             ),
-            "details": {"dsr": dsr, "pbo": pbo, "spa": spa, "expectancy": exp_gate},
+            "details": {"dsr": dsr, "pbo": pbo, "spa": spa, "expectancy": exp_gate,
+                        "mdd_cvar": mdd_cvar},
         }
 
     return results

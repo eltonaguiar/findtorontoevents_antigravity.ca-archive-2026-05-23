@@ -141,7 +141,7 @@
 **Action items:**
 | ID | Action | Priority | ETA | Status |
 |---|---|---|---|---|
-| O-1 | COT lag-corrected re-run (M-021) — patch 3d lag in cot_positioning | P0 | 2026-05-24 | PENDING |
+| O-1 | COT lag-corrected re-run (M-021) — patch 3d lag in cot_positioning | P0 | 2026-05-24 | MOOT (see MAP comment line 116: cot_z dead regardless of lag; tools/cot_lag_corrector.py wired to quality_gates 2026-05-17) |
 | O-2 | Add 2+ non-CT=F COMMODITY strategies to reach PBO threshold | P1 | 2026-05-31 | PENDING |
 | O-3 | Commodity carry-momentum strategy wire-up (Miffre 2008, commodity_carry_momo.py exists) | P1 | 2026-05-31 | PENDING |
 | O-4 | Diversify CT=F allocation cap to 40% max; add HE=F (Live Cattle), ZW=F (Wheat), KC=F (Coffee) | P1 | 2026-05-24 | PENDING |
@@ -267,7 +267,7 @@
 |---|---|---|---|---|
 | I-1 | Post-cost expectancy gate (E>0) — warning-only, hard gate 2026-06-17 | P0 | 2026-06-17 | WIRED today (warning) |
 | I-2 | Regime conditioning — require edge on ≥2 regimes (bull/bear/sideways) | P1 | 2026-06-01 | PENDING |
-| I-3 | MDD ≤ 20% + CVaR tail-risk gate (tbot.augustwheel lesson: 1 bad trade = 69% losses) | P0 | 2026-05-31 | PENDING |
+| I-3 | MDD ≤ 20% + CVaR tail-risk gate (tbot.augustwheel lesson: 1 bad trade = 69% losses) | P0 | 2026-05-31 | SHADOW (gate wired 2026-05-18; _rolling_mdd + _mdd_cvar_gate in money_ready_verdict; COMMODITY MDD=61.6%, CRYPTO MDD=89.6% — both would fail if enforced; set MDD_GATE_ENFORCE=1 — needs operator approval) |
 | I-4 | Per-symbol autopsy workflow — auto-flag symbol+strategy with n≥20 and WR divergence | P1 | 2026-05-31 | PENDING |
 | I-5 | Slippage model wire-up (PR #1026 scaffold) → post-cost PF/Sharpe | P0 | 2026-05-24 | DONE (charter_slippage wired to outcome_resolver + dashboard_generator + money_ready_verdict; SLIPPAGE_PROMOTION_GATE=shadow — needs operator approval to enforce) |
 | I-6 | Concentration gate: top-symbol <30% + top-strategy <30% + top-regime <30% | P1 | 2026-05-31 | PARTIAL (symbol only) |

@@ -1,6 +1,7 @@
 """Tests for M-061: money_ready_verdict() unified edge verdict."""
 import pytest
 from unittest.mock import patch
+from alpha_engine.money_ready_verdict import _rolling_mdd, _mdd_cvar_gate
 
 
 def _make_picks(n_won, n_lost, asset_class="COMMODITY", strategy="test_strat",
@@ -278,3 +279,79 @@ class TestM105MlEnhancedQuarantine:
         # verdict is already NOT_READY — no need to recommend quarantine
         assert r["verdict"] in ("NOT_READY", "INSUFFICIENT_DATA")
         assert r["_ml_enhanced_quarantine_recommend"] is None
+
+
+class TestI3MddCvarGate:
+    """I-3: MDD ≤ 20% + CVaR-95% < 10% tail-risk gate."""
+
+    def test_rolling_mdd_flat_returns(self):
+        returns = [0.01] * 100
+        assert _rolling_mdd(returns) == pytest.approx(0.0, abs=0.001)
+
+    def test_rolling_mdd_single_crash(self):
+        returns = [0.01] * 50 + [-0.50] + [0.01] * 10
+        mdd = _rolling_mdd(returns)
+        assert mdd > 0.30
+
+    def test_rolling_mdd_within_gate_threshold(self):
+        returns = [0.02] * 20 + [-0.10] + [0.02] * 20
+        mdd = _rolling_mdd(returns)
+        assert mdd < 0.20
+
+    def test_mdd_cvar_gate_passes_clean_edge(self):
+        # Alternating small wins/losses — MDD stays well below 20% (no extended losing run)
+        returns = ([0.02, -0.01] * 50)  # WR=50%, equity oscillates but never crashes
+        result = _mdd_cvar_gate(returns, "COMMODITY")
+        assert result["mdd_ok"] is True
+        assert result["cvar_ok"] is True
+        assert result["gate_ok"] is True
+
+    def test_mdd_cvar_gate_fails_high_mdd(self):
+        returns = [0.05] * 20 + [-0.60] + [0.05] * 80
+        result = _mdd_cvar_gate(returns, "CRYPTO")
+        assert result["mdd_ok"] is False
+        assert result["gate_ok"] is False
+
+    def test_mdd_cvar_gate_fails_high_cvar(self):
+        returns = [0.01] * 95 + [-0.60] * 5
+        result = _mdd_cvar_gate(returns, "FOREX")
+        assert result["cvar_ok"] is False
+        assert result["gate_ok"] is False
+
+    def test_mdd_cvar_gate_insufficient_data(self):
+        result = _mdd_cvar_gate([0.01] * 5, "EQUITY")
+        assert result["mdd_ok"] is None
+        assert result["cvar_ok"] is None
+        assert result["gate_ok"] is None
+
+    def test_verdict_stamped_with_mdd_cvar_fields(self):
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(n_won=80, n_lost=20, asset_class="COMMODITY",
+                            win_pnl=0.05, loss_pnl=-0.02)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                        results = money_ready_verdict()
+        r = results["COMMODITY"]
+        for key in ("mdd", "mdd_ok", "cvar_95", "cvar_ok", "_mdd_cvar_gate_ok", "_mdd_cvar_recommend"):
+            assert key in r, f"Missing key: {key}"
+
+    def test_shadow_mode_stamps_recommend_not_ready_when_mdd_fails(self):
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        import alpha_engine.money_ready_verdict as mrv
+        picks_win = _make_picks(n_won=40, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks_crash = _make_picks(n_won=0, n_lost=1, asset_class="COMMODITY", loss_pnl=-0.80)
+        picks_recover = _make_picks(n_won=60, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks = picks_win + picks_crash + picks_recover
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                        with patch.object(mrv, "_MDD_GATE_ENFORCE", False):
+                            results = money_ready_verdict()
+        r = results["COMMODITY"]
+        assert r["mdd"] > 0.20
+        assert r["_mdd_cvar_gate_ok"] is False
+        if r["verdict"] == "MONEY_READY":
+            assert r["_mdd_cvar_recommend"] == "NOT_READY"
