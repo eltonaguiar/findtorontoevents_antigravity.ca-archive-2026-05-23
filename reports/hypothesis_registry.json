@@ -62,10 +62,15 @@
         "validation": "20 rolling 3-year windows, 2016-2026. Stop if any 3yr window Sharpe < 0."
       },
       "economic_prior": "Jegadeesh & Titman (1993) momentum; ETF liquidity eliminates microstructure noise; skip-last-month avoids reversal bias",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "SHADOW_LIVE",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null
+      "result": {
+        "implementation_commit": "126aa01f65",
+        "implemented_at": "2026-05-18",
+        "implementation_note": "etf_cross_sectional_momentum() in alpha_engine/etf_strategies.py. 20-ETF universe, top-3 by 12m-1m return. Gate ETF_CS_MOM_ENABLED (default ON). Shadow period: activate after 30-day live data + Sharpe check.",
+        "harness_result": "REJECTED by walk-forward harness (sign instability: 49 up / 36 down at n=30,864). Deployed shadow-only to collect live data for regime-conditional retest."
+      }
     },
     {
       "id": "H-004",
