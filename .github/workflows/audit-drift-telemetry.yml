@@ -86,6 +86,30 @@ jobs:
           python tools/pending_spa_scan.py --fail-on-alert --wr-threshold 25
         continue-on-error: true   # warn-only; flip to false after 7-day shadow period
 
+      - name: Data source health check (C-008)
+        run: |
+          python -c "
+          import urllib.request, sys, time
+          endpoints = [
+              ('binance_primary', 'https://api.binance.com/api/v3/ping'),
+              ('coingecko', 'https://api.coingecko.com/api/v3/ping'),
+          ]
+          failures = []
+          for name, url in endpoints:
+              try:
+                  t0 = time.time()
+                  r = urllib.request.urlopen(url, timeout=10)
+                  ms = int((time.time()-t0)*1000)
+                  print(f'[data-source-health] {name}: OK {ms}ms HTTP {r.status}')
+              except Exception as e:
+                  print(f'[data-source-health] {name}: FAIL {e}')
+                  failures.append(name)
+          if failures:
+              print(f'WARNING: {len(failures)} data source(s) unreachable: {failures}')
+              sys.exit(1)
+          "
+        continue-on-error: true   # warn-only; alert via artifact, do not block pipeline
+
       - name: Upload telemetry artifacts
         if: always()
         uses: actions/upload-artifact@v4
