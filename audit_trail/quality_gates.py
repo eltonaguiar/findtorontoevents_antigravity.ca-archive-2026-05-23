@@ -1928,15 +1928,21 @@ REQUIRES_WALKAHEAD_AUDIT = {
 PROBATION_STATUS: Dict[str, Dict[str, Any]] = {
     "CT=F": {
         "promoted_at": "2026-05-16",
-        "stage": "PROBATION",
+        "stage": "FULL",  # 2026-05-18: promoted PROBATION→FULL. n=77, WR=78%, PF=4.73, Wilson LB≈68% (>45% floor)
         "metrics_at_promotion": {
             "n": 43,
             "wr": 0.814,
             "pf": 6.33,
             "wilson_lb": 0.70,
         },
-        "review_date": "2026-05-30",
-        "reblock_trigger": "WR < 50% on n >= 20 during PROBATION",
+        "metrics_at_full": {
+            "n": 77,
+            "wr": 0.779,
+            "pf": 4.73,
+            "wilson_lb": 0.68,  # 95% Wilson CI lower bound
+        },
+        "review_date": "2026-06-30",
+        "reblock_trigger": "WR < 50% on n >= 20 OR n stagnates (< 5 new picks in 14 days)",
     },
 }
 
@@ -2609,6 +2615,20 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 
     # multi_period_rsi_confluence_sol: n=62, WR=41.9%, PF=0.88 — baby_strats_forward source
     ("CRYPTO", "multi_period_rsi_confluence_sol"),  # n=62, WR=41.9%, PF=0.88 — sub-floor CRYPTO drag
+
+    # ── M-105 (surgical): ml_enhanced _D_ensemble_stack 15m draggers quarantine (2026-05-18) ──
+    # The _D_ensemble_stack 15m sub-family is the structural drag within ml_enhanced.
+    # _B_lightgbm sub-family is ELITE (WR=81.6%, PF=9.70, n=190) — NOT touched.
+    # _A_xgboost is CLEAN (WR=75.0%, PF=3.77, n=24) — NOT touched.
+    # Do NOT use startswith('ml_enhanced') blanket block — would kill elite lightgbm variants.
+    # Expected impact: CRYPTO filter n: ~469→~357, WR: 66.7%→73.4%, PF: 2.56→2.99 (T1 territory).
+    # Source: closed_picks.json autopsy 2026-05-18 swarm analysis.
+    # Re-evaluate each variant individually at n=30+ — DOGEUSDT may recover with regime shift.
+    ("CRYPTO", "ml_enhanced_INJUSDT_15m_D_ensemble_stack"),    # n=26 WR=4%  PF=0.070 all-SHORT loser
+    ("CRYPTO", "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack"),   # n=23 WR=61% PF=0.776 losses catastrophic
+    ("CRYPTO", "ml_enhanced_AVAXUSDT_15m_D_ensemble_stack"),   # n=23 WR=52% PF=0.502 net negative
+    ("CRYPTO", "ml_enhanced_TONUSDT_4h_D_ensemble_stack"),     # n=19 WR=58% PF=0.979 kills edge
+    ("CRYPTO", "ml_enhanced_ALGOUSDT_15m_B_lightgbm"),         # n=21 WR=62% PF=0.431 anomalous B loser
 }
 
 
@@ -2751,6 +2771,7 @@ BLOCKED_DIRECTION_TRIPLES = {
     # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
     ("CRYPTO", "ml_enhanced_BTCUSDT_15m_D_ensemble_stack", "SHORT"),
     ("CRYPTO", "ml_enhanced_ADAUSDT_15m_D_ensemble_stack", "SHORT"),
+    ("CRYPTO", "ml_enhanced_INJUSDT_15m_D_ensemble_stack", "SHORT"),  # n=26 WR=3.8% gap in direction blocks
     # 2026-05-17 FUTURES classification audit (reports/futures_classification_audit_2026_05_17.md):
     # multi_asset_copytrader on commodity futures =F symbols — 203 picks, WR=3%, PF=0.06.
     # BUY n=147 WR=2.0%; SELL n=56 WR=5.4% — both directions catastrophic.
