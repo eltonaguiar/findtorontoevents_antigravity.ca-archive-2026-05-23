@@ -1405,6 +1405,15 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # for valid resolved_n computation. Current closed_picks.json coverage: 0 rows post-purge.
     "quan_engine",           # 2026-05-06 P0-B: 0 closed + 0 active — proactively blocked
     "quan_engine_position",  # 0% WR, -$995, 100% SL exits
+    # M-095 (2026-05-17): cot_positioning — COT-publication LOOK-AHEAD
+    # LEAKAGE. Headline 77-78% WR / PF 4.6 is an artifact: ~85% of its 134
+    # picks are CT=F (cotton); the COT signal uses CFTC data not available at
+    # decision time. Deduped + ex-CT=F: n=20 / WR 30% / PF 0.51 — a loser.
+    # Data-integrity kill (leakage cannot be mutated away). Verified by 5
+    # agents. Removes the false COMMODITY signal from asset_class_health /
+    # pf_registry aggregates. COT_DEDUP_SYSTEMS handles re-emissions; this
+    # handles the strategy. MASTER_ACTION_PLAN sec 27. Rollback: remove line.
+    "cot_positioning",
     # Data: maplestax 12% WR, -4.98% avg PnL, score=1
     "maplestax_vwap_cbc_flip",  # 12% WR, avg score=1, -4.98% avg PnL
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL

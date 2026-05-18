@@ -1723,3 +1723,17 @@ improvement/degradation is monitorable.
   failure / 100 runs; the rest are by-design push-supersede cancellations).
 
 Seed verdict 2026-05-17: MONEY_READY = COMMODITY; WATCH = CRYPTO, EQUITY, ETF.
+
+## 2026-05-18 00:41 UTC — /audit pipeline explainer prompt (for briefing any AI)
+
+Saved per user request. Full doc: reports/AUDIT_PIPELINE_EXPLAINER_PROMPT.md
+(includes how /audit is fed — repo + GitHub Actions + MySQL ejaguiar1_stocks/
+ejaguiar1_backtests — current per-asset-class status, the cotton/CT=F edge
+verdict [real-looking but single-symbol-concentrated + leakage-inflated =
+too risky, not a real edge], and a benchmark vs how top quants/hedge funds/
+AI labs validate edge: deflated Sharpe, PBO/CSCV, White Reality Check, CPCV,
+pre-registered hypotheses, economic priors, net-of-cost capacity-aware
+backtests).
+
+Use it verbatim to brief an AI before asking for per-class edge improvements.
+Companion harvest already run: NO_EDGE_BRAINSTORM_CLOUD.MD.

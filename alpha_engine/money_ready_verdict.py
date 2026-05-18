@@ -99,6 +99,17 @@ CLASS_WR_FLOORS: dict[str, float] = {
 MIN_WR_BY_CLASS = CLASS_WR_FLOORS
 DEFAULT_WR_FLOOR: float = MIN_WR
 
+# M-061a: DSR multiple-testing correction per asset class.
+# nb_trials must reflect the actual number of independent strategies/systems
+# tested per class.  nb_trials=1 applies zero correction and is statistically
+# meaningless for real-money readiness.
+# Values derived from live closed-picks source-system counts (2026-05-17).
+NB_TRIALS_BY_CLASS: dict[str, int] = {
+    "COMMODITY": 3,   # 3 eligible source systems with >=20 picks
+    "CRYPTO": 14,     # per verdict JSON n_strategies_tested: 14
+    "FOREX": 6,       # 6 eligible source systems with >=20 picks
+}
+
 
 # ---------------------------------------------------------------------------
 # Data loading (shared with whites_reality_check.py, deflated_sharpe.py)
