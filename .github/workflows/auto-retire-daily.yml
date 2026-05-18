@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -38,8 +40,13 @@ jobs:
       - name: Commit quarantine_manifest if changed
         if: ${{ env.AUTO_RETIRE_APPLY == '1' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add alpha_engine/quarantine_manifest.json reports/auto_retire_*.log
-          git diff --cached --quiet || git commit -m "chore(auto-retire): daily run [skip ci]"
-          git push || true
+          if [ -f .github/scripts/safe_commit_push.sh ]; then
+            bash .github/scripts/safe_commit_push.sh "chore(auto-retire): daily run [skip ci]" alpha_engine/quarantine_manifest.json reports/auto_retire_*.log
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add alpha_engine/quarantine_manifest.json reports/auto_retire_*.log
+            git diff --cached --quiet || git commit -m "chore(auto-retire): daily run [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main || true
+          fi
