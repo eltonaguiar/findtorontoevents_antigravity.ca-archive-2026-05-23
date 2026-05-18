@@ -5666,7 +5666,8 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
 STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("st_fear_greed_contrarian", "AVAXUSDT"): 10,
     ("st_fear_greed_contrarian", "LTCUSDT"): 10,
-    ("st_fear_greed_contrarian", "NEARUSDT"): 8,
+    # NEARUSDT bonus REMOVED 2026-05-18: live WR=39.1% n=23 contradicts the +8 bonus.
+    # Prior bonus was stale (based on earlier small-n window). Under monitoring.
     ("st_fear_greed_contrarian", "LINKUSDT"): 8,
     ("st_fear_greed_contrarian", "DOTUSDT"): 8,
     (
@@ -5674,6 +5675,8 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
         "UNIUSDT",
     ): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
     ("st_fear_greed_contrarian", "SOLUSDT"): -5,
+    # OPUSDT penalty added 2026-05-18: n=20 WR=20% PnL=-14.04% (per mutation audit)
+    ("st_fear_greed_contrarian", "OPUSDT"): -25,
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
     ("quan_engine_scalp", "BTCUSDT"): -15,
