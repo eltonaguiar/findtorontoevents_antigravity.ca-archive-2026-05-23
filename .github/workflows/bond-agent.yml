@@ -103,6 +103,7 @@ jobs:
               bond_mean_reversion, bond_connors_rsi2,
               bond_credit_spread_mean_reversion,
               bond_yield_curve_slope,
+              bond_ust_tsmom,
           )
           from elite_scorer import compute_elite_score
           from bond_data_fred import fetch_fred_series
@@ -154,11 +155,12 @@ jobs:
                   picks += fn(data)
               except Exception as e:
                   print(f"  WARN strategy {fn.__name__} failed: {e}")
-          # bond_yield_curve_slope takes fred_data explicitly (the FRED wire-in).
-          try:
-              picks += bond_yield_curve_slope(data, fred_data=fred_data)
-          except Exception as e:
-              print(f"  WARN strategy bond_yield_curve_slope failed: {e}")
+          # bond_yield_curve_slope and bond_ust_tsmom take fred_data explicitly.
+          for fn in [bond_yield_curve_slope, bond_ust_tsmom]:
+              try:
+                  picks += fn(data, fred_data=fred_data)
+              except Exception as e:
+                  print(f"  WARN strategy {fn.__name__} failed: {e}")
 
           # ── score ─────────────────────────────────────────────────────────
           for p in picks:
@@ -179,11 +181,12 @@ jobs:
           # picks (n=17, WR 47.1%, PF 1.60, +2.84% PnL) came from futures_momentum
           # mis-classified on ZN=F. This agent is the proper emitter.
           perf_note = (
-              "BOND agent v1.1: scheduled emitter for the BOND class. "
+              "BOND agent v1.2: scheduled emitter for the BOND class. "
               "Strategies: bond_yield_momentum, bond_duration_rotation, "
               "bond_mean_reversion, bond_connors_rsi2, "
               "bond_credit_spread_mean_reversion (opt-in via "
-              "BOND_ENABLE_CREDIT_SPREAD=1), bond_yield_curve_slope. "
+              "BOND_ENABLE_CREDIT_SPREAD=1), bond_yield_curve_slope, "
+              "bond_ust_tsmom. "
               "Universe: 14 ETFs (treasury/credit/intl) per config.BOND_SYMBOLS."
           )
 
@@ -206,7 +209,7 @@ jobs:
               "quality": len(quality),
               "status": _status,
               "symbols_tracked": len(BOND_SYMBOLS),
-              "strategies_run": 6,
+              "strategies_run": 7,
               "live_performance_note": perf_note,
               "picks": quality,
           }
