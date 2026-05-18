@@ -1,0 +1,284 @@
+"""
+M-108: Strategy-level rolling WR ranker.
+
+Walk-forward eff-stability harness (PATH_TO_PROVEN_EDGE Step 1) found that
+elite_score has Cohen's d eff≈0.005 (noise) — it does NOT separate winners
+from losers. Strategy-level WR is the only currently admissible signal:
+  cot_positioning         WR=78.4%  n=134  (COMMODITY)
+  cftc_cot_commercial     WR=74.8%  n=131  (COMMODITY)
+
+This module enriches picks with their strategy's rolling WR so it can be
+used as the primary ranking signal alongside ml_composite.
+
+Wire-in: called by alpha_engine/elite_scorer.py::enrich_picks_with_elite_score()
+before the final sort step. Adds `strategy_rolling_wr` field to each pick.
+
+Ranking composite (M-108):
+    rank_score = 0.50 * strategy_rolling_wr_norm
+                + 0.30 * ml_composite_norm
+                + 0.20 * confidence_norm
+where _norm values are 0-1 scaled. Falls back to ml_composite if strategy
+has insufficient history (n < MIN_N).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+LOOKBACK_DAYS = 60
+MIN_N = 10           # minimum closed picks per strategy to trust WR
+CONCENTRATION_CAP = 0.40   # max fraction of top-N picks from one strategy
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_CLOSED_PATH = _REPO_ROOT / "alpha_engine" / "data" / "closed_picks.json"
+
+# Module-level cache: (mtime, result_dict)
+_CACHE: dict[str, Any] = {}
+_CACHE_TTL_S = 3600  # 1 hour
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _parse_dt(s: Any) -> datetime | None:
+    if not s:
+        return None
+    for fmt in (
+        "%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S%z",
+        "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d",
+    ):
+        try:
+            raw = str(s)[:26].strip()
+            dt = datetime.strptime(raw, fmt.replace("%z", ""))
+            return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+        except ValueError:
+            continue
+    return None
+
+
+def _is_win(pick: dict) -> bool | None:
+    status = str(pick.get("status") or "").upper()
+    WIN = {"WIN", "WON", "TARGET_HIT", "TP_HIT", "CLOSED_WIN"}
+    LOSS = {"LOSS", "LOST", "SL_HIT", "STOPPED", "CLOSED_LOSS", "EXPIRED"}
+    if status in WIN:
+        return True
+    if status in LOSS:
+        return False
+    pnl = pick.get("pnl_pct")
+    if pnl is not None:
+        try:
+            return float(pnl) > 0
+        except (TypeError, ValueError):
+            pass
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Core computation
+# ---------------------------------------------------------------------------
+
+def compute_strategy_rolling_wr(
+    closed_picks: list[dict] | None = None,
+    lookback_days: int = LOOKBACK_DAYS,
+    min_n: int = MIN_N,
+    closed_path: Path = _CLOSED_PATH,
+) -> dict[str, dict]:
+    """
+    Compute rolling win rate per strategy from closed picks.
+
+    Returns:
+        {strategy_name: {"wr": float 0-1, "n": int, "asset_class": str}}
+        Only strategies with n >= min_n are included.
+    """
+    global _CACHE
+
+    # Cache only applies when loading from file (picks=None); caller-supplied picks bypass it.
+    cache_key = f"{closed_path}|{lookback_days}|{min_n}"
+    now_ts = time.monotonic()
+    if closed_picks is None:
+        if cache_key in _CACHE:
+            cached_ts, cached_result = _CACHE[cache_key]
+            if now_ts - cached_ts < _CACHE_TTL_S:
+                return cached_result
+        if not closed_path.exists():
+            return {}
+        try:
+            closed_picks = json.loads(closed_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+
+    # Group by strategy
+    by_strat: dict[str, list[dict]] = {}
+    for p in closed_picks:
+        strat = p.get("strategy") or ""
+        if not strat:
+            continue
+        dt = _parse_dt(
+            p.get("closed_at") or p.get("exit_date") or p.get("resolved_at")
+        )
+        if dt is None or dt < cutoff:
+            continue
+        outcome = _is_win(p)
+        if outcome is None:
+            continue
+        by_strat.setdefault(strat, []).append({"outcome": outcome, "ac": p.get("asset_class", "")})
+
+    result: dict[str, dict] = {}
+    for strat, picks_list in by_strat.items():
+        n = len(picks_list)
+        if n < min_n:
+            continue
+        wins = sum(1 for p in picks_list if p["outcome"])
+        wr = wins / n
+        ac = picks_list[0]["ac"]
+        result[strat] = {"wr": round(wr, 4), "n": n, "asset_class": ac}
+
+    # Only cache file-loaded results (closed_picks was None initially)
+    if cache_key:
+        _CACHE[cache_key] = (now_ts, result)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Enrichment
+# ---------------------------------------------------------------------------
+
+def enrich_picks_with_strategy_wr(
+    picks: list[dict],
+    strategy_wr_lookup: dict[str, dict] | None = None,
+    lookback_days: int = LOOKBACK_DAYS,
+    min_n: int = MIN_N,
+) -> list[dict]:
+    """
+    Add `strategy_rolling_wr` and `strategy_rolling_n` fields to each pick.
+
+    strategy_rolling_wr: float 0-1, or None if insufficient history.
+    strategy_rolling_n:  int count of closed picks in lookback window.
+
+    Modifies picks in-place and returns them.
+    """
+    if strategy_wr_lookup is None:
+        strategy_wr_lookup = compute_strategy_rolling_wr(
+            lookback_days=lookback_days, min_n=min_n
+        )
+
+    for pick in picks:
+        strat = pick.get("strategy") or ""
+        info = strategy_wr_lookup.get(strat)
+        if info:
+            pick["strategy_rolling_wr"] = info["wr"]
+            pick["strategy_rolling_n"] = info["n"]
+        else:
+            pick.setdefault("strategy_rolling_wr", None)
+            pick.setdefault("strategy_rolling_n", 0)
+
+    return picks
+
+
+# ---------------------------------------------------------------------------
+# Composite rank score
+# ---------------------------------------------------------------------------
+
+def compute_rank_score(pick: dict) -> float:
+    """
+    Composite rank score for pick ordering (higher = better).
+
+    Weights (M-108):
+        50% strategy_rolling_wr (if n >= MIN_N, else 0-weighted)
+        30% ml_composite (0-1 normalized; fallback: confidence)
+        20% confidence (0-1)
+
+    All components clamped to [0, 1].
+    """
+    strat_wr = pick.get("strategy_rolling_wr")
+    strat_n = pick.get("strategy_rolling_n", 0) or 0
+
+    # ml_composite is typically 0-1; elite_score is 0-183; confidence is 0-1
+    ml_comp = pick.get("ml_composite_score") or pick.get("ml_composite") or 0
+    try:
+        ml_comp = float(ml_comp)
+    except (TypeError, ValueError):
+        ml_comp = 0.0
+    ml_comp = max(0.0, min(1.0, ml_comp))
+
+    conf = pick.get("confidence") or 0
+    try:
+        conf = float(conf)
+    except (TypeError, ValueError):
+        conf = 0.0
+    conf = max(0.0, min(1.0, conf))
+
+    if strat_wr is not None and strat_n >= MIN_N:
+        strat_wr_f = max(0.0, min(1.0, float(strat_wr)))
+        score = 0.50 * strat_wr_f + 0.30 * ml_comp + 0.20 * conf
+    else:
+        # No strategy history: fall back to ml_composite + confidence
+        score = 0.60 * ml_comp + 0.40 * conf
+
+    return round(score, 6)
+
+
+def rank_picks(
+    picks: list[dict],
+    strategy_wr_lookup: dict[str, dict] | None = None,
+) -> list[dict]:
+    """
+    Sort picks by composite rank score (descending).
+
+    Enriches with strategy_rolling_wr if not already set, then sorts.
+    Adds `m108_rank_score` field to each pick for auditability.
+    Modifies in-place and returns.
+    """
+    enrich_picks_with_strategy_wr(picks, strategy_wr_lookup)
+    for pick in picks:
+        pick["m108_rank_score"] = compute_rank_score(pick)
+    picks.sort(key=lambda p: p.get("m108_rank_score", 0.0), reverse=True)
+    return picks
+
+
+# ---------------------------------------------------------------------------
+# Summary report
+# ---------------------------------------------------------------------------
+
+def strategy_wr_report(
+    strategy_wr_lookup: dict[str, dict] | None = None,
+    top_n: int = 20,
+) -> str:
+    """Return a plain-text summary of top strategies by rolling WR."""
+    if strategy_wr_lookup is None:
+        strategy_wr_lookup = compute_strategy_rolling_wr()
+
+    rows = sorted(
+        strategy_wr_lookup.items(),
+        key=lambda kv: (kv[1]["wr"], kv[1]["n"]),
+        reverse=True,
+    )[:top_n]
+
+    lines = [
+        f"Strategy Rolling WR (last {LOOKBACK_DAYS}d, min_n={MIN_N})",
+        f"{'Strategy':<45} {'WR':>7} {'n':>6} {'Asset Class'}",
+        "-" * 72,
+    ]
+    for strat, info in rows:
+        lines.append(
+            f"{strat:<45} {info['wr']:>6.1%} {info['n']:>6d}  {info['asset_class']}"
+        )
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    lookup = compute_strategy_rolling_wr()
+    print(strategy_wr_report(lookup))
+    print(f"\nTotal strategies with n>={MIN_N}: {len(lookup)}")

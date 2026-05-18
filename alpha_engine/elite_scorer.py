@@ -3172,15 +3172,25 @@ def enrich_picks_with_elite_score(
             print(f"  [ELITE] Concentration penalty: all {len(_dirs)} picks are {_conc_dir}, -5 applied")
 
     if scored_count > 0:
-        # Sort by elite_score descending
-        picks.sort(key=lambda p: p.get("elite_score", 0), reverse=True)
+        # M-108: Sort by strategy-level rolling WR composite (PATH_TO_PROVEN_EDGE).
+        # elite_score has Cohen's d eff≈0.005 (noise) per walk-forward harness.
+        # strategy_rolling_wr is the only currently admissible ranking signal.
+        try:
+            from alpha_engine.strategy_wr_ranker import rank_picks as _rank_picks
+            _rank_picks(picks)
+            _ranked_by = "m108_rank_score (strategy_rolling_wr + ml_composite)"
+        except Exception:
+            # Fail-open: fall back to elite_score if module unavailable
+            picks.sort(key=lambda p: p.get("elite_score", 0), reverse=True)
+            _ranked_by = "elite_score (fallback)"
 
         top = picks[0]
         top_score = top.get("elite_score", 0)
         top_grade = top.get("elite_grade", "?")
+        top_rank = top.get("m108_rank_score", "N/A")
         print(f"  [ELITE] Scored {scored_count} picks. "
               f"Top: {top.get('symbol', '?')} ({top.get('strategy', '?')}) "
-              f"= {top_score}/183 [{top_grade}]")
+              f"= {top_score}/183 [{top_grade}] rank={top_rank} [{_ranked_by}]")
 
         # Distribution summary
         s_count = sum(1 for p in picks if p.get("elite_grade") == "S")
