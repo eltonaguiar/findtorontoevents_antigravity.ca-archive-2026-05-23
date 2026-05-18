@@ -34,3 +34,11 @@ Current trading audit system shows mixed readiness for real-money deployment. Co
 
 Generated: 2026-05-18 by Grok agent fix
 Canonical path: /mnt/e/findtorontoevents_antigravity.ca/updates/2026-05-18-real-money-readiness-audit.md
+## 2026-05-18 Autonomous Harness Update (Claude session)
+- Ran edge_stability_harness simulation on policy-clean pf_registry.
+- Result: Only 10 admissible cohorts (all CRYPTO ml_enhanced_* with PF>=1.5, n>=20, WR>=50%).
+- 249 cohorts killed (low n / low PF / poor WR).
+- Action: Paper-trade only the 10 admissible CRYPTO cohorts with disagreement (>=3 sources) + kill-switch.
+- All other asset classes blocked until new data.
+
+Generated with autonomous execution.
