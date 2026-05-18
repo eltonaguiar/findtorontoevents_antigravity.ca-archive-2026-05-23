@@ -143,6 +143,20 @@ try:
 except ImportError:
     get_derivatives_batch = None
 
+# OHLCV provider failover (Tiingo -> Polygon -> AlphaVantage). yfinance is
+# hard-blocked from GitHub Actions runner IPs; this fills daily OHLCV gaps so
+# a Yahoo outage degrades gracefully instead of silently emptying the scan.
+# No-op (transparent) when no provider key is configured. CLAUDE.md API-Failover-Rule.
+try:
+    from ohlcv_failover import fetch_ohlcv_failover, failover_available
+    _HAS_OHLCV_FAILOVER = True
+except ImportError:
+    try:
+        from alpha_engine.ohlcv_failover import fetch_ohlcv_failover, failover_available
+        _HAS_OHLCV_FAILOVER = True
+    except ImportError:
+        _HAS_OHLCV_FAILOVER = False
+
 # DefiLlama TVL/stablecoin capital flow signals -- free, no auth
 try:
     from defillama_signals import get_defi_composite_signal
@@ -1312,6 +1326,27 @@ def download_with_retries(tickers: str, period: str, interval: str,
             print(f"  [WARN] yfinance attempt {attempt+1}/{MAX_RETRIES} failed for {tickers}: {e}")
         if attempt < MAX_RETRIES - 1:
             time.sleep(BACKOFF[attempt])
+
+    # Provider failover: yfinance exhausted all retries (Yahoo outage / CI IP
+    # block). Tiingo -> Polygon -> AlphaVantage serve daily OHLCV from normal
+    # cloud-reachable APIs. Failover is per-symbol + daily-only, so it only
+    # applies to single-symbol daily calls; batch/intraday keep yfinance-only
+    # behavior. Fail-open: any error here falls through to the original
+    # `return None`. (CLAUDE.md API-Failover-Rule)
+    _is_single = is_batch is False or len(tickers.split()) == 1
+    if (_HAS_OHLCV_FAILOVER and _is_single
+            and interval in ("1d", "1day", "1D", "d")):
+        symbol = tickers.split()[0]
+        try:
+            if failover_available():
+                df, provider = fetch_ohlcv_failover(symbol)
+                if df is not None and not df.empty:
+                    print(f"  [INFO] yfinance failed for {symbol} — "
+                          f"recovered {len(df)} bars via {provider}")
+                    return df
+        except Exception as e:  # noqa: BLE001
+            print(f"  [WARN] OHLCV failover error for {symbol}: {e}")
+
     return None
 
 
