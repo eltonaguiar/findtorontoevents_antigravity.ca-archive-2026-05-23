@@ -97,7 +97,7 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] YC regime gate activated
 
 **Remaining Actions:**
-- [ ] Per-class `ml_score` gate ≥ 55 — high gatekeeper_score is the edge
+- [x] Per-class `ml_score` gate ≥ 55 — DONE: EQUITY elite_score ≥ 55 gate active at quality_gates.py:7112 (EQUITY_ML_SCORE_GATE_ENABLED=1 default); CRYPTO ml_score floor gate at L6594 (MIN_ML_SCORE_CRYPTO=0.65 default); verified passing tests 2026-05-18
 - [ ] Add FRED GDP/ISM macro overlay
 - [x] Wire 20 new equity/commodity strategies from `new_equity_commodity_strategies_20.py` — wired via `.github/workflows/new-strategies-scanner.yml` (runs daily 10:45 AM ET), shadow mode until 2026-05-31; dashboard_generator.py:4136 includes source; M-075 tracker measures WR/PF
 - [x] Backtest `equity_vix_regime_momentum` and `equity_sector_rotation_momentum` from baby_strategies — RESULTS v2 (2010→2026, EXPIRED excluded, long-only, corrected bar index): vix_regime WR=40.6% PF=1.03 Sharpe=0.20 (sub-T2); sector_rotation (long-only, 60-bar hold, 6% TP) WR=51.4% PF=1.27 Sharpe=1.88 (WATCH: meets WR floor, PF below 1.5). 4H RETEST (2026-05-17 AH, M-079): vix_regime_4h WR=43.9% PF=1.25 Sharpe=1.74 (last 2yr, 1H resample to 4H) — improved vs daily but still sub-T2 (WR<50%, PF<1.5). ARCHIVE decision: VIX regime not promotable on either timeframe. sector_rotation WATCH: accumulate live picks, n≥50 closed for promotion decision. Output: audit_dashboard/data/equity_baby_strategies_backtest.json
