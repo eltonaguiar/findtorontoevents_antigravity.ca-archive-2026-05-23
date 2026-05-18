@@ -29,9 +29,13 @@ jobs:
 
       - name: Commit if changed
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add tools/data/fred_macro_context.json
-          git diff --cached --quiet || git commit -m "auto: FRED macro context refresh $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
-          git pull --rebase origin main
-          git push
+          if [ -f .github/scripts/safe_commit_push.sh ]; then
+            bash .github/scripts/safe_commit_push.sh "auto: FRED macro context refresh $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]" tools/data/fred_macro_context.json
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add tools/data/fred_macro_context.json
+            git diff --cached --quiet || git commit -m "auto: FRED macro context refresh $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
