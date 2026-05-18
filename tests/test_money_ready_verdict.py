@@ -1,6 +1,7 @@
 """Tests for M-061: money_ready_verdict() unified edge verdict."""
 import pytest
 from unittest.mock import patch
+from alpha_engine.money_ready_verdict import _rolling_mdd, _mdd_cvar_gate
 
 
 def _make_picks(n_won, n_lost, asset_class="COMMODITY", strategy="test_strat",
@@ -188,3 +189,169 @@ class TestMoneyReadyVerdict:
         assert "cta_replicator" in blocked, (
             "cta_replicator must be in _load_blocked(COMMODITY) via PF_REGISTRY_POLICY_EXCLUDED"
         )
+
+
+class TestM105MlEnhancedQuarantine:
+    """M-105: ml_enhanced family quarantine for CRYPTO verdict."""
+
+    def _ml_crypto_picks(self, n_won, n_lost, strategy="ml_enhanced_BTCUSDT_1d_B_lightgbm"):
+        return _make_picks(n_won, n_lost, asset_class="CRYPTO", strategy=strategy,
+                           win_pnl=0.05, loss_pnl=-0.02)
+
+    def _non_ml_crypto_picks(self, n_won, n_lost):
+        return _make_picks(n_won, n_lost, asset_class="CRYPTO", strategy="macd_crossover",
+                           win_pnl=0.05, loss_pnl=-0.02)
+
+    def test_shadow_mode_stamps_quarantine_fields(self):
+        # Shadow mode (default): verdict stays MONEY_READY but quarantine fields present.
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        import alpha_engine.money_ready_verdict as mrv
+        picks = self._ml_crypto_picks(300, 100)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                        with patch.object(mrv, "_ML_ENHANCED_CRYPTO_QUARANTINE", False):
+                            results = money_ready_verdict()
+        r = results["CRYPTO"]
+        assert "_ml_enhanced_quarantine_enabled" in r
+        assert "_ml_enhanced_quarantine_n" in r
+        assert "_ml_enhanced_quarantine_recommend" in r
+        assert r["_ml_enhanced_quarantine_enabled"] is False
+        assert r["_ml_enhanced_quarantine_n"] == 400  # all ml_enhanced picks counted
+        # shadow mode recommends NOT_READY since verdict is currently MONEY_READY
+        assert r["_ml_enhanced_quarantine_recommend"] == "NOT_READY"
+
+    def test_enforce_mode_excludes_ml_enhanced_from_crypto(self):
+        # Enforce mode: ml_enhanced picks removed from CRYPTO _class_stats.
+        from alpha_engine.money_ready_verdict import _class_stats
+        import alpha_engine.money_ready_verdict as mrv
+        ml_picks = self._ml_crypto_picks(200, 50)
+        non_ml_picks = self._non_ml_crypto_picks(10, 2)
+        all_picks = ml_picks + non_ml_picks
+        with patch.object(mrv, "_ML_ENHANCED_CRYPTO_QUARANTINE", True):
+            stats = _class_stats(all_picks)
+        # Only 12 non-ml picks should remain for CRYPTO
+        assert stats["CRYPTO"]["n"] == 12
+        # quarantine count should be 250 (the ml_enhanced picks)
+        assert stats["CRYPTO"]["_ml_enhanced_quarantine_n"] == 250
+
+    def test_shadow_mode_counts_but_does_not_exclude(self):
+        # Shadow mode: ml_enhanced picks stay in calculation but count is stamped.
+        from alpha_engine.money_ready_verdict import _class_stats
+        import alpha_engine.money_ready_verdict as mrv
+        ml_picks = self._ml_crypto_picks(200, 50)
+        non_ml_picks = self._non_ml_crypto_picks(10, 2)
+        all_picks = ml_picks + non_ml_picks
+        with patch.object(mrv, "_ML_ENHANCED_CRYPTO_QUARANTINE", False):
+            stats = _class_stats(all_picks)
+        # All 262 picks remain in CRYPTO (shadow — not excluded)
+        assert stats["CRYPTO"]["n"] == 262
+        # quarantine count stamps the 250 ml_enhanced picks
+        assert stats["CRYPTO"]["_ml_enhanced_quarantine_n"] == 250
+
+    def test_non_crypto_unaffected_by_quarantine(self):
+        # ml_enhanced quarantine only applies to CRYPTO, not other classes.
+        from alpha_engine.money_ready_verdict import _class_stats
+        import alpha_engine.money_ready_verdict as mrv
+        ml_eq_picks = _make_picks(100, 30, asset_class="EQUITY",
+                                  strategy="ml_enhanced_AAPL_1d_B_lightgbm",
+                                  win_pnl=0.05, loss_pnl=-0.02)
+        with patch.object(mrv, "_ML_ENHANCED_CRYPTO_QUARANTINE", True):
+            stats = _class_stats(ml_eq_picks)
+        # EQUITY ml_enhanced picks NOT excluded — quarantine is CRYPTO-only
+        assert stats["EQUITY"]["n"] == 130
+        assert stats["EQUITY"]["_ml_enhanced_quarantine_n"] == 0
+
+    def test_quarantine_recommend_none_when_already_not_ready(self):
+        # If verdict is NOT_READY (poor edge), recommend stays None (no double-flag).
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        import alpha_engine.money_ready_verdict as mrv
+        # Poor win rate — verdict will be NOT_READY even before quarantine
+        picks = self._ml_crypto_picks(n_won=10, n_lost=90)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                        with patch.object(mrv, "_ML_ENHANCED_CRYPTO_QUARANTINE", False):
+                            results = money_ready_verdict()
+        r = results["CRYPTO"]
+        # verdict is already NOT_READY — no need to recommend quarantine
+        assert r["verdict"] in ("NOT_READY", "INSUFFICIENT_DATA")
+        assert r["_ml_enhanced_quarantine_recommend"] is None
+
+
+class TestI3MddCvarGate:
+    """I-3: MDD ≤ 20% + CVaR-95% < 10% tail-risk gate."""
+
+    def test_rolling_mdd_flat_returns(self):
+        returns = [0.01] * 100
+        assert _rolling_mdd(returns) == pytest.approx(0.0, abs=0.001)
+
+    def test_rolling_mdd_single_crash(self):
+        returns = [0.01] * 50 + [-0.50] + [0.01] * 10
+        mdd = _rolling_mdd(returns)
+        assert mdd > 0.30
+
+    def test_rolling_mdd_within_gate_threshold(self):
+        returns = [0.02] * 20 + [-0.10] + [0.02] * 20
+        mdd = _rolling_mdd(returns)
+        assert mdd < 0.20
+
+    def test_mdd_cvar_gate_passes_clean_edge(self):
+        # Alternating small wins/losses — MDD stays well below 20% (no extended losing run)
+        returns = ([0.02, -0.01] * 50)  # WR=50%, equity oscillates but never crashes
+        result = _mdd_cvar_gate(returns, "COMMODITY")
+        assert result["mdd_ok"] is True
+        assert result["cvar_ok"] is True
+        assert result["gate_ok"] is True
+
+    def test_mdd_cvar_gate_fails_high_mdd(self):
+        returns = [0.05] * 20 + [-0.60] + [0.05] * 80
+        result = _mdd_cvar_gate(returns, "CRYPTO")
+        assert result["mdd_ok"] is False
+        assert result["gate_ok"] is False
+
+    def test_mdd_cvar_gate_fails_high_cvar(self):
+        returns = [0.01] * 95 + [-0.60] * 5
+        result = _mdd_cvar_gate(returns, "FOREX")
+        assert result["cvar_ok"] is False
+        assert result["gate_ok"] is False
+
+    def test_mdd_cvar_gate_insufficient_data(self):
+        result = _mdd_cvar_gate([0.01] * 5, "EQUITY")
+        assert result["mdd_ok"] is None
+        assert result["cvar_ok"] is None
+        assert result["gate_ok"] is None
+
+    def test_verdict_stamped_with_mdd_cvar_fields(self):
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(n_won=80, n_lost=20, asset_class="COMMODITY",
+                            win_pnl=0.05, loss_pnl=-0.02)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                        results = money_ready_verdict()
+        r = results["COMMODITY"]
+        for key in ("mdd", "mdd_ok", "cvar_95", "cvar_ok", "_mdd_cvar_gate_ok", "_mdd_cvar_recommend"):
+            assert key in r, f"Missing key: {key}"
+
+    def test_shadow_mode_stamps_recommend_not_ready_when_mdd_fails(self):
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        import alpha_engine.money_ready_verdict as mrv
+        picks_win = _make_picks(n_won=40, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks_crash = _make_picks(n_won=0, n_lost=1, asset_class="COMMODITY", loss_pnl=-0.80)
+        picks_recover = _make_picks(n_won=60, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks = picks_win + picks_crash + picks_recover
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                        with patch.object(mrv, "_MDD_GATE_ENFORCE", False):
+                            results = money_ready_verdict()
+        r = results["COMMODITY"]
+        assert r["mdd"] > 0.20
+        assert r["_mdd_cvar_gate_ok"] is False
+        if r["verdict"] == "MONEY_READY":
+            assert r["_mdd_cvar_recommend"] == "NOT_READY"

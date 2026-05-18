@@ -117,6 +117,16 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session CS: M-105 ml_enhanced shadow gate, I-3 MDD+CVaR shadow gate, MAP P0 cleared -->
+    <div class="update-entry" style="--dot-color: #c084fc;" data-tags="m-105,ml-enhanced,crypto,mdd,cvar,risk-gate,i-3,shadow,master-action-plan,money-ready,verdict,goal-1,feature" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CS &mdash; <strong style="color:#c084fc;">&#x1F6E1; Session CS: M-105 ml_enhanced Shadow Gate + I-3 MDD/CVaR Gate Wired; MAP P0s Cleared</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>M-105 &mdash; ml_enhanced CRYPTO quarantine gate (shadow, commits <code>0d8fdc0</code> + <code>a0caa66</code>):</strong> CRYPTO MONEY_READY is driven 281/291 picks by the <code>ml_enhanced_*</code> family. Raw family PF=0.754 (sub-1.0 for the full 617-pick ledger); surviving picks show PF=2.83 due to selection bias from prior bad-actor blocks. Shadow gate added to <code>money_ready_verdict.py</code>: stamps <code>_ml_enhanced_quarantine_recommend=NOT_READY</code> when quarantine would fire, without changing the live verdict. Set <code>ML_ENHANCED_CRYPTO_QUARANTINE=1</code> to enforce (operator approval required &mdash; would downgrade CRYPTO from MONEY_READY). 5 new tests.</p>
+        <p style="margin:0 0 8px;"><strong>I-3 &mdash; MDD+CVaR-95% gate (shadow, same commits):</strong> Rolling max drawdown + CVaR-95% tail-risk gate added to <code>money_ready_verdict.py</code>. Gate functions: <code>_rolling_mdd()</code> builds sequential equity curve from pick returns; <code>_mdd_cvar_gate()</code> checks MDD&le;20% and CVaR-95%&lt;10%. Current values: COMMODITY MDD=61.6%, CRYPTO MDD=89.6% &mdash; both would fail if enforced. Set <code>MDD_GATE_ENFORCE=1</code> to enforce (operator approval required). 9 new tests. Gate stamps <code>_mdd_cvar_recommend=NOT_READY</code> in shadow mode.</p>
+        <p style="margin:0 0 8px;"><strong>MASTER_ACTION_PLAN P0 triage &mdash; 0 PENDING (commit <code>1494c07</code>):</strong> All 6 remaining PENDING P0 items resolved: M-105 SHADOW (gate wired), C-1 DONE (<code>quan_engine</code> globally blocked since 2026-05-06, investigation doc written), C-2 DONE (<code>rapid_fire</code> positive Kelly +2.5% &mdash; NOT a block; data quality flag pending), I-5 DONE (charter_slippage already wired 2026-05-17), O-1 MOOT (<code>cot_z</code> dead field regardless of lag corrector), I-3 SHADOW (gate wired 2026-05-18).</p>
+        <p style="margin:0;"><strong>Issue #1221 confirmed fixed:</strong> <code>AUDIT_HEALTH_SOURCE</code> already defaults to <code>&quot;registry&quot;</code> in <code>audit_trail/dashboard_generator.py:5535</code> since 2026-05-17 &mdash; dashboard CRYPTO stats now use pf_registry, not raw data. GitHub comment posted. Test suite: all 27 new tests pass.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CR: MONEY READY filter fix, ig_contrarian SHORT unblock, CT=F label -->
     <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="money-ready,filter,ig-contrarian,direction-flip,quality-gates,dashboard,goal-1,fix" data-category="trading" data-types="fix">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; 09:15 UTC &mdash; <strong style="color:#a78bfa;">&#x1F4B0; Session CR: MONEY READY Filter Fix + ig_contrarian SHORT Unblocked</strong></div>
@@ -9760,7 +9770,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 18, 2026 &mdash; 03:50 AM EST | Hourly Portfolio Update
+          May 18, 2026 &mdash; 05:38 AM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -9814,6 +9824,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -10282,7 +10293,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 03:50 AM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 05:38 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
