@@ -1953,6 +1953,69 @@ class TestBlockedDirectionTriples:
         )
 
 
+class TestPostCostGateWinRateNormalization:
+    """M-103 PR-03: post-cost gate must normalize percentage win_rate (0-100) to decimal (0-1)."""
+
+    def test_gate_computes_shadow_flag_with_percentage_win_rate(self, monkeypatch):
+        """bt_win_rate=40.0 (40%) + rr_ratio=1.0 → negative gross expectancy → shadow flag."""
+        import unittest.mock as mock
+        monkeypatch.setenv("POST_COST_GATE_MODE", "shadow")
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        monkeypatch.setenv("CRYPTO_QUARANTINE", "0")
+        monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
+        # PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=1 (default) returns True before the post-cost gate
+        monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
+
+        pick = _base_pick(
+            asset_class="CRYPTO",
+            symbol="BTCUSDT",
+            score=65,
+            bt_win_rate=40.0,   # 40% stored as percentage
+            rr_ratio=1.0,       # RR=1:1 → gross exp = 0.40*1 - 0.60 = -0.20 < 0
+        )
+
+        cost_mock = mock.MagicMock()
+        cost_mock.total_cost_pct = 0.0
+
+        with mock.patch(
+            "audit_trail.transaction_cost_model.get_cost_assumption_for_pick",
+            return_value=cost_mock,
+        ):
+            passes_active_gate(pick)
+
+        # With normalization: _pce_wr = 40/100 = 0.40, gross = 0.40*1 - 0.60 = -0.20
+        # Without normalization: _pce_wr = 40.0, condition 0 < 40 < 1 = False → gate skips
+        assert pick.get("_post_cost_shadow_reject") is True, (
+            "Shadow flag missing — win_rate normalization (40.0 → 0.40) may have failed"
+        )
+        assert abs(pick.get("_post_cost_gross_exp", 0) - (-0.20)) < 0.001
+
+    def test_gate_correctly_handles_decimal_win_rate(self, monkeypatch):
+        """bt_win_rate=0.40 (already decimal) must work same as 40.0 percentage."""
+        import unittest.mock as mock
+        monkeypatch.setenv("POST_COST_GATE_MODE", "shadow")
+        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
+        monkeypatch.setenv("CRYPTO_QUARANTINE", "0")
+        monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
+        monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
+
+        pick = _base_pick(
+            asset_class="CRYPTO",
+            symbol="BTCUSDT",
+            score=65,
+            bt_win_rate=0.40,   # already decimal
+            rr_ratio=1.0,
+        )
+        cost_mock = mock.MagicMock()
+        cost_mock.total_cost_pct = 0.0
+        with mock.patch(
+            "audit_trail.transaction_cost_model.get_cost_assumption_for_pick",
+            return_value=cost_mock,
+        ):
+            passes_active_gate(pick)
+        assert pick.get("_post_cost_shadow_reject") is True
+
+
 class TestEtfVixGate:
     """PR-E1 (enforce default ON 2026-05-18): ETF picks blocked when VIX >= 20."""
 
