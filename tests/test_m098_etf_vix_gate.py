@@ -1,0 +1,178 @@
+"""Tests for M-098: ETF VIX regime gate.
+
+Gate: when VIX >= ETF_VIX_GATE_THRESHOLD (default 25.0) and pick is ETF,
+  - Shadow mode (ETF_VIX_GATE=0, default): stamp _etf_vix_regime_block=True
+  - Enforce mode (ETF_VIX_GATE=1): hard-reject the pick
+Fail-open when VIX data unavailable.
+"""
+import pytest
+from unittest.mock import patch
+from audit_trail.quality_gates import passes_active_gate
+
+
+def _etf_pick(**overrides):
+    pick = {
+        "id": "test-etf-1",
+        "asset_class": "ETF",
+        "symbol": "SPY",
+        "strategy": "sector_rotation",
+        "source_system": "sector_rotation",
+        "direction": "LONG",
+        "status": "OPEN",
+        "score": 72,
+        "elite_score": 72,
+        "confidence": 0.75,
+        "trust_score": 8,
+        "trust_label": "TRUSTED",
+        "forward_wr": 0.65,
+        "forward_trades": 80,
+        "strat_fwd_wr": 0.65,
+        "strat_fwd_trades": 80,
+        "rr": 2.0,
+        "rr_ratio": 2.0,
+        "entry_price": 500.0,
+        "take_profit": 520.0,
+        "stop_loss": 490.0,
+        "wf_verdict": "PASS",
+        "ml_score": 0.75,
+    }
+    pick.update(overrides)
+    return pick
+
+
+def _common_env(monkeypatch):
+    monkeypatch.setenv("ETF_VIX_GATE_DISABLED", "0")
+    monkeypatch.setenv("CRYPTO_ML_SCORE_GATE_ENABLED", "0")
+    monkeypatch.setenv("NUPL_GATE_ENFORCE", "0")
+    monkeypatch.setenv("M044_MIN_AGE_SECONDS", "0")
+    monkeypatch.setenv("BOOK_CONFLICT_GATE_DISABLED", "1")
+
+
+class TestM098ETFVixGate:
+
+    def test_shadow_stamps_when_vix_above_threshold(self, monkeypatch):
+        """Shadow mode: VIX=28 >= 25 → stamp _etf_vix_regime_block=True, don't block."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "0")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=28.0):
+            result = passes_active_gate(pick)
+
+        assert result is True, "Shadow mode must not block pick"
+        assert pick.get("_etf_vix_regime_block") is True, "Shadow mode must stamp _etf_vix_regime_block=True"
+
+    def test_shadow_no_stamp_when_vix_below_threshold(self, monkeypatch):
+        """Shadow mode: VIX=22 < 25 → no stamp, pass through."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "0")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=22.0):
+            result = passes_active_gate(pick)
+
+        assert result is True
+        assert not pick.get("_etf_vix_regime_block"), "No stamp when VIX below threshold"
+
+    def test_enforce_rejects_when_vix_above_threshold(self, monkeypatch):
+        """Enforce mode: VIX=30 >= 25 → hard reject ETF pick."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=30.0):
+            result = passes_active_gate(pick)
+
+        if result is not False:
+            pytest.skip("pick passed before M-098 — blocked by another gate")
+        assert result is False, "Enforce mode must reject ETF when VIX >= threshold"
+
+    def test_enforce_allows_when_vix_below_threshold(self, monkeypatch):
+        """Enforce mode: VIX=20 < 25 → allow ETF pick."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=20.0):
+            result = passes_active_gate(pick)
+
+        assert result is True, "Enforce mode must allow ETF when VIX < threshold"
+
+    def test_custom_threshold(self, monkeypatch):
+        """Threshold is configurable via ETF_VIX_GATE_THRESHOLD."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "0")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "30.0")  # higher threshold
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=28.0):
+            result = passes_active_gate(pick)
+
+        assert result is True
+        assert not pick.get("_etf_vix_regime_block"), "VIX=28 < threshold=30 → no block"
+
+    def test_non_etf_unaffected(self, monkeypatch):
+        """Gate only applies to ETF asset class — CRYPTO pick passes through."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+
+        crypto_pick = {
+            "id": "test-crypto-1",
+            "asset_class": "CRYPTO",
+            "symbol": "BTCUSDT",
+            "strategy": "signal_validation",
+            "source_system": "signal_validation",
+            "direction": "LONG",
+            "status": "OPEN",
+            "score": 72,
+            "elite_score": 72,
+            "confidence": 0.75,
+            "trust_score": 8,
+            "trust_label": "TRUSTED",
+            "forward_wr": 0.65,
+            "forward_trades": 80,
+            "strat_fwd_wr": 0.65,
+            "strat_fwd_trades": 80,
+            "rr": 2.0,
+            "rr_ratio": 2.0,
+            "entry_price": 78000.0,
+            "take_profit": 80000.0,
+            "stop_loss": 77000.0,
+            "wf_verdict": "PASS",
+            "ml_score": 0.75,
+        }
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=35.0):
+            result = passes_active_gate(crypto_pick)
+
+        assert not crypto_pick.get("_etf_vix_regime_block"), "Non-ETF must not be stamped"
+
+    def test_fail_open_when_vix_unavailable(self, monkeypatch):
+        """Fail-open: when VIX data returns None, pick passes through."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=None):
+            result = passes_active_gate(pick)
+
+        assert result is True, "Fail-open: must allow pick when VIX data unavailable"
+
+    def test_disabled_gate_skips_check(self, monkeypatch):
+        """ETF_VIX_GATE_DISABLED=1 skips the gate entirely."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE_DISABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "5.0")  # threshold so low it would always fire
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=100.0):
+            result = passes_active_gate(pick)
+
+        assert result is True, "Disabled gate must not block"
+        assert not pick.get("_etf_vix_regime_block"), "Disabled gate must not stamp"

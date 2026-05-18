@@ -8108,6 +8108,37 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on gate error
 
+    # ── M-098: ETF VIX regime gate (2026-05-18) ─────────────────────────────
+    # Block (enforce) or shadow-stamp (shadow) new ETF picks when VIX >= threshold.
+    # Rationale: ETF sector rotation edge collapses in high-volatility regimes;
+    # MASTER_ACTION_PLAN E-005 (P0 due 2026-05-20).
+    # Shadow mode (ETF_VIX_GATE=0, default): stamp _etf_vix_regime_block=True.
+    # Enforce mode (ETF_VIX_GATE=1): hard-reject ETF pick when VIX >= threshold.
+    # Threshold: ETF_VIX_GATE_THRESHOLD (default 25.0). Fail-open on any error.
+    try:
+        import os as _os_m098
+        _m098_ac = str(pick.get("asset_class", "") or "").upper().strip()
+        if _m098_ac == "ETF" and _os_m098.environ.get("ETF_VIX_GATE_DISABLED", "0") not in ("1", "true", "TRUE", "True"):
+            from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_m098
+            _m098_vix = _get_vix_m098()
+            _m098_thresh = float(_os_m098.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
+            if _m098_vix is not None and _m098_vix >= _m098_thresh:
+                _m098_enforce = _os_m098.environ.get("ETF_VIX_GATE", "0") not in ("0", "false", "FALSE", "False")
+                if _m098_enforce:
+                    logger.info(
+                        "M-098 etf_vix_gate: REJECTED ETF pick vix=%.1f >= threshold=%.1f (symbol=%s)",
+                        _m098_vix, _m098_thresh, pick.get("symbol", ""),
+                    )
+                    return False
+                else:
+                    pick["_etf_vix_regime_block"] = True
+                    logger.debug(
+                        "M-098 etf_vix_gate: SHADOW ETF pick vix=%.1f >= threshold=%.1f (symbol=%s) — set ETF_VIX_GATE=1 to enforce",
+                        _m098_vix, _m098_thresh, pick.get("symbol", ""),
+                    )
+    except Exception:
+        pass  # fail-open: never block picks on gate error
+
     if os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") != "0":
         return True
 
