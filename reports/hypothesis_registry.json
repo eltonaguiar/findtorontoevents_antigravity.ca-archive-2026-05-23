@@ -677,6 +677,19 @@
         "tested_at": "2026-05-18T20:40:57.501075+00:00"
       },
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-024b",
+      "asset_class": "FOREX",
+      "family": "carry_block",
+      "description": "Anti-carry block for FOREX: block LONG picks in high-carry pairs (EURJPY, AUDJPY, GBPJPY, CADJPY). H-024 harness showed these have catastrophic WR (2.5%, 6.1%, 10.0%). Flip: SHORT high-carry pairs or simply block long direction.",
+      "economic_prior": "Carry unwind events (risk-off) systematically wipe LONG high-carry positions. Our strategies enter long-carry but are not momentum-timing the entry. Carry pairs are only safe SHORT per our current strategy base.",
+      "data_source": "FRED G10 rates \u2014 same as H-024. No new data needed.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107. Proposed gate: block LONG picks in currency pairs where carry_spread > +1.0 (high-carry direction).",
+      "derivation_note": "Derived from H-024 finding: EURGBP WR=70%, USDCHF WR=82% (low/neutral carry) vs EURJPY WR=2.5%, AUDJPY WR=6.1% (high carry). Anti-carry filter more consistent with actual edge."
     }
   ],
   "c2_fullbook": [
