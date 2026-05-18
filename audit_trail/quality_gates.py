@@ -7595,6 +7595,122 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on COT dedup errors
 
+    # ── M-001: COT data staleness gate (2026-05-18) ─────────────────────────────
+    # CFTC publishes weekly (Friday ~3:30pm ET for prior Tuesday positions).
+    # If a pick's latest_cot_date is > COT_STALE_DAYS (default 10) days old,
+    # the COT data is stale (likely a missed release or fetch failure).
+    # Shadow mode (default): stamp _cot_data_stale=True, never block.
+    # Enforce: COT_STALE_GATE_ENFORCE=1 → hard reject COMMODITY/COT picks.
+    # Kill-switch: COT_STALE_GATE_DISABLED=1.
+    try:
+        import os as _os_m001
+        _m001_ac = str(pick.get("asset_class", "") or "").upper().strip()
+        _m001_ss = str(pick.get("source_system", "") or "").lower().strip()
+        _m001_cot_sources = {"cot_positioning", "multi_asset_cot", "cftc_cot_commercial_signal"}
+        if (
+            _m001_ac == "COMMODITY"
+            and _m001_ss in _m001_cot_sources
+            and _os_m001.environ.get("COT_STALE_GATE_DISABLED", "0") not in ("1", "true", "True", "TRUE")
+        ):
+            _m001_cot_date_str = str(pick.get("latest_cot_date", "") or "").strip()
+            if _m001_cot_date_str:
+                import datetime as _dt_m001
+                _m001_stale_days = int(_os_m001.environ.get("COT_STALE_DAYS", "10"))
+                try:
+                    _m001_cot_dt = _dt_m001.datetime.strptime(_m001_cot_date_str[:10], "%Y-%m-%d")
+                    _m001_age_days = (_dt_m001.datetime.utcnow() - _m001_cot_dt).days
+                    if _m001_age_days > _m001_stale_days:
+                        _m001_enforce = _os_m001.environ.get("COT_STALE_GATE_ENFORCE", "0") == "1"
+                        if _m001_enforce:
+                            logger.info(
+                                "M-001 cot_stale_gate: REJECTED %s cot_date=%s age=%dd > %dd",
+                                pick.get("symbol", ""), _m001_cot_date_str,
+                                _m001_age_days, _m001_stale_days,
+                            )
+                            return False
+                        else:
+                            pick["_cot_data_stale"] = True
+                            pick["_cot_data_age_days"] = _m001_age_days
+                            logger.debug(
+                                "M-001 cot_stale_gate: SHADOW %s cot_date=%s age=%dd > %dd (set COT_STALE_GATE_ENFORCE=1 to enforce)",
+                                pick.get("symbol", ""), _m001_cot_date_str,
+                                _m001_age_days, _m001_stale_days,
+                            )
+                except ValueError:
+                    pass  # unparseable date → skip staleness check
+    except Exception:
+        pass  # fail-open
+
+    # ── M-002: CT=F weekly signal concentration cap (2026-05-18) ─────────────────
+    # CT=F (Cotton) represented 44.6% of COMMODITY signals in the 7-day window
+    # on 2026-05-18 — above the 40% cap. PBO is invalid when a single symbol
+    # dominates (single-name autocorrelation). Gate checks CLOSED + ACTIVE
+    # COMMODITY picks from the last 7 days; blocks new CT=F if share > 40%.
+    # Shadow default (COMMODITY_CTF_WEEKLY_CAP=shadow|0). Enforce=1 to block.
+    # Kill: COMMODITY_CTF_WEEKLY_CAP=off. Fail-open.
+    if str(pick.get("asset_class", "") or "").upper() == "COMMODITY":
+        try:
+            import os as _os_m002
+            _m002_mode = _os_m002.environ.get("COMMODITY_CTF_WEEKLY_CAP", "shadow").lower()
+            if _m002_mode not in ("off", "0", "disabled"):
+                _m002_sym = str(pick.get("symbol", "") or "").upper().strip()
+                if _m002_sym == "CT=F":
+                    _m002_window_days = int(_os_m002.environ.get("CTF_WEEKLY_WINDOW_DAYS", "7"))
+                    _m002_cap = float(_os_m002.environ.get("CTF_WEEKLY_CAP_PCT", "0.40"))
+                    import json as _json_m002
+                    import datetime as _dt_m002
+                    from pathlib import Path as _Path_m002
+                    _data_root_m002 = _Path_m002(__file__).resolve().parent.parent / "alpha_engine" / "data"
+                    _cutoff_m002 = _dt_m002.datetime.utcnow() - _dt_m002.timedelta(days=_m002_window_days)
+
+                    def _m002_pick_dt(p: dict) -> _dt_m002.datetime:
+                        ts = p.get("timestamp") or p.get("created_at") or ""
+                        try:
+                            return _dt_m002.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).replace(tzinfo=None)
+                        except Exception:
+                            return _dt_m002.datetime.min
+
+                    _closed_path_m002 = _Path_m002(
+                        _os_m002.environ.get("CTF_CLOSED_PICKS_PATH", str(_data_root_m002 / "closed_picks.json"))
+                    )
+                    _active_path_m002 = _Path_m002(
+                        _os_m002.environ.get("CTF_ACTIVE_PICKS_PATH", str(_data_root_m002 / "active_picks.json"))
+                    )
+                    _all_picks_m002: list = []
+                    if _active_path_m002.exists():
+                        _all_picks_m002 += _json_m002.loads(_active_path_m002.read_text(encoding="utf-8"))
+                    if _closed_path_m002.exists():
+                        _all_picks_m002 += _json_m002.loads(_closed_path_m002.read_text(encoding="utf-8"))
+
+                    _recent_comm_m002 = [
+                        p for p in _all_picks_m002
+                        if str(p.get("asset_class", "") or "").upper() == "COMMODITY"
+                        and _m002_pick_dt(p) >= _cutoff_m002
+                    ]
+                    _total_m002 = len(_recent_comm_m002)
+                    if _total_m002 >= 10:
+                        _ctf_count_m002 = sum(
+                            1 for p in _recent_comm_m002
+                            if str(p.get("symbol", "") or "").upper() == "CT=F"
+                        )
+                        _ctf_share_m002 = _ctf_count_m002 / _total_m002
+                        if _ctf_share_m002 >= _m002_cap:
+                            if _m002_mode == "1":
+                                logger.info(
+                                    "M-002 ctf_weekly_cap: REJECTED CT=F — %dd window %.1f%% >= %.0f%% cap (n=%d)",
+                                    _m002_window_days, _ctf_share_m002 * 100,
+                                    _m002_cap * 100, _total_m002,
+                                )
+                                return False
+                            else:
+                                pick["_ctf_weekly_concentration"] = round(_ctf_share_m002 * 100, 1)
+                                logger.debug(
+                                    "M-002 ctf_weekly_cap: SHADOW CT=F=%.1f%% >= %.0f%% in %dd window (set COMMODITY_CTF_WEEKLY_CAP=1 to enforce)",
+                                    _ctf_share_m002 * 100, _m002_cap * 100, _m002_window_days,
+                                )
+        except Exception:
+            pass  # fail-open
+
     # Block specific strategy+symbol pairs with proven 0% WR
     strategy = str(pick.get("strategy", "") or "")
     # Raw dashboard score before penalties (elite_score must not satisfy min-score tests)
