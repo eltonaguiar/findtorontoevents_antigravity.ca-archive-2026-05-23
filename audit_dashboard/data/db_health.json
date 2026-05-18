@@ -1,205 +1,64 @@
 {
-  "generated_at": "2026-05-18T19:32:54.154858+00:00",
+  "generated_at": "2026-05-18T21:39:44.797656+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
   "checks": {
     "pnl_integrity": {
       "name": "pnl_integrity",
-      "ok": true,
-      "elapsed_s": 1.52,
-      "attempts": 1,
-      "data": {
-        "sampled": 26945,
-        "id_range": [
-          16262086,
-          16462086
-        ],
-        "gt1pct_mismatch": 10501,
-        "gt001pct_mismatch": 12735,
-        "mismatch_pct": 38.97,
-        "tier": "red",
-        "threshold_pass": false
-      },
+      "ok": false,
+      "elapsed_s": 6.97,
+      "attempts": 3,
+      "error": "InternalError: Packet sequence number wrong - got 4 expected 2",
+      "tier_label": "Tier 1"
+    },
+    "open_bloat": {
+      "name": "open_bloat",
+      "ok": false,
+      "elapsed_s": 6.85,
+      "attempts": 3,
+      "error": "InternalError: Packet sequence number wrong - got 4 expected 2",
       "tier_label": "Tier 1"
     },
     "won_pnl_contradiction": {
       "name": "won_pnl_contradiction",
-      "ok": true,
-      "elapsed_s": 0.48,
-      "attempts": 1,
-      "data": {
-        "by_status": [
-          {
-            "status": "WON",
-            "n": 2729,
-            "avg_pnl": -38.03866189,
-            "negative_pnl_count": 1
-          },
-          {
-            "status": "SL_HIT",
-            "n": 991,
-            "avg_pnl": -2.20040061,
-            "negative_pnl_count": 991
-          },
-          {
-            "status": "TP_HIT",
-            "n": 751,
-            "avg_pnl": 2.95235952,
-            "negative_pnl_count": 0
-          },
-          {
-            "status": "LOST",
-            "n": 3453,
-            "avg_pnl": -3.2186289,
-            "negative_pnl_count": 3427
-          }
-        ],
-        "contradiction_detected": true,
-        "tier": "red",
-        "threshold_pass": false
-      },
+      "ok": false,
+      "elapsed_s": 6.57,
+      "attempts": 3,
+      "error": "InternalError: Packet sequence number wrong - got 4 expected 2",
       "tier_label": "Tier 3"
     },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 413.97,
+      "elapsed_s": 1.46,
       "attempts": 1,
       "data": {
-        "total_ghost_rows": 36085,
-        "cohort_count": 11,
-        "top_cohorts": [
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "DOGEUSDT",
-            "direction": "LONG",
-            "pnl_pct": 5.0,
-            "n": 5661,
-            "distinct_entries": 4
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "WIFUSDT",
-            "direction": "SHORT",
-            "pnl_pct": -3.0,
-            "n": 4644,
-            "distinct_entries": 4
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "DOGEUSDT",
-            "direction": "LONG",
-            "pnl_pct": 1.3226,
-            "n": 4199,
-            "distinct_entries": 1
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "SHIBUSDT",
-            "direction": "LONG",
-            "pnl_pct": 5.082,
-            "n": 4158,
-            "distinct_entries": 1
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "WIFUSDT",
-            "direction": "LONG",
-            "pnl_pct": -3.0,
-            "n": 4104,
-            "distinct_entries": 2
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "sandbox_opposite",
-            "symbol": "DOGEUSDT",
-            "direction": "LONG",
-            "pnl_pct": -6.7574,
-            "n": 2862,
-            "distinct_entries": 1
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "DOGEUSDT",
-            "direction": "SHORT",
-            "pnl_pct": 5.0,
-            "n": 2610,
-            "distinct_entries": 2
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "WIFUSDT",
-            "direction": "SHORT",
-            "pnl_pct": 5.0,
-            "n": 2295,
-            "distinct_entries": 2
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "WIFUSDT",
-            "direction": "LONG",
-            "pnl_pct": 5.0,
-            "n": 2133,
-            "distinct_entries": 1
-          },
-          {
-            "asset_class": "MEMECOIN",
-            "strategy": "meta_strategy",
-            "symbol": "FLOKIUSDT",
-            "direction": "LONG",
-            "pnl_pct": 4.991,
-            "n": 2106,
-            "distinct_entries": 1
-          },
-          {
-            "asset_class": "FOREX",
-            "strategy": "KIMI_signal_tracker",
-            "symbol": "GBPJPY",
-            "direction": "LONG",
-            "pnl_pct": 0.0,
-            "n": 1313,
-            "distinct_entries": 2
-          }
-        ],
+        "total_ghost_rows": 0,
+        "cohort_count": 0,
+        "top_cohorts": [],
         "per_class_errors": {
-          "CRYPTO": "OperationalError: (2013, 'Lost connection to MySQL server during query')"
+          "CRYPTO": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "MEMECOIN": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "FOREX": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "EQUITY": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "FUTURES": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "ETF": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "PENNY_STOCK": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "COMMODITY": "InternalError: Packet sequence number wrong - got 4 expected 2",
+          "UNKNOWN": "InternalError: Packet sequence number wrong - got 4 expected 2"
         },
-        "tier": "yellow",
+        "tier": "green",
         "threshold_pass": true
-      },
-      "tier_label": "Tier 1"
-    },
-    "open_bloat": {
-      "name": "open_bloat",
-      "ok": true,
-      "elapsed_s": 101.05,
-      "attempts": 1,
-      "data": {
-        "open_count": 29254204,
-        "info_schema_estimate": 1271867,
-        "last_terminal_write": "2026-05-12 23:42:27",
-        "hours_since_last_close": 139,
-        "validator_frozen": true,
-        "tier": "red",
-        "threshold_pass": false
       },
       "tier_label": "Tier 1"
     }
   },
   "overall": {
-    "elapsed_s": 517.03,
+    "elapsed_s": 21.86,
     "checks_run": 4,
     "checks_passed": 1,
     "checks_failed": 3,
-    "any_red": true
+    "any_red": false
   }
 }
