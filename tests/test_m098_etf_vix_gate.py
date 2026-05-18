@@ -1,11 +1,14 @@
 """Tests for M-098: ETF VIX regime gate.
 
 Gate: when VIX >= ETF_VIX_GATE_THRESHOLD (default 25.0) and pick is ETF,
-  - Shadow mode (ETF_VIX_GATE=0, default): stamp _etf_vix_regime_block=True
-  - Enforce mode (ETF_VIX_GATE=1): hard-reject the pick
+  - Enforce mode (ETF_VIX_GATE=1, default 2026-05-18+): hard-reject the pick
+  - Shadow mode (ETF_VIX_GATE=0): stamp _etf_vix_regime_block=True only
+E-006: every VIX trigger is appended to reports/etf_vix_gate_log.jsonl.
 Fail-open when VIX data unavailable.
 """
+import json
 import pytest
+from pathlib import Path
 from unittest.mock import patch
 from audit_trail.quality_gates import passes_active_gate
 
@@ -176,3 +179,29 @@ class TestM098ETFVixGate:
 
         assert result is True, "Disabled gate must not block"
         assert not pick.get("_etf_vix_regime_block"), "Disabled gate must not stamp"
+
+    def test_e006_exception_log_written(self, monkeypatch, tmp_path):
+        """E-006: every VIX trigger appends a JSON entry to etf_vix_gate_log.jsonl."""
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "0")  # shadow so pick isn't blocked
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+        # Point the log to a tmp dir so we don't pollute the real reports/
+        log_path = tmp_path / "etf_vix_gate_log.jsonl"
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "reports").mkdir()
+
+        pick = _etf_pick()
+        with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=28.0):
+            passes_active_gate(pick)
+
+        log_file = tmp_path / "reports" / "etf_vix_gate_log.jsonl"
+        assert log_file.exists(), "E-006 log file must be created"
+        entries = [json.loads(line) for line in log_file.read_text().splitlines() if line.strip()]
+        assert len(entries) >= 1, "At least one log entry must be written"
+        entry = entries[-1]
+        assert entry["vix_value"] == 28.0
+        assert entry["threshold"] == 25.0
+        assert entry["mode"] == "shadow"
+        assert entry["blocked"] is False
+        assert "ts" in entry
+        assert "symbol" in entry

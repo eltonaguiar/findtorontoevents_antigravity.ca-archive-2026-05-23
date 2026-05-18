@@ -8251,6 +8251,25 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             _m098_thresh = float(_os_m098.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
             if _m098_vix is not None and _m098_vix >= _m098_thresh:
                 _m098_enforce = _os_m098.environ.get("ETF_VIX_GATE", "1") not in ("0", "false", "FALSE", "False")
+                # E-006: structured exception log (every trigger, shadow or enforce)
+                try:
+                    import json as _json_m098
+                    import datetime as _dt_m098
+                    from pathlib import Path as _Path_m098
+                    _m098_log = _Path_m098("reports") / "etf_vix_gate_log.jsonl"
+                    _m098_log.parent.mkdir(exist_ok=True)
+                    with open(_m098_log, "a", encoding="utf-8") as _m098_lf:
+                        _m098_lf.write(_json_m098.dumps({
+                            "ts": _dt_m098.datetime.now(_dt_m098.timezone.utc).isoformat(),
+                            "symbol": str(pick.get("symbol", "") or ""),
+                            "strategy": str(pick.get("strategy", "") or ""),
+                            "vix_value": _m098_vix,
+                            "threshold": _m098_thresh,
+                            "mode": "enforce" if _m098_enforce else "shadow",
+                            "blocked": _m098_enforce,
+                        }) + "\n")
+                except Exception:
+                    pass
                 if _m098_enforce:
                     logger.info(
                         "M-098 etf_vix_gate: REJECTED ETF pick vix=%.1f >= threshold=%.1f (symbol=%s)",
