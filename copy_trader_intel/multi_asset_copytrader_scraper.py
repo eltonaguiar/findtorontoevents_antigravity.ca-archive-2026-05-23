@@ -1212,13 +1212,19 @@ def scrape_cot_positioning(data_cache):
             continue
         _emitted_keys.add(_release_key)
 
+        # Compute the most recent CFTC release date (last Friday at ≤3:30pm ET).
+        # CFTC publishes weekly Fridays for prior Tuesday positions. This stamps
+        # latest_cot_date so M-001 COT staleness gate in quality_gates.py can fire.
+        _days_since_friday = (_now_utc.weekday() - 4) % 7
+        _last_cot_friday = (_now_utc.date() - timedelta(days=_days_since_friday)).isoformat()
         picks.append(_make_pick(
             "cot_positioning", symbol, "commodity", "COMMODITY",
             direction, current, tp, sl, conf,
             f"COT positioning {direction}: {', '.join(reasons)}. {info['name']}.",
             source_system="multi_asset_cot",
             extra={"rsi_weekly": round(rsi_weekly, 1), "rsi_daily": round(rsi_daily, 1),
-                   "seasonal": has_seasonal, "atr": round(atr_val, 4)}
+                   "seasonal": has_seasonal, "atr": round(atr_val, 4),
+                   "latest_cot_date": _last_cot_friday}
         ))
         if _cot_record_emitted_release is not None:
             try:

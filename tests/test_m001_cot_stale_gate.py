@@ -169,3 +169,17 @@ class TestM001CotStaleGate:
         result = passes_active_gate(pick)
         assert result is True
         assert pick.get("_cot_data_stale") is True
+
+    def test_latest_cot_date_from_extra_dict(self, monkeypatch):
+        """latest_cot_date nested in pick['extra'] is checked (multi_asset_cot scraper path)."""
+        _common_env(monkeypatch)
+        pick = _commodity_cot_pick(
+            source_system="multi_asset_cot",
+            strategy="cot_positioning",
+        )
+        # Remove top-level latest_cot_date, put it inside extra dict (as scraper does)
+        pick.pop("latest_cot_date", None)
+        pick["extra"] = {"latest_cot_date": _stale_iso(15)}
+        result = passes_active_gate(pick)
+        assert result is True
+        assert pick.get("_cot_data_stale") is True, "extra dict latest_cot_date not picked up"

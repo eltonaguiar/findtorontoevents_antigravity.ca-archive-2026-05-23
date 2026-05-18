@@ -7607,7 +7607,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             and _m001_ss in _m001_cot_sources
             and _os_m001.environ.get("COT_STALE_GATE_DISABLED", "0") not in ("1", "true", "True", "TRUE")
         ):
-            _m001_cot_date_str = str(pick.get("latest_cot_date", "") or "").strip()
+            _m001_cot_date_str = str(
+                pick.get("latest_cot_date")
+                or (pick.get("extra") or {}).get("latest_cot_date")
+                or ""
+            ).strip()
             if _m001_cot_date_str:
                 import datetime as _dt_m001
                 _m001_stale_days = int(_os_m001.environ.get("COT_STALE_DAYS", "10"))
