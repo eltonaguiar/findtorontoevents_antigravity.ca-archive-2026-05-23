@@ -49,6 +49,17 @@ def _build_pick(asset_class: str, **overrides):
         "FUTURES": "ES=F",
         "CRYPTO": "BTCUSDT",
     }
+    # M-108 magnitude gate: TP/SL must be within per-class plausibility caps.
+    # FOREX cap=6%, BOND cap=5%, all others cap≥12%. Use conservative values
+    # so the magnitude gate never fires and the trust-tier logic is isolated.
+    tp_by_class = {
+        "FOREX": 103.0,   # 3% — within FOREX 6% cap
+        "BOND":  104.0,   # 4% — within BOND 5% cap
+    }
+    sl_by_class = {
+        "FOREX": 98.0,    # 2%
+        "BOND":  97.0,    # 3%
+    }
     pick = {
         "id": f"{asset_class.lower()}-1",
         "symbol": sym_by_class.get(asset_class, "AAPL"),
@@ -58,8 +69,8 @@ def _build_pick(asset_class: str, **overrides):
         "status": "OPEN",
         "direction": "LONG",
         "entry_price": 100.0,
-        "take_profit": 110.0,
-        "stop_loss": 95.0,
+        "take_profit": tp_by_class.get(asset_class, 110.0),
+        "stop_loss": sl_by_class.get(asset_class, 95.0),
         "score": 65,
         "elite_score": None,
         "trust_score": 6,

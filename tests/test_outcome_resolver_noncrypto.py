@@ -323,3 +323,59 @@ class TestIsUnresolved:
             "pnl_pct": 0.0,
         }
         assert is_unresolved(pick) is True
+
+
+# ---------------------------------------------------------------------------
+# 6. M-111: PnL sanity cap — implausible price-unit mismatches
+# ---------------------------------------------------------------------------
+class TestPnlSanityCap:
+    """Picks with |pnl_pct| > class cap get _pnl_implausible=True, skip resolve."""
+
+    def _make_pick(self, symbol, asset_class, entry, exit_price, **extra):
+        p = {
+            "id": f"test-{symbol}",
+            "symbol": symbol,
+            "asset_class": asset_class,
+            "direction": "LONG",
+            "entry_price": entry,
+            "exit_price": exit_price,
+            "status": "CLOSED",
+            "pnl_pct": 0.0,
+            "strategy": "test_strategy",
+            "source_system": "test_sys",
+            "timestamp": "2026-05-18T00:00:00Z",
+        }
+        p.update(extra)
+        return p
+
+    def test_cadjpy_unit_mismatch_flagged(self):
+        """CADJPY=X with USDCAD entry (1.33) vs CADJPY exit (115) → 8558% → flagged."""
+        from alpha_engine.outcome_resolver import resolve_single_pick as resolve_pick
+        pick = self._make_pick("CADJPY=X", "FOREX", entry=1.331522, exit_price=115.29)
+        out = resolve_pick(pick.copy())
+        assert out.get("_pnl_implausible") is True
+        assert "_pnl_implausible_raw" in out
+        # Must NOT update pnl_pct to the garbage value
+        assert abs(out.get("pnl_pct", 0)) < 1.0  # still near 0 (original)
+
+    def test_normal_forex_long_not_flagged(self):
+        """A normal 2% FOREX win passes the sanity cap (cap=30%)."""
+        from alpha_engine.outcome_resolver import resolve_single_pick as resolve_pick
+        pick = self._make_pick("EURUSD=X", "FOREX", entry=1.0800, exit_price=1.1016)
+        out = resolve_pick(pick.copy())
+        assert out.get("_pnl_implausible") is None
+        assert out["status"] == "WON"
+
+    def test_pnl_sanity_cap_for_known_classes(self):
+        """_pnl_sanity_cap_for returns correct values for known asset classes."""
+        from alpha_engine.outcome_resolver import _pnl_sanity_cap_for
+        assert _pnl_sanity_cap_for("FOREX") == pytest.approx(0.30)
+        assert _pnl_sanity_cap_for("CRYPTO") == pytest.approx(5.00)
+        assert _pnl_sanity_cap_for("UNKNOWN_CLASS") == pytest.approx(10.0)
+
+    def test_default_cap_catches_extreme_unknown_class(self):
+        """A 1500% PnL on an unknown class is caught by the 1000% default cap."""
+        from alpha_engine.outcome_resolver import resolve_single_pick as resolve_pick
+        pick = self._make_pick("WEIRD", "ALIEN_CLASS", entry=1.0, exit_price=16.0)
+        out = resolve_pick(pick.copy())
+        assert out.get("_pnl_implausible") is True

@@ -71,6 +71,9 @@ def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude gate: _base_pick uses entry=100/tp=110/sl=95 which is
+    # implausible for EURUSD (~1.05-1.15). Disable to isolate the trust-score path.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -184,6 +187,9 @@ def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monke
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude gate: _base_pick uses entry=100/tp=110/sl=95 which is
+    # implausible for EURUSD (~1.05-1.15). Disable to isolate the forward-WR path.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
@@ -771,6 +777,9 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude gate: _base_pick uses entry=100/tp=110/sl=95 which is
+    # implausible for EURUSD (~1.05-1.15). Disable to isolate forward_wr alias path.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",

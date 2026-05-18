@@ -130,6 +130,31 @@ PNL_WIN_THRESHOLD_BY_CLASS = {
 }
 PNL_WIN_THRESHOLD_DEFAULT = 0.00001  # crypto-tight default preserved for unknown classes
 
+# M-111 (2026-05-18): PnL sanity cap — picks with |pnl_pct| exceeding these
+# values have implausible price-unit mismatches (e.g. USDCAD stored as CADJPY
+# entry_price → 8558% ghost win). The resolver skips resolution and marks the
+# pick as _pnl_implausible=True rather than writing corrupt data to analytics.
+PNL_SANITY_CAP_BY_CLASS = {
+    "FOREX":     0.30,   # 30% — FX majors can't move 30% in a trade
+    "EQUITY":    5.00,   # 500%
+    "ETF":       2.00,   # 200%
+    "CRYPTO":    5.00,   # 500%
+    "COMMODITY": 2.00,   # 200%
+    "BOND":      0.50,   # 50%
+    "FUTURES":   3.00,   # 300%
+    "STOCK":     5.00,   # alias
+    "INDEX":     2.00,   # alias
+}
+PNL_SANITY_CAP_DEFAULT = 10.0  # 1000% — catch egregious mismatches on unknown classes
+
+
+def _pnl_sanity_cap_for(asset_class) -> float:
+    """Return the per-class PnL sanity cap (fractional, e.g. 0.30 = 30%)."""
+    return PNL_SANITY_CAP_BY_CLASS.get(
+        str(asset_class or "").upper(),
+        PNL_SANITY_CAP_DEFAULT,
+    )
+
 
 # 2026-05-05: Source-system blocklist by asset class. Twin to BLACKLISTED_STRATEGIES
 # but at (class, system) granularity. See updates/index.html PR #2 of 6.
@@ -963,6 +988,23 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
         return pick
 
     pnl_pct = compute_pnl(entry, effective_exit, direction)
+
+    # M-111: PnL sanity cap — flag implausible results from price-unit mismatches
+    # (e.g. USDCAD stored as CADJPY entry → (115.29-1.33)/1.33 = 8558%).
+    _pnl_cap = _pnl_sanity_cap_for(asset_class)
+    if abs(pnl_pct) > _pnl_cap:
+        _logger = logging.getLogger("outcome_resolver")
+        _logger.warning(
+            "PNL_IMPLAUSIBLE: %s %s ac=%s pnl=%.4f > cap=%.2f "
+            "(entry=%.6f exit=%.6f) — marking _pnl_implausible=True, skipping",
+            pick.get("symbol", ""), pick.get("strategy", ""),
+            asset_class, pnl_pct, _pnl_cap, entry, effective_exit,
+        )
+        pick["_pnl_implausible"] = True
+        pick["_pnl_implausible_raw"] = round(pnl_pct, 6)
+        pick["_pnl_implausible_cap"] = _pnl_cap
+        return pick  # do not write corrupt PnL to analytics
+
     # v2: asset-class-gated thresholds. Picks below the per-class noise floor
     # land as FLAT and are filtered from WR aggregations downstream.
     outcome = classify_outcome(pnl_pct, asset_class=asset_class or None)
