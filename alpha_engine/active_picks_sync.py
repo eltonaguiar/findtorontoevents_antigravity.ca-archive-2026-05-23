@@ -274,6 +274,18 @@ def fetch_live_prices(symbols: list[str], asset_class: str) -> dict[str, float]:
         except Exception as e:
             print(f"# yfinance batch fetch failed: {e}", file=sys.stderr)
 
+    # Bug-2 fix 2026-05-18: fail loud on a non-empty non-crypto symbol set that
+    # yields ZERO prices — almost always a symbol-format mismatch (EURUSD vs
+    # EURUSD=X) or a yfinance outage, NOT a real "all stayed open" result.
+    if asset_class != "CRYPTO" and symbols and not prices:
+        print(f"# FAIL-LOUD: 0/{len(symbols)} {asset_class} prices fetched — "
+              f"likely symbol-format mismatch or yfinance outage. "
+              f"Sample: {symbols[:5]}", file=sys.stderr)
+        if os.environ.get("ACTIVE_PICKS_SYNC_APPLY") == "1":
+            raise RuntimeError(
+                f"active_picks_sync: 0/{len(symbols)} {asset_class} prices "
+                f"in APPLY mode — refusing to proceed (would mass-skip).")
+
     return prices
 
 
@@ -292,7 +304,7 @@ def apply_transition(cur, transition: dict) -> dict:
             "UPDATE at_raw_picks SET "
             "status=%s, exit_reason=%s, exit_price=%s, "
             "pnl_pct=%s, closed_at=NOW() "
-            "WHERE id=%s AND (status='OPEN' OR status IS NULL)"
+            "WHERE id=%s AND (status IN ('OPEN','ACTIVE') OR status IS NULL)"
         )
         cur.execute(sql, (
             transition.get("new_status"),
@@ -434,16 +446,21 @@ def main():
             n_ok = 0
             n_err = 0
             err_samples: list[dict] = []
+            applied_ids: set[str] = set()
             for t in transitions:
                 r = apply_transition(cur, t)
                 if r.get("ok") and r.get("rowcount", 0) >= 1:
                     n_ok += 1
+                    applied_ids.add(str(t.get("id")))
                 else:
                     n_err += 1
                     if len(err_samples) < 10:
                         err_samples.append(r)
             conn.commit()
-            json_result = append_to_closed_picks_json(transitions)
+            # Bug-1 fix 2026-05-18: only append rows whose DB UPDATE actually
+            # matched a row — prevents closed_picks.json / at_raw_picks divergence.
+            json_result = append_to_closed_picks_json(
+                [t for t in transitions if str(t.get("id")) in applied_ids])
             apply_results = {
                 "db_updates_attempted": len(transitions),
                 "db_updates_ok": n_ok,
