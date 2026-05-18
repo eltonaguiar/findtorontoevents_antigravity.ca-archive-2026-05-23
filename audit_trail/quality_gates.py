@@ -3891,9 +3891,8 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
     elif _ac_quality == "COMMODITY":
         # 2026-05-14 Grok audit: COT commercial positioning is the COMMODITY edge.
         # COT z-score > +1.0 + direction alignment → +2.8pp WR lift, PF > 4.5.
-        # NOTE (2026-05-17): cot_net_z is not populated by any scanner — gate is wired
-        # but effectively dead until CFTC data enrichment is added to the pick pipeline.
-        # Blocker tracked in FOOLPROOF_ACTION_PLAN §COMMODITY.
+        # NOTE (2026-05-18): cot_net_z now populated by alpha_engine/cot_positioning.py
+        # compute_net_positioning() since the COT feature enrichment fix (M-097 session).
         _cot_z = _float(pick.get("cot_net_z") or 0)
         _cot_direction = str(pick.get("cot_commercial_direction", "") or "").upper()
         if _cot_z > 1.0 and _cot_direction == _dir_up:

@@ -81,9 +81,9 @@ Every strategy must pass ALL gates or be killed. No exceptions.
 - [x] 4-tier circuit breaker (commit b9fb94b4d0)
 
 **Remaining Actions:**
-- [~] Wire COT commercial z-score gate into `quality_gates.py` — code wired (quality_gates.py:3562-3573, +10/+5 bonuses) BUT `cot_net_z` field is NEVER populated by any scanner. Gate is dead. To fix: add COT CFTC data enrichment step that writes `cot_net_z` onto COMMODITY picks (requires CFTC weekly data pipeline)
+- [x] Wire COT commercial z-score gate into `quality_gates.py` — DONE: gate wired AND `cot_net_z` now populated by `compute_net_positioning()` in `alpha_engine/cot_positioning.py` (2026-05-18 CL session). Both `cot_positioning` + `cftc_cot_commercial_signal` picks now emit `cot_net_z` field.
 - [x] Run cot_positioning on CT=F with lag-corrected backtest — DONE (2026-05-17 AH): closed_picks.json: raw n=114, deduped n=40, WR=77.5% PF=4.69. COT_PUBLICATION_LAG_DAYS=3 already embedded in cot_positioning.py; scanner-emitted picks already lag-compliant. Dedup is mandatory (114 raw → 40 real signals, 2.85× over-emission artifact). STRONG edge, T1-grade.
-- [ ] Add COT feature enrichment to `extract_features()`
+- [x] Add COT feature enrichment to `extract_features()` — DONE: `cot_net_z` z-score added to `compute_net_positioning()` return dict (2026-05-18 CL session). Propagated to both scanner pick dicts.
 - [x] Add commodity-specific score booster: DXY inverse (+6), COT alignment (+6) — DXY in score_booster.py via M-074 (2026-05-17); COT alignment in quality_gates.py:3562-3573 (+10 aligned, +5 moderate)
 - [ ] Target: PF > 4.0, DSR 1.0 → Level 4 micro-deployment by 2026-05-23
 

@@ -254,6 +254,13 @@ def compute_net_positioning(reports: list) -> dict:
     all_nets = sorted([p["net"] for p in net_positions])
     rank = sum(1 for n in all_nets if n <= current_net) / len(all_nets) * 100
 
+    # Compute z-score (used by quality_gates.py COT gate as cot_net_z)
+    import statistics as _stats
+    _all_raw = [p["net"] for p in net_positions]
+    _mean = _stats.mean(_all_raw)
+    _std = _stats.stdev(_all_raw) if len(_all_raw) >= 2 else 1.0
+    cot_net_z = round((current_net - _mean) / (_std if _std else 1.0), 3)
+
     # Determine signal
     if rank >= EXTREME_LONG_PERCENTILE:
         signal = "SELL"  # Commercials extremely long = bearish reversal coming
@@ -273,6 +280,7 @@ def compute_net_positioning(reports: list) -> dict:
         "confidence": confidence,
         "reason": reason,
         "percentile_rank": round(rank, 1),
+        "cot_net_z": cot_net_z,
         "current_net": current_net,
         "lookback_weeks": len(net_positions),
         "latest_date": net_positions[0]["date"],
@@ -349,6 +357,7 @@ def cot_positioning_strategy(data: dict, symbol: str = "") -> list:
             "confidence": result["confidence"],
             "reason": result["reason"],
             "percentile_rank": result["percentile_rank"],
+            "cot_net_z": result.get("cot_net_z", 0.0),
             "current_net": result["current_net"],
             "lookback_weeks": result["lookback_weeks"],
             "latest_cot_date": result["latest_date"],
@@ -411,6 +420,7 @@ if __name__ == "__main__":
                     "pair": pair,
                     "signal": result["signal"],
                     "percentile": result["percentile_rank"],
+                    "cot_net_z": result.get("cot_net_z", 0.0),
                     "cot_reason": result["reason"],
                     "current_net": result.get("current_net"),
                     "lookback_weeks": result.get("lookback_weeks"),
