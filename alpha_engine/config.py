@@ -887,10 +887,11 @@ ETF_SYMBOLS: dict[str, dict] = {
     "ACWI": {"name": "All-Country World", "cat": "etf"},
     "FXI":  {"name": "China Large-Cap",   "cat": "etf"},
     "INDA": {"name": "India MSCI",        "cat": "etf"},
-    # 3x leveraged ETFs — high signal, high vol; useful for short-term mean reversion
-    "TQQQ": {"name": "ProShares 3x QQQ",  "cat": "etf"},
-    "SQQQ": {"name": "ProShares -3x QQQ", "cat": "etf"},
-    "SOXL": {"name": "Direxion 3x Semis", "cat": "etf"},
+    # 3x leveraged ETFs removed 2026-05-18: etf_dual_momentum/sector_momentum were
+    # picking SOXL/SQQQ/TQQQ — structurally wrong (Antonacci momentum calibrated for
+    # non-leveraged ETFs; 3x vol invalidates TP/SL levels; SQQQ SHORT = synthetic
+    # Nasdaq long via double-inverse, confusing signal). Re-add only with a dedicated
+    # leveraged_etf_decay strategy or explicit short-term mean-reversion scanner.
     # Sector / theme additions
     "ARKG": {"name": "ARK Genomic Rev",   "cat": "etf"},
     "XBI":  {"name": "Biotech",           "cat": "etf"},
