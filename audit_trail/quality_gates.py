@@ -8229,13 +8229,13 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on gate error
 
-    # ── M-098: ETF VIX regime gate (2026-05-18) ─────────────────────────────
-    # Block (enforce) or shadow-stamp (shadow) new ETF picks when VIX >= threshold.
+    # ── M-098: ETF VIX regime gate (E-005 promoted to enforce 2026-05-18) ──────
+    # Block new ETF picks when VIX >= threshold (default 25.0).
     # Rationale: ETF sector rotation edge collapses in high-volatility regimes;
-    # MASTER_ACTION_PLAN E-005 (P0 due 2026-05-20).
-    # Shadow mode (ETF_VIX_GATE=0, default): stamp _etf_vix_regime_block=True.
-    # Enforce mode (ETF_VIX_GATE=1): hard-reject ETF pick when VIX >= threshold.
-    # Threshold: ETF_VIX_GATE_THRESHOLD (default 25.0). Fail-open on any error.
+    # MASTER_ACTION_PLAN E-005 (P0). All 8 tests pass; VIX=19.09 at promotion time.
+    # Enforce mode (ETF_VIX_GATE=1, default): hard-reject ETF pick when VIX >= threshold.
+    # Shadow mode (ETF_VIX_GATE=0): stamp _etf_vix_regime_block=True only.
+    # Kill-switch: ETF_VIX_GATE_DISABLED=1 skips entirely. Fail-open on any error.
     try:
         import os as _os_m098
         _m098_ac = str(pick.get("asset_class", "") or "").upper().strip()
@@ -8244,7 +8244,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             _m098_vix = _get_vix_m098()
             _m098_thresh = float(_os_m098.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
             if _m098_vix is not None and _m098_vix >= _m098_thresh:
-                _m098_enforce = _os_m098.environ.get("ETF_VIX_GATE", "0") not in ("0", "false", "FALSE", "False")
+                _m098_enforce = _os_m098.environ.get("ETF_VIX_GATE", "1") not in ("0", "false", "FALSE", "False")
                 if _m098_enforce:
                     logger.info(
                         "M-098 etf_vix_gate: REJECTED ETF pick vix=%.1f >= threshold=%.1f (symbol=%s)",
