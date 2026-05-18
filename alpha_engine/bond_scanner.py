@@ -55,6 +55,7 @@ try:
         bond_yield_curve_slope,
         bond_connors_rsi2,
         bond_credit_spread_mean_reversion,
+        bond_ust_tsmom,
     )
 except ImportError:
     from bond_strategies import (
@@ -64,6 +65,7 @@ except ImportError:
         bond_yield_curve_slope,
         bond_connors_rsi2,
         bond_credit_spread_mean_reversion,
+        bond_ust_tsmom,
     )
 
 # Import FRED data fetcher
@@ -105,6 +107,8 @@ STRATEGIES = [
     # 2026-05-15: Wire-Up Rule compliance — these were imported but not registered
     ("bond_connors_rsi2", bond_connors_rsi2),
     ("bond_credit_spread_mean_reversion", bond_credit_spread_mean_reversion),
+    # 2026-05-18: B-003/B-004 — UST TSMOM via FRED DGS10 + T10YIE inflation context
+    ("bond_ust_tsmom", bond_ust_tsmom),
 ]
 
 # Last-run data-fetch diagnostics. Populated by run_bond_scanner() so the CLI
@@ -240,6 +244,20 @@ def fetch_bond_data(
     return data
 
 
+def _fred_rows_to_series(rows: list) -> pd.Series:
+    """Convert FRED list[{"date": "YYYY-MM-DD", "value": float}] to pd.Series indexed by date."""
+    if not rows:
+        return pd.Series(dtype=float)
+    dates = pd.to_datetime([r["date"] for r in rows])
+    vals = [r["value"] for r in rows]
+    return pd.Series(vals, index=dates, dtype=float).sort_index()
+
+
+def _convert_fred_bundle(bundle: dict) -> dict:
+    """Convert fetch_bond_bundle() output (list[dict] per series) to pd.Series per series."""
+    return {sid: _fred_rows_to_series(rows) for sid, rows in bundle.items()}
+
+
 def run_bond_scanner(merge: bool = False) -> list[dict]:
     """Run all bond strategies and return signals.
 
@@ -261,12 +279,17 @@ def run_bond_scanner(merge: bool = False) -> list[dict]:
         logger.warning("No bond ETF data available — aborting scan")
         return []
 
-    # Fetch FRED macro data (optional enrichment)
+    # Fetch FRED macro data (optional enrichment).
+    # fetch_bond_bundle returns dict[str, list[dict]]; convert to dict[str, pd.Series]
+    # so that bond_yield_curve_slope (and other FRED-aware strategies) can use real data
+    # instead of the price-proxy fallback (B-003 wire-up).
     fred_data = None
     if fetch_bond_bundle:
         try:
-            fred_data = fetch_bond_bundle(lookback_days=365)
-            logger.info(f"FRED data fetched: {len(fred_data)} series")
+            raw_bundle = fetch_bond_bundle(lookback_days=365)
+            fred_data = _convert_fred_bundle(raw_bundle)
+            populated = sum(1 for s in fred_data.values() if not s.empty)
+            logger.info("FRED data fetched: %d/%d series populated", populated, len(fred_data))
         except Exception as e:
             logger.warning(f"FRED data fetch failed (non-fatal): {e}")
 

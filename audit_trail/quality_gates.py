@@ -8242,10 +8242,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Enforce mode (ETF_VIX_GATE=1, default): hard-reject ETF pick when VIX >= threshold.
     # Shadow mode (ETF_VIX_GATE=0): stamp _etf_vix_regime_block=True only.
     # Kill-switch: ETF_VIX_GATE_DISABLED=1 skips entirely. Fail-open on any error.
+    # Bond ETF exemption (2026-05-18, E-007): TLT/IEF/SHY/LQD/AGG rally in risk-off VIX spikes;
+    # blocking them is counterproductive. Exempt by symbol regardless of asset_class tag.
+    _M098_BOND_ETF_EXEMPT = frozenset({"TLT","IEF","SHY","LQD","AGG","BND","HYG","EMB","TLH","GOVT","JNK","MUB","TIP","BNDX"})
     try:
         import os as _os_m098
         _m098_ac = str(pick.get("asset_class", "") or "").upper().strip()
-        if _m098_ac == "ETF" and _os_m098.environ.get("ETF_VIX_GATE_DISABLED", "0") not in ("1", "true", "TRUE", "True"):
+        _m098_sym = str(pick.get("symbol", "") or "").upper().strip()
+        if _m098_ac == "ETF" and _m098_sym not in _M098_BOND_ETF_EXEMPT and _os_m098.environ.get("ETF_VIX_GATE_DISABLED", "0") not in ("1", "true", "TRUE", "True"):
             from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_m098
             _m098_vix = _get_vix_m098()
             _m098_thresh = float(_os_m098.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
@@ -8783,7 +8787,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Kill-switch: ETF_VIX_GATE_ENABLED=0. Fail-open (no VIX data → skip gate).
     # Threshold lowered from 25.0 → 20.0 per swarm calibration (2026-05-18):
     # 25.0 only fires in extreme vol events; 20.0 catches early stress regime.
-    if _ac == "ETF" and os.environ.get("ETF_VIX_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+    # Bond ETF symbols rally during VIX spikes (risk-off flight-to-safety); exempt them
+    # from both ETF VIX gates (M-098 + PR-E1). E-007 analysis 2026-05-18.
+    _PRE1_BOND_ETF_EXEMPT = frozenset({"TLT","IEF","SHY","LQD","AGG","BND","HYG","EMB","TLH","GOVT","JNK","MUB","TIP","BNDX"})
+    if _ac == "ETF" and str(pick.get("symbol","") or "").upper().strip() not in _PRE1_BOND_ETF_EXEMPT and os.environ.get("ETF_VIX_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
         try:
             from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_etf
             _etf_vix = _get_vix_etf()

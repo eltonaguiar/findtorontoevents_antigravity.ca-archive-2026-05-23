@@ -655,6 +655,121 @@ def bond_yield_curve_slope(data: dict[str, pd.DataFrame], fred_data: dict | None
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 7: UST Time-Series Momentum (TSMOM) via FRED DGS10
+# ---------------------------------------------------------------------------
+def bond_ust_tsmom(data: dict[str, pd.DataFrame], fred_data: dict | None = None) -> list[dict]:
+    """12-month yield momentum on DGS10 + TLT price-SMA confirmation.
+
+    Logic (Moskowitz-Ooi-Pedersen TSMOM, fixed-income version):
+      - Compute 12-month (252 trading day) return on DGS10 yield from FRED.
+      - If yield UP (positive 12m momentum) → rates rising → SELL TLT (short duration).
+      - If yield DOWN (negative 12m momentum) → rates falling → BUY TLT (long duration).
+      - Confirm with TLT price vs SMA50: price trend must agree with yield signal.
+      - Inflation context: T10YIE ≥ 2.5 raises confidence for rising-rate (SELL TLT) signal.
+
+    Enable with BOND_ENABLE_UST_TSMOM=1 (default ON).
+    Requires FRED DGS10 series in fred_data; falls back to TLT 12m price return if absent.
+    """
+    if os.getenv("BOND_ENABLE_UST_TSMOM", "1").strip().lower() in ("0", "false", "no", "off"):
+        return []
+
+    # Read DGS10 from FRED (preferred)
+    dgs10_series: pd.Series | None = None
+    t10yie_latest: float | None = None
+    if fred_data and isinstance(fred_data, dict):
+        dgs10 = fred_data.get("DGS10")
+        if isinstance(dgs10, pd.Series) and len(dgs10.dropna()) >= 30:
+            dgs10_series = dgs10.dropna()
+        t10yie = fred_data.get("T10YIE")
+        if isinstance(t10yie, pd.Series) and not t10yie.dropna().empty:
+            t10yie_latest = float(t10yie.dropna().iloc[-1])
+
+    # TLT OHLCV required for entry/TP/SL and price confirmation
+    tlt_df = data.get("TLT")
+    if tlt_df is None or len(tlt_df) < 55:
+        return []
+    tlt_close = _col(tlt_df, "Close")
+    tlt_sma50 = sma(tlt_close, 50)
+    if pd.isna(tlt_sma50.iloc[-1]):
+        return []
+
+    tlt_price_bullish = float(tlt_close.iloc[-1]) > float(tlt_sma50.iloc[-1])
+    tlt_price_bearish = float(tlt_close.iloc[-1]) < float(tlt_sma50.iloc[-1])
+
+    # Yield momentum signal
+    if dgs10_series is not None and len(dgs10_series) >= 30:
+        latest_yield = float(dgs10_series.iloc[-1])
+        # Use 252 days back if available, else 12m worth of available data
+        lookback = min(252, len(dgs10_series) - 1)
+        prior_yield = float(dgs10_series.iloc[-(lookback + 1)])
+        yield_12m_change = latest_yield - prior_yield  # pp change
+        direction_from_yield = "SELL" if yield_12m_change > 0.20 else ("BUY" if yield_12m_change < -0.20 else None)
+        data_source = "FRED_DGS10"
+    else:
+        # Fallback: use TLT 12m price return (inverse of yield)
+        if len(tlt_close) < 252:
+            return []
+        tlt_12m_ret = float(tlt_close.iloc[-1] / tlt_close.iloc[-252] - 1)
+        yield_12m_change = -tlt_12m_ret  # invert: TLT UP = yields DOWN
+        direction_from_yield = "SELL" if tlt_12m_ret < -0.05 else ("BUY" if tlt_12m_ret > 0.05 else None)
+        data_source = "TLT_PRICE_PROXY"
+        latest_yield = float(tlt_close.iloc[-1])
+        prior_yield = float(tlt_close.iloc[-252])
+
+    if direction_from_yield is None:
+        return []
+
+    # Price confirmation gate: yield signal must agree with TLT price trend
+    if direction_from_yield == "BUY" and not tlt_price_bullish:
+        return []
+    if direction_from_yield == "SELL" and not tlt_price_bearish:
+        return []
+
+    # Inflation booster: high breakeven → more confident in rising-rate signal
+    confidence_base = 0.58
+    if direction_from_yield == "SELL" and t10yie_latest is not None and t10yie_latest >= 2.5:
+        confidence_base = 0.65
+
+    confidence = round(min(0.80, confidence_base + min(abs(yield_12m_change), 2.0) * 0.05), 2)
+
+    entry, tp, sl = _bond_tp_sl(
+        tlt_close, _col(tlt_df, "High"), _col(tlt_df, "Low"),
+        direction=direction_from_yield, tp_mult=2.5, sl_mult=1.2,
+    )
+    rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+    if rr < 1.20:
+        return []
+
+    inflation_note = f", T10YIE={t10yie_latest:.2f}%" if t10yie_latest is not None else ""
+    return [{
+        "strategy": "bond_ust_tsmom",
+        "symbol": "TLT",
+        "category": "bond",
+        "signal_type": direction_from_yield,
+        "entry_price": round(entry, 4),
+        "take_profit": round(tp, 4),
+        "stop_loss": round(sl, 4),
+        "confidence": confidence,
+        "risk_reward": round(rr, 2),
+        "reason": (
+            f"UST TSMOM ({data_source}): DGS10 12m change={yield_12m_change:+.2f}pp → "
+            f"{'rates rising' if direction_from_yield == 'SELL' else 'rates falling'} → "
+            f"{'SELL' if direction_from_yield == 'SELL' else 'BUY'} TLT{inflation_note}"
+        ),
+        "timeframe": "1m",
+        "extra": {
+            "dgs10_latest": round(latest_yield, 3),
+            "dgs10_prior_12m": round(prior_yield, 3),
+            "yield_12m_change_pp": round(yield_12m_change, 3),
+            "t10yie": t10yie_latest,
+            "data_source": data_source,
+            "tlt_vs_sma50": "above" if tlt_price_bullish else "below",
+        },
+        "timestamp": _now_iso(),
+    }]
+
+
+# ---------------------------------------------------------------------------
 # Public Registry
 # ---------------------------------------------------------------------------
 BOND_STRATEGIES: dict[str, callable] = {
@@ -664,4 +779,5 @@ BOND_STRATEGIES: dict[str, callable] = {
     "bond_connors_rsi2": bond_connors_rsi2,
     "bond_credit_spread_mean_reversion": bond_credit_spread_mean_reversion,
     "bond_yield_curve_slope": bond_yield_curve_slope,
+    "bond_ust_tsmom": bond_ust_tsmom,
 }

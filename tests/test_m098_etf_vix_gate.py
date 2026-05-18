@@ -180,6 +180,25 @@ class TestM098ETFVixGate:
         assert result is True, "Disabled gate must not block"
         assert not pick.get("_etf_vix_regime_block"), "Disabled gate must not stamp"
 
+    def test_bond_etf_symbols_exempt_from_vix_gate(self, monkeypatch):
+        """Bond ETF symbols (TLT/IEF/SHY/LQD) are exempt from VIX gate even if tagged ETF.
+        These instruments rally in risk-off VIX spikes (E-007, 2026-05-18).
+        """
+        _common_env(monkeypatch)
+        monkeypatch.setenv("ETF_VIX_GATE", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
+
+        for sym in ("TLT", "IEF", "SHY", "LQD", "AGG", "BND"):
+            pick = _etf_pick(symbol=sym)
+            with patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=35.0):
+                result = passes_active_gate(pick)
+            # Must not be hard-rejected by either M-098 or PR-E1 VIX gate
+            assert result is not False or pick.get("_blocked_by") not in ("M-098", "PR-E1"), (
+                f"Bond ETF {sym} must be exempt from VIX gate (E-007)"
+            )
+
     def test_e006_exception_log_written(self, monkeypatch, tmp_path):
         """E-006: every VIX trigger appends a JSON entry to etf_vix_gate_log.jsonl."""
         _common_env(monkeypatch)
