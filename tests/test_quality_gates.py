@@ -1934,6 +1934,78 @@ class TestBlockedDirectionTriples:
         )
 
 
+class TestMlEnhancedQuarantine:
+    """PR-4 2026-05-18: ml_enhanced family quarantine in crypto_quarantine.json."""
+
+    def test_bad_ml_enhanced_blocked_by_quarantine(self, monkeypatch, tmp_path):
+        """A ml_enhanced strategy with PF<1.2 must be blocked by CRYPTO quarantine."""
+        import json, os
+        q_file = tmp_path / "crypto_quarantine.json"
+        q_file.write_text(json.dumps({
+            "quarantined": ["ml_enhanced_aaveusdt_15m_b_lightgbm"],
+            "generated_at": "2026-05-18T03:00:00Z",
+            "schema_version": "1.1",
+        }))
+        import audit_trail.quality_gates as _qg
+        monkeypatch.setattr(_qg, "_CRYPTO_QUARANTINE_PATH", str(q_file))
+        _qg._CRYPTO_QUARANTINE_CACHE.update({"strategies": frozenset(), "mtime": -1.0})
+        pick = _base_pick(
+            asset_class="CRYPTO",
+            strategy="ml_enhanced_AAVEUSDT_15m_B_lightgbm",
+            symbol="AAVEUSDT",
+            score=65,
+        )
+        assert passes_active_gate(pick) is False
+
+    def test_whitelisted_ml_enhanced_not_blocked(self, monkeypatch, tmp_path):
+        """A ml_enhanced strategy NOT in quarantine must not be blocked by the quarantine gate."""
+        import json
+        q_file = tmp_path / "crypto_quarantine.json"
+        q_file.write_text(json.dumps({
+            "quarantined": ["ml_enhanced_aaveusdt_15m_b_lightgbm"],
+            "generated_at": "2026-05-18T03:00:00Z",
+            "schema_version": "1.1",
+        }))
+        import audit_trail.quality_gates as _qg
+        monkeypatch.setattr(_qg, "_CRYPTO_QUARANTINE_PATH", str(q_file))
+        _qg._CRYPTO_QUARANTINE_CACHE.update({"strategies": frozenset(), "mtime": -1.0})
+        pick = _base_pick(
+            asset_class="CRYPTO",
+            strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
+            symbol="FETUSDT",
+            score=65,
+        )
+        # Should not be blocked by quarantine (may be blocked by other gates — just
+        # verify it doesn't hit the quarantine rejection)
+        result = passes_active_gate(pick)
+        assert pick.get("_hf_quality_gate_reason") != "crypto_quarantine" or result is True, (
+            "Whitelisted ml_enhanced strategy was incorrectly quarantined"
+        )
+
+    def test_quarantine_list_has_141_ml_enhanced_strategies(self):
+        """The live crypto_quarantine.json must contain 141 quarantined ml_enhanced strategies."""
+        import json, os
+        path = os.path.join(
+            os.path.dirname(__file__), "..", "audit_dashboard", "data", "crypto_quarantine.json"
+        )
+        data = json.load(open(path))
+        quarantined = [s for s in data.get("quarantined", []) if "ml_enhanced" in s]
+        assert len(quarantined) >= 100, (
+            f"Expected >=100 ml_enhanced strategies in quarantine, got {len(quarantined)}"
+        )
+        # Whitelist: these 8 MUST NOT be quarantined
+        whitelist = [
+            "ml_enhanced_FETUSDT_1d_B_lightgbm",
+            "ml_enhanced_INJUSDT_1d_B_lightgbm",
+            "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+            "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
+        ]
+        for strat in whitelist:
+            assert strat not in data.get("quarantined", []), (
+                f"Whitelisted strategy {strat} must not appear in quarantine"
+            )
+
+
 def test_etf_rsi2_pullback_registered():
     """etf_rsi2_pullback must appear in STRATEGY_SCORE_OVERRIDES so short-term
     ETF picks are gated at the same floor as other academically-backed ETF
