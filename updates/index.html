@@ -117,6 +117,22 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session DA: 5 CRYPTO strategy blocks from closed_picks autopsy -->
+    <div class="update-entry" style="--dot-color: #f87171;" data-tags="blocked-strategy,crypto,ml-enhanced,quality-gates,tests,goal-1,fix,autopsy" data-category="trading" data-types="fix">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session DA &mdash; <strong style="color:#f87171;">&#x1F6AB; 5 CRYPTO Strategy Blocks — closed_picks.json Autopsy</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Closed picks autopsy (n≥26 strategies below 50% CRYPTO floor):</strong> Systematic review of all ml_enhanced_* strategy variants and quan_engine sub-strategies. Five strategies added to <code>BLOCKED_STRATEGIES</code> with tests. Evidence: all picks in single direction with no mutation path. Source: <code>alpha_engine/data/closed_picks.json</code>.</p>
+        <p style="margin:0 0 4px;"><strong>Blocked strategies:</strong></p>
+        <ul style="margin:0 0 8px;padding-left:1.5em;font-size:0.95em;">
+          <li><code>quan_engine_position/CRYPTO</code>: WR=0%, n=26, all TAOUSDT. Source quan_engine (scalp already blocked). <em>(<code>c0bbfd6e7d</code>)</em></li>
+          <li><code>ml_enhanced_INJUSDT_15m_D_ensemble_stack/CRYPTO</code>: SHORT WR=4%, n=26. 1d_B_lightgbm variant (WR=96%) preserved. 15m timeframe failure. <em>(<code>c0bbfd6e7d</code>)</em></li>
+          <li><code>ml_enhanced_TRXUSDT_1d_B_lightgbm/CRYPTO</code>: LONG WR=12%, n=26. All LONG, no direction rescue. B_lightgbm variant TRX-specific failure. <em>(<code>cd3e898ddc</code>)</em></li>
+          <li><code>ml_enhanced_APEUSDT_1d_D_ensemble_stack/CRYPTO</code>: SHORT WR=33%, n=30. All SHORT, three-axis mutation exhausted. <em>(<code>cd3e898ddc</code>)</em></li>
+          <li><code>ml_enhanced_JTOUSDT_1d_B_lightgbm/CRYPTO</code>: LONG WR=37%, n=30. All LONG, B_lightgbm variant JTO-specific failure. <em>(<code>80f0c56eff</code>)</em></li>
+        </ul>
+        <p style="margin:0;">Also: 7 new tests added to <code>tests/test_quality_gates.py</code>; H-005 status fixed to <code>FAILED_ARCHIVED</code> enum in hypothesis_registry.json.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CZ: H-002 PEAD equity shadow scanner, hypothesis registry sync -->
     <div class="update-entry" style="--dot-color: #60a5fa;" data-tags="h-002,pead,equity,earnings-drift,shadow,opt-in,yfinance,hypothesis-registry,quality-gates,tests,goal-1,feature" data-category="trading" data-types="feature">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CZ &mdash; <strong style="color:#60a5fa;">&#x1F4BC; H-002 PEAD Equity Shadow Scanner &amp; Hypothesis Registry Sync</strong></div>
