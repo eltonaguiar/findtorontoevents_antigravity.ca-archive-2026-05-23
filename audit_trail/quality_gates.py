@@ -2168,6 +2168,11 @@ BLOCKED_STRATEGIES = {
     # Three-axis mutation exhausted: only one symbol (APE), one direction (SHORT),
     # one timeframe (1d). Session CZ autopsy from closed_picks.json.
     ("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_JTOUSDT_1d_B_lightgbm CRYPTO — LONG WR=37%, n=30.
+    # All 30 picks LONG direction, no SHORT. WR=37% < 50% floor; no direction rescue.
+    # B_lightgbm variant for JTO failing; D_ensemble variants have n<5 — insufficient.
+    # Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_JTOUSDT_1d_B_lightgbm", "CRYPTO"),
 }
 
 
