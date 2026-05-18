@@ -66,11 +66,36 @@ def _load_blocked() -> set[str]:
     return blocked
 
 
+def _dedup_key(p: dict) -> tuple:
+    """Re-emission dedup key — same shape as tools/build_pf_registry.py.
+    Collapses the SAME signal re-emitted across cycles into ONE trade."""
+    ep = p.get("entry_price")
+    try:
+        ep_k = round(float(ep), 2) if ep is not None else None
+    except (TypeError, ValueError):
+        ep_k = None
+    td = ""
+    for f in ("entry_date", "entry_time", "timestamp", "created_at",
+              "closed_at", "resolved_at", "exit_date"):
+        v = p.get(f)
+        if v:
+            td = str(v)[:10]
+            break
+    return (str(p.get("strategy") or p.get("source_system") or ""),
+            str(p.get("symbol") or ""),
+            str(p.get("direction") or ""), td, ep_k)
+
+
 def load_strategy_returns(min_n: int = DEFAULT_MIN_N) -> dict[str, list[float]]:
-    """Return {strategy: [pnl_pct, ...]} for strategies with ≥min_n resolved picks."""
+    """Return {strategy: [pnl_pct, ...]} for strategies with >=min_n resolved
+    picks. DEDUPLICATES re-emissions first — without this, a single winning
+    pick re-emitted N times (e.g. ml_enhanced_FETUSDT +58% counted 10x)
+    trivially 'passes' the SPA test. The whole point of the family-wise
+    correction is defeated by counting one trade many times. (M-065 fix.)"""
     closed = json.loads(CLOSED_PATH.read_text()) if CLOSED_PATH.exists() else []
     blocked = _load_blocked()
 
+    seen: set = set()
     by_strat: dict[str, list[float]] = defaultdict(list)
     for p in closed:
         strat = p.get("strategy") or p.get("source_system") or ""
@@ -83,6 +108,10 @@ def load_strategy_returns(min_n: int = DEFAULT_MIN_N) -> dict[str, list[float]]:
             pnl = float(p.get("pnl_pct") or 0)
         except (TypeError, ValueError):
             continue
+        k = _dedup_key(p)
+        if k in seen:
+            continue  # re-emission of an already-counted signal
+        seen.add(k)
         by_strat[strat].append(pnl)
 
     return {k: v for k, v in by_strat.items() if len(v) >= min_n}
