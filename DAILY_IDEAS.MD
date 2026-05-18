@@ -2037,3 +2037,68 @@ MySQL `by_asset_class` raw shows ETF closed=85, wins=50, WR=61.0%, PF=2.00. But 
 | P2 | Wire FRED_API_KEY secret → BOND scanner (n=1 → target n=20) | BOND | S | FRED_API_KEY secret |
 
 NFA — all picks are research surface. No real-money sizing without DSR>=0.95, PBO<0.10, n>=100 clean trades, and drift_alert=FALSE on that class.
+
+---
+
+## 2026-05-18 — Session CT Corrections + Refined Profitability Prompt
+
+### ETF Root Cause Correction
+
+**Previous entry was wrong:** The ETF n=0 in pf_registry is NOT a mysql-trading-sync.yml scope gap.
+
+Investigation (2026-05-18T20:30Z):
+- `alpha_engine/data/active_picks_etf.json`: 14 ETF picks
+- `alpha_engine/data/etf_sector_picks.json`: 19 ETF picks
+- `alpha_engine/data/scanner_output/active_picks_etf.json`: 11 ETF picks
+- All 21 `closed_picks.json` files: **0 ETF picks**
+
+**Real root cause:** ETF picks are being generated but never closing (resolved to closed). The outcome_resolver isn't processing ETF picks — likely because ETF picks lack TP/SL price levels or expiry timestamps, so the resolver never fires a close event. Fix: inspect ETF pick schema vs non-ETF picks; add TP/SL/expiry to ETF pick generators.
+
+**Impact:** Until this is fixed, ETF will always show n=0 in pf_registry regardless of how many active picks are generated.
+
+### Gate Changes This Session (2026-05-18 Session CT)
+
+- **M-109 RR gate ENFORCED** (commit `6e6c4d9f63`): `RR_HIGH_GATE_ENFORCE=1` is now the default. ~15% of open picks with risk_reward > 1.5 are hard-rejected. EV math: RR=1.5-2.0 → EV = -0.228 per unit. Kill-switch: `RR_HIGH_GATE_ENABLED=0`.
+- **Gate 2 (ML_ENHANCED_CRYPTO_QUARANTINE)**: DEFERRED — 112 surviving ml_enhanced variants need individual audit before bulk quarantine.
+- **Gate 3 (MDD_GATE_ENFORCE)**: REJECTED — sequential equity-curve MDD is wrong methodology for a diversified system. Redesign as rolling 30d or portfolio-level MDD.
+- **futures_momentum**: Zero-sizing monitor mode maintained. 4/4 swarm said block; operator kept in monitor for regime-stratified data collection until 2026-07-18.
+
+### Refined Optimal AI Prompt (Session CT)
+
+Copy-paste prompt for any AI agent to get the fastest path to profitable picks per asset class:
+
+```
+You are a quant trading analyst for findtorontoevents_antigravity.ca (repo: eltonaguiar/findtorontoevents_antigravity.ca).
+
+ORIENT (read in this order):
+1. `audit_dashboard/data/dashboard_data.json::performance.asset_class_health` — current WR/PF/n per class
+2. `audit_dashboard/data/pf_registry.json::canonical_view` (or by_asset_class_policy_clean_net) — canonical universe PF
+3. `alpha_engine/data/strategy_performance.json` — per-strategy n/WR/PF
+
+KEY NUMBERS (2026-05-18):
+- CRYPTO: n=2,083 WR=44.2% PF=1.155 (canonical) — biggest drag: st_fear_greed_contrarian (n=139, PF=0.88)
+- COMMODITY: n=51 WR=56.9% PF=1.673 — good but 84.9% CT=F concentration (add GC=F/SI=F/CL=F/ZS=F)
+- EQUITY: n=37 WR=45.9% PF=1.277 — thin sample; MySQL purge needed (~2026-05-24)
+- FOREX: n=295 WR=12.5% PF=0.174 — hard-disabled; raw PF=3.177 suggests non-JPY SHORT edge may be collateral damage
+- ETF: n=0 — picks generated but NOT resolving (outcome_resolver doesn't close ETF picks — missing TP/SL)
+- BOND: n=0 — FRED_API_KEY not wired; bond scanner runs but no resolved trades
+- FUTURES: n=12 WR=16.7% PF=0.96 — zero-sizing monitor mode until 2026-07-18
+
+THREE AXES:
+Axis 1 (KILL): Block st_fear_greed_contrarian CRYPTO (n=139, PF=0.88) after mutation-axes review.
+  Run: python tools/mutation_analysis.py --strategy st_fear_greed_contrarian
+  If no axis rescues it: add ("CRYPTO", "st_fear_greed_contrarian") to BLOCKED_ASSET_STRATEGY_PAIRS in audit_trail/quality_gates.py.
+
+Axis 2 (EXPAND): COMMODITY — add GC=F/SI=F/CL=F/ZS=F to multi_asset/cot_pipeline.py (CFTC Socrata already wired).
+  CRYPTO — expand ml_enhanced_*_1d_B_lightgbm from INJUSDT (PF=41, n=28) to SEIUSDT/TIAUSDT.
+
+Axis 3 (BUILD): Fix ETF outcome_resolver — inspect why ETF closed_picks.json is always empty.
+  Check: alpha_engine/outcome_resolver.py — does it filter by asset_class? Does ETF emit TP/SL?
+  Target: get n>=30 ETF resolved picks to validate WR=61%/PF=2.00 from MySQL historical data.
+
+NEVER do: size real capital (pf_registry PF<1.5 on canonical universe), ignore pf_registry in favor of money_ready_verdict whitelist, run dashboard_generator.py locally (auto-generated).
+
+QUALITY GATE: Before claiming any class is MONEY_READY, verify:
+  python -c "from alpha_engine.money_ready_verdict import money_ready_verdict; print(money_ready_verdict('CRYPTO'))"
+  Then cross-check with pf_registry canonical n and PF.
+```
