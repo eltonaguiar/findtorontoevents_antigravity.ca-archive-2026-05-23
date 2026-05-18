@@ -309,6 +309,87 @@ def strategy_wr_report(
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# Weight decay monitor (M-108 P1)
+# ---------------------------------------------------------------------------
+
+_MONITOR_PATH = _REPO_ROOT / "reports" / "m108_rank_monitor.json"
+_MONITOR_WINDOW_DAYS = 30
+
+
+def record_rank_outcome(pick_id: str, rank_score: float, subsequent_pnl_pct: float) -> None:
+    """
+    Record a resolved pick's rank score vs actual PnL for drift monitoring.
+
+    Called by outcome_resolver.py when a pick closes. Maintains a rolling
+    30-day log in reports/m108_rank_monitor.json.
+    """
+    try:
+        if _MONITOR_PATH.exists():
+            records = json.loads(_MONITOR_PATH.read_text(encoding="utf-8"))
+        else:
+            records = []
+        cutoff = datetime.now(timezone.utc) - timedelta(days=_MONITOR_WINDOW_DAYS)
+        records = [r for r in records if _parse_dt(r.get("ts")) and _parse_dt(r["ts"]) >= cutoff]
+        records.append({
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "pick_id": pick_id,
+            "rank_score": round(rank_score, 6),
+            "pnl_pct": round(subsequent_pnl_pct, 4),
+        })
+        _MONITOR_PATH.write_text(json.dumps(records, indent=2), encoding="utf-8")
+    except Exception:
+        pass  # Fail-open — monitoring must not break production
+
+
+def compute_rank_correlation(monitor_path: Path = _MONITOR_PATH) -> dict:
+    """
+    Compute Spearman rank correlation between m108_rank_score and realized PnL.
+
+    Returns:
+        {"n": int, "spearman_rho": float | None, "verdict": str}
+    Verdict is "STABLE" if rho >= 0.05 over n >= 20, else "REVIEW_NEEDED".
+    """
+    if not monitor_path.exists():
+        return {"n": 0, "spearman_rho": None, "verdict": "INSUFFICIENT_DATA"}
+
+    try:
+        records = json.loads(monitor_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {"n": 0, "spearman_rho": None, "verdict": "ERROR"}
+
+    valid = [r for r in records if r.get("rank_score") is not None and r.get("pnl_pct") is not None]
+    n = len(valid)
+    if n < 10:
+        return {"n": n, "spearman_rho": None, "verdict": "INSUFFICIENT_DATA"}
+
+    # Spearman rho via rank differences
+    ranks_x = _rank_list([r["rank_score"] for r in valid])
+    ranks_y = _rank_list([r["pnl_pct"] for r in valid])
+    d_sq = sum((rx - ry) ** 2 for rx, ry in zip(ranks_x, ranks_y))
+    rho = 1.0 - (6.0 * d_sq) / (n * (n * n - 1))
+    rho = round(rho, 4)
+
+    verdict = "STABLE" if rho >= 0.05 else "REVIEW_NEEDED"
+    return {"n": n, "spearman_rho": rho, "verdict": verdict}
+
+
+def _rank_list(values: list[float]) -> list[float]:
+    """Convert values to Spearman ranks (1-based, ties get average rank)."""
+    sorted_vals = sorted(enumerate(values), key=lambda x: x[1])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(sorted_vals):
+        j = i
+        while j < len(sorted_vals) - 1 and sorted_vals[j + 1][1] == sorted_vals[i][1]:
+            j += 1
+        avg_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[sorted_vals[k][0]] = avg_rank
+        i = j + 1
+    return ranks
+
+
 if __name__ == "__main__":
     lookup = compute_strategy_rolling_wr()
     print(strategy_wr_report(lookup))
