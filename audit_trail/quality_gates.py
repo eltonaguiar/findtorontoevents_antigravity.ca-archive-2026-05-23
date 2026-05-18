@@ -9007,7 +9007,8 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Enable hard reject: COMMODITY_CTF_CAP=1. Kill: COMMODITY_CTF_CAP=0.
     if _ac == "COMMODITY" and os.environ.get("COMMODITY_CTF_CAP", "0") not in ("", "skip"):
         try:
-            if _sym == "CT=F":
+            _m096_sym = str(pick.get("symbol", "") or "").upper().strip()
+            if _m096_sym == "CT=F":
                 _ctf_enforce = os.environ.get("COMMODITY_CTF_CAP", "0") == "1"
                 _ctf_max_pct = float(os.environ.get("COMMODITY_CTF_MAX_PCT", "0.35"))
                 import json as _json_m096
