@@ -1907,3 +1907,133 @@ debate synthesis, and per-button per-class performance section below.
 3. Validate on pf_registry before adding to production pick path
 4. Pre-register hypothesis in hypothesis_registry.json first
 5. Forward test ≥30 picks before wiring to production
+
+---
+
+## 2026-05-18 — Quickest Path to Profitable Picks: Framework + MySQL Audit Table + New Symbols
+
+**Session:** Synthesized from CORRECTED_GAMEPLAN_2026-05-18.md, daily_ideas_edge_sweep_2026_05_17.md, SUPREME_PLAN_90days.md, money-maker-action-plan, live pf_registry.json + money_ready_verdict.py output.
+
+---
+
+### LIVE STATUS (2026-05-18T19:46Z)
+
+| Class | n (policy_clean_net) | WR | PF | money_ready_verdict |
+|---|---|---|---|---|
+| COMMODITY | 51 | 56.9% | 1.67 | MONEY_READY (whitelist n=143, WR=69.9%, PF=3.14) |
+| CRYPTO | 2,083 | 44.2% | 1.16 | MONEY_READY (whitelist n=291, WR=70.8%, PF=2.87) |
+| EQUITY | 37 | 45.9% | 1.28 | INSUFFICIENT_DATA |
+| FOREX | 295 | 12.5% | 0.17 | NOT_READY (hard-disabled) |
+| FUTURES | 12 | 16.7% | 0.96 | INSUFFICIENT_DATA |
+| ETF | 0 (pf_registry sync gap) | — | — | INSUFFICIENT_DATA |
+| BOND | 1 | 0% | 0.00 | INSUFFICIENT_DATA |
+
+**Critical discrepancy to investigate:** `money_ready_verdict` shows CRYPTO WR=70.8%/PF=2.87 but `pf_registry::by_asset_class_policy_clean_net` shows WR=44.2%/PF=1.16 on the full 2,083-pick universe. The verdict is computed on a whitelist subset. The true edge is narrower than the dashboard implies. Always cross-check both sources.
+
+---
+
+### FRAMEWORK: Three Axes to Profitable Picks
+
+#### Axis 1 — Kill the Bleeders (zero new code, immediate PF lift)
+
+Run this to find current drag candidates:
+```bash
+python -c "
+import json
+d = json.load(open('audit_dashboard/data/pf_registry.json', encoding='utf-8'))
+rows = [r for r in d['by_asset_class_strategy_policy_clean_net'] if r.get('n',0)>=20 and r.get('profit_factor') is not None and r['profit_factor'] < 1.2]
+for r in sorted(rows, key=lambda x: x['profit_factor']):
+    print(f\"{r['asset_class']} | {r['strategy']} | n={r['n']} PF={r['profit_factor']:.2f}\")
+"
+```
+
+Candidates already identified (must add to `BLOCKED_ASSET_STRATEGY_PAIRS` in quality_gates.py after mutation-axes review per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`):
+- `st_fear_greed_contrarian` (CRYPTO): n=139, PF=0.88
+- `multi_period_rsi_confluence_eth` (CRYPTO): n=26, PF=1.11
+- `atr_percentile_gate` (CRYPTO): n=29, PF=1.10
+
+Each block raises the effective CRYPTO aggregate PF. Run mutation analysis before killing: `python tools/mutation_analysis.py`.
+
+#### Axis 2 — Expand Proven Winners to New Symbols
+
+**CRYPTO proven strategies to expand (top by PF, n>=20, from live pf_registry 2026-05-18):**
+
+| Strategy | Current Symbol | n | WR | PF | Expansion Candidates |
+|---|---|---|---|---|---|
+| ml_enhanced_*_15m_D_ensemble_stack | DYDXUSDT | 31 | 96.8% | 53.44 | GMXUSDT, PERPUSDT (perp DEX same regime) |
+| ml_enhanced_*_1d_B_lightgbm | INJUSDT | 28 | 96.4% | 40.98 | SEIUSDT, TIAUSDT (L1 same cohort) |
+| ml_enhanced_*_1d_B_lightgbm | FETUSDT | 44 | 56.8% | 9.25 | AGIXUSDT, OCEANUSDT (AI-token cohort) |
+| ml_enhanced_*_1h_D_ensemble_stack | RENDERUSDT | 47 | 61.7% | 3.80 | AKASHUSDT, IOTAUSDT |
+| mega_mutation | CRYPTO (broad) | 72 | 56.9% | 2.19 | Already multi-symbol; expand to 50 coins |
+
+**COMMODITY — fastest path from PF=1.67 to n>=100 (currently one strategy: `multi_asset_copytrader`):**
+
+CT=F (cotton) has 84.9% concentration. Add these 4 symbols to the COMMODITY scanner universe via `multi_asset/cot_pipeline.py` (CFTC Socrata already wired):
+- GC=F (gold): CFTC COT commercial net positions — documented 12-18mo predictive power
+- SI=F (silver): correlated to GC=F, smaller sizing
+- CL=F (crude oil): Baker Hughes rig count + OPEC supply calendar as co-signal
+- ZS=F (soybeans): USDA WASDE crop report cadence as natural signal timing
+
+#### Axis 3 — MySQL Daily Pick Audit Table (DOES NOT EXIST — build this next)
+
+**Current state:** `schema-baseline.sql` has `at_incubator_strategies.rejection_reasons` (strategy-level). No table tracks why individual picks were rejected each day, or whether rejected picks would have been profitable.
+
+**Proposed schema:**
+```sql
+CREATE TABLE daily_pick_audit (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  audit_date DATE NOT NULL,
+  symbol VARCHAR(30) NOT NULL,
+  strategy VARCHAR(100) NOT NULL,
+  asset_class VARCHAR(30) NOT NULL,
+  gate_that_fired VARCHAR(80) NOT NULL,
+  rejection_reason TEXT,
+  score DECIMAL(8,4) DEFAULT NULL,
+  confidence DECIMAL(6,4) DEFAULT NULL,
+  would_have_closed_profitable TINYINT DEFAULT NULL,
+  hypothetical_pnl_pct DECIMAL(10,4) DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_dpa_date_class (audit_date, asset_class),
+  KEY idx_dpa_gate (gate_that_fired),
+  KEY idx_dpa_symbol (symbol)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+**Wire-up:** in `audit_trail/quality_gates.py::passes_active_gate()`, after each `return False, reason`, INSERT one row. Backfill `would_have_closed_profitable` nightly by joining against `closed_picks` on `(symbol, strategy, audit_date)`.
+
+**Queries this unlocks:**
+1. Which gate fires most on ETF picks? — `SELECT gate_that_fired, COUNT(*) FROM daily_pick_audit WHERE asset_class='ETF' GROUP BY 1 ORDER BY 2 DESC`
+2. Are we over-filtering? — `SELECT AVG(would_have_closed_profitable) FROM daily_pick_audit WHERE would_have_closed_profitable IS NOT NULL` — if >50%, gates are too aggressive
+3. Opportunity cost of any gate — filter by `gate_that_fired='<gate_name>'`
+
+---
+
+### ETF: The Most Underserved Candidate
+
+MySQL `by_asset_class` raw shows ETF closed=85, wins=50, WR=61.0%, PF=2.00. But `pf_registry::by_asset_class_policy_clean_net` shows ETF n=0. This is a sync gap, not a real lack of edge. Walk-forward profile: OOS WR=75%, fold consistency=100%, +23% improving trend — the best OOS of all classes.
+
+**Fastest fix:** check `.github/workflows/mysql-trading-sync.yml` scope — does it include ETF? Run `gh run list --workflow=mysql-trading-sync.yml --limit 5`. If the sync is missing ETF, add it and ETF may immediately show PF>=2.0 in pf_registry.
+
+**New ETF symbols:** XLF, XLE, XLK, XLV, XLI (SPDRs with 15+ years history). Signal: relative-strength rank across 11 SPDRs, monthly rebalance. Candidate file: `alpha_engine/etf_rotation_strategy.py`.
+
+---
+
+### Best AI Prompt (use as session-opener)
+
+> "Read `audit_dashboard/data/pf_registry.json::by_asset_class_policy_clean_net` and run `python alpha_engine/money_ready_verdict.py`. Compare them — if money_ready_verdict shows PF>1.5 for a class but pf_registry shows PF<1.2 for the same class, identify which strategies are in the whitelist but not the full universe. Then: (1) block any strategy with n>=20 and PF<1.0 using BLOCKED_ASSET_STRATEGY_PAIRS after mutation-axes review; (2) identify 2-3 new symbols for the top-performing strategies and spec a PR; (3) check if daily_pick_audit table exists in schema-baseline.sql and if not, create it and wire into passes_active_gate(). Always cross-check PF numbers against pf_registry before claiming any class is MONEY_READY."
+
+---
+
+### Open Action Items
+
+| Priority | Action | Class | Effort | Blocker |
+|---|---|---|---|---|
+| P0 | Investigate ETF pf_registry sync gap (MySQL WR=61%/PF=2.0 vs pf_registry n=0) | ETF | XS | None |
+| P0 | Fix MySQL silent-fail: `mysql-trading-sync.yml` line 43 `\|\| echo "non-fatal"` | Infra | XS | None |
+| P1 | Block `st_fear_greed_contrarian` (CRYPTO, n=139, PF=0.88) after mutation review | CRYPTO | S | Mutation review |
+| P1 | Add GC=F/SI=F/CL=F/ZS=F to COMMODITY scanner universe | COMMODITY | M | COT feed check |
+| P1 | Design + wire `daily_pick_audit` MySQL table | Infra | M | PA console DB access |
+| P2 | Expand ml_enhanced to GMXUSDT/PERPUSDT (DYDX-cohort) | CRYPTO | M | Model retrain |
+| P2 | Wire FRED_API_KEY secret → BOND scanner (n=1 → target n=20) | BOND | S | FRED_API_KEY secret |
+
+NFA — all picks are research surface. No real-money sizing without DSR>=0.95, PBO<0.10, n>=100 clean trades, and drift_alert=FALSE on that class.

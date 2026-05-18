@@ -8387,6 +8387,37 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on cost-gate errors
 
+    # ── M-109: RR High Gate (2026-05-18, promoted to enforce after 4-engine swarm) ──
+    # Walk-forward harness (n=2,575): RR>1.5 predicts losers monotonically.
+    #   RR 1.5-2.0: WR=30.9%  RR 2.0-3.0: WR=18.4%  RR 3.5+: WR=5.7%
+    # EV at RR 1.5-2.0: 0.309×1.5 − 0.691×1.0 = −0.228 per unit (definitively negative).
+    # Swarm verdict 2026-05-18 (swarm_runs/run_20260518T200203Z): APPROVE ENFORCE
+    # (deepseek+kilo APPROVE; claude+gemini REJECT on implementation concerns only;
+    # EV math is definitive — this is purely a monotone anti-signal, not noise).
+    # Kill-switch: RR_HIGH_GATE_ENABLED=0. Default enforce: RR_HIGH_GATE_ENFORCE=1.
+    try:
+        if os.environ.get("RR_HIGH_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            _rr_val = None
+            for _rr_key in ("risk_reward", "rr", "rr_ratio"):
+                _rr_raw = pick.get(_rr_key)
+                if _rr_raw is not None:
+                    try:
+                        _rr_val = float(_rr_raw)
+                        break
+                    except (TypeError, ValueError):
+                        pass
+            if _rr_val is not None and _rr_val > 1.5:
+                pick["_rr_high_flag"] = True
+                pick["_rr_value"] = round(_rr_val, 2)
+                if os.environ.get("RR_HIGH_GATE_ENFORCE", "1") not in ("0", "false", "FALSE", "False"):
+                    logger.info(
+                        "Pick rejected: M-109 RR high gate rr=%.2f symbol=%s",
+                        _rr_val, pick.get("symbol", "?"),
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never block picks on RR gate error
+
     return True
 
 

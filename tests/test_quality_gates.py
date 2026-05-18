@@ -554,7 +554,10 @@ def test_is_strategy_blocked_ml_ranker_phrase_not_xml_ranker() -> None:
 
 
 def test_is_strategy_blocked_edge_discovery_strategies() -> None:
-    assert is_strategy_blocked("ig_contrarian_sentiment", "CRYPTO") is True
+    # ig_contrarian_sentiment global block REMOVED session CS 2026-05-18 — SHORT is T1 edge.
+    # LONG remains blocked via BLOCKED_DIRECTION_TRIPLES (FOREX only); not class-blocked.
+    assert is_strategy_blocked("ig_contrarian_sentiment", "CRYPTO") is False
+    assert is_strategy_blocked("ig_contrarian_sentiment", "FOREX") is False  # direction block, not class block
     assert is_strategy_blocked("st_bb_squeeze_expansion", "EQUITY") is True
     assert is_strategy_blocked("vix_reversal", "FUTURES") is True
     assert is_strategy_blocked("vix_reversal", "ETF") is True
