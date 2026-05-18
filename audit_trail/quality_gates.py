@@ -2660,6 +2660,28 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "ml_enhanced_AVAXUSDT_15m_D_ensemble_stack"),   # n=23 WR=52% PF=0.502 net negative
     ("CRYPTO", "ml_enhanced_TONUSDT_4h_D_ensemble_stack"),     # n=19 WR=58% PF=0.979 kills edge
     ("CRYPTO", "ml_enhanced_ALGOUSDT_15m_B_lightgbm"),         # n=21 WR=62% PF=0.431 anomalous B loser
+
+    # ── M-109: ml_enhanced extended quarantine (2026-05-18) ──
+    # Extends M-105 to 16 additional ml_enhanced variants confirmed n>=10, PF<1.2.
+    # Source: strategy_performance.json autopsy 2026-05-18. 10 active picks blocked.
+    # PROTECTED (not touched): _B_lightgbm elite variants (PF>=2.0, n>=20).
+    # Re-evaluate at n>=30 if WR improves above 50% and PF above 1.3.
+    ("CRYPTO", "ml_enhanced_TRXUSDT"),                      # n=12  WR=0%  PF=0.000 zero wins
+    ("CRYPTO", "ml_enhanced_TRXUSDT_1d_B_lightgbm"),        # n=26  WR=12% PF=0.003 near-zero PF
+    ("CRYPTO", "ml_enhanced_HBARUSDT_1d_D_ensemble_stack"), # n=28  WR=43% PF=0.288 losses dominate
+    ("CRYPTO", "ml_enhanced_JTOUSDT_1d_B_lightgbm"),        # n=30  WR=37% PF=0.297 sub-floor
+    ("CRYPTO", "ml_enhanced_FILUSDT"),                      # n=12  WR=17% PF=0.300 low WR/PF
+    ("CRYPTO", "ml_enhanced_ARBUSDT"),                      # n=12  WR=17% PF=0.316 low WR/PF
+    ("CRYPTO", "ml_enhanced_AVAXUSDT_1d_B_lightgbm"),       # n=25  WR=44% PF=0.337 sub-floor
+    ("CRYPTO", "ml_enhanced_OPUSDT_4h_D_ensemble_stack"),   # n=12  WR=25% PF=0.416 sub-floor
+    ("CRYPTO", "ml_enhanced_AVAXUSDT"),                     # n=11  WR=36% PF=0.622 sub-floor
+    ("CRYPTO", "ml_enhanced_SUIUSDT"),                      # n=11  WR=36% PF=0.624 sub-floor
+    ("CRYPTO", "ml_enhanced_POLUSDT_1d_B_lightgbm"),        # n=27  WR=48% PF=0.668 sub-floor
+    ("CRYPTO", "ml_enhanced_APEUSDT"),                      # n=16  WR=38% PF=0.900 sub-floor
+    ("CRYPTO", "ml_enhanced_LINKUSDT"),                     # n=11  WR=36% PF=0.939 sub-floor
+    ("CRYPTO", "ml_enhanced_ADAUSDT"),                      # n=10  WR=40% PF=1.000 break-even
+    ("CRYPTO", "ml_enhanced_ADAUSDT_15m_B_lightgbm"),       # n=28  WR=61% PF=1.076 sub-1.2
+    ("CRYPTO", "ml_enhanced_APTUSDT"),                      # n=10  WR=40% PF=1.112 sub-1.2
 }
 
 
@@ -8108,9 +8130,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         _pce_mode = os.environ.get("POST_COST_GATE_MODE", "shadow").lower()
         if _pce_mode != "off":
             from audit_trail.transaction_cost_model import get_cost_assumption_for_pick as _get_cost
-            _pce_wr = _float(
+            _pce_wr_raw = _float(
                 pick.get("fwd_win_rate") or pick.get("bt_win_rate") or pick.get("win_rate") or 0
             )
+            # Normalize: picks store win_rate as percentage (0-100); convert to fraction (0-1)
+            _pce_wr = _pce_wr_raw / 100.0 if _pce_wr_raw > 1.0 else _pce_wr_raw
             _pce_rr = _float(pick.get("rr_ratio") or pick.get("rr") or pick.get("risk_reward") or 0)
             # Only compute when both inputs are meaningful
             if 0 < _pce_wr < 1 and _pce_rr > 0:
@@ -8973,6 +8997,49 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                             _sym, _src, _src_share * 100, _cap_pct * 100, _total_comm,
                         )
                         return False
+        except Exception:
+            pass  # fail-open
+
+    # ── M-096: CT=F symbol concentration cap for COMMODITY (2026-05-18) ──────────
+    # CT=F (Cotton futures) represents ~84.9% of OPEN COMMODITY picks, blocking PBO
+    # computation (single-name autocorrelation dominates). Cap at 35% max share.
+    # Fail-open (no active_picks data → skip gate). Shadow by default.
+    # Enable hard reject: COMMODITY_CTF_CAP=1. Kill: COMMODITY_CTF_CAP=0.
+    if _ac == "COMMODITY" and os.environ.get("COMMODITY_CTF_CAP", "0") not in ("", "skip"):
+        try:
+            if _sym == "CT=F":
+                _ctf_enforce = os.environ.get("COMMODITY_CTF_CAP", "0") == "1"
+                _ctf_max_pct = float(os.environ.get("COMMODITY_CTF_MAX_PCT", "0.35"))
+                import json as _json_m096
+                from pathlib import Path as _Path_m096
+                _ap_m096 = _Path_m096(__file__).resolve().parent.parent / "alpha_engine" / "data" / "active_picks.json"
+                if _ap_m096.exists():
+                    _all_comm_m096 = [
+                        p for p in _json_m096.loads(_ap_m096.read_text())
+                        if str(p.get("asset_class") or "").upper() == "COMMODITY"
+                        and str(p.get("status") or "").upper() == "OPEN"
+                    ]
+                    _total_m096 = len(_all_comm_m096)
+                    if _total_m096 >= 5:
+                        _ctf_count = sum(
+                            1 for p in _all_comm_m096
+                            if str(p.get("symbol") or "").upper() == "CT=F"
+                        )
+                        _ctf_share = _ctf_count / _total_m096
+                        if _ctf_share >= _ctf_max_pct:
+                            if _ctf_enforce:
+                                logger.info(
+                                    "M-096 ctf_concentration_cap: REJECTED CT=F — %.1f%% >= %.0f%% cap (n=%d)",
+                                    _ctf_share * 100, _ctf_max_pct * 100, _total_m096,
+                                )
+                                return False
+                            else:
+                                pick["_ctf_concentration_shadow"] = True
+                                pick["_ctf_concentration_pct"] = round(_ctf_share * 100, 1)
+                                logger.debug(
+                                    "M-096 ctf_concentration_cap: SHADOW CT=F=%.1f%% >= %.0f%% (set COMMODITY_CTF_CAP=1 to enforce)",
+                                    _ctf_share * 100, _ctf_max_pct * 100,
+                                )
         except Exception:
             pass  # fail-open
 

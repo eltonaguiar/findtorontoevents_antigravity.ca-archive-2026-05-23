@@ -1905,6 +1905,25 @@ class TestBlockedDirectionTriples:
                 f"{pair} must NOT be blocked — _B_lightgbm is elite (PF=9.70 WR=81.6%)"
             )
 
+    def test_m109_extended_ml_enhanced_quarantine(self):
+        # M-109: 16 additional ml_enhanced variants blocked (n>=10, PF<1.2).
+        # Source: strategy_performance.json autopsy 2026-05-18. 10 active picks blocked.
+        from audit_trail import quality_gates as qg
+        pairs = set(qg.BLOCKED_ASSET_STRATEGY_PAIRS)
+        m109_blocks = [
+            ("CRYPTO", "ml_enhanced_TRXUSDT"),
+            ("CRYPTO", "ml_enhanced_HBARUSDT_1d_D_ensemble_stack"),
+            ("CRYPTO", "ml_enhanced_JTOUSDT_1d_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_AVAXUSDT"),
+            ("CRYPTO", "ml_enhanced_SUIUSDT"),
+            ("CRYPTO", "ml_enhanced_POLUSDT_1d_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_ADAUSDT_15m_B_lightgbm"),
+        ]
+        for pair in m109_blocks:
+            assert pair in pairs, (
+                f"{pair} must be in BLOCKED_ASSET_STRATEGY_PAIRS (M-109 extended ml_enhanced quarantine)"
+            )
+
     def test_futures_multi_asset_copytrader_monitor_mode(self):
         # 2026-05-18 OPERATOR DECISION (Hermes 3d08ab72ea): moved from hard-block to
         # MONITORED_FUTURES_STRATEGIES (zero-sized, stats accumulation).
