@@ -511,5 +511,117 @@
       "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
     }
+  ],
+  "free_api_hypotheses_2026_05_18": [
+    {
+      "id": "H-019",
+      "asset_class": "CRYPTO",
+      "family": "fear_greed_contrarian",
+      "description": "Alternative.me Fear & Greed Index mean-reversion. Score<25 (Extreme Fear) + 3-day positive ROC = contrarian LONG. Score>75 = SHORT filter. FREE daily JSON, 2020+.",
+      "test_statistic": "walk_forward eff (mean_fg_z|WON - mean_fg_z|LOST) / pooled_sd, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Sentiment extremes mark crowded positioning that mean-reverts. Not funding rate (H-006/H-012), not CBOE options (H-013).",
+      "data_source": "https://api.alternative.me/fng/?limit=730 \u2014 2yr daily, no API key.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-020",
+      "asset_class": "EQUITY",
+      "family": "insider_cluster_buy",
+      "description": "OpenInsider cluster buy: >=3 unique insider filers buying same ticker in 30 days, aggregate>$500K. LONG after filing date. SEC Form 4, free, same-day.",
+      "test_statistic": "walk_forward eff on resolved picks, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 100
+      },
+      "economic_prior": "Clustered insider buys +8-12% median 60d return (Seyhun 1998, Cohen 2012). Form 4 same-day since 2002.",
+      "data_source": "OpenInsider.com screener \u2014 free scrape, no auth.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-021",
+      "asset_class": "COMMODITY",
+      "family": "cot_small_spec_exhaustion",
+      "description": "CFTC COT small-speculator z-score (52-week rolling, threshold +/-1.8 sigma). Retail exhaustion signal. Uses UNUSED small-spec fields in same free CFTC CSV as H-001 (commercial net).",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true
+      },
+      "economic_prior": "Small specs systematically buy tops/sell bottoms in commodity futures (De Roon 2000). Free CFTC weekly CSV, 1995+.",
+      "data_source": "https://www.cftc.gov/dea/newcot/deahistfo.zip \u2014 weekly legacy futures CSV, free.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-022",
+      "asset_class": "COMMODITY",
+      "family": "wasde_inventory_surprise",
+      "description": "USDA WASDE monthly crop report inventory surprise (actual vs prior-month forecast as +/- std-dev from trend). Grain/soy shocks 3x/year. Entry same-day as WASDE release.",
+      "test_statistic": "walk_forward eff on COMMODITY grain picks bracketed around WASDE release dates",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true
+      },
+      "economic_prior": "Supply shocks move grain futures 3-8% on release. Post-announcement drift documented in commodity futures lit. Free USDA API, monthly 1973+.",
+      "data_source": "https://apps.fas.usda.gov/psdonline \u2014 free CSV, no key. Monthly WASDE dates from usda.gov calendar.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-023",
+      "asset_class": "ETF",
+      "family": "sector_momentum_breadth_filter",
+      "description": "XL* sector ETF cross-sectional momentum vs SPY (5-10d) + NYSE A/D breadth regime gate. Allow ETF picks only when A/D momentum > 0 (risk-on). Kill when A/D momentum < 0.",
+      "test_statistic": "walk_forward eff on ETF resolved picks filtered by A/D regime, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true
+      },
+      "economic_prior": "Sector momentum (Moskowitz & Grinblatt 1999) + breadth confirmation avoids picking into broad-market reversals. stooq.com A/D ratio free, 70yr history.",
+      "data_source": "yfinance: XLK/XLF/XLE/XLV/XLI/XLY/XLP/XLB/XLRE/XLU/XLC vs SPY. stooq.com: $NYAD daily CSV (free, no key).",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-024",
+      "asset_class": "FOREX",
+      "family": "g10_carry_differential",
+      "description": "G10 carry: FRED 3-month OIS rate spread z-score > +1.5 sigma vs 52-week mean. Long high-rate currency, short low-rate. Distinct from COT positioning.",
+      "test_statistic": "walk_forward eff on FOREX resolved picks filtered by carry z-score",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true
+      },
+      "economic_prior": "UIP violation: high-rate currencies outperform short-term (Fama 1984, Burnside 2011). FRED OIS free, daily 2000+.",
+      "data_source": "FRED API (free): SOFR, SONIA, ESTER proxies. yfinance for spot FX. fredapi Python library.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    }
   ]
 }
