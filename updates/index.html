@@ -117,6 +117,14 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session CZ: H-002 PEAD equity shadow scanner, hypothesis registry sync -->
+    <div class="update-entry" style="--dot-color: #60a5fa;" data-tags="h-002,pead,equity,earnings-drift,shadow,opt-in,yfinance,hypothesis-registry,quality-gates,tests,goal-1,feature" data-category="trading" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CZ &mdash; <strong style="color:#60a5fa;">&#x1F4BC; H-002 PEAD Equity Shadow Scanner &amp; Hypothesis Registry Sync</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>H-002 PEAD equity shadow scanner — SHADOW_IMPLEMENTATION (<code>5d49fe0bb2</code>):</strong> New <code>alpha_engine/equity_pead_strategy.py</code> implements Post-Earnings Announcement Drift (Bernard &amp; Thomas 1989, Livnat &amp; Mendenhall 2006). Scans 45 large-cap symbols via yfinance <code>get_earnings_dates()</code> (free, no API key). Emits BUY/LONG signals when: earnings surprise &ge;5%, announcement within 3 days, positive entry price. Confidence scales with surprise magnitude (5% &rarr; 0.60, 20% &rarr; 0.75 cap). TP=+6%, SL=&minus;3%, RR=2.0, hold=30 days. Gate: <code>EQUITY_PEAD_ENABLED=0</code> (default OFF, M-107 blocked until harness eff&ge;0.30 on &ge;3 walk-forward windows). 6-hour cache to avoid yfinance rate limits. Fail-open on all fetch errors. 11 tests pass. Pooled OOS WR=53.2% n=1,964 from forward signal research.</p>
+        <p style="margin:0;"><strong>Hypothesis registry sync:</strong> Updated <code>reports/hypothesis_registry.json</code> to reflect actual implementation state: H-002 &rarr; SHADOW_IMPLEMENTATION (pooled_wr=0.532, n=1964, harness=UNTESTED — insufficient per-window event density for walk-forward); H-003 &rarr; SHADOW_LIVE (commit <code>126aa01f65</code>, harness_result=REJECTED on sign instability but deployed as shadow). Registry was out of sync with code reality.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CY: H-003 ETF cross-sectional momentum, seasonal_factor_rotation block, M-003 HG=F+PL=F -->
     <div class="update-entry" style="--dot-color: #34d399;" data-tags="h-003,etf,cross-sectional,momentum,etf-strategies,seasonal-factor-rotation,crypto,blocked-strategy,m-003,commodity,diversification,hypothesis-registry,quality-gates,tests,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CY &mdash; <strong style="color:#34d399;">&#x1F3AF; H-003 ETF 12-1 Cross-Sectional Momentum (shadow), CRYPTO seasonal block, COMMODITY HG=F+PL=F</strong></div>
