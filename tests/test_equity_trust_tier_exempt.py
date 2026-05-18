@@ -39,7 +39,9 @@ def _equity_pick(**overrides):
         "id": "eq-1",
         "symbol": "AAPL",
         "asset_class": "EQUITY",
-        "source_system": "alpha_engine",
+        # pm_whale_signals has no matrix_symbol_gates restriction (unlike alpha_engine
+        # which is restricted to USDJPY=X). Tests here target trust-tier logic only.
+        "source_system": "pm_whale_signals",
         "strategy": "alpha_engine_momo_v3",
         "status": "OPEN",
         "direction": "LONG",
