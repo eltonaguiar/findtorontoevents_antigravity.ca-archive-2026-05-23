@@ -317,6 +317,17 @@ try:
 except ImportError:
     _HAS_MACRO_OVERLAY = False
 
+# COMMODITY CT=F emission cap (PR-2026-0518-3) — call site at main() ~line 5267
+try:
+    from concentration_cap import (
+        enforce_commodity_ctf_emission_cap as _ctf_emission_cap,
+    )
+
+    _HAS_CTF_CAP = True
+except ImportError:
+    _ctf_emission_cap = None
+    _HAS_CTF_CAP = False
+
 # Unified circuit breaker aggregator
 try:
     from circuit_breaker_aggregator import get_unified_breaker_state

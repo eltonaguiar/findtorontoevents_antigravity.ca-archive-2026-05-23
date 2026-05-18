@@ -47,6 +47,7 @@ jobs:
           PYEOF
 
       - name: Deploy PHP validation scripts to torontoevent.net
+        continue-on-error: true
         env:
           FTP_SERVER: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
           FTP_USER: ${{ secrets.FTPGODADDYUSER }}
@@ -54,25 +55,30 @@ jobs:
         run: |
           echo "=== Deploying Validation Scripts to torontoevent.net ==="
 
-          # Upload dashboard HTML
-          curl -T rapid_validation/dashboard_CLAUDECODE_Feb152026.html \
-              "ftp://$FTP_SERVER/rapid_validation/" \
-              --user "$FTP_USER:$FTP_PASS" \
-              --ftp-create-dirs --insecure || true
+          # Upload dashboard HTML (guard: file is not always present in repo)
+          if [ -f rapid_validation/dashboard_CLAUDECODE_Feb152026.html ]; then
+            curl -T rapid_validation/dashboard_CLAUDECODE_Feb152026.html \
+                "ftp://$FTP_SERVER/rapid_validation/" \
+                --user "$FTP_USER:$FTP_PASS" \
+                --connect-timeout 30 --ftp-create-dirs --insecure || true
+          else
+            echo "SKIP: rapid_validation/dashboard_CLAUDECODE_Feb152026.html not present"
+          fi
 
           # Upload all API PHP files (including new db_config.php)
           for file in rapid_validation/api/*.php; do
               filename=$(basename "$file")
               curl -T "$file" "ftp://$FTP_SERVER/rapid_validation/api/$filename" \
-                  --user "$FTP_USER:$FTP_PASS" --ftp-create-dirs --insecure || true
+                  --user "$FTP_USER:$FTP_PASS" --connect-timeout 30 --ftp-create-dirs --insecure || true
           done
 
           echo " Files deployed to torontoevent.net"
 
       - name: Trigger validation on torontoevent.net server
+        continue-on-error: true
         run: |
           echo "=== Triggering Validation on torontoevent.net ==="
-          RESP=$(curl -s -m 120 "https://torontoevent.net/rapid_validation/api/run_validation.php?key=livetrader2026")
+          RESP=$(curl -s -m 120 --connect-timeout 30 "https://torontoevent.net/rapid_validation/api/run_validation.php?key=livetrader2026" || echo '{"ok":false,"error":"host unreachable"}')
           echo "$RESP" | python3 -c "
           import sys, json
           try:
