@@ -2443,6 +2443,14 @@ MULTI_ASSET_PICKS = Path(__file__).resolve().parent.parent / "multi_asset" / "da
 FOREX_FUTURES_FILE = Path(__file__).resolve().parent.parent / "audit_dashboard" / "data" / "forex_futures_picks.json"
 BOND_SCANNER_FILE = DATA_DIR / "scanner_output" / "active_picks_bond.json"
 
+# ETF pick sources (2026-05-18, M-113): ETF picks have valid TP/SL but were never
+# included in resolve_active_non_crypto() source list → 0 ETF picks ever reached
+# closed_picks.json → ETF PF registry n=0 → ETF appears dead despite WR=61%/PF=2.
+ETF_SECTOR_PICKS_FILE = DATA_DIR / "etf_sector_picks.json"
+ETF_DECAY_PICKS_FILE = DATA_DIR / "etf_decay_picks.json"
+ETF_LEVERAGED_DECAY_FILE = DATA_DIR / "leveraged_etf_decay_picks.json"
+ETF_SCANNER_FILE = DATA_DIR / "scanner_output" / "active_picks_etf.json"
+
 
 def resolve_active_non_crypto(dry_run: bool = False) -> dict:
     """Check active non-crypto picks against live prices for TP/SL hits.
@@ -2457,7 +2465,12 @@ def resolve_active_non_crypto(dry_run: bool = False) -> dict:
 
     # Load active picks from multiple sources
     active_non_crypto = []
-    for source_file in [ACTIVE_PICKS_FILE, MULTI_ASSET_PICKS, FOREX_FUTURES_FILE, BOND_SCANNER_FILE]:
+    for source_file in [
+        ACTIVE_PICKS_FILE, MULTI_ASSET_PICKS, FOREX_FUTURES_FILE, BOND_SCANNER_FILE,
+        # ETF pick files (M-113 2026-05-18): sector / decay / leveraged-decay / scanner
+        ETF_SECTOR_PICKS_FILE, ETF_DECAY_PICKS_FILE,
+        ETF_LEVERAGED_DECAY_FILE, ETF_SCANNER_FILE,
+    ]:
         if not source_file.exists():
             continue
         try:
