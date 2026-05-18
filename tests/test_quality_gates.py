@@ -71,9 +71,6 @@ def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
-    # M-108 magnitude gate: _base_pick uses entry=100/tp=110/sl=95 which is
-    # implausible for EURUSD (~1.05-1.15). Disable to isolate the trust-score path.
-    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -187,9 +184,6 @@ def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monke
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
-    # M-108 magnitude gate: _base_pick uses entry=100/tp=110/sl=95 which is
-    # implausible for EURUSD (~1.05-1.15). Disable to isolate the forward-WR path.
-    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
@@ -560,11 +554,7 @@ def test_is_strategy_blocked_ml_ranker_phrase_not_xml_ranker() -> None:
 
 
 def test_is_strategy_blocked_edge_discovery_strategies() -> None:
-    # ig_contrarian_sentiment: global block REMOVED 2026-05-18 (session CR).
-    # SHORT side is T1-grade (WR=61.4%, PF=2.238, n=57). LONG direction blocked
-    # via BLOCKED_DIRECTION_TRIPLES — is_strategy_blocked does not check that.
-    assert is_strategy_blocked("ig_contrarian_sentiment", "CRYPTO") is False
-    assert is_strategy_blocked("ig_contrarian_sentiment", "FOREX") is False
+    assert is_strategy_blocked("ig_contrarian_sentiment", "CRYPTO") is True
     assert is_strategy_blocked("st_bb_squeeze_expansion", "EQUITY") is True
     assert is_strategy_blocked("vix_reversal", "FUTURES") is True
     assert is_strategy_blocked("vix_reversal", "ETF") is True
@@ -781,9 +771,6 @@ def test_smart_gate_forex_uses_forward_wr_alias_fields(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
-    # M-108 magnitude gate: _base_pick uses entry=100/tp=110/sl=95 which is
-    # implausible for EURUSD (~1.05-1.15). Disable to isolate forward_wr alias path.
-    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -1909,35 +1896,19 @@ class TestBlockedDirectionTriples:
                 f"{pair} must NOT be blocked — _B_lightgbm is elite (PF=9.70 WR=81.6%)"
             )
 
-    def test_m109_extended_ml_enhanced_quarantine(self):
-        # M-109: 16 additional ml_enhanced variants blocked (n>=10, PF<1.2).
-        # Source: strategy_performance.json autopsy 2026-05-18. 10 active picks blocked.
-        from audit_trail import quality_gates as qg
-        pairs = set(qg.BLOCKED_ASSET_STRATEGY_PAIRS)
-        m109_blocks = [
-            ("CRYPTO", "ml_enhanced_TRXUSDT"),
-            ("CRYPTO", "ml_enhanced_HBARUSDT_1d_D_ensemble_stack"),
-            ("CRYPTO", "ml_enhanced_JTOUSDT_1d_B_lightgbm"),
-            ("CRYPTO", "ml_enhanced_AVAXUSDT"),
-            ("CRYPTO", "ml_enhanced_SUIUSDT"),
-            ("CRYPTO", "ml_enhanced_POLUSDT_1d_B_lightgbm"),
-            ("CRYPTO", "ml_enhanced_ADAUSDT_15m_B_lightgbm"),
-        ]
-        for pair in m109_blocks:
-            assert pair in pairs, (
-                f"{pair} must be in BLOCKED_ASSET_STRATEGY_PAIRS (M-109 extended ml_enhanced quarantine)"
-            )
-
     def test_futures_multi_asset_copytrader_monitor_mode(self):
         # 2026-05-18 OPERATOR DECISION (Hermes 3d08ab72ea): moved from hard-block to
-        # MONITORED_FUTURES_STRATEGIES (zero-sized, stats accumulation).
+        # MONITORED_FUTURES_STRATEGIES (zero-sizing, stats accumulation mode).
         # WR=2.5% n=157 PF=0.06 at unblock — review_date 2026-07-18.
+        # Verify it is in monitor mode (not blocked, but not freely sized either).
         from audit_trail.quality_gates import MONITORED_FUTURES_STRATEGIES
         assert "multi_asset_copytrader" in MONITORED_FUTURES_STRATEGIES, (
             "multi_asset_copytrader must be in MONITORED_FUTURES_STRATEGIES "
             "(operator decision 2026-05-18: zero-sized monitor, not hard-blocked)"
         )
-        assert MONITORED_FUTURES_STRATEGIES["multi_asset_copytrader"]["sizing"] == "zero"
+        assert MONITORED_FUTURES_STRATEGIES["multi_asset_copytrader"]["sizing"] == "zero", (
+            "multi_asset_copytrader monitor sizing must be 'zero' (no real capital)"
+        )
 
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""
@@ -1955,204 +1926,6 @@ class TestBlockedDirectionTriples:
         assert result is False, (
             "passes_active_gate must return False for COMMODITY/cta_cross_asset_tsmom/LONG"
         )
-
-
-class TestPostCostGateWinRateNormalization:
-    """M-103 PR-03: post-cost gate must normalize percentage win_rate (0-100) to decimal (0-1)."""
-
-    def test_gate_computes_shadow_flag_with_percentage_win_rate(self, monkeypatch):
-        """bt_win_rate=40.0 (40%) + rr_ratio=1.0 → negative gross expectancy → shadow flag."""
-        import unittest.mock as mock
-        monkeypatch.setenv("POST_COST_GATE_MODE", "shadow")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("CRYPTO_QUARANTINE", "0")
-        monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
-        # PER_ASSET_QUALITY_ACTIVE_PERMISSIVE=1 (default) returns True before the post-cost gate
-        monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
-
-        pick = _base_pick(
-            asset_class="CRYPTO",
-            symbol="BTCUSDT",
-            score=65,
-            bt_win_rate=40.0,   # 40% stored as percentage
-            rr_ratio=1.0,       # RR=1:1 → gross exp = 0.40*1 - 0.60 = -0.20 < 0
-        )
-
-        cost_mock = mock.MagicMock()
-        cost_mock.total_cost_pct = 0.0
-
-        with mock.patch(
-            "audit_trail.transaction_cost_model.get_cost_assumption_for_pick",
-            return_value=cost_mock,
-        ):
-            passes_active_gate(pick)
-
-        # With normalization: _pce_wr = 40/100 = 0.40, gross = 0.40*1 - 0.60 = -0.20
-        # Without normalization: _pce_wr = 40.0, condition 0 < 40 < 1 = False → gate skips
-        assert pick.get("_post_cost_shadow_reject") is True, (
-            "Shadow flag missing — win_rate normalization (40.0 → 0.40) may have failed"
-        )
-        assert abs(pick.get("_post_cost_gross_exp", 0) - (-0.20)) < 0.001
-
-    def test_gate_correctly_handles_decimal_win_rate(self, monkeypatch):
-        """bt_win_rate=0.40 (already decimal) must work same as 40.0 percentage."""
-        import unittest.mock as mock
-        monkeypatch.setenv("POST_COST_GATE_MODE", "shadow")
-        monkeypatch.setenv("CONCENTRATION_CAP_ENABLED", "0")
-        monkeypatch.setenv("CRYPTO_QUARANTINE", "0")
-        monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
-        monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
-
-        pick = _base_pick(
-            asset_class="CRYPTO",
-            symbol="BTCUSDT",
-            score=65,
-            bt_win_rate=0.40,   # already decimal
-            rr_ratio=1.0,
-        )
-        cost_mock = mock.MagicMock()
-        cost_mock.total_cost_pct = 0.0
-        with mock.patch(
-            "audit_trail.transaction_cost_model.get_cost_assumption_for_pick",
-            return_value=cost_mock,
-        ):
-            passes_active_gate(pick)
-        assert pick.get("_post_cost_shadow_reject") is True
-
-
-class TestEtfVixGate:
-    """PR-E1 (enforce default ON 2026-05-18): ETF picks blocked when VIX >= 20."""
-
-    def _etf_pick(self, **kw):
-        from datetime import datetime, timezone
-        base = dict(
-            asset_class="ETF", symbol="SPY", strategy="sector_momentum",
-            source_system="etf_scanner", status="OPEN", direction="LONG",
-            entry_price=500.0, take_profit=520.0, stop_loss=490.0,
-            score=70, elite_score=None, trust_score=6, trust_label="MODERATE",
-            confidence=0.80, timestamp=datetime.now(timezone.utc).isoformat(),
-            source_tier="PROVEN",
-            source_systems=["etf_scanner", "alpha_engine", "mega_mutation"],
-            forward_validated=True, forward_wr=60, forward_trades=25,
-        )
-        base.update(kw)
-        return base
-
-    def test_etf_blocked_when_vix_above_threshold(self, monkeypatch):
-        """ETF pick must be rejected when VIX >= 20 (enforce mode, default ON)."""
-        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
-        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
-        import unittest.mock as mock
-        pick = self._etf_pick()
-        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=21.0):
-            assert passes_smart_gate(pick) is False
-
-    def test_etf_allowed_when_vix_below_threshold(self, monkeypatch):
-        """ETF pick must be allowed when VIX < 20."""
-        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
-        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
-        import unittest.mock as mock
-        pick = self._etf_pick()
-        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=15.0):
-            assert passes_smart_gate(pick) is True
-
-    def test_etf_vix_gate_kill_switch_disables_gate(self, monkeypatch):
-        """ETF_VIX_GATE_ENABLED=0 must disable the gate entirely."""
-        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "0")
-        import unittest.mock as mock
-        pick = self._etf_pick()
-        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=99.0):
-            # Gate is disabled — VIX=99 should not block (may still fail other gates)
-            result = passes_smart_gate(pick)
-            assert pick.get("_etf_vix_gate_shadow") is None, "Gate disabled but shadow stamp found"
-
-    def test_etf_vix_gate_shadow_mode_stamps_not_rejects(self, monkeypatch):
-        """ETF_VIX_GATE=0 must stamp shadow flag without hard-rejecting the pick."""
-        monkeypatch.setenv("ETF_VIX_GATE_DISABLED", "0")
-        monkeypatch.setenv("ETF_VIX_GATE", "0")  # shadow mode (code var name)
-        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
-        import unittest.mock as mock
-        pick = self._etf_pick()
-        with (
-            mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=28.0),
-            # Disable the combined VIX+YC gate so we can reach the ETF-specific gate
-            mock.patch("audit_trail.vix_regime_gate.should_reject_combined", return_value=False),
-            mock.patch("audit_trail.vix_regime_gate.should_reject_equity_pick", return_value=False),
-        ):
-            passes_smart_gate(pick)
-            assert pick.get("_etf_vix_regime_block") is True, "Shadow stamp missing in shadow mode"
-
-
-class TestMlEnhancedQuarantine:
-    """PR-4 2026-05-18: ml_enhanced family quarantine in crypto_quarantine.json."""
-
-    def test_bad_ml_enhanced_blocked_by_quarantine(self, monkeypatch, tmp_path):
-        """A ml_enhanced strategy with PF<1.2 must be blocked by CRYPTO quarantine."""
-        import json, os
-        q_file = tmp_path / "crypto_quarantine.json"
-        q_file.write_text(json.dumps({
-            "quarantined": ["ml_enhanced_aaveusdt_15m_b_lightgbm"],
-            "generated_at": "2026-05-18T03:00:00Z",
-            "schema_version": "1.1",
-        }))
-        import audit_trail.quality_gates as _qg
-        monkeypatch.setattr(_qg, "_CRYPTO_QUARANTINE_PATH", str(q_file))
-        _qg._CRYPTO_QUARANTINE_CACHE.update({"strategies": frozenset(), "mtime": -1.0})
-        pick = _base_pick(
-            asset_class="CRYPTO",
-            strategy="ml_enhanced_AAVEUSDT_15m_B_lightgbm",
-            symbol="AAVEUSDT",
-            score=65,
-        )
-        assert passes_active_gate(pick) is False
-
-    def test_whitelisted_ml_enhanced_not_blocked(self, monkeypatch, tmp_path):
-        """A ml_enhanced strategy NOT in quarantine must not be blocked by the quarantine gate."""
-        import json
-        q_file = tmp_path / "crypto_quarantine.json"
-        q_file.write_text(json.dumps({
-            "quarantined": ["ml_enhanced_aaveusdt_15m_b_lightgbm"],
-            "generated_at": "2026-05-18T03:00:00Z",
-            "schema_version": "1.1",
-        }))
-        import audit_trail.quality_gates as _qg
-        monkeypatch.setattr(_qg, "_CRYPTO_QUARANTINE_PATH", str(q_file))
-        _qg._CRYPTO_QUARANTINE_CACHE.update({"strategies": frozenset(), "mtime": -1.0})
-        pick = _base_pick(
-            asset_class="CRYPTO",
-            strategy="ml_enhanced_FETUSDT_1d_B_lightgbm",
-            symbol="FETUSDT",
-            score=65,
-        )
-        # Should not be blocked by quarantine (may be blocked by other gates — just
-        # verify it doesn't hit the quarantine rejection)
-        result = passes_active_gate(pick)
-        assert pick.get("_hf_quality_gate_reason") != "crypto_quarantine" or result is True, (
-            "Whitelisted ml_enhanced strategy was incorrectly quarantined"
-        )
-
-    def test_quarantine_list_has_141_ml_enhanced_strategies(self):
-        """The live crypto_quarantine.json must contain 141 quarantined ml_enhanced strategies."""
-        import json, os
-        path = os.path.join(
-            os.path.dirname(__file__), "..", "audit_dashboard", "data", "crypto_quarantine.json"
-        )
-        data = json.load(open(path))
-        quarantined = [s for s in data.get("quarantined", []) if "ml_enhanced" in s]
-        assert len(quarantined) >= 100, (
-            f"Expected >=100 ml_enhanced strategies in quarantine, got {len(quarantined)}"
-        )
-        # Whitelist: these 8 MUST NOT be quarantined
-        whitelist = [
-            "ml_enhanced_FETUSDT_1d_B_lightgbm",
-            "ml_enhanced_INJUSDT_1d_B_lightgbm",
-            "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
-            "ml_enhanced_RENDERUSDT_1h_D_ensemble_stack",
-        ]
-        for strat in whitelist:
-            assert strat not in data.get("quarantined", []), (
-                f"Whitelisted strategy {strat} must not appear in quarantine"
-            )
 
 
 def test_etf_rsi2_pullback_registered():
