@@ -1916,6 +1916,21 @@ BLOCKED_SOURCE_SYSTEMS = {
     # "claude_gainer",        # 14.3% WR ÔåÆ inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR ÔåÆ needs confluence filter + symbol-lock mutation
     "multi_asset",  # 231 trades, 45.5% WR, -161% PnL, PF 0.32 (Money-Maker-Ready P0 2026-05-14)
+
+    # FREEBUFF P0 blocklist additions (2026-05-17):
+    # quan_engine_scalp: 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss.
+    # Already in PERMANENTLY_KILLED_STRATEGIES; adding source-system-level block for
+    # defense-in-depth (pipeline checks source_system, not just strategy name).
+    "quan_engine_scalp",
+    # cot_positioning: COT-publication LOOK-AHEAD LEAKAGE. Headline 77-78% WR / PF 4.6 is
+    # an artifact: ~85% of its 134 picks are CT=F (cotton); COT signal uses CFTC data not
+    # available at decision time. Deduped + ex-CT=F: n=20 / WR 30% / PF 0.51 — a loser.
+    # Also in PERMANENTLY_KILLED_STRATEGIES (M-095). Source-system-level block adds
+    # defense-in-depth against any pipeline path that reads source_system directly.
+    "cot_positioning",
+    # futures_momentum: 0% WR on 56 closed, PF 0.00 — KILLED 2026-05-06. Already in
+    # PERMANENTLY_KILLED_STRATEGIES. Source-system-level block for defense-in-depth.
+    "futures_momentum",
 }
 
 # ── REQUIRES_WALKAHEAD_AUDIT (set): Systems flagged for mandatory walk-forward before live use ──
@@ -9574,3 +9589,99 @@ if __name__ == "__main__":
     os.environ.pop("META_LABEL_GATE", None)
     print("-" * 50)
     print("A1 self-test PASSED")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# A9 — Emitter/Resolver Idempotency Guard
+# ═══════════════════════════════════════════════════════════════════════════════
+# 41% of raw closed rows were duplicate re-emissions (pf_registry_2026-05-17).
+# Winners re-emit more than losers, asymmetrically inflating PF/WR/DSR.
+# This gate stamps a deterministic dedup_key on every pick and blocks
+# re-emissions at the admission boundary.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def passes_emitter_dedup_gate(
+    pick: Dict[str, Any],
+    existing_keys: Optional[Set[str]] = None,
+) -> tuple[bool, str, str]:
+    """Return (passes, reason, dedup_key) for a single pick.
+
+    Computes (or reuses) ``pick['dedup_key']`` and rejects the pick if that
+    key is already present in ``existing_keys``.  When ``existing_keys`` is
+    omitted the gate is a no-op (always passes) — this lets callers that only
+    want the side-effect of stamping ``dedup_key`` use the same function.
+
+    The key is a stable hash of
+    ``(asset_class, strategy, symbol, direction, entry_bar, entry_price~2dp)``
+    so two re-emissions of the same signal collapse even when they carry
+    fresh ``id`` values.
+
+    Fail-soft: if ``emitter_dedup`` is missing or crashes, the pick passes
+    and the returned ``dedup_key`` is an empty string.
+    """
+    try:
+        from alpha_engine.emitter_dedup import ensure_dedup_key
+    except Exception:
+        return True, "emitter_dedup_unavailable", ""
+
+    try:
+        key = ensure_dedup_key(pick)
+    except Exception:
+        return True, "dedup_key_compute_failed", ""
+
+    if existing_keys is not None and key and key in existing_keys:
+        return False, f"duplicate_re_emission(dedup_key={key})", key
+
+    return True, "fresh_emission", key
+
+
+def dedup_picks_list(
+    picks: List[Dict[str, Any]], *, label: str = "picks"
+) -> tuple[List[Dict[str, Any]], int, Set[str]]:
+    """Drop duplicate re-emissions from *picks* using deterministic dedup_key.
+
+    Returns ``(deduped_list, blocked_count, seen_keys)``.
+    Stamps ``dedup_key`` on every pick (in place), keeps the FIRST occurrence
+    of each key, and logs an alert when any duplicates are blocked.
+
+    This is the canonical ledger-writer guard: call it immediately before
+    persisting any closed-pick list.
+    """
+    try:
+        from alpha_engine.emitter_dedup import dedup_closed_picks
+    except Exception:
+        logger.warning("[EMITTER_DEDUP] emitter_dedup unavailable — skipping dedup for %s", label)
+        return picks, 0, set()
+
+    deduped, blocked = dedup_closed_picks(picks, label=label)
+    seen: Set[str] = set()
+    for p in deduped:
+        k = p.get("dedup_key", "")
+        if k:
+            seen.add(k)
+    return deduped, blocked, seen
+
+
+# ── Self-test ──
+if __name__ == "__main__" and __import__("sys").argv[-1] == "--a9-self-test":
+    import os
+    os.environ["EMITTER_DEDUP"] = "1"
+    _base = {
+        "asset_class": "CRYPTO", "strategy": "test_strat",
+        "symbol": "BTCUSDT", "direction": "LONG",
+        "entry_time": "2026-05-17T00:00:00Z", "entry_price": 64000.01,
+    }
+    # fresh pick passes
+    _p1 = dict(_base)
+    _ok, _reason, _key = passes_emitter_dedup_gate(_p1)
+    assert _ok and _reason == "fresh_emission" and _key, "fresh pick should pass"
+    assert _p1.get("dedup_key") == _key, "dedup_key should be stamped"
+    # duplicate is blocked
+    _p2 = dict(_base)
+    _p2["id"] = "fresh-id"
+    _ok2, _reason2, _key2 = passes_emitter_dedup_gate(_p2, existing_keys={_key})
+    assert not _ok2 and "duplicate_re_emission" in _reason2, "duplicate should be blocked"
+    # dedup list
+    _d, _b, _s = dedup_picks_list([dict(_base), dict(_base)], label="selftest")
+    assert len(_d) == 1 and _b == 1, "list dedup should drop one"
+    print("A9 self-test PASSED")
