@@ -1737,3 +1737,115 @@ backtests).
 
 Use it verbatim to brief an AI before asking for per-class edge improvements.
 Companion harvest already run: NO_EDGE_BRAINSTORM_CLOUD.MD.
+
+---
+
+## 2026-05-18 — Deep real-money-ready audit prompt (logged for later execution)
+
+Operator request — captured as a standing idea (deferred, not yet run). Run as
+a full `/money-maker-readyv2` pass when prioritized:
+
+> Refer data-science / obsidian skills + others. Research recent .MDs that
+> publish performance of active/closed picks per asset class on
+> findtorontoevents.ca/audit. Find the baseline data store —
+> mysql.50webs.com `ejaguiar1_stocks` + `ejaguiar1_backtests` (creds via env
+> vars DB_PASS_STOCKS / DB_PASS_BACKTESTS — never hardcode/paste), plus the
+> GitHub Actions jobs that feed it.
+>
+> 1. Pick traceability — is there a solid way to trace each pick and its
+>    methodology end-to-end? Get that critiqued.
+> 2. Missed-gainers check — pull "top crypto gainers by day", check if the
+>    system missed them and why. Repeat per asset class.
+> 3. Real-money-ready verdict — deep analysis of whether the system(s) can
+>    stop backtesting and take real capital. Research the exact stats that
+>    must pass (deflated Sharpe, PBO/CSCV, White Reality Check, CPCV,
+>    net-of-cost capacity-aware, pre-registered hypothesis, economic prior).
+> 4. If not ready (likely): how to improve per asset class. Mistakes? What
+>    would a quant / hedge-fund manager say to do? What does the DB / strategy
+>    pool say? Any obvious free datasets / strategies missing?
+> 5. Any asset class performing worse than a coin flip where the issue is
+>    findable? Any corrupt/wrong DB data where filtering one thing makes
+>    profit great? Any consistent filter set (FWD WR, score, etc.) that would
+>    have been reliably profitable?
+>
+> Cross-reference: `reports/ROADMAP_TO_EDGE_2026-05-18.md` (swarm-reviewed:
+> 5–8% odds of HF-grade edge on current infra), `reports/pf_registry_*.md`
+> (canonical policy-clean ledger), `reports/EQUITY_VERDICT_FINAL_2026-05-18.md`.
+> Prior state: 8 harness kills, no canonical edge. The genuinely-new analysis
+> not yet done = the magic-filter hunt (mine
+> `pf_registry.json::by_asset_class_strategy_symbol/date` for any PF≥1.5,
+> n≥30 slice) and the missed-gainers gap.
+
+Status: PENDING. Owner: unassigned. Note for executor — the `pf_registry.json`
+strategy/symbol/date views are the fastest canonical path to the filter hunt;
+do NOT re-derive from raw `closed_picks.json` (unit-mismatch trap).
+
+---
+
+## 2026-05-18 — Reusable session-handoff & edge-harvest prompts
+
+Operator-supplied prompts, logged for reuse in future sessions.
+
+### Prompt A — session handoff (CHATBIBLE + summary docs)
+
+> Once done, use the protocol in `CHATBIBLE.MD` to summarize your changes, and
+> drop your chat transcript summary to a .MD, plus a .MD summarizing your
+> accomplishments and future steps — for this session and for future sessions
+> — especially: how can we get findtorontoevents.ca/audit to be a world-class
+> prediction system across all asset classes? How many weeks / months / years
+> away are we? What speeds it up — more symbols? more strategies? more
+> research? more bug fixes? more DB analysis?
+
+### Prompt B — multi-AI edge harvest
+
+> If you have no other action items, use subagents and consult other AIs and/or
+> the agent swarm. Harvest ideas on how to actually get to safe + profitable
+> per asset class. Exhaust all API keys, trying every model family per key
+> (use any Windows environment variable). Heavily use `grok -p` (correct cwd
+> `/tmp`, `--no-alt-screen --output-format json`) for fast second opinions.
+> Use subagents as needed.
+
+### Prompt C — magic-filter hunt (recommended, not yet run)
+
+> Mine `audit_dashboard/data/pf_registry.json` views
+> `by_asset_class_strategy_symbol` / `_strategy_date` / `_strategy_policy_clean_net`
+> for ANY slice with PF≥1.5 and n≥30 — a regime / symbol / time-of-day / score
+> bucket / FWD-WR bucket that is consistently profitable. Conversely, find any
+> corrupt-data cohort whose removal flips a class from sub-1.0 PF to positive.
+> Do NOT re-derive from raw `closed_picks.json` (pnl_pct unit-mismatch trap).
+
+### Prompt D — pick traceability audit (recommended, not yet run)
+
+> For one pick per asset class on findtorontoevents.ca/audit, trace it
+> end-to-end: which source emitted it, which gates it passed/failed, why it is
+> or is not in Smart Picks / High Conviction / Money Ready. Critique whether
+> the methodology is sound and reproducible. Then check "top crypto gainers by
+> day" — did the system miss them, and why? Repeat per asset class.
+
+Status: Prompts A + B executed 2026-05-18 (see reports/EDGE_HARVEST_2026-05-18.md,
+CLAUDE_DESKTOP1_*_2026-05-18_0213EST.MD). Prompts C + D PENDING.
+
+---
+
+## 2026-05-18 — Vet the master plan + codify all /audit frontend paths
+
+Idea / task (verbatim):
+
+> Vet your suggested action plan: ask our other AIs extensively (ollama cloud
+> models, X_AI/Grok, kimi code, DeepSeek). Run a multi-phase debate where the
+> AIs double-check the plan. Give them a STRONG prerequisite so they don't have
+> to dig into our database — be explicit about which DB tables / JSON files /
+> filters matter.
+>
+> Codify / log ALL paths under findtorontoevents.ca/audit front-end — every
+> "button" and every "tab": Smart Picks button vs Smart Picks tab, High
+> Conviction picks button, Money Ready, all tabs/buttons. Fact-check each, and
+> get the manifest auto-updated at least every 24 hours.
+>
+> Then double-check performance per asset class when applying each of these
+> buttons, and also the "?Guide" concepts.
+
+Plan being vetted: reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md (measurement-
+first, 6-phase; no asset class money-ready; paper-only sandbox).
+Status: executing 2026-05-18 — see reports/audit_frontend_manifest*, the AI
+debate synthesis, and per-button per-class performance section below.

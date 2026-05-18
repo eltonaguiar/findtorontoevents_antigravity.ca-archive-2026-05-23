@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T10:29:27Z",
+    "last_updated": "2026-05-18T06:19:15Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -511,6 +511,28 @@
       "session": "session-x-2026-05-17",
       "id": "crypto-sizing-policy-2026-05-17",
       "body": "CRYPTO sizing: 25% fractional Kelly (~14.25% risk budget) for first 30 days of live forward validation. Start with ml_enhanced_RENDERUSDT and ml_enhanced_DYDXUSDT. Full Kelly=57.3%. Swarm grade A."
+    },
+    {
+      "id": "kilo-fork2-do-not-merge-20260518",
+      "what": "kilo Fork-2 modules options_flow.py + onchain_crypto.py: DO NOT MERGE",
+      "rationale": "6-agent vetting: gamma math bug, dead skew fn, never call edge harness, banned-signal rebuild, TX-volume proxy mislabeled as on-chain, zero tests. kilo 8-kill no-edge conclusion is honest+verified. See reports/kilo_fork2_vetting_2026_05_18.md",
+      "made_by": "unknown",
+      "made_at": "2026-05-18T06:12:02Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "fork2-edge-hunt-closed-20260518",
+      "what": "Fork 2 new-signal edge hunt closed 0/3 - do NOT re-test H-006/H-007/H-008",
+      "rationale": "All 3 cloud-harvest hypotheses cleanly REJECTED (sign-unstable) on deep samples; next edge work is H-009/H-010/H-011 pre-registration per reports/PATH_TO_PROVEN_EDGE_2026-05-18.md",
+      "made_by": "unknown",
+      "made_at": "2026-05-18T06:19:15Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -1046,6 +1068,31 @@
         "strategy",
         "ci",
         "runners"
+      ]
+    },
+    {
+      "id": "f221276fd812",
+      "lesson": "audit-pick-flow skill + 3 live MySQL audit-trail tables (at_pick_flow_daily nightly rollup event ev_pick_flow_daily_rollup, at_pick_audit_trail opt-in writer pending, at_job_log) shipped 2026-05-18. Per-week funnel: CRYPTO 95% of volume sub-floor WR~33% PF 0.17-0.41; non-crypto unresolved (pnl_pct=0.0 placeholder). MASTER_ENHANCEMENT_PLAN_2026_05_18 supersedes the false-MONEY_READY MASTER_ACTION_PLAN drafts. No asset class money-ready, paper-only.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-18T06:12:01Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline",
+        "audit",
+        "no-edge"
+      ]
+    },
+    {
+      "id": "23ee92bf76d4",
+      "lesson": "consult-grok skill created+verified 2026-05-18 (repo .claude/skills/consult-grok); 8 global-only skills vendored into repo. Fork 2 P1/P2 landed: research_bond_continuous() H-008 continuous-position variant + tools/funding_rate_collector.py. Fork 2 edge hunt CLOSED 0/3 - H-006/H-007/H-008 all cleanly REJECTED sign-unstable. Commits to main: 5b6350be, 4a833c62, be3aa558.",
+      "context": "Claude Desktop 3 session",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-18T06:19:15Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline",
+        "protocol"
       ]
     }
   ],

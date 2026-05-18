@@ -1306,7 +1306,7 @@ a:hover { text-decoration: underline; }
   <button id="btn-smart-picks" onclick="applySmartPicks()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(245,158,11,0.4);margin-left:4px" title="Smart Picks: filters active picks against the live curated feed (smart_picks_feed). Closed-pick analysis shows the underlying confluence/score fields are missing from most historical records, so the Smart Picks filter cannot be verified as an edge on closed data. Use it as a live signal overlay, not as a standalone edge filter.">&#x1F9E0; SMART PICKS</button>
   <button id="btn-verified-alpha" style="background:linear-gradient(135deg,#22d3ee,#0ea5e9);color:#04111f;border:none;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 0 12px rgba(34,211,238,0.25);margin-left:4px" title="Filter Active Picks down to verified prediction-market and auditable pro-trader rows.">Verified Alpha</button>
   <button id="btn-conviction-picks-hero" type="button" style="background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 18px rgba(168,85,247,0.5),0 0 40px rgba(236,72,153,0.2);margin-left:6px;letter-spacing:0.5px;animation:pulse-glow 2s infinite" title="RECOMMENDED (all asset classes): Applies hc_filter.js gates + stamped S/A/B tier path. Does not restrict to crypto — Asset filter stays All. Purple row highlight = legacy elite crypto symbol+strategy overlay.">&#x1F525; HIGH CONVICTION &#x2B50;</button>
-  <button id="btn-money-ready" type="button" onclick="applyMoneyReady()" style="background:linear-gradient(135deg,#facc15,#22c55e);color:#04111f;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 22px rgba(250,204,21,0.55),0 0 50px rgba(34,197,94,0.25);margin-left:6px;letter-spacing:0.5px;animation:pulse-money 2.5s infinite" title="MONEY READY filter — classes with DSR-verified edge per money_ready_verdict.py: CRYPTO (PF=2.66 WR=69% n=475) and COMMODITY (PF=2.28 WR=60% n=354) are MONEY_READY as of 2026-05-17. EQUITY is WATCH (PF=1.97 WR=53% n=240). Only picks from MONEY_READY sleeves pass; score &ge;60 required. DSR&ge;0.95 per Lopez de Prado AFML eq 14.5. Updated 2026-05-18.">&#x1F4B0; MONEY READY &#x1F451;</button>
+  <button id="btn-money-ready" type="button" onclick="applyMoneyReady()" style="background:linear-gradient(135deg,#facc15,#22c55e);color:#04111f;border:none;border-radius:8px;padding:8px 20px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 0 22px rgba(250,204,21,0.55),0 0 50px rgba(34,197,94,0.25);margin-left:6px;letter-spacing:0.5px;animation:pulse-money 2.5s infinite" title="MONEY READY filter — shows only picks where money_ready_verdict=MONEY_READY (edge_stability_harness eff&ge;0.30, same sign, &ge;3/5 OOS windows). As of 2026-05-18: 0/8 signal families have passed the harness — this filter may return no picks. That is the accurate result. Research sandbox posture: no directional real-money sizing until harness admission. Updated 2026-05-18.">&#x1F4B0; MONEY READY &#x1F451;</button>
   <span id="pending-spa-badge" style="display:none;margin-left:6px;background:rgba(251,146,60,0.15);border:1px solid rgba(251,146,60,0.5);border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;color:#fb923c;cursor:help;vertical-align:middle" title="Pre-SPA Early Warnings: strategies with 5 ≤ n &lt; 20 resolved picks showing WR &lt; 25%. Below SPA testability threshold but accumulating loss history. See tools/pending_spa_scan.py for details.">&#x26A0; <span id="pending-spa-alert-count">0</span> Pre-SPA Alert<span id="pending-spa-alert-plural">s</span> &mdash; <span id="pending-spa-count">0</span> pending</span>
   <script>
   (function(){
@@ -4819,6 +4819,7 @@ function resetPickFilters() {
   window._verifiedAlphaFilter = false;
   window._convictionOnlyFilter = false;
   window._xiaomiMimoEntryFilter = false;
+  window._moneyReadyFilter = false;
   window._showTpHitPicks = false;
   window._showAllPicks = false;
   window._tradeWorthyFilter = false;
@@ -4883,7 +4884,7 @@ function renderSummary() {
   const purgedCount = cm.purged_count || 0;
   const f = typeof getFilters === 'function' ? getFilters() : {};
   const scoreTierVal = (el('f-score-tier') || {}).value || '';
-  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._convictionOnlyFilter || window._xiaomiMimoEntryFilter || scoreTierVal;
+  const hasFilters = f.asset || f.system || f.status || f.dir || f.search || f.pnl || f.conf || f.age || f.tpRem || f.conflicts || window._scoreGateFilter || window._verifiedAlphaFilter || window._convictionOnlyFilter || window._xiaomiMimoEntryFilter || window._moneyReadyFilter || scoreTierVal;
   const showFilterIndicator = hasFilters || !trustBookNarrowed();
 
   // When filters active, recompute stats from filtered picks
@@ -4932,6 +4933,11 @@ function renderSummary() {
   if (window._xiaomiMimoEntryFilter) {
     activePicks = activePicks.filter(passesXiaomiMimoEntryPick);
     closedPicks = closedPicks.filter(passesXiaomiMimoEntryPick);
+  }
+  if (window._moneyReadyFilter) {
+    const _mrPred = p => (p.money_ready_verdict || '').toUpperCase() === 'MONEY_READY';
+    activePicks = activePicks.filter(_mrPred);
+    closedPicks = closedPicks.filter(_mrPred);
   }
 
   let smartRows = (D.picks?.smart_picks || []).slice();
@@ -5503,6 +5509,7 @@ function renderSummary() {
       if (window._verifiedAlphaFilter) tags.push('<span class="filter-tag" style="background:#22d3ee;color:#04111f">Verified Alpha</span>');
       if (window._convictionOnlyFilter) tags.push('<span class="filter-tag" style="background:#a855f7;color:#fff">High conviction</span>');
       if (window._xiaomiMimoEntryFilter) tags.push('<span class="filter-tag" style="background:#334155;color:#e2e8f0">Mimo entry QC</span>');
+      if (window._moneyReadyFilter) tags.push('<span class="filter-tag" style="background:linear-gradient(135deg,#facc15,#22c55e);color:#04111f;font-weight:800">&#x1F4B0; Money Ready</span>');
       if (f.timeframe) tags.push('<span class="filter-tag">TF=' + f.timeframe + '</span>');
       if (f.asset) tags.push('<span class="filter-tag">' + f.asset + '</span>');
       if (f.system) tags.push('<span class="filter-tag">' + f.system.replace(/_/g,' ') + '</span>');
@@ -9720,6 +9727,9 @@ function renderPicks() {
   if (window._xiaomiMimoEntryFilter) {
     activePicks = activePicks.filter(passesXiaomiMimoEntryPick);
   }
+  if (window._moneyReadyFilter) {
+    activePicks = activePicks.filter(p => (p.money_ready_verdict || '').toUpperCase() === 'MONEY_READY');
+  }
   // Auto-hide rapid_fire picks with score < 10 (v98.2: 212 picks avg score 8, pure noise)
   // Bypass when _showAllPicks is ON (show all rapid_fire picks including low-score)
   if (!_showAll) {
@@ -12836,6 +12846,21 @@ if (_btnMimo) _btnMimo.addEventListener('click', () => {
   renderPicks();
   renderVerifiedAlpha();
 });
+
+// MONEY READY filter — shows only picks where money_ready_verdict === 'MONEY_READY'.
+// Per MASTER_ENHANCEMENT_PLAN_2026_05_18.md: harness requires eff≥0.30 same sign ≥3/5 OOS windows.
+// Currently 0/8 signal families have passed. Filter may return empty — that is accurate.
+function applyMoneyReady() {
+  resetPickFilters();
+  window._moneyReadyFilter = true;
+  el('f-sort').value = 'score_desc';
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="active"]').classList.add('active');
+  el('tab-active').classList.add('active');
+  renderSummary();
+  renderPicks();
+}
 
 // HIGH CONVICTION — manifest of validated per-asset-class edges (MERCURYPROMPT.md 2026-04-14).
 // This is the source of truth for both the filter and the explainer panel.

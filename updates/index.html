@@ -117,6 +117,36 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — multi-agent session roundup (self-validated) -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="multi-agent,session-roundup,ci,actions,strand-b,master-plan,no-edge,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; <strong style="color:#a78bfa;">&#x1F916; Multi-Agent Session Roundup &mdash; Self-Validated</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;">Consolidated changelog for the parallel agent session. Each accomplishment below was <strong>independently validated against git history</strong> before being credited; unverifiable / phantom claims were dropped.</p>
+        <ul>
+          <li><strong>CI / GitHub Actions hardening</strong> &mdash; merged PR #1225 (Gate Config Emit push-race fix), #1228 (10 race-vulnerable workflows routed through <code>safe_commit_push.sh</code>), #1231 (<code>concurrency: cancel-in-progress</code> on 4 push gates). Commits <code>d7c75fa</code>, <code>7ac2425</code>, <code>03ff37a</code>.</li>
+          <li><strong>Audit pick-flow toolkit</strong> &mdash; new <code>audit-pick-flow</code> skill, <code>at_pick_flow_daily</code>/<code>at_pick_audit_trail</code>/<code>at_job_log</code> DB tables + nightly rollup event, per-class case study, and the 6-phase no-edge&rarr;money-ready roadmap. Commit <code>0daa880</code>.</li>
+          <li><strong>STRAND B research sidecars</strong> &mdash; <code>options_flow.py</code> + <code>onchain_crypto.py</code> landed as opt-in sidecars with zero production callers. NOTE: both currently <strong>fail vetting</strong> (math bug, dead code, no harness gate) per <code>reports/kilo_fork2_vetting_2026_05_18.md</code> &mdash; not wired, not trusted.</li>
+          <li><strong>Gates</strong> &mdash; M-098 ETF VIX regime gate (<code>b4cd33e</code>); F-003 FOREX hard-disable rationale documented (<code>d0504803</code>).</li>
+          <li><strong>Master enhancement plan</strong> &mdash; ~20 conflicting plan docs synthesized into one authoritative, priority-ordered plan: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity/tree/main/reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md" style="color:#a78bfa;">reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md</a>.</li>
+        </ul>
+        <p style="margin:8px 0 0;color:#999;">Authoritative posture: research sandbox, paper-only, $0 real capital &mdash; no asset class has passed the edge-stability harness (8 straight kills). The near-term win is a truthful dashboard + data-integrity fixes, not a green tile.</p>
+      </div>
+    </div>
+    <!-- Update: May 18, 2026 — audit-pick-flow skill + DB audit-trail tables + no-edge roadmap -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="audit-pick-flow,pick-flow,gates,db,at-pick-flow-daily,at-pick-audit-trail,case-study,roadmap,money-ready,fork2-vetting,goal-1,feature,documentation" data-category="trading" data-types="feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; <strong style="color:#06b6d4;">&#x1F50D; Audit Pick-Flow Tracing &mdash; Skill, DB Acceleration Layer &amp; No-Edge Roadmap</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;">Shipped a full toolkit to trace <em>any</em> <code>/audit</code> pick from source emitter &rarr; gate stack &rarr; active/closed, and to audit the per-asset-class pick funnel.</p>
+        <ul>
+          <li><strong>New <code>audit-pick-flow</code> skill</strong> &mdash; documents the 7-stage pipeline (EMIT &rarr; INGEST &rarr; ACTIVE/SMART/HC gates &rarr; CONSENSUS &rarr; OUTCOME), every gate with file:line + env kill-switch, and which 8 of 323 <code>ejaguiar1_stocks</code> tables actually matter. Ships <code>trace_pick.py</code> (single-pick flow) and <code>pick_flow_funnel.py</code> (per-class funnel).</li>
+          <li><strong>DB audit-trail acceleration layer (applied live)</strong> &mdash; <code>at_pick_flow_daily</code> (nightly per-class funnel rollup via MySQL event <code>ev_pick_flow_daily_rollup</code>), <code>at_pick_audit_trail</code> (full per-gate PASS/REJECT trace, opt-in writer), <code>at_job_log</code>. A pick-flow audit is now one indexed query instead of a 4-table + 17 MB JSON join.</li>
+          <li><strong>Past-week case study</strong> &mdash; CRYPTO is 95%+ of pick volume and the only class with a real resolved sample (WR ~33%, PF 0.17&ndash;0.41, sub-floor); EQUITY/FOREX/FUTURES/ETF/BOND close to <code>pnl_pct=0.0</code> placeholders (resolver gap); COMMODITY headline is COT-artifact-inflated. Most picks die to <em>plumbing</em> (staleness, no_consensus), not quality gates.</li>
+          <li><strong>No-edge &rarr; money-ready roadmap</strong> &mdash; 6-phase, measurement-first: Phase 0 fix the non-crypto resolver (BLOCKER &mdash; 5 of 6 classes are statistically invisible until then), Phase 1 fix plumbing, Phase 2 per-class triage, Phase 3 harness-gated new-input edge hunt, Phase 4 per-class money-ready promotion gate, Phase 5 UX (incl. the orphaned "Money Ready" button).</li>
+          <li><strong>Fork-2 vetting</strong> &mdash; 6-agent review of peer new-signal modules: <code>options_flow.py</code>/<code>onchain_crypto.py</code> are <strong>not mergeable</strong> (gamma math bug, dead skew function, never call the edge harness, banned-signal rebuild, TX-volume proxy mislabeled as on-chain, zero tests). The peer's 8-kill no-edge research conclusion is honest and verified.</li>
+        </ul>
+        <p style="margin:8px 0 0;color:#999;">Honest status: no asset class is money-ready; the dashboard's job for now is to show that truthfully. Source: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity/tree/main/reports/roadmap_no_edge_to_money_ready_2026_05_18.md" style="color:#06b6d4;">reports/roadmap_no_edge_to_money_ready_2026_05_18.md</a>, <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity/tree/main/reports/audit_pick_flow_case_study_2026_05_18.md" style="color:#06b6d4;">case study</a>.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CK: M-096 CT=F cap, CRYPTO drag investigations, weekly filter -->
     <div class="update-entry" style="--dot-color: #818cf8;" data-tags="m-096,ct-f,concentration-cap,commodity,crypto,super-signals,aggregated-picks,rapid-fire,weekly-filter,kelly-sizing,investigation,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; <strong style="color:#818cf8;">&#x1F6E1; Session CK: M-096 CT=F Cap + CRYPTO Drag Investigations + Weekly Filter</strong></div>
@@ -700,7 +730,7 @@
 
     <!-- Update: May 17, 2026 ~05:40 UTC — M-046/M-047 gates + CRYPTO T1 certification + weekly filter -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="gates,commodity,crypto,equity,vix,kelly,weekly-filter,t1-certification,goal-1,swarm-review" data-category="trading" data-types="feature,documentation">
-      <div class="update-date">May 17, 2026 &mdash; LIVE (updated hourly)</div>
+      <div class="update-date">May 18, 2026 &mdash; LIVE (updated hourly)</div>
       <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
         <p style="margin:0 0 8px;"><strong style="color:#fbbf24;">Session deliverables (autonomous loop, swarm round 5 reviewed):</strong></p>
         <ul style="margin:0 0 10px;padding-left:18px;">
@@ -9664,7 +9694,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 17, 2026 &mdash; 11:36 PM EST | Hourly Portfolio Update
+          May 18, 2026 &mdash; 01:49 AM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -9718,6 +9748,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -10184,7 +10215,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 17, 11:36 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 01:49 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
