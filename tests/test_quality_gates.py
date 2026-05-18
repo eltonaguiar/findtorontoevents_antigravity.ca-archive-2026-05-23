@@ -1896,13 +1896,16 @@ class TestBlockedDirectionTriples:
                 f"{pair} must NOT be blocked — _B_lightgbm is elite (PF=9.70 WR=81.6%)"
             )
 
-    def test_futures_multi_asset_copytrader_both_directions_blocked(self):
-        # 2026-05-17 FUTURES audit: BUY n=147 WR=2.0%, SELL n=56 WR=5.4% — catastrophic.
-        for direction in ("LONG", "SHORT"):
-            assert ("FUTURES", "multi_asset_copytrader", direction) in self._triples(), (
-                f"multi_asset_copytrader {direction} must be blocked for FUTURES "
-                f"(BUY WR=2.0% n=147, SELL WR=5.4% n=56)"
-            )
+    def test_futures_multi_asset_copytrader_monitor_mode(self):
+        # 2026-05-18 OPERATOR DECISION (Hermes 3d08ab72ea): moved from hard-block to
+        # MONITORED_FUTURES_STRATEGIES (zero-sized, stats accumulation).
+        # WR=2.5% n=157 PF=0.06 at unblock — review_date 2026-07-18.
+        from audit_trail.quality_gates import MONITORED_FUTURES_STRATEGIES
+        assert "multi_asset_copytrader" in MONITORED_FUTURES_STRATEGIES, (
+            "multi_asset_copytrader must be in MONITORED_FUTURES_STRATEGIES "
+            "(operator decision 2026-05-18: zero-sized monitor, not hard-blocked)"
+        )
+        assert MONITORED_FUTURES_STRATEGIES["multi_asset_copytrader"]["sizing"] == "zero"
 
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""
