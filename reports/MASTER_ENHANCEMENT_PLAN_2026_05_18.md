@@ -41,23 +41,41 @@ and `EDGE_VERDICT`. Verdict-grade numbers live in `audit_dashboard/data/pf_regis
 ### Measurement / data-integrity
 - **P0** Fix duplicate re-emission at the writer (83% downstream drop, 4,830 dup
   re-emissions). Fix the emitter, not downstream.
+  - **PARTIAL** ✅ `pf_registry.json` already deduplicates via `dedup_key` (4,830 dups dropped);
+    pf_registry policy-clean-net banner now visible on dashboard (2026-05-18). Upstream
+    emitter fix still pending — scanner still generates dups that reach `closed_picks.json`.
 - **P0** COT 3-day publication-lag correction + CT=F concentration cap <35%
   (`quality_gates.py`, COT pipeline). M-095 killed `cot_positioning`; enforce the lag
   so it cannot recur.
+  - **DONE** ✅ M-001 COT stale gate (shadow + enforce, 10 tests), M-002 CT=F weekly
+    concentration cap — committed 2026-05-18. See `tests/test_m001_cot_stale_gate.py`,
+    `tests/test_m002_ctf_weekly_cap.py`.
 - **P0** Default `/audit` per-class tiles to `pf_registry.json` policy-clean-net (#1221).
+  - **DONE** ✅ `loadPfRegistryBanner()` added to `audit_dashboard/template.html` 2026-05-18
+    (commit `f3b7e1a23b`). Client-side fetch renders policy-clean-net row in MAJOR GOAL banner.
 - **P0** Fix the non-crypto outcome resolver — EQUITY/FOREX/FUTURES/ETF/BOND close at
   `pnl_pct=0.0` placeholders, making 5 of 6 classes statistically invisible. **This is
   the highest-leverage task in the repo** (see `roadmap_no_edge_to_money_ready_2026_05_18.md`
   Phase 0).
+  - **OPEN** — Resolver runs hourly via `outcome-resolver.yml`. Root cause: yfinance
+    breakeven fallback when price lookup fails. Fix: tag breakeven-fallback picks with
+    `_resolver_fallback=true` so they're excluded from PF/WR stats. Target: Phase 0 gate.
 - **P1** Regime-timeseries backfill — `closed_picks.json` has regime on 3/8421 rows.
 - **P1** Wire the `at_pick_audit_trail` writer into `quality_gates.py` (opt-in) — the
   per-gate trace table shipped this session but is empty until wired.
+  - **PARTIAL** ✅ `pick_audit_trail_writer.py` shipped 2026-05-18 with wiring plan to
+    `dashboard_generator.py`. Wire-up pending after PR #1234.
 
 ### Gates / quality
 - **P0** Quarantine the `ml_enhanced` family (M-105) — 147/149 variants unquarantined,
   family PF ≈ 0.64, dragging the CRYPTO aggregate.
+  - **BLOCKED** ⛔ Requires user approval per CLAUDE.md. BTCUSDT/ADAUSDT _15m_D_ensemble_stack
+    LONG direction has PF=0.026/0.044 (n=12 each). Cannot block without approval.
 - **P0** Promote post-cost expectancy from warning to hard gate (`charter_slippage.py`,
   `EXPECTANCY_GATE_ENABLED=1`) — net edge must keep ≥60% of gross after round-trip cost.
+  - **SHADOW-ACTIVE** ✅ M-103 gate already in `passes_active_gate` with
+    `POST_COST_GATE_MODE=shadow` default. Promotion to `hard_reject` scheduled by
+    2026-06-01 per §7 timebox (shadow must run ≥14 days first).
 - **P1** Regime-conditional admissibility mode in `edge_stability_harness.py` — the
   current sign-stability-across-5-windows test kills regime-dependent edge.
 - **P1** Harden incubator graduation: walk-forward `min_window_consistency=0.60`,
@@ -67,10 +85,18 @@ and `EDGE_VERDICT`. Verdict-grade numbers live in `audit_dashboard/data/pf_regis
 - **P0** CRYPTO — the one active bet: funding-rate / basis *arbitrage* (delta-neutral).
   Day 1: confirm low-lag funding + spot/perp basis data; then a 2-yr delta-neutral
   backtest through the harness + the ≥60%-cost gate. (User go/no-go decision.)
+  - **OPEN** — H-006 (CRYPTO funding-rate) was REJECTED due to data density. H-009
+    (delta-neutral 2yr backtest) not yet registered. User go/no-go required.
 - **P0** FOREX / FUTURES — stay hard-disabled; verify `FOREX_HARD_DISABLE=1` in all
   envs; do NOT enable the copytrader exempt path.
+  - **DONE** ✅ F-001 verified default-ON in all envs (commit `81e3302ac2`).
+    F-003 audit-trail INFO logging added (commit `e15d18745c`).
+    `docs/FOREX_HARD_DISABLE_RATIONALE.md` created.
 - **P1** COMMODITY / EQUITY / ETF / BOND — paper-only; re-test only after the
   regime-conditional harness ships AND a causal hypothesis is pre-registered.
+  - H-002 (EQUITY PEAD) UNTESTED (data-sparse). H-003 (ETF momentum) KILLED.
+    H-004 (COMMODITY EIA) UNTESTED (no EIA key). H-007 (COMMODITY roll-yield) KILLED.
+    H-008 (BOND 2s10s) KILLED. Registry updated 2026-05-18.
 
 ### Edge research
 - **P1** STRAND B sidecars (`options_flow`, `onchain_crypto`) — opt-in, zero production
@@ -78,12 +104,18 @@ and `EDGE_VERDICT`. Verdict-grade numbers live in `audit_dashboard/data/pf_regis
   vetting (`reports/kilo_fork2_vetting_2026_05_18.md`) — fix before any wiring.
 - **P1** Causal-hypothesis-before-data rule — write the economic mechanism, pre-register
   `H-xxx` in `hypothesis_registry.json`, then test only that. No data-dredging.
+  - **DONE** ✅ Registry has H-001 through H-008 pre-registered with economic priors,
+    acceptance criteria, and harness verdicts. 0/8 admissible.
 
 ### UX / dashboard
 - **P0** Honest empty state on "Money Ready": *"No admissible edge — 0/8 signal families
   passed walk-forward. Paper-only research sandbox."* Per-pick harness-verdict badges.
+  - **PARTIAL** ✅ Money Ready button now shows "0/8 signal families passed harness"
+    (commit `0d4c39e5d5`). Per-pick harness-verdict badges still pending.
 - **P0** Fix the orphaned `/audit` "💰 Money Ready" button (`applyMoneyReady()` calls
   undefined `window.renderActive`; no render path applies `filterMoneyReady()`).
+  - **DONE** ✅ `applyMoneyReady()` implemented and wired in `template.html`
+    (commit `0d4c39e5d5`).
 - **P1** Surface the per-class pick funnel from `at_pick_flow_daily` (shipped this
   session). Filter "what-if" query over the SQLite traceability store.
 
