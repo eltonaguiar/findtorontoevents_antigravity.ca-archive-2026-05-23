@@ -275,31 +275,6 @@
       },
       "banned_check": "NOT funding-rate / fear&greed / RSI / yield-curve / COT - this is on-chain network data, a new input class per the STRAND B mandate.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path. Pre-registered BEFORE backtest logic per M-107."
-    },
-    {
-      "id": "H-017",
-      "asset_class": "CRYPTO",
-      "family": "funding_settlement_liquidation_cascade",
-      "description": "Funding-settlement liquidation cascade. At each 8h perp funding settlement (00:00/08:00/16:00 UTC) over-leveraged positions on the wrong side of funding get squeezed; thin order books around the settlement timestamp produce a brief mechanical price dislocation that reverts. The signal is FORCED FLOW at a known clock time, NOT a funding-rate directional bet. In the 5 min around each settlement, measure price displacement vs the prior 1h VWAP; if displacement > 1.5x recent realized vol AND funding magnitude in its top quartile (heavy one-sided positioning), FADE the displacement: entry at settlement+1min, exit at VWAP reversion or 30-min time stop, +/-20bps hard stop.",
-      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved-pick records (one per settlement-event signal), 14-day windows",
-      "acceptance_criteria": {
-        "eff_floor": 0.3,
-        "min_windows_admissible": 3,
-        "same_sign": true,
-        "cost_survival_min": 0.6,
-        "validation": "edge_stability_harness.is_admissible() imported UNMODIFIED on the full signal-generated record series; purged+embargoed walk-forward; PLUS post-cost gate net edge >= 60% of gross after 30bps crypto round-trip"
-      },
-      "economic_prior": "Perp funding settles every 8h at fixed UTC clock times; positions that cannot pay funding are force-liquidated, and thin books at the settlement minute overshoot then mean-revert. This is a settlement-CLOCK liquidity-event signal. Free-data #4 candidate in reports/DEEP_DIVE_MONEYREADY_2026-05-18.md. A sound prior is NOT an edge; only the harness + cost verdict count.",
-      "status": "UNTESTED",
-      "registered_at": "2026-05-18",
-      "data_sample_lock": "Binance free 1-min klines + /fapi/v1/fundingRate history (settlement timestamps), ~10 USDT-M perps, multi-month span, to be fetched 2026-05-18",
-      "result": {
-        "verdict": "UNTESTED",
-        "reason": "Pre-registered per M-107 BEFORE backtest. Free-data build approved by operator 2026-05-18. tools/c3_funding_settlement_research.py to be run.",
-        "source": "reports/DEEP_DIVE_MONEYREADY_2026-05-18.md"
-      },
-      "banned_check": "NOT H-006/H-012 (those used funding rate as a DIRECTIONAL price predictor / delta-neutral carry). H-017 predicts nothing from the funding RATE direction \u2014 it fades a mechanical liquidity dislocation anchored on the settlement CLOCK TIME. Funding magnitude is used only as a one-sided-positioning gate, not as a direction signal. NOT F&G/RSI, NOT COT, NOT yield-curve.",
-      "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path until it clears the harness."
     }
   ],
   "option3_structure_alpha": [
