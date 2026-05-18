@@ -17,6 +17,29 @@ if str(REPO_ROOT) not in sys.path:
 from cross_pc_protocol.client import ProtocolClient
 
 
+def _discover_gateway() -> tuple[str, str]:
+    """Return (http_base, ws_url) by checking env → GATEWAY_ADDRESS.json → localhost fallback."""
+    env_http = os.environ.get("CHATBIBLE_GATEWAY_HTTP", "").strip()
+    env_ws = os.environ.get("CHATBIBLE_GATEWAY_WS", "").strip()
+    if env_http:
+        ws = env_ws or env_http.replace("http://", "ws://").replace(":8788", ":8787")
+        return env_http, ws
+    addr_file = REPO_ROOT / "GATEWAY_ADDRESS.json"
+    if addr_file.exists():
+        try:
+            data = json.loads(addr_file.read_text(encoding="utf-8"))
+            http = data.get("http_base", "")
+            ws = data.get("ws_url", "")
+            if http:
+                return http, ws or http.replace("http://", "ws://").replace(":8788", ":8787")
+        except Exception:
+            pass
+    return "http://127.0.0.1:8788", "ws://127.0.0.1:8787"
+
+
+_GATEWAY_HTTP, _GATEWAY_WS = _discover_gateway()
+
+
 def _build_payload(args: argparse.Namespace) -> Dict[str, Any]:
     payload: Dict[str, Any] = {
         "command": args.command,
@@ -94,8 +117,8 @@ async def _run(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Freebuff protocol adapter")
     parser.add_argument("--peer-id", required=True)
-    parser.add_argument("--ws-url", default="ws://127.0.0.1:8787")
-    parser.add_argument("--http-base", default="http://127.0.0.1:8788")
+    parser.add_argument("--ws-url", default=_GATEWAY_WS)
+    parser.add_argument("--http-base", default=_GATEWAY_HTTP)
     sub = parser.add_subparsers(dest="mode", required=True)
 
     dispatch_p = sub.add_parser("dispatch")
