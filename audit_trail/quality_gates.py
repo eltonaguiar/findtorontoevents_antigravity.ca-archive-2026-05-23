@@ -2783,6 +2783,10 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "reason": "WR=2% on n=201. Monitor to collect regime-stratified stats for optimization.",
         "review_date": "2026-06-18",
         "sizing": "zero",  # NEVER size for real capital during monitor
+        # Intermediate escalation (swarm recommendation 2026-05-18):
+        # If WR < 10% at review_date, escalate immediately back to BLOCKED
+        # rather than waiting for full graduation criteria (WR≥50%, PF≥1.5).
+        "escalation_wr_floor": 0.10,
     },
     "multi_asset_copytrader": {
         "blocked_since": "2026-05-13",
@@ -2791,6 +2795,7 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "reason": "FUTURES WR=2.5% on n=157. Monitor per-symbol breakdown for optimization.",
         "review_date": "2026-06-18",
         "sizing": "zero",
+        "escalation_wr_floor": 0.10,
     },
 }
 _MONITORED_FUTURES_STRATS_LOWER = {s.lower() for s in MONITORED_FUTURES_STRATEGIES}
@@ -6137,9 +6142,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     symbol = str(pick.get("symbol", "") or "").strip()
     if not symbol:
         logger.debug("Pick rejected: no symbol")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "format_validation", "no_symbol", rule_id="RULE-FMT")
+        except Exception:
+            pass
         return False
     if is_corrupted_outcome_row(pick):
         logger.debug("Pick rejected: known corrupted outcome row")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "format_validation", "corrupted_outcome_row", rule_id="RULE-FMT", pick_values={"symbol": pick.get("symbol")})
+        except Exception:
+            pass
         return False
 
     # Class-wide penny/meme gate (2026-05-15). MEMECOIN had only
@@ -7059,6 +7074,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 "Pick rejected: wf_verdict=FAILING (%s %s) — n=1194 WR=35.6%% PF=0.742",
                 symbol, pick.get("strategy", ""),
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "tier_gate", "wf_verdict=FAILING", rule_id="RULE-TIER", pick_values={"symbol": symbol, "strategy": pick.get("strategy"), "wf_verdict": _wf_norm})
+            except Exception:
+                pass
             return False
 
     # ── Null wf_verdict opt-in block (2026-04-29) ──
@@ -7743,6 +7763,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 "Pick rejected: non-crypto trust_score < %s",
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "confidence_threshold", f"trust_score={trust_score:.0f}<{ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE}", rule_id="RULE-THRESH", pick_values={"symbol": pick.get("symbol"), "trust_score": trust_score})
+            except Exception:
+                pass
             return False
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
@@ -8061,12 +8086,22 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(
                 "Smart gate: vix_yc_regime_combined (EQUITY/ETF; VIX>thr OR YC<thr)"
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", "vix_yc_regime_combined", rule_id="RULE-REGIME", pick_values={"symbol": pick.get("symbol"), "asset_class": pick.get("asset_class")})
+            except Exception:
+                pass
             return False
         if _vix_reject(pick):
             pick["_hf_quality_gate_reason"] = "vix_regime_high_vol"
             logger.debug(
                 "Smart gate: vix_regime_high_vol (EQUITY/ETF pick rejected; VIX > threshold)"
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", "vix_regime_high_vol", rule_id="RULE-REGIME", pick_values={"symbol": pick.get("symbol"), "asset_class": pick.get("asset_class")})
+            except Exception:
+                pass
             return False
     except ImportError:
         # Sidecar module missing — preserve current behavior (no-op)
