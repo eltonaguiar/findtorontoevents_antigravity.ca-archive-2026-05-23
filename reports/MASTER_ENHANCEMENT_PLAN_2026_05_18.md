@@ -85,6 +85,9 @@ and `EDGE_VERDICT`. Verdict-grade numbers live in `audit_dashboard/data/pf_regis
   current sign-stability-across-5-windows test kills regime-dependent edge.
 - **P1** Harden incubator graduation: walk-forward `min_window_consistency=0.60`,
   `n_stability_windows=4`.
+  - **DONE** ✅ `alpha_engine/incubator/ranker.py` hardened 2026-05-18:
+    MIN_TRADES 10→20, MIN_WIN_RATE 0.45→0.50, cross-symbol sign-consistency
+    gate (≥60% of ≥4 symbols must have Sharpe>0). 12/12 tests green.
 
 ### Per-asset-class
 - **P0** CRYPTO — the one active bet: funding-rate / basis *arbitrage* (delta-neutral).
