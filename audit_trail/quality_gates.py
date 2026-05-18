@@ -2133,6 +2133,15 @@ BLOCKED_STRATEGIES = {
     # asset classes are unaffected.
     # Source: reports/edge_improvement_analysis_20260516.md §1.
     ("ema_crossover", "CRYPTO"),
+    # 2026-05-18: seasonal_factor_rotation CRYPTO — three-axis mutation exhausted.
+    # auto_tuner.py: 0/11=0% WR, -1.20% avg_pnl, 100% SL_HIT (fundamentally broken).
+    # short_trade_validator.py: 21% WR on 14 shorts — KILL verdict.
+    # pf_registry policy-clean-net: n=21, PF=0.63 CRYPTO. Raw: n=21, PF=0.69.
+    # Axes: Symbol (WLD/BONK/NEAR/BNB/ATOM/FIL — no winning segment), Direction
+    # (both LONG 0% and SHORT 21% below floor), Timeframe (trending+ranging+transitional
+    # all failing). No viable mutation path. Source: nextgen_strategies.py generates;
+    # auto_tuner 2026-03-xx first flagged; pf_registry 2026-05-18 confirmed negative.
+    ("seasonal_factor_rotation", "CRYPTO"),
 }
 
 
