@@ -19,6 +19,44 @@
 > Real capital stays at $0 until a signal clears `edge_stability_harness.is_admissible()` on
 > the canonical deduped ledger. Treat everything below as a historical draft, not a verdict.
 
+## DEEP-DIVE UPDATE — 2026-05-18 (money-ready fleet, claude-opus-4-7)
+
+Fleet of subagents deep-dived the best + 2nd-best asset class. Full report:
+`reports/DEEP_DIVE_MONEYREADY_2026-05-18.md`.
+
+**Canonical per-class state (policy-clean, net-of-slippage):**
+
+| class | n | PF | WR | testable | verdict |
+|-------|---|----|----|----------|---------|
+| CRYPTO | 1949 | 1.25 | 44.8% | yes (only class with n) | no admissible sub-cohort |
+| COMMODITY | 47 | 2.30 | 61.7% | no (n=47) | **leakage mirage — deprioritize** |
+| EQUITY | 31 | 0.72 | 35.5% | no | failed |
+| FOREX | 288 | 0.18 | 12.8% | no | failed |
+
+- **COMMODITY PF 2.30 is a leakage mirage.** 38/47 picks = CT=F cotton on
+  `scrape_cot_positioning()` — the COT signal M-095 killed, aliased through
+  `multi_asset_copytrader`. Ex-CT=F: 0/10. Do not size.
+- **Hermes "RR≥1.5 + conf≥0.65 → 48.9% WR" filter is rejected** — computed on
+  raw un-deduped `at_raw_picks` + a corrupted `confidence` field (146 CRYPTO
+  rows hold values 15-78, domain 0-1). Bug filed #1241.
+- **Harness bug #1242:** `edge_stability_harness` reads 1 of 32 ledger files.
+- **C-3 / H-017 funding-settlement cascade = REJECTED (kill #9):** sign-unstable
+  across 8 windows + gross edge 1.3bps swamped by 30bps cost.
+
+**Action plan toward money-ready:**
+1. CRYPTO P0: fix corrupted `confidence` field (#1241) + widen harness ledger
+   scope (#1242) — both block honest evaluation.
+2. Build C-2 exchange net-flow cross-sectional spread (H-015) — #1 ranked
+   strategy; structurally repairs the beta-domination defect behind all 9 kills.
+   Blocked on operator CryptoQuant feed (~$30-200/mo).
+3. EQUITY: pre-register + build E-1 PEAD intraday-anchored (H-016); fix
+   non-crypto forward resolution (UNCLAIMED P0).
+4. Let `st_fear_greed_contrarian` accrue to n≈400 over ≥10 weeks, re-harness.
+5. FOREX / FUTURES / BOND: retail-hopeless — no further effort.
+
+**Honest timeline:** real capital stays $0 until a strategy clears
+`is_admissible()` on canonical data with ≥30 forward picks. Per-class odds of
+any single hypothesis passing: 5-8%. This is months, not weeks.
 
 ---
 
