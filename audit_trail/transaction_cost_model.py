@@ -150,6 +150,16 @@ def get_cost_assumption(asset_class: str, symbol: str = "") -> CostAssumption:
     return COST_ASSUMPTIONS.get(bucket, COST_ASSUMPTIONS["EQUITY"])
 
 
+def get_cost_assumption_for_pick(pick: Dict[str, Any]) -> Optional[CostAssumption]:
+    """Get the cost assumption for a pick dict. Returns None on error."""
+    try:
+        ac = str(pick.get("asset_class") or pick.get("category") or "CRYPTO")
+        sym = str(pick.get("symbol") or "")
+        return get_cost_assumption(ac, sym)
+    except Exception:
+        return None
+
+
 def compute_net_pnl(
     gross_pnl_pct: float,
     asset_class: str,

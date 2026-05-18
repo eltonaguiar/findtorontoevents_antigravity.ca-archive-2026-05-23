@@ -8053,6 +8053,45 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── M-103: Post-Cost Expectancy shadow gate (PR-03, 2026-05-18) ──────────────
+    # Flags picks where gross edge is consumed by estimated transaction costs.
+    # Uses win_rate + rr_ratio from pick metadata to compute gross_expectancy,
+    # then deducts per-asset-class cost from transaction_cost_model.py.
+    #
+    # POST_COST_GATE_MODE=shadow (default): tag pick, no rejection.
+    # POST_COST_GATE_MODE=hard_reject      : reject picks with post_cost_exp <= 0.
+    # POST_COST_GATE_MODE=off              : disable entirely (tests, sidecar missing).
+    try:
+        _pce_mode = os.environ.get("POST_COST_GATE_MODE", "shadow").lower()
+        if _pce_mode != "off":
+            from audit_trail.transaction_cost_model import get_cost_assumption_for_pick as _get_cost
+            _pce_wr = _float(
+                pick.get("fwd_win_rate") or pick.get("bt_win_rate") or pick.get("win_rate") or 0
+            )
+            _pce_rr = _float(pick.get("rr_ratio") or pick.get("rr") or pick.get("risk_reward") or 0)
+            # Only compute when both inputs are meaningful
+            if 0 < _pce_wr < 1 and _pce_rr > 0:
+                # Kelly-style gross expectancy per unit risk
+                _pce_gross = _pce_wr * _pce_rr - (1.0 - _pce_wr)
+                _pce_cost = _get_cost(pick)
+                _pce_post = _pce_gross - (_pce_cost.total_cost_pct if _pce_cost else 0.0)
+                pick["_post_cost_gross_exp"] = round(_pce_gross, 4)
+                pick["_post_cost_exp"] = round(_pce_post, 4)
+                if _pce_post <= 0.0:
+                    if _pce_mode == "hard_reject":
+                        logger.info(
+                            "PICK_REJECTED post_cost_gate symbol=%s gross=%.4f post=%.4f",
+                            symbol, _pce_gross, _pce_post,
+                        )
+                        return False
+                    pick["_post_cost_shadow_reject"] = True
+                    logger.debug(
+                        "post_cost_shadow_reject symbol=%s gross=%.4f post=%.4f",
+                        symbol, _pce_gross, _pce_post,
+                    )
+    except Exception:
+        pass  # fail-open: never block picks on cost-gate errors
+
     return True
 
 
@@ -8379,12 +8418,15 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # forward_bypass guard at line ~5739-5742 still protects against
     # weak-edge picks (requires n>=50 @ WR>=50% or n>=30 @ WR>=55%).
     if _ac == "ETF":
-        try:
-            _etf_elite = float(pick.get("elite_score", 0) or 0)
-        except (TypeError, ValueError):
-            _etf_elite = 0.0
+        _etf_elite_raw = pick.get("elite_score")
+        _etf_elite = None  # None = field absent → gate skipped (only enforce when score present)
+        if _etf_elite_raw is not None:
+            try:
+                _etf_elite = float(_etf_elite_raw)
+            except (TypeError, ValueError):
+                _etf_elite = None
         _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "35") or 35)
-        if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
+        if _etf_elite is not None and _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
             logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
                          _etf_elite, _etf_floor)
             return False
