@@ -357,33 +357,5 @@
     "Once a hypothesis is tested and FAILS acceptance criteria, move to archived_failures with failure evidence. Never re-test on the same data sample.",
     "Max 5 active hypotheses per asset class at any time.",
     "H-001 is the only LIVE_TESTING entry - all others require implementation before testing."
-  ],
-  "c2_exchange_flow_spread": [
-    {
-      "id": "H-018",
-      "asset_class": "CRYPTO",
-      "family": "sopr_realized_profit_cross_sectional_spread",
-      "description": "C-2 realized-profit cross-sectional spread. LONG 2 CRYPTO majors with highest SOPR-flush signal (spent-output-profit-ratio dropping — holders capitulating). SHORT 2 with highest realized-profit inflow (coins moving to exchanges at profit → sell pressure incoming). Beta-neutral: both legs equal-dollar sized. Signal: daily Glassnode 'realized_profit' / 'realized_loss' endpoints (NOT raw exchange_flows/netflow — conflates OTC/staking/self-custody, 24h lag). Cross-sectional ranking on 7-day rolling z-score of SOPR change. Universe: BTC, ETH, SOL, BNB, XRP, ADA, AVAX, LINK.",
-      "test_statistic": "walk_forward eff = (mean_sopr_z|WON - mean_sopr_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible()",
-      "acceptance_criteria": {
-        "eff_floor": 0.3,
-        "min_windows_admissible": 3,
-        "same_sign": true,
-        "cost_survival_min": 0.6,
-        "min_window_n": 80,
-        "validation": "edge_stability_harness.is_admissible() UNMODIFIED; full continuous-position resolved series; purged + embargoed walk-forward (5-day embargo); post-cost gate: net edge >= 60% gross after 30bps crypto round-trip. BOTH gates must pass."
-      },
-      "economic_prior": "SOPR > 1: coins moved at profit (sell pressure). SOPR < 1: capitulation bottom. Cross-sectional ranking isolates relative signal from beta. Glassnode realized_profit/realized_loss is the correct construction per swarm correction 2026-05-18. Academic: Checkmate (2021) 'Bitcoin SOPR revisited'; Liu & Tsyvinski (2021 JF) crypto network factors (1-4 week horizon).",
-      "status": "PRE_REGISTERED",
-      "registered_at": "2026-05-18",
-      "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier $29/mo needed for 8-asset coverage. Free tier = BTC+ETH only (insufficient for cross-sectional spread — need 4+ assets). Operator decision required before build. Fallback: CryptoQuant realized_profit_loss (verify free-tier asset coverage).",
-      "swarm_corrections_2026_05_18": [
-        "Do NOT use CryptoQuant exchange_flows/netflow: 24h lag, conflates OTC/staking/self-custody",
-        "Use Glassnode realized_profit / realized_loss or SOPR directly",
-        "Beta-neutrality via equal-dollar sizing both legs, not exchange-flow netting"
-      ],
-      "result": null,
-      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
-    }
   ]
 }
