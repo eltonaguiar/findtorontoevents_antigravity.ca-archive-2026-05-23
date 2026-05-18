@@ -69,6 +69,11 @@ def _num(v):
         return None
 
 
+def _regime(p: dict) -> str:
+    """Market-regime label for a pick, or '' if untagged."""
+    return str(p.get("regime") or p.get("market_regime") or "").strip()
+
+
 def _windows(picks: list[dict], window_days: int) -> list[list[dict]]:
     """Bucket dated picks into consecutive windows, newest = window 0."""
     dated = [(p, _rdate(p)) for p in picks if _rdate(p)]
@@ -132,8 +137,92 @@ def evaluate(field: str, window_days: int = 14) -> dict:
     }
 
 
-def is_admissible(field: str, window_days: int = 14) -> bool:
-    """Gate other code should call before trusting a score to rank/filter."""
+def evaluate_by_regime(field: str, window_days: int = 14) -> dict:
+    """Regime-conditional verdict.
+
+    The plain `evaluate()` requires ONE global sign across all windows, so it
+    structurally REJECTS a regime-dependent edge (positive in risk-on windows,
+    negative in risk-off). Most real edge is regime-conditional. This stratifies
+    resolved picks by their `regime` label and runs the same per-window
+    stability test *inside each regime cohort*: the field is regime-admissible
+    if it is same-sign stable across >= MIN_STABLE_WINDOWS windows within at
+    least one regime.
+
+    Returns verdict DATA_GAP when the ledger is not regime-tagged — the
+    closed-pick ledger must first be backfilled with a `regime` field at each
+    pick's resolve-date (regime_terminal HMM). Until then this is a no-op gate.
+    """
+    tagged = [(p, _regime(p)) for p in _load()]
+    tagged = [(p, rg) for p, rg in tagged if rg]
+    regimes = sorted({rg for _, rg in tagged})
+    if len(regimes) < 2 or len(tagged) < MIN_WINDOW_N:
+        return {
+            "field": field,
+            "mode": "regime",
+            "verdict": "DATA_GAP",
+            "regime_admissible": False,
+            "regimes_found": regimes,
+            "n_tagged": len(tagged),
+            "per_regime": [],
+            "reason": (
+                f"DATA_GAP — only {len(tagged)} resolved picks carry a `regime` "
+                f"label across {len(regimes)} regime(s). Backfill `regime` onto "
+                f"closed_picks.json at resolve-date (regime_terminal HMM) before "
+                f"regime-conditional admissibility can be evaluated."
+            ),
+        }
+    per_regime = []
+    for rg in regimes:
+        cohort = [p for p, r in tagged if r == rg]
+        wins = [w for w in _windows(cohort, window_days) if len(w) >= MIN_WINDOW_N]
+        effs = [{"window": i, "n": len(w), "eff": _window_eff(w, field)}
+                for i, w in enumerate(wins)]
+        scored = [r for r in effs if r["eff"] is not None]
+        strong = [r for r in scored if abs(r["eff"]) >= EFF_MIN]
+        pos = [r for r in strong if r["eff"] > 0]
+        neg = [r for r in strong if r["eff"] < 0]
+        same_sign = pos if len(pos) >= len(neg) else neg
+        adm = len(same_sign) >= MIN_STABLE_WINDOWS and len(same_sign) == len(strong)
+        per_regime.append({
+            "regime": rg,
+            "n": len(cohort),
+            "windows_scored": len(scored),
+            "windows_strong": len(strong),
+            "strong_positive": len(pos),
+            "strong_negative": len(neg),
+            "sign": ("+" if (adm and same_sign and same_sign[0]["eff"] > 0)
+                     else "-" if (adm and same_sign) else "mixed"),
+            "admissible": adm,
+            "per_window_eff": effs,
+        })
+    winners = [r["regime"] for r in per_regime if r["admissible"]]
+    return {
+        "field": field,
+        "mode": "regime",
+        "verdict": "REGIME_ADMISSIBLE" if winners else "REJECTED",
+        "regime_admissible": bool(winners),
+        "admissible_regimes": winners,
+        "regimes_found": regimes,
+        "per_regime": per_regime,
+        "reason": (
+            f"REGIME-ADMISSIBLE within {winners} — stable same-sign separation "
+            f"inside that regime cohort"
+            if winners else
+            f"REJECTED — no regime cohort ({len(regimes)} checked) shows stable "
+            f"same-sign separation"
+        ),
+    }
+
+
+def is_admissible(field: str, window_days: int = 14, regime: bool = False) -> bool:
+    """Gate other code should call before trusting a score to rank/filter.
+
+    regime=True uses regime-conditional admissibility (stable within at least
+    one market regime). Default is the stricter global verdict — unchanged, so
+    every existing caller is unaffected.
+    """
+    if regime:
+        return evaluate_by_regime(field, window_days)["regime_admissible"]
     return evaluate(field, window_days)["admissible"]
 
 
@@ -147,13 +236,34 @@ def main() -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--window-days", type=int, default=14)
     ap.add_argument("--json", dest="as_json", action="store_true")
+    ap.add_argument("--regime", action="store_true",
+                    help="regime-conditional admissibility (stratify by `regime`)")
     args = ap.parse_args()
 
     fields = [args.field] if args.field else list(SCORE_FIELDS)
-    results = [evaluate(f, args.window_days) for f in fields]
+    if args.regime:
+        results = [evaluate_by_regime(f, args.window_days) for f in fields]
+    else:
+        results = [evaluate(f, args.window_days) for f in fields]
 
     if args.as_json:
         print(json.dumps(results, indent=2))
+        return 0
+
+    if args.regime:
+        print(f"# Edge-Stability Harness — REGIME-CONDITIONAL — "
+              f"{args.window_days}-day walk-forward\n")
+        for r in results:
+            print(f"{r['field']:<20} [{r['verdict']:^18}] {r['reason']}")
+            for pr in r.get("per_regime", []):
+                effs = " ".join(
+                    (f"{e['eff']:+.2f}" if e["eff"] is not None else "  n/a")
+                    for e in pr["per_window_eff"])
+                tag = "ADMISSIBLE" if pr["admissible"] else "rejected"
+                print(f"{'':<4}{pr['regime']:<16} n={pr['n']:<5} "
+                      f"[{tag:^10}] effs: {effs}")
+        adm = [r["field"] for r in results if r["regime_admissible"]]
+        print(f"\nREGIME-ADMISSIBLE scores: {adm or 'NONE'}")
         return 0
 
     print(f"# Edge-Stability Harness — {args.window_days}-day walk-forward")
