@@ -2058,11 +2058,7 @@ BLOCKED_STRATEGIES = {
     # Strategies below were scanned from the ~3,500-pick closed ledger (n >= 30).
     # Most: WR < 35% and/or PF < 0.65. Exception: Short-Term Reversal has PF 1.07 but
     # WR 34.2% (blocked on WR / weak edge, not PF).
-    # ig_contrarian_sentiment: UNBLOCKED 2026-05-18 — stale n=33 assessment superseded.
-    # Full ledger n=254: LONG WR=16.8% (n=197) blocked via BLOCKED_ASSET_STRATEGY_PAIRS;
-    # SHORT WR=61.4% PF=2.238 (n=57) is T1-grade and must be allowed through.
-    # See docs/MUTATION_EVIDENCE_direction_flip_2026_05_18.md (three-axis protocol).
-    # ("ig_contrarian_sentiment", None),  # REMOVED — LONG direction block at line ~2761 handles this
+    ("ig_contrarian_sentiment", None),  # 30.3% WR, PF 0.01, n=33 — effectively zero
     ("ML Ranker", None),                # 31.1% WR, PF 0.58, n=45 — inverted ML signal
     ("Short-Term Reversal", None),      # 34.2% WR, PF 1.07, n=38 -- WR < 35% gate
     ("st_bb_squeeze_expansion", None),  # 38.7% WR, PF 0.83, n=31 — net negative
@@ -4849,28 +4845,20 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         score -= 5  # Too few trades to trust
         penalties.append(f"trade_count_thin({_fwd_trades:.0f}):-5")
 
-    # Q4. 100% WR PROVEN COMBO SUPER-BOOST
-    # 15 combos with 100% WR across 141 picks — give massive boost when matched
+    # Q4. 100% WR PROVEN COMBO SUPER-BOOST — DISABLED 2026-05-18
+    # All combos stripped: every "100% WR" entry was a small-sample / placeholder-stat
+    # artifact, none canonical-verified. Dict empty; loop below is a harmless no-op.
     _100WR_COMBOS = {
-        ("ml_crypto_predictor", "FETUSDT", "SHORT"): 25,
-        # st_rsi_momentum_confluence combos REMOVED — strategy killed per PEER_INTEL 2026-04-02 (10% WR, -296% PnL)
-        ("st_fear_greed_contrarian", "XRPUSDT", "LONG"): 15,
-        ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
-        ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
-        ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
+        # ALL combos stripped 2026-05-18: unverified 100%-WR boosts, none in canonical
+        # pf_registry policy-clean-net; st_fear_greed_contrarian is NOT harness-admissible
+        # (one-window fluke per DEEP_DIVE_MONEYREADY_2026-05-18). Dict intentionally empty.
         # ml_enhanced combos REMOVED 2026-05-18 (M-105 / EDGE_VERDICT_2026-05-18):
         # the "100% WR" was a placeholder-stat artifact (near-zero avg_loss),
         # the family is 149 curve-fit per-symbol variants (net PF 0.63), and
         # M-108 magnitude-sanity rejects ml_enhanced FETUSDT (~40% fantasy TP)
         # at emission. Boosting their score contradicts both — do NOT re-add.
-        # aggregated_picks / validate_resolved_picks combos REMOVED 2026-05-18
-        # (BURIED_WINNER_HUNT_2026-05-18 verdict): auditensemble_long PF=38,
-        # vwap_deviation_scalp PF=119, etc. are the SAME near-zero-avg-loss
-        # placeholder-stat artifact pattern as ml_enhanced (M-105). Source is
-        # un-deduped universal_resolved_picks.json with selection bias —
-        # hc_filter_backtest admits "the source-system gate does all the work."
-        # None of these strategies exist in canonical pf_registry.json.
-        # Do NOT re-add without policy-clean-net canonical registry entry.
+        # auditensemble_long/vwap/momentumema etc. also stripped — placeholder-stat
+        # artifacts (PF 38-119 = near-zero avg_loss) flagged by BURIED_WINNER_HUNT.
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
@@ -6172,28 +6160,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on safety gate error
 
-    # ── CRYPTO ADV liquidity gate (2026-05-18, shadow default OFF) ──
-    # Flags CRYPTO picks below $50M 24h ADV (altcoins) / $500M (majors) from
-    # CoinGecko snapshot. Shadow mode: stamps _adv_illiquid=True, no rejection.
-    # Enable hard-reject: CRYPTO_ADV_GATE_ENFORCE=1.
-    # Disable shadow log: CRYPTO_ADV_GATE=0. Fail-open on missing cache.
-    try:
-        if os.environ.get("CRYPTO_ADV_GATE", "1") not in ("0", "false", "FALSE", "False"):
-            _ac_for_adv = str(pick.get("asset_class", "") or "").upper()
-            if _ac_for_adv == "CRYPTO":
-                from alpha_engine.asset_class import is_liquid_crypto as _is_liquid_crypto
-                _adv_ok = _is_liquid_crypto(pick.get("symbol"))
-                if not _adv_ok:
-                    pick["_adv_illiquid"] = True
-                    logger.debug(
-                        "CRYPTO ADV gate SHADOW: illiquid pick %s (below 24h-volume threshold)",
-                        pick.get("symbol", "?"),
-                    )
-                    if os.environ.get("CRYPTO_ADV_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False"):
-                        return False
-    except Exception:
-        pass  # fail-open: ADV gate must never block picks on import/data error
-
     # ── M-108: magnitude-sanity gate (2026-05-18) ──
     # Reject picks whose implied TP/SL move is fantasy for the asset class
     # (e.g. ml_enhanced FETUSDT ~40% TP on a 1-day crypto horizon). Sits
@@ -6214,35 +6180,6 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 return False
     except Exception:
         pass  # fail-open: never block picks on magnitude-gate error
-
-    # ── M-109: RR shadow gate (2026-05-18) ──
-    # Walk-forward harness (tools/edge_stability_harness.py) found risk_reward is
-    # ADMISSIBLE with negative sign (lower RR → better WR). Empirical bucket analysis
-    # across 32 pf_registry source files confirms: RR=1.0 → WR=53.7% (n=445),
-    # RR=2.0 → WR=30.9% (n=5973), RR=3.5 → WR=5.7% (n=35).
-    # Shadow-only by default. Set RR_HIGH_GATE_ENFORCE=1 to hard-reject.
-    # Kill-switch: RR_HIGH_GATE_ENABLED=0
-    try:
-        if os.environ.get("RR_HIGH_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
-            _rr_val = None
-            for _rr_key in ("risk_reward", "rr", "rr_ratio"):
-                _rr_raw = pick.get(_rr_key)
-                if _rr_raw is not None:
-                    try:
-                        _rr_val = float(_rr_raw)
-                        break
-                    except (TypeError, ValueError):
-                        pass
-            if _rr_val is not None and _rr_val > 1.5:
-                pick["_rr_high_flag"] = True
-                pick["_rr_value"] = round(_rr_val, 2)
-                logger.debug(
-                    "RR gate SHADOW: high RR=%.2f for %s/%s",
-                    _rr_val, pick.get("asset_class", "?"), pick.get("symbol", "?"))
-                if os.environ.get("RR_HIGH_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False"):
-                    return False
-    except Exception:
-        pass  # fail-open
 
     # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
     # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /
