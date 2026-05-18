@@ -2694,6 +2694,13 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # super_signals EQUITY (WR=55.7% PF=1.27) retains edge — per-class block only.
     # Unblock when: regime gate implemented + CRYPTO subset PF≥1.5 in n≥50 regime bucket.
     ("CRYPTO", "super_signals"),                            # n=139 WR=33% PF=0.65 MDD=105%
+    # ── 2026-05-18: aggregated_picks CRYPTO — kill criteria met ──
+    # docs/STRATEGY_INVESTIGATION_aggregated_picks_CRYPTO_2026-05-18.md (complete):
+    #   WR=35% PF=0.93 n=106 MDD=39% — both kill criteria met (PF<1, n>=100).
+    # All aggregated_picks CRYPTO are LONG only — no SHORT subset to protect.
+    # aggregated_picks overall n=389 PF=6.90 (other classes healthy) — per-class block only.
+    # Unblock when: aggregator confidence filter tightened + CRYPTO PF≥1.5 on n≥50 re-test.
+    ("CRYPTO", "aggregated_picks"),                         # n=106 WR=35% PF=0.93 MDD=39%
 }
 
 
