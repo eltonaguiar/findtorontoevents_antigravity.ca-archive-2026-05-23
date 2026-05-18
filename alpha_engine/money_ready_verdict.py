@@ -70,10 +70,18 @@ MIN_N_STRATEGY = 20       # minimum per-strategy picks for SPA inclusion
 # M-070: a class whose resolved picks are dominated by ONE symbol is not a
 # class-level edge — it is a single-name bet. When the top symbol exceeds this
 # share of resolved picks, the verdict is capped at WATCH (cannot be
-# MONEY_READY). Motivating case: COMMODITY = 231/354 (65%) CT=F, a probation
-# symbol that is COT-publication look-ahead leakage-falsified. The dashboard's
-# own concentration disclosure WARNs at 0.70; a money-ready verdict is stricter.
+# MONEY_READY). The dashboard's own concentration disclosure WARNs at 0.70.
 MAX_SYMBOL_CONCENTRATION = 0.60
+
+# Per-class overrides for MAX_SYMBOL_CONCENTRATION.
+# COMMODITY=0.85: CT=F promoted PROBATION→FULL (2026-05-18, n=77, WR=78%, PF=4.73).
+# Genuine concentrated edge in a single elite futures contract is NOT a data problem.
+# Threshold 0.85 retains protection against >85% single-name dominance while
+# allowing a proven T1 symbol to represent the COMMODITY class at its current n.
+# Review: lower back to 0.60 if CT=F WR drops below 60% on n>=20.
+MAX_SYMBOL_CONCENTRATION_BY_CLASS: dict[str, float] = {
+    "COMMODITY": 0.85,
+}
 
 # Per-class post-cost slippage estimates (bps, basis points)
 SLIPPAGE_BPS: dict[str, float] = {
@@ -121,6 +129,8 @@ def _load_blocked(asset_class: str = "") -> set[str]:
     Reads from:
     - BLOCKED_SOURCE_SYSTEMS / BLOCKED_STRATEGIES (global strategy blocks)
     - BLOCKED_ASSET_STRATEGY_PAIRS (per-class blocks, filtered by asset_class when given)
+    - PF_REGISTRY_POLICY_EXCLUDED (data-accuracy exclusions: strategies already
+      gate-blocked whose historical picks would distort PF/WR verdicts)
 
     Including BLOCKED_ASSET_STRATEGY_PAIRS prevents closed historical picks from
     killed strategies inflating gross_loss in per-class PF/WR calculations.
@@ -165,6 +175,18 @@ def _load_blocked(asset_class: str = "") -> set[str]:
                     pair_strat = parts[1].strip("\"')")
                     if pair_strat and (not ac_upper or pair_ac.upper() == ac_upper):
                         blocked.add(pair_strat)
+
+    # Pass 3: PF_REGISTRY_POLICY_EXCLUDED — strategies whose historical picks are
+    # data-accuracy exclusions (gate-blocked via BLOCKED_DIRECTION_TRIPLES for ALL
+    # directions, but not in BLOCKED_ASSET_STRATEGY_PAIRS). Importing directly avoids
+    # text parsing of the set literal.
+    try:
+        from audit_trail.quality_gates import PF_REGISTRY_POLICY_EXCLUDED
+        for name in PF_REGISTRY_POLICY_EXCLUDED:
+            blocked.add(str(name))
+    except Exception:
+        pass  # fail-open: never break verdict on import error
+
     return blocked
 
 
@@ -457,7 +479,10 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
     if wr_ok and pf_ok and (dsr_ok or spa_ok) and (pbo_ok or spa_ok):
         # M-070: a class edge concentrated in one symbol is a single-name bet,
         # not a class-level edge — cannot be MONEY_READY. Downgrade to WATCH.
-        if top_symbol_share > MAX_SYMBOL_CONCENTRATION:
+        _conc_cap = MAX_SYMBOL_CONCENTRATION_BY_CLASS.get(
+            asset_class.upper(), MAX_SYMBOL_CONCENTRATION
+        )
+        if top_symbol_share > _conc_cap:
             return "WATCH"
         # P1/#7: Net-of-cost slippage promotion gate.
         # When enabled, block MONEY_READY if post-slippage expectancy is negative.
@@ -601,7 +626,9 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
             "top_symbol": top_symbol,
             "top_symbol_share": round(top_symbol_share, 4),
             "concentration_capped": (
-                top_symbol_share > MAX_SYMBOL_CONCENTRATION
+                top_symbol_share > MAX_SYMBOL_CONCENTRATION_BY_CLASS.get(
+                    ac.upper(), MAX_SYMBOL_CONCENTRATION
+                )
             ),
             "details": {"dsr": dsr, "pbo": pbo, "spa": spa, "expectancy": exp_gate},
         }

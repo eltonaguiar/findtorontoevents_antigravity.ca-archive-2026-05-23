@@ -153,3 +153,38 @@ class TestMoneyReadyVerdict:
         stats = _class_stats(picks)
         # Every gross win is net-negative -> WR collapses to 0.
         assert stats["COMMODITY"]["wr"] == pytest.approx(0.0, abs=0.01)
+
+    def test_commodity_concentration_cap_override_at_85pct(self):
+        # MAX_SYMBOL_CONCENTRATION_BY_CLASS: COMMODITY cap is 0.85, not 0.60.
+        # CT=F at 84% concentration (promoted PROBATION->FULL 2026-05-18)
+        # should NOT cap COMMODITY at WATCH — it is genuine concentrated edge.
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        # 84% CT=F concentration — above global 60% cap but below COMMODITY 85% cap.
+        n_ctf = 84
+        n_other = 16
+        picks_ctf = _make_picks(n_ctf, 0, asset_class="COMMODITY",
+                                strategy="cot_positioning", symbols=["CT=F"],
+                                win_pnl=0.05)
+        picks_other = _make_picks(n_other, 0, asset_class="COMMODITY",
+                                  strategy="cot_positioning", symbols=["GC=F"],
+                                  win_pnl=0.05)
+        picks = picks_ctf + picks_other
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                results = money_ready_verdict()
+        r = results["COMMODITY"]
+        assert r["top_symbol"] == "CT=F"
+        assert r["top_symbol_share"] == pytest.approx(0.84, abs=0.02)
+        # 84% < COMMODITY cap of 85% — must NOT be concentration_capped
+        assert r["concentration_capped"] is False
+
+    def test_pf_registry_policy_excluded_removed_from_load_blocked(self):
+        # PF_REGISTRY_POLICY_EXCLUDED strategies must appear in _load_blocked() output.
+        # This ensures money_ready_verdict excludes cta_replicator (blocked via
+        # BLOCKED_DIRECTION_TRIPLES only) from COMMODITY PF/WR calculations.
+        from alpha_engine.money_ready_verdict import _load_blocked
+        blocked = _load_blocked(asset_class="COMMODITY")
+        # cta_replicator is in PF_REGISTRY_POLICY_EXCLUDED — must be in blocked set.
+        assert "cta_replicator" in blocked, (
+            "cta_replicator must be in _load_blocked(COMMODITY) via PF_REGISTRY_POLICY_EXCLUDED"
+        )
