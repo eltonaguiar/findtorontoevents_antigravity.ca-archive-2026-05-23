@@ -667,11 +667,18 @@ jobs:
         token: ${{ secrets.TOKEN_FOR_PUSH || secrets.GH_PAT || github.token }}
 
     - name: Update custom sports picks (UFC/Tennis/Golf)
+      id: custom_update
       continue-on-error: true
       run: |
         echo "=== Custom Sports Picks Update ==="
         python3 tools/update_custom_sports_picks.py
         echo "Updated custom sports picks at $(date)"
+
+    - name: Surface silent scraper failure
+      if: steps.custom_update.outcome == 'failure'
+      run: |
+        echo "::warning title=custom-sports-update::update_custom_sports_picks.py FAILED — UFC/Tennis/Golf picks did NOT refresh this run. The job is still green only because the scraper step is continue-on-error; treat sports_custom_picks.json as stale until the next successful run."
+        echo "scraper step failed — picks not refreshed"
 
     - name: Commit updated picks
       uses: stefanzweifel/git-auto-commit-action@v5
