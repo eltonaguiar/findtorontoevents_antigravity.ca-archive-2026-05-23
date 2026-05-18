@@ -1779,3 +1779,48 @@ a full `/money-maker-readyv2` pass when prioritized:
 Status: PENDING. Owner: unassigned. Note for executor — the `pf_registry.json`
 strategy/symbol/date views are the fastest canonical path to the filter hunt;
 do NOT re-derive from raw `closed_picks.json` (unit-mismatch trap).
+
+---
+
+## 2026-05-18 — Reusable session-handoff & edge-harvest prompts
+
+Operator-supplied prompts, logged for reuse in future sessions.
+
+### Prompt A — session handoff (CHATBIBLE + summary docs)
+
+> Once done, use the protocol in `CHATBIBLE.MD` to summarize your changes, and
+> drop your chat transcript summary to a .MD, plus a .MD summarizing your
+> accomplishments and future steps — for this session and for future sessions
+> — especially: how can we get findtorontoevents.ca/audit to be a world-class
+> prediction system across all asset classes? How many weeks / months / years
+> away are we? What speeds it up — more symbols? more strategies? more
+> research? more bug fixes? more DB analysis?
+
+### Prompt B — multi-AI edge harvest
+
+> If you have no other action items, use subagents and consult other AIs and/or
+> the agent swarm. Harvest ideas on how to actually get to safe + profitable
+> per asset class. Exhaust all API keys, trying every model family per key
+> (use any Windows environment variable). Heavily use `grok -p` (correct cwd
+> `/tmp`, `--no-alt-screen --output-format json`) for fast second opinions.
+> Use subagents as needed.
+
+### Prompt C — magic-filter hunt (recommended, not yet run)
+
+> Mine `audit_dashboard/data/pf_registry.json` views
+> `by_asset_class_strategy_symbol` / `_strategy_date` / `_strategy_policy_clean_net`
+> for ANY slice with PF≥1.5 and n≥30 — a regime / symbol / time-of-day / score
+> bucket / FWD-WR bucket that is consistently profitable. Conversely, find any
+> corrupt-data cohort whose removal flips a class from sub-1.0 PF to positive.
+> Do NOT re-derive from raw `closed_picks.json` (pnl_pct unit-mismatch trap).
+
+### Prompt D — pick traceability audit (recommended, not yet run)
+
+> For one pick per asset class on findtorontoevents.ca/audit, trace it
+> end-to-end: which source emitted it, which gates it passed/failed, why it is
+> or is not in Smart Picks / High Conviction / Money Ready. Critique whether
+> the methodology is sound and reproducible. Then check "top crypto gainers by
+> day" — did the system miss them, and why? Repeat per asset class.
+
+Status: Prompts A + B executed 2026-05-18 (see reports/EDGE_HARVEST_2026-05-18.md,
+CLAUDE_DESKTOP1_*_2026-05-18_0213EST.MD). Prompts C + D PENDING.
