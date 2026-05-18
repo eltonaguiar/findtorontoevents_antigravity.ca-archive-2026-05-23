@@ -2067,19 +2067,20 @@ class TestEtfVixGate:
             assert pick.get("_etf_vix_gate_shadow") is None, "Gate disabled but shadow stamp found"
 
     def test_etf_vix_gate_shadow_mode_stamps_not_rejects(self, monkeypatch):
-        """ETF_VIX_GATE_ENFORCE=0 must stamp shadow flag without the ETF VIX gate blocking."""
-        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
-        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "0")
+        """ETF_VIX_GATE=0 must stamp shadow flag without hard-rejecting the pick."""
+        monkeypatch.setenv("ETF_VIX_GATE_DISABLED", "0")
+        monkeypatch.setenv("ETF_VIX_GATE", "0")  # shadow mode (code var name)
+        monkeypatch.setenv("ETF_VIX_GATE_THRESHOLD", "25.0")
         import unittest.mock as mock
         pick = self._etf_pick()
         with (
-            mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=25.0),
+            mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=28.0),
             # Disable the combined VIX+YC gate so we can reach the ETF-specific gate
             mock.patch("audit_trail.vix_regime_gate.should_reject_combined", return_value=False),
             mock.patch("audit_trail.vix_regime_gate.should_reject_equity_pick", return_value=False),
         ):
             passes_smart_gate(pick)
-            assert pick.get("_etf_vix_gate_shadow") is True, "Shadow stamp missing in shadow mode"
+            assert pick.get("_etf_vix_regime_block") is True, "Shadow stamp missing in shadow mode"
 
 
 class TestMlEnhancedQuarantine:
