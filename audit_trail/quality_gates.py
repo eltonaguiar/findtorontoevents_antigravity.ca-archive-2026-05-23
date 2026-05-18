@@ -6019,6 +6019,34 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # The sizing layer must respect _sizing_override before allocating capital.
     tag_futures_monitor(pick)
 
+    # ── M-110: Pick Lifecycle Logger — entry scan (fail-soft, 2026-05-18) ──
+    # Assigns a stable pick_id to every pick entering passes_active_gate().
+    # Picks that pass get stage='passed_gate' stamped at function exit.
+    # Picks that are filtered stay in 'scanned' stage (implicit rejection indicator).
+    # FilterTracebackEngine.log_filter() called at major named gate rejections below.
+    _pll_m110 = None
+    _pll_tracer_m110 = None
+    _pll_pick_id_m110 = ""
+    try:
+        from alpha_engine.pick_lifecycle_logger import (
+            get_logger as _pll_get_logger_m110,
+            get_tracer as _pll_get_tracer_m110,
+            PickEvent as _PllPickEvent_m110,
+        )
+        _pll_m110 = _pll_get_logger_m110()
+        _pll_tracer_m110 = _pll_get_tracer_m110()
+        _pll_pick_id_m110 = _pll_m110.log_scan(_PllPickEvent_m110(
+            symbol=str(pick.get("symbol", "") or ""),
+            asset_class=str(pick.get("asset_class", "") or ""),
+            strategy=str(pick.get("strategy", "") or ""),
+            source_system=str(pick.get("source_system", "") or ""),
+            direction=str(pick.get("direction", pick.get("side", "")) or ""),
+            confidence=pick.get("confidence"),
+        ))
+        pick["_pick_lifecycle_id"] = _pll_pick_id_m110
+    except Exception:
+        pass  # fail-soft: lifecycle logging must never affect gate decisions
+
     # ── A1 (2026-05-16 → 2026-05-17): meta-labeler gate (shadow default ON) ──
     # Shadow mode: scores every pick, stamps _meta_label_pwin, appends to log.
     # Enforcement: set META_LABEL_GATE_ENFORCE=1 to reject WOULD_REJECT picks.
@@ -6037,6 +6065,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 pick.get("symbol", "?"),
             )
             pick["_hf_quality_gate_reason"] = "meta_label_reject"
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "meta_label", "meta_label_reject", pick_values={"symbol": pick.get("symbol"), "pwin": _ml_result.get("pwin")})
+            except Exception:
+                pass
             return False
     except Exception:
         pass  # fail-soft: meta_label gate must never affect admission on error
@@ -6161,6 +6194,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 logger.debug(
                     "Pick rejected: BLOCKED_DIRECTION_TRIPLES %s/%s/%s",
                     _dtg_class, _dtg_strat, _dtg_dir)
+                try:
+                    if _pll_tracer_m110 and _pll_pick_id_m110:
+                        _pll_tracer_m110.log_filter(_pll_pick_id_m110, "direction_triples", f"blocked:{_dtg_class}/{_dtg_strat}/{_dtg_dir}", rule_id="RULE-BLOCK", pick_values={"symbol": pick.get("symbol")})
+                except Exception:
+                    pass
                 return False
     except Exception:
         pass  # fail-open: never break admission on this gate
@@ -6803,6 +6841,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             )
             if not _ueps_bypass:
                 logger.debug(f"Pick rejected: blocked symbol {symbol} (data quality issue)")
+                try:
+                    if _pll_tracer_m110 and _pll_pick_id_m110:
+                        _pll_tracer_m110.log_filter(_pll_pick_id_m110, "symbol_blocklist", f"blocked_symbol:{symbol}", rule_id="RULE-BLOCK", pick_values={"symbol": symbol})
+                except Exception:
+                    pass
                 return False
 
     # ── JPY-cross BUY-direction surgical kill (Phase 2-C 6/7 panel, 2026-04-29) ──
@@ -7512,9 +7555,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Hard-block toxic asset×strategy / asset×source combinations (penalties alone are not enough)
     if (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS:
         logger.debug("Pick rejected: blocked asset class + strategy")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "asset_strategy_pairs", f"blocked:{asset_class}/{strategy}", rule_id="RULE-BLOCK", pick_values={"symbol": pick.get("symbol"), "asset_class": asset_class, "strategy": strategy})
+        except Exception:
+            pass
         return False
     if (asset_class, source_sys) in BLOCKED_ASSET_SOURCE_PAIRS:
         logger.debug("Pick rejected: blocked asset class + source system")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "source_system_blocklist", f"blocked:{asset_class}/{source_sys}", rule_id="RULE-BLOCK", pick_values={"symbol": pick.get("symbol"), "source_system": source_sys})
+        except Exception:
+            pass
         return False
 
     # 2026-05-13 NS-C (4-engine swarm UNANIMOUS SHIP) + NS-E (3-of-4 SHIP):
@@ -8714,6 +8767,13 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
                     }) + "\n")
         except Exception:
             pass  # fail-open: logging never blocks
+
+    # M-110: Mark pick as having passed the active gate (lifecycle traceability)
+    try:
+        if _pll_m110 and _pll_pick_id_m110:
+            _pll_m110.transition_stage(_pll_pick_id_m110, "passed_gate")
+    except Exception:
+        pass
 
     return True
 
