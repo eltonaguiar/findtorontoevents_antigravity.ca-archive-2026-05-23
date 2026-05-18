@@ -22,6 +22,7 @@ from alpha_engine import tradingagents_emitter as tae
 def _clear_env(monkeypatch):
     for k in (
         tae.ENV_FLAG, tae.ENV_PROVIDER, tae.ENV_MODEL,
+        tae.ENV_MULTIASSET_PROMPT,
         "TRADINGAGENTS_CONFIDENCE_FLOOR",
         "DEEPSEEK_API_KEY", "DEEPSEEK_API",
         "XAI_API_KEY", "X_AI_KEY",
@@ -459,3 +460,122 @@ def test_debug_raw_env_var_defined():
     """ENV_DEBUG_RAW constant must be present for the debug logging path."""
     assert hasattr(tae, "ENV_DEBUG_RAW"), "ENV_DEBUG_RAW constant missing from emitter"
     assert tae.ENV_DEBUG_RAW == "TRADINGAGENTS_DEBUG_RAW"
+
+
+# ────────────────────────────────────────────────────────────────────────
+# Multi-asset prompt builder (env-gated output-hygiene shadow)
+#
+# These tests cover alpha_engine/prompts/build_system_prompt and the
+# emitter's _resolve_system_prompt wiring. The flag defaults OFF, so the
+# default-OFF assertions are the contract that protects production.
+# ────────────────────────────────────────────────────────────────────────
+
+def test_multiasset_flag_defaults_off():
+    """With no env flag set, _resolve_system_prompt returns the unchanged
+    hardcoded equity SYSTEM_PROMPT — production behavior is identical."""
+    assert tae._multiasset_enabled() is False
+    for ac in ("EQUITY", "CRYPTO", "FOREX", "COMMODITY", "ETF", "BOND"):
+        assert tae._resolve_system_prompt(ac) == tae.SYSTEM_PROMPT
+
+
+def test_build_system_prompt_per_class_is_class_appropriate():
+    """build_system_prompt returns a prompt whose annex matches the asset
+    class — a CRYPTO prompt mentions funding, a BOND prompt mentions duration."""
+    from alpha_engine.prompts import build_system_prompt, supported_asset_classes
+
+    expectations = {
+        "CRYPTO": ("funding", "liquidation"),
+        "EQUITY": ("earnings",),
+        "FOREX": ("session", "swap"),
+        "COMMODITY": ("cot", "roll"),
+        "FUTURES": ("roll", "expiry"),
+        "ETF": ("tracking error", "liquidity"),
+        "BOND": ("duration", "yield-curve"),
+    }
+    for ac in supported_asset_classes():
+        prompt = build_system_prompt(ac)
+        assert prompt.strip(), f"{ac} prompt is empty"
+        # Strict-JSON framing is always prepended.
+        assert prompt.startswith("STRICT MODE")
+        # Base committee rules are always present.
+        assert "decision committee" in prompt.lower()
+        assert '"action"' in prompt
+        # Class-specific annex markers.
+        low = prompt.lower()
+        assert any(tok in low for tok in expectations[ac]), (
+            f"{ac} prompt missing expected annex tokens {expectations[ac]}"
+        )
+
+
+def test_build_system_prompt_distinguishes_crypto_from_equity():
+    """A crypto pick must not get equity-desk framing and vice versa."""
+    from alpha_engine.prompts import build_system_prompt
+
+    crypto = build_system_prompt("CRYPTO")
+    equity = build_system_prompt("EQUITY")
+    assert crypto != equity
+    assert "funding" in crypto.lower()
+    assert "funding" not in equity.lower() or "earnings" in equity.lower()
+    assert "earnings" in equity.lower()
+
+
+def test_build_system_prompt_unknown_class_falls_back_to_equity():
+    """Unknown / empty asset classes resolve to the EQUITY annex rather
+    than erroring — never worse than today's single-prompt baseline."""
+    from alpha_engine.prompts import build_system_prompt
+
+    equity = build_system_prompt("EQUITY")
+    assert build_system_prompt("WIDGETS") == equity
+    assert build_system_prompt("") == equity
+    assert build_system_prompt(None) == equity
+
+
+def test_resolve_system_prompt_uses_builder_when_flag_on(monkeypatch):
+    """With the flag ON, _resolve_system_prompt returns the multi-asset
+    prompt (different from the hardcoded equity SYSTEM_PROMPT for crypto)."""
+    monkeypatch.setenv(tae.ENV_MULTIASSET_PROMPT, "1")
+    assert tae._multiasset_enabled() is True
+    crypto_prompt = tae._resolve_system_prompt("CRYPTO")
+    assert crypto_prompt != tae.SYSTEM_PROMPT
+    assert "funding" in crypto_prompt.lower()
+
+
+def test_resolve_system_prompt_fails_safe_to_hardcoded(monkeypatch):
+    """If build_system_prompt raises, _resolve_system_prompt must fall back
+    to the hardcoded SYSTEM_PROMPT — the emitter never crashes on a
+    packaging error."""
+    monkeypatch.setenv(tae.ENV_MULTIASSET_PROMPT, "1")
+    import alpha_engine.prompts as prompts_mod
+
+    def _boom(_ac):
+        raise FileNotFoundError("simulated missing prompt asset")
+
+    monkeypatch.setattr(prompts_mod, "build_system_prompt", _boom)
+    assert tae._resolve_system_prompt("CRYPTO") == tae.SYSTEM_PROMPT
+
+
+def test_emit_picks_unchanged_with_flag_on(monkeypatch, small_watchlist, tmp_path):
+    """Smoke: with the multi-asset flag ON, emit_picks still produces a
+    schema-compatible payload (the JSON schema is unchanged — hygiene only)."""
+    monkeypatch.setenv(tae.ENV_FLAG, "1")
+    monkeypatch.setenv(tae.ENV_MULTIASSET_PROMPT, "1")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+
+    def stub(*_a, **_kw):
+        return _oai_response(json.dumps({
+            "action": "BUY", "confidence": 0.8,
+            "thesis": "real per-ticker thesis", "rationale": "real rationale here",
+            "time_horizon_days": 21, "target_pct": 10.0, "stop_pct": 5.0,
+        }))
+
+    out_path = tmp_path / "out.json"
+    summary = tae.emit_picks(
+        watchlist_path=small_watchlist, output_path=out_path, http_post=stub,
+    )
+    payload = json.loads(out_path.read_text(encoding="utf-8"))
+    assert summary["emitted"] == 2
+    assert "active_picks" in payload
+    # Schema keys unchanged — no evidence_fields / data_gaps / regime_tag.
+    pick = payload["active_picks"][0]
+    for forbidden in ("evidence_fields", "data_gaps", "regime_tag", "disagreement_score"):
+        assert forbidden not in pick, f"out-of-scope field {forbidden!r} leaked into pick schema"

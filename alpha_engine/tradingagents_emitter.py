@@ -54,6 +54,15 @@ ENV_PROVIDER = "TRADINGAGENTS_PROVIDER"
 ENV_MODEL = "TRADINGAGENTS_MODEL"
 ENV_DEBUG_RAW = "TRADINGAGENTS_DEBUG_RAW"
 
+# Output-hygiene shadow flag (default OFF). When ON, the per-ticker LLM call
+# uses the layered multi-asset prompt from alpha_engine.prompts instead of the
+# hardcoded equity SYSTEM_PROMPT below. This only changes the *framing* of the
+# pick prose (a CRYPTO/FOREX pick stops getting equity-desk wording) — it does
+# NOT change the JSON schema, the parser, gate logic, or predictive power.
+# Not an edge claim. Default OFF so production behavior is unchanged until the
+# operator explicitly flips it.
+ENV_MULTIASSET_PROMPT = "TRADINGAGENTS_MULTIASSET_PROMPT"
+
 DEFAULT_PROVIDER = os.environ.get(ENV_PROVIDER, "deepseek").lower()
 DEFAULT_MODEL = os.environ.get(ENV_MODEL) or None  # None = provider's default
 
@@ -103,6 +112,43 @@ def _user_prompt(ticker: str, asset_class: str, today: str) -> str:
         f"As-of date: {today}\n"
         "Apply your decision committee and respond with the consensus JSON only."
     )
+
+
+def _multiasset_enabled() -> bool:
+    """True when the multi-asset-prompt shadow flag is ON. Default OFF."""
+    return os.environ.get(ENV_MULTIASSET_PROMPT, "0").strip().lower() in (
+        "1", "true", "yes", "on",
+    )
+
+
+def _resolve_system_prompt(asset_class: str) -> str:
+    """Return the system prompt for this ticker's asset class.
+
+    With the shadow flag OFF (default), returns the unchanged hardcoded
+    equity SYSTEM_PROMPT — production behavior is identical to before this
+    module existed.
+
+    With the flag ON, composes a per-asset-class prompt via
+    ``alpha_engine.prompts.build_system_prompt``. FAIL-SAFE: any error while
+    building the multi-asset prompt (missing prompt asset, import failure)
+    falls back to the hardcoded SYSTEM_PROMPT so the emitter never crashes
+    and never silently produces an empty prompt.
+    """
+    if not _multiasset_enabled():
+        return SYSTEM_PROMPT
+    try:
+        from alpha_engine.prompts import build_system_prompt
+        prompt = build_system_prompt(asset_class)
+        if not prompt or not prompt.strip():
+            raise ValueError("build_system_prompt returned empty prompt")
+        return prompt
+    except Exception as e:  # noqa: BLE001 — fail-safe to the known-good prompt
+        logger.warning(
+            "[tradingagents] multi-asset prompt build failed for asset_class=%r "
+            "(%s: %s); falling back to hardcoded equity SYSTEM_PROMPT.",
+            asset_class, type(e).__name__, e,
+        )
+        return SYSTEM_PROMPT
 
 
 # ────────────────────────────────────────────────────────────────────────
@@ -256,7 +302,7 @@ def call_tradingagents(ticker: str, asset_class: str, *, today: str | None = Non
     today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     raw = _post_chat(
         provider or DEFAULT_PROVIDER,
-        SYSTEM_PROMPT,
+        _resolve_system_prompt(asset_class),
         _user_prompt(ticker, asset_class, today),
         model=model or DEFAULT_MODEL,
         max_tokens=600,
@@ -433,6 +479,7 @@ def main(argv: list[str] | None = None) -> int:
 
 __all__ = [
     "ENV_FLAG",
+    "ENV_MULTIASSET_PROMPT",
     "DEFAULT_WATCHLIST",
     "DEFAULT_OUTPUT",
     "is_enabled",
