@@ -222,6 +222,27 @@
       }
     }
   ],
+  "option3_structure_alpha": [
+    {
+      "id": "H-012",
+      "asset_class": "CRYPTO",
+      "family": "perp_funding_rate_arbitrage_delta_neutral",
+      "description": "Delta-neutral perpetual funding-rate arbitrage (basis carry). Hold spot long + short the perpetual (or, when funding is persistently negative, flip to long-perp/short-spot). Position takes ZERO directional view on price - it collects the contractual 8h funding cash flow paid by the crowded side of perp demand. This is STRUCTURE alpha (paid to carry), NOT signal alpha. It is explicitly NOT H-006: H-006 (kill #6) used funding rate as a DIRECTIONAL price predictor; H-012 predicts nothing - it harvests a cash flow and stays delta-neutral. The research question: does the funding collected, NET of all costs (taker fees both legs entry+exit, perp+spot, rebalancing drag, borrow on the short leg, half-spread slippage per leg), exceed zero with a stable sign across walk-forward windows.",
+      "test_statistic": "walk_forward eff on the per-cycle net-carry return series via edge_stability_harness.is_admissible(); plus a cost-survival gate (net carry >= 60% of gross funding collected)",
+      "acceptance_criteria": {
+        "cost_survival_min": 0.60,
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "validation": "TWO gates, BOTH must pass: (a) net carry after all costs leaves >= 60% of gross funding collected; (b) the per-cycle net-carry return series clears tools/edge_stability_harness.py is_admissible() (eff>=0.30, same sign, >=3/5 walk-forward windows)."
+      },
+      "economic_prior": "Funding rate is the contractual payment perp longs pay perp shorts (or vice versa) each 8h to tether the perp to spot. A delta-neutral book that shorts the crowded side is PAID this rate as a structural carry - it provides the financing/liquidity rather than predicting direction. DeepSeek week-1 concrete pick from the strategic-fork cloud swarm (STRATEGIC_FORK_SYNTHESIS_2026-05-18). Highest base rate of the three strategic options (~15-20% realistic). A sound prior is NOT an edge; only the harness verdict + cost-survival gate count.",
+      "status": "REGISTERED - pending backtest",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": "Binance fapi paginated multi-year fundingRate history (BTC/ETH/SOL/BNB/XRP/ADA/AVAX/LINK/DOGE/LTC perps) + perp & spot daily klines, 2+ years, fetched 2026-05-18 via the api_failover chain (Binance fapi mirrors -> Bybit v5 -> OKX).",
+      "result": null
+    }
+  ],
   "archived_failures": [
     {
       "id": "H-005",
