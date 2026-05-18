@@ -187,6 +187,22 @@ def _norm(val, default="UNKNOWN"):
     return s if s else default
 
 
+def _norm_symbol(val, default="UNKNOWN"):
+    """Symbol normalizer for grouping/dedup keys. Collapses the yfinance
+    suffix forms so the SAME instrument is one cohort, not two — fixes the
+    FOREX `EURUSD` vs `EURUSD=X` double-count (2026-05-18, RESOLUTION_PIPELINE
+    _FIX_PLAN). `=X` (forex) and `=F` (futures) are stripped; canonical key is
+    the bare upper-case root.
+    """
+    s = _norm(val, default)
+    if s == default:
+        return s
+    s = s.upper()
+    if s.endswith("=X") or s.endswith("=F"):
+        s = s[:-2]
+    return s or default
+
+
 def _trade_date(row) -> str:
     """Best-effort trade (entry) date as YYYY-MM-DD.
 
@@ -317,7 +333,7 @@ def classify_rows(rows):
         ep_key = round(ep, ENTRY_PRICE_ROUND) if ep is not None else None
         key = (
             _strategy(r),
-            _norm(r.get("symbol")),
+            _norm_symbol(r.get("symbol")),
             _norm(r.get("direction")),
             _trade_date(r),
             ep_key,
@@ -413,7 +429,7 @@ def aggregate(kept_rows, net: bool = False):
     for r in kept_rows:
         ac = _asset_class(r)
         strat = _strategy(r)
-        sym = _norm(r.get("symbol"))
+        sym = _norm_symbol(r.get("symbol"))
         td = _trade_date(r)
         pnl = _net_pnl(r["_pnl_pct"], ac) if net else r["_pnl_pct"]
 
