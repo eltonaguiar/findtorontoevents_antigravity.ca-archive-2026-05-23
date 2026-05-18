@@ -57,6 +57,7 @@ try:
         etf_trend_following,
         etf_faber_tactical,
         etf_rsi2_pullback,
+        etf_sector_dual_momentum,
     )
 except ImportError:
     from etf_strategies import (
@@ -66,6 +67,7 @@ except ImportError:
         etf_trend_following,
         etf_faber_tactical,
         etf_rsi2_pullback,
+        etf_sector_dual_momentum,
     )
 
 # Optional: yfinance for data fetching
@@ -91,6 +93,9 @@ STRATEGIES = [
     ("etf_trend_following", etf_trend_following),
     ("etf_faber_tactical", etf_faber_tactical),
     ("etf_rsi2_pullback", etf_rsi2_pullback),
+    # E-002 (2026-05-18): Antonacci dual momentum — absolute + relative vs SPY
+    # Academic basis: Antonacci (2014) — 75%+ winning months, Sharpe ~0.95
+    ("etf_sector_dual_momentum", etf_sector_dual_momentum),
 ]
 
 # Last-run data-fetch diagnostics. Populated by run_etf_scanner() so the CLI

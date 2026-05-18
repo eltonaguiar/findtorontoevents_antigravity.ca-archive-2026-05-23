@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from config import ETF_SYMBOLS, BOND_SYMBOLS, CATEGORY_RISK
+from config import ETF_SYMBOLS, BOND_SYMBOLS, SECTOR_ETFS, CATEGORY_RISK
 from indicators import sma, ema, rsi, atr, adx, macd, zscore, volume_ratio
 
 
@@ -722,6 +722,131 @@ def etf_rsi2_pullback(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# STRATEGY 7: Antonacci Sector Dual Momentum (E-002, 2026-05-18)
+# ---------------------------------------------------------------------------
+# Gary Antonacci "Dual Momentum Investing" (2014) applied to SPDR sector ETFs.
+# Absolute momentum: sector 12-month return > 0 (positive trend vs cash).
+# Relative momentum: sector outperforms SPY on 12-month return.
+# Both conditions required → LONG. Neither met → hold cash (no pick).
+# Academic edge: Antonacci reports >75% winning months in back-tests; Faber
+# replication (2015) shows sector dual momentum Sharpe ~0.95 vs SPY ~0.43.
+def etf_sector_dual_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Antonacci dual-momentum sector ETF scanner (absolute + relative).
+
+    Universe: SECTOR_ETFS from config (XLK/XLF/XLE/XLI/XLU/XLP/XLB/XLRE/XLV/XLY/XLC).
+    Benchmark: SPY.
+    Lookback: 12-month (252 trading days), with 1-month (21-day) lag to avoid reversal.
+    Filter: sector must beat SPY AND have positive absolute momentum.
+    Top 3 qualifying sectors → BUY signals.
+
+    Enable with ETF_DUAL_MOM_ENABLED=1 (default ON).
+    """
+    import os as _os
+    if _os.getenv("ETF_DUAL_MOM_ENABLED", "1").strip().lower() in ("0", "false", "no", "off"):
+        return []
+
+    spy_df = data.get("SPY")
+    if spy_df is None or len(spy_df) < 253:
+        return []
+
+    spy_close = spy_df["Close"] if "Close" in spy_df.columns else spy_df.iloc[:, 0]
+    if isinstance(spy_close, pd.DataFrame):
+        spy_close = spy_close.iloc[:, 0]
+    spy_close = spy_close.squeeze()
+    if len(spy_close) < 253 or pd.isna(float(spy_close.iloc[-1])):
+        return []
+
+    # SPY 12-month return (with 1-month lag: compare month[0] vs month[-12], exclude last month)
+    spy_ret_12m = float(spy_close.iloc[-22] / spy_close.iloc[-253] - 1) if len(spy_close) >= 253 else 0.0
+
+    qualifying: list[tuple[float, str, float, float, pd.DataFrame]] = []
+
+    for symbol in SECTOR_ETFS:
+        df = data.get(symbol)
+        if df is None or len(df) < 253:
+            continue
+
+        close = df["Close"] if "Close" in df.columns else df.iloc[:, 0]
+        if isinstance(close, pd.DataFrame):
+            close = close.iloc[:, 0]
+        close = close.squeeze()
+        if pd.isna(float(close.iloc[-1])) or float(close.iloc[-1]) <= 0:
+            continue
+
+        # 12-month return with 1-month lag (Antonacci standard)
+        ret_12m = float(close.iloc[-22] / close.iloc[-253] - 1)
+        # 3-month momentum for ranking tie-breaker
+        ret_3m = float(close.iloc[-1] / close.iloc[-63] - 1) if len(close) >= 63 else 0.0
+
+        # Dual momentum conditions
+        absolute_ok = ret_12m > 0.0          # beats cash (positive trend)
+        relative_ok = ret_12m > spy_ret_12m  # beats SPY
+
+        if not (absolute_ok and relative_ok):
+            continue
+
+        qualifying.append((ret_12m, symbol, ret_12m, ret_3m, df))
+
+    if not qualifying:
+        return []
+
+    qualifying.sort(reverse=True)
+    signals: list[dict] = []
+
+    for rank, (_, symbol, ret_12m, ret_3m, df) in enumerate(qualifying[:3], start=1):
+        close = df["Close"] if "Close" in df.columns else df.iloc[:, 0]
+        if isinstance(close, pd.DataFrame):
+            close = close.iloc[:, 0]
+        close = close.squeeze()
+        high = df["High"] if "High" in df.columns else df.iloc[:, 1]
+        low = df["Low"] if "Low" in df.columns else df.iloc[:, 2]
+        if isinstance(high, pd.DataFrame):
+            high = high.iloc[:, 0]
+        if isinstance(low, pd.DataFrame):
+            low = low.iloc[:, 0]
+
+        entry, tp, sl = _etf_tp_sl(close, high, low, "BUY", tp_mult=2.5, sl_mult=1.5)
+        rr = abs(tp - entry) / abs(entry - sl) if abs(entry - sl) > 0 else 0.0
+        if rr < 1.20:
+            continue
+
+        # Confidence: base + dual-momentum excess over SPY + rank discount
+        excess = ret_12m - spy_ret_12m
+        confidence = round(min(0.80, 0.60 + min(excess, 0.30) * 0.5 - (rank - 1) * 0.03), 2)
+        confidence = max(0.55, confidence)
+
+        signals.append({
+            "strategy": "etf_sector_dual_momentum",
+            "symbol": symbol,
+            "category": "etf",
+            "signal_type": "BUY",
+            "entry_price": round(entry, 4),
+            "take_profit": round(tp, 4),
+            "stop_loss": round(sl, 4),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Dual Momentum rank={rank}: {symbol} 12m={ret_12m*100:.1f}% "
+                f"> SPY {spy_ret_12m*100:.1f}% (excess={excess*100:+.1f}pp), "
+                f"3m={ret_3m*100:.1f}%"
+            ),
+            "timeframe": "1m",
+            "extra": {
+                "ret_12m_pct": round(ret_12m * 100, 2),
+                "spy_ret_12m_pct": round(spy_ret_12m * 100, 2),
+                "excess_pp": round(excess * 100, 2),
+                "ret_3m_pct": round(ret_3m * 100, 2),
+                "rank": rank,
+                "absolute_momentum_pass": True,
+                "relative_momentum_pass": True,
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# ---------------------------------------------------------------------------
 # Public registry for the non_crypto_agent
 # ---------------------------------------------------------------------------
 ETF_STRATEGIES: dict[str, callable] = {
@@ -731,4 +856,5 @@ ETF_STRATEGIES: dict[str, callable] = {
     "etf_trend_following": etf_trend_following,
     "etf_faber_tactical": etf_faber_tactical,
     "etf_rsi2_pullback": etf_rsi2_pullback,
+    "etf_sector_dual_momentum": etf_sector_dual_momentum,
 }
