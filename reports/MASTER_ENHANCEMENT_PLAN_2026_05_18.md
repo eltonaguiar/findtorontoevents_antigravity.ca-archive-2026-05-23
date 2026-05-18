@@ -57,14 +57,19 @@ and `EDGE_VERDICT`. Verdict-grade numbers live in `audit_dashboard/data/pf_regis
   `pnl_pct=0.0` placeholders, making 5 of 6 classes statistically invisible. **This is
   the highest-leverage task in the repo** (see `roadmap_no_edge_to_money_ready_2026_05_18.md`
   Phase 0).
-  - **OPEN** — Resolver runs hourly via `outcome-resolver.yml`. Root cause: yfinance
-    breakeven fallback when price lookup fails. Fix: tag breakeven-fallback picks with
-    `_resolver_fallback=true` so they're excluded from PF/WR stats. Target: Phase 0 gate.
+  - **DONE** ✅ Two-part fix committed 2026-05-18:
+    1. `dashboard_generator.py` `_is_valid_resolved_pick()` now excludes
+       `exit_reason.startswith("RESOLVE_FAILED")` picks from all PF/WR/total_pnl
+       aggregations (commit `eeede98f34`).
+    2. `outcome_resolver.py` now tags all fallback picks with `_resolver_fallback=True`
+       for direct analytics queries on `closed_picks.json`. Both breakeven and
+       max-retries paths covered.
 - **P1** Regime-timeseries backfill — `closed_picks.json` has regime on 3/8421 rows.
 - **P1** Wire the `at_pick_audit_trail` writer into `quality_gates.py` (opt-in) — the
   per-gate trace table shipped this session but is empty until wired.
-  - **PARTIAL** ✅ `pick_audit_trail_writer.py` shipped 2026-05-18 with wiring plan to
-    `dashboard_generator.py`. Wire-up pending after PR #1234.
+  - **DONE** ✅ `pick_audit_trail_writer.py` wired into `dashboard_generator.py` lines
+    17131-17152 (env-gated `PICK_AUDIT_TRAIL_ENABLED`, fail-open sidecar). Active when
+    enabled.
 
 ### Gates / quality
 - **P0** Quarantine the `ml_enhanced` family (M-105) — 147/149 variants unquarantined,

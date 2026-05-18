@@ -969,6 +969,7 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
                 pick["status"] = "FLAT"
                 pick["exit_reason"] = "RESOLVE_FAILED_MAX_RETRIES"
                 pick["resolved_by"] = "outcome_resolver_max_retries"
+                pick["_resolver_fallback"] = True   # analytics: yfinance exhausted retries, pnl forced 0.0
                 pick["_resolve_max_retries_hit"] = True
                 # Clear the perpetual-retry flag so is_unresolved skips it.
                 pick.pop("_resolve_retry_needed", None)
@@ -984,6 +985,7 @@ def resolve_single_pick(pick: dict, live_price: Optional[float] = None,
                 if not pick.get("exit_reason") or pick.get("exit_reason") == "CLOSED":
                     pick["exit_reason"] = "RESOLVE_FAILED_BREAKEVEN"
                 pick["resolved_by"] = "outcome_resolver_fallback"
+                pick["_resolver_fallback"] = True   # analytics: yfinance returned None, pnl forced 0.0
                 pick["_resolve_retry_needed"] = True  # flag for later re-resolution
         return pick
 
@@ -2809,6 +2811,7 @@ def heal_null_exit_prices_non_crypto(dry_run: bool = False) -> dict:
                         pick["direction"] = direction
                         pick["resolved_at"] = datetime.now(timezone.utc).isoformat()
                         pick["resolved_by"] = "heal_null_exit_non_crypto_breakeven"
+                        pick["_resolver_fallback"] = True   # analytics: yfinance returned None, pnl forced 0.0
                         pick["_resolve_retry_needed"] = True
                     report["healed_breakeven"] += 1
                     report["by_asset_class"][asset_class]["healed_breakeven"] += 1
