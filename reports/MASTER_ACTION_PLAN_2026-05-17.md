@@ -98,6 +98,31 @@
 
 ### 🟡 COMMODITY — WATCH (1-2 weeks to MONEY_READY)
 
+> ## ⛔ CORRECTION 2026-05-18 — COMMODITY section is STALE. Do NOT action O-5.
+>
+> The claim **"CT=F Cotton edge is real"** and **O-5 (first real-money pilot
+> $500-2000 on `cot_positioning` CT=F SHORT, ETA 2026-05-23)** are FALSIFIED.
+>
+> Evidence (`reports/EDGE_VERDICT_2026-05-18.md`, PR #1195/#1200):
+> - 13-year real-CFTC-COT walk-forward backtest (`tools/cot_edge_research.py`):
+>   COT-z pooled hit-rate **53.8%**, year-unstable — not an edge.
+> - `cot_positioning` excluding CT=F: **n=20, WR 30%, PF 0.51** — a loser.
+>   The whole "edge" IS the CT=F COT-row-duplication leakage artifact.
+> - DSR 1.0 / SPA-pass on cot_positioning are **artifacts** — they test the
+>   return series, not the 85%-one-symbol concentration or the data corruption.
+>
+> **O-5 must NOT proceed** — sizing real money on `cot_positioning CT=F SHORT`
+> stakes capital on a leakage artifact (repeat of the cotton stale-pre-kill-data
+> trap, `project_cotton_blacklisted`). O-1 (COT lag patch) is moot — COT-z is
+> dead regardless of the 3-day lag. The COMMODITY "WR 60.2% PF 2.15 DSR 1.0"
+> numbers below are CT=F-leakage-inflated, not verdict-grade.
+>
+> COMMODITY is NOT 1-2 weeks from MONEY_READY. It has no concentration-clean,
+> leakage-free edge today. Authoritative: `reports/EDGE_VERDICT_2026-05-18.md`.
+>
+> ---
+>
+
 **Current state:** WR=60.2%, PF=2.15, DSR=1.0, SPA=✅, E=+0.014  
 **Blocker:** CT=F concentration 65.25% (above 30% cap) → PBO N/A (only 3 strategies)
 
