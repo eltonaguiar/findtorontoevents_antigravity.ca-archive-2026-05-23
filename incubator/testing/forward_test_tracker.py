@@ -48,6 +48,16 @@ class StrategyGraduationCriteria:
     max_drawdown: float = 0.20
     min_pnl_positive: bool = True
     min_pnl_pct: float = 5.0
+    # Walk-forward stability (added 2026-05-18). A single 45-day snapshot lets a
+    # strategy that was merely *lucky* for one window graduate, then die live —
+    # how the live book filled with no-edge strategies (reports/
+    # EDGE_VERDICT_2026-05-18.md: method_a_score eff 1.14 -> 0.42 the next
+    # window; COT year-unstable). Require the forward period, split into
+    # n_stability_windows equal chunks, to be net-positive in >=
+    # min_window_consistency of them. Skipped (backward-compatible) when the
+    # caller does not supply a `window_pnls` list.
+    min_window_consistency: float = 0.60
+    n_stability_windows: int = 4
 
     def check(self, metrics: Dict[str, Any]) -> Tuple[bool, List[str]]:
         """Check if metrics meet graduation criteria. Returns (passed, reasons)"""
@@ -81,6 +91,22 @@ class StrategyGraduationCriteria:
         if metrics.get('pnl_pct', 0) < self.min_pnl_pct:
             passed = False
             reasons.append(f"P&L too low: {metrics.get('pnl_pct', 0):.2f}%/{self.min_pnl_pct:.1f}%")
+
+        # Walk-forward stability gate. `window_pnls` = forward-test pnl split
+        # into chronological chunks (the caller computes it from forward_trades).
+        # A strategy must be net-positive in a majority of chunks, not just
+        # net-positive overall — a lucky single window must not graduate.
+        window_pnls = metrics.get('window_pnls')
+        if window_pnls and len(window_pnls) >= self.n_stability_windows:
+            positive = sum(1 for w in window_pnls if w > 0)
+            frac = positive / len(window_pnls)
+            if frac < self.min_window_consistency:
+                passed = False
+                reasons.append(
+                    f"Walk-forward unstable: net-positive in only "
+                    f"{positive}/{len(window_pnls)} windows "
+                    f"({frac:.0%} < {self.min_window_consistency:.0%}) — "
+                    f"single-window luck, not a durable edge")
 
         return passed, reasons
 
