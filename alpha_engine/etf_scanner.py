@@ -93,6 +93,17 @@ STRATEGIES = [
     ("etf_rsi2_pullback", etf_rsi2_pullback),
 ]
 
+# Last-run data-fetch diagnostics. Populated by run_etf_scanner() so the CLI
+# entry point can distinguish a real-empty market (exit 0 + ::warning::) from a
+# data-provider outage (exit 1 + ::error::). Without this the scanner exited
+# GitHub Actions GREEN on a total yfinance failure — "fail-open masking",
+# infra_fragility_audit_2026_05_18.md §B.
+LAST_RUN_DIAGNOSTICS: dict = {
+    "symbols_requested": 0,
+    "symbols_loaded": 0,
+    "raw_signals": 0,
+}
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -231,6 +242,9 @@ def run_etf_scanner(merge: bool = False) -> list[dict]:
 
     # Fetch data
     data = fetch_etf_data(ETF_SYMBOLS)
+    LAST_RUN_DIAGNOSTICS["symbols_requested"] = len(ETF_SYMBOLS)
+    LAST_RUN_DIAGNOSTICS["symbols_loaded"] = len(data)
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = 0
     if not data:
         logger.warning("No ETF data available — aborting scan")
         return []
@@ -261,6 +275,7 @@ def run_etf_scanner(merge: bool = False) -> list[dict]:
 
     # Sanitize
     all_signals = _sanitize_for_json(all_signals)
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = len(all_signals)
 
     # Save to JSON
     _save_etf_picks(all_signals)
@@ -349,3 +364,20 @@ if __name__ == "__main__":
     for s in signals:
         print(f"  {s.get('strategy')}: {s.get('signal_type')} {s.get('symbol')} "
               f"@ {s.get('entry_price')} (conf={s.get('confidence')})")
+
+    # ── fail-open guard ────────────────────────────────────────────────────
+    # Distinguish a data-provider outage from a genuinely empty market so the
+    # GitHub Actions status UI stops lying. Mirrors the ratio logic in the
+    # *-agent.yml inline scanners. infra_fragility_audit_2026_05_18.md §B.
+    _requested = max(1, LAST_RUN_DIAGNOSTICS["symbols_requested"])
+    _loaded = LAST_RUN_DIAGNOSTICS["symbols_loaded"]
+    _ratio = _loaded / _requested
+    if _ratio < 0.5:
+        print(f"::error::DATA FETCH FAILURE — only {_loaded}/{_requested} ETF "
+              f"symbols loaded (yfinance empty/delisted, failover exhausted); "
+              f"refusing to exit green on missing data")
+        sys.exit(1)
+    if len(signals) == 0:
+        print(f"::warning::ETF scanner produced 0 signals on healthy data "
+              f"({_loaded}/{_requested} symbols loaded) — real-empty market, "
+              f"not a data failure")
