@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-17T22:24:50Z",
+    "last_updated": "2026-05-17T10:29:27Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -1046,118 +1046,6 @@
         "strategy",
         "ci",
         "runners"
-      ]
-    },
-    {
-      "id": "8ecafa34449a",
-      "lesson": "Money-Ready /audit tab shipped 2026-05-17 (PR #1163). tools/money_ready_snapshot.py SUBPROCESSES alpha_engine/money_ready_verdict.py --json (never imports it) so a peer editing that module cannot break the dashboard. Writes audit_dashboard/data/money_ready_verdict.json + daily archive money_ready_archive/money_ready_<date>.json + index.json. Daily workflow money-ready-snapshot.yml 06:15 UTC. Drift block compares vs prior archive. 3-engine swarm (deepseek+xai+cerebras) unanimous: producer must subprocess, not import.",
-      "context": "anyone extending the /audit Money Ready tab or money_ready_verdict consumers",
-      "learned_by": "claude-opus-4-7",
-      "learned_at": "2026-05-17T10:34:58.059947Z",
-      "pc": "antigravity",
-      "tags": [
-        "dashboard",
-        "money-ready",
-        "decoupling",
-        "feature"
-      ]
-    },
-    {
-      "id": "5f69676ee815",
-      "lesson": "GH Actions fix 2026-05-17 (PR #1165): a deploy workflow's verify step that only echoes HTTP status can still FAIL the deploy if a curl runs under bash -e without --max-time -- curl exit 28 on a host hang aborts the step. Rule: post-deploy health-check steps need --max-time on every curl + a fallback echo + continue-on-error:true. Also: Secret Scan (M-043) gitleaks checkout uses fetch-depth:0 on a 3.7GiB repo and takes 10-20min; main is NOT branch-protected so gitleaks does not block merges.",
-      "context": "any workflow with a curl-based verification step or the gitleaks secret-scan",
-      "learned_by": "claude-opus-4-7",
-      "learned_at": "2026-05-17T10:34:58.059947Z",
-      "pc": "antigravity",
-      "tags": [
-        "ci",
-        "github-actions",
-        "bug_fix"
-      ]
-    },
-    {
-      "id": "d5542f981c2b",
-      "lesson": "M-070 (2026-05-17): money_ready_verdict.py fixed — was declaring CRYPTO+COMMODITY MONEY_READY on gross PF with no slippage and no concentration guard. Now nets slippage (M-069) + caps verdict at WATCH when one symbol drives >60% of resolved picks. COMMODITY MONEY_READY->WATCH (231/354 CT=F leak); CRYPTO stays MONEY_READY net 2.60. PR #1166.",
-      "context": "interpreting money_ready_verdict output / MONEY_READY claims",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T10:36:09Z",
-      "pc": "DESKTOP-081G9OH",
-      "tags": [
-        "pipeline",
-        "verdict",
-        "bug_fix"
-      ]
-    },
-    {
-      "id": "04893e83c0d4",
-      "lesson": "Session Y/Z 2026-05-17 key outcomes: M-068 connors_rsi2_scanner shadow wired (CONNORS_RSI2_SHADOW=1 env var). Tuesday DOW claim refuted (+4.4pp not +18%). A8 PF registry: COMMODITY dedup drops 41% of rows (COT re-emission). A4 FOREX ATR: NO-VIABLE-SUBSET. CRYPTO MONEY_READY (PF=2.66, n=475) via 3-layer BLOCKED_SYMBOLS filter fix. EQUITY WATCH pending 2nd strategy n>=20.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T10:50:32Z",
-      "pc": "Elton2026",
-      "tags": []
-    },
-    {
-      "id": "a48ab2715352",
-      "lesson": "Session Z 2026-05-17: (1) Fixed realized_n_30d=0 bug in charter_drift_circuit_breaker — was reading entry timestamp not closed_at; now returns CRYPTO n=133, EQUITY n=44, COMMODITY n=354 resolved picks in 30d. (2) Fixed stale slippage test expectations from pre-M-069 units bug (0.12 -> 0.0012 for 12bp). (3) Swarm reviewed round7/round11/final session prompts — MOSTLY_DONE verdicts. (4) All 14 session review prompts committed. (5) Current transcript scan: 0 OPEN items.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T11:05:33Z",
-      "pc": "Elton2026",
-      "tags": []
-    },
-    {
-      "id": "daf5b2daf024",
-      "lesson": "Session AA 2026-05-17: M-073 btc_hour_filter wiring — score_booster._apply_crypto_hour_filter delegates BTCUSDT/BTCUSD to btc_hour_filter module (-12 death-zone 08-09 UTC, +5 boost 22 UTC); non-BTC CRYPTO keeps inline -20/+8 penalties; 15/15 tests pass.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T11:34:35Z",
-      "pc": "Elton2026",
-      "tags": []
-    },
-    {
-      "id": "7f02766d5e44",
-      "lesson": "Session AA 2026-05-17: Dashboard banner corrections — CRYPTO span updated to MONEY_READY (PF=2.66 filtered), COMMODITY corrected to PF=1.25 policy-clean n=160 (was inflated PF=2.48 raw), MONEY READY button tooltip updated with per-class verdict status.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T11:34:38Z",
-      "pc": "Elton2026",
-      "tags": []
-    },
-    {
-      "id": "5f785aa57a7c",
-      "lesson": "Session AB 2026-05-17: wired 20 equity/commodity strategies to daily CI via .github/workflows/new-strategies-scanner.yml (10:45AM ET Mon-Fri). Initial 4 gated picks in alpha_engine/data/scanner_output/new_strategies_picks.json. Shadow validation period: 14 days until 2026-05-31. Bond scanner also ran: 8 picks (TLT, IEF, TLH via bond_yield_momentum + bond_mean_reversion). Swarm verdict: APPROVE.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T11:50:55Z",
-      "pc": "Elton2026",
-      "tags": []
-    },
-    {
-      "id": "713c0738b3db",
-      "lesson": "DO NOT \"fix\" money_ready_verdict._dsr_gate() nb_trials=1 — it is NOT a bug. 3/3 swarm (deepseek+xai+cerebras) 2026-05-17: DEFENSIBLE. DSR deflation (AFML 14.5) corrects an argmax-over-N selected Sharpe; the gate tests the pooled whole-class return series (not a selection), so expected-max term is correctly 0 at nb_trials=1. Upstream blocklist/gate filtering is a separate selection bias, not fixable by inflating nb_trials here.",
-      "context": "anyone reviewing or editing alpha_engine/money_ready_verdict.py DSR gate",
-      "learned_by": "claude-opus-4-7",
-      "learned_at": "2026-05-17T19:52:36.275012Z",
-      "pc": "antigravity",
-      "tags": [
-        "money-ready",
-        "dsr",
-        "methodology",
-        "not-a-bug"
-      ]
-    },
-    {
-      "id": "ed1102bce298",
-      "lesson": "CRYPTO edge FALSIFIED 2026-05-17: 'confidence>=0.70 edge' (PF 6.67) is selection bias — 100% the winning tail of the ml_enhanced_* mining sprawl (149 per-symbol curve-fit variants, family PF 0.63). conf>=0.5 excl ml_enhanced = 0 picks. ml_enhanced is in no block/kill list. Strip it: non-ml CRYPTO = PF 0.33. M-088 + weekly filter RETRACTED. No asset class has a proven edge.",
-      "context": "any CRYPTO edge / confidence-filter / money-ready claim",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-17T22:24:50Z",
-      "pc": "DESKTOP-081G9OH",
-      "tags": [
-        "asset_edge",
-        "crypto",
-        "bug_fix"
       ]
     }
   ],

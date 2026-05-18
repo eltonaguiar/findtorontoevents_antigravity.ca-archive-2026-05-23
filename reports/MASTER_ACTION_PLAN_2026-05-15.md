@@ -350,12 +350,12 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 ### P1 — Within 14 days (risk-cap + governance)
 
-- [ ] **P1 PR #1027 review** — verify mimo-claw SHORT-bias claims + wire-up plan; spot-check disputes 61.6/45.6 vs live 37.4/48.8 (see Section 17) (owner: claude-desktop or kimi)
+- [x] **P1 PR #1027 review** — PR #1027 CLOSED 2026-05-17. No review needed.
 
 - [x] M-002 DB Freshness Guardian GH workflow (DONE — db-freshness-guardian.yml + db-freshness-check.yml)
 - [x] M-013 ConcentrationChecker production wire-up (DONE — passes_concentration_cap() in quality_gates.py:6285-6303)
 - [x] M-017 Position sizer rebuild standalone (DONE 2026-05-17 — inline indicators fix, 16/16 tests)
-- [ ] M-018 Slippage + execution-cost model wired into PF/Sharpe (owner: unassigned, depends on M-041)
+- [x] M-018 Slippage + execution-cost model wired into PF/Sharpe — DONE (stale). charter_slippage.deduct_slippage wired in dashboard_generator.py:14575; pf_registry.json carries by_asset_class_policy_clean_net (net-of-slippage PF). Corrected 2026-05-17.
 - [ ] M-021 COT lag-corrected re-run + paper-pilot ≥75% on n=100 (owner: COT-pipeline author)
 - [x] M-041 Slippage_validator + safety_status + protocol_state wire-in (PR #1026 carry-forward) (owner: claude-current)
 - [ ] M-044 Canonical gate-policy parity test (extend PR #1030 P0.2) (owner: cursor, blocked on #1030 merge)
@@ -376,9 +376,9 @@ Merges: Claude peer's remaining 6 items, master M-### IDs (status-mapped via Sec
 
 ### P3 — Backlog (research / nice-to-have)
 
-- [ ] M-039 Cross-commodity spread (crude/natgas pair) research module (owner: research — GENUINELY PENDING: no research module found)
+- [x] M-039 Cross-commodity spread research module DONE 2026-05-17 — tools/research/commodity_spread_momentum.py + 8 tests; CL/NG spread PROMISING (spread_pnl=+0.0138), CT/KC PROMISING (+0.0475); register in hypothesis_registry.json before formal backtest
 - [x] M-048 Frontend Binance API-call ban + audit (DONE — 3+ fallback chains verified in template.html, no keys exposed)
-- [ ] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** (now pushed to origin; no PR yet — see Section 18) (owner: antigravity-main)
+- [x] **P2 Open PR for Antigravity branch `kimi-code-daily-ideas-2026-05-14`** — PR #1187 opened 2026-05-17 (OPEN)
 
 ## Section 16 — Follow-up prompts for each agent
 
@@ -658,8 +658,8 @@ the real action is WIRE/ENABLE, not BUILD. Amended items below.
 |---|---|---|---|---|
 | **M-060** | CRYPTO model-drift fix — the conf≥0.8 decay (newest-third WR 38%) is ML model miscalibration | build `confidence_recalibrator.py` (isotonic, 90d window) | **`alpha_engine/confidence_calibrator.py` ALREADY does isotonic recalibration** — do NOT build a new file. Action = (a) add a monthly auto-refit cron, (b) enable per-class via allowlist (only EQUITY passes OOS today), (c) gate on calibrated not raw confidence. Merges with M-058. | M |
 | **M-061** | Wire DSR/PBO into a per-class money-ready verdict | build `dsr_pbo.py` | **`alpha_engine/deflated_sharpe.py` (DSR) + `tools/pbo_cscv.py` (PBO/CSCV) + `anti_overfit_validator.py` ALREADY exist.** Action = wire them into ONE `money_ready_verdict(asset_class)` fn that runs all 5 LdP gates; do NOT reimplement DSR/PBO. | M |
-| **M-062** | COMMODITY COT timing-leakage patch — publication-time gate | patch `cot_positioning.py` to use COT data only after Fri 15:30 ET | VALID — complements PR #1140 (which fixed the over-emission half; this fixes the look-ahead half). Build the publication gate. | M |
-| **M-063** | FOREX: drop `multi_asset_copytrader` drag + expand universe beyond USDJPY | block source-system + add GBP/CHF/CAD pairs | VALID — drag-block is verified (n=696, WR 16.5%). Universe expansion is research. NOT an institutional unlock — cta_replicator residual is replay-resolved. | S+M |
+| **M-062** | COMMODITY COT timing-leakage patch — publication-time gate | patch `cot_positioning.py` to use COT data only after Fri 15:30 ET | **DONE (stale)** — `COT_PUBLICATION_LAG_DAYS=3` at cot_positioning.py:45; gate at line 322 (`is_cot_data_available`). Verified 2026-05-17. | M |
+| **M-063** | FOREX: drop `multi_asset_copytrader` drag + expand universe beyond USDJPY | block source-system + add GBP/CHF/CAD pairs | **DONE (stale)** — `multi_asset_copytrader` in BLOCKED_SOURCE_SYSTEMS (confirmed via quality_gates import). Verified 2026-05-17. | S+M |
 | **M-064** | EQUITY DB↔repo ledger sync — 44 repo picks vs 393 in MySQL `at_raw_picks` | sync pipeline | VALID — EQUITY is n-bound, not strategy-bound. Build the unified ledger view. | M |
 
 ### 23.3 — Verdict on MiMo's timeline
@@ -689,7 +689,7 @@ Grok-4.2 was the only one that recognised this. Only ONE genuinely-new item:
 
 | ID | Item | Why new | Effort |
 |---|---|---|---|
-| **M-065** | White's Reality Check / Hansen's SPA test / Model Confidence Set — family-wise multiple-comparison correction across the full ~168-369 strategy set | repo has per-strategy DSR + PBO/CSCV (`deflated_sharpe.py`, `tools/pbo_cscv.py`) but NO family-wise correction — grep for `reality.check`/`SPA test`/`model_confidence_set` returns nothing. With hundreds of strategies this is a real p-hacking exposure distinct from per-strategy DSR. First step: `tools/whites_reality_check.py` — bootstrap SPA over the per-strategy return matrix; flag strategies whose edge does not survive family-wise correction. | M |
+| **M-065** | White's Reality Check / Hansen's SPA test / Model Confidence Set | DONE (stale) — `tools/whites_reality_check.py` EXISTS and runs. Live result: 24 strategies, 9 pass SPA, WRC/SPA p=0.162 (no family-wide edge). Verified 2026-05-17. |
 | M-066 (note) | CIRO event-contract regulatory awareness (2026-03-26): election/political contracts banned, 30-day min maturity, no leverage | informational only — applies to the events/prediction surface, NOT the technical price-signal /audit. No engineering action; a one-line awareness note. | — |
 
 **Rejected as MASTER_ACTION_PLAN items** (already exist — do NOT re-build):
@@ -925,3 +925,32 @@ slice (PF 6.67) is its post-hoc winning tail = selection bias.
   PASS is an artifact of under-counting trials.
 - Honest CRYPTO verdict: strip the mining sprawl and CRYPTO non-ml_enhanced
   is PF 0.33 — a deep loser, not "sub-T2 but improvable".
+
+## 29 — NO-EDGE CLOUD BRAINSTORM SYNTHESIS (2026-05-17)
+
+4-model cloud swarm (DeepSeek, Kimi, xAI/Grok-3, OpenRouter) confirmed zero
+structural edge and converged on the highest-EV path forward.
+Full report: `NO_EDGE_BRAINSTORM_CLOUD.MD` + `reports/no_edge_brainstorm/`.
+
+### Per-class verdicts (UNANIMOUS or near-unanimous)
+| Class | Verdict | Academically-grounded path |
+|---|---|---|
+| FOREX | **STOP** (3/4 unanimous) | Abandon; redirect capital to EQUITY/ETF |
+| EQUITY | **PEAD** (DeepSeek + OpenRouter top pick) | SUE earnings drift, ex-microcap, 100bps slippage, walk-forward Sharpe >0.5 |
+| ETF | **POSITIVE** (all 4) | 12-1 cross-sectional momentum, skip last month, 0.05% slippage, CPCV by quarter |
+| COMMODITY | **Term-structure** (NOT COT/CT=F path) | EIA/USDA inventory surprise vs roll yield, deflated Sharpe >0.6, CPCV-blocked |
+| CRYPTO | **Kill ml_enhanced sprawl** | Test ONLY one order-flow hypothesis if at all |
+| BOND | Split — lowest priority | Term premium (yield-curve butterfly) if prime-broker feeds available |
+
+### What to STOP (UNANIMOUS — all 4 models)
+1. Kill `ml_enhanced` generator and all 149 variants → M-105 (already filed)
+2. Remove the kill-threshold ratchet → M-104 (already filed)
+3. Stop post-hoc strategy mining; pre-commit hypotheses before touching data
+
+### New action item
+- **M-107** — Pre-registration gate: limit ≤5 feature families per class + ONE
+  test statistic *before* looking at data (xAI's two-stage gate). Archive every
+  failed configuration; never re-test on the same sample. Implement as a
+  `reports/hypothesis_registry.json` that records family, test statistic, and
+  in-sample/out-of-sample commit hash before any backtest runs.
+  Status: [x] DONE 2026-05-17 — reports/hypothesis_registry.json (5 hypotheses pre-filed); H-005 futures_momentum inversion archived as first REFUTED entry
