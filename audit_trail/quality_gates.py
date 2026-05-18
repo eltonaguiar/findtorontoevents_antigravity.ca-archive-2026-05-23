@@ -2818,21 +2818,24 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 201, "wr": 0.020, "pf": None},
         "reason": "WR=2% on n=201. Monitor to collect regime-stratified stats for optimization.",
-        "review_date": "2026-06-18",
+        # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for sufficient n at 2% WR)
+        "review_date": "2026-07-18",
         "sizing": "zero",  # NEVER size for real capital during monitor
-        # Intermediate escalation (swarm recommendation 2026-05-18):
         # If WR < 10% at review_date, escalate immediately back to BLOCKED
-        # rather than waiting for full graduation criteria (WR≥50%, PF≥1.5).
         "escalation_wr_floor": 0.10,
+        # Early escalation trigger: if <5 picks/week for 2+ weeks, re-evaluate strategy health
+        "min_picks_per_week": 5,
     },
     "multi_asset_copytrader": {
         "blocked_since": "2026-05-13",
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 157, "wr": 0.025, "pf": 0.06},
         "reason": "FUTURES WR=2.5% on n=157. Monitor per-symbol breakdown for optimization.",
-        "review_date": "2026-06-18",
+        # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for n≥50)
+        "review_date": "2026-07-18",
         "sizing": "zero",
         "escalation_wr_floor": 0.10,
+        "min_picks_per_week": 5,
     },
 }
 _MONITORED_FUTURES_STRATS_LOWER = {s.lower() for s in MONITORED_FUTURES_STRATEGIES}
