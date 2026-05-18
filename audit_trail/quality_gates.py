@@ -4833,11 +4833,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
-        # ml_enhanced live-validated combos (2026-05-16, findtorontoevents.ca/audit):
-        ("ml_enhanced_injusdt_1d_b_lightgbm", "INJUSDT", "LONG"): 30,    # n=27, 100% WR
-        ("ml_enhanced_fetusdt_1d_b_lightgbm", "FETUSDT", "LONG"): 30,    # n=25, 100% WR
-        ("ml_enhanced_dydxusdt_15m_d_ensemble_stack", "DYDXUSDT", "LONG"): 25,   # n=31, 96.8% WR
-        ("ml_enhanced_renderusdt_1h_d_ensemble_stack", "RENDERUSDT", "LONG"): 20, # n=34, 85.3% WR
+        # ml_enhanced combos REMOVED 2026-05-18 (M-105 / EDGE_VERDICT_2026-05-18):
+        # the "100% WR" was a placeholder-stat artifact (near-zero avg_loss),
+        # the family is 149 curve-fit per-symbol variants (net PF 0.63), and
+        # M-108 magnitude-sanity rejects ml_enhanced FETUSDT (~40% fantasy TP)
+        # at emission. Boosting their score contradicts both — do NOT re-add.
         # aggregated_picks star strategies (2026-05-16 validate_resolved_picks):
         # Note: combos match on strategy name substring — use lowercase fragment
         ("auditensemble_long", None, "LONG"): 20,       # n=105, WR=94.3%, PF=38.21
@@ -6429,7 +6429,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         import os as _os_m034
         _M034_INVERSION_SOURCES = frozenset({
             "super_signals", "luxalgo_filters",
-            # ml_enhanced removed 2026-05-16: INJ/FET/DYDX/RENDER show 85-100% WR on live site
+            # ml_enhanced restored 2026-05-18 (EDGE_VERDICT_2026-05-18):
+            # the INJ/FET/DYDX 85-100% WR that prompted its 2026-05-16
+            # removal is a placeholder-stat artifact, not real edge.
+            "ml_enhanced",
         })
         if (_os_m034.environ.get("CRYPTO_CONF_INVERSION_GATE", "0")
                 not in ("0", "false", "FALSE", "False")):
