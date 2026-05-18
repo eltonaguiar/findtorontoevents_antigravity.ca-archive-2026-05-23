@@ -532,6 +532,13 @@ jobs:
           # (active enforcement). Gate implementation: audit_trail/vix_regime_gate.py.
           # Rollback: set to "0" or remove this line; default behavior restores.
           VIX_REGIME_GATE_ENABLED: shadow
+          # 2026-05-18: M-047 EQUITY shadow floor at elite_score>=50.
+          # kimi_riseoftheclaw EQUITY strategies (gap-and-go-stocks PF=14.81, etc.) have
+          # elite_score 50-54, below the production >=55 gate. Shadow mode logs these picks
+          # to reports/equity_shadow_floor_log.jsonl WITHOUT changing production behavior.
+          # After 30d accumulation, check WR of 50-54 picks. If WR>52%, lower gate to 50.
+          # Rollback: set to "0" or remove this line.
+          EQUITY_SHADOW_FLOOR_50: '1'
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           # M-067: build the canonical PF registry BEFORE the dashboard

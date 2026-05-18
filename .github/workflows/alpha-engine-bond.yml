@@ -45,7 +45,11 @@ jobs:
           # bond strategies (yield_momentum, duration_rotation, mean_reversion)
           # work fine on yfinance OHLC for TLT/IEF/SHY/LQD/HYG/AGG/BND/etc.
           # bond_data_fred.py already checks SKIP_FRED before any network call.
-          SKIP_FRED: '1'
+          # 2026-05-18: Re-enabled FRED (was '1' due to timeouts on 2026-05-12).
+          # bond_yield_curve_slope strategy (T10Y2Y inversion→BUY TLT) was impaired.
+          # BOND has 0 picks in last 30d — restoring FRED unlocks a 6th strategy.
+          # Rollback: set to '1' if FRED timeouts recur (>5min wasted per run).
+          SKIP_FRED: '0'
         run: |
           # 2026-05-17: Replaced proof-of-concept spike (bond_emitter_spike.py, 0 picks)
           # with the production bond_scanner.py which uses all 6 strategies, iterates

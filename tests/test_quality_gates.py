@@ -1853,21 +1853,59 @@ class TestBlockedDirectionTriples:
 
     def test_ml_enhanced_15m_d_short_blocked(self):
         # 2026-05-17 P1-1: n=12 WR=17% on SELL direction — below 50% floor.
+        # 2026-05-18 M-105: added INJUSDT_15m_D SHORT gap (n=26 WR=3.8%).
         for strat in (
             "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
             "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+            "ml_enhanced_INJUSDT_15m_D_ensemble_stack",
         ):
             assert ("CRYPTO", strat, "SHORT") in self._triples(), (
-                f"{strat} SHORT must be blocked (n=12 WR=17%)"
+                f"{strat} SHORT must be blocked (WR<20%)"
             )
 
-    def test_futures_multi_asset_copytrader_both_directions_blocked(self):
-        # 2026-05-17 FUTURES audit: BUY n=147 WR=2.0%, SELL n=56 WR=5.4% — catastrophic.
-        for direction in ("LONG", "SHORT"):
-            assert ("FUTURES", "multi_asset_copytrader", direction) in self._triples(), (
-                f"multi_asset_copytrader {direction} must be blocked for FUTURES "
-                f"(BUY WR=2.0% n=147, SELL WR=5.4% n=56)"
+    def test_m105_d_ensemble_stack_draggers_blocked(self):
+        # M-105 (surgical): 5 specific _D_ensemble_stack 15m draggers blocked.
+        # Do NOT block _B_lightgbm family (PF=9.70, WR=81.6%, n=190 — elite edge).
+        from audit_trail import quality_gates as qg
+        expected = {
+            ("CRYPTO", "ml_enhanced_INJUSDT_15m_D_ensemble_stack"),
+            ("CRYPTO", "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack"),
+            ("CRYPTO", "ml_enhanced_AVAXUSDT_15m_D_ensemble_stack"),
+            ("CRYPTO", "ml_enhanced_TONUSDT_4h_D_ensemble_stack"),
+            ("CRYPTO", "ml_enhanced_ALGOUSDT_15m_B_lightgbm"),
+        }
+        pairs = set(qg.BLOCKED_ASSET_STRATEGY_PAIRS)
+        for pair in expected:
+            assert pair in pairs, (
+                f"{pair} must be in BLOCKED_ASSET_STRATEGY_PAIRS (M-105 surgical D_ensemble_stack quarantine)"
             )
+
+    def test_m105_lightgbm_elite_not_blocked(self):
+        # M-105 guard: _B_lightgbm family must NOT be globally blocked.
+        # These are the best picks in CRYPTO (PF=9.70, WR=81.6%).
+        from audit_trail import quality_gates as qg
+        pairs = set(qg.BLOCKED_ASSET_STRATEGY_PAIRS)
+        elite_lightgbm = [
+            ("CRYPTO", "ml_enhanced_BTCUSDT_15m_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_ETHUSDT_15m_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_INJUSDT_1d_B_lightgbm"),
+            ("CRYPTO", "ml_enhanced_SOLUSDT_15m_B_lightgbm"),
+        ]
+        for pair in elite_lightgbm:
+            assert pair not in pairs, (
+                f"{pair} must NOT be blocked — _B_lightgbm is elite (PF=9.70 WR=81.6%)"
+            )
+
+    def test_futures_multi_asset_copytrader_monitor_mode(self):
+        # 2026-05-18 OPERATOR DECISION (Hermes 3d08ab72ea): moved from hard-block to
+        # MONITORED_FUTURES_STRATEGIES (zero-sized, stats accumulation).
+        # WR=2.5% n=157 PF=0.06 at unblock — review_date 2026-07-18.
+        from audit_trail.quality_gates import MONITORED_FUTURES_STRATEGIES
+        assert "multi_asset_copytrader" in MONITORED_FUTURES_STRATEGIES, (
+            "multi_asset_copytrader must be in MONITORED_FUTURES_STRATEGIES "
+            "(operator decision 2026-05-18: zero-sized monitor, not hard-blocked)"
+        )
+        assert MONITORED_FUTURES_STRATEGIES["multi_asset_copytrader"]["sizing"] == "zero"
 
     def test_passes_active_gate_rejects_blocked_triple(self):
         """passes_active_gate must reject a pick matching a BLOCKED_DIRECTION_TRIPLE."""

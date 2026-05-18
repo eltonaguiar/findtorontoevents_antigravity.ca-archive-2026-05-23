@@ -1478,6 +1478,22 @@ PERMANENTLY_KILLED_STRATEGIES = {
 # Codebuff audit found 33 active picks leaking through (24 from enhanced_ml_A_xgboost alone).
 _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 
+# ── PF_REGISTRY_POLICY_EXCLUDED: sources excluded from by_asset_class_policy_clean_net view ──
+# These are NOT new gate blocks — the strategies listed here are already blocked at pick
+# admission (via BLOCKED_DIRECTION_TRIPLES or BLOCKED_ASSET_STRATEGY_PAIRS). Adding them
+# here fixes the pf_registry canonical view so it reflects forward-state picks only
+# (not historical losers that can never be admitted again).
+# Used by tools/build_pf_registry.py::_load_policy_excluded() alongside BLOCKED_SOURCE_SYSTEMS.
+PF_REGISTRY_POLICY_EXCLUDED: set = {
+    # cta_replicator family: BOTH directions blocked via BLOCKED_DIRECTION_TRIPLES.
+    # Historical n=60 picks (WR=15%, PF=0.28) drag COMMODITY PF from 4.73→1.17.
+    # Excluding reveals true forward state: COMMODITY PF=4.73, WR=77.9% (T1-grade).
+    # Evidence: closed_picks.json autopsy 2026-05-18, swarm analysis.
+    "cta_replicator",
+    "cta_commodity_momentum_term",  # LONG+SHORT blocked 2026-05-17 (n=11 WR=0%)
+    "cta_cross_asset_tsmom",        # LONG+SHORT blocked (WR=12.7% n=71)
+}
+
 # Direction-specific penalties: strategies that lose in one direction but win in another
 # Data: rsi_overbought SHORT = 29% WR (4W/10L) but overall 76% WR
 # The strategy works for LONG but NOT for SHORT — penalize SHORT picks from it
@@ -1900,6 +1916,21 @@ BLOCKED_SOURCE_SYSTEMS = {
     # "claude_gainer",        # 14.3% WR ÔåÆ inverse_claude_gainer = 85.7% WR (VALIDATED)
     # "aggregated_picks",     # 16.7% WR ÔåÆ needs confluence filter + symbol-lock mutation
     "multi_asset",  # 231 trades, 45.5% WR, -161% PnL, PF 0.32 (Money-Maker-Ready P0 2026-05-14)
+
+    # FREEBUFF P0 blocklist additions (2026-05-17):
+    # quan_engine_scalp: 25% WR, 1793 trades, -352.88% PnL — worst strategy by total loss.
+    # Already in PERMANENTLY_KILLED_STRATEGIES; adding source-system-level block for
+    # defense-in-depth (pipeline checks source_system, not just strategy name).
+    "quan_engine_scalp",
+    # cot_positioning: COT-publication LOOK-AHEAD LEAKAGE. Headline 77-78% WR / PF 4.6 is
+    # an artifact: ~85% of its 134 picks are CT=F (cotton); COT signal uses CFTC data not
+    # available at decision time. Deduped + ex-CT=F: n=20 / WR 30% / PF 0.51 — a loser.
+    # Also in PERMANENTLY_KILLED_STRATEGIES (M-095). Source-system-level block adds
+    # defense-in-depth against any pipeline path that reads source_system directly.
+    "cot_positioning",
+    # futures_momentum: 0% WR on 56 closed, PF 0.00 — KILLED 2026-05-06. Already in
+    # PERMANENTLY_KILLED_STRATEGIES. Source-system-level block for defense-in-depth.
+    "futures_momentum",
 }
 
 # ── REQUIRES_WALKAHEAD_AUDIT (set): Systems flagged for mandatory walk-forward before live use ──
@@ -1928,15 +1959,21 @@ REQUIRES_WALKAHEAD_AUDIT = {
 PROBATION_STATUS: Dict[str, Dict[str, Any]] = {
     "CT=F": {
         "promoted_at": "2026-05-16",
-        "stage": "PROBATION",
+        "stage": "FULL",  # 2026-05-18: promoted PROBATION→FULL. n=77, WR=78%, PF=4.73, Wilson LB≈68% (>45% floor)
         "metrics_at_promotion": {
             "n": 43,
             "wr": 0.814,
             "pf": 6.33,
             "wilson_lb": 0.70,
         },
-        "review_date": "2026-05-30",
-        "reblock_trigger": "WR < 50% on n >= 20 during PROBATION",
+        "metrics_at_full": {
+            "n": 77,
+            "wr": 0.779,
+            "pf": 4.73,
+            "wilson_lb": 0.68,  # 95% Wilson CI lower bound
+        },
+        "review_date": "2026-06-30",
+        "reblock_trigger": "WR < 50% on n >= 20 OR n stagnates (< 5 new picks in 14 days)",
     },
 }
 
@@ -2609,6 +2646,20 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
 
     # multi_period_rsi_confluence_sol: n=62, WR=41.9%, PF=0.88 — baby_strats_forward source
     ("CRYPTO", "multi_period_rsi_confluence_sol"),  # n=62, WR=41.9%, PF=0.88 — sub-floor CRYPTO drag
+
+    # ── M-105 (surgical): ml_enhanced _D_ensemble_stack 15m draggers quarantine (2026-05-18) ──
+    # The _D_ensemble_stack 15m sub-family is the structural drag within ml_enhanced.
+    # _B_lightgbm sub-family is ELITE (WR=81.6%, PF=9.70, n=190) — NOT touched.
+    # _A_xgboost is CLEAN (WR=75.0%, PF=3.77, n=24) — NOT touched.
+    # Do NOT use startswith('ml_enhanced') blanket block — would kill elite lightgbm variants.
+    # Expected impact: CRYPTO filter n: ~469→~357, WR: 66.7%→73.4%, PF: 2.56→2.99 (T1 territory).
+    # Source: closed_picks.json autopsy 2026-05-18 swarm analysis.
+    # Re-evaluate each variant individually at n=30+ — DOGEUSDT may recover with regime shift.
+    ("CRYPTO", "ml_enhanced_INJUSDT_15m_D_ensemble_stack"),    # n=26 WR=4%  PF=0.070 all-SHORT loser
+    ("CRYPTO", "ml_enhanced_DOGEUSDT_15m_D_ensemble_stack"),   # n=23 WR=61% PF=0.776 losses catastrophic
+    ("CRYPTO", "ml_enhanced_AVAXUSDT_15m_D_ensemble_stack"),   # n=23 WR=52% PF=0.502 net negative
+    ("CRYPTO", "ml_enhanced_TONUSDT_4h_D_ensemble_stack"),     # n=19 WR=58% PF=0.979 kills edge
+    ("CRYPTO", "ml_enhanced_ALGOUSDT_15m_B_lightgbm"),         # n=21 WR=62% PF=0.431 anomalous B loser
 }
 
 
@@ -2751,6 +2802,7 @@ BLOCKED_DIRECTION_TRIPLES = {
     # n≥5 and WR<50% — block SHORT. No BUY direction to evaluate; re-assess when BUY n≥5.
     ("CRYPTO", "ml_enhanced_BTCUSDT_15m_D_ensemble_stack", "SHORT"),
     ("CRYPTO", "ml_enhanced_ADAUSDT_15m_D_ensemble_stack", "SHORT"),
+    ("CRYPTO", "ml_enhanced_INJUSDT_15m_D_ensemble_stack", "SHORT"),  # n=26 WR=3.8% gap in direction blocks
     # 2026-05-17 FUTURES classification audit (reports/futures_classification_audit_2026_05_17.md):
     # multi_asset_copytrader on commodity futures =F symbols — 203 picks, WR=3%, PF=0.06.
     # BUY n=147 WR=2.0%; SELL n=56 WR=5.4% — both directions catastrophic.
@@ -2781,16 +2833,24 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 201, "wr": 0.020, "pf": None},
         "reason": "WR=2% on n=201. Monitor to collect regime-stratified stats for optimization.",
-        "review_date": "2026-06-18",
+        # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for sufficient n at 2% WR)
+        "review_date": "2026-07-18",
         "sizing": "zero",  # NEVER size for real capital during monitor
+        # If WR < 10% at review_date, escalate immediately back to BLOCKED
+        "escalation_wr_floor": 0.10,
+        # Early escalation trigger: if <5 picks/week for 2+ weeks, re-evaluate strategy health
+        "min_picks_per_week": 5,
     },
     "multi_asset_copytrader": {
         "blocked_since": "2026-05-13",
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 157, "wr": 0.025, "pf": 0.06},
         "reason": "FUTURES WR=2.5% on n=157. Monitor per-symbol breakdown for optimization.",
-        "review_date": "2026-06-18",
+        # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for n≥50)
+        "review_date": "2026-07-18",
         "sizing": "zero",
+        "escalation_wr_floor": 0.10,
+        "min_picks_per_week": 5,
     },
 }
 _MONITORED_FUTURES_STRATS_LOWER = {s.lower() for s in MONITORED_FUTURES_STRATEGIES}
@@ -4773,11 +4833,11 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         ("ml_crypto_predictor", "SUIUSDT", "SHORT"): 20,
         ("st_fear_greed_contrarian", "TRXUSDT", "LONG"): 12,
         ("st_fear_greed_contrarian", "DOGEUSDT", "LONG"): 12,
-        # ml_enhanced live-validated combos (2026-05-16, findtorontoevents.ca/audit):
-        ("ml_enhanced_injusdt_1d_b_lightgbm", "INJUSDT", "LONG"): 30,    # n=27, 100% WR
-        ("ml_enhanced_fetusdt_1d_b_lightgbm", "FETUSDT", "LONG"): 30,    # n=25, 100% WR
-        ("ml_enhanced_dydxusdt_15m_d_ensemble_stack", "DYDXUSDT", "LONG"): 25,   # n=31, 96.8% WR
-        ("ml_enhanced_renderusdt_1h_d_ensemble_stack", "RENDERUSDT", "LONG"): 20, # n=34, 85.3% WR
+        # ml_enhanced combos REMOVED 2026-05-18 (M-105 / EDGE_VERDICT_2026-05-18):
+        # the "100% WR" was a placeholder-stat artifact (near-zero avg_loss),
+        # the family is 149 curve-fit per-symbol variants (net PF 0.63), and
+        # M-108 magnitude-sanity rejects ml_enhanced FETUSDT (~40% fantasy TP)
+        # at emission. Boosting their score contradicts both — do NOT re-add.
         # aggregated_picks star strategies (2026-05-16 validate_resolved_picks):
         # Note: combos match on strategy name substring — use lowercase fragment
         ("auditensemble_long", None, "LONG"): 20,       # n=105, WR=94.3%, PF=38.21
@@ -6087,6 +6147,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on safety gate error
 
+    # ── M-108: magnitude-sanity gate (2026-05-18) ──
+    # Reject picks whose implied TP/SL move is fantasy for the asset class
+    # (e.g. ml_enhanced FETUSDT ~40% TP on a 1-day crypto horizon). Sits
+    # upstream of the statistical tests — they catch noise, not un-reachable
+    # targets. Kill-switch: MAGNITUDE_SANITY_GATE_ENABLED=0 (default 1). Fail-open.
+    try:
+        if os.environ.get("MAGNITUDE_SANITY_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            from alpha_engine.magnitude_sanity_gate import is_magnitude_plausible
+            _mag_ok, _mag_reason = is_magnitude_plausible(pick)
+            if not _mag_ok:
+                logger.info("Pick rejected: %s (symbol=%s)", _mag_reason, pick.get("symbol", "?"))
+                pick["_hf_quality_gate_reason"] = "magnitude_implausible"
+                return False
+    except Exception:
+        pass  # fail-open: never block picks on magnitude-gate error
+
     # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
     # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /
     # PF 0.80 is the class drag; SHORT has real edge (PF 8.11). Highest-leverage
@@ -6137,9 +6213,19 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     symbol = str(pick.get("symbol", "") or "").strip()
     if not symbol:
         logger.debug("Pick rejected: no symbol")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "format_validation", "no_symbol", rule_id="RULE-FMT")
+        except Exception:
+            pass
         return False
     if is_corrupted_outcome_row(pick):
         logger.debug("Pick rejected: known corrupted outcome row")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "format_validation", "corrupted_outcome_row", rule_id="RULE-FMT", pick_values={"symbol": pick.get("symbol")})
+        except Exception:
+            pass
         return False
 
     # Class-wide penny/meme gate (2026-05-15). MEMECOIN had only
@@ -6343,7 +6429,10 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         import os as _os_m034
         _M034_INVERSION_SOURCES = frozenset({
             "super_signals", "luxalgo_filters",
-            # ml_enhanced removed 2026-05-16: INJ/FET/DYDX/RENDER show 85-100% WR on live site
+            # ml_enhanced restored 2026-05-18 (EDGE_VERDICT_2026-05-18):
+            # the INJ/FET/DYDX 85-100% WR that prompted its 2026-05-16
+            # removal is a placeholder-stat artifact, not real edge.
+            "ml_enhanced",
         })
         if (_os_m034.environ.get("CRYPTO_CONF_INVERSION_GATE", "0")
                 not in ("0", "false", "FALSE", "False")):
@@ -7059,6 +7148,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 "Pick rejected: wf_verdict=FAILING (%s %s) — n=1194 WR=35.6%% PF=0.742",
                 symbol, pick.get("strategy", ""),
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "tier_gate", "wf_verdict=FAILING", rule_id="RULE-TIER", pick_values={"symbol": symbol, "strategy": pick.get("strategy"), "wf_verdict": _wf_norm})
+            except Exception:
+                pass
             return False
 
     # ── Null wf_verdict opt-in block (2026-04-29) ──
@@ -7705,6 +7799,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     _ghost_sym = str(pick.get("symbol", "") or "").upper().strip()
     if _ghost_sym and (asset_class, strategy, _ghost_sym) in BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES:
         logger.debug("Pick rejected: ghost-row cohort (class+strategy+symbol triple)")
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "asset_strategy_symbol_triples", f"ghost_row_cohort ({asset_class},{strategy},{_ghost_sym})", rule_id="RULE-BLOCK", pick_values={"symbol": _ghost_sym, "strategy": strategy, "asset_class": asset_class})
+        except Exception:
+            pass
         return False
 
     # Non-crypto: require moderate trust + minimum raw score (audited history can bypass)
@@ -7743,6 +7842,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 "Pick rejected: non-crypto trust_score < %s",
                 ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE,
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "confidence_threshold", f"trust_score={trust_score:.0f}<{ACTIVE_NON_CRYPTO_MIN_TRUST_SCORE}", rule_id="RULE-THRESH", pick_values={"symbol": pick.get("symbol"), "trust_score": trust_score})
+            except Exception:
+                pass
             return False
         if source_sys not in _NC_SCORE_EXEMPT_SOURCES:
             # Only apply floor for picks that have an explicit pre-penalty score.
@@ -7759,6 +7863,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 logger.debug(
                     "Pick rejected: non-crypto raw score below active-display floor"
                 )
+                try:
+                    if _pll_tracer_m110 and _pll_pick_id_m110:
+                        _pll_tracer_m110.log_filter(_pll_pick_id_m110, "score_booster", f"raw_score={raw_active_score:.0f}<{ACTIVE_DISPLAY_NON_CRYPTO_MIN_RAW_SCORE}", rule_id="RULE-THRESH", pick_values={"symbol": pick.get("symbol"), "raw_active_score": raw_active_score, "asset_class": asset_class})
+                except Exception:
+                    pass
                 return False
 
     # ── Non-Crypto Quality Gate ──
@@ -7947,6 +8056,45 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         )
         return False
 
+    # ── M-103: Post-Cost Expectancy shadow gate (PR-03, 2026-05-18) ──────────────
+    # Flags picks where gross edge is consumed by estimated transaction costs.
+    # Uses win_rate + rr_ratio from pick metadata to compute gross_expectancy,
+    # then deducts per-asset-class cost from transaction_cost_model.py.
+    #
+    # POST_COST_GATE_MODE=shadow (default): tag pick, no rejection.
+    # POST_COST_GATE_MODE=hard_reject      : reject picks with post_cost_exp <= 0.
+    # POST_COST_GATE_MODE=off              : disable entirely (tests, sidecar missing).
+    try:
+        _pce_mode = os.environ.get("POST_COST_GATE_MODE", "shadow").lower()
+        if _pce_mode != "off":
+            from audit_trail.transaction_cost_model import get_cost_assumption_for_pick as _get_cost
+            _pce_wr = _float(
+                pick.get("fwd_win_rate") or pick.get("bt_win_rate") or pick.get("win_rate") or 0
+            )
+            _pce_rr = _float(pick.get("rr_ratio") or pick.get("rr") or pick.get("risk_reward") or 0)
+            # Only compute when both inputs are meaningful
+            if 0 < _pce_wr < 1 and _pce_rr > 0:
+                # Kelly-style gross expectancy per unit risk
+                _pce_gross = _pce_wr * _pce_rr - (1.0 - _pce_wr)
+                _pce_cost = _get_cost(pick)
+                _pce_post = _pce_gross - (_pce_cost.total_cost_pct if _pce_cost else 0.0)
+                pick["_post_cost_gross_exp"] = round(_pce_gross, 4)
+                pick["_post_cost_exp"] = round(_pce_post, 4)
+                if _pce_post <= 0.0:
+                    if _pce_mode == "hard_reject":
+                        logger.info(
+                            "PICK_REJECTED post_cost_gate symbol=%s gross=%.4f post=%.4f",
+                            symbol, _pce_gross, _pce_post,
+                        )
+                        return False
+                    pick["_post_cost_shadow_reject"] = True
+                    logger.debug(
+                        "post_cost_shadow_reject symbol=%s gross=%.4f post=%.4f",
+                        symbol, _pce_gross, _pce_post,
+                    )
+    except Exception:
+        pass  # fail-open: never block picks on cost-gate errors
+
     return True
 
 
@@ -8061,12 +8209,22 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
             logger.debug(
                 "Smart gate: vix_yc_regime_combined (EQUITY/ETF; VIX>thr OR YC<thr)"
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", "vix_yc_regime_combined", rule_id="RULE-REGIME", pick_values={"symbol": pick.get("symbol"), "asset_class": pick.get("asset_class")})
+            except Exception:
+                pass
             return False
         if _vix_reject(pick):
             pick["_hf_quality_gate_reason"] = "vix_regime_high_vol"
             logger.debug(
                 "Smart gate: vix_regime_high_vol (EQUITY/ETF pick rejected; VIX > threshold)"
             )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", "vix_regime_high_vol", rule_id="RULE-REGIME", pick_values={"symbol": pick.get("symbol"), "asset_class": pick.get("asset_class")})
+            except Exception:
+                pass
             return False
     except ImportError:
         # Sidecar module missing — preserve current behavior (no-op)
@@ -8263,12 +8421,15 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # forward_bypass guard at line ~5739-5742 still protects against
     # weak-edge picks (requires n>=50 @ WR>=50% or n>=30 @ WR>=55%).
     if _ac == "ETF":
-        try:
-            _etf_elite = float(pick.get("elite_score", 0) or 0)
-        except (TypeError, ValueError):
-            _etf_elite = 0.0
+        _etf_elite_raw = pick.get("elite_score")
+        _etf_elite = None  # None = field absent → gate skipped (only enforce when score present)
+        if _etf_elite_raw is not None:
+            try:
+                _etf_elite = float(_etf_elite_raw)
+            except (TypeError, ValueError):
+                _etf_elite = None
         _etf_floor = float(os.environ.get("ETF_ELITE_FLOOR", "35") or 35)
-        if _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
+        if _etf_elite is not None and _etf_elite < _etf_floor and not _forward_bypass and not _pair_exc_active:
             logger.debug("Pick rejected: ETF elite_score=%.0f < floor=%.0f",
                          _etf_elite, _etf_floor)
             return False
@@ -9489,3 +9650,99 @@ if __name__ == "__main__":
     os.environ.pop("META_LABEL_GATE", None)
     print("-" * 50)
     print("A1 self-test PASSED")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# A9 — Emitter/Resolver Idempotency Guard
+# ═══════════════════════════════════════════════════════════════════════════════
+# 41% of raw closed rows were duplicate re-emissions (pf_registry_2026-05-17).
+# Winners re-emit more than losers, asymmetrically inflating PF/WR/DSR.
+# This gate stamps a deterministic dedup_key on every pick and blocks
+# re-emissions at the admission boundary.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def passes_emitter_dedup_gate(
+    pick: Dict[str, Any],
+    existing_keys: Optional[Set[str]] = None,
+) -> tuple[bool, str, str]:
+    """Return (passes, reason, dedup_key) for a single pick.
+
+    Computes (or reuses) ``pick['dedup_key']`` and rejects the pick if that
+    key is already present in ``existing_keys``.  When ``existing_keys`` is
+    omitted the gate is a no-op (always passes) — this lets callers that only
+    want the side-effect of stamping ``dedup_key`` use the same function.
+
+    The key is a stable hash of
+    ``(asset_class, strategy, symbol, direction, entry_bar, entry_price~2dp)``
+    so two re-emissions of the same signal collapse even when they carry
+    fresh ``id`` values.
+
+    Fail-soft: if ``emitter_dedup`` is missing or crashes, the pick passes
+    and the returned ``dedup_key`` is an empty string.
+    """
+    try:
+        from alpha_engine.emitter_dedup import ensure_dedup_key
+    except Exception:
+        return True, "emitter_dedup_unavailable", ""
+
+    try:
+        key = ensure_dedup_key(pick)
+    except Exception:
+        return True, "dedup_key_compute_failed", ""
+
+    if existing_keys is not None and key and key in existing_keys:
+        return False, f"duplicate_re_emission(dedup_key={key})", key
+
+    return True, "fresh_emission", key
+
+
+def dedup_picks_list(
+    picks: List[Dict[str, Any]], *, label: str = "picks"
+) -> tuple[List[Dict[str, Any]], int, Set[str]]:
+    """Drop duplicate re-emissions from *picks* using deterministic dedup_key.
+
+    Returns ``(deduped_list, blocked_count, seen_keys)``.
+    Stamps ``dedup_key`` on every pick (in place), keeps the FIRST occurrence
+    of each key, and logs an alert when any duplicates are blocked.
+
+    This is the canonical ledger-writer guard: call it immediately before
+    persisting any closed-pick list.
+    """
+    try:
+        from alpha_engine.emitter_dedup import dedup_closed_picks
+    except Exception:
+        logger.warning("[EMITTER_DEDUP] emitter_dedup unavailable — skipping dedup for %s", label)
+        return picks, 0, set()
+
+    deduped, blocked = dedup_closed_picks(picks, label=label)
+    seen: Set[str] = set()
+    for p in deduped:
+        k = p.get("dedup_key", "")
+        if k:
+            seen.add(k)
+    return deduped, blocked, seen
+
+
+# ── Self-test ──
+if __name__ == "__main__" and __import__("sys").argv[-1] == "--a9-self-test":
+    import os
+    os.environ["EMITTER_DEDUP"] = "1"
+    _base = {
+        "asset_class": "CRYPTO", "strategy": "test_strat",
+        "symbol": "BTCUSDT", "direction": "LONG",
+        "entry_time": "2026-05-17T00:00:00Z", "entry_price": 64000.01,
+    }
+    # fresh pick passes
+    _p1 = dict(_base)
+    _ok, _reason, _key = passes_emitter_dedup_gate(_p1)
+    assert _ok and _reason == "fresh_emission" and _key, "fresh pick should pass"
+    assert _p1.get("dedup_key") == _key, "dedup_key should be stamped"
+    # duplicate is blocked
+    _p2 = dict(_base)
+    _p2["id"] = "fresh-id"
+    _ok2, _reason2, _key2 = passes_emitter_dedup_gate(_p2, existing_keys={_key})
+    assert not _ok2 and "duplicate_re_emission" in _reason2, "duplicate should be blocked"
+    # dedup list
+    _d, _b, _s = dedup_picks_list([dict(_base), dict(_base)], label="selftest")
+    assert len(_d) == 1 and _b == 1, "list dedup should drop one"
+    print("A9 self-test PASSED")
