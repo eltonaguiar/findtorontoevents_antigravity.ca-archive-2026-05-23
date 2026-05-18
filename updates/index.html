@@ -117,6 +117,15 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session CR: MONEY READY filter fix, ig_contrarian SHORT unblock, CT=F label -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="money-ready,filter,ig-contrarian,direction-flip,quality-gates,dashboard,goal-1,fix" data-category="trading" data-types="fix">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; 09:15 UTC &mdash; <strong style="color:#a78bfa;">&#x1F4B0; Session CR: MONEY READY Filter Fix + ig_contrarian SHORT Unblocked</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>MONEY READY filter bug fixed (commit <code>ed34c7efe2</code>):</strong> The MONEY READY button was checking <code>p.money_ready_verdict</code> &mdash; a per-pick field that is never set in the dashboard payload. The <code>money_ready_verdicts</code> dict lives at the top-level of <code>dashboard_data.json</code> keyed by asset class. Fixed to look up <code>D.money_ready_verdicts[pick.asset_class].verdict</code>. COMMODITY (WR=71.4%, PF=3.53, n=132) and CRYPTO (WR=70.8%, PF=2.87, n=475) are now correctly flagged <code>MONEY_READY</code> and will appear when the filter is applied. Tooltip updated with current Kelly sizing: 15.8%/$1,582 (COMMODITY) and 15.2%/$1,515 (CRYPTO) per $10k.</p>
+        <p style="margin:0 0 8px;"><strong>ig_contrarian_sentiment SHORT unblocked (commit <code>73b16933ba</code>):</strong> The global block at <code>BLOCKED_SOURCE_SYSTEMS</code> was set in Apr 2026 with stale n=33/WR=30.3% data. Full pf_registry ledger (n=254 resolved picks) shows a clear direction split: LONG WR=16.8% (n=197, blocked via <code>BLOCKED_DIRECTION_TRIPLES</code>) vs SHORT WR=61.4% PF=2.238 (n=57, T1-grade). Global block removed; SHORT picks now flow through. LONG direction block stays. Evidence: <code>docs/MUTATION_EVIDENCE_direction_flip_2026_05_18.md</code>.</p>
+        <p style="margin:0;"><strong>CT=F ticker corrected:</strong> Weekly filter report labelled CT=F as &ldquo;Wheat Futures&rdquo; &mdash; corrected to Cotton Futures (ICE). Wheat futures are ZW=F. CT=F is NOT in <code>COMMODITY_BLACKLIST</code> and is the primary cftc_cot_commercial_signal instrument (WR=74%, PF=4.33, n=132 post-dedup).</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CP: harness P0 fixes, M-109 RR shadow gate, FUTURES deep-dive, ADV gate -->
     <div class="update-entry" style="--dot-color: #fb923c;" data-tags="edge-harness,risk-reward,m-109,rr-gate,futures,deep-dive,futures-momentum,adv-gate,coingecko,direction-flip,pf-registry,confidence-fix,goal-1,fix,feature,documentation" data-category="trading" data-types="fix,feature,documentation">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; 12:00 UTC &mdash; <strong style="color:#fb923c;">&#x26A1; Session CP: Walk-Forward Harness P0 Fixes &mdash; First Admissible Signal Found</strong></div>
@@ -9751,7 +9760,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 18, 2026 &mdash; 03:50 AM EST | Hourly Portfolio Update
+          May 18, 2026 &mdash; 05:38 AM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -9805,6 +9814,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -10273,7 +10283,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 03:50 AM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 05:38 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>

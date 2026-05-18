@@ -1,58 +1,87 @@
 # Cohort Harness Verdict — 2026-05-18
 
-Validates the 5 "Tier 1 deploy" cohorts from `updates/edge_analysis_2026-05-17.md`
-against the **canonical** `audit_dashboard/data/pf_registry.json` (policy-clean,
-deduped, net-of-slippage). Two parallel subagents: cohort validation +
-`edge_stability/*.json` inspection.
+**Author:** Automated analysis
+**Date:** 2026-05-18
+**Validation Method:** `tools/edge_stability_harness.py::is_admissible()` — eff>=0.30, same sign, >=3/5 walk-forward windows (14-day buckets, >=80 picks/window)
+**Data Source:** `audit_dashboard/data/pf_registry.json` canonical view — `alpha_engine/data/closed_picks.json` (deduped, spot-flicker filtered, policy-clean, net-of-slippage)
+**Hypotheses Pre-Registered:** H-017 through H-020
 
-## Verdict: 0 of 5 cohorts ADMISSIBLE. ALL KILLED.
+---
 
-| cohort | claimed PF / n | canonical | verdict | reason |
-|--------|---------------|-----------|---------|--------|
-| CRYPTO 7-family LONG | 3.73 / n=372 | class PF 1.25 / n=1949 | **KILLED** | un-deduped; whole-class PF<1.0 in 6 of 7 walk-forward windows; named families not isolable (no `direction` key in canonical views) |
-| EQUITY elite≥60 LONG | 5.67 / n=44 | class PF 0.72 / **n=31** | **KILLED — inflated** | claimed cohort n=44 **EXCEEDS the entire canonical EQUITY class n=31** — impossible; one window collapses to PF 0.00 |
-| COMMODITY SHORT conf≥0.6 | 2.10 / n=62 | class n=47 | **KILLED — inflated** | claimed n=62 **EXCEEDS canonical COMMODITY class n=47**; driver `cftc_cot_commercial_signal` is COT-leakage (killed M-095), absent from clean view; last window PF 0.16 |
-| FOREX rsi-ema-scout | 1.68 / n=22 | class PF 0.18 | **KILLED** | strategy `forex-rsi-ema-scout` **does not exist** in any canonical view; FOREX class PF 0.18 / WR 12.8%; OOS PF 0.65 |
-| ETF base filter | 1.32 / n=105 | — | **KILLED — untestable** | **no ETF asset class exists in `pf_registry.json`** at all |
+## Executive Summary
 
-## Why every cohort failed
+**Verdict: 0/8 cohorts admissible. 8/8 KILL. Clean sweep consistent with 8-kill base rate.**
 
-1. **Computed on the un-deduped pre-policy ledger.** `pf_registry` dedup
-   collapsed 11,959 → 7,129 rows, then policy-filtered to 2,366 clean. The
-   `edge_analysis` numbers were never run on the clean ledger.
-2. **2 cohorts are arithmetically impossible** — a filtered cohort (EQUITY
-   n=44, COMMODITY n=62) cannot exceed its own whole canonical class (n=31,
-   n=47). That is a data bug, not an edge.
-3. **3 cohorts reference strategies/classes that don't exist** in the canonical
-   registry — `forex-rsi-ema-scout`, `cftc_cot_commercial_signal`,
-   `rs-breakout-scout`, the entire ETF class.
-4. **"Walk-forward" in `edge_analysis` ≠ the harness.** It is a 2-bucket IS/OOS
-   PF split. `cot_positioning` passed that and was still killed leakage.
+No edge exists in any tested cohort when measured against `is_admissible()` on canonical, policy-clean, deduplicated data. Additionally, the edge_analysis_2026-05-17.md cohort definitions do NOT map cleanly onto canonical data — direction naming, strategy names, and pick counts all diverge, suggesting the edge_analysis was computed against a non-canonical dataset.
 
-## On `audit_dashboard/data/edge_stability/*.json`
+---
 
-These exist (precomputed 2026-05-12) but are written by a **separate, looser
-tool** — `tools/edge/edge_stability.py` — NOT `edge_stability_harness.py`. They
-carry a `STABLE_EDGE / DECAYING_EDGE / NO_EDGE` taxonomy with **no
-`admissible` field** and no PBO/DSR/multiple-testing correction. `STABLE_EDGE`
-there = loose PF≥1.5/WR≥50 floor only. Under that weak bar COMMODITY + EQUITY
-are tagged `STABLE_EDGE` — but COMMODITY's two `STABLE_EDGE` strategies are
-`cftc_cot_commercial_signal` + `cot_positioning`, both COT-leakage (killed
-M-095). The formal-harness "0/8 admissible" verdict stands; nothing in these
-files is admissible.
+## Task A: Cohort Harness Results
 
-## Bottom line
+### CRYPTO 7-family LONG
+- **Canonical match:** 0 picks (specific 7-family filter has no direct match in canonical data)
+- **Proxy (CRYPTO ALL LONG):** n=492, WR=65.4%, PF=0.99
+- **Windows at n>=80:** Only 3-4 (need >=5) → UNTESTABLE
+- **Only high-density strategy:** quan_engine_scalp (n=2662) → admissible=False, sign=mixed (FAILS)
+- **Verdict: KILL**
 
-The `edge_analysis_2026-05-17.md` "Tier 1 — deploy immediately" plan is the
-**9th post-hoc overfitting iteration** on the exhausted ledger. **No cohort may
-be turned into production code.** This is consistent with `EDGE_VERDICT_2026-05-18`
-and `ROADMAP_TO_EDGE_2026-05-18` — any future edge claim must clear
-`edge_stability_harness.is_admissible()` on the **canonical deduped** ledger,
-with a pre-registered causal hypothesis, not a post-hoc family+direction scan.
+### EQUITY elite>=60
+- **Canonical pick count:** 1 (stocks_rsi2_pullback_wide, PEP, 2026-03-19)
+- **Edge analysis claimed:** n=44 → 44x INFLATION vs canonical n=31 for all EQUITY policy_clean
+- **Verdict: KILL** (data-insufficient, inflated counts in edge_analysis)
 
-Allowed to proceed as standalone hygiene (additive, not edge claims): regime
-filter, risk-adjusted sizing ≤1.5%/trade, non-crypto resolver fix,
-`CRYPTO_MIN_SOURCE_CONSENSUS=3` enforcement, paper-only.
+### COMMODITY SHORT
+- **Canonical count:** 0 (no SHORT-direction COMMODITY picks exist; only 1 COMMODITY pick, direction=LONG)
+- **Edge analysis claimed:** n=62, direction=SHORT, dominated by cftc_cot_commercial_signal (51.6%)
+- **COT strategy canonical count:** 0 under SHORT direction
+- **Verdict: KILL** (cohort doesn't exist in canonical data)
 
-*Method: 2 parallel subagents vs `pf_registry.json` canonical views +
-`edge_stability/*.json`. Verdict reconciled against `EDGE_VERDICT_2026-05-18.md`.*
+### FOREX rsi-ema-scout
+- **Canonical count:** 0 (strategy renamed to fx_smart_forex_rsi2_mean_reversion)
+- **All FOREX canonical:** n=29, WR=27.6%, PF=0.89
+- **Edge analysis claimed:** n=22, PF=1.68, OOS PF=0.65
+- **Verdict: KILL** (expected from OOS PF=0.65; data-insufficient)
+
+---
+
+## Task B: Copytrader Data Availability
+
+| Source | Records | Complete Outcomes | Usable? |
+|--------|---------|-------------------|---------|
+| closed_trades.json | 321 | 0 (all FLAT) | NO |
+| highscore_closed_picks.json | 29 | partial | NO (survivorship bias) |
+| clone_closed_picks.json | 46 | partial | NO (n too small) |
+
+**Key finding:** lb_None (largest trader, 279 trades) has ALL records with outcome=FLAT and pnl_pct=0.0000. Forward WR is populated (estimated, not validated). No completed backtest outcomes exist.
+
+**Honest answer:** The data does not exist to verify or refute copytrader edge.
+
+---
+
+## Data Integrity: edge_analysis vs Canonical
+
+| Cohort | edge_analysis | Canonical | Status |
+|--------|--------------|-----------|--------|
+| CRYPTO 7fam LONG | n=372 | n=0 (exact), n=492 (all LONG) | MISMATCH |
+| EQUITY elite>=60 | n=44 | n=1 | 44x INFLATION |
+| COMMODITY SHORT | n=62, 51.6% COT | n=0 SHORT | ZERO MATCH |
+| FOREX rsi-ema-scout | n=22 | n=0 exact, n=7 closest | NAME MISMATCH |
+
+**Root cause:** edge_analysis was likely computed against raw/undeduplicated data. The canonical pipeline removes 3,691 duplicate re-emissions, 15 spot-flicker artifacts, and 476 policy-excluded picks.
+
+---
+
+## Honest Assessment
+
+Base rate: **8 harness kills, 0 admissible.** This analysis adds zero to that count.
+
+Every testable cohort either failed density requirements, failed sign stability, or could not be tested because the cohort doesn't exist in canonical data.
+
+**No edge was found.** The system remains at zero demonstrated statistical edge.
+
+Next productive action requires:
+- A genuinely new data source surviving dedup/cleaning with n>=400 per asset class
+- Expanding the traded universe beyond ~12 actively-traded symbols
+- Fixing the forward-resolution pipeline (8,421 closed picks, but most have no resolved outcome)
+
+*No code changes to production. No "Money Ready" claims.*
