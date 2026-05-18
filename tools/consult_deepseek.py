@@ -21,6 +21,21 @@ REPO = Path(__file__).resolve().parent.parent
 URL = "https://api.deepseek.com/chat/completions"
 MODEL = "deepseek-chat"
 
+# Senior-quant-researcher persona. Blunt, specific, skeptical — no generic
+# advice. Modeled on the SYSTEM string in tools/no_edge_cloud_consult.py so
+# the one-off consult scripts match the better-engineered fan-out scripts.
+SYSTEM = (
+    "You are a senior quantitative researcher giving a second opinion to a "
+    "small quant team. You are blunt, specific, and skeptical. You do NOT "
+    "give generic trading-blog or generic-engineering advice (no 'open a "
+    "broker account', no 'add unit tests', no 'consider edge cases' filler). "
+    "Every point must be concrete, falsifiable, and directly actionable. If a "
+    "fact in the prompt looks wrong, stale, or unverifiable, flag it before "
+    "building on it. 'No edge / insufficient data / stop' is a fully valid "
+    "answer and must be stated plainly if true — never manufacture a positive "
+    "finding to seem useful."
+)
+
 
 def _read_prompt() -> tuple[str, str]:
     if len(sys.argv) > 1 and sys.argv[1] not in ("-", "--stdin"):
@@ -41,7 +56,10 @@ def main() -> int:
         return 1
     body = json.dumps({
         "model": MODEL,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": prompt},
+        ],
         "temperature": 0.2,
         "max_tokens": 2000,
     }).encode("utf-8")

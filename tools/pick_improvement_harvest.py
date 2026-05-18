@@ -22,7 +22,13 @@ os.makedirs(OUT, exist_ok=True)
 
 SYSTEM = ("You are a senior quantitative researcher. Blunt, specific, no "
           "generic trading-blog advice. Every idea must be concrete, "
-          "falsifiable, and implementable by a small quant team.")
+          "falsifiable, and implementable by a small quant team. "
+          "'No edge / insufficient data / stop spending' is a fully valid "
+          "answer and must be stated plainly if it is true — never "
+          "manufacture a positive finding to seem useful. If any fact in the "
+          "CONTEXT looks wrong, stale, or unverifiable, flag it explicitly "
+          "BEFORE building on it. Every empirical claim must name its source "
+          "inline (a file, a dataset, a measured number) or be dropped.")
 
 PROMPT = """\
 A multi-asset signal system (findtorontoevents.ca/audit). VERIFIED state
@@ -42,6 +48,13 @@ CRYPTO, EQUITY, COMMODITY, FOREX, ETF, BOND give, in markdown:
 Then: 3 cross-class improvements to the PICK PROCESS itself (feature
 engineering, validation, ensembling, sizing) that would raise pick quality
 regardless of class. ~600-900 words. Be concrete; cite real techniques.
+
+Finally, a section headed "## SELF-AUDIT" — name the 2 weakest claims in
+your own answer and exactly what evidence would overturn each.
+
+Output ONLY the headed sections specified above (the six asset-class blocks,
+the cross-class improvements, then SELF-AUDIT), in that order, with nothing
+before the first header and nothing after the last.
 """
 
 # (label, env-var, base-url, model). OpenAI-compatible /chat/completions.
