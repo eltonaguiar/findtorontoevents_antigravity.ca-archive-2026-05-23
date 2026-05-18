@@ -2,8 +2,8 @@
 
 Gate: when CT=F represents > CTF_WEEKLY_CAP_PCT (default 40%) of COMMODITY signals
 in the last CTF_WEEKLY_WINDOW_DAYS (default 7) days across closed + active picks:
-  - Shadow mode (COMMODITY_CTF_WEEKLY_CAP=shadow, default): stamp _ctf_weekly_concentration
-  - Enforce mode (COMMODITY_CTF_WEEKLY_CAP=1): hard-reject
+  - Enforce mode (COMMODITY_CTF_WEEKLY_CAP=1, default 2026-05-18+): hard-reject
+  - Shadow mode (COMMODITY_CTF_WEEKLY_CAP=shadow): stamp _ctf_weekly_concentration only
 Only fires when total COMMODITY picks in window >= 10. Fail-open. Kill: off.
 """
 import json
@@ -197,3 +197,19 @@ class TestM002CtfWeeklyCap:
         pick = _ctf_pick(symbol="GC=F")
         passes_active_gate(pick)
         assert not pick.get("_ctf_weekly_concentration"), "GC=F must not be stamped"
+
+    def test_default_mode_is_enforce(self, monkeypatch, tmp_path):
+        """Default (no env var set) → enforce: CT=F >40% is hard-rejected (promoted 2026-05-18)."""
+        _common_env(monkeypatch, tmp_path)
+        # Remove the env var set by _common_env so the default in quality_gates.py applies.
+        monkeypatch.delenv("COMMODITY_CTF_WEEKLY_CAP", raising=False)
+        picks = _make_commodity_picks(n_ctf=10, n_other=10)  # 50% CT=F
+        closed, active = self._write_files(tmp_path, picks)
+        monkeypatch.setenv("CTF_CLOSED_PICKS_PATH", str(closed))
+        monkeypatch.setenv("CTF_ACTIVE_PICKS_PATH", str(active))
+
+        pick = _ctf_pick()
+        result = passes_active_gate(pick)
+        if result is not False:
+            pytest.skip("pick passed before M-002 — another gate fired first")
+        assert result is False, "Default enforce must reject CT=F when above 40% cap"

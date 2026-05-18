@@ -7645,12 +7645,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # on 2026-05-18 — above the 40% cap. PBO is invalid when a single symbol
     # dominates (single-name autocorrelation). Gate checks CLOSED + ACTIVE
     # COMMODITY picks from the last 7 days; blocks new CT=F if share > 40%.
-    # Shadow default (COMMODITY_CTF_WEEKLY_CAP=shadow|0). Enforce=1 to block.
-    # Kill: COMMODITY_CTF_WEEKLY_CAP=off. Fail-open.
+    # Enforce-by-default (COMMODITY_CTF_WEEKLY_CAP=1). Promoted from shadow 2026-05-18:
+    # CT=F at 46.2% blocks PBO computation (single-name autocorrelation). Required for
+    # COMMODITY MONEY_READY path (M-005 PBO gate). Kill: COMMODITY_CTF_WEEKLY_CAP=off.
+    # Downgrade to shadow: COMMODITY_CTF_WEEKLY_CAP=shadow. Fail-open.
     if str(pick.get("asset_class", "") or "").upper() == "COMMODITY":
         try:
             import os as _os_m002
-            _m002_mode = _os_m002.environ.get("COMMODITY_CTF_WEEKLY_CAP", "shadow").lower()
+            _m002_mode = _os_m002.environ.get("COMMODITY_CTF_WEEKLY_CAP", "1").lower()
             if _m002_mode not in ("off", "0", "disabled"):
                 _m002_sym = str(pick.get("symbol", "") or "").upper().strip()
                 if _m002_sym == "CT=F":
@@ -8249,6 +8251,25 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             _m098_thresh = float(_os_m098.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
             if _m098_vix is not None and _m098_vix >= _m098_thresh:
                 _m098_enforce = _os_m098.environ.get("ETF_VIX_GATE", "1") not in ("0", "false", "FALSE", "False")
+                # E-006: structured exception log (every trigger, shadow or enforce)
+                try:
+                    import json as _json_m098
+                    import datetime as _dt_m098
+                    from pathlib import Path as _Path_m098
+                    _m098_log = _Path_m098("reports") / "etf_vix_gate_log.jsonl"
+                    _m098_log.parent.mkdir(exist_ok=True)
+                    with open(_m098_log, "a", encoding="utf-8") as _m098_lf:
+                        _m098_lf.write(_json_m098.dumps({
+                            "ts": _dt_m098.datetime.now(_dt_m098.timezone.utc).isoformat(),
+                            "symbol": str(pick.get("symbol", "") or ""),
+                            "strategy": str(pick.get("strategy", "") or ""),
+                            "vix_value": _m098_vix,
+                            "threshold": _m098_thresh,
+                            "mode": "enforce" if _m098_enforce else "shadow",
+                            "blocked": _m098_enforce,
+                        }) + "\n")
+                except Exception:
+                    pass
                 if _m098_enforce:
                     logger.info(
                         "M-098 etf_vix_gate: REJECTED ETF pick vix=%.1f >= threshold=%.1f (symbol=%s)",

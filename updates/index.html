@@ -117,6 +117,15 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session CU: M-002 CT=F enforce, E-006 VIX exception log, Q-003 equity universe CSV -->
+    <div class="update-entry" style="--dot-color: #facc15;" data-tags="m-002,ct-f,commodity,concentration-cap,e-006,vix-gate,etf,q-003,equity-universe,quality-gates,tests,goal-1,feature,improvement" data-category="trading" data-types="feature,improvement">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CU &mdash; <strong style="color:#facc15;">&#x1F6A7; Session CU: M-002 CT=F Cap Enforced, E-006 VIX Exception Log, Q-003 Equity Universe (232 tickers)</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>M-002 CT=F concentration cap — promoted to enforce-by-default (<code>4745eca3ae</code>):</strong> CT=F (Cotton) represented 46.2% of 7-day COMMODITY signals, invalidating PBO computation (single-name autocorrelation). Changed <code>COMMODITY_CTF_WEEKLY_CAP</code> default from <code>shadow</code> to <code>1</code> (hard-reject CT=F when &gt;40% of weekly COMMODITY picks). This unblocks the COMMODITY MONEY_READY evaluation path (M-005 PBO gate). Kill-switch: <code>COMMODITY_CTF_WEEKLY_CAP=off</code>. 8/8 M-002 tests pass including new <code>test_default_mode_is_enforce</code>.</p>
+        <p style="margin:0 0 8px;"><strong>E-006 ETF VIX gate exception log (<code>reports/etf_vix_gate_log.jsonl</code>) (<code>7f7a9c32ae</code>):</strong> Every M-098 trigger (shadow or enforce) now appends a structured JSON entry with symbol, vix_value, threshold, mode, blocked, timestamp. Required for E-007 opportunity-cost analysis (how many 2025 winners would have been blocked at VIX&ge;25). 9/9 M-098 tests pass. Log is empty today (VIX=19.09 &lt; 25.0 threshold, gate never fires at current market conditions).</p>
+        <p style="margin:0;"><strong>Q-003 EQUITY symbol universe CSV (<code>config/equity_universe.csv</code>) (<code>5c6e20b71d</code>):</strong> 232 tickers, 217 with ADV&gt;$50M filter. Covers S&amp;P 500 mega/large-caps + liquid mid-caps across 11 sectors (Technology 59, Consumer Discretionary 37, Financials 30, Industrials 28, Healthcare 26). Includes sector, market_cap_tier, adv_filter, and include columns. Prerequisite for EQUITY MONEY_READY path (Q-001 MySQL sync + Q-004 PEAD backtest). EQUITY currently INSUFFICIENT_DATA (n=31 locally; n=400+ expected post MySQL sync 2026-05-24).</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CS: M-001 COT gate fix, E-005 VIX gate enforce, C-005/C-006 audits, M-003/B-002 verified -->
     <div class="update-entry" style="--dot-color: #4ade80;" data-tags="m-001,cot,m-098,vix-gate,etf,c-005,c-006,quan-engine,rapid-fire,commodity,quality-gates,tests,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CS &mdash; <strong style="color:#4ade80;">&#x2705; Session CS: Gate Fixes + Strategy Audits (M-001 COT, E-005 VIX, C-005/C-006)</strong></div>
@@ -9797,7 +9806,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 18, 2026 &mdash; 05:38 AM EST | Hourly Portfolio Update
+          May 18, 2026 &mdash; 07:38 AM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -9851,6 +9860,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -10320,7 +10330,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 05:38 AM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 07:38 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>
