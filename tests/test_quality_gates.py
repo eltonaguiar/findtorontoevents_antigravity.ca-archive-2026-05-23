@@ -1754,7 +1754,7 @@ class TestForexCopytradeBypas:
 
 
 class TestMetaLabelGate:
-    """A1 meta-label gate: shadow default ON, enforce via META_LABEL_GATE_ENFORCE."""
+    """A1 meta-label gate: shadow default OFF (opt-in META_LABEL_GATE=1), enforce via META_LABEL_GATE_ENFORCE."""
 
     @staticmethod
     def _equity_pick():
