@@ -8057,6 +8057,58 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             )
             return False
 
+    # ── M-097: Book-level symbol direction-conflict gate (2026-05-18) ──────────
+    # Finding (reports/opposing_legs_finding_2026-05-18.md): 17% of CRYPTO symbols
+    # carry opposing LONG+SHORT picks simultaneously, mechanically yielding ~0 alpha
+    # minus fees. Gate runs before permissive-mode exit so it applies to all picks.
+    # Shadow mode (BOOK_CONFLICT_GATE=0, default): stamp _book_direction_conflict=True.
+    # Enforce mode (BOOK_CONFLICT_GATE=1): reject lower-conviction conflicting picks.
+    # Kill-switch: BOOK_CONFLICT_GATE_DISABLED=1. Fail-open on any error.
+    try:
+        import os as _os_m097
+        if _os_m097.environ.get("BOOK_CONFLICT_GATE_DISABLED", "0") not in ("1", "true", "TRUE", "True"):
+            _m097_ac = str(pick.get("asset_class", "") or "").upper().strip()
+            _m097_sym = str(pick.get("symbol", "") or "").upper().strip()
+            _m097_dir = str(pick.get("direction", "") or "").upper().strip()
+            if _m097_sym and _m097_dir in ("LONG", "SHORT", "BUY", "SELL"):
+                _m097_oppose = {"LONG": ("SHORT", "SELL"), "BUY": ("SHORT", "SELL"),
+                                "SHORT": ("LONG", "BUY"), "SELL": ("LONG", "BUY")}
+                _m097_opp_dirs = _m097_oppose.get(_m097_dir, ())
+                import json as _json_m097
+                from pathlib import Path as _Path_m097
+                _m097_ap_override = _os_m097.environ.get("BOOK_CONFLICT_ACTIVE_PICKS_PATH", "")
+                _m097_ap_path = (
+                    _Path_m097(_m097_ap_override) if _m097_ap_override
+                    else _Path_m097(__file__).resolve().parent.parent / "alpha_engine" / "data" / "active_picks.json"
+                )
+                if _m097_ap_path.exists():
+                    _m097_active = _json_m097.loads(_m097_ap_path.read_text(encoding="utf-8"))
+                    _m097_conflicts = [
+                        p for p in _m097_active
+                        if (str(p.get("symbol", "") or "").upper() == _m097_sym
+                            and str(p.get("asset_class", "") or "").upper() == _m097_ac
+                            and str(p.get("status", "") or "").upper() == "OPEN"
+                            and str(p.get("direction", "") or "").upper() in _m097_opp_dirs)
+                    ]
+                    if _m097_conflicts:
+                        _m097_enforce = _os_m097.environ.get("BOOK_CONFLICT_GATE", "0") not in ("0", "false", "FALSE", "False")
+                        _m097_new_conf = float(pick.get("confidence", 0) or 0)
+                        _m097_max_exist_conf = max(float(p.get("confidence", 0) or 0) for p in _m097_conflicts)
+                        if _m097_enforce and _m097_new_conf < _m097_max_exist_conf:
+                            logger.info(
+                                "M-097 book_direction_conflict: REJECTED %s %s conf=%.2f < existing %s conf=%.2f (symbol=%s)",
+                                _m097_dir, _m097_ac, _m097_new_conf, _m097_opp_dirs, _m097_max_exist_conf, _m097_sym,
+                            )
+                            return False
+                        else:
+                            pick["_book_direction_conflict"] = True
+                            logger.info(
+                                "M-097 book_direction_conflict: SHADOW %s %s conf=%.2f vs existing %s conf=%.2f (symbol=%s) — set BOOK_CONFLICT_GATE=1 to enforce",
+                                _m097_dir, _m097_ac, _m097_new_conf, _m097_opp_dirs, _m097_max_exist_conf, _m097_sym,
+                            )
+    except Exception:
+        pass  # fail-open: never block picks on gate error
+
     if os.environ.get("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "1") != "0":
         return True
 
