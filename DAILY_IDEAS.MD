@@ -1737,3 +1737,45 @@ backtests).
 
 Use it verbatim to brief an AI before asking for per-class edge improvements.
 Companion harvest already run: NO_EDGE_BRAINSTORM_CLOUD.MD.
+
+---
+
+## 2026-05-18 — Deep real-money-ready audit prompt (logged for later execution)
+
+Operator request — captured as a standing idea (deferred, not yet run). Run as
+a full `/money-maker-readyv2` pass when prioritized:
+
+> Refer data-science / obsidian skills + others. Research recent .MDs that
+> publish performance of active/closed picks per asset class on
+> findtorontoevents.ca/audit. Find the baseline data store —
+> mysql.50webs.com `ejaguiar1_stocks` + `ejaguiar1_backtests` (creds via env
+> vars DB_PASS_STOCKS / DB_PASS_BACKTESTS — never hardcode/paste), plus the
+> GitHub Actions jobs that feed it.
+>
+> 1. Pick traceability — is there a solid way to trace each pick and its
+>    methodology end-to-end? Get that critiqued.
+> 2. Missed-gainers check — pull "top crypto gainers by day", check if the
+>    system missed them and why. Repeat per asset class.
+> 3. Real-money-ready verdict — deep analysis of whether the system(s) can
+>    stop backtesting and take real capital. Research the exact stats that
+>    must pass (deflated Sharpe, PBO/CSCV, White Reality Check, CPCV,
+>    net-of-cost capacity-aware, pre-registered hypothesis, economic prior).
+> 4. If not ready (likely): how to improve per asset class. Mistakes? What
+>    would a quant / hedge-fund manager say to do? What does the DB / strategy
+>    pool say? Any obvious free datasets / strategies missing?
+> 5. Any asset class performing worse than a coin flip where the issue is
+>    findable? Any corrupt/wrong DB data where filtering one thing makes
+>    profit great? Any consistent filter set (FWD WR, score, etc.) that would
+>    have been reliably profitable?
+>
+> Cross-reference: `reports/ROADMAP_TO_EDGE_2026-05-18.md` (swarm-reviewed:
+> 5–8% odds of HF-grade edge on current infra), `reports/pf_registry_*.md`
+> (canonical policy-clean ledger), `reports/EQUITY_VERDICT_FINAL_2026-05-18.md`.
+> Prior state: 8 harness kills, no canonical edge. The genuinely-new analysis
+> not yet done = the magic-filter hunt (mine
+> `pf_registry.json::by_asset_class_strategy_symbol/date` for any PF≥1.5,
+> n≥30 slice) and the missed-gainers gap.
+
+Status: PENDING. Owner: unassigned. Note for executor — the `pf_registry.json`
+strategy/symbol/date views are the fastest canonical path to the filter hunt;
+do NOT re-derive from raw `closed_picks.json` (unit-mismatch trap).
