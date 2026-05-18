@@ -37,6 +37,7 @@ Wiring Plan (per CLAUDE.md Wire-Up Rule):
 NFA. Read-only.
 """
 from __future__ import annotations
+import os
 from collections import Counter
 from typing import Iterable
 
@@ -130,3 +131,134 @@ def class_hhi_verdict(hhi: float) -> str:
     if hhi >= 1500:
         return "MODERATE_CONCENTRATION"
     return "DIVERSIFIED"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# COMMODITY CT=F emission cap (per-scan-cycle signal cap)
+# ──────────────────────────────────────────────────────────────────────────────
+# Hard-block CT=F > COMMODITY_CTF_MAX_PCT% of newly emitted COMMODITY signals
+# per scan cycle. This is a PER-SIGNAL-BATCH cap (not active-pick cap), applied
+# at emission time so that downstream PBO computation sees a diversified
+# COMMODITY signal set rather than a CT=F mono-culture.
+#
+# PR-2026-0518-3: enables COMMODITY to advance from WATCH to PAPER PILOT.
+# Override via env var COMMODITY_CTF_CAP_PCT (integer, default 40).
+
+# Default max CT=F share of COMMODITY signals per scan cycle (percent)
+COMMODITY_CTF_MAX_PCT = int(os.environ.get("COMMODITY_CTF_CAP_PCT", "40"))
+
+
+# Default confidence floor for CT=F picks competing for limited slots.
+# Picks below this floor are always rejected when over the cap, regardless of
+# rank. Only applied during emission-cap enforcement (NOT otherwise).
+COMMODITY_CTF_MIN_CONFIDENCE = float(os.environ.get("COMMODITY_CTF_MIN_CONF", "0.50"))
+
+
+def _is_commodity_pick(p: dict) -> bool:
+    """Return True if pick belongs to the COMMODITY asset class."""
+    ac = str(p.get("asset_class") or "").upper().strip()
+    cat = str(p.get("category") or "").lower().strip()
+    return ac in ("COMMODITY", "COMMODITIES") or cat == "commodity"
+
+
+def _is_ctf_pick(p: dict) -> bool:
+    """Return True if pick is CT=F (Cotton No. 2)."""
+    sym = str(p.get("symbol") or "").upper().strip()
+    return sym in ("CT=F", "CT") and _is_commodity_pick(p)
+
+
+def enforce_commodity_ctf_emission_cap(
+    picks: list[dict],
+    max_ctf_pct: int | None = None,
+    min_conf: float | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Enforce CT=F <= max_ctf_pct% of newly emitted COMMODITY signals.
+
+    This is a **per-scan-cycle signal emission cap**, distinct from the
+    per-symbol active-pick cap (``passes_concentration_cap``). It limits how
+    many CT=F picks can be emitted in a single scan rather than how many
+    CT=F picks can be in the active portfolio at once.
+
+    Algorithm:
+        1. Identify COMMODITY picks and CT=F picks within the batch.
+        2. If CT=F share > max_ctf_pct, sort CT=F picks by confidence
+           (ascending) and reject the lowest-confidence picks until under cap.
+        3. CT=F picks below ``min_conf`` are always rejected first, then
+           the lowest remaining until the ratio is satisfied.
+        4. Non-COMMODITY and non-CT=F COMMODITY picks pass through unchanged.
+
+    Returns (passed, rejected) tuple.
+
+    Args:
+        picks: Batch of newly emitted signals (not active-pick snapshot).
+        max_ctf_pct: Max CT=F %% of total COMMODITY signals (0-100).
+                     Defaults to ``COMMODITY_CTF_MAX_PCT`` (40).
+        min_conf: Minimum confidence for CT=F to compete for slots.
+                  Defaults to ``COMMODITY_CTF_MIN_CONFIDENCE`` (0.50).
+    """
+    cap_pct = max_ctf_pct if max_ctf_pct is not None else COMMODITY_CTF_MAX_PCT
+    floor_conf = min_conf if min_conf is not None else COMMODITY_CTF_MIN_CONFIDENCE
+
+    if cap_pct >= 100:
+        return picks, []  # cap disabled
+
+    # Separate picks
+    ctf_picks: list[dict] = []
+    other_commodity: list[dict] = []
+    non_commodity: list[dict] = []
+
+    for p in picks:
+        if _is_ctf_pick(p):
+            ctf_picks.append(p)
+        elif _is_commodity_pick(p):
+            other_commodity.append(p)
+        else:
+            non_commodity.append(p)
+
+    total_comm = len(ctf_picks) + len(other_commodity)
+
+    if total_comm == 0:
+        return picks, []  # no COMMODITY picks, nothing to cap
+
+    # Max allowed CT=F count (round up so small batches don't get 0)
+    max_ctf = max(0, int(round(cap_pct / 100.0 * total_comm)))
+
+    if len(ctf_picks) <= max_ctf:
+        # Under cap — all pass
+        return picks, []
+
+    # Over cap — sort CT=F picks: below-floor first, then by confidence ascending
+    def _sort_key(p: dict) -> tuple[int, float]:
+        conf = float(p.get("confidence", 0) or 0)
+        below_floor = 0 if conf >= floor_conf else 1
+        return (below_floor, conf)
+
+    ctf_sorted = sorted(ctf_picks, key=_sort_key)
+
+    # Keep the top `max_ctf` CT=F picks
+    keep_count = max_ctf
+    if keep_count <= 0:
+        # No CT=F allowed at all — reject all
+        kept_ctf: list[dict] = []
+        rejected_ctf = ctf_sorted
+    else:
+        rejected_ctf = ctf_sorted[:-keep_count]
+        kept_ctf = ctf_sorted[-keep_count:]
+
+    returned = non_commodity + other_commodity + kept_ctf
+
+    # Tag rejected picks
+    for rp in rejected_ctf:
+        rp["_rejected_reason"] = (
+            f"ctf_emission_cap: CT=F would be "
+            f"{len(ctf_picks)}/{total_comm} = "
+            f"{100.0 * len(ctf_picks) / total_comm:.0f}%% > {cap_pct}%% cap"
+        )
+
+    print(
+        f"  [CTF_CAP] CT=F {len(ctf_picks)}/{total_comm} COMMODITY signals "
+        f"({100.0 * len(ctf_picks) / total_comm:.0f}%%). "
+        f"Cap={cap_pct}%% -> kept {keep_count}, rejected {len(rejected_ctf)}"
+    )
+
+    return returned, rejected_ctf

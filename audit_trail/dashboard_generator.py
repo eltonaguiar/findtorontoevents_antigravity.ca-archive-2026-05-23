@@ -17120,6 +17120,28 @@ def generate():
             log.info("  Pick-surface snapshot: wrote %d rows", _pss_write(_pss_rows))
     except Exception as e:  # never break dashboard generation
         log.warning("Pick-surface snapshot failed (non-fatal): %s", e)
+    # ── opt-in pick-audit-trail writer — populates at_pick_audit_trail with an
+    # ordered STAGE-level decision trace (EMIT -> ACTIVE_GATE -> SMART_GATE ->
+    # HC_GATE) per active pick. Env-gated (PICK_AUDIT_TRAIL_ENABLED, default
+    # OFF) — pure sidecar, fail-open, zero production behavior change.
+    # See tools/pick_audit_trail_writer.py.
+    try:
+        from tools.pick_audit_trail_writer import (
+            is_enabled as _pat_enabled,
+            build_trace_rows as _pat_build,
+            write_rows as _pat_write,
+        )
+        if _pat_enabled():
+            _pat_smart_ids = {id(_sp) for _sp in smart_picks}
+            _pat_rows = []
+            for _ap in payload["picks"]["active"]:
+                _pat_rows.extend(_pat_build(_ap, {
+                    "in_active": 1,
+                    "in_smart_picks": 1 if id(_ap) in _pat_smart_ids else 0,
+                }))
+            log.info("  Pick-audit-trail: wrote %d rows", _pat_write(_pat_rows))
+    except Exception as e:  # never break dashboard generation
+        log.warning("Pick-audit-trail writer failed (non-fatal): %s", e)
     if _QUALITY_GATES_AVAILABLE:
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
         quality_stats.update(

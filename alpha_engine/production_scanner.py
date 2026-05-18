@@ -5258,6 +5258,32 @@ def main():
                 f"    MACRO REJECTED: {r.get('symbol')} {r.get('strategy')} -- {r.get('_macro_risk_off_rejected')}"
             )
 
+    # ── COMMODITY CT=F emission cap (PR-2026-0518-3) ──
+    # Hard-block CT=F >40% of newly emitted COMMODITY signals per scan cycle.
+    # Applied AFTER quality gates but BEFORE tier system / portfolio cap so that:
+    #   (a) quality gates have already filtered garbage picks
+    #   (b) CT=F mono-culture doesn''t crowd out other COMMODITY symbols in the cap
+    #   (c) the downstream PBO computation sees a diversified COMMODITY signal set
+    if _HAS_CTF_CAP and _ctf_emission_cap is not None:
+        before_ctf = len(active)
+        try:
+            active, ctf_rejected = _ctf_emission_cap(active)
+            if ctf_rejected:
+                for _cr in ctf_rejected:
+                    print(
+                        f"    CTF_CAP REJECTED: {_cr.get('symbol')} "
+                        f"{_cr.get('strategy')} -- {_cr.get('_rejected_reason', 'CT=F over cap')}"
+                    )
+                    # Track in quality_gates style for dashboard
+                    _cr['_quality_gate_rejected'] = _cr.get('_rejected_reason', 'CT=F emission cap')
+                    rejected.append(_cr)
+                print(
+                    f"  [CTF_CAP] Rejected {len(ctf_rejected)} CT=F picks "
+                    f"({before_ctf} -> {len(active)} COMMODITY signals)"
+                )
+        except Exception as _ctf_err:
+            print(f"  [CTF_CAP] Failed (fail-open): {_ctf_err}")
+
     # 6f2. Strategy Priority Tier System (cross-AI consensus: "simplify to survive")
     #   ELITE (top 5) -> 3x sizing, conf >= 0.65
     #   PROVEN (next 10) -> 1x sizing, standard gates
