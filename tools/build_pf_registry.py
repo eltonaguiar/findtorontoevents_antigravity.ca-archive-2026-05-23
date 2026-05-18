@@ -124,11 +124,28 @@ def _load_policy_excluded() -> set:
         from audit_trail.quality_gates import (  # type: ignore
             PERMANENTLY_KILLED_STRATEGIES,
             BLOCKED_SOURCE_SYSTEMS,
+            PF_REGISTRY_POLICY_EXCLUDED,
         )
         for s in PERMANENTLY_KILLED_STRATEGIES:
             excluded.add(str(s).lower())
         for s in BLOCKED_SOURCE_SYSTEMS:
             excluded.add(str(s).lower())
+        for s in PF_REGISTRY_POLICY_EXCLUDED:
+            excluded.add(str(s).lower())
+    except ImportError:
+        # PF_REGISTRY_POLICY_EXCLUDED may not exist in older quality_gates versions
+        try:
+            from audit_trail.quality_gates import (  # type: ignore
+                PERMANENTLY_KILLED_STRATEGIES,
+                BLOCKED_SOURCE_SYSTEMS,
+            )
+            for s in PERMANENTLY_KILLED_STRATEGIES:
+                excluded.add(str(s).lower())
+            for s in BLOCKED_SOURCE_SYSTEMS:
+                excluded.add(str(s).lower())
+        except Exception as exc:  # noqa: BLE001
+            print("WARN: policy set unavailable (%s); policy-clean == dedup view"
+                  % exc, file=sys.stderr)
     except Exception as exc:  # noqa: BLE001 — fail-open by design
         print("WARN: policy set unavailable (%s); policy-clean == dedup view"
               % exc, file=sys.stderr)

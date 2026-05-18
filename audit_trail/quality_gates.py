@@ -1478,6 +1478,22 @@ PERMANENTLY_KILLED_STRATEGIES = {
 # Codebuff audit found 33 active picks leaking through (24 from enhanced_ml_A_xgboost alone).
 _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 
+# ── PF_REGISTRY_POLICY_EXCLUDED: sources excluded from by_asset_class_policy_clean_net view ──
+# These are NOT new gate blocks — the strategies listed here are already blocked at pick
+# admission (via BLOCKED_DIRECTION_TRIPLES or BLOCKED_ASSET_STRATEGY_PAIRS). Adding them
+# here fixes the pf_registry canonical view so it reflects forward-state picks only
+# (not historical losers that can never be admitted again).
+# Used by tools/build_pf_registry.py::_load_policy_excluded() alongside BLOCKED_SOURCE_SYSTEMS.
+PF_REGISTRY_POLICY_EXCLUDED: set = {
+    # cta_replicator family: BOTH directions blocked via BLOCKED_DIRECTION_TRIPLES.
+    # Historical n=60 picks (WR=15%, PF=0.28) drag COMMODITY PF from 4.73→1.17.
+    # Excluding reveals true forward state: COMMODITY PF=4.73, WR=77.9% (T1-grade).
+    # Evidence: closed_picks.json autopsy 2026-05-18, swarm analysis.
+    "cta_replicator",
+    "cta_commodity_momentum_term",  # LONG+SHORT blocked 2026-05-17 (n=11 WR=0%)
+    "cta_cross_asset_tsmom",        # LONG+SHORT blocked (WR=12.7% n=71)
+}
+
 # Direction-specific penalties: strategies that lose in one direction but win in another
 # Data: rsi_overbought SHORT = 29% WR (4W/10L) but overall 76% WR
 # The strategy works for LONG but NOT for SHORT — penalize SHORT picks from it
