@@ -6168,6 +6168,28 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on safety gate error
 
+    # ── CRYPTO ADV liquidity gate (2026-05-18, shadow default OFF) ──
+    # Flags CRYPTO picks below $50M 24h ADV (altcoins) / $500M (majors) from
+    # CoinGecko snapshot. Shadow mode: stamps _adv_illiquid=True, no rejection.
+    # Enable hard-reject: CRYPTO_ADV_GATE_ENFORCE=1.
+    # Disable shadow log: CRYPTO_ADV_GATE=0. Fail-open on missing cache.
+    try:
+        if os.environ.get("CRYPTO_ADV_GATE", "1") not in ("0", "false", "FALSE", "False"):
+            _ac_for_adv = str(pick.get("asset_class", "") or "").upper()
+            if _ac_for_adv == "CRYPTO":
+                from alpha_engine.asset_class import is_liquid_crypto as _is_liquid_crypto
+                _adv_ok = _is_liquid_crypto(pick.get("symbol"))
+                if not _adv_ok:
+                    pick["_adv_illiquid"] = True
+                    logger.debug(
+                        "CRYPTO ADV gate SHADOW: illiquid pick %s (below 24h-volume threshold)",
+                        pick.get("symbol", "?"),
+                    )
+                    if os.environ.get("CRYPTO_ADV_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False"):
+                        return False
+    except Exception:
+        pass  # fail-open: ADV gate must never block picks on import/data error
+
     # ── M-108: magnitude-sanity gate (2026-05-18) ──
     # Reject picks whose implied TP/SL move is fantasy for the asset class
     # (e.g. ml_enhanced FETUSDT ~40% TP on a 1-day crypto horizon). Sits
@@ -6188,6 +6210,35 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                 return False
     except Exception:
         pass  # fail-open: never block picks on magnitude-gate error
+
+    # ── M-109: RR shadow gate (2026-05-18) ──
+    # Walk-forward harness (tools/edge_stability_harness.py) found risk_reward is
+    # ADMISSIBLE with negative sign (lower RR → better WR). Empirical bucket analysis
+    # across 32 pf_registry source files confirms: RR=1.0 → WR=53.7% (n=445),
+    # RR=2.0 → WR=30.9% (n=5973), RR=3.5 → WR=5.7% (n=35).
+    # Shadow-only by default. Set RR_HIGH_GATE_ENFORCE=1 to hard-reject.
+    # Kill-switch: RR_HIGH_GATE_ENABLED=0
+    try:
+        if os.environ.get("RR_HIGH_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            _rr_val = None
+            for _rr_key in ("risk_reward", "rr", "rr_ratio"):
+                _rr_raw = pick.get(_rr_key)
+                if _rr_raw is not None:
+                    try:
+                        _rr_val = float(_rr_raw)
+                        break
+                    except (TypeError, ValueError):
+                        pass
+            if _rr_val is not None and _rr_val > 1.5:
+                pick["_rr_high_flag"] = True
+                pick["_rr_value"] = round(_rr_val, 2)
+                logger.debug(
+                    "RR gate SHADOW: high RR=%.2f for %s/%s",
+                    _rr_val, pick.get("asset_class", "?"), pick.get("symbol", "?"))
+                if os.environ.get("RR_HIGH_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False"):
+                    return False
+    except Exception:
+        pass  # fail-open
 
     # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
     # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /

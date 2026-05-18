@@ -44,18 +44,10 @@
         "validation": "10-fold walk-forward (5yr in-sample / 1yr OOS). Reject if any fold < 0.2 Sharpe."
       },
       "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989), partially persists in mid/large-cap post-costs",
-      "status": "UNTESTED",
+      "status": "PENDING_IMPLEMENTATION",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": {
-        "verdict": "UNTESTED",
-        "run_date": "2026-05-18",
-        "harness_windows_scored": 1,
-        "harness_windows_required": 3,
-        "reason": "yfinance earnings data too sparse for harness: only 1/3 required windows had sufficient events (MIN_WINDOW_N=80). Not a fail \u2014 data gap prevents verdict. Retest with paid data (Compustat/AlphaVantage).",
-        "eff": -0.14,
-        "source": "reports/forward_signal_research_2026-05-18.md"
-      }
+      "result": null
     },
     {
       "id": "H-003",
@@ -70,18 +62,10 @@
         "validation": "20 rolling 3-year windows, 2016-2026. Stop if any 3yr window Sharpe < 0."
       },
       "economic_prior": "Jegadeesh & Titman (1993) momentum; ETF liquidity eliminates microstructure noise; skip-last-month avoids reversal bias",
-      "status": "KILLED",
+      "status": "PENDING_IMPLEMENTATION",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": {
-        "verdict": "REJECTED",
-        "run_date": "2026-05-18",
-        "harness_windows_scored": 85,
-        "harness_windows_positive": 49,
-        "harness_windows_negative": 36,
-        "reason": "Signs split 49+/36- across 85 windows; harness requires >= 3 same-sign windows passing eff>=0.3. ETF 12-1 momentum does not show stable directional edge on free yfinance data.",
-        "source": "reports/forward_signal_research_2026-05-18.md"
-      }
+      "result": null
     },
     {
       "id": "H-004",
@@ -95,16 +79,10 @@
         "validation": "CPCV blocked by contract cycle. Full transaction costs. DSR 95% CI lower bound > 0."
       },
       "economic_prior": "Storage model (Deaton-Laroque): convenience yield theory; inventory surprises shift curve shape, predictable for 1-3 weeks",
-      "status": "UNTESTED",
+      "status": "PENDING_IMPLEMENTATION",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": {
-        "verdict": "UNTESTED",
-        "run_date": "2026-05-18",
-        "reason": "EIA API key required (api.eia.gov, free registration). No EIA_API_KEY env var set. FRED does not redistribute EIA weekly inventory STOCKS series. Register at eia.gov/opendata/register.php and set EIA_API_KEY to run this hypothesis.",
-        "events": 0,
-        "source": "reports/forward_signal_research_2026-05-18.md"
-      }
+      "result": null
     },
     {
       "id": "H-005",
@@ -125,68 +103,6 @@
         "verdict": "FAILED - inversion does NOT fix it",
         "evidence": "LONG avg_pnl=-0.0274 (n=148), SHORT avg_pnl=-0.0276 (n=54). Both directions lose equally. Not a signal inversion bug - symmetrically failing. Requires operator approval to block.",
         "action": "OPERATOR_DECISION_REQUIRED: add ('FUTURES','futures_momentum') to BLOCKED_ASSET_STRATEGY_PAIRS"
-      }
-    },
-    {
-      "id": "H-006",
-      "asset_class": "CRYPTO",
-      "family": "funding_rate_contrarian",
-      "description": "Perpetual funding-rate z-score (contrarian) x forward perpetual return. Long when funding extreme-high (shorts get paid), short when extreme-low.",
-      "test_statistic": "eff (effect size) via edge_stability_harness, same sign >= 3 of 5 windows",
-      "acceptance_criteria": {
-        "min_eff": 0.3,
-        "min_windows": 3,
-        "min_events_per_window": 80
-      },
-      "economic_prior": "Funding-rate mean-reversion: extreme positive rates (market long-heavy) predict short-term reversal",
-      "status": "KILLED",
-      "registered_at": "2026-05-18",
-      "result": {
-        "verdict": "REJECTED",
-        "run_date": "2026-05-18",
-        "reason": "INSUFFICIENT DATA \u2014 only 58 total signal events; harness requires >= 80 per 14-day window. Not a noise-reject but a data-coverage limit.",
-        "events": 58,
-        "source": "reports/new_signal_research_2026-05-18.md"
-      }
-    },
-    {
-      "id": "H-007",
-      "asset_class": "COMMODITY",
-      "family": "roll_yield",
-      "description": "Front-to-second-month futures roll-yield z-score predicts 14-day returns (contango bearish, backwardation bullish).",
-      "test_statistic": "eff via edge_stability_harness",
-      "acceptance_criteria": {
-        "min_eff": 0.3,
-        "min_windows": 3
-      },
-      "economic_prior": "Storage model: convenience yield from backwardation; contango creates negative roll cost for longs",
-      "status": "KILLED",
-      "registered_at": "2026-05-18",
-      "result": {
-        "verdict": "REJECTED",
-        "run_date": "2026-05-18",
-        "reason": "Too few resolved events per 14-day window (insufficient yfinance density). Supplementary 60-day check: signs split 4+/2- (needs 3 same-sign). Not a clean pass.",
-        "source": "reports/new_signal_research_2026-05-18.md"
-      }
-    },
-    {
-      "id": "H-008",
-      "asset_class": "BOND",
-      "family": "yield_curve_momentum",
-      "description": "2s10s yield-curve-slope momentum z-score x forward Treasury-futures return. Long when slope rising, short when falling.",
-      "test_statistic": "eff via edge_stability_harness",
-      "acceptance_criteria": {
-        "min_eff": 0.3,
-        "min_windows": 3
-      },
-      "economic_prior": "Yield curve slope predicts future monetary regime; steepening precedes economic expansion (bond bearish)",
-      "status": "KILLED",
-      "registered_at": "2026-05-18",
-      "result": {
-        "verdict": "REJECTED",
-        "run_date": "2026-05-18",
-        "reason": "Only 1 of 3 required harness windows had sufficient events. Supplementary 90-day: 0/1 windows reach eff>=0.3.",
-        "source": "reports/new_signal_research_2026-05-18.md"
       }
     }
   ],
@@ -359,6 +275,31 @@
       },
       "banned_check": "NOT funding-rate / fear&greed / RSI / yield-curve / COT - this is on-chain network data, a new input class per the STRAND B mandate.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path. Pre-registered BEFORE backtest logic per M-107."
+    },
+    {
+      "id": "H-017",
+      "asset_class": "CRYPTO",
+      "family": "funding_settlement_liquidation_cascade",
+      "description": "Funding-settlement liquidation cascade. At each 8h perp funding settlement (00:00/08:00/16:00 UTC) over-leveraged positions on the wrong side of funding get squeezed; thin order books around the settlement timestamp produce a brief mechanical price dislocation that reverts. The signal is FORCED FLOW at a known clock time, NOT a funding-rate directional bet. In the 5 min around each settlement, measure price displacement vs the prior 1h VWAP; if displacement > 1.5x recent realized vol AND funding magnitude in its top quartile (heavy one-sided positioning), FADE the displacement: entry at settlement+1min, exit at VWAP reversion or 30-min time stop, +/-20bps hard stop.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved-pick records (one per settlement-event signal), 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "validation": "edge_stability_harness.is_admissible() imported UNMODIFIED on the full signal-generated record series; purged+embargoed walk-forward; PLUS post-cost gate net edge >= 60% of gross after 30bps crypto round-trip"
+      },
+      "economic_prior": "Perp funding settles every 8h at fixed UTC clock times; positions that cannot pay funding are force-liquidated, and thin books at the settlement minute overshoot then mean-revert. This is a settlement-CLOCK liquidity-event signal. Free-data #4 candidate in reports/DEEP_DIVE_MONEYREADY_2026-05-18.md. A sound prior is NOT an edge; only the harness + cost verdict count.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": "Binance free 1-min klines + /fapi/v1/fundingRate history (settlement timestamps), ~10 USDT-M perps, multi-month span, to be fetched 2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 BEFORE backtest. Free-data build approved by operator 2026-05-18. tools/c3_funding_settlement_research.py to be run.",
+        "source": "reports/DEEP_DIVE_MONEYREADY_2026-05-18.md"
+      },
+      "banned_check": "NOT H-006/H-012 (those used funding rate as a DIRECTIONAL price predictor / delta-neutral carry). H-017 predicts nothing from the funding RATE direction \u2014 it fades a mechanical liquidity dislocation anchored on the settlement CLOCK TIME. Funding magnitude is used only as a one-sided-positioning gate, not as a direction signal. NOT F&G/RSI, NOT COT, NOT yield-curve.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY - no caller in any pick-generation / scoring path until it clears the harness."
     }
   ],
   "option3_structure_alpha": [

@@ -67,6 +67,14 @@ jobs:
         env:
           GITHUB_ACTIONS: "true"
 
+      - name: Refresh CoinGecko ADV cache
+        if: steps.mode.outputs.run_scan == 'true'
+        run: |
+          echo "=== Refreshing CoinGecko 24h ADV cache (liquidity gate) ==="
+          python tools/coingecko_adv_fetcher.py --top 500 || echo "CoinGecko ADV refresh failed — gate will fail-open"
+        env:
+          GITHUB_ACTIONS: "true"
+
       - name: Run smart picks scanner
         if: steps.mode.outputs.run_scan == 'true'
         run: |
