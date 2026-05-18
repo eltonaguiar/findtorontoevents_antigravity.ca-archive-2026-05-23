@@ -1849,3 +1849,61 @@ Plan being vetted: reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md (measurement-
 first, 6-phase; no asset class money-ready; paper-only sandbox).
 Status: executing 2026-05-18 — see reports/audit_frontend_manifest*, the AI
 debate synthesis, and per-button per-class performance section below.
+
+---
+
+## 2026-05-18 — Path to Hedge-Fund Grade Performance
+
+**User prompt (2026-05-18T08:00Z):**
+
+> Check all .MD within the past week for enhancements or key stats per asset
+> class. Determine if there is a statistical edge (even a buried one) or what
+> we need to get hedge-fund level performance.
+>
+> Ideas to explore:
+> - More symbol universe expansion
+> - More aggressive strategies
+> - Pool strategies from copytraders / the web and backtest ourselves
+> - Check TradingView Pine scripts and backtest them ourselves
+> - What is our path to truly profit and top-notch hedge fund performance?
+
+**Current state (2026-05-18T08:00Z per money_ready_verdict()):**
+- COMMODITY: MONEY_READY PF=3.67 WR=71.9% n=139 (note: CT=F 84% concentration blocks PBO)
+- CRYPTO: MONEY_READY PF=2.87 WR=70.8% n=291 (DSR validation still pending)
+- ETF: WATCH n=105, VIX gate enforced (VIX>=20 blocks picks)
+- EQUITY: INSUFFICIENT_DATA n=31 (MySQL ghost-rows blocking, PA console action needed)
+- FOREX: NOT_READY PF=0.36 WR=23.4%
+- BOND/FUTURES: INSUFFICIENT_DATA
+
+**Honest edge verdict from deep-dives (reports/DEEP_DIVE_MONEYREADY_2026-05-18.md):**
+- NO strategy passes the walk-forward efficiency harness (eff>=0.30, 3/5 windows)
+- Best candidate: `st_fear_greed_contrarian` n=91, PF~2.8, WR=74.7% — but ONE regime only
+- COMMODITY PF=2.30 may be a leakage mirage (COT look-ahead, 38/47 picks are CT=F)
+- CRYPTO confidence field had 146 rows with values in [15,78] (percent-as-integer bug)
+
+**Path to institutional grade — prioritized:**
+1. **C-2 Exchange net-flow cross-sectional spread** (CRYPTO) — best new strategy to build
+   - Long 2 majors with largest exchange outflow, short 2 with largest inflow
+   - Market-neutral, beta-cancelling — fixes the beta-domination defect behind all 9 harness kills
+   - Cost: ~$30-200/mo CryptoQuant feed; daily bars, no tick infra needed
+   - Pre-register in hypothesis_registry.json BEFORE any backtest
+2. **E-1 PEAD intraday-anchored** (EQUITY) — long drift after earnings surprise, ~$30/mo Polygon
+3. **C-3 Funding-settlement liquidation cascade** (CRYPTO) — free data, medium effort
+4. MySQL purge (PA console ~2026-05-24) to unlock EQUITY n from 31 to ~200+
+5. CT=F concentration cap enforce (COMMODITY_CTF_CAP=1) to enable PBO
+6. Widen edge_stability_harness.py to read all 32 pf_registry ledger files (not just closed_picks.json)
+
+**GitHub libraries for efficient MD/strategy indexing:**
+- `vectorbt` — fast backtesting (already imported, needs wiring to production path)
+- `quantstats` — tearsheet generation per strategy class
+- `openbb-sdk` — free alternative data aggregator (FRED, SEC, crypto)
+- `alphalens` — Quantopian-style factor analysis to validate edge persistence over time
+- `ccxt` — exchange API aggregator for crypto strategies from copytraders
+- `ta-lib` / `pandas-ta` — fast indicator calculation for Pine script backtest recreation
+
+**TradingView Pine → Python backtest path:**
+1. Export Pine script logic (RSI, EMA crossovers, Supertrend, etc.) to pandas-ta equivalents
+2. Run on OHLCV from yfinance (free) or Polygon ($30/mo for intraday)
+3. Validate on pf_registry before adding to production pick path
+4. Pre-register hypothesis in hypothesis_registry.json first
+5. Forward test ≥30 picks before wiring to production
