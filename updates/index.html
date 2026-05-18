@@ -117,6 +117,21 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session CK: M-096 CT=F cap, CRYPTO drag investigations, weekly filter -->
+    <div class="update-entry" style="--dot-color: #818cf8;" data-tags="m-096,ct-f,concentration-cap,commodity,crypto,super-signals,aggregated-picks,rapid-fire,weekly-filter,kelly-sizing,investigation,goal-1,fix,documentation" data-category="trading" data-types="fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; <strong style="color:#818cf8;">&#x1F6E1; Session CK: M-096 CT=F Cap + CRYPTO Drag Investigations + Weekly Filter</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <ul style="margin:0;padding-left:1.3em;">
+          <li><strong style="color:#818cf8;">M-096 CT=F concentration cap</strong> &mdash; 6/6 tests green. Injectable <code>COMMODITY_CTF_ACTIVE_PICKS_PATH</code> env var added so tests bypass the live file. Gate shadows (default) or hard-rejects (COMMODITY_CTF_CAP=1) when CT=F ≥ 35% of OPEN COMMODITY picks. Fail-open when data unavailable or n&lt;5.</li>
+          <li><strong style="color:#ef4444;">CRYPTO drag: super_signals</strong> &mdash; WR=33%, PF=0.65, MDD=105%, n=139, total_pnl=−85.6%. Investigation doc at <code>docs/STRATEGY_INVESTIGATION_super_signals_CRYPTO_2026-05-18.md</code>. Block pending user approval. Estimated CRYPTO PF lift: 1.26 → ~1.32.</li>
+          <li><strong style="color:#f97316;">CRYPTO drag: aggregated_picks</strong> &mdash; WR=35%, PF=0.93, negative Kelly (−2.6%), n=106, total_pnl=−8.9%. Investigation doc at <code>docs/STRATEGY_INVESTIGATION_aggregated_picks_CRYPTO_2026-05-18.md</code>. Block pending user approval. Combined with above: CRYPTO PF → ~1.38.</li>
+          <li><strong style="color:#34d399;">rapid_fire</strong> &mdash; Positive Kelly (+2.5%), total_pnl=+23.6%. NOT a block candidate. CRYPTO-only mutation test recommended. Investigation doc at <code>docs/STRATEGY_INVESTIGATION_rapid_fire_CRYPTO_2026-05-18.md</code>.</li>
+          <li><strong style="color:#facc15;">Weekly real-money filter (2026-05-18)</strong> &mdash; signal_validation T1 (PF=4.35/WR=57%/n=75): 11.0% Kelly per pick ($1,097 at $10k). mega_mutation T1 (PF=2.31/WR=58%/n=100): 8.2% per pick ($822 at $10k). ELEVATED correlation regime: multiply by 0.555. Report: <code>reports/weekly_filter_2026-05-18T04-33Z.md</code>.</li>
+          <li><strong>Data integrity</strong> &mdash; Restored <code>active_picks.json</code> from known-good commit (115 real picks, 3 CT=F) after test fixture artifacts (3 fake picks) were accidentally committed.</li>
+          <li><strong>FOOLPROOF</strong> &mdash; Marked per-class ml_score gate ≥55 as DONE: EQUITY elite_score ≥55 at L7112 (default ON), CRYPTO ml_score floor at L6594 (MIN_ML_SCORE_CRYPTO=0.65). 5/6 FOOLPROOF items done; COT enrichment requires CFTC pipeline (operator task).</li>
+        </ul>
+      </div>
+    </div>
     <!-- Update: May 17, 2026 — Session AC: M-074 DXY inverse booster for COMMODITY -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="dxy,commodity,score-booster,usd,inverse-correlation,m-074,goal-1,feature,wiring" data-category="trading" data-types="feature,wiring">
       <div class="update-date" style="line-height:1.5">May 17, 2026 &mdash; <strong style="color:#f59e0b;">&#x1F4C8; Session AC: M-074 DXY Inverse Booster for COMMODITY Picks</strong></div>
