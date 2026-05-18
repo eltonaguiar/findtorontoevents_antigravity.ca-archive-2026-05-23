@@ -657,14 +657,14 @@ jobs:
         PY
   custom-sports-update:
     runs-on: ${{ vars.ACTIONS_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    timeout-minutes: 15
 
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
       with:
-        fetch-depth: 0
-        token: ${{ secrets.GH_PAT || github.token }}
+        fetch-depth: 1
+        token: ${{ secrets.TOKEN_FOR_PUSH || secrets.GH_PAT || github.token }}
 
     - name: Update custom sports picks (UFC/Tennis/Golf)
       continue-on-error: true
@@ -678,5 +678,5 @@ jobs:
       with:
         commit_message: "[skip ci] Auto-update custom sports picks"
         file_pattern: backfill/sports_custom_picks.json
-        token: ${{ secrets.GH_PAT || github.token }}
+        token: ${{ secrets.TOKEN_FOR_PUSH || secrets.GH_PAT || github.token }}
 
