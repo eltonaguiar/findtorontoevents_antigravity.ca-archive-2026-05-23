@@ -211,13 +211,29 @@ def enrich_picks_with_strategy_wr(
 # Composite rank score
 # ---------------------------------------------------------------------------
 
+def _wr_weight_for_n(n: int, base: float = 0.70, full_n: int = 30) -> float:
+    """
+    Dynamic strategy_rolling_wr weight based on sample size.
+
+    At n < full_n the WR estimate is noisy (95% CI can span 35 pp at n=10).
+    Linear ramp: n=MIN_N → 0.50; n≥full_n → base (0.70).
+    Swarm recommendation 2026-05-18: avoids overweighting noisy low-n WR estimates
+    while preserving the signal for well-sampled strategies.
+    """
+    if n >= full_n:
+        return base
+    min_weight = 0.50  # floor at n=MIN_N (base - 0.20 has FP drift)
+    ramp = max(0.0, (n - MIN_N) / max(full_n - MIN_N, 1))
+    return min_weight + ramp * (base - min_weight)
+
+
 def compute_rank_score(pick: dict) -> float:
     """
     Composite rank score for pick ordering (higher = better).
 
     Weights (M-108 v2 — confidence removed per eff-stability harness):
-        70% strategy_rolling_wr (if n >= MIN_N)
-        30% ml_composite (0-1 normalized)
+        strategy_rolling_wr: 50-70% (dynamic, based on n; full 70% at n>=30)
+        ml_composite:        30-50% (complement of strategy weight)
     Fallback (no strategy history): 100% ml_composite.
 
     All components clamped to [0, 1].
@@ -233,13 +249,6 @@ def compute_rank_score(pick: dict) -> float:
         ml_comp = 0.0
     ml_comp = max(0.0, min(1.0, ml_comp))
 
-    conf = pick.get("confidence") or 0
-    try:
-        conf = float(conf)
-    except (TypeError, ValueError):
-        conf = 0.0
-    conf = max(0.0, min(1.0, conf))
-
     if strat_wr is not None and strat_n >= MIN_N:
         strat_wr_f = max(0.0, min(1.0, float(strat_wr)))
 
@@ -254,9 +263,10 @@ def compute_rank_score(pick: dict) -> float:
             except (TypeError, ValueError):
                 pass
 
-        # v2 (2026-05-18): confidence DROPPED (eff=0.174 WEAK, peer harness sign-split)
-        # New weights: 70% strategy_rolling_wr + 30% ml_composite
-        score = 0.70 * strat_wr_f + 0.30 * ml_comp
+        # Dynamic weight: 50% at n=MIN_N, 70% at n>=30.
+        # Confidence DROPPED (eff=0.174 WEAK, peer harness sign-split, 2026-05-18).
+        w_strat = _wr_weight_for_n(strat_n)
+        score = w_strat * strat_wr_f + (1.0 - w_strat) * ml_comp
     else:
         # No strategy history: fall back to ml_composite only
         score = ml_comp

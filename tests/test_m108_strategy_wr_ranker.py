@@ -11,6 +11,7 @@ from alpha_engine.strategy_wr_ranker import (
     enrich_picks_with_strategy_wr,
     compute_rank_score,
     rank_picks,
+    _wr_weight_for_n,
     MIN_N,
 )
 
@@ -107,19 +108,37 @@ class TestEnrichPicks:
         assert picks[2]["strategy_rolling_wr"] is None
 
 
+class TestWrWeightForN:
+    def test_full_weight_at_n_ge_30(self):
+        assert abs(_wr_weight_for_n(30) - 0.70) < 1e-6
+        assert abs(_wr_weight_for_n(100) - 0.70) < 1e-6
+
+    def test_min_weight_at_min_n(self):
+        # At n=MIN_N (10), weight = 0.50
+        assert abs(_wr_weight_for_n(MIN_N) - 0.50) < 1e-6
+
+    def test_linear_ramp(self):
+        # At n=20 (midpoint of 10-30): weight = 0.60
+        assert abs(_wr_weight_for_n(20) - 0.60) < 1e-6
+
+    def test_weight_bounded(self):
+        # n < MIN_N is not a valid input (guarded by compute_rank_score); test valid range only
+        for n in [MIN_N, 15, 20, 25, 30, 50, 200]:
+            w = _wr_weight_for_n(n)
+            assert 0.50 <= w <= 0.70
+
+
 class TestComputeRankScore:
     def test_high_wr_strategy_ranks_higher(self):
         p_high = {
             "strategy_rolling_wr": 0.78,
             "strategy_rolling_n": 50,
             "ml_composite_score": 0.6,
-            "confidence": 0.8,
         }
         p_low = {
             "strategy_rolling_wr": 0.35,
             "strategy_rolling_n": 50,
             "ml_composite_score": 0.6,
-            "confidence": 0.8,
         }
         assert compute_rank_score(p_high) > compute_rank_score(p_low)
 
@@ -143,6 +162,28 @@ class TestComputeRankScore:
         }
         score = compute_rank_score(p)
         assert 0.0 <= score <= 1.0
+
+    def test_dynamic_weight_low_n(self):
+        # At n=MIN_N=10, weight is 0.50/0.50 not 0.70/0.30
+        p = {
+            "strategy_rolling_wr": 1.0,   # max WR
+            "strategy_rolling_n": MIN_N,
+            "ml_composite_score": 0.0,
+        }
+        score = compute_rank_score(p)
+        # Expected: 0.50 * 1.0 + 0.50 * 0.0 = 0.50
+        assert abs(score - 0.50) < 1e-4
+
+    def test_dynamic_weight_full_n(self):
+        # At n=30, weight is full 0.70/0.30
+        p = {
+            "strategy_rolling_wr": 1.0,
+            "strategy_rolling_n": 30,
+            "ml_composite_score": 0.0,
+        }
+        score = compute_rank_score(p)
+        # Expected: 0.70 * 1.0 + 0.30 * 0.0 = 0.70
+        assert abs(score - 0.70) < 1e-4
 
 
 class TestRankPicks:
