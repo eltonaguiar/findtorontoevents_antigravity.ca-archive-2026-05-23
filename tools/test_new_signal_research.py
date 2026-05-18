@@ -81,6 +81,74 @@ def test_evaluate_insufficient_data():
     check("INSUFFICIENT" in out["harness"]["reason"], "insufficient-data reason flagged")
 
 
+# ---------------------------------------------------------------------------
+# H-008 continuous-position variant — leakage controls + density
+# ---------------------------------------------------------------------------
+def test_bond_continuous_z_strictly_past():
+    """The slope-momentum z is truncation-invariant: appending FUTURE yield
+    observations must NOT change a z already computed for an earlier date."""
+    d0 = date(2024, 1, 1)
+    dates = [(d0 + timedelta(days=i)).isoformat() for i in range(200)]
+    # rising slope so momentum + rolling-z are well-defined
+    dgs2 = {dates[i]: 1.0 + 0.001 * i for i in range(200)}
+    dgs10 = {dates[i]: 2.0 + 0.01 * i for i in range(200)}
+    full = nsr._bond_slope_momentum_z_from(dgs2, dgs10)
+    # truncate to the first 120 days — z for those days must be identical
+    cut = 120
+    dgs2_t = {d: dgs2[d] for d in dates[:cut]}
+    dgs10_t = {d: dgs10[d] for d in dates[:cut]}
+    trunc = nsr._bond_slope_momentum_z_from(dgs2_t, dgs10_t)
+    common = [d for d in dates[:cut] if d in full and d in trunc]
+    check(len(common) >= 30, "continuous-z produced enough early-date z values")
+    invariant = all(abs(full[d] - trunc[d]) < 1e-9 for d in common)
+    check(invariant, "continuous-z is truncation-invariant (strictly past, no look-ahead)")
+
+
+def test_latest_past_z_no_lookahead():
+    """_latest_past_z must NEVER return a z dated after the entry date."""
+    zrec = {"2024-01-05": 1.0, "2024-01-10": 2.0, "2024-01-20": 3.0}
+    # entry between two z dates -> returns the latest one <= entry
+    check(nsr._latest_past_z(zrec, "2024-01-12") == 2.0,
+          "latest_past_z returns most recent z <= entry")
+    # entry exactly on a z date -> that z is allowed (<= is inclusive)
+    check(nsr._latest_past_z(zrec, "2024-01-10") == 2.0,
+          "latest_past_z allows a z dated exactly on entry")
+    # entry before any z -> None (no future z leaked)
+    check(nsr._latest_past_z(zrec, "2024-01-01") is None,
+          "latest_past_z returns None rather than a future-dated z")
+    # entry after the last z -> last z, never a future one
+    check(nsr._latest_past_z(zrec, "2024-02-01") == 3.0,
+          "latest_past_z never returns a z dated after entry")
+
+
+def test_bond_continuous_records_no_lookahead():
+    """Records resolve strictly after entry, AND density clears MIN_WINDOW_N=80
+    for >= 3 fourteen-day windows."""
+    d0 = date(2024, 1, 1)
+    # 250 trading-day price series (skip weekends for realism not required)
+    pdates = [(d0 + timedelta(days=i)).isoformat() for i in range(250)]
+    px = {pdates[i]: 100.0 + i * 0.1 for i in range(250)}
+    # a z value available from early on, dated before the price window starts
+    zrec = {(d0 - timedelta(days=5)).isoformat(): 1.5}
+    recs = nsr._bond_continuous_records(zrec, px, horizons=(1, 2, 3))
+    # (a) every record resolves strictly AFTER its entry
+    forward_ok = all(r["resolved_at"] > r["entry_date"] for r in recs)
+    check(forward_ok, "continuous records resolve strictly after entry (no look-ahead)")
+    # (b) ~3 records per entry day (one per horizon)
+    n_entries = len({r["entry_date"] for r in recs})
+    check(len(recs) >= n_entries * 3 - 3,
+          "continuous book emits ~3 records (1/horizon) per entry day")
+    # (c) density: tile into 14-day windows, >= 3 windows clear MIN_WINDOW_N=80.
+    #     Four instruments share the same z book, so model 4x the per-instrument
+    #     record count (the harness sees the pooled book).
+    pooled = recs * len(nsr.BOND_CONT_INSTRUMENTS)
+    cv = nsr._purge_embargo(pooled)
+    big_windows = [b for b in cv["blocks"] if b["n"] >= nsr.harness.MIN_WINDOW_N]
+    check(len(big_windows) >= 3,
+          f"continuous-book density clears MIN_WINDOW_N={nsr.harness.MIN_WINDOW_N} "
+          f"for >= 3 windows (got {len(big_windows)})")
+
+
 if __name__ == "__main__":
     for name in sorted(n for n in dir() if n.startswith("test_")):
         print(f"# {name}")

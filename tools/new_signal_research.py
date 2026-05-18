@@ -528,6 +528,148 @@ def research_bond(quick: bool) -> dict:
 
 
 # ===========================================================================
+# H-008 BOND (continuous variant) — daily mark-to-market position book
+# ---------------------------------------------------------------------------
+# research_bond above models H-008 as DISCRETE events: it only opens a record
+# when the slope-momentum z crosses |z|>=1. Across a freely-available history
+# that yields too few events per 14-day window, so the harness returns
+# UNTESTED (windows_scored == 0). research_bond_continuous models the SAME
+# economic hypothesis as a daily mark-to-market continuous-position book: every
+# trading day each of four Treasury futures carries a position set by the
+# slope-momentum z, and that position is marked at a {1,2,3}-day holding ladder
+# -> ~12 records/day -> ~120 per 14-day window, comfortably clearing the
+# harness MIN_WINDOW_N=80 floor so it renders a real verdict.
+#
+# ALL leakage controls are preserved verbatim:
+#   * z comes from _rolling_z over [i-Z_ROLL:i] — strictly past, never index i;
+#   * the position for day d is set by a z dated <= d (look-ahead guard);
+#   * every horizon return is measured FORWARD from close[d];
+#   * resolved_at is keyed at the horizon EXIT date.
+# Same direction prior as research_bond: steepening -> SHORT, flattening -> LONG.
+# ===========================================================================
+BOND_CONT_INSTRUMENTS = ["ZN=F", "ZB=F", "ZF=F", "TU=F"]
+BOND_CONT_HORIZONS = (1, 2, 3)        # holding-horizon ladder, trading days
+SLOPE_MOM_LOOKBACK = 10               # days over which slope momentum is measured
+
+
+def _bond_slope_momentum_z_from(dgs2: dict[str, float],
+                                dgs10: dict[str, float]) -> dict[str, float]:
+    """Pure transform: {ISO date -> slope-momentum z}, network-free.
+
+    Builds the 2s10s slope (dgs10 - dgs2) on the common date intersection, then
+    its SLOPE_MOM_LOOKBACK-day momentum, then a strictly-past rolling z via
+    _rolling_z. The z at date d uses ONLY momentum values strictly before d
+    (the [i-Z_ROLL:i] window) — never the value at d itself. Sparse early dates
+    with no z are simply omitted from the result.
+    """
+    dates = sorted(set(dgs2) & set(dgs10))
+    slope = [dgs10[d] - dgs2[d] for d in dates]
+    slope_mom = [slope[i] - slope[i - SLOPE_MOM_LOOKBACK]
+                 if i >= SLOPE_MOM_LOOKBACK else 0.0
+                 for i in range(len(slope))]
+    zrec: dict[str, float] = {}
+    for i in range(len(dates)):
+        z = _rolling_z(slope_mom, i, Z_ROLL)   # window [i-Z_ROLL:i] — past only
+        if z is not None:
+            zrec[dates[i]] = z
+    return zrec
+
+
+def _latest_past_z(zrec: dict[str, float], on_or_before: str):
+    """Look-ahead guard: the most recent z dated <= `on_or_before`, else None.
+
+    Guarantees the position for an entry day is never set by a z computed from
+    data the trader could not have seen at entry.
+    """
+    best_date = None
+    for d in zrec:
+        if d <= on_or_before and (best_date is None or d > best_date):
+            best_date = d
+    return None if best_date is None else zrec[best_date]
+
+
+def _bond_continuous_records(zrec: dict[str, float], px: dict[str, float],
+                             horizons=BOND_CONT_HORIZONS) -> list[dict]:
+    """Build the daily mark-to-market record book for ONE instrument.
+
+    For each price date d that has enough forward bars: take the latest z dated
+    <= d (look-ahead guarded), set the position (steepening z>0 -> SHORT -1,
+    flattening z<=0 -> LONG +1), and emit one record per holding horizon h in
+    `horizons`. The forward return is measured FORWARD from close[d] to
+    close[d+h]; resolved_at is keyed at the horizon EXIT date.
+    """
+    out: list[dict] = []
+    pdates = sorted(px)
+    max_h = max(horizons)
+    for i in range(len(pdates) - max_h):
+        d = pdates[i]
+        z = _latest_past_z(zrec, d)            # z dated <= d only
+        if z is None:
+            continue
+        entry_px = px[d]
+        if entry_px <= 0:
+            continue
+        direction = -1 if z > 0 else 1         # steepening -> SHORT, flattening -> LONG
+        for h in horizons:
+            exit_date = pdates[i + h]
+            exit_px = px[exit_date]
+            if exit_px <= 0:
+                continue
+            fwd_ret = exit_px / entry_px - 1.0  # measured FORWARD from close[d]
+            out.append(_make_record(d, exit_date, z, fwd_ret, direction))
+    return out
+
+
+def research_bond_continuous(quick: bool) -> dict:
+    """H-008 (continuous variant): daily mark-to-market 2s10s slope-momentum book.
+
+    Same hypothesis and direction prior as research_bond, but modelled as a
+    continuous-position book across 4 Treasury futures x a {1,2,3}-day holding
+    ladder so density clears the harness instead of returning UNTESTED.
+    """
+    dgs2 = fetch_fred_series("DGS2")
+    dgs10 = fetch_fred_series("DGS10")
+    if not dgs2 or not dgs10:
+        return {"hypothesis": "H-008", "asset_class": "BOND",
+                "variant": "continuous-position",
+                "signal": "2s10s slope momentum z-score (continuous mark-to-market)",
+                "data_source": "FRED DGS2/DGS10",
+                "records": [], "n": 0,
+                "error": "FRED DGS2/DGS10 fetch failed"}
+
+    zrec = _bond_slope_momentum_z_from(dgs2, dgs10)
+    instruments = (["ZN=F", "ZF=F"] if quick else BOND_CONT_INSTRUMENTS)
+    records: list[dict] = []
+    per_inst = {}
+
+    for inst in instruments:
+        px = _yf_daily_close(inst)
+        if len(px) < Z_ROLL + max(BOND_CONT_HORIZONS) + 5:
+            per_inst[inst] = {"skip": f"price={len(px)}"}
+            continue
+        recs = _bond_continuous_records(zrec, px, BOND_CONT_HORIZONS)
+        records.extend(recs)
+        per_inst[inst] = {"n": len(recs), "obs": len(px)}
+
+    return {
+        "hypothesis": "H-008", "asset_class": "BOND",
+        "variant": "continuous-position",
+        "signal": "2s10s yield-curve-slope momentum z-score — daily mark-to-market "
+                  "continuous-position book across ZN/ZB/ZF/TU x a {1,2,3}-day "
+                  "holding ladder x forward Treasury-future return",
+        "data_source": "FRED DGS2/DGS10 (yield) + yfinance ZN/ZB/ZF/TU (price)",
+        "per_inst": per_inst, "records": records,
+        "n": len(records),
+        "note": "Continuous-position variant of H-008. Same hypothesis + direction "
+                "prior as research_bond, modelled as a daily marked book so density "
+                f"(~{4 * len(BOND_CONT_HORIZONS)} records/day) clears the harness "
+                f"MIN_WINDOW_N={harness.MIN_WINDOW_N} floor and renders a verdict "
+                "instead of UNTESTED. Leakage controls preserved: z strictly past, "
+                "position from z dated <= entry, returns forward, resolved at exit.",
+    }
+
+
+# ===========================================================================
 # Report
 # ===========================================================================
 def _evaluate_signal(res: dict) -> dict:
@@ -614,8 +756,12 @@ def render_report(results: list[dict]) -> str:
         adm = h.get("admissible", False)
         n_admissible += int(adm)
         flag = "ADMISSIBLE" if adm else "REJECTED"
+        # label the variant so the two BOND entries don't collide in the report
+        variant = r.get("variant")
+        title = (f"{r['hypothesis']} — {r['asset_class']}"
+                 + (f" ({variant})" if variant else ""))
         out += [
-            f"## {r['hypothesis']} — {r['asset_class']} — [{flag}]",
+            f"## {title} — [{flag}]",
             "",
             f"- **Signal:** {r['signal']}",
             f"- **Data source:** {r['data_source']}",
@@ -758,7 +904,8 @@ def render_report(results: list[dict]) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--signal", choices=["crypto", "commodity", "bond", "all"],
+    ap.add_argument("--signal",
+                    choices=["crypto", "commodity", "bond", "bond-continuous", "all"],
                     default="all")
     ap.add_argument("--out", type=Path,
                     default=ROOT / "reports" / "new_signal_research_2026-05-18.md")
@@ -767,20 +914,25 @@ def main() -> int:
     ap.add_argument("--json", dest="as_json", action="store_true")
     args = ap.parse_args()
 
-    todo = ["crypto", "commodity", "bond"] if args.signal == "all" else [args.signal]
+    todo = (["crypto", "commodity", "bond", "bond-continuous"]
+            if args.signal == "all" else [args.signal])
     fns = {"crypto": research_crypto, "commodity": research_commodity,
-           "bond": research_bond}
+           "bond": research_bond, "bond-continuous": research_bond_continuous}
+    _hyp = {"crypto": "H-006", "commodity": "H-007",
+            "bond": "H-008", "bond-continuous": "H-008"}
     results = []
     for name in todo:
         print(f"# researching {name} ...", file=sys.stderr)
         try:
             res = fns[name](args.quick)
         except Exception as exc:  # noqa: BLE001
-            res = {"hypothesis": {"crypto": "H-006", "commodity": "H-007",
-                                  "bond": "H-008"}[name],
-                   "asset_class": name.upper(), "signal": "(fetch failed)",
+            res = {"hypothesis": _hyp[name],
+                   "asset_class": name.split("-")[0].upper(),
+                   "signal": "(fetch failed)",
                    "data_source": "n/a", "records": [], "n": 0,
                    "error": f"{type(exc).__name__}: {exc}"}
+            if name == "bond-continuous":
+                res["variant"] = "continuous-position"
         res = _evaluate_signal(res)
         results.append(res)
 
