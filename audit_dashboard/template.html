@@ -966,6 +966,53 @@ a:hover { text-decoration: underline; }
   <div style="font-size:0.72em;color:#fbbf24;margin-top:6px;padding:6px 10px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);border-radius:6px;line-height:1.45">
     <strong style="color:#fbbf24">&#9888;&#65039; Two PF/WR figures may appear per class on this page.</strong> The card above pulls <code>asset_class_health</code> (full-history closed-trade aggregate, post-resolver-v2 noise filter). The lower-down <code>hf_stats.by_asset_class</code> panel uses a recent-subset window (typically last 60-90d closed picks). Recent figures often diverge from headline &mdash; CRYPTO recent PF 0.89 vs headline 1.25 (n=1650 vs n=8067), COMMODITY recent 1.09 vs 1.78. <strong>For deploy/sizing decisions, weigh the recent panel.</strong> For long-horizon strategy validation, weigh the headline. Source: <code>dashboard_data.json::hf_stats.by_asset_class</code>.
   </div>
+  <!-- Policy-clean-net banner (P0 #1221): fetches pf_registry.json directly so the
+       canonical honest numbers are always visible, even when dashboard_data.json
+       asset_class_health shows inflated pre-dedup figures. Added 2026-05-18 F-A2. -->
+  <div id="pf-registry-banner" style="font-size:0.72em;color:#cbd5e1;margin-top:6px;padding:6px 10px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.3);border-radius:6px;line-height:1.5">
+    <strong style="color:#a5b4fc">&#x1F4CB; Policy-clean-net (pf_registry — canonical):</strong>
+    <span id="pf-registry-rows" style="color:#94a3b8;font-style:italic">Loading&hellip;</span>
+    <span style="color:#64748b;margin-left:6px">Source: <code>data/pf_registry.json::by_asset_class_policy_clean_net</code> (deduped, net-of-slippage, policy-blocked excluded)</span>
+  </div>
+  <script>
+  (function loadPfRegistryBanner(){
+    var el = document.getElementById('pf-registry-rows');
+    if (!el) return;
+    fetch('data/pf_registry.json')
+      .then(function(r){ return r.json(); })
+      .then(function(reg){
+        var rows = (reg && reg.by_asset_class_policy_clean_net) || [];
+        if (!rows.length){ el.textContent = 'no data'; return; }
+        var order = ['CRYPTO','EQUITY','COMMODITY','ETF','BOND','FOREX','FUTURES'];
+        rows.sort(function(a,b){
+          return order.indexOf(a.asset_class) - order.indexOf(b.asset_class);
+        });
+        var parts = rows.map(function(r){
+          var pf = Number(r.profit_factor || 0).toFixed(2);
+          var wr = Number(r.win_rate_pct != null ? r.win_rate_pct : (r.win_rate||0)*100).toFixed(1);
+          var n  = r.n || 0;
+          var pfNum = Number(pf);
+          var wrNum = Number(wr);
+          var color = pfNum >= 1.5 && wrNum >= 50 ? '#22c55e'
+                    : pfNum >= 1.0 ? '#f59e0b'
+                    : '#ef4444';
+          return '<span style="margin-right:12px"><strong style="color:' + color + '">' +
+            r.asset_class + '</strong> PF ' + pf + ' / WR ' + wr + '% / n=' + n + '</span>';
+        });
+        el.style.fontStyle = 'normal';
+        el.innerHTML = parts.join('');
+        var genEl = document.getElementById('pf-registry-banner');
+        if (genEl && reg.generated_utc) {
+          var ts = String(reg.generated_utc).slice(0,16).replace('T',' ');
+          var note = document.createElement('span');
+          note.style.cssText = 'color:#475569;margin-left:6px;font-style:italic';
+          note.textContent = '(as of ' + ts + ' UTC)';
+          genEl.appendChild(note);
+        }
+      })
+      .catch(function(){ if(el) el.textContent = 'unavailable (fetch error)'; });
+  })();
+  </script>
 </div>
 
 <!-- WALK-FORWARD BY ASSET CLASS — surfaces the by_class block written by
