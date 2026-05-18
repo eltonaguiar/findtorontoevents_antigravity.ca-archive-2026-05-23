@@ -1824,3 +1824,28 @@ Operator-supplied prompts, logged for reuse in future sessions.
 
 Status: Prompts A + B executed 2026-05-18 (see reports/EDGE_HARVEST_2026-05-18.md,
 CLAUDE_DESKTOP1_*_2026-05-18_0213EST.MD). Prompts C + D PENDING.
+
+---
+
+## 2026-05-18 — Vet the master plan + codify all /audit frontend paths
+
+Idea / task (verbatim):
+
+> Vet your suggested action plan: ask our other AIs extensively (ollama cloud
+> models, X_AI/Grok, kimi code, DeepSeek). Run a multi-phase debate where the
+> AIs double-check the plan. Give them a STRONG prerequisite so they don't have
+> to dig into our database — be explicit about which DB tables / JSON files /
+> filters matter.
+>
+> Codify / log ALL paths under findtorontoevents.ca/audit front-end — every
+> "button" and every "tab": Smart Picks button vs Smart Picks tab, High
+> Conviction picks button, Money Ready, all tabs/buttons. Fact-check each, and
+> get the manifest auto-updated at least every 24 hours.
+>
+> Then double-check performance per asset class when applying each of these
+> buttons, and also the "?Guide" concepts.
+
+Plan being vetted: reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md (measurement-
+first, 6-phase; no asset class money-ready; paper-only sandbox).
+Status: executing 2026-05-18 — see reports/audit_frontend_manifest*, the AI
+debate synthesis, and per-button per-class performance section below.

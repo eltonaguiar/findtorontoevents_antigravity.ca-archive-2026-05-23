@@ -111,3 +111,28 @@ The authoritative posture is research-sandbox / paper-only. The highest-value wo
 with exactly one time-boxed edge bet — CRYPTO funding-rate basis arbitrage — pending a
 user go/no-go. A truthful "not ready" dashboard is the near-term win; a falsely-green
 one is a regression.
+
+## 6. Post-vetting amendments (3-AI debate, 2026-05-18)
+
+Vetted by Grok + opencode/DeepSeek + kilo — see `reports/PLAN_VET_DEBATE_2026_05_18.md`.
+Core thesis endorsed by all 3. Adopted amendments:
+
+- **A1 (P0)** — Add a **cost model**: net-of-cost expectancy + per-class slippage
+  feeding every gate AND the harness. Funding-arb needs a *continuous*-funding cost
+  model, not round-trip. Today gates run on gross/placeholder PnL.
+- **A2 (P0)** — Add **timeboxes + go/no-go dates** to every phase, plus a terminal
+  **"no edge → archive / shut down"** state. The plan must not be a one-way ratchet.
+- **A3 (P0)** — **Phase 0b parallel track**: wire a paid data API (Polygon / Alpha
+  Vantage) for EQUITY so Phase 0 does not block everything; verify the resolver
+  *logic* works, not just that `closed_at` is filled.
+- **A4 (P1)** — Kill-or-archive clause: a class with only stub emitters gets deleted,
+  not "gathered".
+- **A5 (P1)** — Funding-arb **demoted** from "the Phase-3 bet" to one gated probe:
+  Day-1 data-availability check + pre-registered kill criterion (net expectancy
+  after cost < 0.5%/cycle → abandon) before any 90-day sprint.
+- **A6 (P1)** — Add external benchmark validation (coin-toss / spot-hold baseline);
+  audit walk-forward window construction for genuine regime diversity.
+- **A7 (P2)** — Codify a position-sizing protocol as a gate.
+- **A8 (P1)** — Doc fixes: CRYPTO "33% / PF 0.17-0.41" is a *recent window* (full
+  policy-clean ≈ PF 1.26, n≈2028); reconcile money-ready (n≥50/WR≥0.55) vs Phase-4
+  (n≥100/WR≥0.52) thresholds; document what cost/dedup `pf_registry` applies.
