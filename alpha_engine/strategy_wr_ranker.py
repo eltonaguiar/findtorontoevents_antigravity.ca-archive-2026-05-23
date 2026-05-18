@@ -133,7 +133,16 @@ def compute_strategy_rolling_wr(
         outcome = _is_win(p)
         if outcome is None:
             continue
-        by_strat.setdefault(strat, []).append({"outcome": outcome, "ac": p.get("asset_class", "")})
+        pnl_raw = p.get("pnl_pct")
+        try:
+            pnl_f = float(pnl_raw) if pnl_raw is not None else None
+        except (TypeError, ValueError):
+            pnl_f = None
+        by_strat.setdefault(strat, []).append({
+            "outcome": outcome,
+            "ac": p.get("asset_class", ""),
+            "pnl": pnl_f,
+        })
 
     result: dict[str, dict] = {}
     for strat, picks_list in by_strat.items():
@@ -143,7 +152,15 @@ def compute_strategy_rolling_wr(
         wins = sum(1 for p in picks_list if p["outcome"])
         wr = wins / n
         ac = picks_list[0]["ac"]
-        result[strat] = {"wr": round(wr, 4), "n": n, "asset_class": ac}
+        # avg_pnl_pct as percentage points (e.g., 0.02 → 2.0)
+        pnl_vals = [p["pnl"] * 100 for p in picks_list if p["pnl"] is not None]
+        avg_pnl_pct = round(sum(pnl_vals) / len(pnl_vals), 4) if pnl_vals else None
+        result[strat] = {
+            "wr": round(wr, 4),
+            "n": n,
+            "asset_class": ac,
+            "avg_pnl_pct": avg_pnl_pct,
+        }
 
     # Only cache file-loaded results (closed_picks was None initially)
     if cache_key:
@@ -180,9 +197,11 @@ def enrich_picks_with_strategy_wr(
         if info:
             pick["strategy_rolling_wr"] = info["wr"]
             pick["strategy_rolling_n"] = info["n"]
+            pick["strategy_avg_pnl_pct"] = info.get("avg_pnl_pct")
         else:
             pick.setdefault("strategy_rolling_wr", None)
             pick.setdefault("strategy_rolling_n", 0)
+            pick.setdefault("strategy_avg_pnl_pct", None)
 
     return picks
 
@@ -222,6 +241,18 @@ def compute_rank_score(pick: dict) -> float:
 
     if strat_wr is not None and strat_n >= MIN_N:
         strat_wr_f = max(0.0, min(1.0, float(strat_wr)))
+
+        # Guard against data artifacts: high WR with near-zero avg PnL signals
+        # measurement issues (e.g., DYDXUSDT 100% WR with avg_pnl~0.02%).
+        # If avg_pnl_pct < 0.10 (10 bp) and WR > 65%, halve the WR contribution.
+        avg_pnl = pick.get("strategy_avg_pnl_pct")
+        if avg_pnl is not None:
+            try:
+                if float(avg_pnl) < 0.10 and strat_wr_f > 0.65:
+                    strat_wr_f *= 0.5  # halve contribution — artifact guard
+            except (TypeError, ValueError):
+                pass
+
         score = 0.50 * strat_wr_f + 0.30 * ml_comp + 0.20 * conf
     else:
         # No strategy history: fall back to ml_composite + confidence
