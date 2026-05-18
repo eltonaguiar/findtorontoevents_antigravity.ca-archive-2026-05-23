@@ -10,8 +10,10 @@
 `rapid_fire` is a multi-class source system (asset_classes=['CRYPTO','FOREX']) with
 borderline positive expectancy: WR=40%, PF=1.10, total_pnl=+23.6% on n=148 resolved picks.
 
-**Recommendation: NO BLOCK** — system has positive Kelly and positive total PnL.
-Monitor for edge improvement toward T2 (PF≥1.5, WR≥50%). Review in 90 days.
+**Recommendation: DATA QUALITY FLAG — Raw vs dashboard discrepancy. Pause paper sizing pending data audit.**
+Dashboard shows WR=40.5%, PF=1.10 but also shows a second entry with PF=0.97 (negative).
+Raw closed_picks.json shows WR=25.5%, PF=0.15 (n=196 CLOSED picks) — likely different calculation basis.
+Do NOT block yet (insufficient clean data), but do NOT size for real money until data consistency is resolved.
 
 ---
 
