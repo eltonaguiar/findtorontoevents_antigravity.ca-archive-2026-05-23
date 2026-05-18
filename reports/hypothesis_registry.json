@@ -304,10 +304,22 @@
         "validation": "edge_stability_harness.is_admissible() on resolved-pick records (one per signal event, status WON/LOST from the direction-signed post-cost forward return on the underlying); records are the FULL signal-generated series \u2014 NOT a self-selected liked-trades subset. Purged + embargoed walk-forward (5-day embargo). BOTH the harness AND the cost-survival gate must pass to call it an edge. If free options history cannot supply >= 5 windows at n>=80 the honest verdict is UNTESTED \u2014 data-insufficient, explicitly NOT a pass."
       },
       "economic_prior": "Options order flow carries information not in the cash tape: dealers/market-makers hedge, and crowded option positioning (extreme put/call, expensive tail skew) marks one-sided sentiment that historically mean-reverts. This is the strategic-fork Option 1 (new input class) \u2014 the only path that adds information the system has never seen. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate after 7 kills is poor.",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "REJECTED - tested, all 3 sub-signals harness-killed (sign-unstable)",
       "registered_at": "2026-05-18",
-      "data_sample_lock": null,
-      "result": null,
+      "data_sample_lock": "CBOE daily market-statistics put/call 2020-01-02..2026-05-16 (1602 trading days) + Yahoo ^VIX/^VIX9D/^VIX3M/^SKEW + 11-ETF basket, fetched 2026-05-18; cache tools/cache/options_flow_cboe_cache.json",
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/options_flow_research.py",
+        "verdict": "REJECTED - tested, sign-unstable harness fail (8th straight kill)",
+        "n": "sub-signal A put/call: 16896 records / 155 scored windows; B IV-skew: 15411 / 137; C VIX-term: 15851 / 148",
+        "evidence": "Three options-IMPLIED sub-signals tested as a continuous-position book over an 11-ETF liquid US-equity basket (the H-008-redesign pattern - gives the 14-day harness windows real density without lowering any threshold). The harness rendered a real verdict on all three and REJECTED all three: (A) put/call volume ratio - strong in 92/155 windows but sign splits 50+/42-; (B) IV skew (CBOE SKEW Index) - strong in 84/137, sign splits 39+/45-; (C) VIX9D/VIX3M term-structure slope - strong in 87/148, sign splits 49+/38-. None has the >=3 same-sign stability the harness requires - the identical failure mode that killed method_a_score and the prior 7 candidates: in-sample separation that does not hold a stable sign out-of-sample. The post-cost gate ALSO fails independently: A keeps only 43.4% of gross after 6bp round-trip cost, C keeps 42.6%, B has a non-positive gross edge. Pooled post-cost WR is 49.1-49.9% (coin-flip) on all three. is_admissible() = False for all three.",
+        "cost_gate": "FAIL - A 43.4% / C 42.6% of gross retained (60% required); B gross edge non-positive",
+        "dealer_gamma": "A dealer-gamma (GEX) proxy was computed from a single live CBOE SPY option-chain snapshot but EXCLUDED from the verdict: no free historical option-chain OI archive exists, so a gamma time series cannot be built or walk-forward tested. Reporting a snapshot as a passing options signal would be an H2 proxy violation. Documentation only.",
+        "next_step": "Options flow is a genuine harness fail at the verdict level - a NEW input class did not break the 7-kill pattern. Do NOT re-test put/call ratio, CBOE SKEW, or VIX term structure on this sample. A true dealer-gamma signal would need a paid historical chain-OI feed (Polygon options / ORATS / CBOE DataShop) to be testable at all - that is the only honest options-flow follow-up, and it is a paid-data decision for the operator.",
+        "report": "reports/options_flow_research_2026-05-18.md",
+        "harness_output": "reports/options_flow_harness_output_2026-05-18.json",
+        "reproducer": "python tools/options_flow_research.py  (uses tools/cache/options_flow_cboe_cache.json; --refresh-cache to re-fetch)"
+      },
       "banned_check": "NOT a rebuild of any killed family \u2014 options flow is NEW. Explicitly NOT fear&greed/RSI contrarian (no RSI, no F&G index), NOT funding-rate (H-006/H-012), NOT yield-curve (H-008), NOT COT (H-001/cot_positioning). Signal inputs are options-market-only: CBOE put/call ratios, CBOE SKEW, VIX implied-vol term structure."
     }
   ],
