@@ -8242,6 +8242,9 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Enforce mode (ETF_VIX_GATE=1, default): hard-reject ETF pick when VIX >= threshold.
     # Shadow mode (ETF_VIX_GATE=0): stamp _etf_vix_regime_block=True only.
     # Kill-switch: ETF_VIX_GATE_DISABLED=1 skips entirely. Fail-open on any error.
+    # Dual-gate note (2026-05-18): PR-E1 below fires at VIX≥20; M-098 fires at VIX≥25.
+    # Effective blocking threshold is 20 (PR-E1). M-098 is defense-in-depth for VIX≥25
+    # if PR-E1 is disabled. Do NOT remove M-098 without first disabling PR-E1.
     # Bond ETF exemption (2026-05-18, E-007): TLT/IEF/SHY/LQD/AGG rally in risk-off VIX spikes;
     # blocking them is counterproductive. Exempt by symbol regardless of asset_class tag.
     _M098_BOND_ETF_EXEMPT = frozenset({"TLT","IEF","SHY","LQD","AGG","BND","HYG","EMB","TLH","GOVT","JNK","MUB","TIP","BNDX"})
