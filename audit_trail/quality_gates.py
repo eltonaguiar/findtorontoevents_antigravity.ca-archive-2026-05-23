@@ -1485,13 +1485,16 @@ _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 # (not historical losers that can never be admitted again).
 # Used by tools/build_pf_registry.py::_load_policy_excluded() alongside BLOCKED_SOURCE_SYSTEMS.
 PF_REGISTRY_POLICY_EXCLUDED: set = {
-    # cta_replicator family: BOTH directions blocked via BLOCKED_DIRECTION_TRIPLES.
-    # Historical n=60 picks (WR=15%, PF=0.28) drag COMMODITY PF from 4.73→1.17.
-    # Excluding reveals true forward state: COMMODITY PF=4.73, WR=77.9% (T1-grade).
-    # Evidence: closed_picks.json autopsy 2026-05-18, swarm analysis.
-    "cta_replicator",
-    "cta_commodity_momentum_term",  # LONG+SHORT blocked 2026-05-17 (n=11 WR=0%)
-    "cta_cross_asset_tsmom",        # LONG+SHORT blocked (WR=12.7% n=71)
+    # cta_commodity_momentum_term: LONG+SHORT blocked 2026-05-17 (n=11 WR=0%).
+    # Kept here (vs BLOCKED_DIRECTION_TRIPLES only) because it also appears as
+    # source_system in some COMMODITY rows.
+    "cta_commodity_momentum_term",
+    # cta_replicator REMOVED 2026-05-18 (M-110): COMMODITY picks blocked by
+    # BLOCKED_DIRECTION_TRIPLES (cta_cross_asset_tsmom COMMODITY LONG+SHORT).
+    # FOREX cta_cross_asset_tsmom SHORT (n=120, WR=66%, PF=2.8) is T1-grade
+    # and must not be flat-excluded by source_system name.
+    # cta_cross_asset_tsmom REMOVED 2026-05-18 (M-110): same reason.
+    # All directional blocks now handled by build_pf_registry.py direction-aware filter.
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
@@ -5663,7 +5666,8 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
 STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("st_fear_greed_contrarian", "AVAXUSDT"): 10,
     ("st_fear_greed_contrarian", "LTCUSDT"): 10,
-    ("st_fear_greed_contrarian", "NEARUSDT"): 8,
+    # NEARUSDT bonus REMOVED 2026-05-18: live WR=39.1% n=23 contradicts the +8 bonus.
+    # Prior bonus was stale (based on earlier small-n window). Under monitoring.
     ("st_fear_greed_contrarian", "LINKUSDT"): 8,
     ("st_fear_greed_contrarian", "DOTUSDT"): 8,
     (
@@ -5671,6 +5675,8 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
         "UNIUSDT",
     ): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
     ("st_fear_greed_contrarian", "SOLUSDT"): -5,
+    # OPUSDT penalty added 2026-05-18: n=20 WR=20% PnL=-14.04% (per mutation audit)
+    ("st_fear_greed_contrarian", "OPUSDT"): -25,
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
     ("quan_engine_scalp", "BTCUSDT"): -15,
@@ -8242,10 +8248,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # Enforce mode (ETF_VIX_GATE=1, default): hard-reject ETF pick when VIX >= threshold.
     # Shadow mode (ETF_VIX_GATE=0): stamp _etf_vix_regime_block=True only.
     # Kill-switch: ETF_VIX_GATE_DISABLED=1 skips entirely. Fail-open on any error.
+    # Dual-gate note (2026-05-18): PR-E1 below fires at VIX≥20; M-098 fires at VIX≥25.
+    # Effective blocking threshold is 20 (PR-E1). M-098 is defense-in-depth for VIX≥25
+    # if PR-E1 is disabled. Do NOT remove M-098 without first disabling PR-E1.
+    # Bond ETF exemption (2026-05-18, E-007): TLT/IEF/SHY/LQD/AGG rally in risk-off VIX spikes;
+    # blocking them is counterproductive. Exempt by symbol regardless of asset_class tag.
+    _M098_BOND_ETF_EXEMPT = frozenset({"TLT","IEF","SHY","LQD","AGG","BND","HYG","EMB","TLH","GOVT","JNK","MUB","TIP","BNDX"})
     try:
         import os as _os_m098
         _m098_ac = str(pick.get("asset_class", "") or "").upper().strip()
-        if _m098_ac == "ETF" and _os_m098.environ.get("ETF_VIX_GATE_DISABLED", "0") not in ("1", "true", "TRUE", "True"):
+        _m098_sym = str(pick.get("symbol", "") or "").upper().strip()
+        if _m098_ac == "ETF" and _m098_sym not in _M098_BOND_ETF_EXEMPT and _os_m098.environ.get("ETF_VIX_GATE_DISABLED", "0") not in ("1", "true", "TRUE", "True"):
             from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_m098
             _m098_vix = _get_vix_m098()
             _m098_thresh = float(_os_m098.environ.get("ETF_VIX_GATE_THRESHOLD", "25.0"))
@@ -8386,6 +8399,37 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     )
     except Exception:
         pass  # fail-open: never block picks on cost-gate errors
+
+    # ── M-109: RR High Gate (2026-05-18, promoted to enforce after 4-engine swarm) ──
+    # Walk-forward harness (n=2,575): RR>1.5 predicts losers monotonically.
+    #   RR 1.5-2.0: WR=30.9%  RR 2.0-3.0: WR=18.4%  RR 3.5+: WR=5.7%
+    # EV at RR 1.5-2.0: 0.309×1.5 − 0.691×1.0 = −0.228 per unit (definitively negative).
+    # Swarm verdict 2026-05-18 (swarm_runs/run_20260518T200203Z): APPROVE ENFORCE
+    # (deepseek+kilo APPROVE; claude+gemini REJECT on implementation concerns only;
+    # EV math is definitive — this is purely a monotone anti-signal, not noise).
+    # Kill-switch: RR_HIGH_GATE_ENABLED=0. Default enforce: RR_HIGH_GATE_ENFORCE=1.
+    try:
+        if os.environ.get("RR_HIGH_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            _rr_val = None
+            for _rr_key in ("risk_reward", "rr", "rr_ratio"):
+                _rr_raw = pick.get(_rr_key)
+                if _rr_raw is not None:
+                    try:
+                        _rr_val = float(_rr_raw)
+                        break
+                    except (TypeError, ValueError):
+                        pass
+            if _rr_val is not None and _rr_val > 1.5:
+                pick["_rr_high_flag"] = True
+                pick["_rr_value"] = round(_rr_val, 2)
+                if os.environ.get("RR_HIGH_GATE_ENFORCE", "1") not in ("0", "false", "FALSE", "False"):
+                    logger.info(
+                        "Pick rejected: M-109 RR high gate rr=%.2f symbol=%s",
+                        _rr_val, pick.get("symbol", "?"),
+                    )
+                    return False
+    except Exception:
+        pass  # fail-open: never block picks on RR gate error
 
     return True
 
@@ -8752,7 +8796,10 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
     # Kill-switch: ETF_VIX_GATE_ENABLED=0. Fail-open (no VIX data → skip gate).
     # Threshold lowered from 25.0 → 20.0 per swarm calibration (2026-05-18):
     # 25.0 only fires in extreme vol events; 20.0 catches early stress regime.
-    if _ac == "ETF" and os.environ.get("ETF_VIX_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+    # Bond ETF symbols rally during VIX spikes (risk-off flight-to-safety); exempt them
+    # from both ETF VIX gates (M-098 + PR-E1). E-007 analysis 2026-05-18.
+    _PRE1_BOND_ETF_EXEMPT = frozenset({"TLT","IEF","SHY","LQD","AGG","BND","HYG","EMB","TLH","GOVT","JNK","MUB","TIP","BNDX"})
+    if _ac == "ETF" and str(pick.get("symbol","") or "").upper().strip() not in _PRE1_BOND_ETF_EXEMPT and os.environ.get("ETF_VIX_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
         try:
             from audit_trail.vix_regime_gate import get_cached_vix as _get_vix_etf
             _etf_vix = _get_vix_etf()

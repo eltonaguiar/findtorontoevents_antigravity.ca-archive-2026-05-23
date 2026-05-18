@@ -120,11 +120,24 @@ jobs:
           # Best strategy: strong consensus (alpha engine) — only profitable non-crypto category
           perf_note = "Live WR: 55.6% (10/18 closed), PF 1.06, +0.86% PnL — ONLY profitable non-crypto category"
 
+          # ── fail-open guard: distinguish data-fetch failure from real-empty market ──
+          _universe = list(COMMODITY_SYMBOLS.keys()) + ["DX=F", "^VIX"]
+          _loaded = len(data)
+          _requested = max(1, len(_universe))
+          _ratio = _loaded / _requested
+          if _ratio < 0.5:
+              _status = "DATA_FAIL"
+          elif len(picks) == 0:
+              _status = "EMPTY"
+          else:
+              _status = "OK"
+
           out = {
               "agent": "commodities",
               "timestamp": pd.Timestamp.now().isoformat(),
               "total_raw": len(picks),
               "quality": len(quality),
+              "status": _status,
               "symbols_tracked": len(COMMODITY_SYMBOLS),
               "strategies_run": 5,
               "live_performance_note": perf_note,
@@ -143,6 +156,15 @@ jobs:
           print(f"Raw picks       : {len(picks)}")
           print(f"Quality picks   : {len(quality)}")
           print(f"Performance note: {perf_note}")
+
+          # ── enforce fail-open guard ───────────────────────────────────────
+          if _status == "DATA_FAIL":
+              print(f"::error::DATA FETCH FAILURE — only {_loaded}/{_requested} symbols loaded "
+                    f"(yfinance empty/delisted); refusing to exit green on missing data")
+              sys.exit(1)
+          elif _status == "EMPTY":
+              print(f"::warning::0 raw picks on healthy data ({_loaded}/{_requested} symbols loaded) "
+                    f"— real-empty market, not a data failure")
           EOF
 
       - name: Commit results

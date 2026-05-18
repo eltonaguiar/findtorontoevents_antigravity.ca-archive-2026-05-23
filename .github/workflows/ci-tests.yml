@@ -6,6 +6,17 @@ name: CI Tests
 'on':
   push:
     branches: [main]
+    # Storm-commit repo: without a path filter EVERY push (incl. docs/report/
+    # data commits) triggered the full 747-test suite, and the next push
+    # cancelled it via concurrency — ~18/19 runs cancelled, CI never a gate.
+    # Mirror the pull_request paths so only code-relevant pushes run CI.
+    paths:
+      - 'paper_trading/**'
+      - 'alpha_engine/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'alpha_engine/requirements.txt'
+      - '.github/workflows/ci-tests.yml'
   pull_request:
     paths:
       - 'paper_trading/**'

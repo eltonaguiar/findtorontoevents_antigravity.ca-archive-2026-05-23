@@ -400,9 +400,16 @@ jobs:
           # "ERROR: pymysql not installed" + immediate exit, so DRY-RUN never
           # actually executed — every audit-dashboard cycle silently no-op'd
           # this step. Blocking PR #2 live-flip.
-          pip install pymysql -q 2>/dev/null || true
-          python -m alpha_engine.active_picks_sync --asset-class CRYPTO --max-symbols 200 || echo "active_picks_sync CRYPTO dry-run failed (non-fatal)"
-          python -m alpha_engine.active_picks_sync --asset-class EQUITY --max-symbols 200 || echo "active_picks_sync EQUITY dry-run failed (non-fatal)"
+          # 2026-05-18 Stage A: extend dry-run to ALL asset classes so
+          # non-crypto verdict files are produced for inspection before the
+          # Stage-B --apply flip. Still DRY-RUN only — no --apply, no
+          # ACTIVE_PICKS_SYNC_APPLY. yfinance added so non-crypto price fetch
+          # actually runs (else every non-crypto row is silently no_price).
+          pip install pymysql yfinance -q 2>/dev/null || true
+          for AC in CRYPTO EQUITY FOREX COMMODITY BOND ETF FUTURES; do
+            python -m alpha_engine.active_picks_sync --asset-class "$AC" --max-symbols 200 \
+              || echo "active_picks_sync $AC dry-run failed (non-fatal)"
+          done
         continue-on-error: true
 
       - name: Run Hyro QuanBridge (refresh regime + ensemble + risk gate)

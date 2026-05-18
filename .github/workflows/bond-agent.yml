@@ -187,11 +187,24 @@ jobs:
               "Universe: 14 ETFs (treasury/credit/intl) per config.BOND_SYMBOLS."
           )
 
+          # ── fail-open guard: distinguish data-fetch failure from real-empty market ──
+          _universe = list(BOND_SYMBOLS.keys()) + extra_syms
+          _loaded = len(data)
+          _requested = max(1, len(_universe))
+          _ratio = _loaded / _requested
+          if _ratio < 0.5:
+              _status = "DATA_FAIL"
+          elif len(picks) == 0:
+              _status = "EMPTY"
+          else:
+              _status = "OK"
+
           out = {
               "agent": "bond",
               "timestamp": pd.Timestamp.now().isoformat(),
               "total_raw": len(picks),
               "quality": len(quality),
+              "status": _status,
               "symbols_tracked": len(BOND_SYMBOLS),
               "strategies_run": 6,
               "live_performance_note": perf_note,
@@ -210,6 +223,18 @@ jobs:
           print(f"Raw picks       : {len(picks)}")
           print(f"Quality picks   : {len(quality)}")
           print(f"Performance note: {perf_note}")
+
+          # ── enforce fail-open guard ───────────────────────────────────────
+          # Runs in the SCAN step, before the later "Merge bond picks" step
+          # (which intentionally SystemExit(0)s on empty picks). Steps are
+          # sequential, so a data-fetch failure goes red here first.
+          if _status == "DATA_FAIL":
+              print(f"::error::DATA FETCH FAILURE — only {_loaded}/{_requested} symbols loaded "
+                    f"(yfinance empty/delisted); refusing to exit green on missing data")
+              sys.exit(1)
+          elif _status == "EMPTY":
+              print(f"::warning::0 raw picks on healthy data ({_loaded}/{_requested} symbols loaded) "
+                    f"— real-empty market, not a data failure")
           EOF
 
       # BR-3 from reports/bond_root_cause_2026-05-12.md Layer 3 — merge quality

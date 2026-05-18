@@ -259,7 +259,7 @@ def run_monitor():
                 current_price = crypto_prices[bsym]
             else:
                 price_status = "price_unavailable"
-        elif p["asset_class"] in ("forex", "equity"):
+        elif str(p.get("asset_class", "")).upper() in ("FOREX", "EQUITY"):
             price_status = "market_hours_only"
 
         pnl_pct = None

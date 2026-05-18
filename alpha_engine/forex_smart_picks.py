@@ -40,6 +40,20 @@ except ImportError:
     print("ERROR: yfinance required. pip install yfinance")
     sys.exit(1)
 
+# OHLCV provider failover (Tiingo -> Polygon -> AlphaVantage). yfinance is
+# hard-blocked from GitHub Actions runner IPs; this fills daily OHLCV gaps so
+# a Yahoo outage degrades gracefully instead of silently emptying the scan.
+# No-op (transparent) when no provider key is configured. CLAUDE.md API-Failover-Rule.
+try:
+    from alpha_engine.ohlcv_failover import fetch_ohlcv_failover, failover_available
+    _HAS_OHLCV_FAILOVER = True
+except ImportError:
+    try:
+        from ohlcv_failover import fetch_ohlcv_failover, failover_available
+        _HAS_OHLCV_FAILOVER = True
+    except ImportError:
+        _HAS_OHLCV_FAILOVER = False
+
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -329,6 +343,7 @@ def download_forex_data() -> dict[str, pd.DataFrame]:
 
     print(f"Downloading forex data ({len(symbols)} pairs)...")
     for symbol in symbols:
+        df = None
         try:
             df = yf.download(symbol, start=start.strftime("%Y-%m-%d"),
                              end=end.strftime("%Y-%m-%d"),
@@ -336,12 +351,35 @@ def download_forex_data() -> dict[str, pd.DataFrame]:
             if df is not None and len(df) > 50:
                 if isinstance(df.columns, pd.MultiIndex):
                     df.columns = df.columns.get_level_values(0)
-                data[symbol] = df
-                print(f"  {symbol}: {len(df)} bars OK")
             else:
-                print(f"  {symbol}: insufficient data")
+                df = None
         except Exception as e:
-            print(f"  {symbol}: ERROR - {e}")
+            print(f"  {symbol}: yfinance ERROR - {e}")
+            df = None
+
+        # Provider failover: yfinance returned nothing for this pair (Yahoo
+        # outage / CI IP block). Try Tiingo -> Polygon -> AlphaVantage on the
+        # plain pair code (strip Yahoo's `=X` suffix). Fail-open: any failure
+        # leaves `df` as None and the pair is simply skipped, exactly as
+        # before. (CLAUDE.md API-Failover-Rule)
+        if df is None and _HAS_OHLCV_FAILOVER:
+            try:
+                if failover_available():
+                    plain = symbol.replace("=X", "")
+                    fo_df, provider = fetch_ohlcv_failover(plain)
+                    if fo_df is not None and len(fo_df) > 50:
+                        if isinstance(fo_df.columns, pd.MultiIndex):
+                            fo_df.columns = fo_df.columns.get_level_values(0)
+                        df = fo_df
+                        print(f"  {symbol}: recovered {len(df)} bars via {provider}")
+            except Exception as e:  # noqa: BLE001
+                print(f"  {symbol}: failover error - {e}")
+
+        if df is not None and len(df) > 50:
+            data[symbol] = df
+            print(f"  {symbol}: {len(df)} bars OK")
+        else:
+            print(f"  {symbol}: insufficient data")
     return data
 
 

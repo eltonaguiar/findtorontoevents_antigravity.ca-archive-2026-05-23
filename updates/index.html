@@ -117,6 +117,26 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — Session CX: B-003/B-004 FRED yield curve wire-up + UST TSMOM, E-002 sector dual momentum, BOND ETF VIX exemption, M-098 cross-ref -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="b-003,b-004,fred,bond,bond-scanner,ust-tsmom,e-002,etf,sector-momentum,dual-momentum,m-098,vix-gate,quality-gates,tests,goal-1,feature,fix" data-category="trading" data-types="feature,fix">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CX &mdash; <strong style="color:#a78bfa;">&#x1F4C8; B-003/B-004 FRED yield curve live, E-002 sector dual momentum, BOND VIX exemption</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>B-003 FRED format fix + yield curve wire-up (<code>eb3be85c82</code>):</strong> <code>fetch_bond_bundle()</code> returns <code>list[dict]</code> but <code>bond_yield_curve_slope</code> expected <code>pd.Series</code> &mdash; the gate always silently fell back to a price proxy. Fixed by adding <code>_fred_rows_to_series()</code> + <code>_convert_fred_bundle()</code> helpers in <code>bond_scanner.py</code>. All FRED-aware strategies (yield curve slope, new UST TSMOM) now consume real DGS10/T10Y2Y/T10YIE data.</p>
+        <p style="margin:0 0 8px;"><strong>B-004 UST TSMOM strategy added (<code>eb3be85c82</code>):</strong> New <code>bond_ust_tsmom</code> strategy implements Moskowitz-Ooi-Pedersen TSMOM on Treasury yields via FRED DGS10. Logic: 12-month yield momentum &gt; 0.20pp &rarr; SELL TLT; &lt; &minus;0.20pp &rarr; BUY TLT. Confirmed by TLT vs SMA50 price trend. T10YIE &ge; 2.5% boosts confidence for rising-rate signal. Registered in <code>BOND_STRATEGIES</code> registry and <code>bond_scanner.py</code> STRATEGIES list. Falls back to TLT 12m price return when FRED data absent.</p>
+        <p style="margin:0 0 8px;"><strong>BOND ETF exemption from M-098 and PR-E1 VIX gates (<code>eb3be85c82</code>):</strong> Both ETF VIX gates now exempt bond ETF symbols (TLT/IEF/SHY/LQD/AGG/BND and 8 more) regardless of <code>asset_class</code> tag. Bond instruments rally in risk-off VIX spikes &mdash; blocking them in high-VIX is counterproductive (E-007 analysis). 10/10 M-098 tests pass including new <code>test_bond_etf_symbols_exempt_from_vix_gate</code>.</p>
+        <p style="margin:0;"><strong>E-002 Antonacci sector dual momentum scanner (<code>8c5b629e84</code>):</strong> New <code>etf_sector_dual_momentum</code> strategy applies Gary Antonacci's dual momentum to all 11 SPDR sector ETFs (XLK/XLF/XLE/XLI/XLU/XLP/XLB/XLRE/XLV/XLY/XLC). Conditions: absolute momentum (sector 12m &gt; 0) AND relative momentum (sector 12m &gt; SPY 12m). Top 3 qualifying sectors emitted as LONG signals. 1-month lag on returns to avoid reversal. Academic basis: Antonacci (2014) &mdash; 75%+ winning months; Faber (2015) replication Sharpe ~0.95 vs SPY ~0.43. Registered in <code>ETF_STRATEGIES</code> and <code>etf_scanner.py</code>. Dual VIX gate cross-reference comment added at M-098 (P2 cleanup).</p>
+      </div>
+    </div>
+    <!-- Update: May 18, 2026 — Session CW: B-007/B-008 FRED API wired, E-007 VIX opportunity cost, F-001/B-002 verified, dual VIX gate finding -->
+    <div class="update-entry" style="--dot-color: #86efac;" data-tags="fred-api,bond,b-007,b-008,e-007,vix-gate,etf,forex,f-001,b-002,quality-gates,goal-1,feature,fix,documentation" data-category="trading" data-types="feature,fix,documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CW &mdash; <strong style="color:#86efac;">&#x1F4CA; B-007/B-008 FRED API Live, E-007 VIX Opportunity Cost, Bond Data Pipeline Unblocked</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>B-007/B-008 FRED API wired (<code>0f21048ce2</code>):</strong> FRED_API_KEY confirmed valid (registry + GitHub secret). Added <code>_fetch_via_fred_json</code> as first-tried backend in <code>bond_data_fred.py</code>; bypasses <code>fredapi</code>/<code>pandas_datareader</code> packages and the slow <code>fredgraph.csv</code> endpoint. All 10 curated FRED series fetching cleanly (T10Y2Y, DGS2/10/30, T10YIE, T5YIE, T5YIFR, BAMLH0A0HYM2, BAMLC0A0CM). 90-day lookback cache populated. B-003/B-004 (yield curve signals + UST TSMOM backtest) now unblocked.</p>
+        <p style="margin:0 0 8px;"><strong>E-007 ETF VIX gate opportunity cost analysis (<code>701c740aaf</code>):</strong> VIX&ge;25 gate blocks ~8&ndash;9% of ETF signal flow. Realistic forgone P&amp;L is near-zero (stress periods structurally lower ETF WR). Key finding: BOND ETFs (TLT/IEF/SHY/LQD) <em>rally</em> in VIX spikes (risk-off flows) &mdash; M-098 blanket block may suppress profitable flight-to-safety trades. BOND ETF exemption recommended for next PR. Full VIX-stratified backtest deferred to post-MySQL-sync 2026-05-24.</p>
+        <p style="margin:0 0 8px;"><strong>F-001 FOREX HARD_DISABLE verified:</strong> <code>FOREX_HARD_DISABLE=1</code> default confirmed active at <code>quality_gates.py:7967</code>. Rationale doc at <code>docs/FOREX_HARD_DISABLE_RATIONALE.md</code>.</p>
+        <p style="margin:0;"><strong>Dual ETF VIX gate finding (no code change):</strong> Two ETF VIX gates are now both enforce-by-default &mdash; M-098 (threshold 25.0, <code>ETF_VIX_GATE</code> env) at line 8242 and PR-E1 (threshold 20.0, <code>ETF_VIX_GATE_ENABLED/ENFORCE</code> env) at line 8747. Effective block threshold is 20.0 (PR-E1 fires first in the 20&ndash;25 VIX range). Consolidation into a single gate is a P2 cleanup item for the next session.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session CU: M-002 CT=F enforce, E-006 VIX exception log, Q-003 equity universe CSV -->
     <div class="update-entry" style="--dot-color: #facc15;" data-tags="m-002,ct-f,commodity,concentration-cap,e-006,vix-gate,etf,q-003,equity-universe,quality-gates,tests,goal-1,feature,improvement" data-category="trading" data-types="feature,improvement">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CU &mdash; <strong style="color:#facc15;">&#x1F6A7; Session CU: M-002 CT=F Cap Enforced, E-006 VIX Exception Log, Q-003 Equity Universe (232 tickers)</strong></div>
@@ -151,6 +171,16 @@
         <p style="margin:0 0 8px;"><strong>quan_engine_scalp CRYPTO — permanent block confirmed via 4-round multi-model swarm (7/7 unanimous).</strong> Engines consulted: deepseek, kilo, gemini, openrouter/gpt-4o-mini + internal risk-committee &amp; contrarian-adversarial agents. All 7 voted <strong>Option B</strong> (maintain block in <code>BLOCKED_ASSET_STRATEGY_PAIRS</code> at <code>quality_gates.py:2396</code>). No rescue path. Full report: <code>reports/quan_engine_scalp_swarm_decision_2026_05_18.md</code>.</p>
         <p style="margin:0 0 8px;"><strong>Evidence basis (n=5,293 CRYPTO):</strong> WR=29.9%, PF=0.379, cumulative PnL=&minus;960%. Walk-forward 5 folds: 20.4% / 25.5% / 27.9% / 19.0% / 23.9% &mdash; ALL below 50%, mean=23.3%. 240-cell autopsy (symbol &times; direction &times; timeframe) found zero profitable sub-segment. Parent source <code>quan_engine</code> already blocked since 2026-05-06. Defense-in-depth block prevents reactivation from config drift.</p>
         <p style="margin:0;"><strong>Hypothesis registry restored (M-107 hygiene):</strong> Antigravity bot commit <code>49f7bd8dbf</code> had stripped H-009/H-011/H-015/H-016/H-017 from <code>reports/hypothesis_registry.json</code>. All 5 restored from git history: H-009 KILLED (IV-skew dead signal), H-011 KILLED (dealer-gamma formula defect), H-015 UNTESTED (net-flow cross-sectional, blocked on paid data), H-016 UNTESTED (PEAD intraday, blocked on Polygon.io), H-017 UNTESTED (funding-settlement cascade). Registry now sequential H-001..H-018. Transcript scan: 83 OPEN flags reviewed, key actionable items triaged. Commit <code>9853659a61</code>.</p>
+      </div>
+    </div>
+    <!-- Update: May 18, 2026 — Session CT: 4-engine swarm gate approvals, M-109 RR gate enforced, DAILY_IDEAS synthesized -->
+    <div class="update-entry" style="--dot-color: #818cf8;" data-tags="swarm,gate-approval,m-109,rr-gate,futures-momentum,direction-flip,mdd-gate,ml-enhanced,daily-ideas,goal-1,fix,feature" data-category="trading" data-types="fix,feature,documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session CT &mdash; <strong style="color:#818cf8;">&#x1F916; 4-Engine Swarm Gate Approvals &mdash; M-109 RR Gate Enforced</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>5-gate swarm review (4 engines: deepseek, kilo, claude, gemini &mdash; <code>swarm_runs/run_20260518T200203Z</code>):</strong> Each gate reviewed by 4 model families with full walk-forward evidence. Outcomes: <strong>Gate 1 (RR High Gate) &rarr; APPROVE ENFORCE</strong> (2/4 + definitive EV math: at RR=1.5&ndash;2.0, EV=0.309&times;1.5&minus;0.691&times;1.0=&minus;0.228 per unit &mdash; monotone anti-signal, no ambiguity); <strong>Gate 2 (ML_ENHANCED_CRYPTO_QUARANTINE) &rarr; DEFER</strong> (3/4, need individual audit of 112 surviving variants before bulk quarantine); <strong>Gate 3 (MDD_GATE_ENFORCE) &rarr; REJECT</strong> (4/4, sequential equity-curve MDD is wrong methodology for diversified daily picks &mdash; redesign as rolling 30d or portfolio-level); <strong>Gate 4 (futures_momentum) &rarr; BLOCK</strong> (4/4 unanimous, WR=2.0% PF=0.035 n=201, 197/201 SL_HIT_REPLAY &mdash; operator placed in monitor/zero-sizing mode earlier today to collect regime data); <strong>Gate 5 (LONG direction blocks) &rarr; APPROVE</strong> (3/4, all 3 strategies already implemented in prior sessions).</p>
+        <p style="margin:0 0 8px;"><strong>M-109 RR High Gate promoted to enforce (commit follows):</strong> Gate wired into <code>passes_active_gate()</code> with default <code>RR_HIGH_GATE_ENFORCE=1</code> (was shadow/0 in Session CP). Walk-forward evidence: RR&gt;1.5 &rarr; monotone WR decay (1.5&ndash;2.0: WR=30.9%; 2.0&ndash;3.0: WR=18.4%; 3.5+: WR=5.7%). ~15% of current open picks carry RR&gt;1.5. Kill-switch: <code>RR_HIGH_GATE_ENABLED=0</code>. 14 M-109 tests pass. <code>ig_contrarian_sentiment</code> global block confirmed removed (session CS, test updated to reflect LONG-direction-only block).</p>
+        <p style="margin:0 0 8px;"><strong>Gate 5 direction blocks verified already complete:</strong> <code>("FOREX", "myfxbook_retail_contrarian")</code> already in <code>BLOCKED_ASSET_STRATEGY_PAIRS</code> (line 2369); <code>("COMMODITY", "cta_cross_asset_tsmom", "LONG")</code> + <code>SHORT</code> already in <code>BLOCKED_DIRECTION_TRIPLES</code> (lines 2797&ndash;2798); <code>("FOREX", "forex_carry_momentum")</code> already fully blocked (line 2414). No new code required for Gate 5.</p>
+        <p style="margin:0;"><strong>DAILY_IDEAS.MD synthesized (background agent a9f4d92aa):</strong> Full read of docs/plans/, supreme plan files, and updates/ plan files. Key findings: (1) money_ready_verdict CRYPTO PF=2.87 vs pf_registry full-universe PF=1.16 &mdash; verdict covers whitelist subset only; (2) ETF fastest path to new MONEY_READY class &mdash; WR=61%/PF=2.00 exists in MySQL but sync gap in <code>mysql-trading-sync.yml</code> yields n=0 in pf_registry; (3) No <code>daily_pick_audit</code> MySQL table exists &mdash; schema designed and added to ideas for gate opportunity-cost tracking. AI prompt for optimal profitability path also added to DAILY_IDEAS.MD.</p>
       </div>
     </div>
     <!-- Update: May 18, 2026 — Session CS: M-105 ml_enhanced shadow gate, I-3 MDD+CVaR shadow gate, MAP P0 cleared -->
@@ -9806,7 +9836,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 18, 2026 &mdash; 03:02 PM EST | Hourly Portfolio Update
+          May 18, 2026 &mdash; 04:53 PM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -9860,6 +9890,8 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
+
 
 
 
@@ -10335,7 +10367,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 03:02 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 18, 04:53 PM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>

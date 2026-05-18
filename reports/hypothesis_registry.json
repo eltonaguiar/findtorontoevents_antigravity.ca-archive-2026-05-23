@@ -525,7 +525,7 @@
   ],
   "free_api_hypotheses_2026_05_18": [
     {
-      "id": "H-019",
+      "id": "H-025",
       "asset_class": "CRYPTO",
       "family": "fear_greed_contrarian",
       "description": "Alternative.me Fear & Greed Index mean-reversion. Score<25 (Extreme Fear) + 3-day positive ROC = contrarian LONG. Score>75 = SHORT filter. FREE daily JSON, 2020+.",
@@ -538,10 +538,18 @@
       },
       "economic_prior": "Sentiment extremes mark crowded positioning that mean-reverts. Not funding rate (H-006/H-012), not CBOE options (H-013).",
       "data_source": "https://api.alternative.me/fng/?limit=730 \u2014 2yr daily, no API key.",
-      "status": "PRE_REGISTERED",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-18",
-      "result": null,
-      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+      "result": {
+        "verdict": "KILL",
+        "admissible_windows": 0,
+        "same_sign": false,
+        "n_picks_with_fg": 6677,
+        "notes": "Sign-inconsistent eff range -0.26 to +0.15. Pattern: sign instability matches H-006..H-017.",
+        "tested_at": "2026-05-18T20:10:34.472214+00:00"
+      },
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107.",
+      "rename_note": "H-019 ID collides with peer c2_fullbook entry (exchange_netflow REJECTED kill#10). Renamed to H-025."
     },
     {
       "id": "H-020",
@@ -557,9 +565,17 @@
       },
       "economic_prior": "Clustered insider buys +8-12% median 60d return (Seyhun 1998, Cohen 2012). Form 4 same-day since 2002.",
       "data_source": "OpenInsider.com screener \u2014 free scrape, no auth.",
-      "status": "PRE_REGISTERED",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-18",
-      "result": null,
+      "result": {
+        "verdict": "KILL",
+        "admissible_windows": 2,
+        "same_sign": false,
+        "n_equity_picks": 55,
+        "n_in_cluster_window": 45,
+        "notes": "INSUFFICIENT_DATA: 45/55 picks in cluster window (signal always-on). Retestable when EQUITY n>=200. MVP uses filing frequency proxy not dollar value.",
+        "tested_at": "2026-05-18T20:10:34.472214+00:00"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
     },
     {
@@ -575,9 +591,20 @@
       },
       "economic_prior": "Small specs systematically buy tops/sell bottoms in commodity futures (De Roon 2000). Free CFTC weekly CSV, 1995+.",
       "data_source": "https://www.cftc.gov/dea/newcot/deahistfo.zip \u2014 weekly legacy futures CSV, free.",
-      "status": "PRE_REGISTERED",
+      "status": "NEAR_ADMISSIBLE",
       "registered_at": "2026-05-18",
-      "result": null,
+      "result": {
+        "verdict": "KILL",
+        "kill_reason": "DATA_VOLUME_ARTIFACT: only 2 of 3 required windows populated (all COMMODITY picks resolve within 28-day span). eff_z=1.51 and 1.25 \u2014 both same sign CONTRARIAN_SHORT_WHEN_SMALLSPEC_LONG. Re-run in ~7 days.",
+        "admissible_windows": 2,
+        "eff_z_w1": 1.508,
+        "eff_z_w2": 1.252,
+        "same_sign": true,
+        "picks_matched": 338,
+        "picks_total": 363,
+        "notes": "Signal is economically strong. KILL is purely a time-series length artifact. Promote to WATCH.",
+        "tested_at": "2026-05-18T20:40:57.501075+00:00"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
     },
     {
@@ -593,9 +620,15 @@
       },
       "economic_prior": "Supply shocks move grain futures 3-8% on release. Post-announcement drift documented in commodity futures lit. Free USDA API, monthly 1973+.",
       "data_source": "https://apps.fas.usda.gov/psdonline \u2014 free CSV, no key. Monthly WASDE dates from usda.gov calendar.",
-      "status": "PRE_REGISTERED",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-18",
-      "result": null,
+      "result": {
+        "verdict": "KILL",
+        "kill_reason": "Annual ERS data too coarse; monthly WASDE projection revisions need USDA NASS API (requires key) or paid feed. All 62 grain picks map to same marketing-year wasde_z. eff_z=-0.168.",
+        "admissible_windows": 0,
+        "notes": "Data infrastructure insufficient with free-only constraint. Revisit if monthly WASDE CSV becomes available.",
+        "tested_at": "2026-05-18T20:40:57.501075+00:00"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
     },
     {
@@ -611,9 +644,14 @@
       },
       "economic_prior": "Sector momentum (Moskowitz & Grinblatt 1999) + breadth confirmation avoids picking into broad-market reversals. stooq.com A/D ratio free, 70yr history.",
       "data_source": "yfinance: XLK/XLF/XLE/XLV/XLI/XLY/XLP/XLB/XLRE/XLU/XLC vs SPY. stooq.com: $NYAD daily CSV (free, no key).",
-      "status": "PRE_REGISTERED",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-18",
-      "result": null,
+      "result": {
+        "verdict": "INSUFFICIENT_DATA",
+        "kill_reason": "0 closed ETF picks in closed_picks.json. ETF scanner exists but no resolved outcomes yet. Signal pipeline validated (Yahoo Finance v8 API, 500 days breadth series, regime=1 75.4% of days).",
+        "notes": "Harness ready. Re-run once ETF picks start resolving. Breadth signal construction confirmed working.",
+        "tested_at": "2026-05-18T20:40:57.501075+00:00"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
     },
     {
@@ -629,10 +667,29 @@
       },
       "economic_prior": "UIP violation: high-rate currencies outperform short-term (Fama 1984, Burnside 2011). FRED OIS free, daily 2000+.",
       "data_source": "FRED API (free): SOFR, SONIA, ESTER proxies. yfinance for spot FX. fredapi Python library.",
+      "status": "TESTED_KILL",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "KILL",
+        "kill_reason": "Anti-carry signal operative (high-carry pairs EURJPY WR=2.5%, AUDJPY WR=6.1%, GBPJPY WR=10.0% are worst performers). FOREX overall WR=25.3%. Pro-carry hypothesis refuted.",
+        "admissible_windows": 2,
+        "notes": "Finding: FOREX edge is ANTI-carry (low-carry pairs like EURGBP WR=70%, USDCHF WR=82%). Consider H-024b: reverse carry filter (block high-carry direction).",
+        "tested_at": "2026-05-18T20:40:57.501075+00:00"
+      },
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+    },
+    {
+      "id": "H-024b",
+      "asset_class": "FOREX",
+      "family": "carry_block",
+      "description": "Anti-carry block for FOREX: block LONG picks in high-carry pairs (EURJPY, AUDJPY, GBPJPY, CADJPY). H-024 harness showed these have catastrophic WR (2.5%, 6.1%, 10.0%). Flip: SHORT high-carry pairs or simply block long direction.",
+      "economic_prior": "Carry unwind events (risk-off) systematically wipe LONG high-carry positions. Our strategies enter long-carry but are not momentum-timing the entry. Carry pairs are only safe SHORT per our current strategy base.",
+      "data_source": "FRED G10 rates \u2014 same as H-024. No new data needed.",
       "status": "PRE_REGISTERED",
       "registered_at": "2026-05-18",
       "result": null,
-      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107. Proposed gate: block LONG picks in currency pairs where carry_spread > +1.0 (high-carry direction).",
+      "derivation_note": "Derived from H-024 finding: EURGBP WR=70%, USDCHF WR=82% (low/neutral carry) vs EURJPY WR=2.5%, AUDJPY WR=6.1% (high carry). Anti-carry filter more consistent with actual edge."
     }
   ],
   "c2_fullbook": [
@@ -722,6 +779,31 @@
         "report": "reports/h020_cross_exchange_premium_research_2026-05-18.md",
         "reproducer": "python tools/h020_cross_exchange_premium_research.py  (uses tools/cache/h020_cross_exchange_cache.json; --refresh-cache to re-fetch)"
       }
+    }
+  ],
+  "et1_etf_creation_redemption": [
+    {
+      "id": "H-026",
+      "asset_class": "ETF",
+      "family": "etf_creation_redemption_share_count_flow",
+      "description": "ETF creation/redemption share-count flow signal (proposal ET-1, ranked #1 of 14 in reports/new_strategy_proposals_2026_05_18.md). When an ETF's shares outstanding rises, an Authorized Participant created new units = committed primary-market capital flowing into the basket; a falling share count = redemption = outflow. net_creation_flow(D) = (shares_out(D) - shares_out(D-10)) / shares_out(D-10) \u00e2\u20ac\u201d the 10-day AP creation/redemption share-count delta. signal_z = strictly-past rolling 30-observation z-score of the net creation flow. Direction (momentum): z>0 (persistent net creation = institutional inflow) -> LONG; z<0 (persistent net redemption = outflow) -> SHORT. Direction-signed momentum, not contrarian. Tested as a FULL continuous-position cross-sectional book (one resolved record per ETF per day, NO |z| self-selection) over ~20 thematic/sector ETFs (XLK/XLF/XLE/XLV/XLI/XLY/XLP/XLU/XLB/XLRE/SMH/XBI/ITB/KRE/JETS/TAN/ICLN/ARKK/IYR/XOP) \u00e2\u20ac\u201d the legitimate H-008/H-014/H-019/H-020 density construction. Broad-market mega-funds excluded (their creation/redemption is mechanical index rebalancing, not a view). Entry strictly D+1 (signal computed from share-count observations strictly before the position date), forward return resolved by the harness.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible() imported UNMODIFIED",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80,
+        "validation": "edge_stability_harness.is_admissible() UNMODIFIED (EFF_MIN / MIN_WINDOW_N / MIN_STABLE_WINDOWS never touched) on the FULL continuous-position resolved series (one record per ETF-day); strictly look-ahead-free (creation-flow z past-only, N-PORT monthly share counts forward-filled strictly-past onto the daily grid, entry D+1); purged + embargoed walk-forward (5-day embargo); PLUS a post-cost gate \u00e2\u20ac\u201d net edge must retain >= 60% of gross after a 10bps ETF round-trip (tight spreads). BOTH gates must pass."
+      },
+      "economic_prior": "Creation/redemption is executed by Authorized Participants and large allocators \u00e2\u20ac\u201d a revealed institutional-flow signal with no behavioural noise. Persistent net creation into a sector/thematic ETF is a momentum-of-capital signal that may lead the basket. The data is free but scattered across issuer fund pages and N-PORT filings \u00e2\u20ac\u201d assembly cost is the only moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
+      "data_source": "FREE only: yfinance (daily ETF close + sharesOutstanding scalar, no key); SEC EDGAR data.sec.gov N-PORT-derived shares-outstanding facts per fund registrant (no key, SEC-UA required); issuer fund pages (SPDR/iShares/Vanguard/Invesco) publish daily shares-outstanding as a documented manual-fetch fallback. No paid feed.",
+      "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT ETF premium/discount to iNAV (proposal ET-2 \u00e2\u20ac\u201d a different input). ET-1 is the primary-market share-count delta \u00e2\u20ac\u201d a creation/redemption fund-flow input the pick system has never ingested.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": null,
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/et1_scaffold_2026_05_18.md. Reproducer: python tools/et1_etf_creation_redemption_research.py"
     }
   ]
 }

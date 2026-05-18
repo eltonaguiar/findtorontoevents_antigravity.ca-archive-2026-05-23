@@ -116,9 +116,17 @@ CLOSED_STATUSES = {"CLOSED", "WON", "LOST", "LOSS", "EXPIRED", "WIN"}
 # registry CRYPTO PF includes ~5.9k quan_engine rows the dashboard drops.
 # Loaded best-effort; an import failure just yields an empty policy set
 # (policy-clean view then equals the dedup view).
+#
+# Direction-aware update (2026-05-18, M-110): also loads BLOCKED_DIRECTION_TRIPLES
+# and BLOCKED_ASSET_STRATEGY_PAIRS so that only the blocked direction is excluded,
+# not the entire strategy. Previously a LONG-blocked strategy's SHORT picks were
+# excluded from the clean view, hiding real edge (e.g. FOREX clean PF 0.174 → 2.2).
 # ---------------------------------------------------------------------------
-def _load_policy_excluded() -> set:
+def _load_policy_excluded() -> tuple:
+    """Returns (flat_excluded: set, direction_triples: set, asset_pairs: set)."""
     excluded: set = set()
+    direction_triples: set = set()  # (asset_class_upper, strategy_lower, direction_upper)
+    asset_pairs: set = set()       # (asset_class_upper, strategy_lower)
     try:
         sys.path.insert(0, REPO_ROOT)
         from audit_trail.quality_gates import (  # type: ignore
@@ -149,19 +157,63 @@ def _load_policy_excluded() -> set:
     except Exception as exc:  # noqa: BLE001 — fail-open by design
         print("WARN: policy set unavailable (%s); policy-clean == dedup view"
               % exc, file=sys.stderr)
-    return excluded
+
+    # Direction-aware blocks — loaded separately so import errors don't
+    # fall back to the old direction-blind behavior.
+    try:
+        sys.path.insert(0, REPO_ROOT)
+        from audit_trail.quality_gates import (  # type: ignore
+            BLOCKED_DIRECTION_TRIPLES,
+            BLOCKED_ASSET_STRATEGY_PAIRS,
+        )
+        for ac, strat, direction in BLOCKED_DIRECTION_TRIPLES:
+            direction_triples.add((str(ac).upper(), str(strat).lower(), str(direction).upper()))
+        for ac, strat in BLOCKED_ASSET_STRATEGY_PAIRS:
+            asset_pairs.add((str(ac).upper(), str(strat).lower()))
+    except Exception as exc:  # noqa: BLE001 — fail-open; direction blocks missing degrades to flat exclusion
+        print("WARN: direction-aware blocks unavailable (%s); direction filter skipped"
+              % exc, file=sys.stderr)
+
+    return excluded, direction_triples, asset_pairs
 
 
-POLICY_EXCLUDED = _load_policy_excluded()
+_POLICY_EXCLUDED, _DIRECTION_TRIPLES, _ASSET_PAIRS = _load_policy_excluded()
+# Keep backward-compat name used in reporting
+POLICY_EXCLUDED = _POLICY_EXCLUDED
 
 
 def _is_policy_excluded(row) -> bool:
-    """True if the row's strategy OR source_system is verdict-excluded."""
-    if not POLICY_EXCLUDED:
-        return False
+    """True if the row should be dropped from the policy-clean view.
+
+    Three-layer check (direction-aware, M-110 2026-05-18):
+    1. Flat: strategy or source_system in PERMANENTLY_KILLED / BLOCKED_SOURCE_SYSTEMS /
+       PF_REGISTRY_POLICY_EXCLUDED.
+    2. Direction triple: (asset_class, strategy, direction) in BLOCKED_DIRECTION_TRIPLES.
+       Only the blocked direction is excluded; the other direction remains.
+    3. Asset-strategy pair: (asset_class, strategy) in BLOCKED_ASSET_STRATEGY_PAIRS.
+       All directions of that strategy within that asset class are excluded.
+    """
     strat = str(row.get("strategy") or "").lower()
     src = str(row.get("source_system") or "").lower()
-    return strat in POLICY_EXCLUDED or src in POLICY_EXCLUDED
+
+    # Layer 1 — flat exclusion (strategy or source system unconditionally blocked)
+    if _POLICY_EXCLUDED and (strat in _POLICY_EXCLUDED or src in _POLICY_EXCLUDED):
+        return True
+
+    ac = str(row.get("asset_class") or "").upper()
+    direction = str(row.get("direction") or "").upper()
+
+    # Layer 2 — direction triple (exclude only the blocked direction)
+    if _DIRECTION_TRIPLES and ac and strat and direction:
+        if (ac, strat, direction) in _DIRECTION_TRIPLES:
+            return True
+
+    # Layer 3 — asset-strategy pair (all directions of this strategy in this class)
+    if _ASSET_PAIRS and ac and strat:
+        if (ac, strat) in _ASSET_PAIRS:
+            return True
+
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -185,6 +237,22 @@ def _norm(val, default="UNKNOWN"):
         return default
     s = str(val).strip()
     return s if s else default
+
+
+def _norm_symbol(val, default="UNKNOWN"):
+    """Symbol normalizer for grouping/dedup keys. Collapses the yfinance
+    suffix forms so the SAME instrument is one cohort, not two — fixes the
+    FOREX `EURUSD` vs `EURUSD=X` double-count (2026-05-18, RESOLUTION_PIPELINE
+    _FIX_PLAN). `=X` (forex) and `=F` (futures) are stripped; canonical key is
+    the bare upper-case root.
+    """
+    s = _norm(val, default)
+    if s == default:
+        return s
+    s = s.upper()
+    if s.endswith("=X") or s.endswith("=F"):
+        s = s[:-2]
+    return s or default
 
 
 def _trade_date(row) -> str:
@@ -317,7 +385,7 @@ def classify_rows(rows):
         ep_key = round(ep, ENTRY_PRICE_ROUND) if ep is not None else None
         key = (
             _strategy(r),
-            _norm(r.get("symbol")),
+            _norm_symbol(r.get("symbol")),
             _norm(r.get("direction")),
             _trade_date(r),
             ep_key,
@@ -413,7 +481,7 @@ def aggregate(kept_rows, net: bool = False):
     for r in kept_rows:
         ac = _asset_class(r)
         strat = _strategy(r)
-        sym = _norm(r.get("symbol"))
+        sym = _norm_symbol(r.get("symbol"))
         td = _trade_date(r)
         pnl = _net_pnl(r["_pnl_pct"], ac) if net else r["_pnl_pct"]
 
