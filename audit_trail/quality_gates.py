@@ -1419,7 +1419,10 @@ PERMANENTLY_KILLED_STRATEGIES = {
     # Data: flash-crash-reversal 0% WR on 6 active, -3.65% avg PnL
     "flash-crash-reversal",  # 0% WR active, -3.65% avg PnL
     # 2026-05-06 P1-E: futures_momentum 0% WR on 56 closed, PF 0.00 — KILLED
-    "futures_momentum",      # 0% WR on 56 closed, PF 0.00, KILLED 2026-05-06
+    # 2026-05-18 OPERATOR DECISION: moved to MONITORED_FUTURES_STRATEGIES (shadow/stats mode).
+    # User directive: "futures strategies should be moved from blocked to monitor — we still
+    # need the stats ran so we can optimize if needed." (n=201 WR=2.0% at time of unblock)
+    # "futures_momentum",  # unblocked 2026-05-18 — see MONITORED_FUTURES_STRATEGIES below
     # Day-2 audit kills (2026-05-06): Large-n bleeders at PF < 1.0
     "combined_confidence",   # 52.2% WR, PF 0.28, n=23 — wins-it-all-loses-it pattern
     "forex_rsi2_mean_reversion",  # RE-BLOCKED 2026-05-13 (post-resolver-v2): n=84 trailing-14d, WR 7.1%, PF 0.09, avg PnL -0.42%. Largest FOREX drag: removing lifts FOREX 14d WR 23.2->46.6%, PF 0.67->1.71. Connors & Alvarez RSI(2) failed empirically on majors post-resolver-v2.
@@ -2433,7 +2436,9 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # Mutation-before-kill protocol satisfied: alerts are dashboard-auto-flagged
     # from rolling 7d window vs cumulative baseline — already statistical, not
     # gut-call.
-    ("FUTURES", "futures_momentum"),
+    # 2026-05-18 OPERATOR DECISION: futures_momentum moved to MONITORED_FUTURES_STRATEGIES
+    # (shadow/stats accumulation mode). Removed from hard-block to allow stats collection.
+    # ("FUTURES", "futures_momentum"),  # unblocked 2026-05-18 — monitor mode
     ("CRYPTO", "MeanReversionBB"),
     ("EQUITY", "MeanReversionBB"),
     # ── 2026-05-12 MEMECOIN class-wide quarantine (Kimi F13/F14 + 5-agent synthesis) ──
@@ -2527,10 +2532,9 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # FUTURES class is silent-dead per memory project_futures_kill_without_replacement;
     # this surgical add does not require mutate-before-kill (FOREX/COMMODITY carve-out).
     # FOREX-side block deferred to AA-7 after mutation-axes analysis.
-    # Rollback: if FUTURES module is rebuilt with new strategies, run
-    # mutation_analysis.py first to verify multi_asset_copytrader's FUTURES
-    # subset is still toxic post-rebuild.
-    ("FUTURES", "multi_asset_copytrader"),
+    # 2026-05-18 OPERATOR DECISION: FUTURES/multi_asset_copytrader moved to
+    # MONITORED_FUTURES_STRATEGIES for stats accumulation. Picks tagged _monitor_mode=True.
+    # ("FUTURES", "multi_asset_copytrader"),  # unblocked 2026-05-18 — monitor mode
 
     # ── 2026-05-14 Money-Maker-Ready P0: dragger quarantine ──
     # mercury2_fast (CRYPTO): n=32, -140% PnL, PF 0.07
@@ -2751,9 +2755,63 @@ BLOCKED_DIRECTION_TRIPLES = {
     # multi_asset_copytrader on commodity futures =F symbols — 203 picks, WR=3%, PF=0.06.
     # BUY n=147 WR=2.0%; SELL n=56 WR=5.4% — both directions catastrophic.
     # Same symbols (CT=F, SI=F, HG=F) show WR=85.7% under COT strategies (COMMODITY class).
-    ("FUTURES", "multi_asset_copytrader", "LONG"),
-    ("FUTURES", "multi_asset_copytrader", "SHORT"),
+    # 2026-05-18 OPERATOR DECISION: moved to MONITORED_FUTURES_STRATEGIES (stats mode).
+    # ("FUTURES", "multi_asset_copytrader", "LONG"),   # unblocked 2026-05-18 — monitor
+    # ("FUTURES", "multi_asset_copytrader", "SHORT"),  # unblocked 2026-05-18 — monitor
 }
+
+# ── MONITORED_FUTURES_STRATEGIES (2026-05-18) ──
+# Operator decision 2026-05-18: futures strategies moved from hard-block to
+# shadow/stats accumulation mode. Picks from these strategies are allowed to
+# pass gates but are tagged with _monitor_mode=True and NOT sized for real
+# capital. Goal: accumulate n-count so per-regime optimization can determine
+# if any subset (symbol, direction, regime) shows viable edge.
+#
+# Criteria to graduate from MONITOR → LIVE:
+#   - n >= 50 in the monitoring window
+#   - WR >= 50% AND PF >= 1.5 on the monitored subset
+#   - At least 3 contiguous weeks of positive expected value
+#
+# Criteria to escalate back to BLOCKED:
+#   - Monitoring period completes with WR < 30% or PF < 0.8
+#   - Any single-week realized PF < 0.5 (emergency re-block)
+MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
+    "futures_momentum": {
+        "blocked_since": "2026-05-06",
+        "unblocked_for_monitor": "2026-05-18",
+        "stats_at_unblock": {"n": 201, "wr": 0.020, "pf": None},
+        "reason": "WR=2% on n=201. Monitor to collect regime-stratified stats for optimization.",
+        "review_date": "2026-06-18",
+        "sizing": "zero",  # NEVER size for real capital during monitor
+    },
+    "multi_asset_copytrader": {
+        "blocked_since": "2026-05-13",
+        "unblocked_for_monitor": "2026-05-18",
+        "stats_at_unblock": {"n": 157, "wr": 0.025, "pf": 0.06},
+        "reason": "FUTURES WR=2.5% on n=157. Monitor per-symbol breakdown for optimization.",
+        "review_date": "2026-06-18",
+        "sizing": "zero",
+    },
+}
+_MONITORED_FUTURES_STRATS_LOWER = {s.lower() for s in MONITORED_FUTURES_STRATEGIES}
+
+
+def is_futures_monitored(pick: dict) -> bool:
+    """Return True if pick is a FUTURES strategy in monitor-only mode (no real sizing)."""
+    return (
+        str(pick.get("asset_class", "")).upper() == "FUTURES"
+        and str(pick.get("strategy", "")).lower() in _MONITORED_FUTURES_STRATS_LOWER
+    )
+
+
+def tag_futures_monitor(pick: dict) -> dict:
+    """Add _monitor_mode=True tag to FUTURES monitored picks. Modifies in-place."""
+    if is_futures_monitored(pick):
+        pick["_monitor_mode"] = True
+        pick["_monitor_tag"] = "FUTURES_STATS_ONLY"
+        pick["_sizing_override"] = "zero"
+    return pick
+
 
 # Single-axis kill list extension — 2026-04-17 forex bleed forensics.
 # These strategies have a -20 score penalty (`STRATEGY_NEGATIVE_BIAS_SCORES`)
@@ -5955,6 +6013,12 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     Non-crypto: stricter — blocked asset├ùstrategy/source pairs, trust_score < 4,
     and raw dashboard score < 55 unless audited history bypass applies.
     """
+    # ── FUTURES MONITOR (2026-05-18): tag monitored strategies, allow through ──
+    # Operator directive: futures strategies unblocked for stats accumulation.
+    # Picks pass gates but are tagged with _monitor_mode=True and _sizing_override=zero.
+    # The sizing layer must respect _sizing_override before allocating capital.
+    tag_futures_monitor(pick)
+
     # ── A1 (2026-05-16 → 2026-05-17): meta-labeler gate (shadow default ON) ──
     # Shadow mode: scores every pick, stamps _meta_label_pwin, appends to log.
     # Enforcement: set META_LABEL_GATE_ENFORCE=1 to reject WOULD_REJECT picks.
