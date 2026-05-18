@@ -33,24 +33,29 @@ the measured result of rigorous, walk-forward, leakage-controlled testing.
 Seven "edges" tested — six fake-positives caught **in analysis, before real
 money.** That is the win condition of the kill-loop, not a failure.
 
-## The lone survivor — `realized_vol30`
+## `realized_vol30` — tested, KILLED (the 7th and last)
 
-`tools/qlib_factor_research.py` (10-ETF clean universe, 1994–2026 weekly,
-no look-ahead) tested the three qlib factors directly. `pv_corr30` and
-`vol_ratio` are dead. **`realized_vol30` survived the first screen:**
-top-minus-bottom-tercile 4-week forward-return spread **+0.60%**, 25 positive /
-8 negative years.
+`tools/qlib_factor_research.py` found `realized_vol30` the lone survivor of the
+first screen (+0.60% tercile spread, 25+/8− years). It was then put through the
+decisive test — `tools/realized_vol_signal_test.py`: realized_vol30 as an
+actual cost-adjusted (5 bps round-trip) long/cash **timing signal**, 10 ETFs,
+1994–2026, walk-forward.
 
-This is the first non-dead candidate of the session — but **not a money-ready
-edge**, and not claimed as one:
-- The pass is borderline (25 ≥ 3×8 = 24, by one year).
-- The 8 negatives cluster — 2012–2015 is four consecutive negative years, a
-  regime where high realised vol underperformed. Not random scatter.
-- +0.60% per 4 weeks is small and **pre-cost**; high-vol weeks are exactly when
-  slippage is worst — realistic costs likely eat most of it.
+**Result: NOT a tradeable edge.** Strategy beats buy-and-hold Sharpe on **1 of
+10 ETFs** and wins **12 of 32 pooled years**. The +0.60% cross-sectional spread
+is real but does not survive as a timing signal: the filter sits in cash ~64%
+of weeks and forfeits the equity risk premium — lower Sharpe and far lower CAGR
+than passive holding on 9 of 10 ETFs.
 
-Verdict: `realized_vol30` is the one candidate worth a deeper, **cost-adjusted**
-walk-forward test before any claim. It is a lead, not an edge.
+`realized_vol30` is the **7th candidate falsified.** The in-house edge search
+is now conclusively exhausted — every testable candidate (pipeline scores, COT,
+all three qlib factors) has been killed with walk-forward, cost-adjusted,
+leakage-controlled testing.
+
+**The fork has collapsed.** Option 1 (test more in-house candidates) is closed —
+there are none left that aren't dead. Only two paths remain: **new signal
+sources** (order-flow, options skew, alt-data — a build program) or
+**paper-only** (freeze real-money pursuit; the system stays a research sandbox).
 
 ## What is durable (keep, build on)
 
