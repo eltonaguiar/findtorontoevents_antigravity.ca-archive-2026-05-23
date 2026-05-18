@@ -4859,14 +4859,14 @@ def _apply_score_penalties(pick: Dict[str, Any]) -> None:
         # the family is 149 curve-fit per-symbol variants (net PF 0.63), and
         # M-108 magnitude-sanity rejects ml_enhanced FETUSDT (~40% fantasy TP)
         # at emission. Boosting their score contradicts both — do NOT re-add.
-        # aggregated_picks star strategies (2026-05-16 validate_resolved_picks):
-        # Note: combos match on strategy name substring — use lowercase fragment
-        ("auditensemble_long", None, "LONG"): 20,       # n=105, WR=94.3%, PF=38.21
-        ("vwap deviation scalp", None, "LONG"): 20,     # n=35, WR=97.1%, PF=119
-        ("multi-timeframe trend alignment", None, "LONG"): 15,  # n=76, WR=90.8%, PF=21.20
-        ("rsi divergence scalp", None, "LONG"): 12,     # n=25, WR=80.0%, PF=8.62
-        # MomentumEMA EQUITY LONG: n=55, WR=69.1% — signal_validation star strategy
-        ("momentumema", None, "LONG"): 12,
+        # aggregated_picks / validate_resolved_picks combos REMOVED 2026-05-18
+        # (BURIED_WINNER_HUNT_2026-05-18 verdict): auditensemble_long PF=38,
+        # vwap_deviation_scalp PF=119, etc. are the SAME near-zero-avg-loss
+        # placeholder-stat artifact pattern as ml_enhanced (M-105). Source is
+        # un-deduped universal_resolved_picks.json with selection bias —
+        # hc_filter_backtest admits "the source-system gate does all the work."
+        # None of these strategies exist in canonical pf_registry.json.
+        # Do NOT re-add without policy-clean-net canonical registry entry.
     }
     _sym = str(pick.get("symbol", "") or "").upper()
     for (combo_strat, combo_sym, combo_dir), combo_boost in _100WR_COMBOS.items():
