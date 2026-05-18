@@ -1485,13 +1485,16 @@ _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 # (not historical losers that can never be admitted again).
 # Used by tools/build_pf_registry.py::_load_policy_excluded() alongside BLOCKED_SOURCE_SYSTEMS.
 PF_REGISTRY_POLICY_EXCLUDED: set = {
-    # cta_replicator family: BOTH directions blocked via BLOCKED_DIRECTION_TRIPLES.
-    # Historical n=60 picks (WR=15%, PF=0.28) drag COMMODITY PF from 4.73→1.17.
-    # Excluding reveals true forward state: COMMODITY PF=4.73, WR=77.9% (T1-grade).
-    # Evidence: closed_picks.json autopsy 2026-05-18, swarm analysis.
-    "cta_replicator",
-    "cta_commodity_momentum_term",  # LONG+SHORT blocked 2026-05-17 (n=11 WR=0%)
-    "cta_cross_asset_tsmom",        # LONG+SHORT blocked (WR=12.7% n=71)
+    # cta_commodity_momentum_term: LONG+SHORT blocked 2026-05-17 (n=11 WR=0%).
+    # Kept here (vs BLOCKED_DIRECTION_TRIPLES only) because it also appears as
+    # source_system in some COMMODITY rows.
+    "cta_commodity_momentum_term",
+    # cta_replicator REMOVED 2026-05-18 (M-110): COMMODITY picks blocked by
+    # BLOCKED_DIRECTION_TRIPLES (cta_cross_asset_tsmom COMMODITY LONG+SHORT).
+    # FOREX cta_cross_asset_tsmom SHORT (n=120, WR=66%, PF=2.8) is T1-grade
+    # and must not be flat-excluded by source_system name.
+    # cta_cross_asset_tsmom REMOVED 2026-05-18 (M-110): same reason.
+    # All directional blocks now handled by build_pf_registry.py direction-aware filter.
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
