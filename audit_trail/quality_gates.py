@@ -6147,6 +6147,22 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on safety gate error
 
+    # ── M-108: magnitude-sanity gate (2026-05-18) ──
+    # Reject picks whose implied TP/SL move is fantasy for the asset class
+    # (e.g. ml_enhanced FETUSDT ~40% TP on a 1-day crypto horizon). Sits
+    # upstream of the statistical tests — they catch noise, not un-reachable
+    # targets. Kill-switch: MAGNITUDE_SANITY_GATE_ENABLED=0 (default 1). Fail-open.
+    try:
+        if os.environ.get("MAGNITUDE_SANITY_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            from alpha_engine.magnitude_sanity_gate import is_magnitude_plausible
+            _mag_ok, _mag_reason = is_magnitude_plausible(pick)
+            if not _mag_ok:
+                logger.info("Pick rejected: %s (symbol=%s)", _mag_reason, pick.get("symbol", "?"))
+                pick["_hf_quality_gate_reason"] = "magnitude_implausible"
+                return False
+    except Exception:
+        pass  # fail-open: never block picks on magnitude-gate error
+
     # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
     # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /
     # PF 0.80 is the class drag; SHORT has real edge (PF 8.11). Highest-leverage
