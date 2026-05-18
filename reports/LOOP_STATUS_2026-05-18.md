@@ -46,7 +46,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 
 ---
 
-## Consecutive no-progress count: 9 (post-escalation)
+## Consecutive no-progress count: 10 (post-escalation)
 
 | Run | Date | Progress? |
 |-----|------|-----------|
@@ -58,7 +58,8 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 | Post-escalation run 3 | 2026-05-17 (0912Z) | None |
 | Post-escalation run 4 | 2026-05-17 (1012Z) | None |
 | **Post-escalation run 5** | **2026-05-17 (1112Z+)** | **None** |
-| **Post-escalation run 6** | **2026-05-18** | **None** |
+| **Post-escalation run 6** | **2026-05-18 (0615Z)** | **None** |
+| **Post-escalation run 7** | **2026-05-18 (0617Z)** | **None — V1-V7 re-verified; B10 Gate 2 still 0/≥10 UEPS closed; B22 still 🛑** |
 
 ---
 
@@ -79,7 +80,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 ## Loop state
 
 **STOPPED** — second escalation (`LOOP_ESCALATION_2026-05-16.md`).
-Stop criterion met: 3+ consecutive no-progress iterations post-resume (now 9 consecutive post-escalation).
+Stop criterion met: 3+ consecutive no-progress iterations post-resume (now 10 consecutive post-escalation).
 
 **Exception:** B10 will self-unblock ~2026-05-22 when UEPS picks begin closing. The loop
 should be re-triggered on or after that date without requiring additional operator action
