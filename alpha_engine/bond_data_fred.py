@@ -182,6 +182,37 @@ def _fetch_via_pdr(series_id: str, start: str, end: str) -> list[dict]:
     return rows
 
 
+def _fetch_via_fred_json(series_id: str, start: str, end: str) -> list[dict]:
+    """Direct FRED JSON API (api.stlouisfed.org/fred/series/observations).
+
+    Uses FRED_API_KEY from env. This is the fastest, most reliable backend;
+    added 2026-05-18 because fredapi/pandas_datareader are not always installed
+    and fredgraph_csv times out on Windows hosts.
+    """
+    import urllib.request as _urlreq
+    api_key = os.environ.get("FRED_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("FRED_API_KEY not set")
+    url = (
+        f"https://api.stlouisfed.org/fred/series/observations"
+        f"?series_id={series_id}&api_key={api_key}&file_type=json"
+        f"&observation_start={start}&observation_end={end}&sort_order=asc"
+    )
+    req = _urlreq.Request(url, headers={"User-Agent": "bond_data_fred/1.0"})
+    with _urlreq.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    rows = []
+    for obs in data.get("observations", []):
+        val_str = obs.get("value", "")
+        if val_str in (".", "", "NA"):
+            continue
+        try:
+            rows.append({"date": obs["date"], "value": float(val_str)})
+        except (ValueError, KeyError):
+            continue
+    return rows
+
+
 def _fetch_via_fredgraph_csv(series_id: str, start: str, end: str) -> list[dict]:
     """Last-resort fallback: public fredgraph.csv endpoint (no key required).
 
@@ -258,7 +289,8 @@ def fetch_fred_series(
         _fred_timeout = 30.0
 
     last_err: Optional[Exception] = None
-    for backend_name, backend in (("fredapi", _fetch_via_fredapi),
+    for backend_name, backend in (("fred_json", _fetch_via_fred_json),
+                                   ("fredapi", _fetch_via_fredapi),
                                    ("pandas_datareader", _fetch_via_pdr),
                                    ("fredgraph_csv", _fetch_via_fredgraph_csv)):
         try:
