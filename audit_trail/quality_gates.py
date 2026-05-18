@@ -7966,7 +7966,17 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         os.environ.get("FOREX_HARD_DISABLE"), "1"
     ) and not _forex_copytrader_exempt:
         pick["_hf_quality_gate_reason"] = "ns_e_forex_hard_disable"
-        logger.debug("Pick rejected: FOREX_HARD_DISABLE=1 (NS-E rehab gate)")
+        # F-003: emit INFO (not DEBUG) so FOREX hard-disable appears in the audit trail.
+        # Ticket: MASTER_ACTION_PLAN_2026-05-18 F-001/F-003.
+        # Rationale: docs/FOREX_HARD_DISABLE_RATIONALE.md (PF=0.27/WR=46.4%/n=1169).
+        # Re-enable criteria: FOREX_HARD_DISABLE=0 ONLY after carry-factor backtest
+        # achieves PF>1.0 / WR>45% / n>=30.
+        logger.info(
+            "Pick rejected: FOREX_HARD_DISABLE=1 [F-001/F-003] "
+            "(symbol=%s, source=%s) — see docs/FOREX_HARD_DISABLE_RATIONALE.md",
+            str(pick.get("symbol", "")),
+            str(pick.get("source_system", "")),
+        )
         return False
 
     # Ghost-row cohort surgical block — (asset_class, strategy, symbol) tuples

@@ -136,3 +136,67 @@ Core thesis endorsed by all 3. Adopted amendments:
 - **A8 (P1)** — Doc fixes: CRYPTO "33% / PF 0.17-0.41" is a *recent window* (full
   policy-clean ≈ PF 1.26, n≈2028); reconcile money-ready (n≥50/WR≥0.55) vs Phase-4
   (n≥100/WR≥0.52) thresholds; document what cost/dedup `pf_registry` applies.
+
+## 7. Phase timeboxes + terminal state (A2, 2026-05-18)
+
+The plan is NOT a one-way ratchet. Each phase has a go/no-go gate. Failure at any gate
+triggers the **archive** path, not an infinite retry loop.
+
+### Phase timeline
+
+| Phase | Description | Start | Go/No-Go Deadline | Kill Criterion |
+|-------|-------------|-------|-------------------|----------------|
+| **Phase 0** | Data integrity: fix non-crypto resolver + dedup + COT lag | 2026-05-18 | **2026-06-01** | If resolver still produces >20% breakeven placeholders → pause all non-CRYPTO classes |
+| **Phase 0b** | Parallel: wire paid data API (Polygon/Alpha Vantage) for EQUITY | 2026-05-18 | **2026-06-07** | If no paid feed wired → EQUITY stays INSUFFICIENT_DATA |
+| **Phase 1** | Regime-conditional harness upgrade + post-cost gate to hard_reject | 2026-05-18 | **2026-06-15** | If harness eff <0.20 across all classes → declare no-edge, archive |
+| **Phase 2** | Per-class OOS walk-forward on clean data | 2026-06-15 | **2026-07-01** | If PF<1.0 or WR<45% for any class after harness → archive that class |
+| **Phase 3** | CRYPTO funding-rate probe (delta-neutral backtest through harness) | 2026-06-01 | **2026-06-30** | Net expectancy after cost <0.5%/cycle OR eff<0.30 → abandon |
+| **Phase 4** | Paper trading → real money gate (n≥100, WR≥52%, PBO<0.10) | 2026-07-01 | **2026-08-15** | Zero classes meet gate → declare research sandbox, stop real-capital planning |
+
+### Terminal state
+
+If **Phase 4 go/no-go** is FAIL (zero classes meet money-ready gate by 2026-08-15):
+
+1. Archive all strategy code to `archive/` branch — do NOT delete.
+2. Dashboard becomes read-only research archive — remove all "MONEY_READY" UI.
+3. Real-capital planning stops. Sports + Events goals (#2/#3) continue unaffected.
+4. A new session can re-open the trading strand ONLY with a new causal hypothesis
+   pre-registered in `hypothesis_registry.json` and a new harness threshold evidence base.
+
+### Intermediate kill gates (per class)
+
+A class enters **ARCHIVED** state (stops generating picks, no CI allocation) if it
+fails any of:
+- n≥50 clean resolved picks AND PF<0.90 over any rolling 30-day window
+- Walk-forward eff<0.15 over 3+ consecutive windows
+- Harness kill ≥5 consecutive attempts without a single admissible window
+- Resolver failure rate >30% (breakeven placeholders as % of closed picks)
+
+Once ARCHIVED, the class requires a new hypothesis + 30-day incubation before
+re-admission. FOREX and FUTURES are already effectively ARCHIVED pending re-enable.
+
+### Cost model gate promotion schedule (A1)
+
+Current: `POST_COST_GATE_MODE=shadow` (tags picks, no rejection).
+Target: `POST_COST_GATE_MODE=hard_reject` by **2026-06-01**.
+
+Pre-conditions before promoting:
+1. Shadow mode runs for ≥14 days on all classes.
+2. Shadow rejection rate documented in `reports/post_cost_shadow_audit_YYYYMMDD.md`.
+3. No class shows >40% shadow-rejection rate (would indicate cost model is mis-calibrated).
+4. Operator sign-off on per-class slippage numbers in `alpha_engine/charter_slippage.py`.
+
+Promoting: set `POST_COST_GATE_MODE=hard_reject` in `.env.production` (or GitHub Secret
+`POST_COST_GATE_MODE`) and redeploy. Rollback: set to `shadow`.
+
+### A4 — Kill-or-archive clause (stub emitters)
+
+A strategy module that has produced zero picks for ≥60 consecutive days with no
+in-flight harness test is eligible for deletion (not archiving) via:
+```bash
+python tools/dead_strategy_reaper.py --dry-run  # confirm scope
+git rm alpha_engine/<stub_strategy>.py           # delete
+```
+
+No stub emitters are to be "gathered" — they consume CI time and create confusion
+about what is production-live.
