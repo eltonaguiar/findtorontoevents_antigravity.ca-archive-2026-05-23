@@ -1,3 +1,4 @@
+import os
 
 """Run all validation queries with reconnect-per-query"""
 import pymysql
@@ -6,7 +7,7 @@ import json
 def q(sql, params=(), fetch='all', timeout=25):
     conn = pymysql.connect(
         host='mysql.50webs.com', database='ejaguiar1_backtests',
-        user='ejaguiar1_backtests', password='backtests123',
+        user='ejaguiar1_backtests', password=os.environ.get("DB_PASS_BACKTESTS", ""),
         cursorclass=pymysql.cursors.DictCursor,
         read_timeout=timeout, connect_timeout=10
     )

@@ -162,7 +162,7 @@ def _connect():
     import pymysql  # local import keeps the pure core network-free
     host = os.environ.get("AUDIT_DB_HOST", "mysql.50webs.com")
     user = os.environ.get("AUDIT_DB_USER", "ejaguiar1_stocks")
-    pwd = os.environ.get("AUDIT_DB_PASS", "stocks123")
+    pwd = os.environ.get("AUDIT_DB_PASS", os.environ.get("DB_PASS_STOCKS", ""))
     return pymysql.connect(
         host=host, user=user, password=pwd, database="ejaguiar1_stocks",
         connect_timeout=20, cursorclass=pymysql.cursors.DictCursor,

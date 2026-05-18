@@ -1485,13 +1485,16 @@ _KILLED_STRATEGIES_LOWER = {s.lower() for s in PERMANENTLY_KILLED_STRATEGIES}
 # (not historical losers that can never be admitted again).
 # Used by tools/build_pf_registry.py::_load_policy_excluded() alongside BLOCKED_SOURCE_SYSTEMS.
 PF_REGISTRY_POLICY_EXCLUDED: set = {
-    # cta_replicator family: BOTH directions blocked via BLOCKED_DIRECTION_TRIPLES.
-    # Historical n=60 picks (WR=15%, PF=0.28) drag COMMODITY PF from 4.73→1.17.
-    # Excluding reveals true forward state: COMMODITY PF=4.73, WR=77.9% (T1-grade).
-    # Evidence: closed_picks.json autopsy 2026-05-18, swarm analysis.
-    "cta_replicator",
-    "cta_commodity_momentum_term",  # LONG+SHORT blocked 2026-05-17 (n=11 WR=0%)
-    "cta_cross_asset_tsmom",        # LONG+SHORT blocked (WR=12.7% n=71)
+    # cta_commodity_momentum_term: LONG+SHORT blocked 2026-05-17 (n=11 WR=0%).
+    # Kept here (vs BLOCKED_DIRECTION_TRIPLES only) because it also appears as
+    # source_system in some COMMODITY rows.
+    "cta_commodity_momentum_term",
+    # cta_replicator REMOVED 2026-05-18 (M-110): COMMODITY picks blocked by
+    # BLOCKED_DIRECTION_TRIPLES (cta_cross_asset_tsmom COMMODITY LONG+SHORT).
+    # FOREX cta_cross_asset_tsmom SHORT (n=120, WR=66%, PF=2.8) is T1-grade
+    # and must not be flat-excluded by source_system name.
+    # cta_cross_asset_tsmom REMOVED 2026-05-18 (M-110): same reason.
+    # All directional blocks now handled by build_pf_registry.py direction-aware filter.
 }
 
 # Direction-specific penalties: strategies that lose in one direction but win in another
@@ -5663,7 +5666,8 @@ SYMBOL_DIRECTION_BONUSES: Dict[tuple, int] = {
 STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
     ("st_fear_greed_contrarian", "AVAXUSDT"): 10,
     ("st_fear_greed_contrarian", "LTCUSDT"): 10,
-    ("st_fear_greed_contrarian", "NEARUSDT"): 8,
+    # NEARUSDT bonus REMOVED 2026-05-18: live WR=39.1% n=23 contradicts the +8 bonus.
+    # Prior bonus was stale (based on earlier small-n window). Under monitoring.
     ("st_fear_greed_contrarian", "LINKUSDT"): 8,
     ("st_fear_greed_contrarian", "DOTUSDT"): 8,
     (
@@ -5671,6 +5675,8 @@ STRATEGY_SYMBOL_BONUSES: Dict[tuple, int] = {
         "UNIUSDT",
     ): -15,  # STRENGTHENED: 0/4 WR, all SL/expired losses
     ("st_fear_greed_contrarian", "SOLUSDT"): -5,
+    # OPUSDT penalty added 2026-05-18: n=20 WR=20% PnL=-14.04% (per mutation audit)
+    ("st_fear_greed_contrarian", "OPUSDT"): -25,
     ("claude_gainer_1h", "XMR"): -25,
     ("enhanced_ml_A_xgboost", "TRXUSDT"): -20,
     ("quan_engine_scalp", "BTCUSDT"): -15,

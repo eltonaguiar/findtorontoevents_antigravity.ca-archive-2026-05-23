@@ -235,6 +235,15 @@ _RETIRED_SYSTEM_STRATEGY_PAIRS = frozenset({
     # Investigation: reports/strategy_kill_rapid_fire_rsi_bounce_2026_04_29.md
     # Rollback: set env RAPID_FIRE_RSI_BOUNCE_KILL_DISABLED=1 to bypass.
     ("rapid_fire", "rsi_bounce"),
+    # 2026-05-18: rapid_fire × volume_spike_breakout — C-006 backtest verdict.
+    # n=78 closed CRYPTO picks, WR=0.0% (zero winners), PF=0.000, cumPnL=-30.9%.
+    # PBO=1.000 (worst possible — every random permutation beats actual selection).
+    # Root cause: buying volume spikes in CRYPTO is adverse-selection (retail FOMO
+    # catches pump peak; professional capital on other side). All 3 rehab axes
+    # confirmed blocked — Stage-5 hard block per STRATEGY_INVESTIGATION_BEFORE_KILL.md.
+    # Investigation: reports/C006_rapid_fire_backtest_2026_05_18.md
+    # Rollback: set env RAPID_FIRE_VSB_KILL_DISABLED=1 to bypass.
+    ("rapid_fire", "volume_spike_breakout"),
     # 2026-04-29: goldmine_stocks source on EQUITY — surgical kill per
     # orchestrator + Copilot cross-check (reports/COPILOT_CROSS_CHECK_2026_04_29.md).
     # Closed-pick evidence: n=13 EQUITY (100% LONG), WR 0.0%,
@@ -414,6 +423,18 @@ def _rapid_fire_rsi_bounce_kill_active() -> bool:
     return True
 
 
+def _rapid_fire_vsb_kill_active() -> bool:
+    """Return True iff the ("rapid_fire","volume_spike_breakout") kill is hot.
+
+    Default: True (kill active). Set env RAPID_FIRE_VSB_KILL_DISABLED=1 to
+    bypass for rollback / investigation.
+    """
+    flag = (os.environ.get("RAPID_FIRE_VSB_KILL_DISABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
 def _goldmine_stocks_kill_active() -> bool:
     """Return True iff the goldmine_stocks composite kills are hot.
 
@@ -443,6 +464,8 @@ def _pair_is_blocked(sys_name: str, strat: str) -> bool:
     if pair == ("rapid_fire", "macd_rsi_confluence") and not _rapid_fire_macd_kill_active():
         return False
     if pair == ("rapid_fire", "rsi_bounce") and not _rapid_fire_rsi_bounce_kill_active():
+        return False
+    if pair == ("rapid_fire", "volume_spike_breakout") and not _rapid_fire_vsb_kill_active():
         return False
     if pair in _GOLDMINE_STOCKS_KILLED_PAIRS and not _goldmine_stocks_kill_active():
         return False
