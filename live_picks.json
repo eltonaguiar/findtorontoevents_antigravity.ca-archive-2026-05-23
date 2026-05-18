@@ -138,14 +138,14 @@
         {
           "system": "alpha_engine",
           "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
-          "count": 21,
+          "count": 22,
           "winners": 0,
           "total_pnl_pct": -0.001595
         },
         {
           "system": "alpha_engine",
           "strategy": "inverse_ml_enhanced_RENDERUSDT_1h_D",
-          "count": 16,
+          "count": 17,
           "winners": 0,
           "total_pnl_pct": 0.0
         },
@@ -264,14 +264,14 @@
         {
           "system": "alpha_engine",
           "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
-          "count": 18,
+          "count": 19,
           "winners": 0,
           "total_pnl_pct": 0.0
         },
         {
           "system": "alpha_engine",
           "strategy": "ml_enhanced_BTCUSDT",
-          "count": 21,
+          "count": 22,
           "winners": 2,
           "total_pnl_pct": 0.009560000000000003
         },
@@ -390,7 +390,7 @@
         {
           "system": "alpha_engine",
           "strategy": "ml_enhanced_OPUSDT",
-          "count": 15,
+          "count": 16,
           "winners": 4,
           "total_pnl_pct": 0.007665000000000001
         },
@@ -658,20 +658,234 @@
           "strategy": "ensemble",
           "count": 229,
           "winners": 92,
-          "total_pnl_pct": 47.2639
+          "total_pnl_pct": 47.5193
         }
       ],
-      "total_active": 1461,
-      "total_unrealized_pnl": 47.267210999999996
+      "total_active": 1466,
+      "total_unrealized_pnl": 47.522611
     },
     "closed_today": {
       "by_system": [],
       "total_closed": 0,
       "total_realized_pnl": 0
     },
-    "timestamp": "2026-05-18T17:22:28.257001"
+    "timestamp": "2026-05-18T18:08:55.558438"
   },
   "active_picks": [
+    {
+      "id": "inverse_ml_enhanced_RENDERUSDT_1h_D::RENDERUSDT::2026-05-18",
+      "symbol": "RENDERUSDT",
+      "strategy": "inverse_ml_enhanced_RENDERUSDT_1h_D",
+      "system": "alpha_engine",
+      "side": "SELL",
+      "entry_price": 1.775,
+      "take_profit": 1.68625,
+      "stop_loss": 1.837125,
+      "current_price": 1.775,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-05-18T17:21:51.358141+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "inverse_ml_enhanced_RENDERUSDT_1h_D::RENDERUSDT::2026-05-18",
+        "symbol": "RENDERUSDT",
+        "strategy": "inverse_ml_enhanced_RENDERUSDT_1h_D",
+        "direction": "SELL",
+        "signal_type": "SELL",
+        "entry_price": 1.775,
+        "take_profit": 1.68625,
+        "stop_loss": 1.837125,
+        "confidence": 0.7,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_strategy_reviver_inverse",
+        "timeframe": "1h",
+        "timestamp": "2026-05-18T17:21:51.358141+00:00",
+        "created_at": "2026-05-18T17:21:51.358141+00:00",
+        "entry_date": "2026-05-18",
+        "status": "ACTIVE",
+        "reasoning": [
+          "Price below dilated EMA20 ceiling (bearish)",
+          "Dilated trend alignment (bearish-bias)",
+          "RSI=51 (neutral)",
+          "INVERSE of ml_enhanced_RENDERUSDT_1h_D_ensemble_stack (0% WR on 17 trades)",
+          "Original always lost BUY -> we SHORT instead",
+          "TP=5.00% / SL=3.50% (inverted)"
+        ],
+        "model_variant": "inverse_RENDERUSDT_1h_D_ensemble_stack",
+        "historical_wr_original": 0.2,
+        "expires_at": "2026-05-19T05:21:51.358141+00:00"
+      }
+    },
+    {
+      "id": "inverse_ml_enhanced_BTCUSDT_15m_D::BTCUSDT::2026-05-18",
+      "symbol": "BTCUSDT",
+      "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
+      "system": "alpha_engine",
+      "side": "SELL",
+      "entry_price": 76629.53,
+      "take_profit": 75786.60517,
+      "stop_loss": 77303.869864,
+      "current_price": 76629.53,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-05-18T17:21:47.480822+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "inverse_ml_enhanced_BTCUSDT_15m_D::BTCUSDT::2026-05-18",
+        "symbol": "BTCUSDT",
+        "strategy": "inverse_ml_enhanced_BTCUSDT_15m_D",
+        "direction": "SELL",
+        "signal_type": "SELL",
+        "entry_price": 76629.53,
+        "take_profit": 75786.60517,
+        "stop_loss": 77303.869864,
+        "confidence": 0.75,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_strategy_reviver_inverse",
+        "timeframe": "15m",
+        "timestamp": "2026-05-18T17:21:47.480822+00:00",
+        "created_at": "2026-05-18T17:21:47.480822+00:00",
+        "entry_date": "2026-05-18",
+        "status": "ACTIVE",
+        "reasoning": [
+          "Dilated trend alignment (bearish-bias)",
+          "RSI=42 (neutral)",
+          "INVERSE of ml_enhanced_BTCUSDT_15m_D_ensemble_stack (0% WR on 10 trades)",
+          "Original always lost BUY -> we SHORT instead",
+          "TP=1.10% / SL=0.88% (inverted)"
+        ],
+        "model_variant": "inverse_BTCUSDT_15m_D_ensemble_stack",
+        "historical_wr_original": 0.0,
+        "expires_at": "2026-05-18T19:21:47.480822+00:00"
+      }
+    },
+    {
+      "id": "ml_enhanced_BNBUSDT_15m_B_lightgbm::BNBUSDT::2026-05-18",
+      "symbol": "BNBUSDT",
+      "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
+      "system": "alpha_engine",
+      "side": "BUY",
+      "entry_price": 639.86,
+      "take_profit": 659.0558,
+      "stop_loss": 627.0628,
+      "current_price": 639.86,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-05-18T17:21:39.687318+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "ml_enhanced_BNBUSDT_15m_B_lightgbm::BNBUSDT::2026-05-18",
+        "symbol": "BNBUSDT",
+        "strategy": "ml_enhanced_BNBUSDT_15m_B_lightgbm",
+        "direction": "BUY",
+        "signal_type": "BUY",
+        "entry_price": 639.86,
+        "take_profit": 659.0558,
+        "stop_loss": 627.0628,
+        "confidence": 0.705,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_strategy_reviver",
+        "timeframe": "15m",
+        "timestamp": "2026-05-18T17:21:39.687318+00:00",
+        "created_at": "2026-05-18T17:21:39.687318+00:00",
+        "entry_date": "2026-05-18",
+        "status": "ACTIVE",
+        "reasoning": [
+          "Price above dilated EMA20 floor (639.86 > 638.841)",
+          "Bearish trend",
+          "RSI=49 (within dilated 30-65 range)",
+          "Strategy: ml_enhanced_BNBUSDT_15m_B_lightgbm (historical WR=60%)",
+          "TP=3.00% / SL=2.00% (from 35 closed trades)",
+          "Reviver standalone signal (ml_crypto_predictor bridge)"
+        ],
+        "model_variant": "BNBUSDT_15m_B_lightgbm",
+        "historical_wr": 0.6,
+        "expires_at": "2026-05-19T01:21:39.687318+00:00"
+      }
+    },
+    {
+      "id": "ml_enhanced_BTCUSDT::BTCUSDT::2026-05-18",
+      "symbol": "BTCUSDT",
+      "strategy": "ml_enhanced_BTCUSDT",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 76641.7,
+      "take_profit": 78940.951,
+      "stop_loss": 75108.866,
+      "current_price": 76641.7,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-05-18T17:21:31.303311+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "ml_enhanced_BTCUSDT::BTCUSDT::2026-05-18",
+        "symbol": "BTCUSDT",
+        "strategy": "ml_enhanced_BTCUSDT",
+        "direction": "LONG",
+        "signal_type": "LONG",
+        "entry_price": 76641.7,
+        "take_profit": 78940.951,
+        "stop_loss": 75108.866,
+        "confidence": 0.5,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_crypto_predictor",
+        "timeframe": "1h",
+        "timestamp": "2026-05-18T17:21:31.303311+00:00",
+        "created_at": "2026-05-18T17:21:31.303311+00:00",
+        "entry_date": "2026-05-18",
+        "status": "ACTIVE",
+        "reasoning": [],
+        "model_variant": "",
+        "ml_probability": 0.5,
+        "feedback_win_prob": null,
+        "fear_greed": null,
+        "btc_regime": null
+      }
+    },
+    {
+      "id": "ml_enhanced_OPUSDT::OPUSDT::2026-05-18",
+      "symbol": "OPUSDT",
+      "strategy": "ml_enhanced_OPUSDT",
+      "system": "alpha_engine",
+      "side": "LONG",
+      "entry_price": 0.1263,
+      "take_profit": 0.130089,
+      "stop_loss": 0.123774,
+      "current_price": 0.1263,
+      "unrealized_pnl_pct": 0,
+      "entry_time": "2026-05-18T17:21:31.303311+00:00",
+      "bars_held": 0,
+      "status": "ACTIVE",
+      "metadata": {
+        "id": "ml_enhanced_OPUSDT::OPUSDT::2026-05-18",
+        "symbol": "OPUSDT",
+        "strategy": "ml_enhanced_OPUSDT",
+        "direction": "LONG",
+        "signal_type": "LONG",
+        "entry_price": 0.1263,
+        "take_profit": 0.130089,
+        "stop_loss": 0.123774,
+        "confidence": 0.5,
+        "category": "crypto",
+        "asset_class": "CRYPTO",
+        "source_system": "ml_crypto_predictor",
+        "timeframe": "1h",
+        "timestamp": "2026-05-18T17:21:31.303311+00:00",
+        "created_at": "2026-05-18T17:21:31.303311+00:00",
+        "entry_date": "2026-05-18",
+        "status": "ACTIVE",
+        "reasoning": [],
+        "model_variant": "",
+        "ml_probability": 0.5,
+        "feedback_win_prob": null,
+        "fear_greed": null,
+        "btc_regime": null
+      }
+    },
     {
       "id": "ARKK_2026-05-18T15:05:54.607129+00:00",
       "symbol": "ARKK",
@@ -749,8 +963,8 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 26,
-        "method_a_grade": "D",
+        "method_a_score": 23,
+        "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
         "strategy_distinct_symbols": 0,
@@ -840,7 +1054,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 21,
+        "method_a_score": 19,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -931,7 +1145,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 21,
+        "method_a_score": 19,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1021,7 +1235,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "B",
-        "method_a_score": 43,
+        "method_a_score": 41,
         "method_a_grade": "C",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1111,7 +1325,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "B",
-        "method_a_score": 43,
+        "method_a_score": 41,
         "method_a_grade": "C",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1200,7 +1414,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 21,
+        "method_a_score": 19,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1289,7 +1503,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 21,
+        "method_a_score": 19,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1378,7 +1592,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 29,
+        "method_a_score": 27,
         "method_a_grade": "D",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1556,7 +1770,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "B",
-        "method_a_score": 32,
+        "method_a_score": 29,
         "method_a_grade": "D",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -1654,7 +1868,7 @@
           "_strategy_concentration_multiplier": 0.4
         },
         "ml_composite_grade": "D",
-        "method_a_score": 8,
+        "method_a_score": 6,
         "method_a_grade": "F",
         "strategy_top_symbol": "GBPJPY=X",
         "strategy_top_symbol_pnl_pct": 51.4,
@@ -2725,7 +2939,7 @@
           "_strategy_concentration_multiplier": 0.85
         },
         "ml_composite_grade": "C",
-        "method_a_score": 65,
+        "method_a_score": 62,
         "method_a_grade": "B",
         "strategy_top_symbol": "RENDERUSDT",
         "strategy_top_symbol_pnl_pct": 29.3,
@@ -2823,7 +3037,7 @@
           "_strategy_concentration_multiplier": 0.7
         },
         "ml_composite_grade": "C",
-        "method_a_score": 48,
+        "method_a_score": 46,
         "method_a_grade": "C",
         "strategy_top_symbol": "GBPUSD=X",
         "strategy_top_symbol_pnl_pct": 44.4,
@@ -4589,7 +4803,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "B",
-        "method_a_score": 24,
+        "method_a_score": 22,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -4682,7 +4896,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 23,
+        "method_a_score": 20,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -4775,7 +4989,7 @@
           "_strategy_concentration_multiplier": 1.0
         },
         "ml_composite_grade": "C",
-        "method_a_score": 22,
+        "method_a_score": 20,
         "method_a_grade": "F",
         "strategy_top_symbol": "",
         "strategy_top_symbol_pnl_pct": 0.0,
@@ -5427,8 +5641,8 @@
       "entry_price": 0.3523,
       "take_profit": 0.36112857,
       "stop_loss": 0.34788571,
-      "current_price": 0.3566,
-      "unrealized_pnl_pct": 1.2206,
+      "current_price": 0.3575,
+      "unrealized_pnl_pct": 1.476,
       "entry_time": "2026-05-15T14:23:55.946880+00:00",
       "bars_held": 0,
       "status": "ACTIVE",
@@ -5483,9 +5697,9 @@
         "timestamp_est": "2026-05-15 02:23 PM UTC",
         "system": "Mercury2",
         "version": "1.0.0",
-        "unrealized_pnl_pct": 1.2206,
-        "current_price": 0.3566,
-        "last_checked": "2026-05-18T15:54:24.300731+00:00"
+        "unrealized_pnl_pct": 1.476,
+        "current_price": 0.3575,
+        "last_checked": "2026-05-18T17:27:05.249751+00:00"
       }
     },
     {
@@ -113777,5 +113991,5 @@
       }
     }
   ],
-  "generated_at": "2026-05-18T17:22:28.330430"
+  "generated_at": "2026-05-18T18:08:55.633935"
 }
