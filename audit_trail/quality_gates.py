@@ -6046,7 +6046,7 @@ def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
     and callers MUST NOT use it to change a pass/fail outcome.
 
     Env vars:
-      * META_LABEL_GATE=0          -> disabled entirely (default ON).
+      * META_LABEL_GATE=1          -> enable shadow mode (default OFF).
       * META_LABEL_THRESHOLD=0.55  -> verdict cutoff (default 0.55).
       * META_LABEL_GATE_ENFORCE=1  -> enforce mode; passes_active_gate() rejects
                                       picks with verdict==WOULD_REJECT.
@@ -6060,8 +6060,8 @@ def meta_label_gate(pick: Dict[str, Any]) -> Dict[str, Any]:
         "threshold": META_LABEL_DEFAULT_THRESHOLD,
     }
     try:
-        # Default ON (shadow only) — disable with META_LABEL_GATE=0. Never enforces.
-        if os.environ.get("META_LABEL_GATE", "1") in ("0", "false", "FALSE", "False"):
+        # Default OFF (opt-in shadow) — enable with META_LABEL_GATE=1. Never enforces.
+        if os.environ.get("META_LABEL_GATE", "0") not in ("1", "true", "TRUE", "True"):
             return result
         result["enabled"] = True
 
