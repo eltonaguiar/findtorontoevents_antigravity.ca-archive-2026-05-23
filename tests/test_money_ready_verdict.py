@@ -181,13 +181,19 @@ class TestMoneyReadyVerdict:
 
     def test_pf_registry_policy_excluded_removed_from_load_blocked(self):
         # PF_REGISTRY_POLICY_EXCLUDED strategies must appear in _load_blocked() output.
-        # This ensures money_ready_verdict excludes cta_replicator (blocked via
-        # BLOCKED_DIRECTION_TRIPLES only) from COMMODITY PF/WR calculations.
+        # M-110 (2026-05-18): cta_replicator removed from PF_REGISTRY_POLICY_EXCLUDED —
+        # its COMMODITY directional blocks are handled by build_pf_registry.py direction-
+        # aware filter. cta_commodity_momentum_term remains in the set (LONG+SHORT blocked).
         from alpha_engine.money_ready_verdict import _load_blocked
         blocked = _load_blocked(asset_class="COMMODITY")
-        # cta_replicator is in PF_REGISTRY_POLICY_EXCLUDED — must be in blocked set.
-        assert "cta_replicator" in blocked, (
-            "cta_replicator must be in _load_blocked(COMMODITY) via PF_REGISTRY_POLICY_EXCLUDED"
+        # cta_commodity_momentum_term is in PF_REGISTRY_POLICY_EXCLUDED — must be blocked.
+        assert "cta_commodity_momentum_term" in blocked, (
+            "cta_commodity_momentum_term must be in _load_blocked(COMMODITY) via PF_REGISTRY_POLICY_EXCLUDED"
+        )
+        # cta_replicator was removed from PF_REGISTRY_POLICY_EXCLUDED (M-110) because
+        # FOREX SHORT direction has T1-grade edge and flat-excluding by source name is wrong.
+        assert "cta_replicator" not in blocked, (
+            "cta_replicator must NOT be in _load_blocked(COMMODITY) after M-110 removal"
         )
 
 
