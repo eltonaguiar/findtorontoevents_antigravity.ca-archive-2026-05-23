@@ -117,6 +117,21 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 18, 2026 — multi-agent session roundup (self-validated) -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="multi-agent,session-roundup,ci,actions,strand-b,master-plan,no-edge,goal-1,documentation" data-category="trading" data-types="documentation">
+      <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; <strong style="color:#a78bfa;">&#x1F916; Multi-Agent Session Roundup &mdash; Self-Validated</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;">Consolidated changelog for the parallel agent session. Each accomplishment below was <strong>independently validated against git history</strong> before being credited; unverifiable / phantom claims were dropped.</p>
+        <ul>
+          <li><strong>CI / GitHub Actions hardening</strong> &mdash; merged PR #1225 (Gate Config Emit push-race fix), #1228 (10 race-vulnerable workflows routed through <code>safe_commit_push.sh</code>), #1231 (<code>concurrency: cancel-in-progress</code> on 4 push gates). Commits <code>d7c75fa</code>, <code>7ac2425</code>, <code>03ff37a</code>.</li>
+          <li><strong>Audit pick-flow toolkit</strong> &mdash; new <code>audit-pick-flow</code> skill, <code>at_pick_flow_daily</code>/<code>at_pick_audit_trail</code>/<code>at_job_log</code> DB tables + nightly rollup event, per-class case study, and the 6-phase no-edge&rarr;money-ready roadmap. Commit <code>0daa880</code>.</li>
+          <li><strong>STRAND B research sidecars</strong> &mdash; <code>options_flow.py</code> + <code>onchain_crypto.py</code> landed as opt-in sidecars with zero production callers. NOTE: both currently <strong>fail vetting</strong> (math bug, dead code, no harness gate) per <code>reports/kilo_fork2_vetting_2026_05_18.md</code> &mdash; not wired, not trusted.</li>
+          <li><strong>Gates</strong> &mdash; M-098 ETF VIX regime gate (<code>b4cd33e</code>); F-003 FOREX hard-disable rationale documented (<code>d0504803</code>).</li>
+          <li><strong>Master enhancement plan</strong> &mdash; ~20 conflicting plan docs synthesized into one authoritative, priority-ordered plan: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity/tree/main/reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md" style="color:#a78bfa;">reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md</a>.</li>
+        </ul>
+        <p style="margin:8px 0 0;color:#999;">Authoritative posture: research sandbox, paper-only, $0 real capital &mdash; no asset class has passed the edge-stability harness (8 straight kills). The near-term win is a truthful dashboard + data-integrity fixes, not a green tile.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — audit-pick-flow skill + DB audit-trail tables + no-edge roadmap -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="audit-pick-flow,pick-flow,gates,db,at-pick-flow-daily,at-pick-audit-trail,case-study,roadmap,money-ready,fork2-vetting,goal-1,feature,documentation" data-category="trading" data-types="feature,documentation">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; <strong style="color:#06b6d4;">&#x1F50D; Audit Pick-Flow Tracing &mdash; Skill, DB Acceleration Layer &amp; No-Edge Roadmap</strong></div>

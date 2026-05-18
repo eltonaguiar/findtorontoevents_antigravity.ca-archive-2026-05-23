@@ -1,0 +1,113 @@
+# Master Enhancement Plan — Consolidated 2026-05-18
+
+**Author:** Claude Opus 4.7 (Desktop 2) · Synthesis of ~20 plan/strategy `.MD` docs
+produced 2026-05-17/18 by Claude, Kimi, OpenCode, FreeBuff and the strategic-fork
+swarm. This doc is the **single authoritative enhancement plan** — it supersedes the
+conflicting drafts listed in §4.
+
+## 0. Authoritative posture
+
+**Research sandbox / paper-only. Real capital stays at $0** until a signal clears
+`tools/edge_stability_harness.py` (eff ≥ 0.30, same sign, ≥3/5 walk-forward windows).
+7-8 straight harness kills. No asset class is money-ready — the "MONEY_READY CRYPTO
+PF 2.54" verdict is an `ml_enhanced` mining artifact, retracted by `CORRECTED_GAMEPLAN`
+and `EDGE_VERDICT`. Verdict-grade numbers live in `audit_dashboard/data/pf_registry.json`
+(policy-clean-net), not the `/audit` tiles.
+
+## 1. Consensus across the plans
+
+- No edge anywhere; the existing ledger is exhausted (M-107 — do not re-hunt it).
+- The harness + kill-loop is the keeper; DSR/SPA/White's pass is necessary, not sufficient.
+- **Data integrity is the recurring P0 root cause** — duplicate re-emissions (83% of raw
+  rows dropped downstream), COT 3-day publication lag, `ml_enhanced` placeholder stats,
+  inflated dashboard tiles.
+- The dashboard must tell the truth — tabs imply edge that does not exist.
+- FOREX stays hard-disabled (`FOREX_HARD_DISABLE_RATIONALE.md`). FUTURES too.
+- If any single bet is taken, it is **CRYPTO funding-rate / basis arbitrage**
+  (structural, delta-neutral) — NOT directional, NOT a re-test of killed H-006.
+
+## 2. Contradictions (resolved)
+
+| Conflict | Resolution |
+|----------|-----------|
+| MONEY_READY CRYPTO @ 25% Kelly vs NOT_READY | **NOT_READY wins** — newer docs + Kimi's own correction header |
+| 37 PRs vs 5 PRs | **5** — `CORRECTED_GAMEPLAN` self-retracts the 37-PR plan |
+| Keep hunting vs accept no-edge | Sandbox is the permanent posture; ONE time-boxed 90-day probe allowed |
+| New signal sources dead-end vs only path | STRAND B sidecars allowed — opt-in, harness-gated, zero production wiring |
+| nb_trials 1 vs per-class | Already fixed (M-076, per-class from `ASSET_CLASS_SOURCE_SYSTEMS`) |
+
+## 3. The master plan — priority-ordered
+
+### Measurement / data-integrity
+- **P0** Fix duplicate re-emission at the writer (83% downstream drop, 4,830 dup
+  re-emissions). Fix the emitter, not downstream.
+- **P0** COT 3-day publication-lag correction + CT=F concentration cap <35%
+  (`quality_gates.py`, COT pipeline). M-095 killed `cot_positioning`; enforce the lag
+  so it cannot recur.
+- **P0** Default `/audit` per-class tiles to `pf_registry.json` policy-clean-net (#1221).
+- **P0** Fix the non-crypto outcome resolver — EQUITY/FOREX/FUTURES/ETF/BOND close at
+  `pnl_pct=0.0` placeholders, making 5 of 6 classes statistically invisible. **This is
+  the highest-leverage task in the repo** (see `roadmap_no_edge_to_money_ready_2026_05_18.md`
+  Phase 0).
+- **P1** Regime-timeseries backfill — `closed_picks.json` has regime on 3/8421 rows.
+- **P1** Wire the `at_pick_audit_trail` writer into `quality_gates.py` (opt-in) — the
+  per-gate trace table shipped this session but is empty until wired.
+
+### Gates / quality
+- **P0** Quarantine the `ml_enhanced` family (M-105) — 147/149 variants unquarantined,
+  family PF ≈ 0.64, dragging the CRYPTO aggregate.
+- **P0** Promote post-cost expectancy from warning to hard gate (`charter_slippage.py`,
+  `EXPECTANCY_GATE_ENABLED=1`) — net edge must keep ≥60% of gross after round-trip cost.
+- **P1** Regime-conditional admissibility mode in `edge_stability_harness.py` — the
+  current sign-stability-across-5-windows test kills regime-dependent edge.
+- **P1** Harden incubator graduation: walk-forward `min_window_consistency=0.60`,
+  `n_stability_windows=4`.
+
+### Per-asset-class
+- **P0** CRYPTO — the one active bet: funding-rate / basis *arbitrage* (delta-neutral).
+  Day 1: confirm low-lag funding + spot/perp basis data; then a 2-yr delta-neutral
+  backtest through the harness + the ≥60%-cost gate. (User go/no-go decision.)
+- **P0** FOREX / FUTURES — stay hard-disabled; verify `FOREX_HARD_DISABLE=1` in all
+  envs; do NOT enable the copytrader exempt path.
+- **P1** COMMODITY / EQUITY / ETF / BOND — paper-only; re-test only after the
+  regime-conditional harness ships AND a causal hypothesis is pre-registered.
+
+### Edge research
+- **P1** STRAND B sidecars (`options_flow`, `onchain_crypto`) — opt-in, zero production
+  wiring, harness + cost gate, real data only. **Note:** both modules currently FAIL
+  vetting (`reports/kilo_fork2_vetting_2026_05_18.md`) — fix before any wiring.
+- **P1** Causal-hypothesis-before-data rule — write the economic mechanism, pre-register
+  `H-xxx` in `hypothesis_registry.json`, then test only that. No data-dredging.
+
+### UX / dashboard
+- **P0** Honest empty state on "Money Ready": *"No admissible edge — 0/8 signal families
+  passed walk-forward. Paper-only research sandbox."* Per-pick harness-verdict badges.
+- **P0** Fix the orphaned `/audit` "💰 Money Ready" button (`applyMoneyReady()` calls
+  undefined `window.renderActive`; no render path applies `filterMoneyReady()`).
+- **P1** Surface the per-class pick funnel from `at_pick_flow_daily` (shipped this
+  session). Filter "what-if" query over the SQLite traceability store.
+
+### Infra / CI
+- **P1** Confirm `incubator-pipeline.yml` flows green post-PR #1173.
+- **P1** Keep the `pf_registry` reconcile gate in CI (PRs #1150-1152).
+- **P2** Daily funding-rate collector cron — deepen the archive for a future re-test.
+
+## 4. Superseded / stale documents
+
+`MASTER_ACTION_PLAN_2026-05-18.md`, `MASTER_ACTION_PLAN_kimi_2026-05-18.md`,
+`MASTER_ACTION_PLAN_KIMI_V2_2026-05-18.md` (false MONEY_READY premise),
+`PR_PLAN_2026-05-18.md`, `PR_PLAN_kimi_2026-05-18.md` (37-PR drafts on the false
+premise; reference nonexistent files), `PATH_TO_PROVEN_EDGE_2026-05-18.md` (its
+candidate queue was run and killed), `plan_kimi_2026-05-18.md`,
+`kimi_swarm_enhancement_plan_2026-05-18.md`. **Still current:** `EDGE_VERDICT`,
+`EDGE_HUNT_CONCLUSION`, `STRATEGIC_FORK_SYNTHESIS`, `STRAND_B_PLAN`,
+`INCUBATOR_REVIVAL_PLAN`, `ROADMAP_TO_EDGE`, `CORRECTED_GAMEPLAN`,
+`FOREX_HARD_DISABLE_RATIONALE`, and this document.
+
+## 5. Bottom line
+
+The authoritative posture is research-sandbox / paper-only. The highest-value work is
+**data-integrity fixes + an honest dashboard + the regime-conditional harness upgrade**,
+with exactly one time-boxed edge bet — CRYPTO funding-rate basis arbitrage — pending a
+user go/no-go. A truthful "not ready" dashboard is the near-term win; a falsely-green
+one is a regression.
