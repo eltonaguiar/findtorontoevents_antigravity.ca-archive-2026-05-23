@@ -37,9 +37,14 @@ jobs:
           GIT_COMMITTER_EMAIL: 'noreply@anthropic.com'
         run: |
           if [ -n "$(git status --porcelain audit_dashboard/data/stocksunify2_active_picks.json)" ]; then
-            git add audit_dashboard/data/stocksunify2_active_picks.json
-            git commit -m "chore(stocksunify2): daily picks sync $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
-            bash tools/safe_commit_push.sh || git push origin HEAD:main
+            if [ -f .github/scripts/safe_commit_push.sh ]; then
+              bash .github/scripts/safe_commit_push.sh "chore(stocksunify2): daily picks sync $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]" audit_dashboard/data/stocksunify2_active_picks.json
+            else
+              git add audit_dashboard/data/stocksunify2_active_picks.json
+              git commit -m "chore(stocksunify2): daily picks sync $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+              git pull --rebase origin main
+              git push origin HEAD:main
+            fi
           else
             echo "No changes to STOCKSUNIFY2 picks"
           fi
