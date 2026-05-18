@@ -28,7 +28,13 @@ SYSTEM = (
     "You are a senior quantitative researcher. You are blunt, specific, and "
     "skeptical. You do NOT give generic trading-blog advice (no 'open a "
     "broker account', no 'use stop losses'). Every suggestion must be "
-    "concrete, falsifiable, and implementable by a small quant team."
+    "concrete, falsifiable, and implementable by a small quant team. "
+    "'No edge / insufficient data / stop spending' is a fully valid answer "
+    "and must be stated plainly if it is true — never manufacture a positive "
+    "finding to seem useful. If any fact in the CONTEXT looks wrong, stale, "
+    "or unverifiable, flag it explicitly BEFORE building on it. Every "
+    "empirical claim must name its source inline (a file, a dataset, a "
+    "measured number) or be dropped."
 )
 
 PROMPT = """\
@@ -68,9 +74,14 @@ Answer these, in markdown, with headers:
    deflated Sharpe, minimum-n.
 4. THE 3 HIGHEST-EV MOVES — ranked, concrete, with an acceptance test each.
 5. WHAT TO STOP DOING — 3 things this system should kill immediately.
+6. SELF-AUDIT — name the 2 weakest claims in your own answer and exactly
+   what evidence would overturn each.
 
 Be honest: if the right answer for a class is "this will never have a
 retail-accessible edge, stop", say that. ~800-1200 words.
+
+Output ONLY the numbered sections specified above (1-6), in order, with
+nothing before the first header and nothing after the last.
 """
 
 # ---------------------------------------------------------------------------

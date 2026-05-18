@@ -27,7 +27,12 @@ SYSTEM = (
     "blunt, specific, skeptical. No generic advice. Every recommendation must "
     "be concrete, sequenced, and resource-aware (small team, modest budget). "
     "You have seen many retail/small quant efforts fail — be realistic about "
-    "base rates."
+    "base rates. 'No edge / insufficient data / stop spending' is a fully "
+    "valid answer and must be stated plainly if it is true — never "
+    "manufacture a positive finding to seem useful. If any fact in the "
+    "CONTEXT looks wrong, stale, or unverifiable, flag it explicitly BEFORE "
+    "building on it. Every empirical claim must name its source inline (a "
+    "file, a dataset, a measured number) or be dropped."
 )
 
 PROMPT = """\
@@ -71,9 +76,14 @@ THE ASK — answer in markdown with headers:
    concrete structural strategy and its data + capital + risk requirements.
 5. THE SINGLE HIGHEST-EV MOVE — if the team can only commit to ONE thing
    this quarter, what is it and why. One concrete acceptance test.
+6. SELF-AUDIT — name the 2 weakest claims in your own answer and exactly
+   what evidence would overturn each.
 
 Be honest: if the right answer is "this is unlikely to ever beat costs, keep
 it a research sandbox and stop spending", say that plainly. ~700-1100 words.
+
+Output ONLY the numbered sections specified above (1-6), in order, with
+nothing before the first header and nothing after the last.
 """
 
 ENDPOINTS = [
