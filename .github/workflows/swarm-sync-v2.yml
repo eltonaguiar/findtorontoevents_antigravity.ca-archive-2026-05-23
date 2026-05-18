@@ -81,21 +81,26 @@ jobs:
               echo 'No effective changes after restore — nothing to push'
               exit 0
             fi
-            git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
+            if [ -f .github/scripts/safe_commit_push.sh ]; then
+              bash .github/scripts/safe_commit_push.sh 'chore(swarm): bidirectional sync agent state files [skip ci]' "${CHANGED_FILES[@]}"
+              echo 'PUSHED OK'
+            else
+              git commit -m 'chore(swarm): bidirectional sync agent state files [skip ci]'
 
-            if ! git pull --rebase origin main; then
-              echo 'ERROR: rebase conflict — aborting sync to avoid corrupting state files'
-              git rebase --abort 2>/dev/null || true
-              exit 1
+              if ! git pull --rebase origin main; then
+                echo 'ERROR: rebase conflict — aborting sync to avoid corrupting state files'
+                git rebase --abort 2>/dev/null || true
+                exit 1
+              fi
+
+              if git diff --cached | grep -qE '^<<<<<<<|^=======|^>>>>>>>'; then
+                echo 'ERROR: conflict markers in staged files — aborting push'
+                exit 1
+              fi
+
+              git push origin main
+              echo 'PUSHED OK'
             fi
-
-            if git diff --cached | grep -qE '^<<<<<<<|^=======|^>>>>>>>'; then
-              echo 'ERROR: conflict markers in staged files — aborting push'
-              exit 1
-            fi
-
-            git push origin main
-            echo 'PUSHED OK'
           else
             echo 'No files changed — nothing to push'
           fi

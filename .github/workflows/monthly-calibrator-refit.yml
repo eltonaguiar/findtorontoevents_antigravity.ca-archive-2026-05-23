@@ -49,11 +49,15 @@ jobs:
 
       - name: Commit calibrator update
         run: |
-          git config --global user.name "Hermes Agent"
-          git config --global user.email "hermes@findtorontoevents.ca"
-          git add alpha_engine/data/confidence_calibrators.json || true
-          git add reports/calibrator_refit_*.md || true
-          git diff --staged --quiet && echo "No calibrator changes" && exit 0
-          git commit -m "chore(M-060): monthly confidence calibrator refit $(date -u +%Y-%m) [skip ci]"
-          git pull --rebase origin main
-          git push origin main
+          if [ -f .github/scripts/safe_commit_push.sh ]; then
+            bash .github/scripts/safe_commit_push.sh "chore(M-060): monthly confidence calibrator refit $(date -u +%Y-%m) [skip ci]" alpha_engine/data/confidence_calibrators.json reports/calibrator_refit_*.md
+          else
+            git config --global user.name "Hermes Agent"
+            git config --global user.email "hermes@findtorontoevents.ca"
+            git add alpha_engine/data/confidence_calibrators.json || true
+            git add reports/calibrator_refit_*.md || true
+            git diff --staged --quiet && echo "No calibrator changes" && exit 0
+            git commit -m "chore(M-060): monthly confidence calibrator refit $(date -u +%Y-%m) [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

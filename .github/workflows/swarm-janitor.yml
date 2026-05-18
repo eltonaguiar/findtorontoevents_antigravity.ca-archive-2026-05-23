@@ -23,6 +23,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -34,9 +36,14 @@ jobs:
              [ -z "$(git status --porcelain swarm_runs/_janitor.log)" ]; then
             echo "no janitor log changes"
           else
-            git config user.name "swarm-janitor"
-            git config user.email "swarm-janitor@noreply.local"
-            git add swarm_runs/_janitor.log
-            git commit -m "chore: weekly session cleanup [skip ci]" || echo "nothing to commit"
-            git push || echo "push skipped (no changes)"
+            if [ -f .github/scripts/safe_commit_push.sh ]; then
+              bash .github/scripts/safe_commit_push.sh "chore: weekly session cleanup [skip ci]" swarm_runs/_janitor.log
+            else
+              git config user.name "swarm-janitor"
+              git config user.email "swarm-janitor@noreply.local"
+              git add swarm_runs/_janitor.log
+              git commit -m "chore: weekly session cleanup [skip ci]" || echo "nothing to commit"
+              git pull --rebase origin main
+              git push origin HEAD:main || echo "push skipped (no changes)"
+            fi
           fi

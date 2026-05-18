@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -34,12 +36,16 @@ jobs:
 
       - name: Commit updated status
         run: |
-          git config user.name "Hermes Agent"
-          git config user.email "hermes@agent.com"
           # The guardian script writes to reports/actions_failure_guardian.json
-          git add reports/actions_failure_guardian.json
-          # Only commit if there are actual changes (script may produce no new output)
-          git commit -m "Update actions failure guardian status [skip ci]" && git push || echo "No changes to push"
+          if [ -f .github/scripts/safe_commit_push.sh ]; then
+            bash .github/scripts/safe_commit_push.sh "Update actions failure guardian status [skip ci]" reports/actions_failure_guardian.json
+          else
+            git config user.name "Hermes Agent"
+            git config user.email "hermes@agent.com"
+            git add reports/actions_failure_guardian.json
+            git pull --rebase origin main
+            git commit -m "Update actions failure guardian status [skip ci]" && git push origin HEAD:main || echo "No changes to push"
+          fi
 
       - name: Notify on critical failures
         if: failure()
