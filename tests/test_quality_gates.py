@@ -1934,6 +1934,68 @@ class TestBlockedDirectionTriples:
         )
 
 
+class TestEtfVixGate:
+    """PR-E1 (enforce default ON 2026-05-18): ETF picks blocked when VIX >= 20."""
+
+    def _etf_pick(self, **kw):
+        from datetime import datetime, timezone
+        base = dict(
+            asset_class="ETF", symbol="SPY", strategy="sector_momentum",
+            source_system="etf_scanner", status="OPEN", direction="LONG",
+            entry_price=500.0, take_profit=520.0, stop_loss=490.0,
+            score=70, elite_score=None, trust_score=6, trust_label="MODERATE",
+            confidence=0.80, timestamp=datetime.now(timezone.utc).isoformat(),
+            source_tier="PROVEN",
+            source_systems=["etf_scanner", "alpha_engine", "mega_mutation"],
+            forward_validated=True, forward_wr=60, forward_trades=25,
+        )
+        base.update(kw)
+        return base
+
+    def test_etf_blocked_when_vix_above_threshold(self, monkeypatch):
+        """ETF pick must be rejected when VIX >= 20 (enforce mode, default ON)."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=21.0):
+            assert passes_smart_gate(pick) is False
+
+    def test_etf_allowed_when_vix_below_threshold(self, monkeypatch):
+        """ETF pick must be allowed when VIX < 20."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "1")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=15.0):
+            assert passes_smart_gate(pick) is True
+
+    def test_etf_vix_gate_kill_switch_disables_gate(self, monkeypatch):
+        """ETF_VIX_GATE_ENABLED=0 must disable the gate entirely."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "0")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=99.0):
+            # Gate is disabled — VIX=99 should not block (may still fail other gates)
+            result = passes_smart_gate(pick)
+            assert pick.get("_etf_vix_gate_shadow") is None, "Gate disabled but shadow stamp found"
+
+    def test_etf_vix_gate_shadow_mode_stamps_not_rejects(self, monkeypatch):
+        """ETF_VIX_GATE_ENFORCE=0 must stamp shadow flag without the ETF VIX gate blocking."""
+        monkeypatch.setenv("ETF_VIX_GATE_ENABLED", "1")
+        monkeypatch.setenv("ETF_VIX_GATE_ENFORCE", "0")
+        import unittest.mock as mock
+        pick = self._etf_pick()
+        with (
+            mock.patch("audit_trail.vix_regime_gate.get_cached_vix", return_value=25.0),
+            # Disable the combined VIX+YC gate so we can reach the ETF-specific gate
+            mock.patch("audit_trail.vix_regime_gate.should_reject_combined", return_value=False),
+            mock.patch("audit_trail.vix_regime_gate.should_reject_equity_pick", return_value=False),
+        ):
+            passes_smart_gate(pick)
+            assert pick.get("_etf_vix_gate_shadow") is True, "Shadow stamp missing in shadow mode"
+
+
 class TestMlEnhancedQuarantine:
     """PR-4 2026-05-18: ml_enhanced family quarantine in crypto_quarantine.json."""
 
