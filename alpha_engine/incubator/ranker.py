@@ -41,9 +41,14 @@ W_WIN_RATE = 0.10
 # Paper-trading readiness thresholds
 MIN_SHARPE = 1.2
 MAX_DRAWDOWN_PCT = 0.15  # 15%
-MIN_TRADES = 10
-MIN_WIN_RATE = 0.45
+MIN_TRADES = 20          # raised from 10 (2026-05-18 MASTER_ENHANCEMENT_PLAN hardening)
+MIN_WIN_RATE = 0.50      # raised from 0.45 — aligns with money_ready_verdict() threshold
 MIN_DSR_PROB = 0.75  # Deflated Sharpe Ratio probability threshold (Bailey & Lopez de Prado)
+
+# Walk-forward / cross-symbol consistency gate (MASTER_ENHANCEMENT_PLAN P1 hardening)
+# Proxy for walk-forward min_window_consistency: require Sharpe > 0 in ≥60% of tested symbols.
+MIN_SYMBOL_SIGN_CONSISTENCY = 0.60  # fraction of symbols with positive Sharpe
+MIN_SYMBOLS_FOR_CONSISTENCY = 4     # only apply consistency gate when ≥4 symbols are tested
 
 
 @dataclass
@@ -278,6 +283,22 @@ def _check_paper_ready(c: RankedCandidate, n_trials: int = 1000) -> None:
                 reasons.append(f"DSR {dsr_prob:.3f} < {MIN_DSR_PROB}")
         except Exception:
             pass  # graceful degradation — skip DSR if scipy missing, etc.
+
+    # Cross-symbol sign-consistency gate — proxy for walk-forward consistency.
+    # Requires that at least MIN_SYMBOL_SIGN_CONSISTENCY fraction of tested symbols
+    # show positive Sharpe. Catches strategies that are marginal on average but
+    # only profitable on one dominant symbol (curve-fit or regime-specific).
+    if c.per_symbol and len(c.per_symbol) >= MIN_SYMBOLS_FOR_CONSISTENCY:
+        positive_sharpe = sum(
+            1 for sym_res in c.per_symbol.values()
+            if isinstance(sym_res, dict) and sym_res.get("sharpe", 0.0) > 0
+        )
+        consistency = positive_sharpe / len(c.per_symbol)
+        if consistency < MIN_SYMBOL_SIGN_CONSISTENCY:
+            reasons.append(
+                f"SymbolConsistency {consistency:.0%} < {MIN_SYMBOL_SIGN_CONSISTENCY:.0%} "
+                f"({positive_sharpe}/{len(c.per_symbol)} symbols Sharpe>0)"
+            )
 
     c.rejection_reasons = reasons
     c.ready_for_paper = len(reasons) == 0
