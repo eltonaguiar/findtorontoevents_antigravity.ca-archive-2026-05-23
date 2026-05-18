@@ -2688,6 +2688,12 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "ml_enhanced_ADAUSDT"),                      # n=10  WR=40% PF=1.000 break-even
     ("CRYPTO", "ml_enhanced_ADAUSDT_15m_B_lightgbm"),       # n=28  WR=61% PF=1.076 sub-1.2
     ("CRYPTO", "ml_enhanced_APTUSDT"),                      # n=10  WR=40% PF=1.112 sub-1.2
+    # ── 2026-05-18: super_signals CRYPTO — 3-agent swarm consensus BLOCK ──
+    # docs/STRATEGY_INVESTIGATION_super_signals_CRYPTO_2026-05-18.md (complete):
+    #   WR=33% PF=0.65 n=139 MDD=105% — both kill criteria met (PF<1, n>=100).
+    # super_signals EQUITY (WR=55.7% PF=1.27) retains edge — per-class block only.
+    # Unblock when: regime gate implemented + CRYPTO subset PF≥1.5 in n≥50 regime bucket.
+    ("CRYPTO", "super_signals"),                            # n=139 WR=33% PF=0.65 MDD=105%
 }
 
 
