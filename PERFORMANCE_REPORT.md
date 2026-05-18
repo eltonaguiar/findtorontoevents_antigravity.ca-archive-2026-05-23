@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-05-18 13:44:12 UTC
+**Last Updated:** 2026-05-18 17:20:47 UTC
 
 ## Portfolio Summary
 
@@ -21,7 +21,7 @@
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| ETH-USD | LONG | $2,124.05 | $2,081.57 | $2,251.49 | MeanReversion |
+| ETH-USD | LONG | $2,104.56 | $2,062.47 | $2,230.83 | MeanReversion |
 
 ---
 
