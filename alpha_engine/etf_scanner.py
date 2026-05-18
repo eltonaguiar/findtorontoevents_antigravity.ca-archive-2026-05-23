@@ -342,6 +342,21 @@ def _merge_into_active_picks(signals: list[dict]) -> None:
                 (p.get("strategy"), p.get("symbol")) in new_keys)
     ]
 
+    # Normalise fields required by the outcome_resolver before appending:
+    #   id — resolver skips picks with empty id in the DB update loop
+    #   direction — resolver needs LONG/SHORT (not signal_type BUY/SELL) for TP/SL scan
+    #   status — resolver's is_unresolved() only acts on recognised statuses
+    import hashlib as _hashlib
+    for s in signals:
+        if not s.get("id"):
+            raw = f"{s.get('symbol')}-{s.get('strategy')}-{s.get('signal_type','')}-{s.get('timestamp','')}"
+            s["id"] = "etf-" + _hashlib.md5(raw.encode()).hexdigest()[:12]
+        if not s.get("direction"):
+            sig = str(s.get("signal_type", "")).upper()
+            s["direction"] = "LONG" if sig in ("BUY", "LONG") else "SHORT"
+        if not s.get("status"):
+            s["status"] = "OPEN"
+
     # Append new
     existing.extend(signals)
 
