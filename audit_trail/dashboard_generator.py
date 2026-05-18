@@ -4764,6 +4764,14 @@ def _is_valid_resolved_pick(pick: dict) -> bool:
         return False
     if exit_reason.startswith("STALE") or exit_reason == "INVALID_ENTRY":
         return False
+    # Exclude outcome-resolver breakeven-fallback picks (yfinance returned None →
+    # pnl_pct forced to 0.0). These are NOT real trade outcomes; counting them as
+    # losses inflates the LOSS count and deflates PF/WR for EQUITY/ETF/BOND/FUTURES.
+    # exit_reason values: "RESOLVE_FAILED_BREAKEVEN" (mid-cap) and
+    # "RESOLVE_FAILED_MAX_RETRIES" (exhausted retries). Both should be invisible
+    # to all performance-metric aggregators. See outcome_resolver.py:950-986.
+    if exit_reason.startswith("RESOLVE_FAILED"):
+        return False
 
     terminal_status = str(pick.get("status", "") or "").upper().strip()
     if terminal_status in _NON_PERFORMANCE_STATUSES:
