@@ -6211,6 +6211,35 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     except Exception:
         pass  # fail-open: never block picks on magnitude-gate error
 
+    # ── M-109: RR shadow gate (2026-05-18) ──
+    # Walk-forward harness (tools/edge_stability_harness.py) found risk_reward is
+    # ADMISSIBLE with negative sign (lower RR → better WR). Empirical bucket analysis
+    # across 32 pf_registry source files confirms: RR=1.0 → WR=53.7% (n=445),
+    # RR=2.0 → WR=30.9% (n=5973), RR=3.5 → WR=5.7% (n=35).
+    # Shadow-only by default. Set RR_HIGH_GATE_ENFORCE=1 to hard-reject.
+    # Kill-switch: RR_HIGH_GATE_ENABLED=0
+    try:
+        if os.environ.get("RR_HIGH_GATE_ENABLED", "1") not in ("0", "false", "FALSE", "False"):
+            _rr_val = None
+            for _rr_key in ("risk_reward", "rr", "rr_ratio"):
+                _rr_raw = pick.get(_rr_key)
+                if _rr_raw is not None:
+                    try:
+                        _rr_val = float(_rr_raw)
+                        break
+                    except (TypeError, ValueError):
+                        pass
+            if _rr_val is not None and _rr_val > 1.5:
+                pick["_rr_high_flag"] = True
+                pick["_rr_value"] = round(_rr_val, 2)
+                logger.debug(
+                    "RR gate SHADOW: high RR=%.2f for %s/%s",
+                    _rr_val, pick.get("asset_class", "?"), pick.get("symbol", "?"))
+                if os.environ.get("RR_HIGH_GATE_ENFORCE", "0") not in ("0", "false", "FALSE", "False"):
+                    return False
+    except Exception:
+        pass  # fail-open
+
     # ── 2026-05-17: FOREX Directional Gate (design in tools/swarm_v2/_task_forex_directional_gate.md) ──
     # Autopsy 2026-05-15 Axis 2 + action_items_2026-05-15: FOREX LONG = 29.4% WR /
     # PF 0.80 is the class drag; SHORT has real edge (PF 8.11). Highest-leverage

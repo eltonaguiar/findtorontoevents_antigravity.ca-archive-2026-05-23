@@ -98,14 +98,28 @@ def _rdate(p: dict) -> str:
     return str(p.get("resolved_at") or p.get("exit_date") or p.get("timestamp") or "")[:10]
 
 
+_RESOLVED_STATUSES = frozenset({"WON", "LOST", "CLOSED", "EXPIRED", "SL_HIT", "TP_HIT",
+                                "SL_HIT_REPLAY", "TP_HIT_REPLAY", "RESOLVE_FAILED",
+                                "RESOLVE_FAILED_BREAKEVEN", "RESOLVE_FAILED_MAX_RETRIES"})
+
+
 def _won(p: dict):
     s = str(p.get("status") or "").upper()
     if s == "WON":
         return True
-    if s == "LOST":
+    if s in ("LOST", "SL_HIT", "SL_HIT_REPLAY"):
         return False
+    # Exclude unresolved picks entirely (status="?", "OPEN", "ACTIVE", etc.)
+    # so they don't pollute the WON/LOST ratio as phantom losses.
+    if s and s not in _RESOLVED_STATUSES:
+        return None
     v = p.get("pnl_pct")
-    return None if v is None else float(v) > 0
+    if v is None:
+        return None  # no outcome data → exclude from analysis
+    try:
+        return float(v) > 0
+    except (TypeError, ValueError):
+        return None
 
 
 def _num(v):
