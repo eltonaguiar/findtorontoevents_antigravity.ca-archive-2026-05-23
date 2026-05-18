@@ -44,10 +44,16 @@
         "validation": "10-fold walk-forward (5yr in-sample / 1yr OOS). Reject if any fold < 0.2 Sharpe."
       },
       "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989), partially persists in mid/large-cap post-costs",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "SHADOW_IMPLEMENTATION",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null
+      "result": {
+        "harness_verdict": "UNTESTED (too few walk-forward windows, harness needs >=3)",
+        "pooled_wr": 0.532,
+        "pooled_n": 1964,
+        "implementation_note": "equity_pead_strategy.py \u2014 opt-in sidecar, gate EQUITY_PEAD_ENABLED=0 (default OFF). Uses yfinance get_earnings_dates. Wiring to production blocked by M-107 until harness confirms eff>=0.30 on >=3 windows with >=30 events each.",
+        "implementation_commit": null
+      }
     },
     {
       "id": "H-003",
