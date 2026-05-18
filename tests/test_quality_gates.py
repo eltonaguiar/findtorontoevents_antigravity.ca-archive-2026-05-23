@@ -71,6 +71,10 @@ def test_active_gate_blocks_low_trust_non_crypto_rows(monkeypatch) -> None:
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude sanity gate uses CRYPTO-scale TP/SL from _base_pick
+    # (entry=100, TP=110, SL=95 → 10%/5%) which is implausible for FOREX — disable
+    # so this test stays focused on the trust-score path only.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="copy_trader_myfxbook",
         asset_class="FOREX",
@@ -154,8 +158,12 @@ def test_active_gate_blocks_large_sample_non_crypto_low_forward_wr(monkeypatch) 
     assert passes_active_gate(pick) is False
 
 
-def test_active_gate_keeps_equity_marginal_forward_wr_above_class_floor() -> None:
+def test_active_gate_keeps_equity_marginal_forward_wr_above_class_floor(monkeypatch) -> None:
     """41.9% forward WR with n>=20 must remain visible — was false-positive blocked at 0.45."""
+    # matrix_symbol_gates.json has an allowlist for multi_asset_copytrader that does not
+    # include AAPL (allowlist was tightened post-mutation analysis). Disable matrix gate
+    # so this test isolates the forward-WR path only.
+    monkeypatch.setenv("MATRIX_SYMBOL_GATES", "0")
     pick = _base_pick(
         source_system="multi_asset_copytrader",
         asset_class="EQUITY",
@@ -184,6 +192,9 @@ def test_active_gate_keeps_large_sample_non_crypto_when_forward_wr_is_good(monke
     monkeypatch.setenv("FOREX_SHORT_ONLY_GATE_DISABLED", "1")
     # M-078 FOREX session gate is time-dependent — disable for isolation.
     monkeypatch.setenv("FOREX_SESSION_GATE_DISABLED", "1")
+    # M-108 magnitude sanity gate rejects FOREX picks using _base_pick's CRYPTO-scale
+    # TP/SL (entry=100, TP=110 = 10%) as implausible for FOREX. Disable for isolation.
+    monkeypatch.setenv("MAGNITUDE_SANITY_GATE_ENABLED", "0")
     pick = _base_pick(
         source_system="non_crypto_consensus",
         asset_class="FOREX",
