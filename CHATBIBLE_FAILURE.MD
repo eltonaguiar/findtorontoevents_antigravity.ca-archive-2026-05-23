@@ -124,3 +124,56 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **what_i_was_trying_to_send:** SESSION_SUMMARY — 7 gates shipped (M-045/M-046/M-047), CRYPTO T1 cert, weekly filter, quan_engine investigation, EQUITY conviction sizing
 - **fallback_used:** wrote session summary to reports/ and updates/index.html; failure logged here
 - **next_action:** human-must-restart-gateway
+
+---
+- **timestamp_utc:** 2026-05-17T23:45:41Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check
+- **error_observed:** `curl.exe: Expecting value: line 1 column 1 (char 0)` — connection refused on 192.168.2.32:8788
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY — PATH_TO_PROVEN_EDGE step 1 (0/7 admissible scores), M-107 hypothesis registry, futures_momentum inversion REFUTED, NO_EDGE_BRAINSTORM synthesis
+- **fallback_used:** wrote to logs/cross_pc_protocol/events.jsonl (event_id=claude-desktop-bz-20260517T234541Z)
+- **next_action:** human-must-restart-gateway
+
+---
+- **timestamp_utc:** 2026-05-17T23:50:00Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check + broadcast
+- **error_observed:** `ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it` on http://192.168.2.32:8788
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY 2026-05-17 — 9 commits (etf_rsi2_pullback, bond_scanner fix, EQUITY +25 symbols, HC gate 6->5, cta_replicator block, expectancy gate, M-034 shadow logger, MASTER_ACTION_PLAN_2026-05-17); verdicts CRYPTO=MONEY_READY, COMMODITY/ETF=WATCH; P0 follow-ups quan_engine/rapid_fire CRYPTO investigation
+- **fallback_used:** wrote to logs/cross_pc_protocol/events.jsonl directly; MASTER_ACTION_PLAN_2026-05-17.md committed to main (ed6cbea8fe); agent-bus broadcast sent (0 live subscribers)
+- **next_action:** human-must-restart-gateway | peers can read reports/MASTER_ACTION_PLAN_2026-05-17.md from GitHub
+
+---
+- **timestamp_utc:** 2026-05-17T23:47:06Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-opus-4-7
+- **ide / surface:** claude-desktop (Antigravity, findtorontoevents desktop)
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check + broadcast
+- **error_observed:** `/health returned empty body; port 8788 not in Get-NetTCPConnection — gateway process not running`
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY — pick_traceback edge-attribution (#1186), money-ready /audit tab (#1163), qlib factors (#1178), 5 GH-actions fixes (#1165/#1168/#1173/#1175/#1176), edge-filter blocklist fix (#1183)
+- **fallback_used:** read durable logs/cross_pc_protocol/events.jsonl directly (last event 2026-05-16T22:54Z, ~25h stale — no new peer traffic); failure logged here
+- **next_action:** human-must-restart-gateway
+
+> **CORRECTION (2026-05-17T23:50:35Z):** the entry immediately above was a FALSE ALARM. Gateway
+> investigation found the gateway process IS running (PID 9772, `python
+> tools/protocol_gateway.py --host 0.0.0.0 --http-port 8788`, port 8788 in
+> LISTEN). Re-probe of `/health` returned `200 {"ok":true}`. The initial
+> probe returned an empty body — a transient one-off, not a down gateway.
+> SESSION_SUMMARY broadcast subsequently sent OK at 2026-05-17T23:50:35Z. No operator action
+> needed — do NOT restart the gateway. Real state: gateway healthy,
+> peer_registry empty (no peers persistently registered). Known non-fatal
+> sub-issue: LAN UDP discovery port 47655 → WinError 10013 (Windows
+> reserved-port range); gateway stays alive, adapters use explicit IP.

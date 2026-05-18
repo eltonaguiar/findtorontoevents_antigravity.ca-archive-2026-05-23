@@ -187,9 +187,16 @@ def generate_balanced_basket(
             "short_pct": 0.0,
         }
 
-    # Separate longs and shorts, sort by elite_score descending
-    scored = [p for p in picks if p.get("elite_score") is not None]
-    scored.sort(key=lambda p: p.get("elite_score", 0), reverse=True)
+    # M-108: Sort by strategy rolling WR composite when available (elite_score eff≈0.005=noise).
+    # m108_rank_score is set by elite_scorer.py after strategy_wr_ranker enrichment.
+    def _rank_key(p: dict) -> float:
+        r = p.get("m108_rank_score")
+        if r is not None:
+            return float(r)
+        return float(p.get("elite_score", 0)) / 183.0  # normalize to 0-1 for fair comparison
+
+    scored = [p for p in picks if p.get("elite_score") is not None or p.get("m108_rank_score") is not None]
+    scored.sort(key=_rank_key, reverse=True)
 
     longs = [p for p in scored if p.get("direction", "").upper() == "LONG"]
     shorts = [p for p in scored if p.get("direction", "").upper() == "SHORT"]
@@ -229,13 +236,13 @@ def generate_balanced_basket(
     all_short = all(p.get("direction", "LONG").upper() == "SHORT" for p in selected)
 
     if require_hedge and selected:
-        # Check if any SHORT picks score above 35 (lowered from 50 — SHORTs score lower but win in bear)
-        good_shorts = [s for s in shorts if s.get("elite_score", 0) > 35
+        # Check if any SHORT picks score above threshold (use rank_key for M-108 consistency)
+        good_shorts = [s for s in shorts if _rank_key(s) > 0.19  # ~35/183 normalized
                        and s not in selected]
 
         if all_long and good_shorts:
             # Replace lowest scorer with best opposite-direction pick
-            lowest = min(selected, key=lambda p: p.get("elite_score", 0))
+            lowest = min(selected, key=_rank_key)
             best_short = good_shorts[0]
 
             # Only replace if we have more than 1 pick
@@ -255,10 +262,10 @@ def generate_balanced_basket(
 
         elif all_short:
             # All short, try to add a long
-            good_longs = [l for l in longs if l.get("elite_score", 0) > 50
+            good_longs = [l for l in longs if _rank_key(l) > 0.27  # ~50/183 normalized
                           and l not in selected]
             if good_longs and len(selected) > 1:
-                lowest = min(selected, key=lambda p: p.get("elite_score", 0))
+                lowest = min(selected, key=_rank_key)
                 selected.remove(lowest)
                 selected.append(good_longs[0])
                 direction_counts["SHORT"] -= 1
@@ -313,7 +320,7 @@ def _make_synthetic_hedge(selected: list) -> dict:
     """
     if not selected:
         return None
-    weakest = min(selected, key=lambda p: p.get("elite_score", 0))
+    weakest = min(selected, key=lambda p: p.get("m108_rank_score") or p.get("elite_score", 0) / 183.0)
     return {
         "symbol": weakest["symbol"],
         "direction": "SHORT" if weakest.get("direction", "LONG").upper() == "LONG" else "LONG",

@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "description": "M-107: Pre-registration gate. Each hypothesis must be filed here BEFORE touching data. Archive every failed configuration \u2014 never re-test on the same sample.",
+  "rule": "Max 5 feature families per asset class. One test statistic per hypothesis. Commit this file BEFORE running any backtest.",
+  "hypotheses": [
+    {
+      "id": "H-001",
+      "asset_class": "COMMODITY",
+      "family": "COT_positioning",
+      "description": "CFTC COT commercial-net positioning SHORT signal predicts 14-day forward returns with WR > 55% on liquid commodity futures (CT=F, HG=F, ZM=F)",
+      "test_statistic": "win_rate (14-day forward resolution)",
+      "acceptance_criteria": {
+        "min_wr": 0.55,
+        "min_n": 100,
+        "min_windows_admissible": 3,
+        "eff_floor": 0.3,
+        "validation": "walk_forward_eff_harness \u2014 3 consecutive 14-day windows"
+      },
+      "economic_prior": "Commercials hedge production risk; extreme net-short positioning signals overbought conditions, mean-reversion expected",
+      "status": "LIVE_TESTING",
+      "registered_at": "2026-05-17",
+      "data_sample_lock": "closed_picks.json as of 2026-05-17",
+      "result": {
+        "current_wr": 0.784,
+        "current_n": 134,
+        "windows_stable": 2,
+        "verdict": "WATCH \u2014 2 windows stable (need 3+); edge direction consistent",
+        "notes": "Only 2 consecutive windows available (strategy recently deployed). Re-check at window 3."
+      },
+      "live_testing_notes": "Quarter-Kelly sizing: 10% of account per CT=F pick ($1,000 at $10k). Capped at 10% (from 17% Kelly) due to single-commodity concentration risk \u2014 CT=F Cotton gap risk (weather/policy) can be severe. Stop-loss rule: if WR drops below 60% after n=50 live trades, pause and re-evaluate. Live trades are the 3rd verification window (swarm rec deepseek 2026-05-18).",
+      "recommended_allocation_pct": 10.0,
+      "kelly_fraction": 0.25
+    },
+    {
+      "id": "H-002",
+      "asset_class": "EQUITY",
+      "family": "PEAD",
+      "description": "Post-earnings announcement drift (PEAD): stocks in top SUE decile outperform 30-60 days post-earnings. Long only, ex-microcap.",
+      "test_statistic": "net-of-slippage Sharpe ratio (annualized, walk-forward)",
+      "acceptance_criteria": {
+        "min_sharpe": 0.5,
+        "min_n_per_leg": 50,
+        "slippage_bps": 100,
+        "validation": "10-fold walk-forward (5yr in-sample / 1yr OOS). Reject if any fold < 0.2 Sharpe."
+      },
+      "economic_prior": "Markets underreact to earnings surprises; drift documented since Bernard & Thomas (1989), partially persists in mid/large-cap post-costs",
+      "status": "PENDING_IMPLEMENTATION",
+      "registered_at": "2026-05-17",
+      "data_sample_lock": null,
+      "result": null
+    },
+    {
+      "id": "H-003",
+      "asset_class": "ETF",
+      "family": "cross_sectional_momentum",
+      "description": "12-1 cross-sectional momentum on liquid US sector ETFs (AUM > $100M). Long top decile, skip last month, monthly rebalance.",
+      "test_statistic": "net-of-slippage Sharpe ratio (annualized, CPCV by quarter)",
+      "acceptance_criteria": {
+        "min_sharpe": 0.7,
+        "min_etfs_per_leg": 30,
+        "slippage_bps": 5,
+        "validation": "20 rolling 3-year windows, 2016-2026. Stop if any 3yr window Sharpe < 0."
+      },
+      "economic_prior": "Jegadeesh & Titman (1993) momentum; ETF liquidity eliminates microstructure noise; skip-last-month avoids reversal bias",
+      "status": "PENDING_IMPLEMENTATION",
+      "registered_at": "2026-05-17",
+      "data_sample_lock": null,
+      "result": null
+    },
+    {
+      "id": "H-004",
+      "asset_class": "COMMODITY",
+      "family": "inventory_surprise_roll_yield",
+      "description": "EIA/USDA inventory surprise (actual vs consensus) combined with front-minus-second futures curve shape predicts 14-day returns",
+      "test_statistic": "deflated Sharpe ratio (DSR, corrected for multiple tests in this family)",
+      "acceptance_criteria": {
+        "min_dsr": 0.6,
+        "min_n": 100,
+        "validation": "CPCV blocked by contract cycle. Full transaction costs. DSR 95% CI lower bound > 0."
+      },
+      "economic_prior": "Storage model (Deaton-Laroque): convenience yield theory; inventory surprises shift curve shape, predictable for 1-3 weeks",
+      "status": "PENDING_IMPLEMENTATION",
+      "registered_at": "2026-05-17",
+      "data_sample_lock": null,
+      "result": null
+    },
+    {
+      "id": "H-005",
+      "asset_class": "FUTURES",
+      "family": "futures_momentum_anti_signal_investigation",
+      "description": "futures_momentum WR=2.0% (n=202) may be an inverted signal. Test: does inverting the pick direction yield WR >= 55%?",
+      "test_statistic": "win_rate on inverted picks (same picks, direction flipped)",
+      "acceptance_criteria": {
+        "min_wr_inverted": 0.55,
+        "min_n": 100,
+        "validation": "Run on closed_picks.json strategy='futures_momentum', flip direction, recompute WR"
+      },
+      "economic_prior": "DeepSeek hypothesis: 2% WR is too extreme to be random noise \u2014 likely systematic signal inversion bug or anti-signal",
+      "status": "FAILED \u2014 MOVING TO ARCHIVED",
+      "registered_at": "2026-05-17",
+      "data_sample_lock": "closed_picks.json as of 2026-05-17",
+      "result": {
+        "verdict": "FAILED \u2014 inversion does NOT fix it",
+        "evidence": "LONG avg_pnl=-0.0274 (n=148), SHORT avg_pnl=-0.0276 (n=54). Both directions lose equally. Not a signal inversion bug \u2014 symmetrically failing. Requires operator approval to block.",
+        "action": "OPERATOR_DECISION_REQUIRED: add ('FUTURES','futures_momentum') to BLOCKED_ASSET_STRATEGY_PAIRS"
+      }
+    }
+  ],
+  "archived_failures": [
+    {
+      "id": "H-005",
+      "hypothesis": "futures_momentum is an inverted signal",
+      "tested_at": "2026-05-17",
+      "data_sample": "closed_picks.json as of 2026-05-17",
+      "result": "REFUTED \u2014 LONG WR=2.0%, SHORT WR=1.9%, avg_pnl symmetric at -0.027. Do not re-test inversion on this sample.",
+      "action_taken": "Escalated to operator for block approval"
+    }
+  ],
+  "notes": [
+    "Once a hypothesis is tested and FAILS acceptance criteria, move to archived_failures with failure evidence. Never re-test on the same data sample.",
+    "Max 5 active hypotheses per asset class at any time.",
+    "H-001 is the only LIVE_TESTING entry \u2014 all others require implementation before testing."
+  ]
+}
