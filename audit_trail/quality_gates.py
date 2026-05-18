@@ -2058,7 +2058,10 @@ BLOCKED_STRATEGIES = {
     # Strategies below were scanned from the ~3,500-pick closed ledger (n >= 30).
     # Most: WR < 35% and/or PF < 0.65. Exception: Short-Term Reversal has PF 1.07 but
     # WR 34.2% (blocked on WR / weak edge, not PF).
-    ("ig_contrarian_sentiment", None),  # 30.3% WR, PF 0.01, n=33 — effectively zero
+    # ig_contrarian_sentiment global block REMOVED 2026-05-18 (session CS).
+    # Full ledger n=254: LONG WR=16.8% PF=0.252 (n=197, blocked via BLOCKED_DIRECTION_TRIPLES)
+    # vs SHORT WR=61.4% PF=2.238 (n=57, T1-grade). Removing global block lets SHORT flow.
+    # Evidence: docs/MUTATION_EVIDENCE_direction_flip_2026_05_18.md
     ("ML Ranker", None),                # 31.1% WR, PF 0.58, n=45 — inverted ML signal
     ("Short-Term Reversal", None),      # 34.2% WR, PF 1.07, n=38 -- WR < 35% gate
     ("st_bb_squeeze_expansion", None),  # 38.7% WR, PF 0.83, n=31 — net negative
