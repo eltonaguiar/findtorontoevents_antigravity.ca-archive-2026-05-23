@@ -84,7 +84,7 @@
 **Action items:**
 | ID | Action | Priority | ETA | Status |
 |---|---|---|---|---|
-| **M-105** | **Quarantine entire ml_enhanced family** — add source-prefix block in money_ready_verdict for CRYPTO until each of 147 variants passes per-variant SPA (n≥20 each). Downgrade CRYPTO to NOT_READY immediately. | **P0** | **2026-05-18** | **PENDING** |
+| **M-105** | **Quarantine entire ml_enhanced family** — add source-prefix block in money_ready_verdict for CRYPTO until each of 147 variants passes per-variant SPA (n≥20 each). Downgrade CRYPTO to NOT_READY immediately. | **P0** | **2026-05-18** | **SHADOW** (gate wired 2026-05-18; set ML_ENHANCED_CRYPTO_QUARANTINE=1 to enforce — needs operator approval) |
 | C-1 | Write STRATEGY_INVESTIGATION for quan_engine + block CRYPTO | P0 | 2026-05-24 | PENDING |
 | C-2 | Write STRATEGY_INVESTIGATION for rapid_fire + block CRYPTO | P0 | 2026-05-24 | PENDING |
 | C-3 | M-034 CRYPTO_CONF_INVERSION_GATE enable | P1 | 2026-06-15 | SHADOW (logger wired today) |

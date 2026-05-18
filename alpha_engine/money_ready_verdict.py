@@ -46,6 +46,21 @@ _SLIPPAGE_GATE_ENABLED: bool = (
     in ("1", "true", "yes", "on")
 )
 
+# M-105 — ml_enhanced family quarantine for CRYPTO.
+# Default shadow (OFF): stamps `_ml_enhanced_quarantine_recommend` on CRYPTO verdict.
+# The ml_enhanced family has 112+ variants; only 4 have n>=20 for per-variant SPA.
+# Aggregate PF=2.83 on surviving 281 picks is selection-biased (blocked bad actors).
+# Set ML_ENHANCED_CRYPTO_QUARANTINE=1 to exclude the entire ml_enhanced family from
+# CRYPTO money_ready_verdict until each variant passes per-variant SPA (n>=20).
+# Downgrade effect: CRYPTO → NOT_READY (only 10 non-ml picks remaining).
+# Needs operator go/no-go before enforcing — see MASTER_ACTION_PLAN M-105.
+_ML_ENHANCED_CRYPTO_QUARANTINE: bool = (
+    os.environ.get("ML_ENHANCED_CRYPTO_QUARANTINE", "0").strip().lower()
+    in ("1", "true", "yes", "on")
+)
+# Prefix used to identify the ml_enhanced family
+_ML_ENHANCED_PREFIX = "ml_enhanced_"
+
 REPO_ROOT = Path(__file__).parent.parent
 # Ensure repo root and alpha_engine dir are importable regardless of how this file is invoked
 import sys as _sys
@@ -286,6 +301,22 @@ def _class_stats(picks: list[dict]) -> dict[str, dict]:
                 filtered_by_class[ac].append(p)
     by_class = filtered_by_class
 
+    # M-105: ml_enhanced family quarantine for CRYPTO.
+    # When ML_ENHANCED_CRYPTO_QUARANTINE=1, exclude all ml_enhanced_* picks from
+    # CRYPTO verdict (shadow mode: count excluded picks and stamp on verdict).
+    _ml_enhanced_quarantine_n_by_class: dict[str, int] = {}
+    if "CRYPTO" in by_class:
+        ml_count = sum(
+            1 for p in by_class["CRYPTO"]
+            if (p.get("strategy") or p.get("source_system") or "").startswith(_ML_ENHANCED_PREFIX)
+        )
+        _ml_enhanced_quarantine_n_by_class["CRYPTO"] = ml_count
+        if _ML_ENHANCED_CRYPTO_QUARANTINE:
+            by_class["CRYPTO"] = [
+                p for p in by_class["CRYPTO"]
+                if not (p.get("strategy") or p.get("source_system") or "").startswith(_ML_ENHANCED_PREFIX)
+            ]
+
     stats: dict[str, dict] = {}
     for ac, ps in by_class.items():
         n = len(ps)
@@ -323,6 +354,7 @@ def _class_stats(picks: list[dict]) -> dict[str, dict]:
             "top_symbol_share": round(top_symbol_share, 4),
             "avg_win": avg_win,
             "avg_loss": avg_loss,
+            "_ml_enhanced_quarantine_n": _ml_enhanced_quarantine_n_by_class.get(ac, 0),
         }
     return stats
 
@@ -618,6 +650,17 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
                 "NOT_READY"
                 if (not _SLIPPAGE_GATE_ENABLED
                     and exp_gate.get("expectancy_ok") is False
+                    and verdict == "MONEY_READY")
+                else None
+            ),
+            # M-105 shadow: stamp ml_enhanced quarantine impact on CRYPTO verdict
+            "_ml_enhanced_quarantine_enabled": _ML_ENHANCED_CRYPTO_QUARANTINE,
+            "_ml_enhanced_quarantine_n": stats.get("_ml_enhanced_quarantine_n", 0),
+            "_ml_enhanced_quarantine_recommend": (
+                "NOT_READY"
+                if (ac == "CRYPTO"
+                    and not _ML_ENHANCED_CRYPTO_QUARANTINE
+                    and stats.get("_ml_enhanced_quarantine_n", 0) > 0
                     and verdict == "MONEY_READY")
                 else None
             ),
