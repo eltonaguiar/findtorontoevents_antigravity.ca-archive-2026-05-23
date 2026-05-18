@@ -190,6 +190,92 @@
       }
     },
     {
+      "id": "H-009",
+      "asset_class": "EQUITY",
+      "family": "options_iv_skew_momentum",
+      "description": "Equity options IV-skew momentum: 25-delta put/call skew z-score (7-day) as a contrarian signal for large-cap US equities. Long when skew is near multi-month low (options market less hedged), short when skew elevated.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true
+      },
+      "economic_prior": "Put/call skew elevation proxies demand for downside protection; high skew historically mean-reverts. A sound prior is NOT an edge.",
+      "status": "KILLED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "KILLED",
+        "reason": "Module alpha_engine/options_flow.py rejected by kilo 6-agent vetting (2026-05-18): compute_skew() has a KeyError on every call (dead signal), dealer-gamma formula double-subtracts put gamma, no edge_stability_harness integration, no unit tests. Module was NOT merged. Registered retroactively per M-107 consistency requirement.",
+        "source": "reports/kilo_fork2_vetting_2026_05_18.md",
+        "post_mortem": "Module failure mode: structural code defects prevented any edge measurement. Not a data issue \u2014 the signal computation itself was broken. R4 violation: hypothesis was cited in code header but never pre-registered."
+      }
+    },
+    {
+      "id": "H-010",
+      "asset_class": "EQUITY",
+      "family": "PEAD_30day",
+      "description": "EQUITY Post-Earnings-Announcement Drift (PEAD), 30-trading-day hold. SUE-driven (standardized unexpected earnings). LONG positive SUE, SHORT negative SUE. 100bps round-trip slippage. 247 large-cap names, strict no-lookahead entry.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.evaluate(); ADMISSIBLE if |eff|>=0.3, same sign, >=3/5 windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 100
+      },
+      "economic_prior": "PEAD (Bernard & Thomas 1989) \u2014 decades of OOS survival. A sound prior is NOT an edge; only the harness verdict counts.",
+      "status": "KILLED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "REJECTED",
+        "run_date": "2026-05-18",
+        "reason": "sign-unstable 3+/2-. 6988 earnings-event picks, 242 names, 22 walk-forward windows. Harness rejected: sign changes across windows disqualify. The 30-day hold buries the drift under market beta.",
+        "source": "reports/h010_equity_pead_2026-05-18.md",
+        "next_step": "H-016 registered: intraday-anchored 3-day PEAD with open-overshoot fade \u2014 materially different construction. Requires Polygon.io 1-min bars (operator paid-data approval pending)."
+      }
+    },
+    {
+      "id": "H-011",
+      "asset_class": "EQUITY",
+      "family": "options_dealer_gamma",
+      "description": "Dealer gamma net exposure signal: aggregate (call_gamma - put_gamma) \u00d7 open_interest across strike/expiry. Net positive gamma \u2192 dealers hedge by selling into rallies (dampening). Net negative gamma \u2192 dealers buy dips (amplifying). Use gamma-crossing zero as a regime signal.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true
+      },
+      "economic_prior": "Dealer gamma hedging flows are mechanical and predictable; negative gamma environments exhibit higher vol and directional trending. A sound prior is NOT an edge.",
+      "status": "KILLED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "KILLED",
+        "reason": "Module alpha_engine/options_flow.py rejected by kilo 6-agent vetting: dealer-gamma formula was call_gamma - 2*put_gamma (double-subtracts put), core signal mathematically incorrect. No edge_stability_harness integration. Module NOT merged. Registered retroactively per M-107 consistency requirement.",
+        "source": "reports/kilo_fork2_vetting_2026_05_18.md",
+        "post_mortem": "Signal computation defect: walrus + second subtraction in the gamma aggregator. Would need a corrected implementation before any meaningful test is possible. NOT a banned family \u2014 structurally new signal. Corrected version could be pre-registered as H-017+ with proper harness gate."
+      }
+    },
+    {
+      "id": "H-012",
+      "asset_class": "CRYPTO",
+      "family": "delta_neutral_funding_arb",
+      "description": "Delta-neutral funding-rate arbitrage: hold spot, short perpetual (or flip when funding is negative), collect contractual 8h funding cash flow. Zero directional view \u2014 structure alpha. NOT H-006 (which traded funding as a directional price signal).",
+      "test_statistic": "net APY after costs (5bp taker + 10bp spot + 1.5bp slippage), 2-year backtest, 10 liquid perps",
+      "acceptance_criteria": {
+        "min_net_apy": 0.1,
+        "min_sharpe": 1.0,
+        "funding_positive_regime_min_pct": 0.6
+      },
+      "economic_prior": "Funding-rate arb extracts structural premium from perpetual contract mechanics (funding mechanism keeps perp near spot). Unlike H-006 (banned directional use), this is execution/structure alpha, not price prediction.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Research module tools/funding_arb_research.py built but not harness-tested against edge_stability_harness (different test statistic: net APY vs eff). Requires exchange perp + spot accounts; capital at risk for funding-rate arb. Not a pick-generation path \u2014 structural/execution product, not a signal. Operator decision needed before implementation.",
+        "source": "reports/funding_arb_research_2026-05-17.md",
+        "blocked_on": "operator decision on exchange accounts + capital allocation for arb strategy"
+      }
+    },
+    {
       "id": "H-015",
       "asset_class": "CRYPTO",
       "family": "exchange_netflow_cross_sectional",
