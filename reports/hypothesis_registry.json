@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "description": "M-107: Pre-registration gate. Each hypothesis must be filed here BEFORE touching data. Archive every failed configuration \u2014 never re-test on the same sample.",
+  "description": "M-107: Pre-registration gate. Each hypothesis must be filed here BEFORE touching data. Archive every failed configuration - never re-test on the same sample.",
   "rule": "Max 5 feature families per asset class. One test statistic per hypothesis. Commit this file BEFORE running any backtest.",
   "hypotheses": [
     {
@@ -14,7 +14,7 @@
         "min_n": 100,
         "min_windows_admissible": 3,
         "eff_floor": 0.3,
-        "validation": "walk_forward_eff_harness \u2014 3 consecutive 14-day windows"
+        "validation": "walk_forward_eff_harness - 3 consecutive 14-day windows"
       },
       "economic_prior": "Commercials hedge production risk; extreme net-short positioning signals overbought conditions, mean-reversion expected",
       "status": "LIVE_TESTING",
@@ -24,10 +24,10 @@
         "current_wr": 0.784,
         "current_n": 134,
         "windows_stable": 2,
-        "verdict": "WATCH \u2014 2 windows stable (need 3+); edge direction consistent",
+        "verdict": "WATCH - 2 windows stable (need 3+); edge direction consistent",
         "notes": "Only 2 consecutive windows available (strategy recently deployed). Re-check at window 3."
       },
-      "live_testing_notes": "Quarter-Kelly sizing: 10% of account per CT=F pick ($1,000 at $10k). Capped at 10% (from 17% Kelly) due to single-commodity concentration risk \u2014 CT=F Cotton gap risk (weather/policy) can be severe. Stop-loss rule: if WR drops below 60% after n=50 live trades, pause and re-evaluate. Live trades are the 3rd verification window (swarm rec deepseek 2026-05-18).",
+      "live_testing_notes": "Quarter-Kelly sizing: 10% of account per CT=F pick ($1,000 at $10k). Capped at 10% (from 17% Kelly) due to single-commodity concentration risk - CT=F Cotton gap risk (weather/policy) can be severe. Stop-loss rule: if WR drops below 60% after n=50 live trades, pause and re-evaluate. Live trades are the 3rd verification window (swarm rec deepseek 2026-05-18).",
       "recommended_allocation_pct": 10.0,
       "kelly_fraction": 0.25
     },
@@ -95,13 +95,13 @@
         "min_n": 100,
         "validation": "Run on closed_picks.json strategy='futures_momentum', flip direction, recompute WR"
       },
-      "economic_prior": "DeepSeek hypothesis: 2% WR is too extreme to be random noise \u2014 likely systematic signal inversion bug or anti-signal",
-      "status": "FAILED \u2014 MOVING TO ARCHIVED",
+      "economic_prior": "DeepSeek hypothesis: 2% WR is too extreme to be random noise - likely systematic signal inversion bug or anti-signal",
+      "status": "FAILED - MOVING TO ARCHIVED",
       "registered_at": "2026-05-17",
       "data_sample_lock": "closed_picks.json as of 2026-05-17",
       "result": {
-        "verdict": "FAILED \u2014 inversion does NOT fix it",
-        "evidence": "LONG avg_pnl=-0.0274 (n=148), SHORT avg_pnl=-0.0276 (n=54). Both directions lose equally. Not a signal inversion bug \u2014 symmetrically failing. Requires operator approval to block.",
+        "verdict": "FAILED - inversion does NOT fix it",
+        "evidence": "LONG avg_pnl=-0.0274 (n=148), SHORT avg_pnl=-0.0276 (n=54). Both directions lose equally. Not a signal inversion bug - symmetrically failing. Requires operator approval to block.",
         "action": "OPERATOR_DECISION_REQUIRED: add ('FUTURES','futures_momentum') to BLOCKED_ASSET_STRATEGY_PAIRS"
       }
     }
@@ -114,17 +114,24 @@
       "description": "Perpetual funding-rate z-score (rolling, computed from past funding intervals only) interacted with mark-vs-index basis predicts forward perp returns. Contrarian: extreme positive funding z (crowded longs) signals SHORT, extreme negative z signals LONG; basis sign used as a confirming gate.",
       "test_statistic": "walk_forward eff = (mean_zscore|WON - mean_zscore|LOST) / pooled_sd, 14-day windows",
       "acceptance_criteria": {
-        "eff_floor": 0.30,
+        "eff_floor": 0.3,
         "min_windows_admissible": 3,
         "same_sign": true,
         "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records; purged+embargoed walk-forward (5-day embargo between train/test)"
       },
       "economic_prior": "Funding is a crowding tax; extreme funding marks one-sided positioning that mean-reverts. xAI cloud-harvest candidate (PICK_IMPROVEMENT_HARVEST_CLOUD_2026-05-18).",
-      "status": "LIVE_TESTING",
+      "status": "UNTESTED - insufficient data density",
       "registered_at": "2026-05-18",
       "registered_commit": "892d5163d019abbac6c6e10cce08885597e55ffb",
       "data_sample_lock": "Binance/Bybit/OKX funding-rate history fetched 2026-05-18 (BTC/ETH/SOL/BNB/XRP perps), yfinance close for forward return",
-      "result": null
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/new_signal_research.py",
+        "n": 58,
+        "verdict": "UNTESTED - INSUFFICIENT DATA",
+        "evidence": "Only 58 signal events across 5 perps. Free Binance funding history is capped at ~1000 rows (~333 days at 3 fundings/day); the harness needs >= 80 resolved events with >= 15 winners + >= 15 losers per 14-day window. Cannot render an eff-stability verdict. NOT admissible, NOT wired.",
+        "next_step": "Needs a denser/longer funding-rate archive (paid) to test honestly."
+      }
     },
     {
       "id": "H-007",
@@ -133,17 +140,25 @@
       "description": "Front-to-second-month futures roll-yield z-score (rolling, past-only) predicts 5-day forward returns on liquid commodity futures. Backwardation/contango term-structure carry signal.",
       "test_statistic": "walk_forward eff = (mean_zscore|WON - mean_zscore|LOST) / pooled_sd, 14-day windows",
       "acceptance_criteria": {
-        "eff_floor": 0.30,
+        "eff_floor": 0.3,
         "min_windows_admissible": 3,
         "same_sign": true,
         "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records; purged+embargoed walk-forward (5-day embargo)"
       },
       "economic_prior": "Storage/convenience-yield model (Deaton-Laroque): roll yield is the carry of a futures position; backwardation historically rewards longs. Unanimous cloud-harvest candidate.",
-      "status": "LIVE_TESTING",
+      "status": "REJECTED - sign-unstable, harness fail",
       "registered_at": "2026-05-18",
       "registered_commit": "892d5163d019abbac6c6e10cce08885597e55ffb",
       "data_sample_lock": "yfinance front/second continuous contracts (CL/GC/SI/HG/NG/ZC/ZW/ZS) fetched 2026-05-18",
-      "result": null
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/new_signal_research.py",
+        "n": 2964,
+        "verdict": "REJECTED - sign-unstable (regime noise)",
+        "evidence": "2964 signal events across 8 commodities. Canonical 14-day harness windows are too thin to score (each ~24 events vs 80-floor). Supplementary 60-day-window harness check DID score 6 strong windows but the eff sign SPLITS 4 positive / 2 negative - fails the same-sign stability requirement. This is the identical failure mode that killed method_a_score: in-sample separation that flips sign across regimes. Pooled walk-forward WR 49.0% (coin-flip). NOT admissible, NOT wired.",
+        "data_caveat": "Roll yield approximated by futures-continuous-vs-roll-ETF log spread (yfinance has no free true second-month series). A true CME calendar spread might behave differently, but the proxy is a reasonable term-structure stand-in.",
+        "next_step": "Sign instability is a genuine fail at the harness level - not a data-coverage gap. Re-test only with a true calendar-spread series; do not re-test the ETF proxy on this sample."
+      }
     },
     {
       "id": "H-008",
@@ -152,17 +167,24 @@
       "description": "2s10s yield-curve-slope momentum z-score (rolling, past-only) predicts forward Treasury-futures returns. Slope = DGS10 - DGS2 from FRED; momentum = z-score of N-day slope change.",
       "test_statistic": "walk_forward eff = (mean_zscore|WON - mean_zscore|LOST) / pooled_sd, 14-day windows",
       "acceptance_criteria": {
-        "eff_floor": 0.30,
+        "eff_floor": 0.3,
         "min_windows_admissible": 3,
         "same_sign": true,
         "validation": "edge_stability_harness.is_admissible() on synthetic resolved-pick records; purged+embargoed walk-forward (5-day embargo)"
       },
       "economic_prior": "Yield-curve slope momentum proxies the rate regime; steepening/flattening trends are persistent over multi-week horizons. DeepSeek + xAI cloud-harvest candidate.",
-      "status": "LIVE_TESTING",
+      "status": "UNTESTED - insufficient data density",
       "registered_at": "2026-05-18",
       "registered_commit": "892d5163d019abbac6c6e10cce08885597e55ffb",
       "data_sample_lock": "FRED DGS2/DGS10 + yfinance ZN/ZB futures fetched 2026-05-18",
-      "result": null
+      "result": {
+        "tested_at": "2026-05-18",
+        "tested_by": "tools/new_signal_research.py",
+        "n": 2358,
+        "verdict": "UNTESTED - INSUFFICIENT WINDOW DENSITY",
+        "evidence": "2358 signal events on ZN/ZB. FRED DGS2/DGS10 fetched fine (FRED_API_KEY present). Canonical 14-day harness scored only 1 window (eff -0.13, below the 0.30 floor); supplementary 60/90-day windows still scored < 3. The 2s10s slope changes slowly so signal events cluster and most 14-day windows lack the 15-winner + 15-loser split the harness needs. NOT admissible, NOT wired.",
+        "next_step": "Needs a daily-granularity Treasury-futures intraday series or a longer history so the harness can score >= 3 windows; do not claim a fail until properly windowed."
+      }
     }
   ],
   "archived_failures": [
@@ -171,13 +193,13 @@
       "hypothesis": "futures_momentum is an inverted signal",
       "tested_at": "2026-05-17",
       "data_sample": "closed_picks.json as of 2026-05-17",
-      "result": "REFUTED \u2014 LONG WR=2.0%, SHORT WR=1.9%, avg_pnl symmetric at -0.027. Do not re-test inversion on this sample.",
+      "result": "REFUTED - LONG WR=2.0%, SHORT WR=1.9%, avg_pnl symmetric at -0.027. Do not re-test inversion on this sample.",
       "action_taken": "Escalated to operator for block approval"
     }
   ],
   "notes": [
     "Once a hypothesis is tested and FAILS acceptance criteria, move to archived_failures with failure evidence. Never re-test on the same data sample.",
     "Max 5 active hypotheses per asset class at any time.",
-    "H-001 is the only LIVE_TESTING entry \u2014 all others require implementation before testing."
+    "H-001 is the only LIVE_TESTING entry - all others require implementation before testing."
   ]
 }
