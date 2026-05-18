@@ -22,7 +22,7 @@
 
 ## COMMODITY Top Filter
 
-**Strategy:** `cftc_cot_commercial_signal` (CT=F / Wheat Futures)
+**Strategy:** `cftc_cot_commercial_signal` (CT=F / Cotton Futures — ICE)
 
 | Metric | Value |
 |--------|-------|
