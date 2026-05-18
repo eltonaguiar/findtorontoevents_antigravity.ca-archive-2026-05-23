@@ -1,20 +1,52 @@
 {
   "metadata": {
-    "timestamp": "2026-05-18T13:30:10.582350+00:00",
+    "timestamp": "2026-05-18T16:37:45.359120+00:00",
     "total_mutations": 4,
-    "total_picks": 0,
-    "mutations_triggered": 0,
-    "mutations_silent": 4,
+    "total_picks": 1,
+    "mutations_triggered": 1,
+    "mutations_silent": 3,
     "symbols_scanned": 15,
     "interval": "1h",
     "system": "dna_signal_engine_mutations"
   },
-  "picks": [],
-  "mutations_triggered": [],
+  "picks": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "symbol": "NEARUSDT",
+      "signal_type": "BUY",
+      "entry_price": 1.524,
+      "take_profit": 1.5623,
+      "stop_loss": 1.4963,
+      "confidence": 0.7379,
+      "risk_reward": 1.38,
+      "reason": "Signal engine momentum-only: MACD>0, EMA9>21, RSI=55.0, mom3d=+0.6%, mom7d=+2.8% \u2014 pure trend follow",
+      "timestamp": "2026-05-18T16:37:45.336999+00:00",
+      "category": "crypto",
+      "source_system": "genome",
+      "trust_tier": "SANDBOX",
+      "trust_weight": 0.3,
+      "parent_system": "crypto_signal_engine",
+      "mutation_type": "aggressive",
+      "momentum_score": 0.41,
+      "rsi_14": 55.0,
+      "macd_hist": 0.0022636,
+      "ema_cross": 1,
+      "momentum_3d": 0.0059,
+      "momentum_7d": 0.0276,
+      "timeframe": "1h"
+    }
+  ],
+  "mutations_triggered": [
+    {
+      "strategy": "signal_engine_momentum_mut",
+      "parent": "crypto_signal_engine",
+      "mutation": "aggressive",
+      "picks": 1
+    }
+  ],
   "mutations_silent": [
     "signal_engine_relaxed_mut",
     "signal_engine_wide_net_mut",
-    "signal_engine_no_premium_mut",
-    "signal_engine_momentum_mut"
+    "signal_engine_no_premium_mut"
   ]
 }
