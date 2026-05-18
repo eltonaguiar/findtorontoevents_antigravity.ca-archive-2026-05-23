@@ -1,16 +1,50 @@
 # MASTER ACTION PLAN — 2026-05-17
-**Generated:** 2026-05-17 ~20:00 UTC  
+**Generated:** 2026-05-17 ~20:00 UTC | **Corrected:** 2026-05-18 ~00:15 UTC (peer validation invalidated CRYPTO/COMMODITY verdicts)
 **Predecessor:** `reports/MASTER_ACTION_PLAN_2026-05-15.md`  
-**Sources:** live `money_ready_verdict()`, `dashboard_data.json`, session swarm synthesis, Kimi ACTION_PLAN, FOOLPROOF_ACTION_PLAN, GOLDEN_STANDARD_ACTION_PLAN, SUPREME_PLAN_90days, 5-agent synthesis (2026-05-12), all session reviews 2026-05-17
+**Sources:** live `money_ready_verdict()`, `pf_registry.json` (canonical), `dashboard_data.json`, peer swarm cross-validation (claude-opus-4-7 SESSION_SUMMARY), Kimi ACTION_PLAN, FOOLPROOF_ACTION_PLAN, GOLDEN_STANDARD_ACTION_PLAN, SUPREME_PLAN_90days, 5-agent synthesis (2026-05-12)
+
+> ⚠️ **CORRECTION (00:15 UTC):** Cross-PC peer validation (claude-desktop-081g9oh) invalidated both CRYPTO MONEY_READY and COMMODITY WATCH verdicts. See Section 1a for details. **No asset class is currently real-money ready.**
 
 ---
 
-## 1. MONEY-READY VERDICT DASHBOARD (Live — 2026-05-17)
+## 1. MONEY-READY VERDICT DASHBOARD (Corrected — 2026-05-18 00:15 UTC)
 
-| Class | Verdict | WR | PF | n | DSR | PBO | SPA | E(post-cost) | Sized? |
-|---|---|---|---|---|---|---|---|---|---|
-| **CRYPTO** | 🟢 MONEY_READY | 66.4% | 2.54 | 443 | ✅ 1.0 | ✅ 0.007 | ✅ 3/8 | ✅ +0.029 | ✅ 25% Kelly |
-| **COMMODITY** | 🟡 WATCH | 60.2% | 2.15 | 354 | ✅ 1.0 | N/A* | ✅ 2/3 | ✅ +0.014 | ⚠️ SHORT only |
+**Canonical source: `audit_dashboard/data/pf_registry.json::by_asset_class_policy_clean_net`**
+
+| Class | Verdict | PF (canonical) | PF (raw, inflated) | n (deduped) | Blocker |
+|---|---|---|---|---|---|
+| **CRYPTO** | 🔴 NOT_READY | **1.28** | ~~2.54~~ | 2021 | ml_enhanced sprawl: 147/149 variants unquarantined; family PF=0.64 |
+| **COMMODITY** | 🔴 NOT_READY | **1.17** | ~~2.15~~ | 160 | 47% duplicate re-emissions; CT=F 84.9% concentration; COT 3d lag |
+| **ETF** | 🟡 WATCH | est. 2.25 | — | 75 | n<100; OOS WR=75% (5 folds) — closest to ready |
+| **EQUITY** | 🔴 INSUFF_DATA | 0.72 | — | 31† | MySQL sync 2026-05-24; local data only |
+| **FOREX** | 🔴 NOT_READY | 0.33 | — | 392 | DSR=0.0, E=-0.002, hard-disabled |
+| **BOND** | 🔴 INSUFF_DATA | — | — | 1‡ | Scanner wired today; data accumulating |
+| **FUTURES** | 🔴 INSUFF_DATA | 0.96 | — | 12 | multi_asset_copytrader blocked |
+
+†Local only — MySQL has n=240, WR=53.3%  
+‡USDJPY=X misclassification fixed; real data starts 2026-05-17
+
+### 1a. Why CRYPTO and COMMODITY verdicts were wrong (peer validation)
+
+**CRYPTO — ml_enhanced mining sprawl (3-agent swarm confirmed):**
+- Our `money_ready_verdict()` 3-layer filter only excludes 2 of 149 `ml_enhanced` variants
+- 97.7% of the "clean" 443-pick set is ml_enhanced; family PF = 0.64 (net loser)
+- Non-ml_enhanced CRYPTO: n=14 picks, PF=0.40
+- DSR/SPA passed because they test return series shape, not source validity
+- **M-105 required:** quarantine entire ml_enhanced family pending per-variant SPA validation
+
+**COMMODITY — three stacked inflation artifacts:**
+1. 47% duplicate re-emissions in raw `closed_picks.json` → PF 2.28 collapses to **1.17** deduped
+2. CT=F concentration 84.9% → ex-CT=F PF = **0.28** (single-symbol bet disguised as diversification)
+3. COT 3-day CFTC publication lag (PR #941) → WR 87% → **45-55%** post-correction
+
+**DSR nb_trials=1 — peer claim REJECTED (3-engine swarm confirmed correct):**
+- `_dsr_gate()` tests pooled class aggregate, not a selected-best from 149 variants
+- Selection bias is upstream; nb_trials=1 is mathematically sound — do NOT revert M-076
+
+**elite_score — peer claim CONFIRMED:**
+- WR by quartile: Q1=30.9%, Q2=25.4%, Q3=26.4%, Q4=38.0% — non-monotonic, eff=0.06
+- Do not gate on elite_score; it has zero stable discriminating power
 | **ETF** | 🟡 WATCH | 66.7% | 2.25 | 75 | N/A | N/A | N/A | ✅ est. | ❌ n<100 |
 | **EQUITY** | 🔴 INSUFFICIENT_DATA | 35.5%† | 0.72† | 31† | None | None | None | ❌ -0.033† | ❌ |
 | **FOREX** | 🔴 NOT_READY | 33.3% | 0.48 | 618 | ❌ 0.0 | N/A | ✅ | ❌ -0.002 | ❌ Hard-disabled |
@@ -50,6 +84,7 @@
 **Action items:**
 | ID | Action | Priority | ETA | Status |
 |---|---|---|---|---|
+| **M-105** | **Quarantine entire ml_enhanced family** — add source-prefix block in money_ready_verdict for CRYPTO until each of 147 variants passes per-variant SPA (n≥20 each). Downgrade CRYPTO to NOT_READY immediately. | **P0** | **2026-05-18** | **PENDING** |
 | C-1 | Write STRATEGY_INVESTIGATION for quan_engine + block CRYPTO | P0 | 2026-05-24 | PENDING |
 | C-2 | Write STRATEGY_INVESTIGATION for rapid_fire + block CRYPTO | P0 | 2026-05-24 | PENDING |
 | C-3 | M-034 CRYPTO_CONF_INVERSION_GATE enable | P1 | 2026-06-15 | SHADOW (logger wired today) |
