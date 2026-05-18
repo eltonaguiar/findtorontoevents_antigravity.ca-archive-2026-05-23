@@ -82,10 +82,23 @@ jobs:
           API_BASE = 'https://findtorontoevents.ca/findstocks/portfolio2/api'
           HEADERS = {'User-Agent': 'PennyStockIntelligence/1.0'}
 
+          def safe_json(resp, ctx):
+              # API may return an empty body or an HTML error page on a transient
+              # outage; tracking is best-effort, so degrade gracefully instead of
+              # crashing the workflow with a JSONDecodeError.
+              if resp.status_code != 200:
+                  print(f'{ctx}: HTTP {resp.status_code} - skipping (transient API issue)')
+                  return None
+              try:
+                  return resp.json()
+              except ValueError:
+                  print(f'{ctx}: non-JSON response ({len(resp.text)} bytes) - skipping')
+                  return None
+
           # Get active picks
           r = requests.get(f'{API_BASE}/penny_stock_picks.php?action=picks&limit=50', headers=HEADERS, timeout=30)
-          data = r.json()
-          if not data.get('ok') or not data.get('picks'):
+          data = safe_json(r, 'picks')
+          if not data or not data.get('ok') or not data.get('picks'):
               print('No active picks to track')
               exit(0)
 
@@ -112,7 +125,7 @@ jobs:
                   headers=HEADERS,
                   timeout=30
               )
-              result = r.json()
+              result = safe_json(r, 'track') or {}
               print(f'Tracked {result.get(\"updated\", 0)} picks')
           else:
               print('No price updates available')
