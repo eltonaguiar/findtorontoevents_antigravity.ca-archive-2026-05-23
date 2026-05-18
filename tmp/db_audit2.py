@@ -1,11 +1,11 @@
+import os
 import mysql.connector
 from decimal import Decimal
 
 conn = mysql.connector.connect(
     host="mysql.50webs.com",
     user="ejaguiar1_stocks",
-    password="stocks123",
-    database="ejaguiar1_stocks"
+    password=os.environ.get("DB_PASS_STOCKS",""), database="ejaguiar1_stocks"
 )
 cur = conn.cursor(dictionary=True)
 

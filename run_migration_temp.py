@@ -1,3 +1,4 @@
+import os
 import pymysql
 
 migration_sql = [
@@ -16,8 +17,7 @@ def run():
     conn = pymysql.connect(
         host="mysql.50webs.com",
         user="ejaguiar1_stocks",
-        password="stocks123",
-        database="ejaguiar1_stocks"
+        password=os.environ.get("DB_PASS_STOCKS",""), database="ejaguiar1_stocks"
     )
     with conn.cursor() as cur:
         for stmt in migration_sql:

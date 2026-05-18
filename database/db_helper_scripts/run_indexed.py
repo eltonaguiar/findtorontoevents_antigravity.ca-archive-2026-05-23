@@ -1,3 +1,4 @@
+import os
 
 """Run indexed-column queries on bt_backtest_trades"""
 import pymysql
@@ -6,7 +7,7 @@ import json
 def q(sql, params=(), fetch='all'):
     conn = pymysql.connect(
         host='mysql.50webs.com', database='ejaguiar1_backtests',
-        user='ejaguiar1_backtests', password='backtests123',
+        user='ejaguiar1_backtests', password=os.environ.get("DB_PASS_BACKTESTS", ""),
         cursorclass=pymysql.cursors.DictCursor, read_timeout=20, connect_timeout=10
     )
     try:
