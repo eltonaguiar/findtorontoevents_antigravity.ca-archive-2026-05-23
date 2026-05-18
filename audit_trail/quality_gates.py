@@ -9202,15 +9202,17 @@ def passes_smart_gate(pick: Dict[str, Any]) -> bool:
 
     # ── M-096: CT=F symbol concentration cap for COMMODITY (2026-05-18) ──────────
     # CT=F (Cotton futures) represents ~84.9% of OPEN COMMODITY picks, blocking PBO
-    # computation (single-name autocorrelation dominates). Cap at 35% max share.
-    # Fail-open (no active_picks data → skip gate). Shadow by default.
-    # Enable hard reject: COMMODITY_CTF_CAP=1. Kill: COMMODITY_CTF_CAP=0.
-    if _ac == "COMMODITY" and os.environ.get("COMMODITY_CTF_CAP", "0") not in ("", "skip"):
+    # computation (single-name autocorrelation dominates). Cap at 40% max share.
+    # 3-round swarm calibration 2026-05-18: 35% over-restricts WR=78% best edge;
+    # 50% insufficient protection; 40% = 4/10 picks, limits catastrophic drawdown
+    # while preserving 4 high-WR CT=F slots. Enforce ON default.
+    # Kill: COMMODITY_CTF_CAP=0. Shadow only: COMMODITY_CTF_CAP=shadow.
+    if _ac == "COMMODITY" and os.environ.get("COMMODITY_CTF_CAP", "1") not in ("", "skip"):
         try:
             _m096_sym = str(pick.get("symbol", "") or "").upper().strip()
             if _m096_sym == "CT=F":
-                _ctf_enforce = os.environ.get("COMMODITY_CTF_CAP", "0") == "1"
-                _ctf_max_pct = float(os.environ.get("COMMODITY_CTF_MAX_PCT", "0.35"))
+                _ctf_enforce = os.environ.get("COMMODITY_CTF_CAP", "1") not in ("0", "shadow", "false", "False")
+                _ctf_max_pct = float(os.environ.get("COMMODITY_CTF_MAX_PCT", "0.40"))
                 import json as _json_m096
                 from pathlib import Path as _Path_m096
                 _ap_m096_override = os.environ.get("COMMODITY_CTF_ACTIVE_PICKS_PATH", "")
