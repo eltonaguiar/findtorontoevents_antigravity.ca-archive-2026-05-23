@@ -1,26 +1,27 @@
 {
-  "generated_at": "2026-05-18T13:52:26.580823+00:00",
+  "generated_at": "2026-05-18T15:17:21.227546+00:00",
   "metrics": {
-    "total_non_crypto": 51,
-    "flagged_count": 4,
-    "pass_count": 48,
-    "pass_rate": 94.1,
-    "avg_confidence": 0.664,
-    "avg_risk_reward": 1.56,
+    "total_non_crypto": 74,
+    "flagged_count": 6,
+    "pass_count": 70,
+    "pass_rate": 94.6,
+    "avg_confidence": 0.666,
+    "avg_risk_reward": 1.7,
     "direction_balance": {
-      "long": 32,
-      "short": 15,
-      "ratio": "32L/15S",
-      "pct_long": 62.7
+      "long": 43,
+      "short": 16,
+      "ratio": "43L/16S",
+      "pct_long": 58.1
     },
     "freshness_hours": 0.0,
     "coverage": {
+      "etf": 11,
       "futures": 1,
-      "index": 3,
-      "bond": 4,
-      "forex": 16,
-      "commodity": 18,
-      "equity": 9
+      "index": 4,
+      "bond": 5,
+      "forex": 20,
+      "commodity": 19,
+      "equity": 14
     }
   },
   "flagged_picks": [
@@ -36,6 +37,17 @@
     },
     {
       "id": "unknown",
+      "symbol": "SQQQ",
+      "category": "etf",
+      "strategy": "etf_dual_momentum",
+      "direction": "?",
+      "issues": [
+        "LONG but TP (39.3763) <= entry (43.7514)",
+        "LONG but SL (46.3765) >= entry (43.7514)"
+      ]
+    },
+    {
+      "id": "unknown",
       "symbol": "TLT",
       "category": "bond",
       "strategy": "bond_yield_momentum",
@@ -46,7 +58,17 @@
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::KC=F::2026-05-18_1351",
+      "id": "multi_asset_futures_bb_mean_reversion::ZN=F::2026-05-18_1515",
+      "symbol": "ZN=F",
+      "category": "bond",
+      "strategy": "futures_bb_mean_reversion",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.08 < 0.50 minimum"
+      ]
+    },
+    {
+      "id": "multi_asset_futures_bb_mean_reversion::KC=F::2026-05-18_1515",
       "symbol": "KC=F",
       "category": "commodity",
       "strategy": "futures_bb_mean_reversion",
@@ -56,13 +78,13 @@
       ]
     },
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-05-18_1352",
+      "id": "cta_commodity_momentum_term::SI=F::2026-05-18_1517",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
       "direction": "LONG",
       "issues": [
-        "SL distance 10.2% exceeds commodity max 10.0%"
+        "SL distance 10.4% exceeds commodity max 10.0%"
       ]
     }
   ],
@@ -94,7 +116,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 42,
-    "commodity_class_count": 18
+    "total_picks": 52,
+    "commodity_class_count": 19
   }
 }
