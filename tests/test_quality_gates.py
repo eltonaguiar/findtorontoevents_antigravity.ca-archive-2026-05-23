@@ -584,6 +584,24 @@ def test_seasonal_factor_rotation_blocked_crypto_only() -> None:
     assert is_strategy_blocked("seasonal_factor_rotation", "EQUITY") is False
     assert is_strategy_blocked("seasonal_factor_rotation", "COMMODITY") is False
 
+
+def test_quan_engine_position_blocked_crypto_only() -> None:
+    """quan_engine_position CRYPTO: WR=0%, n=26, all TAOUSDT (CZ session autopsy).
+    Source quan_engine partially blocked (scalp); position sub-strategy has same failure.
+    Scoped to CRYPTO only."""
+    assert is_strategy_blocked("quan_engine_position", "CRYPTO") is True
+    assert is_strategy_blocked("quan_engine_position", "EQUITY") is False
+    assert is_strategy_blocked("quan_engine_position", "COMMODITY") is False
+
+
+def test_ml_enhanced_injusdt_15m_blocked_crypto_only() -> None:
+    """ml_enhanced_INJUSDT_15m_D_ensemble_stack CRYPTO: SHORT WR=4%, n=26.
+    All 26 picks are SHORT; 1d_B_lightgbm variant (WR=96% LONG) is unaffected.
+    15m timeframe failure — M-028 quarantine target. Scoped to CRYPTO only."""
+    assert is_strategy_blocked("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "EQUITY") is False
+    assert is_strategy_blocked("ml_enhanced_INJUSDT_1d_B_lightgbm", "CRYPTO") is False  # different variant, keep
+
 # ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
 #
 # Helper that canonicalizes closed-pick exit_reason strings into one of:

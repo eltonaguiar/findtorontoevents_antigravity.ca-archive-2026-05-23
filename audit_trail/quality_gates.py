@@ -2144,6 +2144,19 @@ BLOCKED_STRATEGIES = {
     # all failing). No viable mutation path. Source: nextgen_strategies.py generates;
     # auto_tuner 2026-03-xx first flagged; pf_registry 2026-05-18 confirmed negative.
     ("seasonal_factor_rotation", "CRYPTO"),
+    # 2026-05-18: quan_engine_position CRYPTO — WR=0%, n=26, all TAOUSDT.
+    # Source: quan_engine (same source as quan_engine_scalp, already blocked).
+    # All 26 closed picks on TAOUSDT are losses; no winning segment possible
+    # (single symbol, source system already in BLOCKED_SOURCE_SYSTEMS via scalp).
+    # Scoped to CRYPTO only. Session CZ autopsy from closed_picks.json.
+    ("quan_engine_position", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_INJUSDT_15m_D_ensemble_stack CRYPTO — SHORT WR=4%, n=26.
+    # All 26 picks are SHORT direction; no LONG picks. Contrast with 1d_B_lightgbm
+    # variant which has WR=96% LONG n=28 — this is a 15m timeframe failure, not an
+    # INJUSDT failure. M-028 (15m quarantine gate) targets this class.
+    # Blocking specifically to prevent the 4% SHORT drag while 1d variant earns.
+    # Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "CRYPTO"),
 }
 
 
