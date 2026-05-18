@@ -1997,9 +1997,11 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     "RENDERUSDT": "2026-08-01",  # blocked 2026-04-15; AU audit WR=31.1%/PF=0.40 (n=45) — below criteria. Quarterly re-review.
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
-    "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
-                              # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
-                              # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
+    "IMXUSDT": "2026-06-06",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
+                              # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d (MySQL data).
+                              # 2026-05-23 review: extended — MySQL table missing (Q-001 sync 2026-05-24).
+                              # Unblock: 1 more resolved trade + Wilson LB >45%. See claude_ml_moderate_mut
+                              # per-strategy block (WR=12% on that strategy, keep separate block).
     # Stage SHADOW — n>=10, WR>=50%, PF>=1.3 (needs n>=20 for PROBATION)
     "DYDXUSDT": "2026-06-30",  # CRYPTO: DATA ARTIFACT — DO NOT PROMOTE (2026-05-17 AU audit).
                                # n=33 in closed_picks; ALL from source_system='?' (unknown source).
