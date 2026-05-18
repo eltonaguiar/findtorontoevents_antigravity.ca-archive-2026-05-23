@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CLOSED = ROOT / "alpha_engine" / "data" / "closed_picks.json"
+PF_REGISTRY = ROOT / "audit_dashboard" / "data" / "pf_registry.json"
 
 SCORE_FIELDS = ("confidence", "elite_score", "ml_score", "ml_composite_score",
                 "method_a_score", "forward_wr", "risk_reward")
@@ -41,11 +42,56 @@ EFF_MIN = 0.30           # standardised gap below which a window carries no sign
 MIN_WINDOW_N = 80        # a window with fewer resolved picks is not scored
 MIN_STABLE_WINDOWS = 3   # qualifying windows that must agree (eff>=EFF_MIN, same sign)
 
+# Confidence values >1.0 are a percent-as-integer encoding bug; exclude them so
+# corrupted rows do not poison the scorer.
+_CONFIDENCE_MAX = 1.0
+
+
+def _load_one(path: Path) -> list[dict]:
+    """Load picks from one closed_picks file; return [] on any error."""
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        picks = d if isinstance(d, list) else d.get(
+            "picks", d.get("closed", d.get("trades", [])))
+        if not isinstance(picks, list):
+            return []
+        return [p for p in picks if isinstance(p, dict)]
+    except Exception:
+        return []
+
 
 def _load() -> list[dict]:
-    d = json.loads(CLOSED.read_text(encoding="utf-8"))
-    picks = d if isinstance(d, list) else d.get("picks", d.get("closed", []))
-    return [p for p in picks if isinstance(p, dict)]
+    """Load resolved picks from all pf_registry source files (canonical view).
+
+    Falls back to the single CLOSED file if pf_registry is absent.
+    Confidence values >1.0 are stripped (percent-as-integer encoding bug).
+    """
+    all_picks: list[dict] = []
+    if PF_REGISTRY.exists():
+        try:
+            reg = json.loads(PF_REGISTRY.read_text(encoding="utf-8"))
+            for sf in reg.get("source_files", []):
+                fpath = ROOT / sf["file"]
+                if fpath.exists():
+                    all_picks.extend(_load_one(fpath))
+        except Exception:
+            pass
+    if not all_picks:
+        all_picks = _load_one(CLOSED)
+
+    # Strip corrupted confidence values (percent-as-integer: 15–78 observed)
+    cleaned: list[dict] = []
+    for p in all_picks:
+        c = p.get("confidence")
+        if c is not None:
+            try:
+                if float(c) > _CONFIDENCE_MAX:
+                    p = dict(p)
+                    del p["confidence"]
+            except (TypeError, ValueError):
+                pass
+        cleaned.append(p)
+    return cleaned
 
 
 def _rdate(p: dict) -> str:
