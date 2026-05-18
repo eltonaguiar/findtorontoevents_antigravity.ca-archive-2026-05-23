@@ -7645,12 +7645,14 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     # on 2026-05-18 — above the 40% cap. PBO is invalid when a single symbol
     # dominates (single-name autocorrelation). Gate checks CLOSED + ACTIVE
     # COMMODITY picks from the last 7 days; blocks new CT=F if share > 40%.
-    # Shadow default (COMMODITY_CTF_WEEKLY_CAP=shadow|0). Enforce=1 to block.
-    # Kill: COMMODITY_CTF_WEEKLY_CAP=off. Fail-open.
+    # Enforce-by-default (COMMODITY_CTF_WEEKLY_CAP=1). Promoted from shadow 2026-05-18:
+    # CT=F at 46.2% blocks PBO computation (single-name autocorrelation). Required for
+    # COMMODITY MONEY_READY path (M-005 PBO gate). Kill: COMMODITY_CTF_WEEKLY_CAP=off.
+    # Downgrade to shadow: COMMODITY_CTF_WEEKLY_CAP=shadow. Fail-open.
     if str(pick.get("asset_class", "") or "").upper() == "COMMODITY":
         try:
             import os as _os_m002
-            _m002_mode = _os_m002.environ.get("COMMODITY_CTF_WEEKLY_CAP", "shadow").lower()
+            _m002_mode = _os_m002.environ.get("COMMODITY_CTF_WEEKLY_CAP", "1").lower()
             if _m002_mode not in ("off", "0", "disabled"):
                 _m002_sym = str(pick.get("symbol", "") or "").upper().strip()
                 if _m002_sym == "CT=F":
