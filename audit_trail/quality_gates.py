@@ -6159,6 +6159,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             if not _mag_ok:
                 logger.info("Pick rejected: %s (symbol=%s)", _mag_reason, pick.get("symbol", "?"))
                 pick["_hf_quality_gate_reason"] = "magnitude_implausible"
+                try:
+                    if _pll_tracer_m110 and _pll_pick_id_m110:
+                        _pll_tracer_m110.log_filter(_pll_pick_id_m110, "magnitude_sanity", f"magnitude_implausible:{_mag_reason}", rule_id="RULE-SANITY", pick_values={"symbol": symbol})
+                except Exception:
+                    pass
                 return False
     except Exception:
         pass  # fail-open: never block picks on magnitude-gate error
@@ -6823,6 +6828,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     _short_block_reason = _crypto_short_gate_block_reason(pick)
     if _short_block_reason is not None:
         logger.debug("Pick rejected: %s (%s)", _short_block_reason, symbol)
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", f"crypto_short:{_short_block_reason}", rule_id="RULE-REGIME", pick_values={"symbol": symbol, "direction": pick.get("direction")})
+        except Exception:
+            pass
         return False
 
     # ── Concept-drift auto-pause gate (P0 2026-05-14) ──
@@ -6832,6 +6842,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     _drift_reason = _passes_drift_auto_pause_gate(pick)
     if _drift_reason is not None:
         logger.debug("Pick rejected by drift gate: %s (%s)", _drift_reason, symbol)
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "drift_gate", f"drift_auto_pause:{_drift_reason}", rule_id="RULE-REGIME", pick_values={"symbol": symbol, "asset_class": pick.get("asset_class")})
+        except Exception:
+            pass
         return False
 
     # ── M-016 + M-029: Live-vs-backtest WR drift circuit breaker + dry-run stamp ──
@@ -6841,6 +6856,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
     _bt_wr_drift_reason = _passes_bt_wr_drift_gate(pick)
     if _bt_wr_drift_reason is not None:
         logger.debug("Pick rejected by BT-WR drift gate: %s (%s)", _bt_wr_drift_reason, symbol)
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "bt_wr_drift_gate", f"drift:{_bt_wr_drift_reason}", rule_id="RULE-REGIME", pick_values={"symbol": symbol, "strategy": pick.get("strategy")})
+        except Exception:
+            pass
         return False
     elif os.environ.get("BT_WR_DRIFT_DRY_RUN", "0") not in ("0", "false", "FALSE", "False"):
         # M-029: gate is OFF but dry-run is ON — check if pick would be blocked and stamp it
@@ -6861,6 +6881,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         _regime_block = _passes_regime_filter(pick)
         if _regime_block:
             logger.debug("Pick rejected by regime filter: %s (%s)", _regime_block, symbol)
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(_pll_pick_id_m110, "regime_gate", f"regime_filter:{_regime_block}", rule_id="RULE-REGIME", pick_values={"symbol": symbol, "asset_class": pick.get("asset_class")})
+            except Exception:
+                pass
             return False
     except Exception:  # noqa: BLE001 — any error is permissive
         pass
@@ -7180,6 +7205,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             "Pick rejected: wf_verdict=null treated as FAILING (%s %s) — opt-in flag ON",
             symbol, pick.get("strategy", ""),
         )
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "tier_gate", "wf_verdict=null_treated_as_FAILING", rule_id="RULE-TIER", pick_values={"symbol": symbol, "strategy": pick.get("strategy")})
+        except Exception:
+            pass
         return False
 
     # ── Blocker 2 defense-in-depth (2026-04-22): hard-reject EXEMPT_FROM_SAFETY_GATES ──
@@ -7195,6 +7225,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             "Pick rejected: clone_safety_mode=EXEMPT_FROM_SAFETY_GATES (%s %s)",
             symbol, pick.get("strategy", ""),
         )
+        try:
+            if _pll_tracer_m110 and _pll_pick_id_m110:
+                _pll_tracer_m110.log_filter(_pll_pick_id_m110, "clone_safety_mode", "EXEMPT_FROM_SAFETY_GATES", rule_id="RULE-BLOCK", pick_values={"symbol": symbol, "strategy": pick.get("strategy")})
+        except Exception:
+            pass
         return False
 
     # Block specific losing strategies per asset class (2026-04-14)
@@ -7351,6 +7386,11 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                         "Pick rejected: confidence=%.3f in dead zone [%.2f, %.2f) (%s %s)",
                         _dz_conf, _dz_lo, _dz_hi, symbol, pick.get("strategy", ""),
                     )
+                    try:
+                        if _pll_tracer_m110 and _pll_pick_id_m110:
+                            _pll_tracer_m110.log_filter(_pll_pick_id_m110, "confidence_threshold", f"dead_zone:{_dz_conf:.3f}_in[{_dz_lo:.2f},{_dz_hi:.2f})", rule_id="RULE-THRESH", pick_values={"symbol": symbol, "confidence": _dz_conf})
+                    except Exception:
+                        pass
                     return False
 
     # ── Phase 1 time-of-day gate (2026-04-17 deep-dive + 2026-04-21 PR #291 expansion) ──
