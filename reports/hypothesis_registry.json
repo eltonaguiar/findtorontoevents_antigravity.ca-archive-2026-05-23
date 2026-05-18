@@ -739,5 +739,30 @@
         "reproducer": "python tools/h020_cross_exchange_premium_research.py  (uses tools/cache/h020_cross_exchange_cache.json; --refresh-cache to re-fetch)"
       }
     }
+  ],
+  "et1_etf_creation_redemption": [
+    {
+      "id": "H-026",
+      "asset_class": "ETF",
+      "family": "etf_creation_redemption_share_count_flow",
+      "description": "ETF creation/redemption share-count flow signal (proposal ET-1, ranked #1 of 14 in reports/new_strategy_proposals_2026_05_18.md). When an ETF's shares outstanding rises, an Authorized Participant created new units = committed primary-market capital flowing into the basket; a falling share count = redemption = outflow. net_creation_flow(D) = (shares_out(D) - shares_out(D-10)) / shares_out(D-10) — the 10-day AP creation/redemption share-count delta. signal_z = strictly-past rolling 30-observation z-score of the net creation flow. Direction (momentum): z>0 (persistent net creation = institutional inflow) -> LONG; z<0 (persistent net redemption = outflow) -> SHORT. Direction-signed momentum, not contrarian. Tested as a FULL continuous-position cross-sectional book (one resolved record per ETF per day, NO |z| self-selection) over ~20 thematic/sector ETFs (XLK/XLF/XLE/XLV/XLI/XLY/XLP/XLU/XLB/XLRE/SMH/XBI/ITB/KRE/JETS/TAN/ICLN/ARKK/IYR/XOP) — the legitimate H-008/H-014/H-019/H-020 density construction. Broad-market mega-funds excluded (their creation/redemption is mechanical index rebalancing, not a view). Entry strictly D+1 (signal computed from share-count observations strictly before the position date), forward return resolved by the harness.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible() imported UNMODIFIED",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80,
+        "validation": "edge_stability_harness.is_admissible() UNMODIFIED (EFF_MIN / MIN_WINDOW_N / MIN_STABLE_WINDOWS never touched) on the FULL continuous-position resolved series (one record per ETF-day); strictly look-ahead-free (creation-flow z past-only, N-PORT monthly share counts forward-filled strictly-past onto the daily grid, entry D+1); purged + embargoed walk-forward (5-day embargo); PLUS a post-cost gate — net edge must retain >= 60% of gross after a 10bps ETF round-trip (tight spreads). BOTH gates must pass."
+      },
+      "economic_prior": "Creation/redemption is executed by Authorized Participants and large allocators — a revealed institutional-flow signal with no behavioural noise. Persistent net creation into a sector/thematic ETF is a momentum-of-capital signal that may lead the basket. The data is free but scattered across issuer fund pages and N-PORT filings — assembly cost is the only moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
+      "data_source": "FREE only: yfinance (daily ETF close + sharesOutstanding scalar, no key); SEC EDGAR data.sec.gov N-PORT-derived shares-outstanding facts per fund registrant (no key, SEC-UA required); issuer fund pages (SPDR/iShares/Vanguard/Invesco) publish daily shares-outstanding as a documented manual-fetch fallback. No paid feed.",
+      "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT ETF premium/discount to iNAV (proposal ET-2 — a different input). ET-1 is the primary-market share-count delta — a creation/redemption fund-flow input the pick system has never ingested.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "data_sample_lock": null,
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/et1_scaffold_2026_05_18.md. Reproducer: python tools/et1_etf_creation_redemption_research.py"
+    }
   ]
 }
