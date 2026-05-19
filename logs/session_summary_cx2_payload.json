@@ -1,0 +1,42 @@
+{
+  "schema": "session-summary/v1",
+  "agent": "claude-sonnet-4-6-desktop",
+  "session_started_utc": "2026-05-19T04:00:00Z",
+  "session_ended_utc": "2026-05-19T06:55:00Z",
+  "branch_at_end": "main",
+  "commits_this_session": [
+    {"sha": "319291e49e", "subject": "docs(session-CX2): transcript, feedback summary, swarm H-032 validation", "branch": "main", "files": 3},
+    {"sha": "144ec7ef3a", "subject": "feat(H-028): implement Form 4 code-P XML fetch via EDGAR EFTS API", "branch": "main", "files": 2},
+    {"sha": "57d863abf2", "subject": "docs(ring-prompts): OPENROUTER_RING_PROMPTS.MD per-asset-class diagnostic + causal variants", "branch": "main", "files": 1}
+  ],
+  "prs_opened_or_updated": [],
+  "merged_to_main_this_session": ["319291e49e", "144ec7ef3a", "57d863abf2"],
+  "files_written": [
+    "reports/CHAT_TRANSCRIPT_SESSION_CX2_2026-05-19.md",
+    "reports/FEEDBACK_AND_ACTIONS_2026-05-19.md",
+    "tools/swarm/prompts/h032_btc_miner_capitulation_validate.md",
+    "tools/e1_insider_cluster_buy_research.py",
+    "OPENROUTER_RING_PROMPTS.MD"
+  ],
+  "decisions": [
+    "H-028: EDGAR EFTS is correct API (not submissions API). Code works; meme-stock universe has no code-P purchases. Verdict: UNTESTED-DATA-GAP.",
+    "H-032 BTC Miner Capitulation: Swarm PRE-REGISTER WITH CAVEAT. 14-day harness window incompatible — signal fires 4-5x in BTC history. Needs 30-60 day window.",
+    "OPENROUTER_RING_PROMPTS.MD: 646 lines with base ring prompt + 6 causal variants + 7 per-class diagnostic prompts + action plan"
+  ],
+  "open_questions": [
+    "H-032: Should walk-forward harness use 30-day windows for slow-frequency signals (miner capitulation fires 18-24mo)?",
+    "H-028v2: needs M-107 pre-reg with Russell-2000-style universe — user approval required",
+    "H-027: EIA_API_KEY needed for CO-1 inventory surprise — NOT in env backup",
+    "H-021: Re-run ~2026-05-26 (COT small-spec at 2/3 windows, eff 1.48/1.21)"
+  ],
+  "follow_ups_for_other_agents": [
+    {"to": "all", "ask": "Run 7 per-class diagnostic prompts from OPENROUTER_RING_PROMPTS.MD via swarm ring to identify root-cause failures per class.", "priority": "P1"},
+    {"to": "all", "ask": "H-021 COT small-spec: re-run harness ~2026-05-26 to check window 3.", "priority": "P2"}
+  ],
+  "files_to_check": [
+    "OPENROUTER_RING_PROMPTS.MD",
+    "reports/FEEDBACK_AND_ACTIONS_2026-05-19.md",
+    "reports/hypothesis_registry.json",
+    "tools/swarm/prompts/h032_btc_miner_capitulation_validate.md"
+  ]
+}
