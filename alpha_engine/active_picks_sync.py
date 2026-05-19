@@ -253,7 +253,18 @@ def fetch_live_prices(symbols: list[str], asset_class: str) -> dict[str, float]:
             except Exception:
                 continue
     else:
-        # yfinance batch
+        # yfinance batch.
+        # FIX (2026-05-19, 4-AI consensus Grok+deepseek+xai+kilo): the prior
+        # `yf.Tickers(" ".join(symbols)).history()` pattern was the root cause of
+        # the pervasive `no_price` rate (multi_asset 35/35, stocks_competition
+        # 123/124 etc.). For a multi-symbol request yfinance returns a
+        # MultiIndex-column DataFrame, so the guard `"Close" in data.columns`
+        # is False and EVERY symbol silently falls through to no_price.
+        # `yf.download(..., group_by="ticker")` returns a stable per-ticker
+        # MultiIndex (sym, "Close") that we can read deterministically; the
+        # single-symbol case returns a flat-column frame. Symbols are kept in
+        # their canonical write-time form (EURUSD=X / ES=F) — that IS the form
+        # yfinance expects; stripping the suffix would break the fetch.
         try:
             import yfinance as yf
         except ImportError:
@@ -261,16 +272,31 @@ def fetch_live_prices(symbols: list[str], asset_class: str) -> dict[str, float]:
                   f"{asset_class}", file=sys.stderr)
             return prices
         try:
-            t = yf.Tickers(" ".join(symbols))
-            data = t.history(period="1d", interval="1m")
-            if hasattr(data, "columns") and "Close" in getattr(data, "columns", []):
-                for sym in symbols:
-                    try:
-                        closes = data["Close"][sym].dropna()
-                        if len(closes):
-                            prices[sym] = float(closes.iloc[-1])
-                    except Exception:
-                        continue
+            data = yf.download(
+                tickers=" ".join(symbols),
+                period="1d",
+                interval="1m",
+                group_by="ticker",
+                auto_adjust=False,
+                prepost=False,
+                threads=True,
+                progress=False,
+            )
+            if data is None or getattr(data, "empty", True):
+                raise ValueError("yf.download returned empty data")
+            for sym in symbols:
+                try:
+                    if len(symbols) == 1:
+                        # single-symbol download -> flat-column frame
+                        closes = data["Close"].dropna()
+                    else:
+                        # multi-symbol -> per-ticker MultiIndex (sym, field)
+                        closes = data[sym]["Close"].dropna()
+                    if len(closes):
+                        prices[sym] = float(closes.iloc[-1])
+                except Exception:
+                    # one bad symbol must not poison the rest
+                    continue
         except Exception as e:
             print(f"# yfinance batch fetch failed: {e}", file=sys.stderr)
 
