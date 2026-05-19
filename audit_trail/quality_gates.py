@@ -1514,11 +1514,15 @@ DIRECTION_SPECIFIC_LOSERS = {
 }
 
 # Energy stocks consistently lose — block from equity portfolios
-# CVX PROBATION 2026-05-16: post-block n=12, WR=75.0%, PF=3.48. Promoted to PROBATION.
-#   Review date 2026-07-01 — if n>=20 and WR>=60% and PF>=1.5, full unblock.
-#   CVX removed from block set; XLE/XOM retained (still unproven post-goldmine).
-# XOM review 2026-07-01: n=15, WR=60%, PF=1.33 — keep blocked until n>=20 and PF>=1.5.
-EQUITY_BLOCKED_SYMBOLS = {"XLE", "XOM"}  # CVX promoted to PROBATION 2026-05-16
+# CVX SHADOW 2026-05-16: post-block n=12, WR=75.0%, PF=3.48 (MySQL). Removed from EQUITY_BLOCKED_SYMBOLS.
+#   Tracking continues in PENDING_UNBLOCK_REVIEW (SHADOW stage — no live picks until n>=20).
+#   The prior comment said "promoted to PROBATION" — this was incorrect. CVX is SHADOW (n<20).
+#   Review date 2026-07-01 — if MySQL confirms n>=20, WR>=52%, PF>=1.3: promote to PROBATION_STATUS.
+#   See audit_trail/symbol_reviews/CVX_review_20260519.json for full audit trail.
+# XOM review 2026-07-01: n=15, WR=60%, PF=1.33 (MySQL) — keep blocked until n>=20 and PF>=1.5.
+#   PENDING_UNBLOCK_REVIEW updated from 2026-05-30 to 2026-07-01 per 2026-05-19 audit.
+#   See audit_trail/symbol_reviews/XOM_review_20260519.json.
+EQUITY_BLOCKED_SYMBOLS = {"XLE", "XOM"}  # CVX removed 2026-05-16 (SHADOW in PENDING_UNBLOCK_REVIEW)
 
 # Per Phase 2-C FOREX panel (6/7 unanimous, 2026-04-29):
 # JPY-cross pairs (CADJPY/EURJPY/NZDJPY/GBPJPY/AUDJPY) BUY-direction picks
@@ -1990,7 +1994,7 @@ PROBATION_STATUS: Dict[str, Dict[str, Any]] = {
 # reports/edge_improvement_analysis_20260516.md §3 before any change to BLOCKED_SYMBOLS.
 # Format: symbol -> ISO date when review is due (or overdue).
 # Dashboard generator can surface these as "due for review" cards.
-# Unblock criteria: n≥30 post-block, WR≥52% (Wilson 95% LB≥45%), PF≥1.20 (bootstrap
+# Unblock criteria: n≥30 post-block, WR≥52% (Wilson 95% LB≥45%), PF≥1.50 (bootstrap
 # 2.5th-pct CI>1.0), MDD≤25%, 7d trailing slope positive, regime-safe, gates-pass,
 # documented in updates/YYYY-MM-DD-symbol-rehab-<SYMBOL>.md.
 PENDING_UNBLOCK_REVIEW: dict[str, str] = {
@@ -2013,13 +2017,19 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
                                # avg_win=+0.02%, avg_loss=-0.02% — near-zero PnL, not real trading edge.
                                # WR=90.9%/PF=11.33 are arithmetic artifacts of tiny PnL values, not alpha.
                                # Remains blocked. Re-review only if source_system='?' entries are traced.
-    "TRXUSDT":  "2026-05-30",  # CRYPTO: post n=24, WR 50.0%, PF 2.42 — SHADOW. Was -10,064% PnL
-                               # (2026-04-02 block). Recovery in post-block data warrants monitoring.
-                               # Do NOT promote without verifying data quality (prior PnL was a bug).
-    "CVX":      "2026-05-30",  # EQUITY: post n=12, WR 75.0%, PF 3.48 — SHADOW.
-                               # Blocked in EQUITY_BLOCKED_SYMBOLS. Strong recovery; needs n>=20.
-    "XOM":      "2026-05-30",  # EQUITY: post n=15, WR 60.0%, PF 1.33 — SHADOW (weak PF).
-                               # Borderline — PF barely above threshold. Watch for n>=20 + PF>=1.5.
+    "TRXUSDT":  "2026-06-30",  # CRYPTO: post n=24, WR 50.0%, PF 2.42 — SHADOW (MySQL). Was -10,064% PnL
+                               # (2026-04-02 block). Local closed_picks.json shows n=276 all-time WR=46%/PF=0.79
+                               # and post-block n=19 WR=15.8% — below SHADOW thresholds. MySQL verification
+                               # required before any promotion. Date extended from 2026-05-30 (2026-05-19 audit).
+                               # See audit_trail/symbol_reviews/TRXUSDT_review_20260519.json.
+    "CVX":      "2026-07-01",  # EQUITY: post n=12, WR 75.0%, PF 3.48 — SHADOW (MySQL). NOT in
+                               # EQUITY_BLOCKED_SYMBOLS (removed 2026-05-16). Local data n=4, WR=25%, PF=0.32.
+                               # Date extended from 2026-05-30 (2026-05-19 audit). Needs MySQL confirmation
+                               # of n>=20 before PROBATION. See audit_trail/symbol_reviews/CVX_review_20260519.json.
+    "XOM":      "2026-07-01",  # EQUITY: post n=15, WR 60.0%, PF 1.33 — SHADOW (weak PF, MySQL). Still in
+                               # EQUITY_BLOCKED_SYMBOLS. Zero picks in local closed_picks.json.
+                               # Date aligned from 2026-05-30 to 2026-07-01 per comment at line ~1520.
+                               # Keep blocked until n>=20 + PF>=1.5. See audit_trail/symbol_reviews/XOM_review_20260519.json.
 }
 
 # ── COT_DEDUP_SYSTEMS / COT_DEDUP_WINDOW_HOURS (PR-#994, 2026-05-15) ──
