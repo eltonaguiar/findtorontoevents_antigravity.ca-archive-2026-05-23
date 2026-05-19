@@ -303,3 +303,41 @@ Secret Scan M-043 carried forward as resolved (superseded by clean Gitleaks on P
 **Most recently merged PR:** #1247 ("feat(ai): model grill sequential + API roster", merged 2026-05-19T12:31:15Z — **CI failure on test (3.11) at merge time, ~1h 34min unresolved at 14:05Z**).
 
 ---
+
+## 15:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-filtered (only fires on `paper_trading/**`, `alpha_engine/**`, `tests/**`, `requirements.txt`, `ci-tests.yml`). All commits to main since the PR #1247 merge at 12:31Z carry `[skip ci]` — no new CI Tests runs triggered. Last known CI Tests run: PR #1247 head (run #26097255077, triggered 12:30:30Z) — `test (3.11)` **FAILURE** (12:37:30Z), `test (3.12)` **cancelled**. This breakage merged into main at 12:31:15Z and is **~2h 37min unresolved** at 15:06Z. Gate status: **YELLOW** — latent breakage on main; next code-qualifying push will expose the failure.
+
+**⚠ CRITICAL NOTE (carried from 13:00Z) — PR #1247 merged with CI failure:** "feat(ai): model grill sequential + API roster" was merged to main at **12:31:15Z** while CI Tests run #26097255077 was in progress. `test (3.11)` completed **failure** at 12:37:30Z (6 min post-merge). No remediation commit has landed as of 15:06Z (all subsequent commits carry `[skip ci]`). Failure run: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26097255077
+
+**Chronic workflows:** none (carry-forward from 05:00Z guardian scan: `chronic_cancel_workflows_count: 0`; per-workflow queries unavailable in MCP-only environment — no new evidence of chronic cancellations at 15:00Z)
+
+**Operational failures (≥5 unresolved from 14:00Z scan — resolution unverifiable via MCP):**
+
+| Workflow | Run # | Failed at | Age at 15:06Z | URL |
+|---|---|---|---|---|
+| Check Streamer Live Status | #2281 | 05:20Z | ~9.8h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26077901771 |
+| Gate Config Emit | #60 | 03:48Z | ~11.3h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26074988945 |
+| ALPHA ENGINE - Adaptive Trust Tuner | #158 | 01:19Z | ~13.8h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26070262102 |
+| DB Freshness Guardian | #13 | 01:10Z | ~13.9h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26069984624 |
+| Strategy Health Monitor | #452 | 00:23Z | ~14.7h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26068405857 |
+
+Secret Scan M-043 carried forward as resolved (superseded by clean Gitleaks on PRs #1244–#1254 — most recently PR #1254 at ~14:22Z).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | Checks | Classification | Action |
+|---|---|---|---|---|
+| #1254 | audit: 14Z hourly — FINDING-17 HOLD (cftc_cot n=18), FINDING-15 to 3-AI queue | 3/3 success (Gitleaks, scan, pwd-grep ~14:22Z); 0 CI Tests runs | GREEN | Mergeable; no code changes, CI Tests not triggered |
+
+**Action required:**
+1. **URGENT (~2h 37min stale)** — Operator must investigate `test (3.11)` failure from PR #1247 run #26097255077 and push a remediation commit to main. PR #1247 touched `alpha_engine/` and `tests/` — the next CI-qualifying push to main will surface a confirmed public CI failure.
+2. Operator should manually re-run the 5 unresolved operational workflow failures above (guardian bot re-run blocked by 403 since 05:00Z; Strategy Health Monitor now ~14.7h old with no retry — critical escalation overdue).
+
+**Status change vs prior hour:** DEGRADED → DEGRADED (verdict unchanged; PR #1253 merged at 14:12Z — 13Z audit, security checks green; PR #1254 now open and green; critical note on PR #1247 main breakage carried forward from 13:00Z; chronic list unchanged). No commit per step-5 policy (verdict + chronic list unchanged).
+
+**Most recently merged PR:** #1253 ("audit: 13Z hourly — FINDING-16 resolved, FINDING-17 new (cftc_cot_commercial_signal n=18)", merged 2026-05-19T14:12:10Z).
+
+---
