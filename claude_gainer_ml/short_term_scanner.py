@@ -1051,11 +1051,17 @@ def save_picks_json(picks, run_id, scan_time):
     # Active picks (current scan only)
     active_data = []
     for p in picks:
+        # confidence is computed on a 0-95 percent scale internally; the
+        # canonical pick schema (and edge-stability harness) expect 0-1. Emit
+        # /100 so closed_picks ledgers do not store percent-as-integer (#1241).
+        _conf = p["confidence"]
+        if _conf is not None and _conf > 1.0:
+            _conf = _conf / 100.0
         active_data.append({
             "symbol": p["symbol"],
             "direction": p["direction"],
             "strategy": f"st_{p['strategy']}",
-            "confidence": round(p["confidence"], 2),
+            "confidence": round(_conf, 4),
             "entry_price": p["entry_price"],
             "reason": p["reason"],
             "sl_price": p["sl_price"],
