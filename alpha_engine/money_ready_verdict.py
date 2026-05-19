@@ -38,11 +38,14 @@ from typing import Any
 
 import numpy as np
 
-# P1/#7 — Net-of-cost slippage promotion gate.
-# Default shadow (OFF): stamps `_slippage_recommend` on verdicts that would be
-# downgraded by this gate.  Set SLIPPAGE_PROMOTION_GATE_ENABLED=1 to enforce.
+# P1/#7 — Net-of-cost slippage / expectancy promotion gate.
+# ENFORCED by default (2026-05-19, swarm-settled Q1 verdict): the net-of-slippage
+# expectancy gate is now the real money-ready promotion gate — a negative
+# expectancy hard-downgrades MONEY_READY -> NOT_READY. Set
+# SLIPPAGE_PROMOTION_GATE_ENABLED=0 to disable. Monotone-conservative: only ever
+# downgrades, never promotes.
 _SLIPPAGE_GATE_ENABLED: bool = (
-    os.environ.get("SLIPPAGE_PROMOTION_GATE_ENABLED", "0").strip().lower()
+    os.environ.get("SLIPPAGE_PROMOTION_GATE_ENABLED", "1").strip().lower()
     in ("1", "true", "yes", "on")
 )
 
@@ -125,7 +128,9 @@ def _canonical_pipeline():
 
 # Tier-2 floors per PERFORMANCE_CHARTER.md
 MIN_N_CLASS = 50          # minimum resolved picks for a class verdict
-MIN_WR = 0.55             # win-rate floor (default — COMMODITY/FOREX/FUTURES/ETF/BOND)
+MIN_WR = 0.55             # win-rate floor (default fallback only — all real asset
+                          # classes now have an explicit lower per-class sanity
+                          # floor in CLASS_WR_FLOORS below)
 MIN_PF = 1.5              # profit-factor floor
 DSR_THRESHOLD = 0.95      # DSR probability threshold
 PBO_THRESHOLD = 0.55      # PBO ≤ threshold means edge likely real (low overfit prob)
@@ -162,11 +167,25 @@ SLIPPAGE_BPS: dict[str, float] = {
 }
 DEFAULT_SLIPPAGE_BPS: float = 10.0
 
-# Per-class WR floor for _verdict() — institutional benchmarks vary by asset class.
+# Per-class WR SANITY floor for _verdict() (2026-05-19, swarm-settled Q1 verdict).
+# These are low gross statistical-validity SANITY floors — NOT the promotion gate.
+# A hard 55% WR AND-term structurally under-ranked valid trend/carry sleeves that
+# legitimately win <50% of the time (e.g. COMMODITY trend books). The real
+# money-ready promotion gate is now the net-of-slippage EXPECTANCY gate
+# (_SLIPPAGE_GATE_ENABLED, ENFORCED by default) — WR is demoted to a per-class
+# sanity floor so a pathological low-WR book still cannot sneak through.
+# COMMODITY/FOREX/FUTURES: 40% — trend/carry signature; WR<50% with PF>=1.5 is the
+#   NORMAL payoff profile for CTAs / commodity trend-following (9/9 engine
+#   consensus, reports/multi_engine_institutional_strategies_2026_05_19.md).
+# ETF/BOND: 45%
 # EQUITY: 52% (hedge-fund T2 floor per PERFORMANCE_CHARTER.md)
 # CRYPTO: 50% (high-volume, lower margin strategies — compensated by PF threshold)
-# Default (COMMODITY/FOREX/ETF/BOND/FUTURES): 55% (stricter institutional floor)
 CLASS_WR_FLOORS: dict[str, float] = {
+    "COMMODITY": 0.40,
+    "FOREX": 0.40,
+    "FUTURES": 0.40,
+    "ETF": 0.45,
+    "BOND": 0.45,
     "EQUITY": 0.52,
     "CRYPTO": 0.50,
 }
@@ -347,6 +366,9 @@ def _load_dashboard_health() -> dict[str, dict]:
                     "n": r.get("n", 0),
                     "win_rate": r.get("win_rate_pct") or 0,
                     "pf": r.get("profit_factor") or 0,
+                    # Q2 (2026-05-19): class-level max drawdown persisted in
+                    # pf_registry.json (fraction). None on older registries.
+                    "max_drawdown_pct": r.get("max_drawdown_pct"),
                     "_health_source": "pf_registry",
                 }
             if out:
@@ -649,10 +671,16 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
         if _MDD_GATE_ENFORCE and mdd_cvar_gate_ok is False:
             return "NOT_READY"
         return "MONEY_READY"
-    elif wr_ok or pf_ok:
-        return "WATCH"
-    else:
+    # A profit factor below 1.0 means the book loses money gross — never WATCH.
+    # (2026-05-19 Q1 follow-up: lowering the per-class WR sanity floor lets a
+    # money-losing class such as FOREX PF 0.27 satisfy wr_ok and fall into the
+    # `wr_ok or pf_ok` WATCH branch alongside a profitable near-miss like
+    # EQUITY PF 1.41. PF<1.0 must hard-route to NOT_READY regardless of WR.)
+    if pf < 1.0:
         return "NOT_READY"
+    if wr_ok or pf_ok:
+        return "WATCH"
+    return "NOT_READY"
 
 
 def _expectancy_gate(wr: float, avg_win: float, avg_loss: float,
@@ -707,8 +735,17 @@ def _rolling_mdd(returns: list[float]) -> float:
     return max_dd
 
 
-def _mdd_cvar_gate(returns: list[float], asset_class: str) -> dict[str, Any]:
+def _mdd_cvar_gate(returns: list[float], asset_class: str,
+                   registry_mdd: float | None = None) -> dict[str, Any]:
     """I-3 tail-risk gate: MDD ≤ 20% + CVaR-95% < 10%.
+
+    Q2 (2026-05-19): when `registry_mdd` is supplied (the persisted
+    `max_drawdown_pct` from pf_registry.json::by_asset_class_policy_clean_net,
+    a fraction), it is PREFERRED for the MDD leg over the ephemeral
+    `_rolling_mdd(returns)` recompute — the registry value is computed from the
+    canonical deduped policy-clean net series and is the single source of
+    truth. The recompute remains the fallback for old registry files that
+    predate the key (registry_mdd is None).
 
     Returns a dict with keys:
         mdd (float): max drawdown fraction (0.20 = 20%)
@@ -716,12 +753,19 @@ def _mdd_cvar_gate(returns: list[float], asset_class: str) -> dict[str, Any]:
         cvar_95 (float): CVaR at 95% as a percentage (negative = loss)
         cvar_ok (bool|None): True if |cvar_95| < CVAR_GATE_THRESHOLD_PCT; None if n < 10
         gate_ok (bool|None): True if both mdd_ok and cvar_ok are True
+        mdd_source (str): "registry" or "recompute" — which MDD was used
     """
     MIN_N_RISK = 10  # below this, skip the gate (insufficient data)
     if len(returns) < MIN_N_RISK:
-        return {"mdd": None, "mdd_ok": None, "cvar_95": None, "cvar_ok": None, "gate_ok": None}
+        return {"mdd": None, "mdd_ok": None, "cvar_95": None, "cvar_ok": None,
+                "gate_ok": None, "mdd_source": None}
 
-    mdd = _rolling_mdd(returns)
+    if registry_mdd is not None:
+        mdd = float(registry_mdd)
+        mdd_source = "registry"
+    else:
+        mdd = _rolling_mdd(returns)
+        mdd_source = "recompute"
     mdd_ok = mdd <= MDD_GATE_THRESHOLD
 
     # CVaR-95%: expected loss in the worst 5% of outcomes
@@ -737,6 +781,7 @@ def _mdd_cvar_gate(returns: list[float], asset_class: str) -> dict[str, Any]:
         "cvar_95": round(cvar_95_pct, 4),
         "cvar_ok": cvar_ok,
         "gate_ok": mdd_ok and cvar_ok,
+        "mdd_source": mdd_source,
     }
 
 
@@ -806,7 +851,11 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
         top_symbol_share = stats.get("top_symbol_share", 0.0)
         avg_win = stats.get("avg_win", 0.0)
         avg_loss = stats.get("avg_loss", 0.0)
-        mdd_cvar = _mdd_cvar_gate(returns, asset_class=ac)
+        # Q2 (2026-05-19): prefer the persisted class-level MDD from
+        # pf_registry.json over the ephemeral _rolling_mdd recompute.
+        _registry_mdd = (dash_health.get(ac) or {}).get("max_drawdown_pct")
+        mdd_cvar = _mdd_cvar_gate(returns, asset_class=ac,
+                                  registry_mdd=_registry_mdd)
         verdict = _verdict(n, wr, pf, dsr, pbo, spa, asset_class=ac,
                            top_symbol_share=top_symbol_share,
                            avg_win=avg_win, avg_loss=avg_loss,
@@ -903,7 +952,13 @@ def print_report(results: dict[str, dict]) -> None:
 
     print("\n## Gate Thresholds")
     print(f"- n_ok: ≥{MIN_N_CLASS} resolved picks")
-    print(f"- wr_ok: ≥{MIN_WR:.0%}")
+    _wr_floors = ", ".join(
+        f"{k} {v:.0%}" for k, v in sorted(CLASS_WR_FLOORS.items())
+    )
+    print(f"- wr_ok: per-class SANITY floor (gross statistical-validity check, "
+          f"not the promotion gate): {_wr_floors}; default {MIN_WR:.0%}")
+    print(f"- expectancy_ok: net-of-slippage expectancy E > 0 — the real "
+          f"money-ready promotion gate ({'ENFORCED' if _SLIPPAGE_GATE_ENABLED else 'shadow/OFF'})")
     print(f"- pf_ok: ≥{MIN_PF}")
     print(f"- DSR: probability ≥{DSR_THRESHOLD}")
     print(f"- PBO: overfit probability ≤{PBO_THRESHOLD}")

@@ -25,7 +25,14 @@
 
 **Import GGUF:** `python tools/ollama_import_gguf.py --import-all` (Modelfile + blob path, no LM Studio).
 
-## Benchmark log
+## Sequential grill rule (2026-05-19)
+
+**One model at a time.** Use `python tools/model_grill_sequential.py` (file lock + `ollama stop` between locals).  
+Do **not** run parallel Ollama or parallel API grills — contention causes false FAILs.
+
+**Roster refresh:** `python tools/api_model_roster.py --probe all` → `config/api_model_roster.json`
+
+## Benchmark log (local throughput)
 
 | Date (UTC) | Model | Backend | VRAM mode | Prompt | Elapsed (s) | OK | Chars | Notes |
 |------------|-------|---------|-----------|--------|-------------|-----|-------|-------|
@@ -201,6 +208,14 @@
 
 | 2026-05-19 | qwen3:14b | ollama | 100% CPU | cpu-only | 311.25 | Y | 193 | large 5.18 tok/s |
 
+| 2026-05-19 | mixtral:8x7b-instruct-v0.1-q4_K_M | ollama | 69%/31% CPU/GPU | auto | 146.31 | Y | 1782 | giant 6.72 tok/s |
+
+| 2026-05-19 | llama3.3:70b-instruct-q3_K_M | ollama | 71%/29% CPU/GPU | auto | 608.91 | Y | 2041 | giant 0.91 tok/s |
+
+| 2026-05-19 | qwen3:32b | ollama | 50%/50% CPU/GPU | auto | 103.92 | N | 0 | giant 4.28 tok/s |
+
+| 2026-05-19 | qwen3:32b | ollama | 100% GPU | gpu99-ctx2k | 755.66 | N | 0 | giant 0.54 tok/s |
+
 *Add rows after each `python tools/local_gguf_ollama_consult.py` or `local_gguf_consult.py` (LM Studio) run.*
 
 ## Recommended stack (May 2026)
@@ -227,3 +242,14 @@ python tools/ai_consult_orchestrator.py --phase 3
 - Do **not** use `FROM F:\...\library-*.gguf` when the file is a **broken symlink** — use resolved blob path (see `tools/ollama_import_gguf.py`).
 - Error `invalid model name` often means **missing blob**, not bad tag. Run `--scan` first.
 - Modelfiles saved under `swarm_runs/ollama-modelfiles/`.
+
+
+## Cloud + local intelligence log
+| 2026-05-19 | inclusionai/ring-2.6-1t | api | cloud | harvest | 19.26 | Y | 2546 | intel=3 | sequential grill |
+| 2026-05-19 | openrouter/free | api | cloud | harvest | 32.48 | Y | 5768 | intel=4 | sequential grill |
+| 2026-05-19 | deepseek-chat | api | cloud | harvest | 21.39 | Y | 4279 | intel=4 | sequential grill |
+| 2026-05-19 | mercury-2 | api | cloud | harvest | 2.42 | Y | 2580 | intel=4 | sequential grill |
+| 2026-05-19 | grok-3-latest | api | cloud | harvest | 7.06 | Y | 1477 | intel=3 | sequential grill |
+
+| Date | Model | Backend | Tier | Prompt | Elapsed | OK | Chars | Notes |
+|------|-------|---------|------|--------|---------|----|-------|-------|

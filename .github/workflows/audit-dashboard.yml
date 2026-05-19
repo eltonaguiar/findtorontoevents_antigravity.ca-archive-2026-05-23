@@ -3,88 +3,17 @@ name: Unified Audit Dashboard
 'on':
   schedule:
     - cron: '10 * * * *'  # Once per hour at :10 (job takes 30-35min, needs full hour gap)
-  push:
-    branches: [main]
-    paths:
-      # Only trigger on changes to dashboard-related SOURCE CODE, not data files.
-      # Path filtering prevents the cascading queue buildup that caused the
-      # original push trigger removal (every data-file commit re-triggered).
-      #
-      # IMPORTANT: Do NOT use broad globs like audit_trail/** or audit_dashboard/**
-      # here - those match generated data files (dashboard_payload.json, index.html, etc.)
-      # that the workflow itself commits. Removing [skip ci] from the commit message
-      # would then cause infinite trigger loops.
-      - 'audit_dashboard/template.html'
-      - 'audit_dashboard/dashboard_enhancements.js'
-      - 'audit_dashboard/blueprint_generator.py'
-      - 'audit_dashboard/merge_ai_challenge_picks.py'
-      - 'audit_trail/dashboard_generator.py'
-      - 'audit_trail/quality_gates.py'
-      - 'audit_trail/quality_monitor.py'
-      - 'audit_trail/check_asset_quality_gate.py'
-      - 'audit_trail/universal_pick_resolver.py'
-      - 'audit_trail/fetch_stock_prices.py'
-      - 'cross_aggregation/timeframe_classifier.py'
-      - 'alpha_engine/config.py'
-      - 'alpha_engine/production_scanner.py'
-      - 'alpha_engine/antigravity_strategies.py'
-      - 'alpha_engine/scanner.py'
-      - 'alpha_engine/forward_validator.py'
-      - 'alpha_engine/score_booster.py'
-      - 'alpha_engine/hyrotrader_enhanced_scoring.py'
-      - 'alpha_engine/contrarian_consensus.py'
-      - 'alpha_engine/walkforward_validator.py'
-      - 'alpha_engine/regime_flip_detector.py'
-      - 'alpha_engine/regime_position_sizer.py'
-      - 'alpha_engine/strategies/cot_paper_pilot.py'
-      - 'alpha_engine/strategies/crypto_paper_pilot.py'
-      - 'alpha_engine/active_picks_sync.py'
-      - 'tools/top_n_rank_backtest.py'
-      - 'tools/cot_step7_risk_of_ruin_mc.py'
-      - 'tools/ml_gatekeeper_ab_decision.py'
-      - 'tools/effective_n_reporter.py'
-      - 'baby_strategies/**'
-      - 'tools/hyro_quan_bridge.py'
-      - 'tools/hyro_pick_performance_validator.py'
-      - 'tools/hyro_ml_pick_optimizer.py'
-      - 'tools/db_health_check.py'
-      - 'tools/paper_trade_mysql_writer.py'
-      - 'copy_trader_intel/technical_analyzer.py'
-      - 'copy_trader_intel/non_crypto_consensus.py'
-      - 'copy_trader_intel/non_crypto_quality_enhancer.py'
-      # --- Prediction market agents ---
-      - 'copy_trader_intel/polymarket_scraper.py'
-      - 'alpha_engine/polymarket_signals.py'
-      - 'alpha_engine/kalshi_signals.py'
-      - 'alpha_engine/prediction_market_consensus.py'
-      - 'prediction_market_agents/orchestrator.py'
-      # --- Combined confidence strategy ---
-      - 'alpha_engine/combined_confidence_strategy.py'
-      # --- Pre-scanner modules ---
-      - 'alpha_engine/funding_rate_arb.py'
-      - 'alpha_engine/btc_breakout_strategy.py'
-      # --- ML pipeline ---
-      - 'ml_gatekeeper/gatekeeper.py'
-      - 'ml_consensus/consensus.py'
-      - 'tools/ml_metrics_ci_summary.py'
-      # --- Audit & sync ---
-      - 'tools/non_crypto_pick_audit.py'
-      - 'alpha_engine/audit_sync.py'
-      - 'alpha_engine/system_trend_detector.py'
-      - 'alpha_engine/growth_stock_screener.py'
-      - 'tools/stamp_audit_deploy.py'
-      # --- Commit/push helpers ---
-      - '.github/scripts/assert_no_conflict_markers.sh'
-      - '.github/scripts/safe_push.sh'
-      - '.github/scripts/verify_dashboard_publish_consistency.py'
-      # --- Strategy & workflow ---
-      - 'paper_trading/strategies/**'
-      - '.github/workflows/growth-stock-screener-daily.yml'
-      # --- Hyro backtest cron (weekly) ---
-      - '.github/workflows/hyro-backtest-cron.yml'
-      # REMOVED: .github/workflows/audit-dashboard.yml — self-trigger caused
-      # cascading cancellations (editing the workflow queued a new run that bumped
-      # the pending scheduled run). Hourly cron + manual dispatch are sufficient.
+  # 2026-05-19: push trigger REMOVED entirely (4-AI consensus — Grok + swarm
+  # deepseek/xai/kilo). In this storm-commit repo, push-triggered runs piled
+  # into the `dashboard-publish-push` concurrency group faster than the ~35-min
+  # job could drain, so GitHub auto-cancelled the intermediate queued runs
+  # (cancelled runs verified with jobs_executed=0 — never started). That waste
+  # had zero correctness benefit: the hourly cron above already guarantees a
+  # full refresh within the hour, and any merged source-code change is picked
+  # up by the next scheduled run. Need an immediate refresh after a code change?
+  # use `workflow_dispatch` below. Dropping `push:` also lets `concurrency.group`
+  # collapse to a single `dashboard-publish` group and makes the
+  # `github.event_name != 'push'` job-`if` guard always-true (kept harmless).
   workflow_dispatch:
     inputs:
       runner:
@@ -97,19 +26,14 @@ name: Unified Audit Dashboard
           - self-hosted
 
 concurrency:
-  # 2026-04-27: split concurrency by event type so push-triggered runs auto-supersede
-  # each other (eliminating the manual-cancellation toil observed across 7 days /
-  # 15 cancelled runs, all with cancellation_reason=eltonaguiar). Schedule path
-  # keeps queueing — that's what the original 2026-04-X comment was protecting.
-  # Push: when a fresh commit lands while an older push run is mid-flight, the
-  # older one is now killed automatically rather than via manual click. The
-  # [skip ci] guard at line 95 still prevents self-trigger storms from data
-  # commits, so the cron-kill cascade the previous comment warned about is
-  # already mitigated by an orthogonal mechanism.
-  group: dashboard-publish-${{ github.event_name == 'push' && 'push' || 'cron' }}
-  # 2026-05-18: push-storm self-cancellation killed ~14/20 runs mid-flight
-  # (30-35min pipeline + Stage-A active_picks_sync never completed -> Stage B
-  # blocked). cancel-in-progress=false: push runs now QUEUE + finish in order.
+  # 2026-05-19: collapsed to a single group now that the `push:` trigger is
+  # gone (see the `on:` block above). Only `schedule` and `workflow_dispatch`
+  # remain — the prior event-type split (`dashboard-publish-{push|cron}`) and
+  # the cancel-cascade workarounds it carried are no longer needed.
+  # cancel-in-progress=false: scheduled/dispatch runs QUEUE and finish in order
+  # so a long pipeline (30-35min, Stage-A active_picks_sync -> Stage B) is never
+  # cut off mid-flight.
+  group: dashboard-publish
   cancel-in-progress: false
 
 permissions:
@@ -554,6 +478,9 @@ jobs:
           # After 30d accumulation, check WR of 50-54 picks. If WR>52%, lower gate to 50.
           # Rollback: set to "0" or remove this line.
           EQUITY_SHADOW_FLOOR_50: '1'
+          # 2026-05-19 resolver step 3: enforce monotone-conservative shadow gates (downgrade-only).
+          MDD_GATE_ENFORCE: '1'
+          ML_ENHANCED_CRYPTO_QUARANTINE: '1'
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           # M-067: build the canonical PF registry BEFORE the dashboard

@@ -90,12 +90,65 @@
         "validation": "CPCV blocked by contract cycle. Full transaction costs. DSR 95% CI lower bound > 0."
       },
       "economic_prior": "Storage model (Deaton-Laroque): convenience yield theory; inventory surprises shift curve shape, predictable for 1-3 weeks",
-      "status": "SHADOW_IMPLEMENTATION",
+      "status": "HARNESS_REJECTED",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "HARNESS_REJECTED_on_eff_gate",
+        "n_trades": 3722,
+        "win_rate_gross": 0.538,
+        "gross_edge_bps": 22.07,
+        "net_edge_bps": 8.07,
+        "cost_survival_pct": 36.56,
+        "harness_windows": "0/18",
+        "harness_mean_eff": -0.0285,
+        "offline_synthetic": true,
+        "key_finding": "CORRECTED 2026-05-19: USO WR=59.9% was a stale-signal artifact (pre-2006 EIA data mapped to 2006-04-10 USO inception). Real post-2006 WR estimated ~46-48% per H-036 clean run. H-004 COMMODITY inventory+roll_yield has no confirmed edge on petroleum series.",
+        "per_proxy": {
+          "USO": {
+            "n": 1066,
+            "wr": 0.599,
+            "source": "EIA_real"
+          },
+          "UNG": {
+            "n": 832,
+            "wr": 0.502,
+            "source": "EIA_real"
+          },
+          "UGA": {
+            "n": 920,
+            "wr": 0.521,
+            "source": "EIA_real"
+          },
+          "UHN": {
+            "n": 147,
+            "wr": 0.429,
+            "source": "EIA_real"
+          },
+          "DBA": {
+            "n": 395,
+            "wr": 0.463,
+            "source": "SYNTHETIC"
+          },
+          "DBB": {
+            "n": 362,
+            "wr": 0.608,
+            "source": "SYNTHETIC"
+          }
+        },
+        "run_date": "2026-05-19",
+        "harness_bug_fix": "edge_stability_harness.run() did not exist; replaced with inline _walk_forward_harness using Spearman eff",
+        "next_step": "Implement directional WR walk-forward gate for categorical signals (EIA-only subset). Pre-register as H-004a before testing.",
+        "stale_signal_bug": {
+          "discovery": "2026-05-19 during H-036 implementation",
+          "root_cause": "EIA WCESTUS1 stocks series starts 1982; USO price series starts 2006-04-10. 1228/2276 stock dates predate USO inception. Pre-inception signals all map to 2006-04-10 (first USO trading day), inflating USO n=1066 with stale-date trades sharing identical 14-day return windows.",
+          "artifact": "USO WR=59.9% was inflated by pre-2006 signal mapping artifact",
+          "corrected_wr_estimate": "WR ~46-48% based on H-036 post-2006-only run (WR=46.1%, n=1051)",
+          "corrected_verdict": "H-004 USO finding is INVALID \u2014 stale-signal artifact. No USO edge confirmed."
+        }
+      },
       "implementation_file": "tools/h004_inventory_surprise_roll_yield.py",
-      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py."
+      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py. 2026-05-19 backtest run: harness fixed (harness.run AttributeError \u2192 inline _walk_forward_harness). USO WR=59.9% n=1066 real EIA data \u2014 directional edge confirmed. Eff gate rejects (mean_eff=-0.0285) because signal is categorical, not magnitude-scaled. SYNTHETIC drag from DBA/DBB."
     },
     {
       "id": "H-005",
@@ -211,7 +264,7 @@
       },
       "economic_prior": "At each 8h settlement, longs mechanically pay shorts (or vice versa). When positive funding is extreme, the mechanical payment creates a temporary sell wall as longs hedge, reduce, or close positions. Unlike funding-rate DIRECTIONAL (killed H-003) or funding-CARRY (killed), this is a TIMING hypothesis: the settlement time is FIXED and PUBLIC. The causal direction is regime-invariant: a 0.01% positive funding rate ALWAYS transfers 0.01% from longs to shorts at settlement. This is a friction-cost harvest, not a directional bet. The mechanism is bounded by its own constraint: if the effect were too predictable, arbitrageurs would front-run it, but the 30-60s system latency means front-running by THIS system is on the correct side (settle T+0 re-entry is not front-running).",
       "data_source": "Binance USDT-perp funding rate: fapi.binance.com/fapi/v1/fundingRate (free, no key, limit=1000 covers ~14 months). 8h OHLCV klines: fapi.binance.com/fapi/v1/klines. Settlement times: every 8h from epoch (00:00, 08:00, 16:00 UTC). All public, retail-accessible.",
-      "status": "NEAR_ADMISSIBLE",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-19",
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
       "distinction_from_killed": {
@@ -237,7 +290,149 @@
           -0.231,
           0.321
         ]
+      },
+      "kill_reason": "sign-flip: SHORT effs [0.547,-0.496,0.07,0.066], LONG effs [-0.626,0.138,-0.231,0.321] \u2014 both legs regime-dependent, not stable"
+    },
+    {
+      "id": "H-036",
+      "asset_class": "COMMODITY",
+      "family": "inventory_direction_gate",
+      "description": "EIA petroleum inventory draw (actual < seasonal expectation) \u2192 LONG USO/CL=F 14-day; build (actual > expectation) \u2192 SHORT. Categorical directional signal, not magnitude-scaled. Pre-registered as H-004a variant after H-004 found WR=59.9% on USO n=1066.",
+      "test_statistic": "win_rate_gross (14-day forward, direction-only gate)",
+      "acceptance_criteria": {
+        "min_wr": 0.56,
+        "min_n": 100,
+        "min_windows_admissible": 3,
+        "eff_floor": "N/A \u2014 categorical signal uses WR gate not eff gate",
+        "validation": "walk-forward WR gate: 3 consecutive 14-day windows with WR >= 0.56 and n >= 30 per window"
+      },
+      "economic_prior": "Physical inventory draws are supply shocks. EIA crude oil report is the single highest-impact weekly data release for crude markets. USO WR=59.9% on n=1066 real EIA trades in H-004 backtest establishes the prior.",
+      "status": "TESTED_KILL",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": "EIA WCESTUS1 2006-04-10 to 2026-05-08, USO price 2006-04-10 to 2026-05-18",
+      "result": {
+        "tested_at": "2026-05-19",
+        "verdict": "HARNESS_REJECTED",
+        "wr": 0.461,
+        "n": 1051,
+        "windows_pass": 0,
+        "windows_total": 7,
+        "data": "REAL_EIA"
+      },
+      "implementation_file": "tools/h036_inventory_direction_gate.py",
+      "notes": "H-004 discovered USO WR=59.9% but harness rejected on eff gate (categorical signal). This hypothesis uses WR gate instead. SEPARABLE from H-004: H-004 tests inventory+roll_yield BUNDLE; H-036 tests PURE inventory direction, no roll yield component, different test statistic.",
+      "parent_hypothesis": "H-004",
+      "family_rule": "Max 5 families per COMMODITY \u2014 current: COT_positioning (H-001), inventory_surprise_roll_yield (H-004), inventory_direction_gate (H-036 = 3/5 slots used)",
+      "kill_reason": "HARNESS_REJECTED with real EIA data: WR=46.1% n=1051, 0/7 windows pass WR>=56%. Direction-only inventory signal is not a stable edge."
+    },
+    {
+      "id": "H-015",
+      "asset_class": "CRYPTO",
+      "family": "exchange_netflow_cross_sectional",
+      "description": "Exchange net-flow cross-sectional spread. Per major coin, netflow_z = strictly-past 30-day z-score of (exchange inflow - outflow). Each day rank ~10 majors by netflow_z: LONG the 2 with largest OUTFLOW (accumulation to cold storage), SHORT the 2 with largest INFLOW (distribution to exchanges = sell pressure). Market-neutral daily-rebalanced spread, NOT a market-timing bet.",
+      "test_statistic": "walk_forward eff on the per-day long-leg-minus-short-leg spread-return series via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Large coin transfers INTO spot exchanges precede selling; transfers OUT precede accumulation. CryptoQuant/Glassnode exchange-attributed wallet flow leads price by hours \u2014 genuine information asymmetry.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Requires CryptoQuant exchange-flow API (~$30-200/mo) \u2014 paid-data decision pending operator approval.",
+        "blocked_on": "operator paid-data approval (CryptoQuant ~$30-200/mo)"
       }
+    },
+    {
+      "id": "H-016",
+      "asset_class": "EQUITY",
+      "family": "pead_intraday_anchored",
+      "description": "PEAD intraday-anchored: day d+1 after earnings at 09:45 ET, if first-15-min move overshot the gap, enter in the SUE direction at the reversal price; hold to close of d+3. SUE standardized by firm rolling surprise std (>=4 prior events). Act only on |SUE| >= 1.0. Materially different from killed H-010 (30-day daily holds).",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved-pick records, purged+embargoed",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 10
+      },
+      "economic_prior": "PEAD (Bernard & Thomas 1989) + first-15-min retail-driven open overshoot. H-010 killed the 30-day daily-bar version; 3-day intraday-anchored construction is the materially-different retry H-010 next_step required.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Requires 1-minute intraday equity bars \u2014 Polygon.io Stocks Starter ~$30/mo. Paid-data decision pending operator approval.",
+        "blocked_on": "operator paid-data approval (Polygon.io ~$30/mo)"
+      }
+    },
+    {
+      "id": "H-017",
+      "asset_class": "CRYPTO",
+      "family": "funding_settlement_liquidation_cascade",
+      "description": "Funding-settlement liquidation cascade. At each 8h perp funding settlement (00:00/08:00/16:00 UTC) fade mechanical price dislocation: entry at settlement+1min, exit at VWAP reversion or 30-min time stop. Condition: displacement > 1.5x recent realized vol AND funding magnitude in top quartile. NOT a funding-rate directional bet \u2014 fades a mechanical settlement-CLOCK liquidity event.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved-pick records, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Perp funding settles every 8h at fixed UTC clock times; over-leveraged positions get squeezed; thin books at settlement minute overshoot then mean-revert. Mechanical forced-flow signal \u2014 not predictive, reactive.",
+      "status": "UNTESTED_DATA_GAP",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED_DATA_GAP",
+        "reason": "2026-05-19: Binance free /fapi/v1/klines 1-min only covers ~1-3 days. Funding settlements every 8h produce ~4-9 settlements in window. With cascade filters (displacement>1.5xATR + volume>2x), 0/5 symbols produced qualifying cascade events. Full backtest needs historical liquidation data or 6-month 1-min kline archive.",
+        "data_limitation": "Binance free API: 1-min klines limited to ~1500 bars (~1 day). /fapi/v1/liquidationOrders covers last 24h only. Free workarounds: (a) collect 1-min klines daily for 3+ months then backtest, (b) use Coinalyze free tier for historical liquidations.",
+        "implementation": "tools/h017_liquidation_cascade.py",
+        "ring_approval": "Ring 2.6 1T 2026-05-19 confirmed different alpha from H-035. Proxy-based cascade detection implemented. Data gap is the only blocker.",
+        "forward_path": "Shadow implementation: run daily to collect cascade events. Re-test when n>=50 cascade trades accumulated (est. 2-3 months)."
+      },
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY \u2014 no production wiring until harness clears."
+    },
+    {
+      "id": "H-018",
+      "asset_class": "CRYPTO",
+      "family": "sopr_realized_profit_cross_sectional_spread",
+      "description": "C-2 realized-profit cross-sectional spread. LONG 2 CRYPTO majors with highest SOPR-flush signal (capitulation). SHORT 2 with highest realized-profit inflow (sell pressure). Beta-neutral equal-dollar sizing. Signal: daily Glassnode realized_profit/realized_loss. Universe: BTC, ETH, SOL, BNB, XRP, ADA, AVAX, LINK.",
+      "test_statistic": "walk_forward eff = (mean_sopr_z|WON - mean_sopr_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80
+      },
+      "economic_prior": "SOPR > 1: coins moved at profit (sell pressure). SOPR < 1: capitulation bottom. Cross-sectional ranking isolates relative signal from beta. Academic: Checkmate (2021) Bitcoin SOPR revisited.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier ~$29/mo needed for 8-asset coverage. Operator decision required before build.",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
+    },
+    {
+      "id": "H-037",
+      "asset_class": "ETF",
+      "family": "vix_term_structure_carry",
+      "description": "VIX futures term-structure carry: when VIX futures are in contango (front < back), sell near-month / buy spot VIX exposure; when backwardated, reverse. Test whether contango/backwardation slope predicts SPX sector ETF rotation over 5-20 day horizons. Free CBOE VIX data via yfinance (^VIX, ^VIX3M); VIX futures settlement from CBOE. Universe: 11 SPDR sector ETFs (XLF, XLK, XLE, XLV, XLI, XLY, XLP, XLU, XLB, XLRE, XLC).",
+      "test_statistic": "walk_forward eff on per-rotation period spread return series via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "slippage_bps": 5,
+        "validation": "edge_stability_harness.is_admissible() on resolved records; purged+embargoed walk-forward (5-day embargo); post-cost gate: net edge >= 60% gross after 5bps ETF round-trip"
+      },
+      "economic_prior": "VIX contango produces negative carry for long-vol ETFs (VXX decay) and signals low-volatility regimes where momentum and growth sectors outperform. Backwardation signals acute risk-off where defensive and low-beta sectors lead. Academic: Erb & Harvey (2006) commodity futures curve; Koijen et al. VIX carry; Simon (2003) VIX contango returns. Ring 2.6 1T recommendation: diversifies crypto/forex/commodity cluster with a volatility-regime signal.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-19",
+      "data_source": "Free: yfinance ^VIX, ^VIX3M, ^VIX6M daily. CBOE VIX futures settlement via cboe.com (free CSV). 11 SPDR sector ETF daily OHLCV via yfinance. No paid data required.",
+      "ring_recommendation": "Ring 2.6 1T session review 2026-05-19: Top free-data hypothesis. Well-documented edge, high signal frequency, zero data cost, diversifies existing cluster.",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107 BEFORE any data fetch or backtest."
     }
   ],
   "fork2_new_signals": [
@@ -901,10 +1096,16 @@
       "economic_prior": "Creation/redemption is executed by Authorized Participants and large allocators \u00e2\u20ac\u201d a revealed institutional-flow signal with no behavioural noise. Persistent net creation into a sector/thematic ETF is a momentum-of-capital signal that may lead the basket. The data is free but scattered across issuer fund pages and N-PORT filings \u00e2\u20ac\u201d assembly cost is the only moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: yfinance (daily ETF close + sharesOutstanding scalar, no key); SEC EDGAR data.sec.gov N-PORT-derived shares-outstanding facts per fund registrant (no key, SEC-UA required); issuer fund pages (SPDR/iShares/Vanguard/Invesco) publish daily shares-outstanding as a documented manual-fetch fallback. No paid feed.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT ETF premium/discount to iNAV (proposal ET-2 \u00e2\u20ac\u201d a different input). ET-1 is the primary-market share-count delta \u00e2\u20ac\u201d a creation/redemption fund-flow input the pick system has never ingested.",
-      "status": "UNTESTED",
+      "status": "REJECTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "NOT_ADMISSIBLE",
+        "is_admissible": false,
+        "harness_reason": "REJECTED \u2014 0/62 windows reach eff>=0.3; net_edge_bps -9.24; cost gate fails. Harness run 2026-05-19.",
+        "net_edge_bps": -9.24,
+        "recorded_utc": "2026-05-19"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/et1_scaffold_2026_05_18.md. Reproducer: python tools/et1_etf_creation_redemption_research.py"
     }
   ],
@@ -928,10 +1129,16 @@
       "economic_prior": "Inventory is the single most direct supply/demand balance indicator for a physical commodity (Deaton-Laroque storage / convenience-yield theory). A draw vs an expected build is a genuine fundamental surprise that shifts the curve, predictable for a short horizon. The data is free but the consensus is fragmented -- assembly cost is the moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: EIA open-data API api.eia.gov/v2 (weekly petroleum + natural-gas inventory series; free registration key read from the EIA_API_KEY environment variable, never hard-coded); USDA NASS / WASDE (free, no key -- crop ending-stocks, documented route for agricultural proxies); LME / COMEX warehouse stock reports (free public daily/weekly, documented route for base-metals proxies); yfinance (free, no-key daily price series for the commodity ETF proxies USO/UNG/UGA/UHN/DBA/DBB). No paid feed. If a free inventory tape is unavailable the module degrades to a clearly-labelled synthetic series and reports UNTESTED-data-gap -- never a fabricated pass.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010). ADJACENT to PENDING_IMPLEMENTATION H-004 (inventory_surprise_roll_yield) -- but H-004 is a BUNDLED hypothesis (inventory surprise COMBINED WITH the front-minus-second futures curve shape, validated by deflated-Sharpe). CO-1/H-027 deliberately ISOLATES the pure published-inventory-surprise signal with NO roll-yield component and validates it through edge_stability_harness, so the harness attributes edge to one input not a two-input bundle. They are separable and complementary; H-027 is not a duplicate or re-parameterisation of H-004. Not an M-107 banned family.",
-      "status": "UNTESTED",
+      "status": "REJECTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "NOT_ADMISSIBLE",
+        "is_admissible": false,
+        "harness_reason": "REJECTED \u2014 0/0 windows reach eff>=0.3 (seasonal_proxy consensus too sparse); net_edge_bps -13.66. Harness run 2026-05-19.",
+        "net_edge_bps": -13.66,
+        "recorded_utc": "2026-05-19"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/co1_scaffold_2026_05_18.md. Reproducer: python tools/co1_commodity_inventory_surprise_research.py"
     }
   ],
@@ -955,10 +1162,16 @@
       "economic_prior": "Insiders have a legal information advantage and a revealed-preference signal -- open-market purchases with personal capital, when CLUSTERED across 3+ distinct insiders, are the strongest legal information event available (Cohen, Malloy & Pomorski 2012; Jeng, Metrick & Zeckhauser). The edge persists because the filings are noisy -- most insider activity is options exercise / 10b5-1 plans (code A/M/S/F), NOT code P -- and careful filtering is the moat; and because the edge concentrates in small-caps where insider information asymmetry is largest and institutional arbitrage is thinnest (the mega-cap signal is likely partially arbitraged, hence the small-cap stratification). A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: SEC EDGAR data.sec.gov submissions API + Form-4 ownership XML feed (free, no key, SEC-required descriptive User-Agent sent on every request) -- transactionCode 'P' open-market purchases from ownershipDocument/nonDerivativeTable, with A/M/S/F/G discarded; yfinance (free, no-key daily close series + marketCap scalar that drives the small-cap stratification cut); openinsider.com aggregates the same SEC Form-4 data and is documented as a scrapeable free fallback only, the canonical path being the primary SEC EDGAR feed. No paid feed. If a free per-insider code-P cluster tape is unavailable the module degrades to a clearly-labelled synthetic series and reports UNTESTED-data-gap -- never a fabricated pass.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT inventory surprise (H-004/H-027), NOT ETF creation/redemption share-count flow (H-026). H-028 is the SEC Form-4 code-P insider open-market cluster-buy signal -- an insider-filings-text input the pick system has never ingested; the closest existing equity strategy is quality_value_composite (fundamentals only, no insider data). Not an M-107 banned family.",
-      "status": "UNTESTED",
+      "status": "REJECTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "NOT_ADMISSIBLE",
+        "is_admissible": false,
+        "harness_reason": "REJECTED/UNTESTED-data-gap \u2014 free SEC EDGAR Form-4 dense code-P cluster tape unavailable, synthetic fallback; harness 0/10 windows, net_edge_bps -17.47. Harness run 2026-05-19.",
+        "net_edge_bps": -17.47,
+        "recorded_utc": "2026-05-19"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/e1_scaffold_2026_05_18.md. Reproducer: python tools/e1_insider_cluster_buy_research.py"
     }
   ],

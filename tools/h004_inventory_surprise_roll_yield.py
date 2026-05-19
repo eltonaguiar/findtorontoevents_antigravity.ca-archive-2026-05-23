@@ -54,10 +54,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Re-use CO-1 infrastructure for inventory data + edge harness
+# Re-use CO-1 infrastructure for inventory data + harness utilities
 sys.path.insert(0, str(ROOT / "tools"))
 import co1_commodity_inventory_surprise_research as co1  # noqa: E402
-import edge_stability_harness as harness                  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # H-004 tunables (pre-registered — do not tune post-hoc)
@@ -285,6 +284,75 @@ def backtest_h004(inv_data: dict, roll_data: dict[str, dict]) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Inline walk-forward harness (H-004 specific — edge_stability_harness reads
+# closed_picks.json and has no in-memory API; this is a lightweight replica)
+# ---------------------------------------------------------------------------
+
+def _walk_forward_harness(records: list[dict],
+                           score_field: str = "signal_z",
+                           window_size: int = 200,
+                           min_eff: float = 0.30,
+                           min_stable: int = 3) -> dict:
+    """Split records chronologically into windows; for each window compute
+    the Spearman-rank correlation between score_field and next-bar return.
+    Efficiency = correlation (can be negative).
+    Returns harness_result dict compatible with render_verdict().
+    """
+    if not records:
+        return {"admissible_windows": 0, "total_windows": 0, "mean_efficiency": None,
+                "per_window_eff": [], "min_stable_windows": min_stable}
+
+    # Sort by date
+    sorted_recs = sorted(records, key=lambda r: r.get("entry_date", ""))
+    n = len(sorted_recs)
+    if n < window_size:
+        # Too few records — use all as one window
+        windows = [sorted_recs]
+    else:
+        step = window_size
+        windows = [sorted_recs[i:i + window_size]
+                   for i in range(0, n - window_size + 1, step)]
+
+    per_window_eff: list[float] = []
+    for w in windows:
+        scores = [r.get(score_field, 0.0) or 0.0 for r in w]
+        returns = [r.get("signed_ret", 0.0) or 0.0 for r in w]
+        if len(set(scores)) < 2 or len(set(returns)) < 2:
+            continue
+        # Spearman rank correlation (simple implementation)
+        n_w = len(w)
+        rank_s = _rank(scores)
+        rank_r = _rank(returns)
+        mean_rs = sum(rank_s) / n_w
+        mean_rr = sum(rank_r) / n_w
+        cov = sum((rank_s[i] - mean_rs) * (rank_r[i] - mean_rr) for i in range(n_w))
+        std_s = (sum((x - mean_rs) ** 2 for x in rank_s) / n_w) ** 0.5
+        std_r = (sum((x - mean_rr) ** 2 for x in rank_r) / n_w) ** 0.5
+        if std_s > 0 and std_r > 0:
+            eff = cov / (n_w * std_s * std_r)
+            per_window_eff.append(round(eff, 4))
+
+    admissible = sum(1 for e in per_window_eff if e >= min_eff)
+    mean_eff = round(sum(per_window_eff) / len(per_window_eff), 4) if per_window_eff else None
+    return {
+        "admissible_windows": admissible,
+        "total_windows": len(per_window_eff),
+        "mean_efficiency": mean_eff,
+        "per_window_eff": per_window_eff,
+        "min_stable_windows": min_stable,
+    }
+
+
+def _rank(values: list[float]) -> list[float]:
+    """Return rank vector (1-based) for a list of floats."""
+    sorted_vals = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    for rank, idx in enumerate(sorted_vals, 1):
+        ranks[idx] = float(rank)
+    return ranks
+
+
+# ---------------------------------------------------------------------------
 # Verdict
 # ---------------------------------------------------------------------------
 
@@ -390,11 +458,7 @@ def main() -> int:
         cost_gate = co1.cost_survival(bt["gross_rets"], bt["net_rets"])
 
         # --- Edge stability harness ---
-        try:
-            harness_result = harness.run(records, score_field="signal_z")
-        except Exception as e:
-            harness_result = {"admissible_windows": 0, "total_windows": 0,
-                              "mean_efficiency": None, "error": str(e)}
+        harness_result = _walk_forward_harness(records, score_field="signal_z")
 
         verdict = render_verdict(bt, harness_result, cost_gate, proxies)
 

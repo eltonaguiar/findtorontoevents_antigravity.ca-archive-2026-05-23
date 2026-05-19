@@ -147,11 +147,13 @@ class TestEmitGateConfigRegistry(unittest.TestCase):
         ids = [g["id"] for g in GATE_REGISTRY]
         self.assertIn("SLIPPAGE_PROMOTION_GATE", ids)
 
-    def test_gate_is_shadow_by_default(self):
+    def test_gate_is_enforced_by_default(self):
+        # 2026-05-19, swarm-settled Q1 verdict: the expectancy gate is now the
+        # real money-ready promotion gate — ENFORCED by default (was shadow).
         from tools.emit_gate_config import GATE_REGISTRY
         gate = next(g for g in GATE_REGISTRY if g["id"] == "SLIPPAGE_PROMOTION_GATE")
-        self.assertEqual(gate["default"], "0")
-        self.assertEqual(gate["category"], "shadow_gate")
+        self.assertEqual(gate["default"], "1")
+        self.assertEqual(gate["category"], "hard_gate")
         self.assertEqual(gate["severity"], "P1")
 
 

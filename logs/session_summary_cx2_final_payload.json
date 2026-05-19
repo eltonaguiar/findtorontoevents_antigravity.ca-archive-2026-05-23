@@ -1,0 +1,47 @@
+{
+  "schema": "session-summary/v1",
+  "agent": "claude-sonnet-4-6-desktop",
+  "session_id": "CX2-continuation",
+  "session_started_utc": "2026-05-19T00:00:00Z",
+  "session_ended_utc": "2026-05-19T08:00:00Z",
+  "branch_at_end": "main",
+  "commits_this_session": [
+    {"sha": "1d628a56fe", "subject": "test(H-035): 8h funding-settlement pressure timing — TESTED_KILL (sign-flip)", "branch": "main", "files": 5},
+    {"sha": "734dbe4357", "subject": "fix(harness): widen ledger scope — merge closed_picks_fast + augmented_training (9953 pool, was 8474)", "branch": "main", "files": 2},
+    {"sha": "419ae806c6", "subject": "chore(memory): holographic memory — 16-kill paper-only verdict + confidence-fix + registry skills", "branch": "main", "files": 4}
+  ],
+  "prs_opened_or_updated": [],
+  "merged_to_main_this_session": ["1d628a56fe", "734dbe4357", "419ae806c6"],
+  "files_written": [
+    "tools/h035_funding_settlement_pressure.py",
+    "reports/h035_funding_settlement_2026-05-19.md",
+    "reports/hypothesis_registry.json",
+    "audit_trail/quality_gates.py",
+    "tools/walk_forward_eff_harness.py",
+    "OPENROUTER_RING_PROMPTS.MD"
+  ],
+  "decisions": [
+    "H-035 (8h funding-settlement pressure timing) TESTED_KILL: SHORT effs [0.547,-0.496,0.07,0.066], LONG effs [-0.626,0.138,-0.231,0.321] — both sign-flip = regime-dependent, not stable edge",
+    "Walk-forward harness widened to 3 ledger files (closed_picks + closed_picks_fast + augmented_training = 9953 pool); confirms prior kills not data-limited",
+    "_normalize_confidence extended: val>10 → divide by 100 (handles kimi_inverse/cot_signals/rocket_picks percent-format confidence=75/54-70)",
+    "pf_registry canonical view (by_asset_class_policy_clean_net) already used by dashboard — no fix needed (Task 4 from NEXT_MOVES)",
+    "EIA_API_KEY NOT in env backup — H-027 CO-1 inventory surprise UNTESTED until user registers at eia.gov",
+    "tools/cache/ added to .gitignore (API response cache, regenerable)"
+  ],
+  "open_questions": [
+    "H-021 COT small-spec: 2/3 windows at eff 1.48/1.21 same sign — re-run ~2026-05-26 when COMMODITY picks accumulate for window 3",
+    "H-028v2 new universe (Russell-2000-style diverse) — needs M-107 pre-registration + user approval before building",
+    "MySQL dedup fix (INSERT IGNORE on dedup_hash) — #1 data-layer lever per swarm; requires MySQL access"
+  ],
+  "follow_ups_for_other_agents": [
+    {"to": "all", "ask": "H-035 KILLED — do NOT build any 8h funding-settlement timing strategy. Registry entry at reports/hypothesis_registry.json confirms TESTED_KILL.", "priority": "P1"},
+    {"to": "all", "ask": "_normalize_confidence in quality_gates.py now handles val>10 (0-100 percent format). If your source emits confidence as 0-100 integers (e.g. 75 for 75%), the ingestion path will now correctly normalize to 0.75.", "priority": "P2"},
+    {"to": "all", "ask": "EIA_API_KEY required for H-027 CO-1 inventory surprise. User must register at eia.gov (free) to unblock this hypothesis.", "priority": "P2"}
+  ],
+  "files_to_check": [
+    "reports/hypothesis_registry.json",
+    "audit_trail/quality_gates.py",
+    "tools/walk_forward_eff_harness.py",
+    "OPENROUTER_RING_PROMPTS.MD"
+  ]
+}
