@@ -10940,6 +10940,72 @@ function renderOverview() {
         '</div>';
     })()}
 
+    ${(function() {
+      // Resolver fix Step 4: per-asset-class resolution-coverage panel.
+      // resolved_pct = resolved / (resolved + open_non_terminal). A class
+      // clears the gate when resolved_pct >= gate_pct (default 80%).
+      const cov = D.performance?.resolution_coverage;
+      if (!cov || !cov.by_class) return '';
+      const gate = cov.gate_pct || 80;
+      const byClass = cov.by_class;
+      const classes = Object.keys(byClass);
+      if (classes.length === 0) return '';
+      let belowGate = 0;
+      let rows = '';
+      classes.forEach(ac => {
+        const rec = byClass[ac] || {};
+        const resolved = rec.resolved || 0;
+        const open = rec.open || 0;
+        const denom = resolved + open;
+        const pct = rec.resolved_pct;
+        const br = rec.by_reason || {};
+        if (denom > 0 && pct !== null && pct < gate) belowGate++;
+        // Visual cue: green if meets gate, amber if below, dim if no data.
+        let pctCell, cue;
+        if (denom === 0 || pct === null) {
+          pctCell = '<span style="color:var(--text-dim)">--</span>';
+          cue = '';
+        } else if (pct >= gate) {
+          pctCell = '<span style="color:var(--green);font-weight:700">' + pct.toFixed(1) + '%</span>';
+          cue = '<span title="Meets ' + gate + '% resolution gate">✅</span>';
+        } else {
+          pctCell = '<span style="color:#f59e0b;font-weight:700">' + pct.toFixed(1) + '%</span>';
+          cue = '<span title="Below ' + gate + '% resolution gate">⚠</span>';
+        }
+        // by_reason breakdown for the open (unresolved) picks.
+        const reasonBits = [];
+        if (br['no-price']) reasonBits.push('no-price ' + br['no-price']);
+        if (br['orphan-source']) reasonBits.push('orphan-source ' + br['orphan-source']);
+        if (br['past-max-hold']) reasonBits.push('past-max-hold ' + br['past-max-hold']);
+        if (br['pending']) reasonBits.push('pending ' + br['pending']);
+        const reasonTxt = reasonBits.length ? reasonBits.join(' · ') : '—';
+        rows += '<tr>' +
+          '<td style="padding:3px 8px;font-size:12px">' + acBadge(ac) + '</td>' +
+          '<td class="num" style="font-size:12px">' + resolved + '</td>' +
+          '<td class="num" style="font-size:12px">' + open + '</td>' +
+          '<td class="num" style="font-size:12px">' + pctCell + ' ' + cue + '</td>' +
+          '<td style="padding:3px 8px;font-size:11px;color:var(--text-dim)">' + reasonTxt + '</td>' +
+          '</tr>';
+      });
+      const badge = belowGate > 0
+        ? '<span style="font-size:11px;color:#f59e0b;font-weight:600;margin-left:4px">' + belowGate + ' below gate</span>'
+        : '<span style="font-size:11px;color:var(--green);font-weight:600;margin-left:4px">all classes clear gate</span>';
+      return '<div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById(\'ov-resolution-coverage-body\');t.style.display=t.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.ov-arrow\').textContent=t.style.display===\'none\'?\'▶\':\'▼\'">' +
+        '<span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">▼</span>' +
+        '<h2 style="margin:0">Resolution Coverage</h2>' + badge +
+        '</div>' +
+        '<div id="ov-resolution-coverage-body">' +
+        '<p style="color:var(--text-dim);font-size:12px;margin:0 0 8px">Per-asset-class resolver health. <strong>resolved_pct = resolved / (resolved + open)</strong>. A class clears the gate at ≥' + gate + '% resolved. ⚠ = below gate (resolver backlog). by_reason explains why open picks are unresolved.</p>' +
+        '<div style="overflow-x:auto"><table class="data-table" style="min-width:480px"><thead><tr>' +
+        '<th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text-dim)">Asset Class</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px">Resolved</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px">Open</th>' +
+        '<th class="num" style="font-size:11px;color:var(--text-dim);padding:4px 6px">Resolved %</th>' +
+        '<th style="text-align:left;font-size:11px;color:var(--text-dim);padding:4px 8px">Unresolved by reason</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '</div>';
+    })()}
+
     <div style="cursor:pointer;display:flex;align-items:center;gap:8px;margin:20px 0 8px" onclick="var t=document.getElementById('ov-leaderboard-body');t.style.display=t.style.display==='none'?'block':'none';this.querySelector('.ov-arrow').textContent=t.style.display==='none'?'\u25B6':'\u25BC'">
       <span class="ov-arrow" style="font-size:12px;color:var(--text-dim)">\u25BC</span>
       <h2 style="margin:0">System Leaderboard <span style="font-size:12px;color:var(--text-dim);font-weight:400">-- Composite Ranking (min 5 closed trades)</span></h2>
