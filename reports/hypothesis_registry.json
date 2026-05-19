@@ -474,6 +474,19 @@
       "data_sources": "SEC EDGAR submissions API (free, no key, SEC-UA header required). yfinance daily close + marketCap scalar. No paid data.",
       "swarm_decision": "2/2 consensus BUILD with HIGH confidence (deepseek + kilo, 2026-05-19). Key concern: cluster density may be sparse even in target sectors. Universe design: 150 tickers, financials/industrials/energy/healthcare, ticker screen requires >= 2 distinct code-P filings in trailing 12 months.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation or scoring path. Reproducer: python tools/e1_insider_cluster_buy_research.py --universe diverse"
+    },
+    {
+      "id": "E-ANON-001",
+      "asset_class": "EQUITY",
+      "family": "short_term_price_momentum",
+      "status": "PRE_REGISTERED",
+      "pre_registered_utc": "2026-05-19T22:30:00Z",
+      "signal": "Buy when 5-day return > 30-day rolling average return; hold 5 days; sell on reversal",
+      "data_source": "yfinance daily closes (free)",
+      "causal_mechanism": "Investor underreaction + gradual information diffusion (Jegadeesh & Titman 1993)",
+      "source": "Anonymous AI council consensus 2026-05-19 (Pollinations.ai + Perplexity.ai)",
+      "notes": "Short-term variant distinct from H-003 cross_sectional_momentum (12-month lookback). Targets 5d signal vs 30d baseline. Must verify no overlap with existing EQUITY strategies before backtest.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
     }
   ],
   "fork2_new_signals": [
