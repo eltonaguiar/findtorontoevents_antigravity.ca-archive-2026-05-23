@@ -893,13 +893,13 @@ a:hover { text-decoration: underline; }
   </div>
   <div style="color:#94a3b8;font-size:0.78em;margin:4px 0 6px;font-style:italic">Sports betting tracked at <a href="/live-monitor/sports-betting.html" style="color:#a5b4fc;text-decoration:underline">/live-monitor/sports-betting.html</a> (separate KPIs).</div>
   <div id="major-goal-classes" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;font-size:0.82em;line-height:1.5;color:#bae6fd;margin-top:4px">
-    <span data-mg-class="EQUITY"><strong style="color:#22c55e">EQUITY</strong> &mdash; T2 candidate (PF 1.55, WR 51.4%, n=426). Scale.<span class="metric-tip" tabindex="0" role="img" aria-label="EQUITY capped vs raw PnL caveat" data-metric-tooltip="EQUITY system_clean_metrics shows raw PnL 363.32 vs capped (10% per-pick) PnL 35.71 — a 10x gap that means 1-2 outlier wins drive most of the headline edge. The numbers above use the capped basis. For sizing decisions, weigh the capped figure; do not assume raw PnL persists out-of-sample. Source: dashboard_data.json::system_clean_metrics.alpha_engine.">&#9432;</span></span>
-    <span data-mg-class="CRYPTO"><strong style="color:#f59e0b">CRYPTO</strong> &mdash; PF 1.30, WR 46.3%, n=8115. Sub-T2; <code>quan_engine</code>/<code>luxalgo_filters</code> drag; 12 crypto_soc baby_strats quarantined (4-6&sigma; WR decay).</span>
-    <span data-mg-class="ETF"><strong style="color:#06b6d4">ETF</strong> &mdash; PF 1.33, WR 57.4%, n=108. Charter floor met (n&ge;100); lift PF to 1.5 for T2.</span>
-    <span data-mg-class="COMMODITY"><strong style="color:#f59e0b">COMMODITY</strong> &mdash; <strong style="color:#f59e0b">PF 2.48</strong>, WR 61.2%, n=345 (post-resolver-v2). <span class="metric-tip" tabindex="0" role="img" aria-label="COMMODITY CT=F duplication caveat" data-metric-tooltip="Phase 2-D audit 2026-05-16: 230/354 closed COMMODITY picks are CT=F COT duplicate signals (same SHORT emitted ~14×/day on 16 dates). Excl. duplicates: n=124, WR=12.9%, PF=0.24 — sub-floor. COT-dedup guard (72h window) now active; clean-n accumulating. T2 claim NOT SAFE until 100+ deduplicated picks confirm. Source: reports/commodity_phase2d_reaudit_2026-05-16.md">&#9432;</span> Headline inflated by CT=F COT dedup artifact — COT-dedup guard now active; awaiting 100 clean picks.</span>
-    <span data-mg-class="FOREX"><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.86, WR 55.0%, n=309 (post-resolver-v2). Sub-floor (PF&lt;1.0). Mutation protocol active; LONG-direction blocks pending 2026-05-22 re-eval.</span>
-    <span data-mg-class="BOND"><strong style="color:#ef4444">BOND</strong> &mdash; PF 0.66, WR 54.5%, n=11. Sub-floor (PF&lt;1.0); n&lt;100 charter floor. Scanner active; accumulating picks.</span>
-    <span id="major-goal-asof" style="color:#a5b4fc">Static data updated 2026-05-16 &mdash; source: asset_class_health (resolved_n, post-resolver-v2). JS banner auto-updates on page load.</span>
+    <span data-mg-class="EQUITY"><strong style="color:#ef4444">EQUITY</strong> &mdash; Sub-floor (PF 0.25, WR 20.0%, n=5). Policy-clean net view; below charter n-floor.</span>
+    <span data-mg-class="CRYPTO"><strong style="color:#ef4444">CRYPTO</strong> &mdash; Sub-floor (PF 0.62, WR 44.1%, n=1085). Policy-clean net; <code>quan_engine</code>/<code>luxalgo_filters</code> drag elite strategies down.</span>
+    <span data-mg-class="ETF"><strong style="color:#94a3b8">ETF</strong> &mdash; Building (WR 100%, n=1). Policy-clean net; n far below charter floor.</span>
+    <span data-mg-class="COMMODITY"><strong style="color:#f59e0b">COMMODITY</strong> &mdash; PF 1.73, WR 57.7%, n=52 (policy-clean net, CT=F COT duplicates removed). Below T2 n-floor (n&lt;100); accumulating deduped picks.</span>
+    <span data-mg-class="FOREX"><strong style="color:#f59e0b">FOREX</strong> &mdash; PF 1.64, WR 57.6%, n=144 (policy-clean net). Below T2 n-floor (n&lt;100); accumulating picks.</span>
+    <span data-mg-class="BOND"><strong style="color:#ef4444">BOND</strong> &mdash; Sub-floor (PF 0.0, WR 0.0%, n=1). Policy-clean net; n far below charter floor.</span>
+    <span id="major-goal-asof" style="color:#a5b4fc">Static fallback &mdash; source: <code>pf_registry.json::by_asset_class_policy_clean_net</code> (canonical: deduped, net-of-slippage, policy-blocked excluded; snapshot 2026-05-19). JS banner auto-updates from live <code>asset_class_health</code> (M-067-sourced from the same registry) on page load.</span>
   </div>
   <script>
   // MAJOR GOAL banner data-driven update (loop2 #11 2026-05-08).
@@ -2449,7 +2449,7 @@ function showStrategyPopup(iconElem, strategyName) {
   popup.style.top = (rect.bottom + window.scrollY) + 'px';
   popup.style.left = (rect.left + window.scrollX) + 'px';
 }
-// Data too large to embed (16MB). Loading from data/dashboard_data.json instead.
+// Data too large to embed (39MB). Loading from data/dashboard_data.json instead.
 // External data/dashboard_data.json is loaded in init() via async fetch only.
 // Sync XHR was removed: it blocked the main thread for seconds on large JSON (mobile "page unresponsive").
 let D = window.DASHBOARD_DATA || {};
