@@ -8104,12 +8104,23 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
             # means this code path is dormant in production unless flipped.
             pass
 
-    # M-014: confidence schema 0-1 normalizer — clamp to [0.0, 1.0] before emit.
-    # ML model outputs may produce values outside this range (e.g. raw logit
-    # probabilities, softmax scores > 1.0, or negative "confidence" from some
-    # scoring APIs). Any non-None confidence is forced into the valid schema range.
+    # M-014: confidence schema 0-1 normalizer — the single chokepoint that
+    # every source flows through. ML model outputs may produce values outside
+    # this range (raw logit probabilities, softmax scores > 1.0, negative
+    # "confidence" from some scoring APIs). Issue #1241: several emitters
+    # (claude_gainer short-term, NOW, copy-trader) store confidence on a 0-100
+    # PERCENT scale, leaking percent-as-integer values 15-78 into closed_picks
+    # ledgers. A flat min(1.0, ...) here would silently collapse 70 -> 1.0 and
+    # destroy the signal, so percent-looking values (1.0 < c <= 100) are
+    # rescaled /100; anything still out of range is clamped to [0.0, 1.0].
     if _pick.get("confidence") is not None:
-        _pick["confidence"] = max(0.0, min(1.0, float(_pick.get("confidence", 0) or 0)))
+        try:
+            _c = float(_pick.get("confidence", 0) or 0)
+        except (TypeError, ValueError):
+            _c = 0.0
+        if 1.0 < _c <= 100.0:
+            _c = _c / 100.0  # percent-as-integer leak → fraction
+        _pick["confidence"] = max(0.0, min(1.0, _c))
 
     return _pick
 
