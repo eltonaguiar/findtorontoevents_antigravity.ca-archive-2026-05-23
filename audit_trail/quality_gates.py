@@ -2767,6 +2767,17 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # aggregated_picks overall n=389 PF=6.90 (other classes healthy) — per-class block only.
     # Unblock when: aggregator confidence filter tightened + CRYPTO PF≥1.5 on n≥50 re-test.
     ("CRYPTO", "aggregated_picks"),                         # n=106 WR=35% PF=0.93 MDD=39%
+    # ── 2026-05-18 Session CU: rapid_fire CRYPTO — 3-engine swarm BLOCK ──
+    # docs/STRATEGY_INVESTIGATION_rapid_fire_CRYPTO_2026-05-18.md updated (addendum):
+    # Session CK said MONITOR (WR=40% PF=1.10 dashboard view). pf_registry policy-clean
+    # (post-dedup, authoritative) shows WR=33% PF=0.368 Kelly=-0.563 — reversed to KILL.
+    # Swarm consensus: deepseek+kilo unanimous BLOCK. User approved: "proceed to your discretion".
+    ("CRYPTO", "rapid_fire"),                               # n=91 WR=33% PF=0.37 Kelly=-0.56
+    # ── 2026-05-18 Session CU: copy_trader_intel CRYPTO — zero-win kill ──
+    # docs/STRATEGY_INVESTIGATION_copy_trader_intel_CRYPTO_2026-05-18.md:
+    # n=32 WR=0.0% PF=0.000 — zero wins across 32 resolved picks. Unambiguous kill.
+    # Swarm consensus: deepseek unanimous BLOCK. User approved: "proceed to your discretion".
+    ("CRYPTO", "copy_trader_intel"),                        # n=32 WR=0% PF=0 zero wins
 }
 
 
