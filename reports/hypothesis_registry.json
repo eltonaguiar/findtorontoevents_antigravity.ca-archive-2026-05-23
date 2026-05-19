@@ -174,7 +174,7 @@
       },
       "economic_prior": "Extreme high-volume bars exhaust resting passive liquidity on one side of the book; market-makers re-quote wider and a portion of the move snaps back as inventory rebalances. Mechanism is microstructural (inventory rebalancing), not regime-dependent. Distinct from: funding-rate directional (H-011 killed), on-chain flow (killed), momentum (sign-flipping).",
       "source": "qwen3.5:9b local model, reports/LOCAL_MODEL_IDEA_HARVEST_2026-05-19.md (Idea C1), endorsed by QUANT_RESCUE_SWARM_VERDICT_2026-05-19.md as non-killed substantive seed",
-      "status": "PENDING_IMPLEMENTATION",
+      "status": "REJECTED - only 0 scored windows (need 3)",
       "registered_at": "2026-05-19",
       "data_sample_lock": null,
       "risk_flags": [
@@ -182,7 +182,15 @@
         "Mean-reversion alpha in crypto eroded since 2024 as quant participation increased",
         "Small-bar resolution (daily) may miss intraday mean-reversion; consider 4H bars as secondary test"
       ],
-      "implementation_notes": "Data: Binance public OHLCV daily, top-50 USDT pairs. Signal: flag=1 when (high-low)/low > 0.05 AND volume > 2.5*volume_20d_avg. Entry: short at next open. TP/SL: symmetric at 5% (1:1 R:R gives WR>=50% break-even). Regime filter: abs(close - close_50_bars_ago) / close < 0.005 per bar."
+      "implementation_notes": "Data: Binance public OHLCV daily, top-50 USDT pairs. Signal: flag=1 when (high-low)/low > 0.05 AND volume > 2.5*volume_20d_avg. Entry: short at next open. TP/SL: symmetric at 5% (1:1 R:R gives WR>=50% break-even). Regime filter: abs(close - close_50_bars_ago) / close < 0.005 per bar.",
+      "result": {
+        "tested_at": "2026-05-19",
+        "n": 59,
+        "verdict": "REJECTED",
+        "evidence": "n=59, WR=54.24%, PF=1.1852, net=12.37bps, eff=[]",
+        "is_admissible": false,
+        "cost_survival_pct": 29.2
+      }
     }
   ],
   "fork2_new_signals": [
