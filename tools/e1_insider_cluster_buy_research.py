@@ -157,6 +157,32 @@ UNIVERSE_FULL = [
 ]
 UNIVERSE_QUICK = ["AMC", "GME", "SOFI", "RIOT", "CLF", "FUBO", "CHPT", "TLRY"]
 
+# H-028v2: diverse Russell-2000-style universe. Sectors where management
+# actually buys on the open market (code P). Pre-registered 2026-05-19.
+# Swarm consensus: 2/2 BUILD (deepseek+kilo). Report: reports/h028v2_*.md
+UNIVERSE_DIVERSE = [
+    # Financials — banks, insurance, REITs (mgmt buying is documented in literature)
+    "FUNC", "CUBI", "NBTB", "FFIN", "HFWA", "WSBC", "CTBI", "FMNB",
+    "FBMS", "ESSA", "STBA", "CCNE", "CHMG", "NWFL", "BSVN",
+    "AIZ", "HIG", "SFG", "KMPR", "ARGO",
+    "PLYM", "NXRT", "GMRE", "GOOD", "UMH",
+    # Industrials — manufacturing, transport, services
+    "KALU", "GTES", "HONE", "MFIN", "HTLD", "MRTN", "SAIA", "ODFL",
+    "ARCB", "WERN", "HUBG", "LSTR", "CVLG", "ECHO", "FWRD",
+    "AAON", "APOG", "MFAC", "HOLI", "HAYN", "KLIC", "ALGT",
+    # Energy — E&P, midstream, oilfield services (insider buying well documented)
+    "MNRL", "CIVI", "GPOR", "VTLE", "REX", "TPVG", "SM", "MTDR",
+    "CLINE", "RES", "DMLP", "HESM", "CAPL", "CINF", "NGL",
+    "PTEN", "NGAS", "WTTR", "KLXE", "KOS",
+    # Healthcare — medical devices, specialty pharma (exec buying visible in filings)
+    "NVRO", "NVCR", "IART", "MMSI", "ICUI", "AMED", "LNTH",
+    "ACAD", "INVA", "PCRX", "IRWD", "SUPN", "HALO", "VNDA",
+    "PRTA", "ANIP", "LWAY", "PAHC", "PDCO", "SRDX",
+]
+UNIVERSE_DIVERSE_QUICK = [
+    "FUNC", "FFIN", "WSBC", "KALU", "MRTN", "SM", "CIVI", "MMSI", "AMED", "ACAD",
+]
+
 
 # ===========================================================================
 # Data fetch — free public APIs, no key.
@@ -978,8 +1004,11 @@ def render_report(res: dict) -> str:
 # ===========================================================================
 # Orchestration
 # ===========================================================================
-def run(quick: bool, refresh: bool) -> dict:
-    tickers = UNIVERSE_QUICK if quick else UNIVERSE_FULL
+def run(quick: bool, refresh: bool, universe: str = "meme") -> dict:
+    if universe == "diverse":
+        tickers = UNIVERSE_DIVERSE_QUICK if quick else UNIVERSE_DIVERSE
+    else:
+        tickers = UNIVERSE_QUICK if quick else UNIVERSE_FULL
     data = load_market_data(tickers, refresh)
 
     bt = backtest_continuous(data)
@@ -994,6 +1023,7 @@ def run(quick: bool, refresh: bool) -> dict:
         "n_excluded_large_cap": bt.get("n_excluded_large_cap", 0),
         "pooled_wr_gross": pooled_wr(recs, net=False),
         "pooled_wr_net": pooled_wr(recs, net=True),
+        "universe": universe,
     }
     if len(recs) < harness.MIN_WINDOW_N:
         res["harness"] = {
@@ -1018,11 +1048,12 @@ def json_summary(res: dict) -> dict:
         verdict = "ADMISSIBLE"
     else:
         verdict = "REJECTED"
+    hyp_id = "H-028v2" if res.get("universe") == "diverse" else "H-028"
     return {
-        "hypothesis": "H-028",
+        "hypothesis": hyp_id,
         "family": "insider_open_market_cluster_buy",
         "asset_class": "EQUITY",
-        "stratification": "small_cap_only",
+        "stratification": "small_cap_diverse" if res.get("universe") == "diverse" else "small_cap_meme",
         "small_cap_max_usd": SMALL_CAP_MAX_USD,
         "verdict": verdict,
         "offline_synthetic": offline,
@@ -1049,16 +1080,18 @@ def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true",
-                    help="8-ticker smoke set for a fast run")
+                    help="small smoke set for a fast run")
     ap.add_argument("--json", dest="as_json", action="store_true")
     ap.add_argument("--refresh-cache", action="store_true",
                     help="re-fetch SEC Form-4 + price data, ignoring the cache")
+    ap.add_argument("--universe", choices=["meme", "diverse"], default="meme",
+                    help="'meme' = original H-028 (meme stocks); 'diverse' = H-028v2 (financials/industrials/energy/healthcare)")
     ap.add_argument("--out", type=Path,
                     default=ROOT / "reports" /
                     "e1_insider_cluster_buy_research_2026-05-18.md")
     args = ap.parse_args()
 
-    res = run(args.quick, args.refresh_cache)
+    res = run(args.quick, args.refresh_cache, universe=args.universe)
     summary = json_summary(res)
 
     if args.as_json:
