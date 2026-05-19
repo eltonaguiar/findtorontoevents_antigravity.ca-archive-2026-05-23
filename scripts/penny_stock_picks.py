@@ -59,6 +59,50 @@ API_BASE = os.environ.get('PENNY_API_BASE',
 ADMIN_KEY = os.environ.get('PENNY_ADMIN_KEY', 'livetrader2026')
 API_HEADERS = {"User-Agent": "PennyStockIntelligence/1.0"}
 
+
+def safe_api_json(resp, ctx):
+    """Parse a requests Response as JSON, degrading gracefully.
+
+    The findtorontoevents.ca penny-stock PHP endpoint can return an empty
+    body or an HTML error page during a transient outage. A bare
+    ``resp.json()`` then raises ``requests.exceptions.JSONDecodeError`` and
+    crashes the workflow. This guard checks the HTTP status and body before
+    parsing and returns ``None`` on any non-JSON response so callers can
+    fall through to their fallback path instead of aborting.
+    """
+    if resp.status_code != 200:
+        logger.warning(f"{ctx}: HTTP {resp.status_code} - treating as no data")
+        return None
+    if not (resp.text or '').strip():
+        logger.warning(f"{ctx}: empty response body - treating as no data")
+        return None
+    try:
+        return resp.json()
+    except ValueError:
+        logger.warning(f"{ctx}: non-JSON response ({len(resp.text)} bytes) - treating as no data")
+        return None
+
+
+def api_get_json(url, ctx, params=None, retries=2, timeout=30):
+    """GET ``url`` and return parsed JSON, with a short retry on transient
+    failures. Returns ``None`` (never raises) so a single bad API response
+    cannot fail the whole workflow — callers degrade to their fallback.
+    """
+    for attempt in range(retries + 1):
+        try:
+            resp = requests.get(url, params=params, headers=API_HEADERS, timeout=timeout)
+            data = safe_api_json(resp, ctx)
+            if data is not None:
+                return data
+            # 5xx is worth a retry; 4xx / empty body is not
+            if resp.status_code < 500:
+                return None
+        except Exception as e:
+            logger.warning(f"{ctx}: request error ({e}) attempt {attempt + 1}/{retries + 1}")
+        if attempt < retries:
+            time.sleep(2 * (attempt + 1))
+    return None
+
 # Logging
 logging.basicConfig(
     level=logging.INFO,
@@ -203,9 +247,13 @@ def get_penny_universe():
                 'offset': offset,
                 'size': 100,
             }
+            data = api_get_json(url, f"universe[{region}@{offset}]", params=params, timeout=30)
+            if data is None:
+                # transient/empty/non-JSON — skip this page, fallback handles
+                # the no-candidate case below.
+                logger.warning(f"Failed to fetch {region} offset={offset}: no JSON")
+                break
             try:
-                resp = requests.get(url, params=params, headers=API_HEADERS, timeout=30)
-                data = resp.json()
                 if data.get('ok') and data.get('stocks'):
                     api_ok = True
                     for s in data['stocks']:
@@ -956,7 +1004,12 @@ def post_picks_to_api(picks):
 
     try:
         resp = requests.post(url, json=payload, headers=API_HEADERS, timeout=60)
-        result = resp.json()
+        result = safe_api_json(resp, 'store_picks')
+        if result is None:
+            # Empty / non-JSON / non-200 — local report was already saved,
+            # so this is a non-fatal degraded state, not a crash.
+            logger.error("store_picks: API returned no usable JSON — local report retained")
+            return {'ok': False, 'error': 'non_json_api_response'}
         if result.get('ok'):
             logger.info(f"Successfully stored {len(payload['picks'])} picks via API")
         else:
