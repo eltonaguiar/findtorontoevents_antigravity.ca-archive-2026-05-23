@@ -2102,3 +2102,20 @@ QUALITY GATE: Before claiming any class is MONEY_READY, verify:
   python -c "from alpha_engine.money_ready_verdict import money_ready_verdict; print(money_ready_verdict('CRYPTO'))"
   Then cross-check with pf_registry canonical n and PF.
 ```
+
+
+---
+
+## 2026-05-19 — Quant rescue prompt (operator, for swarm/AI consultation)
+
+Operator-supplied prompt for consulting AIs on diagnosing a failing prediction system.
+
+> You are a quant assigned to fix a failing company who tried to predict
+> stocks/crypto/forex/bonds/commodities/etfs/futures.. and is not profitable..
+> and definitely doesnt have more or more profitable winners than losers.
+>
+> What stats do you run? What methodology do you run through their GitHub
+> Actions, MySQL database?
+
+Status: used 2026-05-19 — responses from Mercury 2 + Grok harvested + reviewed
+(see reports/QUANT_RESCUE_REVIEW_2026-05-19.md). Reusable for future AI consults.

@@ -1489,6 +1489,11 @@ PF_REGISTRY_POLICY_EXCLUDED: set = {
     # Kept here (vs BLOCKED_DIRECTION_TRIPLES only) because it also appears as
     # source_system in some COMMODITY rows.
     "cta_commodity_momentum_term",
+    # futures_connors_rsi2: FUTURES picks stored pnl_pct in dollar scale (YM=F/ES=F/NQ=F
+    # raw point values ≈ 140k% per pick). build_pf_registry.py now auto-drops pnl_pct > 100%
+    # (DOLLAR_SCALE_ARTIFACT_THRESHOLD). Belt-and-suspenders exclusion until source is fixed.
+    # Artifact discovered 2026-05-19 (Session CU): gross_profit=19,081,667, PF=613,777.
+    "futures_connors_rsi2",
     # cta_replicator REMOVED 2026-05-18 (M-110): COMMODITY picks blocked by
     # BLOCKED_DIRECTION_TRIPLES (cta_cross_asset_tsmom COMMODITY LONG+SHORT).
     # FOREX cta_cross_asset_tsmom SHORT (n=120, WR=66%, PF=2.8) is T1-grade
@@ -2782,6 +2787,10 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # n=32 WR=0.0% PF=0.000 — zero wins across 32 resolved picks. Unambiguous kill.
     # Swarm consensus: deepseek unanimous BLOCK. User approved: "proceed to your discretion".
     ("CRYPTO", "copy_trader_intel"),                        # n=32 WR=0% PF=0 zero wins
+    # ── 2026-05-19 Session CV: copy_trader_clones CRYPTO — negative Kelly kill ──
+    # docs/STRATEGY_INVESTIGATION_copy_trader_clones_CRYPTO_2026-05-19.md:
+    # n=34 WR=44% PF=0.78 Kelly=-0.123 RR=0.990 (symmetric). Negative expectancy at n>=30.
+    ("CRYPTO", "copy_trader_clones"),                       # n=34 WR=44% PF=0.78 Kelly=-0.12
 }
 
 

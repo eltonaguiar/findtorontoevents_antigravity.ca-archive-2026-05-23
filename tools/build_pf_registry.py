@@ -97,6 +97,13 @@ OUTPUT_FILE = "audit_dashboard/data/pf_registry.json"
 # at near-identical spot). Expressed as a fraction: 2 bp = 0.0002.
 SPOT_FLICKER_THRESHOLD = 0.0002
 
+# Futures/non-crypto picks whose pnl_pct exceeds this threshold are treated as
+# dollar-scale artifacts (raw P&L in dollars stored in the pnl_pct field instead
+# of a fraction). A legitimate pick rarely exceeds 100% (fraction = 1.0).
+# futures_connors_rsi2 shows gross_profit=19M from 136 picks — each pick ≈ 140,000%,
+# clearly dollar-scale YM=F/ES=F/NQ=F point values stored verbatim.
+DOLLAR_SCALE_ARTIFACT_THRESHOLD = 1.0  # fraction; >100% pnl on a single pick = artifact
+
 # Entry prices are rounded to this many decimals when forming the dedup key,
 # so two emissions of the same signal with float jitter still collapse.
 ENTRY_PRICE_ROUND = 2
@@ -365,12 +372,17 @@ def classify_rows(rows):
         closed.append(r)
 
     # 2. flag resolver spot-flicker artifacts (non-crypto, tiny |pnl|)
+    #    and dollar-scale artifacts (pnl stored in dollars instead of fraction)
     sane = []
     dropped_flicker = 0
     for r in closed:
         ac = _asset_class(r)
         pnl = r["_pnl_pct"]
         if ac != "CRYPTO" and abs(pnl) < SPOT_FLICKER_THRESHOLD:
+            dropped_flicker += 1
+            continue
+        if abs(pnl) > DOLLAR_SCALE_ARTIFACT_THRESHOLD:
+            # pnl_pct > 100% — dollar-scale artifact (futures point values stored verbatim)
             dropped_flicker += 1
             continue
         sane.append(r)

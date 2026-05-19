@@ -157,6 +157,32 @@
         "source": "reports/kilo_fork2_vetting_2026_05_18.md",
         "post_mortem": "Signal computation defect: walrus + second subtraction in the gamma aggregator. Would need a corrected implementation before any meaningful test is possible. NOT a banned family \u2014 structurally new signal. Corrected version could be pre-registered as H-017+ with proper harness gate."
       }
+    },
+    {
+      "id": "H-019",
+      "asset_class": "CRYPTO",
+      "family": "volatility_cluster_mean_reversion",
+      "description": "Fade the daily open after an extreme high-volume bar: daily range > 5% AND volume > 2.5x 20-day average. Entry at next open, 14-day hold. Regime conditioning: only when 50-day trend is flat (|50DMA slope| < 0.5% per day) to reduce sign-flip risk in strong trends.",
+      "test_statistic": "win_rate (14-day forward resolution, net of 30bps slippage)",
+      "acceptance_criteria": {
+        "min_wr": 0.55,
+        "min_n": 100,
+        "min_windows_admissible": 3,
+        "eff_floor": 0.3,
+        "validation": "walk_forward_eff_harness - 3+ consecutive 14-day windows showing same-sign effect",
+        "cost_hurdle_bps": 30
+      },
+      "economic_prior": "Extreme high-volume bars exhaust resting passive liquidity on one side of the book; market-makers re-quote wider and a portion of the move snaps back as inventory rebalances. Mechanism is microstructural (inventory rebalancing), not regime-dependent. Distinct from: funding-rate directional (H-011 killed), on-chain flow (killed), momentum (sign-flipping).",
+      "source": "qwen3.5:9b local model, reports/LOCAL_MODEL_IDEA_HARVEST_2026-05-19.md (Idea C1), endorsed by QUANT_RESCUE_SWARM_VERDICT_2026-05-19.md as non-killed substantive seed",
+      "status": "PENDING_IMPLEMENTATION",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "risk_flags": [
+        "Crypto trends through vol clusters in strong bull/bear regimes \u2014 sign-flip risk if regime conditioning is wrong",
+        "Mean-reversion alpha in crypto eroded since 2024 as quant participation increased",
+        "Small-bar resolution (daily) may miss intraday mean-reversion; consider 4H bars as secondary test"
+      ],
+      "implementation_notes": "Data: Binance public OHLCV daily, top-50 USDT pairs. Signal: flag=1 when (high-low)/low > 0.05 AND volume > 2.5*volume_20d_avg. Entry: short at next open. TP/SL: symmetric at 5% (1:1 R:R gives WR>=50% break-even). Regime filter: abs(close - close_50_bars_ago) / close < 0.005 per bar."
     }
   ],
   "fork2_new_signals": [
@@ -879,6 +905,75 @@
       "data_sample_lock": null,
       "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/e1_scaffold_2026_05_18.md. Reproducer: python tools/e1_insider_cluster_buy_research.py"
+    }
+  ],
+  "local_harvest_2026_05_19": [
+    {
+      "id": "H-029",
+      "asset_class": "CRYPTO",
+      "family": "volatility_cluster_mean_reversion",
+      "description": "Fade the next-session open after an extreme-range day: a daily bar whose true range is in its own top decile (rolling 90d) AND volume >2.5x its 20d average. SHORT the open if the extreme day closed up, LONG if it closed down; exit at prior-session VWAP reversion or 24h time stop or +/-1xATR. Daily bars, ~15 liquid Binance USDT majors, multi-asset continuous-position book for harness density.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible(); signal magnitude = the range-decile z-score",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "An extreme-range high-volume day exhausts passive liquidity; market-makers re-quote and the overshoot mean-reverts over the next session. Retail-observable, latency-tolerant. Local-model harvest seed (qwen3.5:9b).",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 before backtest. Free Binance OHLCV. To be built + harness-run."
+      },
+      "banned_check": "NOT a killed family \u2014 not funding/COT/F&G/yield-curve/PEAD/options-flow/on-chain-counts/net-flow/funding-settlement/cross-exchange-premium. This is a pure price/volume volatility-exhaustion mean-reversion signal."
+    },
+    {
+      "id": "H-030",
+      "asset_class": "EQUITY",
+      "family": "smallcap_liquidity_shock_reversion",
+      "description": "Fade a liquidity-shock day in Russell-2000 small caps: a day with relative volume >3x the 20d average AND a weak close (close in the bottom 25% of the day's range). LONG the next open, exit at +3d close or +/-1xATR. Daily bars, liquid R2000 subset (price>$5), multi-asset continuous-position book.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible(); signal magnitude = relative-volume z-score",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "slippage_bps": 15
+      },
+      "economic_prior": "Thin small-cap float overshoots on a volume shock; the lagged institutional bid reverts the weak close over 1-3 days. Local-model harvest seed (qwen3.5:9b). NOT PEAD (no earnings anchor) and NOT daily-momentum.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 before backtest. Free yfinance. To be built + harness-run."
+      },
+      "banned_check": "NOT H-010 PEAD (no earnings event), NOT a killed family. Pure volume-shock + weak-close reversion on small caps."
+    },
+    {
+      "id": "H-031",
+      "asset_class": "COMMODITY",
+      "family": "agricultural_harvest_seasonality",
+      "description": "Calendar-anchored seasonality on corn (ZC=F) + wheat (ZW=F): take a directional position over historically-consistent harvest-cycle windows (e.g. pre-harvest strength / post-harvest weakness), entry/exit on fixed calendar dates derived ONLY from pre-sample years. Daily bars.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Harvest supply cycles are calendar-anchored, so the effect-size SIGN is structurally stable across regimes (the failure mode that killed 11 hypotheses). Local-model harvest seed. Caveat: possibly already arbitraged \u2014 the harness decides.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 before backtest. Free yfinance futures. To be built + harness-run. NOTE: COMMODITY density is thin \u2014 may return UNTESTED."
+      },
+      "banned_check": "NOT COT positioning (H-001, killed), NOT roll-yield (H-007, killed). Pure calendar seasonality, no COT/term-structure input."
     }
   ]
 }

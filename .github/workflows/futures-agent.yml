@@ -81,6 +81,14 @@ jobs:
                   print(f"  WARN fetch failed {sym}: {e}")
           print(f"  Loaded {len(data)} symbols")
 
+          # fail-open guard: refuse to exit green on < 50% symbol load rate
+          _n_req = len(FUTURES_SYMBOLS)
+          _n_loaded = sum(1 for s in FUTURES_SYMBOLS if s in data)
+          if _n_loaded < max(1, _n_req) * 0.50:
+              print(f"::error::DATA FETCH FAILURE — only {_n_loaded}/{_n_req} futures symbols loaded "
+                    f"(yfinance empty/delisted); refusing to exit green on missing data")
+              sys.exit(1)
+
           # ── run strategies ────────────────────────────────────────────────
           picks = []
           for fn in [
