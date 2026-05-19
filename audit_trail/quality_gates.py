@@ -3157,21 +3157,28 @@ def _ratio(value: Any) -> float:
 
 
 def _normalize_confidence(value: Any) -> float:
-    """Normalize confidence to a 0-1 ratio, defending against 0-10 scale leakage.
+    """Normalize confidence to a 0-1 ratio, defending against 0-10 and 0-100 scale leakage.
 
     SUPREME EDGE 2026-05-11 P0 #9 BONUS finding: prod DB has mixed-scale
     confidence values — 984 rows in trading_picks + 1,038 in at_local_picks
     (~2k total) carry values up to 9.9999 (0-10 scale) alongside the canonical
     0-1 scale rows from named-strategy writers. Un-named-strategy writers leak.
 
-    This helper clamps to [0, 1] and divides by 10 when value > 1 (treats >1 as
-    0-10 scale). Safe no-op on already-normalized 0-1 values. Caps at 1.0 so
-    legitimate ceiling values (e.g. 0.99 or 1.0) survive unchanged.
+    2026-05-19 extension: cot_signals/kimi_inverse/rocket_picks emit confidence
+    as percent integers (50-100 scale). Values >10 are treated as 0-100 percent.
+
+    Scale detection:
+      val > 10  → 0-100 percent format → divide by 100
+      val > 1   → 0-10 scale leakage  → divide by 10
+      else      → already 0-1         → no-op
     """
     val = _float(value)
     if val < 0:
         return 0.0
-    if val > 1.0:
+    if val > 10.0:
+        # 0-100 percent-format leakage (e.g. kimi_inverse confidence=75)
+        val = val / 100.0
+    elif val > 1.0:
         # 0-10 scale leakage — divide and clamp
         val = val / 10.0
     return min(val, 1.0)

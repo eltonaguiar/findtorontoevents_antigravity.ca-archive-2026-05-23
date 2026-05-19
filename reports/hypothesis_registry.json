@@ -193,6 +193,51 @@
         "is_admissible": false,
         "cost_survival_pct": 29.2
       }
+    },
+    {
+      "id": "H-035",
+      "asset_class": "CRYPTO",
+      "family": "funding_settlement_pressure_timing",
+      "description": "Crypto 8h funding-settlement pressure window. Signal fires on the pre-settlement window [T-4h, T+1h] around every 8h Binance USDT-perp funding settlement (00:00, 08:00, 16:00 UTC). SHORT entry at T-4h when funding rate is in top 30% of trailing 30-day rates (maximum longs-paying-shorts mechanical pressure). LONG entry at T+0 (post-settlement) when funding rate > threshold (expecting rebound after forced selling). Universe: BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT (highest-liquidity perpetuals).",
+      "test_statistic": "walk_forward eff on 8h-interval resolved records, 14-day windows. Score field: |funding_rate| (magnitude of the current funding rate). WON = positive pnl in the 5h window (SHORT leg or LONG rebound leg). Expected: 14-day window = 42 settlement events = ~12 events/pair across 5 pairs.",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "post_cost_gate_bps": 30,
+        "min_n_per_window": 10,
+        "note": "MIN_N_PER_WINDOW lowered to 10 (from 20) because events are sparse: 42 settlements/14d / 5 symbols / 2 legs. Request harness --min-n 10 flag."
+      },
+      "economic_prior": "At each 8h settlement, longs mechanically pay shorts (or vice versa). When positive funding is extreme, the mechanical payment creates a temporary sell wall as longs hedge, reduce, or close positions. Unlike funding-rate DIRECTIONAL (killed H-003) or funding-CARRY (killed), this is a TIMING hypothesis: the settlement time is FIXED and PUBLIC. The causal direction is regime-invariant: a 0.01% positive funding rate ALWAYS transfers 0.01% from longs to shorts at settlement. This is a friction-cost harvest, not a directional bet. The mechanism is bounded by its own constraint: if the effect were too predictable, arbitrageurs would front-run it, but the 30-60s system latency means front-running by THIS system is on the correct side (settle T+0 re-entry is not front-running).",
+      "data_source": "Binance USDT-perp funding rate: fapi.binance.com/fapi/v1/fundingRate (free, no key, limit=1000 covers ~14 months). 8h OHLCV klines: fapi.binance.com/fapi/v1/klines. Settlement times: every 8h from epoch (00:00, 08:00, 16:00 UTC). All public, retail-accessible.",
+      "status": "NEAR_ADMISSIBLE",
+      "registered_at": "2026-05-19",
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
+      "distinction_from_killed": {
+        "H-003_funding_rate_cross_tf": "H-003 used funding rate as a DIRECTIONAL predictor across timeframes. H-035 uses the FIXED SETTLEMENT TIME as a mechanical event anchor. Direction of the bet follows the mechanical flow (long paying short \u2192 temporary longs reduce \u2192 short-side rebound), not the funding rate level alone.",
+        "funding_arb_carry": "Carry arbitrage holds the perp vs spot to collect the funding rate continuously. H-035 is a SHORT-WINDOW TIMING bet (5h) around the settlement moment, not a continuous carry position."
+      },
+      "result": {
+        "tested_at": "2026-05-19T07:30:07.080627+00:00",
+        "n_records": 460,
+        "short_verdict": "WEAK",
+        "short_n_admissible": 2,
+        "short_effs": [
+          0.547,
+          -0.496,
+          0.07,
+          0.066
+        ],
+        "long_verdict": "WEAK",
+        "long_n_admissible": 2,
+        "long_effs": [
+          -0.626,
+          0.138,
+          -0.231,
+          0.321
+        ]
+      }
     }
   ],
   "fork2_new_signals": [
