@@ -207,7 +207,9 @@ def _is_policy_excluded(row) -> bool:
     if _POLICY_EXCLUDED and (strat in _POLICY_EXCLUDED or src in _POLICY_EXCLUDED):
         return True
 
-    ac = str(row.get("asset_class") or "").upper()
+    # Use _asset_class() so records missing asset_class field (e.g. mercury2 closed_picks.json)
+    # still match BLOCKED_ASSET_STRATEGY_PAIRS via USDT-suffix inference.
+    ac = _asset_class(row)
     direction = str(row.get("direction") or "").upper()
 
     # Layer 2 — direction triple (exclude only the blocked direction)

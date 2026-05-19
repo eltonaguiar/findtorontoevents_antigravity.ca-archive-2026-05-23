@@ -65,3 +65,36 @@ class TestDirectionAwareFilter:
         """COMMODITY LONG blocked via direction triple even when source=cta_replicator."""
         row = _row("COMMODITY", "cta_cross_asset_tsmom", "LONG", source_system="cta_replicator")
         assert _is_policy_excluded(row)
+
+
+class TestAssetClassInferenceForBlocks:
+    """M-113: _is_policy_excluded must infer asset_class from symbol for records
+    missing the asset_class field (e.g. mercury2/data/closed_picks.json).
+    Before the fix, ac='' so BLOCKED_ASSET_STRATEGY_PAIRS never matched, allowing
+    ensemble (PF=0.013, n=79) to slip through and drag CRYPTO PF from ~1.26 → 0.659.
+    """
+
+    def test_ensemble_usdt_no_asset_class_field_excluded(self):
+        """ensemble BTCUSDT record with no asset_class field must be excluded."""
+        row = {"strategy": "ensemble", "symbol": "BTCUSDT", "direction": "LONG"}
+        assert _is_policy_excluded(row), "ensemble USDT record must be blocked even without asset_class field"
+
+    def test_rapid_fire_usdt_no_asset_class_field_excluded(self):
+        """rapid_fire DOGEUSDT record with no asset_class field must be excluded (if rapid_fire CRYPTO blocked)."""
+        row = {"strategy": "rapid_fire", "symbol": "DOGEUSDT", "direction": "LONG"}
+        # rapid_fire is in BLOCKED_ASSET_STRATEGY_PAIRS for CRYPTO
+        result = _is_policy_excluded(row)
+        # Only assert True if rapid_fire is actually blocked — check pair membership first
+        from tools.build_pf_registry import _ASSET_PAIRS
+        if ("CRYPTO", "rapid_fire") in _ASSET_PAIRS:
+            assert result, "rapid_fire USDT without asset_class must be blocked"
+
+    def test_unblocked_strategy_usdt_no_asset_class_passes(self):
+        """An unblocked CRYPTO strategy must not be incorrectly excluded."""
+        row = {"strategy": "breakout_momentum", "symbol": "SOLUSDT", "direction": "LONG"}
+        assert not _is_policy_excluded(row), "Unblocked CRYPTO strategy must pass policy filter"
+
+    def test_ensemble_equity_not_excluded_by_crypto_block(self):
+        """ensemble with explicit EQUITY asset_class must not be excluded by CRYPTO block."""
+        row = {"strategy": "ensemble", "asset_class": "EQUITY", "symbol": "AAPL", "direction": "LONG"}
+        assert not _is_policy_excluded(row), "CRYPTO block must not affect EQUITY ensemble"

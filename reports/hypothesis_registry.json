@@ -464,7 +464,7 @@
       "id": "H-028v2",
       "asset_class": "EQUITY",
       "family": "insider_open_market_cluster_buy_diverse",
-      "status": "PRE_REGISTERED",
+      "status": "UNTESTED_DATA_GAP",
       "pre_registered_utc": "2026-05-19T21:00:00Z",
       "description": "SEC Form-4 code-P insider open-market cluster-buy signal on a diverse Russell-2000-style small-cap universe (100+ tickers across financials, industrials, energy, healthcare). A cluster = 3+ distinct insiders buying the same ticker within 10 days. LONG-only for 20 trading days per resolved record. Continuous-position full-book (H-008 density pattern). Universe excludes meme/retail-darling stocks \u2014 those insiders use options/RSUs. Targets sectors where management actually buys: banks, insurance, REITs, manufacturing, transport, E&P, midstream, medical devices, pharma.",
       "economic_prior": "Insider open-market cluster buys represent personal capital commitment under legal information advantage. Clustering (3+ insiders) filters out 10b5-1 plans, option exercises, and diversification sales. Cohen-Malloy-Pomorski (2012) and Jeng et al. document significant alpha in small-cap broad cross-sectional universes, not in mega-caps (arbed away) or meme stocks (no code-P buying).",
@@ -473,7 +473,23 @@
       "banned_check": "NOT H-028 \u2014 H-028 used meme-stock universe (AMC/GME/BBBYQ etc.) which had 0 real clusters. H-028v2 uses a distinct pre-registered universe (diverse Russell-2000-style sectors). NOT PEAD (H-002/H-010) \u2014 those use earnings surprise; this uses Form-4 disclosed insider capital commitment. NOT yield-curve, COT, funding-rate, or any killed family.",
       "data_sources": "SEC EDGAR submissions API (free, no key, SEC-UA header required). yfinance daily close + marketCap scalar. No paid data.",
       "swarm_decision": "2/2 consensus BUILD with HIGH confidence (deepseek + kilo, 2026-05-19). Key concern: cluster density may be sparse even in target sectors. Universe design: 150 tickers, financials/industrials/energy/healthcare, ticker screen requires >= 2 distinct code-P filings in trailing 12 months.",
-      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation or scoring path. Reproducer: python tools/e1_insider_cluster_buy_research.py --universe diverse"
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation or scoring path. Reproducer: python tools/e1_insider_cluster_buy_research.py --universe diverse",
+      "backtest_result": {
+        "run_date": "2026-05-19",
+        "n_tickers": 82,
+        "real_clusters": 11,
+        "tickers_with_real_data": 4,
+        "tickers_synthetic_fallback": 78,
+        "gross_edge_bps": -0.9,
+        "net_edge_bps": -15.9,
+        "is_admissible": false,
+        "harness_windows_passed": 0,
+        "verdict": "UNTESTED_DATA_GAP \u2014 EDGAR XML parser not wired; 78/82 tickers used synthetic fallback, harness score meaningless. Re-register as H-028v3 after wiring real parser.",
+        "most_active_tickers": [
+          "GOOD (7 clusters, Gladstone Commercial REIT)",
+          "BSVN (2 clusters, Bank of Southern California)"
+        ]
+      }
     },
     {
       "id": "E-ANON-001",
