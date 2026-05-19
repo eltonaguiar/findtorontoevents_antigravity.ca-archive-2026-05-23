@@ -2339,3 +2339,29 @@ Mercury (inception-labs), Cerebras (llama-4-scout), Ring-2.6-1T, Grok-3, DeepSee
 
 **POC script:** `tools/stealth_browser_poc/` (skeleton to be created)
 **Priority:** Medium — start after AI Tournament Phase 1B (model prompting round) completes
+
+---
+
+## 2026-05-19 — Anonymous AI council prompt (saved per user request)
+
+### PROMPT: Institutional Stock Prediction Pipeline Code Harvest
+
+Saved from the consult-webscrape proof-of-concept session. Use this prompt with the 6 known-working anonymous sources (especially eye2.ai which returns actual Python code).
+
+```
+Write production-grade Python code for ONE institutional-quality stock prediction pipeline. Requirements: (1) pull market data, (2) feature engineering, (3) proper train/validation split for time series, (4) model training, (5) backtest function, (6) risk controls, (7) clear runnable script structure, (8) no placeholders. Return full source code only
+```
+
+**Working sources for this prompt:**
+- `eye2.ai` — returns real Python code with TimeSeriesSplit, RandomForest, proper feature engineering
+- `chatgot.io` — returns class-based template (some scraper truncation)
+
+**How to run:**
+```bash
+python tools/anon_ai_council/deep_probe_from_manifest.py \
+  --input swarm_runs/source_manifest_probe_2026-05-19.json \
+  --output swarm_runs/deep_probe_code_harvest_$(date -u +%Y%m%d).json \
+  --limit 20 --timeout 22
+```
+
+**Context:** GitHub Copilot built the `tools/anon_ai_council/` skill; Claude Code completed the benchmark (6/102 anonymous sources work). Reports: `updates/2026-05-19-anonymous-ai-council-*.md`.
