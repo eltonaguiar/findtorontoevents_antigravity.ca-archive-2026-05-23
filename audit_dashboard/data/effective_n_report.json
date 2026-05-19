@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-19T18:27:45.263626+00:00",
+  "generated_at": "2026-05-19T20:53:12.791144+00:00",
   "method": "Newey-West-style autocorrelation correction with Bartlett kernel; L = max(1, floor(n^0.25))",
   "config": {
     "min_n": 30,
@@ -8,57 +8,57 @@
   },
   "by_strategy": [
     {
-      "n": 138,
-      "n_eff": 46.71,
-      "deflation_pct": 66.15,
+      "n": 139,
+      "n_eff": 46.54,
+      "deflation_pct": 66.52,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.6874,
+          "rho": 0.6966,
           "bartlett_weight": 0.75
         },
         {
           "lag": 2,
-          "rho": 0.6814,
+          "rho": 0.6919,
           "bartlett_weight": 0.5
         },
         {
           "lag": 3,
-          "rho": 0.4833,
+          "rho": 0.4997,
           "bartlett_weight": 0.25
         }
       ],
       "L": 3,
       "asset_class": "COMMODITY",
       "strategy": "cot_positioning",
-      "mean_pnl_pct": 0.0274,
+      "mean_pnl_pct": 0.0268,
       "flag": "HIGH_AUTOCORR"
     },
     {
-      "n": 136,
-      "n_eff": 47.64,
-      "deflation_pct": 64.97,
+      "n": 137,
+      "n_eff": 47.4,
+      "deflation_pct": 65.4,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.6745,
+          "rho": 0.6841,
           "bartlett_weight": 0.75
         },
         {
           "lag": 2,
-          "rho": 0.6073,
+          "rho": 0.62,
           "bartlett_weight": 0.5
         },
         {
           "lag": 3,
-          "rho": 0.4715,
+          "rho": 0.4884,
           "bartlett_weight": 0.25
         }
       ],
       "L": 3,
       "asset_class": "COMMODITY",
       "strategy": "cftc_cot_commercial_signal",
-      "mean_pnl_pct": 0.0261,
+      "mean_pnl_pct": 0.0255,
       "flag": "HIGH_AUTOCORR"
     },
     {
@@ -108,6 +108,33 @@
       "asset_class": "FOREX",
       "strategy": "forex_carry_momentum",
       "mean_pnl_pct": -0.0044,
+      "flag": "HIGH_AUTOCORR"
+    },
+    {
+      "n": 146,
+      "n_eff": 55.98,
+      "deflation_pct": 61.66,
+      "autocorr_lags": [
+        {
+          "lag": 1,
+          "rho": 0.6549,
+          "bartlett_weight": 0.75
+        },
+        {
+          "lag": 2,
+          "rho": 0.4637,
+          "bartlett_weight": 0.5
+        },
+        {
+          "lag": 3,
+          "rho": 0.3243,
+          "bartlett_weight": 0.25
+        }
+      ],
+      "L": 3,
+      "asset_class": "FOREX",
+      "strategy": "forex_rsi2_mean_reversion",
+      "mean_pnl_pct": -0.0032,
       "flag": "HIGH_AUTOCORR"
     },
     {
@@ -187,50 +214,23 @@
       "flag": "HIGH_AUTOCORR"
     },
     {
-      "n": 143,
-      "n_eff": 61.34,
-      "deflation_pct": 57.11,
+      "n": 183,
+      "n_eff": 85.73,
+      "deflation_pct": 53.15,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.5866,
+          "rho": 0.3589,
           "bartlett_weight": 0.75
         },
         {
           "lag": 2,
-          "rho": 0.3562,
+          "rho": 0.4897,
           "bartlett_weight": 0.5
         },
         {
           "lag": 3,
-          "rho": 0.1908,
-          "bartlett_weight": 0.25
-        }
-      ],
-      "L": 3,
-      "asset_class": "FOREX",
-      "strategy": "forex_rsi2_mean_reversion",
-      "mean_pnl_pct": -0.0035,
-      "flag": "HIGH_AUTOCORR"
-    },
-    {
-      "n": 182,
-      "n_eff": 86.72,
-      "deflation_pct": 52.35,
-      "autocorr_lags": [
-        {
-          "lag": 1,
-          "rho": 0.3438,
-          "bartlett_weight": 0.75
-        },
-        {
-          "lag": 2,
-          "rho": 0.4736,
-          "bartlett_weight": 0.5
-        },
-        {
-          "lag": 3,
-          "rho": 0.2189,
+          "rho": 0.2129,
           "bartlett_weight": 0.25
         }
       ],
@@ -312,6 +312,28 @@
       "flag": "HIGH_AUTOCORR"
     },
     {
+      "n": 55,
+      "n_eff": 32.22,
+      "deflation_pct": 41.41,
+      "autocorr_lags": [
+        {
+          "lag": 1,
+          "rho": 0.2677,
+          "bartlett_weight": 0.6667
+        },
+        {
+          "lag": 2,
+          "rho": 0.5248,
+          "bartlett_weight": 0.3333
+        }
+      ],
+      "L": 2,
+      "asset_class": "EQUITY",
+      "strategy": "stocks_rsi2_pullback",
+      "mean_pnl_pct": 0.0039,
+      "flag": "HIGH_AUTOCORR"
+    },
+    {
       "n": 37,
       "n_eff": 22.35,
       "deflation_pct": 39.6,
@@ -331,28 +353,6 @@
       "asset_class": "CRYPTO",
       "strategy": "ml_enhanced_RENDERUSDT_4h_D_ensemble_stack",
       "mean_pnl_pct": 0.021,
-      "flag": "HIGH_AUTOCORR"
-    },
-    {
-      "n": 50,
-      "n_eff": 31.19,
-      "deflation_pct": 37.62,
-      "autocorr_lags": [
-        {
-          "lag": 1,
-          "rho": 0.21,
-          "bartlett_weight": 0.6667
-        },
-        {
-          "lag": 2,
-          "rho": 0.4847,
-          "bartlett_weight": 0.3333
-        }
-      ],
-      "L": 2,
-      "asset_class": "EQUITY",
-      "strategy": "stocks_rsi2_pullback",
-      "mean_pnl_pct": 0.0073,
       "flag": "HIGH_AUTOCORR"
     },
     {
@@ -451,34 +451,34 @@
   ],
   "by_class": [
     {
-      "n": 371,
-      "n_eff": 102.26,
-      "deflation_pct": 72.44,
+      "n": 378,
+      "n_eff": 102.91,
+      "deflation_pct": 72.78,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.6829,
+          "rho": 0.6933,
           "bartlett_weight": 0.8
         },
         {
           "lag": 2,
-          "rho": 0.7172,
+          "rho": 0.7269,
           "bartlett_weight": 0.6
         },
         {
           "lag": 3,
-          "rho": 0.5657,
+          "rho": 0.5797,
           "bartlett_weight": 0.4
         },
         {
           "lag": 4,
-          "rho": 0.5555,
+          "rho": 0.5698,
           "bartlett_weight": 0.2
         }
       ],
       "L": 4,
       "asset_class": "COMMODITY",
-      "mean_pnl_pct": 0.0143
+      "mean_pnl_pct": 0.0133
     },
     {
       "n": 794,
@@ -516,53 +516,53 @@
       "mean_pnl_pct": -0.02
     },
     {
-      "n": 59,
-      "n_eff": 33.05,
-      "deflation_pct": 43.98,
+      "n": 64,
+      "n_eff": 34.88,
+      "deflation_pct": 45.49,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.339,
+          "rho": 0.3656,
           "bartlett_weight": 0.6667
         },
         {
           "lag": 2,
-          "rho": 0.4999,
+          "rho": 0.5208,
           "bartlett_weight": 0.3333
         }
       ],
       "L": 2,
       "asset_class": "EQUITY",
-      "mean_pnl_pct": 0.0006
+      "mean_pnl_pct": -0.0017
     },
     {
-      "n": 963,
-      "n_eff": 299.85,
-      "deflation_pct": 68.86,
+      "n": 969,
+      "n_eff": 299.36,
+      "deflation_pct": 69.11,
       "autocorr_lags": [
         {
           "lag": 1,
-          "rho": 0.5322,
+          "rho": 0.5355,
           "bartlett_weight": 0.8333
         },
         {
           "lag": 2,
-          "rho": 0.4712,
+          "rho": 0.4747,
           "bartlett_weight": 0.6667
         },
         {
           "lag": 3,
-          "rho": 0.3414,
+          "rho": 0.361,
           "bartlett_weight": 0.5
         },
         {
           "lag": 4,
-          "rho": 0.3673,
+          "rho": 0.366,
           "bartlett_weight": 0.3333
         },
         {
           "lag": 5,
-          "rho": 0.3302,
+          "rho": 0.3193,
           "bartlett_weight": 0.1667
         }
       ],
