@@ -999,10 +999,16 @@
       "economic_prior": "Creation/redemption is executed by Authorized Participants and large allocators \u00e2\u20ac\u201d a revealed institutional-flow signal with no behavioural noise. Persistent net creation into a sector/thematic ETF is a momentum-of-capital signal that may lead the basket. The data is free but scattered across issuer fund pages and N-PORT filings \u00e2\u20ac\u201d assembly cost is the only moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: yfinance (daily ETF close + sharesOutstanding scalar, no key); SEC EDGAR data.sec.gov N-PORT-derived shares-outstanding facts per fund registrant (no key, SEC-UA required); issuer fund pages (SPDR/iShares/Vanguard/Invesco) publish daily shares-outstanding as a documented manual-fetch fallback. No paid feed.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT ETF premium/discount to iNAV (proposal ET-2 \u00e2\u20ac\u201d a different input). ET-1 is the primary-market share-count delta \u00e2\u20ac\u201d a creation/redemption fund-flow input the pick system has never ingested.",
-      "status": "UNTESTED",
+      "status": "REJECTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "NOT_ADMISSIBLE",
+        "is_admissible": false,
+        "harness_reason": "REJECTED \u2014 0/62 windows reach eff>=0.3; net_edge_bps -9.24; cost gate fails. Harness run 2026-05-19.",
+        "net_edge_bps": -9.24,
+        "recorded_utc": "2026-05-19"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/et1_scaffold_2026_05_18.md. Reproducer: python tools/et1_etf_creation_redemption_research.py"
     }
   ],
@@ -1026,10 +1032,16 @@
       "economic_prior": "Inventory is the single most direct supply/demand balance indicator for a physical commodity (Deaton-Laroque storage / convenience-yield theory). A draw vs an expected build is a genuine fundamental surprise that shifts the curve, predictable for a short horizon. The data is free but the consensus is fragmented -- assembly cost is the moat. A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: EIA open-data API api.eia.gov/v2 (weekly petroleum + natural-gas inventory series; free registration key read from the EIA_API_KEY environment variable, never hard-coded); USDA NASS / WASDE (free, no key -- crop ending-stocks, documented route for agricultural proxies); LME / COMEX warehouse stock reports (free public daily/weekly, documented route for base-metals proxies); yfinance (free, no-key daily price series for the commodity ETF proxies USO/UNG/UGA/UHN/DBA/DBB). No paid feed. If a free inventory tape is unavailable the module degrades to a clearly-labelled synthetic series and reports UNTESTED-data-gap -- never a fabricated pass.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010). ADJACENT to PENDING_IMPLEMENTATION H-004 (inventory_surprise_roll_yield) -- but H-004 is a BUNDLED hypothesis (inventory surprise COMBINED WITH the front-minus-second futures curve shape, validated by deflated-Sharpe). CO-1/H-027 deliberately ISOLATES the pure published-inventory-surprise signal with NO roll-yield component and validates it through edge_stability_harness, so the harness attributes edge to one input not a two-input bundle. They are separable and complementary; H-027 is not a duplicate or re-parameterisation of H-004. Not an M-107 banned family.",
-      "status": "UNTESTED",
+      "status": "REJECTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "NOT_ADMISSIBLE",
+        "is_admissible": false,
+        "harness_reason": "REJECTED \u2014 0/0 windows reach eff>=0.3 (seasonal_proxy consensus too sparse); net_edge_bps -13.66. Harness run 2026-05-19.",
+        "net_edge_bps": -13.66,
+        "recorded_utc": "2026-05-19"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Scaffold doc: reports/co1_scaffold_2026_05_18.md. Reproducer: python tools/co1_commodity_inventory_surprise_research.py"
     }
   ],
@@ -1053,10 +1065,16 @@
       "economic_prior": "Insiders have a legal information advantage and a revealed-preference signal -- open-market purchases with personal capital, when CLUSTERED across 3+ distinct insiders, are the strongest legal information event available (Cohen, Malloy & Pomorski 2012; Jeng, Metrick & Zeckhauser). The edge persists because the filings are noisy -- most insider activity is options exercise / 10b5-1 plans (code A/M/S/F), NOT code P -- and careful filtering is the moat; and because the edge concentrates in small-caps where insider information asymmetry is largest and institutional arbitrage is thinnest (the mega-cap signal is likely partially arbitraged, hence the small-cap stratification). A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: SEC EDGAR data.sec.gov submissions API + Form-4 ownership XML feed (free, no key, SEC-required descriptive User-Agent sent on every request) -- transactionCode 'P' open-market purchases from ownershipDocument/nonDerivativeTable, with A/M/S/F/G discarded; yfinance (free, no-key daily close series + marketCap scalar that drives the small-cap stratification cut); openinsider.com aggregates the same SEC Form-4 data and is documented as a scrapeable free fallback only, the canonical path being the primary SEC EDGAR feed. No paid feed. If a free per-insider code-P cluster tape is unavailable the module degrades to a clearly-labelled synthetic series and reports UNTESTED-data-gap -- never a fabricated pass.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT inventory surprise (H-004/H-027), NOT ETF creation/redemption share-count flow (H-026). H-028 is the SEC Form-4 code-P insider open-market cluster-buy signal -- an insider-filings-text input the pick system has never ingested; the closest existing equity strategy is quality_value_composite (fundamentals only, no insider data). Not an M-107 banned family.",
-      "status": "UNTESTED",
+      "status": "REJECTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "NOT_ADMISSIBLE",
+        "is_admissible": false,
+        "harness_reason": "REJECTED/UNTESTED-data-gap \u2014 free SEC EDGAR Form-4 dense code-P cluster tape unavailable, synthetic fallback; harness 0/10 windows, net_edge_bps -17.47. Harness run 2026-05-19.",
+        "net_edge_bps": -17.47,
+        "recorded_utc": "2026-05-19"
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/e1_scaffold_2026_05_18.md. Reproducer: python tools/e1_insider_cluster_buy_research.py"
     }
   ],
