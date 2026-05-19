@@ -2787,6 +2787,10 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # n=32 WR=0.0% PF=0.000 — zero wins across 32 resolved picks. Unambiguous kill.
     # Swarm consensus: deepseek unanimous BLOCK. User approved: "proceed to your discretion".
     ("CRYPTO", "copy_trader_intel"),                        # n=32 WR=0% PF=0 zero wins
+    # ── 2026-05-19 Session CV: copy_trader_clones CRYPTO — negative Kelly kill ──
+    # docs/STRATEGY_INVESTIGATION_copy_trader_clones_CRYPTO_2026-05-19.md:
+    # n=34 WR=44% PF=0.78 Kelly=-0.123 RR=0.990 (symmetric). Negative expectancy at n>=30.
+    ("CRYPTO", "copy_trader_clones"),                       # n=34 WR=44% PF=0.78 Kelly=-0.12
 }
 
 
