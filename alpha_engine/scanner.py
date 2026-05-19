@@ -88,6 +88,20 @@ except ImportError:
 # ---------------------------------------------------------------------------
 MAX_SIGNALS_PER_STRATEGY_PER_SCAN = 5
 
+# Last-run data-fetch diagnostics. Populated by main() so the CLI entry point
+# can distinguish a real-empty market (exit 0 + ::warning::) from a
+# data-provider outage (exit 1 + ::error::). Without this the scanner exited
+# GitHub Actions GREEN on a total yfinance failure — "fail-open masking",
+# the same gap closed for etf_scanner.py / bond_scanner.py. Resolver-fix Step 2.
+# scan_ran stays False for --train-ml / --status invocations so the guard
+# does not fire on non-scanning runs.
+LAST_RUN_DIAGNOSTICS: dict = {
+    "scan_ran": False,
+    "symbols_requested": 0,
+    "symbols_loaded": 0,
+    "raw_signals": 0,
+}
+
 
 def _sanitize_for_json(obj):
     """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
@@ -4207,11 +4221,17 @@ def main():
               + ", ".join(binance_only[:8])
               + ("..." if len(binance_only) > 8 else ""))
     # Fetch yfinance data using corrected tickers, then remap keys back
+    _fetch_requested = len(yf_tickers) + len(binance_only)
     raw_data = fetch_market_data(yf_tickers + binance_only)
     data = {}
     for yf_t, df in raw_data.items():
         canonical = yf_to_key.get(yf_t, yf_t)  # map back to dict key
         data[canonical] = df
+    # Record fetch diagnostics so the __main__ fail-open guard can tell a
+    # data-provider outage apart from a genuinely empty market.
+    LAST_RUN_DIAGNOSTICS["scan_ran"] = True
+    LAST_RUN_DIAGNOSTICS["symbols_requested"] = _fetch_requested
+    LAST_RUN_DIAGNOSTICS["symbols_loaded"] = len(data)
     if not data:
         print("  FATAL: No market data received. Aborting.")
         db.close()
@@ -4568,6 +4588,10 @@ def main():
 
         if _tp_sl_clamped > 0:
             print(f"  [TP/SL SANITY] Clamped {_tp_sl_clamped} signals with out-of-range targets")
+
+    # Record raw signal count for the __main__ fail-open guard (before any
+    # ML ranking / gate filtering trims the list).
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = len(signals)
 
     # Enrich signals with ML features for forward_testing/signal_quality_ml.py
     if signals:
@@ -5156,3 +5180,25 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    # ── fail-open guard ────────────────────────────────────────────────────
+    # Stop the scanner from exiting GitHub Actions GREEN on a data-provider
+    # outage. main() already sys.exit(1)s on a total fetch failure (empty
+    # data dict); this catches the partial-outage case (e.g. yfinance returns
+    # <50% of requested symbols) which otherwise passes silently and corrupts
+    # the audit ledger with phantom-healthy status. Mirrors the ratio logic
+    # in etf_scanner.py / bond_scanner.py. Resolver-fix Step 2.
+    # Skipped for --train-ml / --status runs (scan_ran stays False).
+    if LAST_RUN_DIAGNOSTICS.get("scan_ran"):
+        _requested = max(1, LAST_RUN_DIAGNOSTICS["symbols_requested"])
+        _loaded = LAST_RUN_DIAGNOSTICS["symbols_loaded"]
+        _ratio = _loaded / _requested
+        if _ratio < 0.5:
+            print(f"::error::DATA FETCH FAILURE — only {_loaded}/{_requested} "
+                  f"symbols loaded (yfinance/failover degraded); refusing to "
+                  f"exit green on missing data")
+            sys.exit(1)
+        if LAST_RUN_DIAGNOSTICS["raw_signals"] == 0:
+            print(f"::warning::Scanner produced 0 raw signals on healthy data "
+                  f"({_loaded}/{_requested} symbols loaded) — real-empty "
+                  f"market, not a data failure")

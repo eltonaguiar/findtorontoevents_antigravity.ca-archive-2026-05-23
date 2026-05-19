@@ -20,6 +20,17 @@ BINANCE_MIRRORS = [
     "https://api3.binance.com",
 ]
 
+# Last-run data-fetch diagnostics. Populated by main() so the CLI entry point
+# can distinguish a real-empty market (exit 0 + ::warning::) from a
+# data-provider outage (exit 1 + ::error::). Without this the scanner exited
+# GitHub Actions GREEN on a total Binance klines failure — "fail-open
+# masking". Mirrors etf_scanner.py / bond_scanner.py. Resolver-fix Step 2.
+LAST_RUN_DIAGNOSTICS = {
+    "symbols_requested": 0,
+    "symbols_loaded": 0,
+    "raw_signals": 0,
+}
+
 def api_call(path, params=None, max_retries=3):
     """Call Binance API with 5-mirror failover."""
     if params:
@@ -476,6 +487,9 @@ def main():
         sys.exit(1)
 
     print(f"[+] Scanning {len(top_symbols)} symbols")
+    LAST_RUN_DIAGNOSTICS["symbols_requested"] = len(top_symbols)
+    LAST_RUN_DIAGNOSTICS["symbols_loaded"] = 0
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = 0
 
     # Phase 2: Analyze each symbol
     candidates = []
@@ -488,6 +502,7 @@ def main():
         klines_1h = get_klines(symbol, "1h", 100)
         if not klines_1h:
             continue
+        LAST_RUN_DIAGNOSTICS["symbols_loaded"] += 1
 
         result = analyze_symbol(symbol, klines_1h)
         if result:
@@ -509,6 +524,7 @@ def main():
         time.sleep(0.1)
 
     print(f"\n[+] Found {len(candidates)} raw candidates")
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = len(candidates)
 
     # Sort by score
     candidates.sort(key=lambda x: x["score"], reverse=True)
@@ -653,3 +669,23 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    # ── fail-open guard ────────────────────────────────────────────────────
+    # Stop the scanner from exiting GitHub Actions GREEN on a Binance klines
+    # outage. main() already sys.exit(1)s when get_top_symbols() returns
+    # nothing; this catches the partial-outage case where the ticker list
+    # loads but most per-symbol klines fail (<50% loaded), which otherwise
+    # passes silently and corrupts the audit ledger. Mirrors the ratio logic
+    # in etf_scanner.py / bond_scanner.py. Resolver-fix Step 2.
+    _requested = max(1, LAST_RUN_DIAGNOSTICS["symbols_requested"])
+    _loaded = LAST_RUN_DIAGNOSTICS["symbols_loaded"]
+    _ratio = _loaded / _requested
+    if _ratio < 0.5:
+        print(f"::error::DATA FETCH FAILURE — only {_loaded}/{_requested} "
+              f"symbols loaded klines (Binance mirrors degraded); refusing to "
+              f"exit green on missing data")
+        sys.exit(1)
+    if LAST_RUN_DIAGNOSTICS["raw_signals"] == 0:
+        print(f"::warning::Rocket scanner produced 0 raw candidates on "
+              f"healthy data ({_loaded}/{_requested} symbols loaded) — "
+              f"real-empty market, not a data failure")
