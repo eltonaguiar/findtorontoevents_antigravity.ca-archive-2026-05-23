@@ -2538,13 +2538,12 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "crypto_soc_orderflow_absorption_a02_v1"),   # severity 4.37
     ("CRYPTO", "crypto_choppiness_regime_switch_v1"),        # severity 4.35
     ("CRYPTO", "crypto_soc_orderflow_absorption_a09_v1"),   # severity 4.15
-    # ── 2026-05-19 T2-02 model grill / MERGED_ACTION_PLAN toxic kill switch ──
-    # Grok pf_registry autopsy + 11/11 harness posture: block worst draggers at class level.
-    # quan_engine* partially covered by BLOCKED_SOURCE_SYSTEMS; pairs are defense-in-depth.
+    # ── 2026-05-19 T2-02 defense-in-depth: quan_engine already in BLOCKED_SOURCE_SYSTEMS ──
+    # policy_clean_net: n=3037, WR=36.4%, PF=0.41 — confirmed losing. Pair is redundant safety net.
+    # cta_replicator/COMMODITY, multi_asset_copytrader/FOREX+EQUITY REMOVED: insufficient
+    # policy-clean picks (n=1, n=25, n=2) — below 30-pick floor required for a block verdict.
+    # 2-engine swarm consensus (DeepSeek+Cerebras) 2026-05-19. Re-evaluate when n≥30.
     ("CRYPTO", "quan_engine"),
-    ("COMMODITY", "cta_replicator"),
-    ("FOREX", "multi_asset_copytrader"),
-    ("EQUITY", "multi_asset_copytrader"),
     # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
     # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
     #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
@@ -8016,8 +8015,8 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
             except Exception:
                 pass
             return False
-    except Exception:
-        pass  # fail-soft
+    except Exception as _emitter_err:
+        logger.warning("emitter_registry_gate import/call failed (fail-open): %s", _emitter_err)
 
     # 2026-05-13 NS-C (4-engine swarm UNANIMOUS SHIP) + NS-E (3-of-4 SHIP):
     # Two execution-gate filters added at this layer per memory
