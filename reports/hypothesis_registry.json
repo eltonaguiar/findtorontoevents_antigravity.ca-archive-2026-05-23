@@ -1451,12 +1451,34 @@
     "validation": "edge_stability_harness.is_admissible() on the FULL continuous-position pick series, 14-day walk-forward windows; ADMISSIBLE iff |eff|>=0.30 same-sign in >=3 scored windows. PLUS post-cost gate: realistic crypto round-trip cost (taker 10bps + slippage 5bps per leg = 30bps) must leave net edge positive with cost-survival >= 60%. BOTH must pass."
    },
    "economic_prior": "Bitcoin difficulty adjusts only every 2016 blocks, so between retargets the hash-rate/difficulty relationship is mechanically out of equilibrium. The lag is real and observable: difficulty is a frozen number reacting ~2 weeks LATE to hash-rate. Miner economics (Hayes 2017 cost-of-production; Kapoor & Easley hash-rate/price feedback) tie the forthcoming difficulty change to marginal miner profitability and to miner BTC treasury flows (miners are structural sellers; pre-emptive selling ahead of a difficulty hike that raises their unit cost is documented in CryptoQuant miner-outflow studies). This is a distinct mechanism from on-chain network-activity momentum (H-014, killed): H-014 used unique-address / transaction COUNTS as a Metcalfe-style adoption/demand proxy. H-038 uses NO address or transaction data at all -- it is a pure miner-supply / cost-shock timing signal derived from the hash-rate-vs-difficulty retarget lag. Different input series, different economic channel (miner cost economics, not network adoption).",
-   "status": "UNTESTED",
+   "status": "REJECTED - tested, sign-unstable, harness fail",
    "registered_at": "2026-05-19",
    "data_source": "Free, no API key: BTC hash-rate daily timeseries + difficulty-retarget history from mempool.space (/api/v1/mining/hashrate/3y and /api/v1/mining/difficulty-adjustments/3y). BTC daily close via the api-failover chain (Binance api/api1/api2/api3 -> CryptoCompare). Cached to tools/cache/h038_mining_difficulty_cache.json.",
    "banned_check": "NOT on-chain network-activity (H-014 onchain_network_activity_zscore -- killed: that used unique-address and transaction COUNTS as an adoption proxy; H-038 uses neither). NOT funding-rate (H-006/H-012). NOT fear&greed (H-025). NOT netflow (H-018/H-019). NOT RSI/yield-curve/COT. H-038 is a miner-economics cost-shock signal from the hash-rate-vs-difficulty retarget lag -- a feature family the pick system has never ingested.",
    "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107 BEFORE any data fetch or backtest. No production wiring unless the harness + cost gate both PASS.",
-   "tool": "tools/h038_mining_difficulty_lag.py"
+   "tool": "tools/h038_mining_difficulty_lag.py",
+   "tested_at": "2026-05-19",
+   "result": {
+    "tested_at": "2026-05-19",
+    "tested_by": "tools/h038_mining_difficulty_lag.py",
+    "verdict": "REJECTED",
+    "n_records": 7192,
+    "windows_scored": 64,
+    "windows_strong": 35,
+    "strong_positive": 18,
+    "strong_negative": 17,
+    "sign": "mixed",
+    "harness_admissible": false,
+    "pooled_wr": 0.4719,
+    "gross_mean_ret": -0.006633,
+    "net_mean_ret": -0.009633,
+    "cost_survival": 0.9615,
+    "cost_survival_pass": true,
+    "evidence": "The BTC hashrate-vs-difficulty retarget-lag z-score was resolved as a continuous-position multi-asset book over 8 liquid crypto majors (BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT, ADAUSDT, DOGEUSDT, LTCUSDT) against 5-day forward returns - 7192 resolved records over ~3 years. The unmodified edge_stability_harness rendered a REAL verdict: 64 scored 14-day windows, 35 reach |eff|>=0.30, but the sign SPLITS 18+/17- - it fails the >=3 same-sign requirement decisively. is_admissible()=False. This is the IDENTICAL failure mode that killed H-014 on-chain network-activity, method_a_score, and the prior 7+ edge-hunt candidates: strong in-sample separation that flips sign across regimes = noise, not edge. Pooled walk-forward WR is coin-flip (47.2%) and the gross mean per-trade return is negative (-66bps), so although cost-survival is high (96.2% of moves exceed 30bps - crypto is volatile), the net edge is negative and the cost gate is moot.",
+    "harness_construction": "FULL continuous-position record list - the BTC mining-difficulty signal computed ONCE (look-ahead-free: gap uses the retarget strictly before D, z-score baseline uses gap values strictly before D) and resolved against every (symbol, day) pair; entry=close(D), exit=close(D+5); harness imported verbatim, EFF_MIN / MIN_WINDOW_N / MIN_STABLE_WINDOWS untouched.",
+    "next_step": "Clean kill at the verdict level. Mining-difficulty-lag is a genuine harness fail - do NOT re-test this signal family on this sample and do NOT wire it as a pick emitter. Wiring a non-admissible strategy to emit picks pollutes findtorontoevents.ca/audit (exactly the pollution the 16-kill cleanup fought). A future miner-economics retry would need a materially different construction (e.g. miner-wallet outflow from a paid CryptoQuant feed, or a regime-conditional split) AND must clear edge_stability_harness + the 30bps cost gate before any claim. NOT wired, NOT sized.",
+    "report": "reports/h038_mining_difficulty_lag_2026-05-19.md"
+   }
   }
  ]
 }
