@@ -5577,6 +5577,11 @@ def _registry_backed_ac_breakdown():
                 "win_rate": float(row.get("win_rate_pct") or 0.0),
                 "pnl": float(row.get("total_pnl_pct") or 0.0),
                 "profit_factor": row.get("profit_factor"),
+                # Q2 (2026-05-19): class-level max drawdown persisted in
+                # pf_registry.json (fraction, 0.20 = 20%). Pass through so
+                # asset_class_health carries PF + WR + MDD together. None on
+                # older registry files that predate the key.
+                "max_drawdown_pct": row.get("max_drawdown_pct"),
             }
         if not out:
             return None
@@ -5630,6 +5635,12 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             pf = float(pf_raw) if pf_raw is not None else None
         except (TypeError, ValueError):
             pf = None
+        # Q2 (2026-05-19): class-level max drawdown (fraction; None if absent).
+        mdd_raw = b.get("max_drawdown_pct")
+        try:
+            mdd_pct = float(mdd_raw) if mdd_raw is not None else None
+        except (TypeError, ValueError):
+            mdd_pct = None
         if n < min_display_n:
             status = "insufficient_data"
         elif n < min_candidate_n:
@@ -5684,6 +5695,9 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "wr_pct": wr,
             "pf": pf,
             "pnl_pct": round(pnl, 2),
+            # Q2 (2026-05-19): class-level max drawdown as a fraction
+            # (0.20 = 20%). Third tier-certification leg alongside pf/wr.
+            "max_drawdown_pct": mdd_pct,
             "min_display_n": min_display_n,
             "min_candidate_n": min_candidate_n,
             "min_stable_n": min_stable_n,
@@ -5703,6 +5717,7 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
         "wr_pct": 0.0,
         "pf": None,
         "pnl_pct": 0.0,
+        "max_drawdown_pct": None,
         "min_display_n": min_display_n,
         "min_candidate_n": min_candidate_n,
         "min_stable_n": min_stable_n,
@@ -8386,7 +8401,10 @@ def _is_non_crypto_test_harness(src: str, strat: str) -> bool:
 def collect_all_picks():
     """Read all JSON pick sources.
 
-    Returns (active, closed, all_closed_including_expired).
+    Returns (active, closed, all_closed_including_expired, active_raw_snapshot).
+    ``active_raw_snapshot`` is the full active-pick pool captured BEFORE the
+    staleness auto-expiry pass and before any dedup/gate filtering — it backs
+    payload's picks.active_raw diagnostic view.
     MySQL non-crypto closed history is merged into ``closed`` in-process; see logs.
     """
     active, closed = [], []
@@ -9057,6 +9075,17 @@ def collect_all_picks():
         len(active),
         len(closed),
     )
+
+    # ── CAPTURE the true raw pre-filter pool (2026-05-19 active_raw bug fix) ──
+    # Snapshot the FULL active-pick list here — before the staleness auto-expiry
+    # pass and before any dedup/gate filtering below. This becomes payload's
+    # picks.active_raw, the diagnostic "what was generated before filtering" view.
+    # Previously active_raw was snapshotted AFTER auto-expiry had already dropped
+    # non-crypto emitter picks (ETF/BOND especially via NON_CRYPTO_MAX_AGE), so
+    # those picks never appeared even in the raw view. Shallow copy of the list
+    # is enough — we only need the membership snapshot, the pick dicts themselves
+    # may continue to be enriched/mutated in place downstream.
+    active_raw_snapshot = list(active)
 
     # ── Auto-expire stale picks (asset-class-aware cutoffs) ──
     # Must match audit_trail/quality_gates.py (CRYPTO_MAX_AGE_HOURS / NON_CRYPTO_MAX_AGE_HOURS)
@@ -9740,7 +9769,7 @@ def collect_all_picks():
                                str(_p.get("strategy") or "").strip()) == ("", "", "")]
         active = _deduped_active + _kept_malformed
 
-    return active, closed, all_closed_including_expired
+    return active, closed, all_closed_including_expired, active_raw_snapshot
 
 
 def collect_portfolios():
@@ -13960,7 +13989,7 @@ def generate():
     log.info("Generating unified audit dashboard payload...")
     _maybe_refresh_universal_resolved()
 
-    active, closed, all_closed_including_expired = collect_all_picks()
+    active, closed, all_closed_including_expired, _active_raw_snapshot = collect_all_picks()
 
     # ── Enrich active picks with live prices from Binance ──
     active = _enrich_live_pnl(active)
@@ -16837,12 +16866,16 @@ def generate():
         except Exception as _e:  # noqa: BLE001
             log.warning("cross_asset_confluence computation failed (non-fatal): %s", _e)
 
-        # CAPTURE pre-gate snapshot for "Show All Picks" toggle (2026-04-05 user ask)
-        # picks.active_raw preserves EVERY pick that survived dedup + normalization,
-        # even those failing passes_active_gate (BANNED trust, stale, blocked symbols,
-        # GC=F band, etc). UI toggle switches between picks.active (~35 filtered) and
-        # picks.active_raw (~170 full pool). Each pick tagged _gate_passed=True/False.
-        _pre_gate_snapshot = list(payload["picks"]["active"])
+        # picks.active_raw is the "Show All Picks" toggle's full pool (2026-04-05
+        # user ask). It is the genuine pre-FILTER pool: every active pick loaded
+        # from all sources BEFORE the staleness auto-expiry pass and BEFORE
+        # passes_active_gate (BANNED trust, stale, blocked symbols, GC=F band,
+        # etc). Captured in collect_all_picks() right after source load — see
+        # `active_raw_snapshot` there (2026-05-19 bug fix: the old snapshot was
+        # taken AFTER auto-expiry, so non-crypto emitter picks — ETF/BOND via
+        # NON_CRYPTO_MAX_AGE — were dropped before they could reach the raw
+        # view). UI toggle switches between picks.active (gate-filtered) and
+        # picks.active_raw (full pool). Each pick tagged _gate_passed=True/False.
         filtered_active, filtered_out = _filter_active_picks_with_gate(
             payload["picks"]["active"]
         )
@@ -16853,12 +16886,18 @@ def generate():
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
-        # Store raw pool (all picks incl. gate rejects) for Show All Picks toggle
+        # Store raw pool (pre-expiry, pre-gate — all picks incl. expired + gate
+        # rejects) for the Show All Picks toggle.
         payload["picks"]["active_raw"] = sorted(
-            _pre_gate_snapshot,
+            list(_active_raw_snapshot),
             key=lambda x: _float(x.get("score", 0)),
             reverse=True,
         )
+        # Tag any raw-pool pick the gate loop never saw (auto-expired before the
+        # gate ran) so the Show All Picks UI marks it gate-rejected, not unknown.
+        for _rp in payload["picks"]["active_raw"]:
+            if "_gate_passed" not in _rp:
+                _rp["_gate_passed"] = False
         # B18: shadow-promote zero-history strategy picks (default-OFF flag)
         payload["picks"]["active"], _shadow_probation = _apply_shadow_promotion(
             payload["picks"]["active"],

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-19T01:17:55.438291+00:00",
+  "generated_at": "2026-05-19T07:33:33.221811+00:00",
   "source_system": "etf_all_strategies",
   "strategy": "multi_strategy_aggregate",
   "description": "All ETF strategies: Faber TAA / sector momentum / dual momentum / risk-parity / trend-following",
@@ -32,36 +32,36 @@
       "reason": "Dual Momentum: #1 ranked ETF, 12m return=164.9% (absolute + relative positive), South Korea MSCI",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.329061+00:00",
-      "generated_at": "2026-05-19T01:17:55.438183+00:00",
+      "timestamp": "2026-05-19T07:33:33.100281+00:00",
+      "generated_at": "2026-05-19T07:33:33.221692+00:00",
       "extra": {
         "r12m": 1.6493,
         "rank": 1,
-        "total_etfs_ranked": 81
+        "total_etfs_ranked": 80
       }
     },
     {
-      "id": "etf_all_strategies::VIXY::2026-05-19",
-      "symbol": "VIXY",
+      "id": "etf_all_strategies::FINX::2026-05-19",
+      "symbol": "FINX",
       "strategy": "etf_dual_momentum",
       "source_system": "etf_all_strategies",
       "asset_class": "ETF",
       "signal_type": "SELL",
       "direction": "SHORT",
-      "entry_price": 26.3,
-      "take_profit": 23.67,
-      "stop_loss": 27.878,
-      "confidence": 0.7,
+      "entry_price": 24.905,
+      "take_profit": 23.1781,
+      "stop_loss": 25.9411,
+      "confidence": 0.68,
       "risk_reward": 1.67,
-      "reason": "Dual Momentum: weakest ETF, 12m return=-45.5% (absolute momentum negative), Short-Term VIX",
+      "reason": "Dual Momentum: weakest ETF, 12m return=-12.9% (absolute momentum negative), FinTech",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.330111+00:00",
-      "generated_at": "2026-05-19T01:17:55.438193+00:00",
+      "timestamp": "2026-05-19T07:33:33.101405+00:00",
+      "generated_at": "2026-05-19T07:33:33.221701+00:00",
       "extra": {
-        "r12m": -0.4554,
-        "rank": 81,
-        "total_etfs_ranked": 81
+        "r12m": -0.1291,
+        "rank": 80,
+        "total_etfs_ranked": 80
       }
     },
     {
@@ -80,8 +80,8 @@
       "reason": "Faber TAA: price > SMA200, 3m=23.9%, rank #1 of passing sector ETFs, Technology Select",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.341437+00:00",
-      "generated_at": "2026-05-19T01:17:55.438199+00:00",
+      "timestamp": "2026-05-19T07:33:33.113981+00:00",
+      "generated_at": "2026-05-19T07:33:33.221708+00:00",
       "extra": {
         "r3m": 0.2389,
         "combined_score": 0.6731,
@@ -104,8 +104,8 @@
       "reason": "Faber TAA: price > SMA200, 3m=11.3%, rank #2 of passing sector ETFs, Energy Select",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.342414+00:00",
-      "generated_at": "2026-05-19T01:17:55.438205+00:00",
+      "timestamp": "2026-05-19T07:33:33.115026+00:00",
+      "generated_at": "2026-05-19T07:33:33.221714+00:00",
       "extra": {
         "r3m": 0.1131,
         "combined_score": 0.3433,
@@ -121,19 +121,44 @@
       "signal_type": "BUY",
       "direction": "LONG",
       "entry_price": 738.65,
-      "take_profit": 757.9664,
-      "stop_loss": 727.0602,
+      "take_profit": 757.9699,
+      "stop_loss": 727.0581,
       "confidence": 0.66,
       "risk_reward": 1.67,
       "reason": "Risk-On Rotation: SPY-TLT corr=0.71 (>0.10), SPY > SMA200 (738.65 > 673.89), 1m=4.2% positive",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.344925+00:00",
-      "generated_at": "2026-05-19T01:17:55.438210+00:00",
+      "timestamp": "2026-05-19T07:33:33.118106+00:00",
+      "generated_at": "2026-05-19T07:33:33.221719+00:00",
       "extra": {
         "spy_tlt_corr_30d": 0.71,
         "spy_1m_return": 0.0422,
         "regime": "risk_on"
+      }
+    },
+    {
+      "id": "etf_all_strategies::XLV::2026-05-19",
+      "symbol": "XLV",
+      "strategy": "etf_trend_following",
+      "source_system": "etf_all_strategies",
+      "asset_class": "ETF",
+      "signal_type": "SELL",
+      "direction": "SHORT",
+      "entry_price": 145.72,
+      "take_profit": 139.7487,
+      "stop_loss": 148.7056,
+      "confidence": 0.56,
+      "risk_reward": 2.0,
+      "reason": "Death Cross: SMA50=146.62 < SMA200=146.70, volume ratio=0.8x, Healthcare Select",
+      "timeframe": "POSITION",
+      "status": "OPEN",
+      "timestamp": "2026-05-19T07:33:33.120670+00:00",
+      "generated_at": "2026-05-19T07:33:33.221725+00:00",
+      "extra": {
+        "sma50": 146.6166,
+        "sma200": 146.7019,
+        "cross_type": "death",
+        "volume_ratio": 0.84
       }
     },
     {
@@ -152,8 +177,8 @@
       "reason": "Golden Cross: SMA50=79.39 > SMA200=79.36, volume ratio=1.0x, Vanguard Growth",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.352574+00:00",
-      "generated_at": "2026-05-19T01:17:55.438215+00:00",
+      "timestamp": "2026-05-19T07:33:33.128050+00:00",
+      "generated_at": "2026-05-19T07:33:33.221731+00:00",
       "extra": {
         "sma50": 79.3864,
         "sma200": 79.3637,
@@ -177,8 +202,8 @@
       "reason": "Faber TAA: Close > SMA200 (738.65 > 673.89, +9.6% above 10-mo SMA), SMA-trail stop, S&P 500 ETF",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.359506+00:00",
-      "generated_at": "2026-05-19T01:17:55.438221+00:00",
+      "timestamp": "2026-05-19T07:33:33.135974+00:00",
+      "generated_at": "2026-05-19T07:33:33.221741+00:00",
       "extra": {
         "sma200": 673.8946,
         "distance_pct": 0.0961,
@@ -202,8 +227,8 @@
       "reason": "Faber TAA: Close > SMA200 (705.88 > 610.55, +15.6% above 10-mo SMA), SMA-trail stop, Nasdaq 100 ETF",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.359633+00:00",
-      "generated_at": "2026-05-19T01:17:55.438231+00:00",
+      "timestamp": "2026-05-19T07:33:33.136122+00:00",
+      "generated_at": "2026-05-19T07:33:33.221747+00:00",
       "extra": {
         "sma200": 610.5497,
         "distance_pct": 0.1561,
@@ -227,8 +252,8 @@
       "reason": "Faber TAA: Close > SMA200 (102.66 > 96.19, +6.7% above 10-mo SMA), SMA-trail stop, EAFE",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.359749+00:00",
-      "generated_at": "2026-05-19T01:17:55.438238+00:00",
+      "timestamp": "2026-05-19T07:33:33.136258+00:00",
+      "generated_at": "2026-05-19T07:33:33.221756+00:00",
       "extra": {
         "sma200": 96.1888,
         "distance_pct": 0.0673,
@@ -252,8 +277,8 @@
       "reason": "Faber TAA: Close > SMA200 (418.43 > 398.03, +5.1% above 10-mo SMA), SMA-trail stop, Gold ETF",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.360041+00:00",
-      "generated_at": "2026-05-19T01:17:55.438247+00:00",
+      "timestamp": "2026-05-19T07:33:33.136580+00:00",
+      "generated_at": "2026-05-19T07:33:33.221762+00:00",
       "extra": {
         "sma200": 398.0298,
         "distance_pct": 0.0513,
@@ -277,8 +302,8 @@
       "reason": "RSI2 Pullback: RSI(2)=9.5 (oversold), price > SMA50 (275.97 > 264.28), target 2-5 day hold, Russell 2000",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.370589+00:00",
-      "generated_at": "2026-05-19T01:17:55.438251+00:00",
+      "timestamp": "2026-05-19T07:33:33.148336+00:00",
+      "generated_at": "2026-05-19T07:33:33.221767+00:00",
       "extra": {
         "rsi2": 9.48,
         "sma50": 264.2822,
@@ -303,8 +328,8 @@
       "reason": "RSI2 Pullback: RSI(2)=4.6 (oversold), price > SMA50 (116.32 > 114.41), target 2-5 day hold, Cons. Discretion",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.374509+00:00",
-      "generated_at": "2026-05-19T01:17:55.438256+00:00",
+      "timestamp": "2026-05-19T07:33:33.152569+00:00",
+      "generated_at": "2026-05-19T07:33:33.221772+00:00",
       "extra": {
         "rsi2": 4.61,
         "sma50": 114.4135,
@@ -329,8 +354,8 @@
       "reason": "RSI2 Pullback: RSI(2)=2.8 (oversold), price > SMA50 (74.51 > 73.54), target 2-5 day hold, ARK Innovation",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.379273+00:00",
-      "generated_at": "2026-05-19T01:17:55.438261+00:00",
+      "timestamp": "2026-05-19T07:33:33.157795+00:00",
+      "generated_at": "2026-05-19T07:33:33.221777+00:00",
       "extra": {
         "rsi2": 2.83,
         "sma50": 73.5436,
@@ -355,8 +380,8 @@
       "reason": "Dual Momentum rank=1: XLE 12m=32.7% > SPY 21.6% (excess=+11.0pp), 3m=11.3%",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.431829+00:00",
-      "generated_at": "2026-05-19T01:17:55.438265+00:00",
+      "timestamp": "2026-05-19T07:33:33.214786+00:00",
+      "generated_at": "2026-05-19T07:33:33.221782+00:00",
       "extra": {
         "ret_12m_pct": 32.66,
         "spy_ret_12m_pct": 21.65,
@@ -383,8 +408,8 @@
       "reason": "Dual Momentum rank=2: XLK 12m=32.4% > SPY 21.6% (excess=+10.8pp), 3m=23.9%",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.432822+00:00",
-      "generated_at": "2026-05-19T01:17:55.438269+00:00",
+      "timestamp": "2026-05-19T07:33:33.215924+00:00",
+      "generated_at": "2026-05-19T07:33:33.221786+00:00",
       "extra": {
         "ret_12m_pct": 32.42,
         "spy_ret_12m_pct": 21.65,
@@ -411,8 +436,8 @@
       "reason": "Dual Momentum rank=3: XLI 12m=23.7% > SPY 21.6% (excess=+2.0pp), 3m=-2.2%",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.433783+00:00",
-      "generated_at": "2026-05-19T01:17:55.438273+00:00",
+      "timestamp": "2026-05-19T07:33:33.216928+00:00",
+      "generated_at": "2026-05-19T07:33:33.221791+00:00",
       "extra": {
         "ret_12m_pct": 23.7,
         "spy_ret_12m_pct": 21.65,
@@ -439,8 +464,8 @@
       "reason": "H-003 cross-sectional rank=1/22: VLUE 12m-1m=48.7% (absolute mom positive)",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.436254+00:00",
-      "generated_at": "2026-05-19T01:17:55.438278+00:00",
+      "timestamp": "2026-05-19T07:33:33.219632+00:00",
+      "generated_at": "2026-05-19T07:33:33.221796+00:00",
       "extra": {}
     },
     {
@@ -452,15 +477,15 @@
       "signal_type": "BUY",
       "direction": "LONG",
       "entry_price": 64.97,
-      "take_profit": 68.5184,
-      "stop_loss": 62.841,
+      "take_profit": 68.5187,
+      "stop_loss": 62.8408,
       "confidence": 0.73,
       "risk_reward": 1.67,
       "reason": "H-003 cross-sectional rank=2/22: EEM 12m-1m=40.8% (absolute mom positive)",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.437222+00:00",
-      "generated_at": "2026-05-19T01:17:55.438282+00:00",
+      "timestamp": "2026-05-19T07:33:33.220635+00:00",
+      "generated_at": "2026-05-19T07:33:33.221800+00:00",
       "extra": {}
     },
     {
@@ -479,8 +504,8 @@
       "reason": "H-003 cross-sectional rank=3/22: XLE 12m-1m=32.7% (absolute mom positive)",
       "timeframe": "POSITION",
       "status": "OPEN",
-      "timestamp": "2026-05-19T01:17:55.438158+00:00",
-      "generated_at": "2026-05-19T01:17:55.438286+00:00",
+      "timestamp": "2026-05-19T07:33:33.221662+00:00",
+      "generated_at": "2026-05-19T07:33:33.221807+00:00",
       "extra": {}
     }
   ]

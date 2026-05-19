@@ -479,16 +479,48 @@ def _net_pnl(gross: float, asset_class: str) -> float:
         return gross
 
 
+def _rolling_mdd(returns):
+    """Compute max drawdown of the cumulative equity curve from a return series.
+
+    Algorithm copied verbatim from
+    alpha_engine.money_ready_verdict._rolling_mdd so the two stay identical
+    (swarm Q2 verdict: a shared tools/mdd_calculator.py refactor is deferred).
+    Absolute peak-to-trough drawdown on a cumulative curve starting at 1.0.
+    Returns a non-negative float: 0.0 = no drawdown, 0.20 = 20% peak-to-trough.
+    """
+    if not returns:
+        return 0.0
+    equity = 1.0
+    peak = 1.0
+    max_dd = 0.0
+    for r in returns:
+        equity *= (1.0 + r)
+        if equity > peak:
+            peak = equity
+        dd = (peak - equity) / peak if peak > 0 else 0.0
+        if dd > max_dd:
+            max_dd = dd
+    return max_dd
+
+
 def aggregate(kept_rows, net: bool = False):
     """Builds the granularities of PF/WR stats from deduped rows.
 
     net=True deducts per-class round-trip slippage from each row's pnl before
     aggregation — the real-money (net) view, comparable to the /audit verdict.
+
+    Returns a 5-tuple: rows_csd, rows_css, rows_cs, rows_c, class_mdd. The
+    final element `class_mdd` maps asset_class -> max_drawdown_pct (fraction,
+    0.20 = 20%) computed on the trade-date-ordered per-pick equity curve built
+    from the SAME (net-or-gross) pnl series that feeds the rows_c PF/WR.
     """
     by_class_strategy_date = defaultdict(_blank_stat)
     by_class_strategy_symbol = defaultdict(_blank_stat)
     by_class_strategy = defaultdict(_blank_stat)
     by_class = defaultdict(_blank_stat)
+    # (trade_date, pnl) pairs per class — sorted by trade_date for the equity
+    # curve so the MDD is self-consistent with the PF/WR built above.
+    class_series = defaultdict(list)
 
     for r in kept_rows:
         ac = _asset_class(r)
@@ -501,6 +533,7 @@ def aggregate(kept_rows, net: bool = False):
         _accumulate(by_class_strategy_symbol[(ac, strat, sym)], pnl)
         _accumulate(by_class_strategy[(ac, strat)], pnl)
         _accumulate(by_class[ac], pnl)
+        class_series[ac].append((td, pnl))
 
     rows_csd = [
         {"asset_class": ac, "strategy": strat, "trade_date": td,
@@ -520,7 +553,12 @@ def aggregate(kept_rows, net: bool = False):
         {"asset_class": ac, **_finalize(stat)}
         for ac, stat in sorted(by_class.items())
     ]
-    return rows_csd, rows_css, rows_cs, rows_c
+    class_mdd = {}
+    for ac, pairs in class_series.items():
+        # sort by trade_date (str-sortable ISO dates); None/"" sort first.
+        ordered = [pnl for _td, pnl in sorted(pairs, key=lambda p: (p[0] or ""))]
+        class_mdd[ac] = round(_rolling_mdd(ordered), 6) if ordered else None
+    return rows_csd, rows_css, rows_cs, rows_c, class_mdd
 
 
 def raw_by_class(rows):
@@ -554,16 +592,23 @@ def main():
     kept = cls["kept"]
 
     raw_class = raw_by_class(rows)
-    csd, css, cs, c = aggregate(kept)
+    csd, css, cs, c, _ = aggregate(kept)
 
     # Policy-clean view: deduped rows MINUS verdict-excluded strategies/sources.
     # This is the view that IS comparable to /audit asset_class_health.
     kept_policy = [r for r in kept if not _is_policy_excluded(r)]
-    _, _, _, c_policy = aggregate(kept_policy)
+    _, _, _, c_policy, _ = aggregate(kept_policy)
     # Net (real-money) policy-clean view: same rows, per-class round-trip
     # slippage deducted (M-069). This is the canonical view a money-grade
     # verdict reads — gross PF overstates edge that does not survive costs.
-    _, _, cs_policy_net, c_policy_net = aggregate(kept_policy, net=True)
+    # class_mdd_net: per-class max drawdown on the net per-pick equity curve —
+    # the third tier-certification leg alongside PF/WR (swarm Q2 verdict).
+    _, _, cs_policy_net, c_policy_net, class_mdd_net = aggregate(
+        kept_policy, net=True)
+    # Attach max_drawdown_pct (fraction; null if no series) to every canonical
+    # by_asset_class_policy_clean_net row.
+    for _row in c_policy_net:
+        _row["max_drawdown_pct"] = class_mdd_net.get(_row["asset_class"])
     dropped_policy = len(kept) - len(kept_policy)
 
     registry = {

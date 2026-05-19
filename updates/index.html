@@ -117,6 +117,24 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 19, 2026 — Session: multi-engine strategy consensus + expectancy gate -->
+    <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="strategy,multi-engine,swarm,money-ready,expectancy-gate,asset-class,honesty,feature" data-category="trading" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 19, 2026 &mdash; Session &mdash; <strong style="color:#a78bfa;">&#x1F9E0; Multi-engine strategy consensus &rarr; expectancy gate shipped</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Asked ~13 AI engines for institutional strategy archetypes per asset class.</strong> OFOX, DeepSeek, Groq, xAI/Grok, Kilo, OpenCode, a local model and OpenAI Codex independently agreed: scale COMMODITY (trend + roll-yield carry) and EQUITY (cross-sectional momentum + quality tilt); fix CRYPTO by cutting the two drag sub-strategies while keeping the elite ones; treat BOND as pilot-only until it has enough trades; rebuild FOREX from scratch. Full write-up: <code>reports/multi_engine_institutional_strategies_2026_05_19.md</code>.</p>
+        <p style="margin:0 0 8px;"><strong>Codex caught a real gate flaw.</strong> The Money-Ready promotion gate used a flat &ge;50&#37; win-rate rule, which structurally rejects valid trend-following and carry strategies &mdash; those legitimately win under half their trades but still profit via large winners. A two-round swarm settled the fix and it shipped (commit <code>504556ec683</code>): win-rate is now a low per-class sanity floor, and a net-of-slippage <em>expectancy</em> calculation is the real promotion gate. A profit factor below 1.0 now hard-routes to NOT_READY so a money-losing book can never sit in the WATCH tier. 51/51 tests pass.</p>
+        <p style="margin:0;"><strong>Posture (unchanged).</strong> Research sandbox, paper-only &mdash; this was strategy research and gate-honesty work, no profit claim. No asset class has cleared the edge-stability harness.</p>
+      </div>
+    </div>
+    <!-- Update: May 19, 2026 — Session CT: /audit dashboard root-cause repair -->
+    <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="audit,dashboard,bugfix,ci,deploy,infrastructure,honesty,feature" data-category="trading" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 19, 2026 &mdash; Session CT &mdash; <strong style="color:#22d3ee;">&#x1F527; /audit dashboard root-cause repair (stale data, 404s, zero tiles)</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Three root causes fixed + verified.</strong> The /audit dashboard was showing stale data, several 404s, and all seven asset-class tiles reading <em>active 0</em>. Diagnosed and fixed: (1) the FTP-deploy step's embedded Python had a syntax error so the deploy never ran &mdash; repaired, plus six missing/starved resources now upload (commit <code>b863dc392f7</code>, verified live). (2) On every CI run the Binance circuit-breaker falsely reported <em>open</em> for a geo-block, which tripped the safety-halt gate and rejected 100&#37; of picks &mdash; now treated as a data-source issue, not a trading halt (<code>5f036a205bc</code>). (3) The bond scanner committed picks to the wrong path and chronically failed &mdash; fixed (<code>6a007ad0732</code>).</p>
+        <p style="margin:0 0 8px;"><strong>Honesty pass.</strong> Two monotone shadow gates (MDD/CVaR tail-risk + ml_enhanced quarantine) were enforced &mdash; they only ever downgrade a verdict, never upgrade &mdash; so the Money-Ready labels now reflect reality rather than optimistic placeholders. Three new research-signal candidates (ETF flow, commodity inventory, insider clusters) were run through the edge-stability harness and all three were <strong>rejected</strong> &mdash; none wired to production.</p>
+        <p style="margin:0;"><strong>Posture (unchanged).</strong> Research sandbox, paper-only. No asset class has cleared the edge-stability harness. This session was infrastructure repair and honest labelling &mdash; no profit claim.</p>
+      </div>
+    </div>
     <!-- Update: May 19, 2026 — Session DB: Money-Ready vs pf_registry CI consistency gate -->
     <div class="update-entry" style="--dot-color: #facc15;" data-tags="ci-gate,money-ready,pf-registry,honesty,audit,canonical,crypto,quality-gates,goal-1,feature" data-category="trading" data-types="feature">
       <div class="update-date" style="line-height:1.5">May 19, 2026 &mdash; Session DB &mdash; <strong style="color:#facc15;">&#x1F50E; Money-Ready vs pf_registry Consistency Gate (honest /audit)</strong></div>
@@ -6818,6 +6836,16 @@
 
     <!-- Update: March 8, 2026 - Futures Market Comparison -->
     <div class="update-entry">
+      <div class="update-date">May 19, 2026</div>
+      <h2 class="update-title">Path-Toward-Profitable: 16 Hypotheses Tested, Data Layer Fixed, Verdict Holds</h2>
+      <div class="update-badge badge-feature">HONEST STATUS</div>
+      <div class="update-content">
+        <p>Sixteen trading-strategy hypotheses are now pre-registered and run through the admissibility harness &mdash; <strong>0 admissible.</strong> Every one fails the same way: the signal flips direction across market regimes, or its edge is thinner than trading costs. This is the system working: 16 noise-strategies kept off real money.</p>
+        <p>This cycle also repaired the data layer so the numbers can be trusted: a confidence-field corruption fix, a 2,081-row symbol-format normalization, the stale-dashboard FTP fix, and the per-asset-class tiles now report <strong>canonical policy-clean numbers</strong> instead of inflated raw ones. The execution roadmap is <code>reports/NEXT_MOVES_2026-05-19.md</code>.</p>
+        <p><strong>Verdict:</strong> paper-only &mdash; real capital stays at $0 until a strategy clears the harness on canonical data with a live forward record. The one remaining edge bet is a crypto intraday/tick microstructure probe (~5-20% odds). The system is an honest measurement instrument; it does not yet have a proven edge, and it does not pretend to.</p>
+      </div>
+    </div>
+    <div class="update-entry">
       <div class="update-date">May 18, 2026</div>
       <h2 class="update-title">Edge Hunt Exhausted: 11 Causal Hypotheses Pre-Registered, 11 Killed, 0 Admissible</h2>
       <div class="update-badge badge-feature">HONEST STATUS</div>
@@ -9884,7 +9912,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 19, 2026 &mdash; 01:50 AM EST | Hourly Portfolio Update
+          May 19, 2026 &mdash; 03:38 AM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -9938,6 +9966,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -10421,7 +10450,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 19, 01:50 AM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 19, 03:38 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>

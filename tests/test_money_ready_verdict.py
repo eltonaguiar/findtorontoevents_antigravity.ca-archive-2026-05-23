@@ -361,3 +361,216 @@ class TestI3MddCvarGate:
         assert r["_mdd_cvar_gate_ok"] is False
         if r["verdict"] == "MONEY_READY":
             assert r["_mdd_cvar_recommend"] == "NOT_READY"
+
+    def test_enforce_mode_downgrades_money_ready_to_not_ready_when_mdd_fails(self):
+        """When MDD_GATE_ENFORCE=1 and the tail-risk gate fails, a verdict that
+        would otherwise be MONEY_READY must hard-downgrade to NOT_READY."""
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        import alpha_engine.money_ready_verdict as mrv
+        picks_win = _make_picks(n_won=40, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks_crash = _make_picks(n_won=0, n_lost=1, asset_class="COMMODITY", loss_pnl=-0.80)
+        picks_recover = _make_picks(n_won=60, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks = picks_win + picks_crash + picks_recover
+
+        def _run():
+            with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+                with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                        with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                            return money_ready_verdict()
+
+        # Shadow (default OFF): verdict unchanged, advisory stamped.
+        with patch.object(mrv, "_MDD_GATE_ENFORCE", False):
+            shadow = _run()["COMMODITY"]
+        assert shadow["_mdd_cvar_gate_ok"] is False
+
+        # Enforce ON: gate fails -> verdict hard-downgraded to NOT_READY.
+        with patch.object(mrv, "_MDD_GATE_ENFORCE", True):
+            enforced = _run()["COMMODITY"]
+        assert enforced["_mdd_cvar_gate_ok"] is False
+        if shadow["verdict"] == "MONEY_READY":
+            assert enforced["verdict"] == "NOT_READY"
+            # advisory suppressed in enforce mode (it only fires when OFF)
+            assert enforced["_mdd_cvar_recommend"] is None
+        else:
+            # gate didn't apply to a MONEY_READY verdict -> enforce is a no-op
+            assert enforced["verdict"] == shadow["verdict"]
+
+
+class TestCommodityWRFloor:
+    """COMMODITY uses a 40% WR SANITY floor (2026-05-19, swarm-settled Q1
+    verdict — lowered from the interim 45%). WR<50% at PF>=1.5 is the NORMAL
+    trend-following payoff profile for CTAs; the WR floor is a low sanity check
+    and the net-of-slippage expectancy gate is the real promotion gate.
+    reports/multi_engine_institutional_strategies_2026_05_19.md
+    """
+
+    def test_commodity_wr_floor_is_40_pct(self):
+        from alpha_engine.money_ready_verdict import CLASS_WR_FLOORS
+        floor = CLASS_WR_FLOORS.get("COMMODITY")
+        assert floor == pytest.approx(0.40), (
+            f"COMMODITY WR sanity floor should be 0.40 (trend-following), got {floor}"
+        )
+
+    def test_commodity_wr_46pct_with_high_pf_is_money_ready(self):
+        """WR=47% PF~1.97 (COMMODITY-like) must clear the 40% sanity floor —
+        this was blocked under the old 55% default."""
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        # WR=47/100=47%, win_pnl=0.04 loss_pnl=0.018 → 47*0.04=1.88 / 53*0.018=0.954 → PF~1.97
+        picks = _make_picks(47, 53, asset_class="COMMODITY",
+                            win_pnl=0.04, loss_pnl=-0.018)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
+        assert "COMMODITY" in results
+        r = results["COMMODITY"]
+        assert r["wr"] == pytest.approx(0.47, abs=0.01)
+        assert r["wr_ok"] is True, (
+            f"COMMODITY WR=47% should pass 40% floor; verdict={r['verdict']}"
+        )
+
+    def test_commodity_wr_42pct_passes_lowered_floor(self):
+        """WR=42% is ABOVE the lowered COMMODITY sanity floor of 40% → wr_ok=True
+        (was blocked under the interim 45% floor)."""
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(42, 58, asset_class="COMMODITY",
+                            win_pnl=0.04, loss_pnl=-0.018)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
+        if "COMMODITY" in results:
+            assert results["COMMODITY"]["wr_ok"] is True
+
+    def test_commodity_wr_38pct_blocked_below_floor(self):
+        """WR=38% is below the COMMODITY sanity floor of 40% → wr_ok=False."""
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(38, 62, asset_class="COMMODITY",
+                            win_pnl=0.04, loss_pnl=-0.018)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
+        if "COMMODITY" in results:
+            assert results["COMMODITY"]["wr_ok"] is False
+
+
+class TestQ1ExpectancyGateAndWrFloors:
+    """Q1 (2026-05-19, swarm-settled): per-class WR sanity floors + the
+    net-of-slippage expectancy gate is now the real money-ready promotion gate.
+
+    COMMODITY (PF 1.78 / WR 46.9%) — below the old hard 55% WR floor — must now
+    reach MONEY_READY because WR 46.9% > 0.40 sanity floor, PF 1.78 > 1.5, and
+    post-slippage expectancy is positive. FOREX (PF 0.27) fails the PF floor.
+
+    FOREX (PF 0.27) -> NOT_READY: the PF<1.0 hard-route (a money-losing book is
+    never WATCH) fires regardless of the lowered WR sanity floor. EQUITY
+    (PF 1.41 > 1.0, profitable near-miss) stays WATCH — the PF<1.0 route
+    distinguishes a losing book from a profitable sub-T2 candidate."""
+
+    def _gates_ok(self):
+        return (
+            {"ok": True, "dsr_score": 0.97},
+            {"ok": True, "pbo": 0.30},
+            {"ok": True, "spa_p": 0.08, "n_spa_pass": 3},
+        )
+
+    def test_commodity_like_reaches_money_ready(self):
+        # COMMODITY: n=750, WR 46.9%, PF 1.78. avg_win/avg_loss chosen for a
+        # positive net-of-slippage expectancy (payoff ratio ~2.0 per the report).
+        from alpha_engine.money_ready_verdict import _verdict
+        dsr, pbo, spa = self._gates_ok()
+        v = _verdict(
+            n=750, wr=0.469, pf=1.78,
+            dsr=dsr, pbo=pbo, spa=spa,
+            asset_class="COMMODITY",
+            avg_win=0.040, avg_loss=0.020,  # ratio 2.0 -> E>0 net of 12bp
+        )
+        assert v == "MONEY_READY", f"COMMODITY should be MONEY_READY, got {v}"
+
+    def test_forex_like_not_ready(self):
+        # FOREX: PF 0.27 < 1.0 -> the money-losing-book hard-route returns
+        # NOT_READY even though WR 46.4% passes the lowered 0.40 sanity floor.
+        from alpha_engine.money_ready_verdict import _verdict
+        dsr, pbo, spa = self._gates_ok()
+        v = _verdict(
+            n=1169, wr=0.464, pf=0.27,
+            dsr=dsr, pbo=pbo, spa=spa,
+            asset_class="FOREX",
+            avg_win=0.010, avg_loss=0.030,  # inverted payoff -> E<0
+        )
+        assert v == "NOT_READY", f"FOREX (PF 0.27 < 1.0) must be NOT_READY, got {v}"
+
+    def test_equity_near_miss_stays_watch(self):
+        # EQUITY: PF 1.41 (> 1.0, profitable) but < 1.5 floor, WR 52.7% >= 0.52.
+        # The PF<1.0 route does NOT fire -> WATCH (profitable sub-T2 candidate),
+        # which is distinct from a money-losing FOREX book.
+        from alpha_engine.money_ready_verdict import _verdict
+        dsr, pbo, spa = self._gates_ok()
+        v = _verdict(
+            n=421, wr=0.527, pf=1.41,
+            dsr=dsr, pbo=pbo, spa=spa,
+            asset_class="EQUITY",
+            avg_win=0.030, avg_loss=0.022,
+        )
+        assert v == "WATCH", f"EQUITY (PF 1.41 profitable near-miss) -> WATCH, got {v}"
+
+    def test_forex_below_sanity_floor_is_not_ready(self):
+        # When FOREX WR is also below the 0.40 sanity floor, wr_ok=False and
+        # pf_ok=False -> NOT_READY (the `else` branch).
+        from alpha_engine.money_ready_verdict import _verdict
+        dsr, pbo, spa = self._gates_ok()
+        v = _verdict(
+            n=1169, wr=0.30, pf=0.27,
+            dsr=dsr, pbo=pbo, spa=spa,
+            asset_class="FOREX",
+            avg_win=0.010, avg_loss=0.030,
+        )
+        assert v == "NOT_READY", f"sub-floor FOREX should be NOT_READY, got {v}"
+
+    def test_commodity_blocked_by_negative_expectancy(self):
+        # Even with PF/WR/DSR passing, a negative net-of-slippage expectancy
+        # hard-downgrades MONEY_READY -> NOT_READY (gate now ON by default).
+        from alpha_engine.money_ready_verdict import _verdict
+        dsr, pbo, spa = self._gates_ok()
+        v = _verdict(
+            n=750, wr=0.469, pf=1.78,
+            dsr=dsr, pbo=pbo, spa=spa,
+            asset_class="COMMODITY",
+            avg_win=0.001, avg_loss=0.010,  # tiny wins, large losses -> E<0
+        )
+        assert v == "NOT_READY", f"negative-expectancy COMMODITY should be NOT_READY, got {v}"
+
+    def test_wr_sanity_floors_lowered(self):
+        from alpha_engine.money_ready_verdict import CLASS_WR_FLOORS
+        assert CLASS_WR_FLOORS["COMMODITY"] == 0.40
+        assert CLASS_WR_FLOORS["FOREX"] == 0.40
+        assert CLASS_WR_FLOORS["FUTURES"] == 0.40
+        assert CLASS_WR_FLOORS["ETF"] == 0.45
+        assert CLASS_WR_FLOORS["BOND"] == 0.45
+        assert CLASS_WR_FLOORS["EQUITY"] == 0.52
+        assert CLASS_WR_FLOORS["CRYPTO"] == 0.50
+
+    def test_expectancy_gate_enforced_by_default(self):
+        from alpha_engine.money_ready_verdict import _SLIPPAGE_GATE_ENABLED
+        assert _SLIPPAGE_GATE_ENABLED is True
+
+
+class TestQ2RegistryMddPreferred:
+    """Q2 (2026-05-19): _mdd_cvar_gate prefers a registry-supplied
+    max_drawdown_pct over the ephemeral _rolling_mdd recompute."""
+
+    def test_registry_mdd_preferred_over_recompute(self):
+        # Returns alone would yield ~0 MDD; the registry value (0.30) must win.
+        returns = [0.01] * 100
+        result = _mdd_cvar_gate(returns, "COMMODITY", registry_mdd=0.30)
+        assert result["mdd"] == pytest.approx(0.30, abs=1e-6)
+        assert result["mdd_source"] == "registry"
+        assert result["mdd_ok"] is False  # 0.30 > 0.20 threshold
+
+    def test_recompute_fallback_when_registry_mdd_none(self):
+        returns = [0.02] * 20 + [-0.10] + [0.02] * 20
+        result = _mdd_cvar_gate(returns, "COMMODITY", registry_mdd=None)
+        assert result["mdd_source"] == "recompute"
+        assert result["mdd"] < 0.20

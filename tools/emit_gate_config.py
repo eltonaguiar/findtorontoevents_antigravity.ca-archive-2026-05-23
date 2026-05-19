@@ -238,13 +238,13 @@ GATE_REGISTRY: list[dict] = [
     },
     {
         "id": "SLIPPAGE_PROMOTION_GATE",
-        "label": "Net-of-Cost Slippage Promotion Gate (P1/#7)",
-        "description": "Blocks MONEY_READY promotion when post-slippage expectancy is negative. Shadow by default; promote to hard gate 2026-06-17.",
+        "label": "Net-of-Cost Slippage / Expectancy Promotion Gate (P1/#7)",
+        "description": "Blocks MONEY_READY promotion when post-slippage expectancy is negative. ENFORCED by default (2026-05-19, swarm-settled Q1 verdict — the real money-ready promotion gate); set SLIPPAGE_PROMOTION_GATE_ENABLED=0 to disable.",
         "env_var": "SLIPPAGE_PROMOTION_GATE_ENABLED",
-        "default": "0",
+        "default": "1",
         "active_when": "1",
         "asset_class": "ALL",
-        "category": "shadow_gate",
+        "category": "hard_gate",
         "severity": "P1",
     },
 ]
