@@ -2248,3 +2248,94 @@ Our purged_cv.py has PurgedKFoldCV (purge_days=5, embargo_days=5) — can be ext
 - tools/h035_funding_settlement_pressure.py — H-035 TESTED_KILL (sign-flip)
 - tools/mysql_dedup_fix.py + .github/workflows/mysql_dedup_fix.yml — dedup fix via GHA (IP-restricted)
 - audit_trail/quality_gates.py — _normalize_confidence extended (val>10 → /100)
+
+---
+
+## 2026-05-19 — AI Prediction Tournament + Stealth Browser Council
+
+### IDEA-AI-TOURNAMENT: AI Model Prediction Tournament
+
+**Summary:** Pit every cloud AI model family we have API access to against live financial markets. Each model chooses its own symbol universe, generates a production-grade trading strategy per asset class, and produces forward-test picks tracked live.
+
+**Core concept:**
+- Models compete against each other AND against our own validated strategies in the audit dashboard
+- Forward-test picks tracked live via GitHub Actions daily price pulls
+- Hallucination checks: any backtest claim independently reproduced using real OHLC data
+- Page: findtorontoevents.ca/audit/ai-tournament
+
+**Model matrix (Phase 1 — cloud):**
+Mercury (inception-labs), Cerebras (llama-4-scout), Ring-2.6-1T, Grok-3, DeepSeek-R1, GPT-4o, Claude Opus, Gemini 2.5 Pro, GLM-4 (OFOX), Qwen3-235B, Mistral Large, Command R+
+
+**Phase 2 (future):** Local models via Ollama (gemma3:1b, llama3.2:1b, qwen2.5:1.5b, etc.)
+
+**Methodology:** `docs/AI_PREDICTION_TOURNAMENT_METHODOLOGY.md`
+**Swarm review:** `reports/ai_tournament_methodology_swarm_review_20260519.md` — all 3 engines NEEDS_WORK, key fixes adopted:
+- Pre-registered symbol universe (not free-choice)
+- Min n=30 per class before ranking
+- CI-based scoring: `Score = lower95(WR) × lower95(PF)`
+- Trade-level submission required; exact binomial test on WR claims
+- Closing price at expiry (not mid-price); slippage: 5-10bps equity, 0.2% crypto
+- Pin model versions at tournament start
+- FOREX window: 21 days (not 10)
+- Min RR ≥ 1.5; SL ≤ 2×TP enforced at submission
+
+**No-shortcuts prompt:** `/noshortcutsprompt` skill created at `.claude/skills/noshortcutsprompt/SKILL.md`
+
+**Pre-registered universe (v1.0):**
+- EQUITY: S&P 500 constituents
+- CRYPTO: Top 30 by market cap (CoinMarketCap)
+- FOREX: EURUSD, GBPUSD, USDJPY, AUDUSD, USDCHF
+- COMMODITY: XAUUSD, XAGUSD, CL=F, NG=F, HG=F
+- BOND: US10Y, US30Y
+- ETF: SPY, QQQ, IWM, EEM, GLD
+
+**Data integrity flags:**
+- 🟢 FORWARD_TEST — live market, post-tournament-start
+- 🟡 BACKTEST_VERIFIED — independently reproduced
+- 🔴 BACKTEST_DISPUTED — not reproducible within ±10%
+- ⚫ HALLUCINATION_CONFIRMED — fabricated data + -1 pick penalty
+
+---
+
+### IDEA-STEALTH-BROWSER: Anonymous Multi-AI Council via Stealth Browsing
+
+**Summary:** Use stealth/anti-detect browser automation + rotating proxies to query free/guest-accessible AI web interfaces anonymously — building a "council of AIs" without API keys, accounts, or static IP exposure.
+
+**Why:** Many AIs are accessible without sign-in (Grok, Meta AI, Perplexity, You.com, HuggingChat, Poe, DuckDuckGo AI Chat). This gives access to additional model opinions for zero marginal API cost.
+
+**Target interfaces (no/minimal sign-in):**
+- grok.com / grok.x.ai — no X account required (web)
+- meta.ai — Llama guest access
+- perplexity.ai — guest mode (rate-limited)
+- you.com/chat — YouChat guest access
+- poe.com — daily free messages, many models
+- huggingface.co/chat — optional login, open models
+- duckduckgo.com/chat — free GPT-4o mini, Llama 3, Mixtral (strips IP)
+- felo.ai — multilingual AI search, no login
+
+**Stealth frameworks:**
+- **CloakBrowser** (CloakHQ/CloakBrowser) — source-level Chromium fingerprint patches, passes 30/30 bot tests, same API as Playwright (`pip install cloakbrowser`)
+- **Camoufox** (daijro/camoufox) — Firefox alternative, different engine fingerprint
+- **Stealth-Browser MCP** (vibheksoni/stealth-browser-mcp) — wraps into MCP server for Claude agent use
+- **Nodriver** — avoids CDP signatures entirely
+
+**Proxy strategy:**
+- Start with Tor (`socks5://127.0.0.1:9050`) for free but slower
+- ProxyBroker for rotating free proxy pool
+- Residential proxies (IPRoyal/Bright Data) for production reliability
+- CloakBrowser supports: `launch(proxy="http://user:pw@gate:8000", geoip=True)` — auto-adjusts timezone/locale to match proxy IP
+
+**POC architecture:**
+1. Python + CloakBrowser + proxy rotator
+2. Per query: pick random proxy → fresh browser context → navigate to target → type prompt → extract response → close context
+3. Fan same prompt to 3-5 targets in parallel (different proxies)
+4. Collect labeled responses → feed into swarm synthesis pipeline
+
+**Integration with our system:**
+- Could replace expensive API calls for exploratory research questions
+- Could provide "anonymous second opinions" from proprietary models (Grok, GPT) without API costs
+- Could be used to gather AI opinions on stocks/picks without leaving a footprint
+- Feed into `tools/swarm/swarm_run.py` as a new engine type: `--engines stealthweb`
+
+**POC script:** `tools/stealth_browser_poc/` (skeleton to be created)
+**Priority:** Medium — start after AI Tournament Phase 1B (model prompting round) completes
