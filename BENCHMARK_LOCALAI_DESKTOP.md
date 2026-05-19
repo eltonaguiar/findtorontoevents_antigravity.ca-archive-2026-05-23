@@ -245,6 +245,10 @@ python tools/ai_consult_orchestrator.py --phase 3
 
 
 ## Cloud + local intelligence log
+| 2026-05-19 | inclusionai/ring-2.6-1t | api | cloud | r3 | 19.21 | Y | 5116 | intel=3 | cloud/openrouter |
+| 2026-05-19 | deepseek-chat | api | cloud | r2 | 36.9 | Y | 6990 | intel=3 | cloud/deepseek |
+| 2026-05-19 | mercury-2 | api | cloud | r1 | 2.53 | Y | 3953 | intel=3 | cloud/inception |
+| 2026-05-19 | qwen3:14b | ollama | local | harvest | 240 | N | 0 | intel=- | local seq cap=240s |
 | 2026-05-19 | inclusionai/ring-2.6-1t | api | cloud | harvest | 19.26 | Y | 2546 | intel=3 | sequential grill |
 | 2026-05-19 | openrouter/free | api | cloud | harvest | 32.48 | Y | 5768 | intel=4 | sequential grill |
 | 2026-05-19 | deepseek-chat | api | cloud | harvest | 21.39 | Y | 4279 | intel=4 | sequential grill |
