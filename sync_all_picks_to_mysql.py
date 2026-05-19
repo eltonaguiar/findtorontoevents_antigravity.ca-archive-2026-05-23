@@ -23,6 +23,10 @@ import sys
 import uuid
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from audit_trail.asset_classification import canonicalize_symbol
 
 # ── MySQL config ──
 os.environ.setdefault("AUDIT_DB_HOST", "mysql.50webs.com")
@@ -162,11 +166,23 @@ def _safe_float(val, default=None):
 
 
 def _norm_symbol(raw):
-    s = str(raw or "").upper().strip().replace("-", "").replace("/", "").replace("_", "").replace("=X", "")
-    if s.endswith("USD") and not s.endswith("USDT") and not s.endswith("BUSD"):
+    # NOTE: do NOT strip "=X"/"=F" — those yfinance suffixes are part of the
+    # canonical symbol form for FOREX/FUTURES. Stripping them re-introduced the
+    # EURUSD vs EURUSD=X split in at_raw_picks (RESOLUTION_PIPELINE_FIX_PLAN
+    # 2026-05-18, Defect 1b). Strip only separators for crypto base detection.
+    raw_str = str(raw or "").upper().strip()
+    s = raw_str.replace("-", "").replace("/", "").replace("_", "")
+    # Preserve a yfinance suffix while cleaning separators from the root.
+    suffix = ""
+    if s.endswith("=X") or s.endswith("=F"):
+        suffix, s = s[-2:], s[:-2]
+    if not suffix and s.endswith("USD") and not s.endswith("USDT") and not s.endswith("BUSD"):
         if len(s) <= 10 and any(s.startswith(b) for b in _CRYPTO_BASES):
             s += "T"
-    return s
+    result = s + suffix
+    # Route through the shared canonicalizer so FOREX pairs regain "=X" and
+    # FUTURES roots regain "=F" even when the source emitted the bare form.
+    return canonicalize_symbol(result, derive_asset_class(result))
 
 
 def _norm_direction(raw):

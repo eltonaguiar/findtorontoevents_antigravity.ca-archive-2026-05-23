@@ -517,7 +517,15 @@ def resolve_asset_class(
     """
     if raw is None:
         raw = {}
-    
+
+    # Suffix override: a yfinance "=F"/"=X" symbol suffix is unambiguous and
+    # must beat any conflicting category hint (e.g. prevents NG=F -> FOREX).
+    sym_upper = str(symbol or "").upper().strip()
+    if sym_upper.endswith("=F"):
+        return AssetClass.FUTURES.value
+    if sym_upper.endswith("=X"):
+        return AssetClass.FOREX.value
+
     # Check explicit category from raw dict
     for key in ("asset_class", "assetClass", "category", "asset_category", "asset_type"):
         if key in raw and raw[key]:
@@ -562,3 +570,55 @@ def classify_symbol(
 ASSET_CLASSES = {
     "CRYPTO", "FOREX", "EQUITY", "ETF", "FUTURES", "COMMODITY", "BOND", "UNKNOWN"
 }
+
+
+# ============================================================================
+# WRITE-TIME SYMBOL CANONICALIZATION
+# ============================================================================
+# Canonical symbol form (matches the one-time at_raw_picks normalization):
+#   FOREX   -> yfinance-suffixed pair, e.g. EURUSD=X
+#   FUTURES -> yfinance-suffixed root, e.g. NG=F
+# All other classes (CRYPTO/EQUITY/ETF/COMMODITY/BOND/MEME/...) are left as-is.
+# This prevents new MySQL inserts from re-introducing the EURUSD vs EURUSD=X split.
+
+# 6-letter FX currency-pair currency codes (mirrors sync_all_picks_to_mysql._FOREX_PREFIXES).
+_CANON_FOREX_CCYS = {"EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD"}
+
+
+def canonicalize_symbol(symbol: Optional[str], asset_class: Optional[str]) -> Optional[str]:
+    """
+    Return the canonical write-time symbol form for the given asset class.
+
+    - FOREX: a bare 6-letter FX pair (e.g. EURUSD) gets the yfinance "=X" suffix.
+    - FUTURES: a symbol missing the yfinance "=F" suffix gets it appended.
+    - CRYPTO / EQUITY / ETF / COMMODITY / BOND / MEME / UNKNOWN: returned unchanged.
+
+    Never double-suffixes; handles None/empty input safely.
+    """
+    if not symbol:
+        return symbol
+    sym = str(symbol).strip()
+    if not sym:
+        return symbol
+    ac = str(asset_class or "").upper().strip()
+
+    if ac == "FOREX":
+        if sym.upper().endswith("=X"):
+            return sym
+        # Already a futures/other suffixed symbol -> leave alone.
+        if "=" in sym:
+            return sym
+        bare = sym.upper()
+        if (len(bare) == 6 and bare[:3] in _CANON_FOREX_CCYS
+                and bare[3:] in _CANON_FOREX_CCYS):
+            return bare + "=X"
+        return sym
+
+    if ac in ("FUTURES", "MICRO_FUTURES"):
+        if sym.upper().endswith("=F"):
+            return sym
+        if "=" in sym:
+            return sym
+        return sym.upper() + "=F"
+
+    return sym

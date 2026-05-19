@@ -1,53 +1,53 @@
 {
-  "generated_at": "2026-05-18T18:58:30.967707+00:00",
+  "generated_at": "2026-05-19T01:22:23.328627+00:00",
   "rolling_window_days": 30,
   "correlation_matrix": {
     "BTCUSDT": {
       "BTCUSDT": 1.0,
-      "ETHUSDT": 0.9172,
-      "BNBUSDT": 0.7113,
-      "DOGEUSDT": 0.5523,
-      "SOLUSDT": 0.7016,
-      "XRPUSDT": 0.7945
+      "ETHUSDT": 0.9103,
+      "BNBUSDT": 0.6974,
+      "DOGEUSDT": 0.5232,
+      "SOLUSDT": 0.6868,
+      "XRPUSDT": 0.7876
     },
     "ETHUSDT": {
-      "BTCUSDT": 0.9172,
+      "BTCUSDT": 0.9103,
       "ETHUSDT": 1.0,
-      "BNBUSDT": 0.7257,
-      "DOGEUSDT": 0.5383,
-      "SOLUSDT": 0.6706,
-      "XRPUSDT": 0.7395
+      "BNBUSDT": 0.694,
+      "DOGEUSDT": 0.469,
+      "SOLUSDT": 0.6556,
+      "XRPUSDT": 0.7132
     },
     "BNBUSDT": {
-      "BTCUSDT": 0.7113,
-      "ETHUSDT": 0.7257,
+      "BTCUSDT": 0.6974,
+      "ETHUSDT": 0.694,
       "BNBUSDT": 1.0,
-      "DOGEUSDT": 0.6062,
-      "SOLUSDT": 0.8181,
-      "XRPUSDT": 0.8238
+      "DOGEUSDT": 0.5728,
+      "SOLUSDT": 0.8033,
+      "XRPUSDT": 0.8089
     },
     "DOGEUSDT": {
-      "BTCUSDT": 0.5523,
-      "ETHUSDT": 0.5383,
-      "BNBUSDT": 0.6062,
+      "BTCUSDT": 0.5232,
+      "ETHUSDT": 0.469,
+      "BNBUSDT": 0.5728,
       "DOGEUSDT": 1.0,
-      "SOLUSDT": 0.5306,
-      "XRPUSDT": 0.7006
+      "SOLUSDT": 0.4849,
+      "XRPUSDT": 0.6715
     },
     "SOLUSDT": {
-      "BTCUSDT": 0.7016,
-      "ETHUSDT": 0.6706,
-      "BNBUSDT": 0.8181,
-      "DOGEUSDT": 0.5306,
+      "BTCUSDT": 0.6868,
+      "ETHUSDT": 0.6556,
+      "BNBUSDT": 0.8033,
+      "DOGEUSDT": 0.4849,
       "SOLUSDT": 1.0,
-      "XRPUSDT": 0.8499
+      "XRPUSDT": 0.8428
     },
     "XRPUSDT": {
-      "BTCUSDT": 0.7945,
-      "ETHUSDT": 0.7395,
-      "BNBUSDT": 0.8238,
-      "DOGEUSDT": 0.7006,
-      "SOLUSDT": 0.8499,
+      "BTCUSDT": 0.7876,
+      "ETHUSDT": 0.7132,
+      "BNBUSDT": 0.8089,
+      "DOGEUSDT": 0.6715,
+      "SOLUSDT": 0.8428,
       "XRPUSDT": 1.0
     }
   },
@@ -60,27 +60,46 @@
     "XRPUSDT"
   ],
   "diversification": {
-    "avg_pairwise_correlation": 0.712,
-    "diversification_score": 0.0,
-    "risk_level": "HIGH_RISK",
+    "avg_pairwise_correlation": 0.6881,
+    "diversification_score": 3.0,
+    "risk_level": "MODERATE",
     "crypto_symbol_count": 6,
     "pair_count": 15
   },
   "cross_asset_correlations": {
     "btc_vs_spy": null,
     "btc_vs_dxy": null,
-    "btc_vs_eth": 0.9172
+    "btc_vs_eth": 0.9103
   },
-  "alerts": [],
-  "alert_count": 0,
-  "high_severity_alerts": 0,
-  "diversification_history": [
+  "alerts": [
     {
-      "timestamp": "2026-05-10T07:14:24.329198+00:00",
-      "score": 10.9,
-      "avg_corr": 0.6565,
-      "risk_level": "MODERATE"
+      "type": "SINGLE_SYMBOL_CONCENTRATION",
+      "severity": "HIGH",
+      "symbol": "QQQ",
+      "allocation_pct": 18.3,
+      "threshold_pct": 15.0,
+      "message": "QQQ is 18.3% of portfolio (threshold: 15%)"
     },
+    {
+      "type": "SINGLE_SYMBOL_CONCENTRATION",
+      "severity": "HIGH",
+      "symbol": "EFA",
+      "allocation_pct": 18.3,
+      "threshold_pct": 15.0,
+      "message": "EFA is 18.3% of portfolio (threshold: 15%)"
+    },
+    {
+      "type": "SINGLE_SYMBOL_CONCENTRATION",
+      "severity": "HIGH",
+      "symbol": "XLE",
+      "allocation_pct": 18.3,
+      "threshold_pct": 15.0,
+      "message": "XLE is 18.3% of portfolio (threshold: 15%)"
+    }
+  ],
+  "alert_count": 3,
+  "high_severity_alerts": 3,
+  "diversification_history": [
     {
       "timestamp": "2026-05-10T12:41:18.502949+00:00",
       "score": 11.8,
@@ -254,6 +273,12 @@
       "score": 0.0,
       "avg_corr": 0.712,
       "risk_level": "HIGH_RISK"
+    },
+    {
+      "timestamp": "2026-05-19T01:22:23.328627+00:00",
+      "score": 3.0,
+      "avg_corr": 0.6881,
+      "risk_level": "MODERATE"
     }
   ]
 }
