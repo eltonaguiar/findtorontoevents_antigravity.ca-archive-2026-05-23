@@ -584,6 +584,80 @@ def test_seasonal_factor_rotation_blocked_crypto_only() -> None:
     assert is_strategy_blocked("seasonal_factor_rotation", "EQUITY") is False
     assert is_strategy_blocked("seasonal_factor_rotation", "COMMODITY") is False
 
+
+def test_quan_engine_position_blocked_crypto_only() -> None:
+    """quan_engine_position CRYPTO: WR=0%, n=26, all TAOUSDT (CZ session autopsy).
+    Source quan_engine partially blocked (scalp); position sub-strategy has same failure.
+    Scoped to CRYPTO only."""
+    assert is_strategy_blocked("quan_engine_position", "CRYPTO") is True
+    assert is_strategy_blocked("quan_engine_position", "EQUITY") is False
+    assert is_strategy_blocked("quan_engine_position", "COMMODITY") is False
+
+
+def test_ml_enhanced_injusdt_15m_blocked_crypto_only() -> None:
+    """ml_enhanced_INJUSDT_15m_D_ensemble_stack CRYPTO: SHORT WR=4%, n=26.
+    All 26 picks are SHORT; 1d_B_lightgbm variant (WR=96% LONG) is unaffected.
+    15m timeframe failure — M-028 quarantine target. Scoped to CRYPTO only."""
+    assert is_strategy_blocked("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "EQUITY") is False
+    assert is_strategy_blocked("ml_enhanced_INJUSDT_1d_B_lightgbm", "CRYPTO") is False  # different variant, keep
+
+
+def test_ml_enhanced_trxusdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_TRXUSDT_1d_B_lightgbm CRYPTO: LONG WR=12%, n=26.
+    All LONG, no SHORT rescue path, B_lightgbm variant TRX-specific failure."""
+    assert is_strategy_blocked("ml_enhanced_TRXUSDT_1d_B_lightgbm", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_TRXUSDT_1d_B_lightgbm", "EQUITY") is False
+    assert is_strategy_blocked("ml_enhanced_TRXUSDT_1d_D_ensemble_stack", "CRYPTO") is False
+
+
+def test_ml_enhanced_apeusdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_APEUSDT_1d_D_ensemble_stack CRYPTO: SHORT WR=33%, n=30.
+    All SHORT, no LONG rescue path. Three-axis mutation exhausted."""
+    assert is_strategy_blocked("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "EQUITY") is False
+
+
+def test_ml_enhanced_jtousdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_JTOUSDT_1d_B_lightgbm CRYPTO: LONG WR=37%, n=30.
+    All LONG, no SHORT rescue path. B_lightgbm variant broken for JTO."""
+    assert is_strategy_blocked("ml_enhanced_JTOUSDT_1d_B_lightgbm", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_JTOUSDT_1d_B_lightgbm", "EQUITY") is False
+
+
+def test_ml_enhanced_avaxusdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_AVAXUSDT_1d_B_lightgbm CRYPTO: SHORT WR=44%, n=25.
+    All SHORT, no LONG rescue path. B_lightgbm 1d variant broken for AVAX."""
+    assert is_strategy_blocked("ml_enhanced_AVAXUSDT_1d_B_lightgbm", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_AVAXUSDT_1d_B_lightgbm", "EQUITY") is False
+    assert is_strategy_blocked("ml_enhanced_AVAXUSDT_15m_B_lightgbm", "CRYPTO") is False  # 15m different variant
+
+
+def test_ml_enhanced_hbarusdt_1d_blocked_crypto_only() -> None:
+    """ml_enhanced_HBARUSDT_1d_D_ensemble_stack CRYPTO: LONG WR=43%, n=28.
+    All LONG, no SHORT rescue path. D_ensemble_stack broken for HBAR 1d."""
+    assert is_strategy_blocked("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "CRYPTO") is True
+    assert is_strategy_blocked("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "EQUITY") is False
+
+
+def test_quan_engine_swing_blocked_crypto_only() -> None:
+    """quan_engine_swing CRYPTO: LONG WR=26%, n=104. Source quan_engine (scalp already blocked).
+    Swing sub-strategy independently failing. SHORT n=5 statistically insufficient."""
+    assert is_strategy_blocked("quan_engine_swing", "CRYPTO") is True
+    assert is_strategy_blocked("quan_engine_swing", "EQUITY") is False
+
+
+def test_rsi_bounce_blocked_crypto_only() -> None:
+    """rsi_bounce CRYPTO: LONG WR=28%, n=25. Source rapid_fire. All LONG, no direction rescue."""
+    assert is_strategy_blocked("rsi_bounce", "CRYPTO") is True
+    assert is_strategy_blocked("rsi_bounce", "EQUITY") is False
+
+
+def test_macd_rsi_confluence_blocked_crypto_only() -> None:
+    """macd_rsi_confluence CRYPTO: LONG WR=36%, n=66. Source rapid_fire. All LONG, no rescue."""
+    assert is_strategy_blocked("macd_rsi_confluence", "CRYPTO") is True
+    assert is_strategy_blocked("macd_rsi_confluence", "EQUITY") is False
+
 # ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
 #
 # Helper that canonicalizes closed-pick exit_reason strings into one of:

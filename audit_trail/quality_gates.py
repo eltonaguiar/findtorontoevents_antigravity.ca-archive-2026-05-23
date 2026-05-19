@@ -1997,9 +1997,11 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     "RENDERUSDT": "2026-08-01",  # blocked 2026-04-15; AU audit WR=31.1%/PF=0.40 (n=45) — below criteria. Quarterly re-review.
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
-    "IMXUSDT": "2026-05-23",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
-                              # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d.
-                              # 1 more resolved trade + Wilson LB >45% achieves full unblock criteria.
+    "IMXUSDT": "2026-06-06",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
+                              # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d (MySQL data).
+                              # 2026-05-23 review: extended — MySQL table missing (Q-001 sync 2026-05-24).
+                              # Unblock: 1 more resolved trade + Wilson LB >45%. See claude_ml_moderate_mut
+                              # per-strategy block (WR=12% on that strategy, keep separate block).
     # Stage SHADOW — n>=10, WR>=50%, PF>=1.3 (needs n>=20 for PROBATION)
     "DYDXUSDT": "2026-06-30",  # CRYPTO: DATA ARTIFACT — DO NOT PROMOTE (2026-05-17 AU audit).
                                # n=33 in closed_picks; ALL from source_system='?' (unknown source).
@@ -2142,6 +2144,60 @@ BLOCKED_STRATEGIES = {
     # all failing). No viable mutation path. Source: nextgen_strategies.py generates;
     # auto_tuner 2026-03-xx first flagged; pf_registry 2026-05-18 confirmed negative.
     ("seasonal_factor_rotation", "CRYPTO"),
+    # 2026-05-18: quan_engine_position CRYPTO — WR=0%, n=26, all TAOUSDT.
+    # Source: quan_engine (same source as quan_engine_scalp, already blocked).
+    # All 26 closed picks on TAOUSDT are losses; no winning segment possible
+    # (single symbol, source system already in BLOCKED_SOURCE_SYSTEMS via scalp).
+    # Scoped to CRYPTO only. Session CZ autopsy from closed_picks.json.
+    ("quan_engine_position", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_INJUSDT_15m_D_ensemble_stack CRYPTO — SHORT WR=4%, n=26.
+    # All 26 picks are SHORT direction; no LONG picks. Contrast with 1d_B_lightgbm
+    # variant which has WR=96% LONG n=28 — this is a 15m timeframe failure, not an
+    # INJUSDT failure. M-028 (15m quarantine gate) targets this class.
+    # Blocking specifically to prevent the 4% SHORT drag while 1d variant earns.
+    # Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_INJUSDT_15m_D_ensemble_stack", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_TRXUSDT_1d_B_lightgbm CRYPTO — LONG WR=12%, n=26.
+    # All 26 picks LONG direction, no SHORT. No rescue via direction flip or symbol
+    # pivot (strategy name is TRX-specific). B_lightgbm variant for TRX is broken;
+    # other TRX variants (D_ensemble_stack 1h/4h/1d) have n=1 — too small to assess.
+    # Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_TRXUSDT_1d_B_lightgbm", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_APEUSDT_1d_D_ensemble_stack CRYPTO — SHORT WR=33%, n=30.
+    # All 30 picks SHORT direction, no LONG. WR=33% < 50% floor; no direction rescue.
+    # Three-axis mutation exhausted: only one symbol (APE), one direction (SHORT),
+    # one timeframe (1d). Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_APEUSDT_1d_D_ensemble_stack", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_JTOUSDT_1d_B_lightgbm CRYPTO — LONG WR=37%, n=30.
+    # All 30 picks LONG direction, no SHORT. WR=37% < 50% floor; no direction rescue.
+    # B_lightgbm variant for JTO failing; D_ensemble variants have n<5 — insufficient.
+    # Session CZ autopsy from closed_picks.json.
+    ("ml_enhanced_JTOUSDT_1d_B_lightgbm", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_AVAXUSDT_1d_B_lightgbm CRYPTO — SHORT WR=44%, n=25.
+    # All 25 picks SHORT direction, no LONG. WR=44% < 50% floor; no direction rescue.
+    # B_lightgbm variant for AVAX failing on 1d SHORT (15m_D variant also underperforming).
+    # Session DA autopsy from closed_picks.json.
+    ("ml_enhanced_AVAXUSDT_1d_B_lightgbm", "CRYPTO"),
+    # 2026-05-18: ml_enhanced_HBARUSDT_1d_D_ensemble_stack CRYPTO — LONG WR=43%, n=28.
+    # All 28 picks LONG direction, no SHORT. WR=43% < 50% floor; no direction rescue.
+    # D_ensemble_stack variant for HBAR failing on 1d LONG. Session DA autopsy.
+    ("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "CRYPTO"),
+    # 2026-05-18: quan_engine_swing CRYPTO — LONG WR=26%, n=104, source=quan_engine.
+    # quan_engine_scalp already in BLOCKED_SOURCE_SYSTEMS; swing sub-strategy is
+    # a separate pick type from the same source. LONG direction WR=26% (n=104) is
+    # structurally broken. SHORT has WR=60% but n=5 — statistically insufficient to
+    # rescue. Session DA autopsy from closed_picks.json.
+    ("quan_engine_swing", "CRYPTO"),
+    # 2026-05-18: rsi_bounce CRYPTO — LONG WR=28%, n=25, source=rapid_fire.
+    # All 25 picks LONG direction, no SHORT. WR=28% < 50% floor; no direction rescue.
+    # rapid_fire source is under data quality review (raw vs dashboard discrepancy);
+    # rsi_bounce sub-strategy is independently failing within that source.
+    # Session DA autopsy from closed_picks.json.
+    ("rsi_bounce", "CRYPTO"),
+    # 2026-05-18: macd_rsi_confluence CRYPTO — LONG WR=36%, n=66, source=rapid_fire.
+    # All 66 picks LONG direction, no SHORT. WR=36% < 50% floor; no direction rescue.
+    # Largest-n rapid_fire sub-strategy; consistently below floor. Session DA autopsy.
+    ("macd_rsi_confluence", "CRYPTO"),
 }
 
 

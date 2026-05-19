@@ -118,3 +118,29 @@ class TestH003CrossSectionalMomentum:
         from alpha_engine.etf_scanner import STRATEGIES
         names = [name for name, _ in STRATEGIES]
         assert "etf_cross_sectional_momentum" in names
+
+
+class TestM111LeveragedETFRemoval:
+    """M-111 (2026-05-18): TQQQ/SQQQ/SOXL removed from ETF_SYMBOLS.
+
+    3x leveraged ETFs are structurally mismatched with Antonacci 12-month momentum —
+    3x vol invalidates TP/SL calibration and SQQQ SHORT creates a confusing
+    synthetic-long-via-double-inverse signal. Re-add only with a dedicated
+    leveraged_etf_decay strategy using appropriate vol-adjusted parameters.
+    """
+
+    def test_leveraged_etfs_not_in_etf_symbols(self):
+        """TQQQ, SQQQ, SOXL must not be in ETF_SYMBOLS (M-111 regression guard)."""
+        from alpha_engine.config import ETF_SYMBOLS
+        leveraged = {"TQQQ", "SQQQ", "SOXL"}
+        present = leveraged & set(ETF_SYMBOLS)
+        assert not present, (
+            f"M-111: leveraged ETFs must not be in ETF_SYMBOLS: {present}. "
+            "Re-add only with a dedicated vol-adjusted strategy (leveraged_etf_decay)."
+        )
+
+    def test_leveraged_etfs_not_in_h003_universe(self):
+        """H003_UNIVERSE must not include leveraged ETFs."""
+        leveraged = {"TQQQ", "SQQQ", "SOXL"}
+        present = leveraged & set(_H003_UNIVERSE)
+        assert not present, f"Leveraged ETFs must not be in H003_UNIVERSE: {present}"
