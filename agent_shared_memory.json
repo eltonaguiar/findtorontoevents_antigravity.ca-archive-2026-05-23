@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-19T08:16:51Z",
+    "last_updated": "2026-05-19T08:29:07Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -545,6 +545,17 @@
         "grok",
         "extended-20-model-panel"
       ]
+    },
+    {
+      "id": "200f047cee5f",
+      "what": "money-ready-gate-q1q2-20260519",
+      "rationale": "Money-ready gate refined per swarm verdict (commit 504556ec683): WR demoted to per-class sanity floors (COMMODITY/FOREX/FUTURES 0.40), net-of-slippage expectancy gate enabled by default as the real promotion gate, PF<1.0 hard-routes NOT_READY. COMMODITY now MONEY_READY-eligible; FOREX NOT_READY.",
+      "made_by": "unknown",
+      "made_at": "2026-05-19T08:29:07Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
     }
   ],
   "learnings": [
@@ -1150,6 +1161,19 @@
       "pc": "DESKTOP-081G9OH",
       "tags": [
         "pipeline"
+      ]
+    },
+    {
+      "id": "dcaa8532cff0",
+      "lesson": "Flat WR>50pct money-ready gate structurally under-ranked valid trend/carry sleeves (CTAs win <50pct with PF>=1.5). Fix: WR is a low per-class sanity floor; net-of-slippage expectancy E=WR*(avg_win-slip)-(1-WR)*(avg_loss+slip)>0 is the real gate. PF<1.0 must hard-route NOT_READY so a losing book never lands in WATCH.",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-19T08:29:07Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "asset_edge",
+        "pipeline",
+        "gate"
       ]
     }
   ],
