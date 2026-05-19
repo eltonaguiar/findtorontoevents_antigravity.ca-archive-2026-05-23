@@ -86,9 +86,15 @@ jobs:
           AUDIT_DB_NAME: ejaguiar1_stocks
           AUDIT_DB_PASS: ${{ secrets.MYSQL_PASSWORD || secrets.AUDIT_DB_PASS }}
           ACTIVE_PICKS_SYNC_APPLY: '1'
+          # 2026-05-19 fix: prior run ID 26127173274 failed `from alpha_engine
+          # import api_failover` because invoking the script by file path puts
+          # alpha_engine/ on sys.path (so `alpha_engine` is not importable).
+          # Run as a module from repo root so `import alpha_engine.*` resolves.
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           set -e
-          python alpha_engine/active_picks_sync.py \
+          cd "${GITHUB_WORKSPACE}"
+          python -m alpha_engine.active_picks_sync \
             --apply \
             --max-rows ${{ inputs.max_rows }}
 

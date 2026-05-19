@@ -2425,6 +2425,14 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     # Cross-AI consensus: Claude per-asset audit + Kimi #691 + Grok-4 review.
     # Expected lift: CRYPTO 30d PF 1.33 -> ~1.40-1.45 (Grok estimate +0.15-0.20).
     ("quan_engine", "HYPEUSDT"),
+    # 2026-05-19 FINDING-19: multi_asset_copytrader × metals cluster — 7d regime collapse.
+    # 7d: n=22, PF=0.177, WR=9.1%, sum=-62.2%. 30d healthy (PF=1.633, WR=53.6%, CT=F anchor).
+    # 3/3 AI consensus (deepseek+kilo+claude): targeted symbol block, not class-level kill.
+    # Review: 2026-06-09. Unblock if metals regime softens AND 14d WR returns to ≥35%.
+    # Report: reports/finding19_3ai_consensus_2026_05_19.md
+    ("multi_asset_copytrader", "PL=F"),  # Platinum: 0% WR 7d
+    ("multi_asset_copytrader", "GC=F"),  # Gold: 0% WR 7d, near ATH $4,511
+    ("multi_asset_copytrader", "HG=F"),  # Copper: 0% WR 7d
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
@@ -2809,6 +2817,17 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # docs/STRATEGY_INVESTIGATION_copy_trader_clones_CRYPTO_2026-05-19.md:
     # n=34 WR=44% PF=0.78 Kelly=-0.123 RR=0.990 (symmetric). Negative expectancy at n>=30.
     ("CRYPTO", "copy_trader_clones"),                       # n=34 WR=44% PF=0.78 Kelly=-0.12
+    # __ 2026-05-19 Session: ensemble CRYPTO __ largest single drag in canonical __
+    # docs/STRATEGY_INVESTIGATION_ensemble_CRYPTO_2026-05-19.md (complete):
+    #   pf_registry.json by_asset_class_strategy_policy_clean_net (post-dedup, net):
+    #   n=79 wins=4 losses=75 WR=5.06% PF=0.013 pnl_pct=-56.346.
+    #   25 distinct symbols, 24/25 WR=0% (only SOLUSDT n=1 won) - NOT a symbol ghost.
+    #   136 LONG / 0 SHORT raw - direction-mono; sign-flip = post-selection bias.
+    #   Live emitting today (entry dates 2026-05-14..17). Halt highest-leverage drag.
+    #   Removing ensemble flips canonical CRYPTO PF 0.64->1.21 (arithmetic, NOT new edge).
+    # Reproducer: tools/build_pf_registry.py + check by_asset_class_strategy_policy_clean_net.
+    # Unblock: pre-register as H-039+ (M-107) AND clear unmodified edge_stability_harness.
+    ("CRYPTO", "ensemble"),                                 # n=79 WR=5% PF=0.013 pnl=-56pp largest single drag
 }
 
 
