@@ -863,8 +863,8 @@ _H003_UNIVERSE = [
     "XLK", "XLV", "XLF", "XLY", "XLP", "XLI", "XLE", "XLB", "XLU", "XLRE", "XLC",
     # Broad market (3, excl. IWM which is in ETF_BLACKLIST)
     "SPY", "QQQ", "DIA",
-    # Factor ETFs (4)
-    "MTUM", "QUAL", "USMV", "VLUE",
+    # Factor ETFs (6): momentum, quality, low-vol, value-factor, value-index, growth-index
+    "MTUM", "QUAL", "USMV", "VLUE", "VTV", "VUG",
     # International (2)
     "EEM", "EFA",
 ]
