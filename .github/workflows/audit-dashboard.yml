@@ -107,7 +107,10 @@ concurrency:
   # commits, so the cron-kill cascade the previous comment warned about is
   # already mitigated by an orthogonal mechanism.
   group: dashboard-publish-${{ github.event_name == 'push' && 'push' || 'cron' }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # 2026-05-18: push-storm self-cancellation killed ~14/20 runs mid-flight
+  # (30-35min pipeline + Stage-A active_picks_sync never completed -> Stage B
+  # blocked). cancel-in-progress=false: push runs now QUEUE + finish in order.
+  cancel-in-progress: false
 
 permissions:
   contents: write
