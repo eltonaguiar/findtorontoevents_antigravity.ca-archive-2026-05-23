@@ -9830,15 +9830,10 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
             except (TypeError, ValueError):
                 _blend = 0.4
             _blend = max(0.0, min(1.0, _blend))
-            # IDEA-A: stamp sector_rs_score and earnings_surprise_score on EQUITY picks
+            # IDEA-A: stamp sector_rs_score on EQUITY picks before scoring
             try:
                 from alpha_engine.equity_sector_rs import stamp_pick as _stamp_srs
                 _stamp_srs(pick)
-            except Exception:
-                pass
-            try:
-                from alpha_engine.equity_earnings_surprise import stamp_pick as _stamp_eps
-                _stamp_eps(pick)
             except Exception:
                 pass
             adjusted = _pacp_score(pick, base_smart_score=clamped, blend_with_base=_blend)

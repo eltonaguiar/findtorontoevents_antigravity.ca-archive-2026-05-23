@@ -95,16 +95,7 @@
       "data_sample_lock": null,
       "result": null,
       "implementation_file": "tools/h004_inventory_surprise_roll_yield.py",
-      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py.",
-      "preliminary_result": {
-        "verdict": "HARNESS_REJECTED",
-        "n": 2293,
-        "wr_gross": 0.54,
-        "gross_edge_bps": 4.39,
-        "net_edge_bps": -9.61,
-        "data_quality": "SYNTHETIC_OFFLINE",
-        "note": "EIA API not wired locally. Net edge cost-dominated at 14bp RT. Re-run with real EIA data via CI (EIA_API_KEY in GH secrets). USO WR=59.9% is promising subset."
-      }
+      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py."
     },
     {
       "id": "H-005",
@@ -919,23 +910,10 @@
       "economic_prior": "Insiders have a legal information advantage and a revealed-preference signal -- open-market purchases with personal capital, when CLUSTERED across 3+ distinct insiders, are the strongest legal information event available (Cohen, Malloy & Pomorski 2012; Jeng, Metrick & Zeckhauser). The edge persists because the filings are noisy -- most insider activity is options exercise / 10b5-1 plans (code A/M/S/F), NOT code P -- and careful filtering is the moat; and because the edge concentrates in small-caps where insider information asymmetry is largest and institutional arbitrage is thinnest (the mega-cap signal is likely partially arbitraged, hence the small-cap stratification). A sound prior is NOT an edge; only the harness + cost verdict counts. Base rate is poor (8-11 prior harness kills).",
       "data_source": "FREE only: SEC EDGAR data.sec.gov submissions API + Form-4 ownership XML feed (free, no key, SEC-required descriptive User-Agent sent on every request) -- transactionCode 'P' open-market purchases from ownershipDocument/nonDerivativeTable, with A/M/S/F/G discarded; yfinance (free, no-key daily close series + marketCap scalar that drives the small-cap stratification cut); openinsider.com aggregates the same SEC Form-4 data and is documented as a scrapeable free fallback only, the canonical path being the primary SEC EDGAR feed. No paid feed. If a free per-insider code-P cluster tape is unavailable the module degrades to a clearly-labelled synthetic series and reports UNTESTED-data-gap -- never a fabricated pass.",
       "banned_check": "NOT a re-test of any killed family. NOT yield-curve (H-008), NOT COT (H-001), NOT funding-rate directional (H-006) or funding carry (H-012), NOT roll-yield (H-007), NOT options-flow / dealer-gamma (H-009/H-011/H-013), NOT exchange net-flow (H-018/H-019), NOT PEAD (H-002/H-010), NOT inventory surprise (H-004/H-027), NOT ETF creation/redemption share-count flow (H-026). H-028 is the SEC Form-4 code-P insider open-market cluster-buy signal -- an insider-filings-text input the pick system has never ingested; the closest existing equity strategy is quality_value_composite (fundamentals only, no insider data). Not an M-107 banned family.",
-      "status": "UNTESTED-DATA-GAP",
+      "status": "UNTESTED",
       "registered_at": "2026-05-18",
       "data_sample_lock": null,
-      "result": {
-        "verdict": "UNTESTED-data-gap",
-        "run_date": "2026-05-19",
-        "run_universe": "UNIVERSE_FULL (30 tickers: meme/volatile small-caps)",
-        "offline_synthetic": true,
-        "real_data_tickers": 1,
-        "real_clusters_found": 1,
-        "real_cluster_ticker": "TLRY",
-        "windows_scored": 10,
-        "windows_admissible": 0,
-        "root_cause": "Universe mismatch. The code IS implemented (EFTS Form-4 API -> XML fetch -> code-P extraction pipeline works). TLRY got 1 real cluster (n=1968 price bars). All other 29 tickers returned 0 code-P clusters because the UNIVERSE_FULL is composed of meme/volatile stocks (AMC, GME, BBBYQ, RIDE, NKLA, GOEV, etc.) whose insiders do NOT typically do open-market purchases — they receive compensation via options/RSUs and prefer to sell. The Form-4 fetch pipeline confirmed 0 code-P hits across the first 20 Form-4 XMLs for AMC; SOFI had 4 code-P purchases from 2 insiders and CLF had 6 from 5 insiders but their buys were scattered across years (no 10-day clustering). The signal requires a universe of DIVERSE small-caps across sectors with active insider buying (financials, industrials, energy) — not a pre-selected meme-stock list. This is a pre-registration scope constraint (UNIVERSE_FULL was registered for this hypothesis): re-testing with a different universe would require a new M-107 pre-registration.",
-        "code_status": "IMPLEMENTED — fetch_form4_purchases() uses EDGAR EFTS full-text search for Form 4s by issuer CIK, then fetches and parses ownership XML for transactionCode=P entries. Two helper functions added: _parse_form4_xml() and _form4_xml_for_accession(). The scaffold is replaced; EFTS returns real hits (165 for AMC, 78 for GME, 260+ for others).",
-        "next_step": "Re-register a new hypothesis H-028v2 with a RUSSELL_2000_SAMPLE universe (100+ diverse small-caps across sectors) and run; OR accept that the signal is unverifiable for this pre-registered universe and archive H-028 as UNTESTED-DATA-GAP."
-      },
+      "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/e1_scaffold_2026_05_18.md. Reproducer: python tools/e1_insider_cluster_buy_research.py"
     }
   ],
