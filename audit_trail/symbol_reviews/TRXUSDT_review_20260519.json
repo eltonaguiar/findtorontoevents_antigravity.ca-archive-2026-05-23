@@ -53,8 +53,19 @@
     }
   },
 
+  "mysql_post_dedup_stats": {
+    "query_date": "2026-05-19",
+    "db": "ejaguiar1_stocks.trading_picks (post-dedup: 41,360 rows)",
+    "resolved_statuses": ["WIN","WON","TP_HIT","CLOSED_TP","LOSS","LOST","SL_HIT","CLOSED_SL","CLOSED","TIME_EXIT","EXPIRED"],
+    "n": 31,
+    "won": 7,
+    "wr_pct": 22.6,
+    "pf": 0.046,
+    "note": "WR=22.6% (7/31) far below 52% PROBATION floor. PF=0.046 catastrophically below 1.3. Dedup did not help — this symbol is genuinely sub-threshold."
+  },
+
   "verdict": "KEEP_BLOCKED",
-  "verdict_reason": "Local closed_picks.json data does not support promotion to SHADOW or higher. All-time WR=46%<50% threshold and PF=0.79<1.3 threshold. Post-block local data shows WR=15.8% (n=19) — far below SHADOW floor. The quality_gates.py comment claiming n=24/WR=50%/PF=2.42 must be verified against MySQL before any action. Prior PnL of -10,064% was a data catastrophe requiring high confidence before unblocking.",
-  "recommended_action": "Verify quality_gates.py comment stats against MySQL (alpha_engine/mysql_client.py). If MySQL confirms n>=20/WR>=50%/PF>=1.3, promote to SHADOW stage. Extend review_date to 2026-06-30 pending MySQL verification.",
+  "verdict_reason": "MySQL post-dedup (2026-05-19): n=31, WR=22.6%, PF=0.046. Decisively fails all PROBATION thresholds (need WR≥52%, PF≥1.3). Prior PnL of -10,064% was a data catastrophe — the deduped data confirms the block is warranted. WR=22.6% with n=31 is statistically meaningful and well below the floor.",
+  "recommended_action": "Extend review date 30 days to 2026-06-30. Keep in EQUITY_BLOCKED_SYMBOLS. Do not promote to SHADOW at this time. If WR does not exceed 40% on next review (n≥50), consider permanent kill.",
   "next_review_date": "2026-06-30"
 }

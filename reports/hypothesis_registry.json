@@ -927,6 +927,17 @@
         "notes": "Signal is economically strong. KILL is purely a time-series length artifact. Promote to WATCH.",
         "tested_at": "2026-05-18T20:40:57.501075+00:00"
       },
+      "window3_preregistration": {
+        "preregistered_at": "2026-05-19",
+        "scheduled_rerun": "2026-05-26",
+        "rationale": "Pre-registering window 3 acceptance criteria now (per M-107) to prevent goal-post moving. 2/3 windows pass eff>=1.2 (CONTRARIAN_SHORT_WHEN_SMALLSPEC_LONG). Window 3 not yet populated \u2014 data accumulates until 2026-05-26.",
+        "window3_verdicts": {
+          "ADMISSIBLE": "eff_z >= 0.30 AND same sign as W1/W2 (CONTRARIAN_SHORT) \u2192 promote to ADMISSIBLE, begin quarter-Kelly sizing",
+          "NEAR_ADMISSIBLE": "0.20 <= eff_z < 0.30 AND same sign \u2192 NEAR_ADMISSIBLE, schedule W4 re-run 2026-06-09",
+          "TESTED_KILL": "eff_z < 0.20 OR opposite sign \u2192 TESTED_KILL, archive hypothesis, do not retest on same sample",
+          "near_admissible_threshold_note": "0.29 specifically (just below 0.30 floor) is NEAR_ADMISSIBLE, NOT TESTED_KILL \u2014 the economic prior is strong enough to allow one more window before kill"
+        }
+      },
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107."
     },
     {

@@ -1519,8 +1519,9 @@ DIRECTION_SPECIFIC_LOSERS = {
 #   The prior comment said "promoted to PROBATION" — this was incorrect. CVX is SHADOW (n<20).
 #   Review date 2026-07-01 — if MySQL confirms n>=20, WR>=52%, PF>=1.3: promote to PROBATION_STATUS.
 #   See audit_trail/symbol_reviews/CVX_review_20260519.json for full audit trail.
-# XOM review 2026-07-01: n=15, WR=60%, PF=1.33 (MySQL) — keep blocked until n>=20 and PF>=1.5.
-#   PENDING_UNBLOCK_REVIEW updated from 2026-05-30 to 2026-07-01 per 2026-05-19 audit.
+# XOM review 2026-07-01: post-dedup MySQL (2026-05-19) n=3 resolved (all WON), 97 OPEN.
+#   Pre-dedup n=15/WR=60%/PF=1.33 was inflated. Real resolved data insufficient. PF undefined.
+#   Keep blocked until n>=10 for SHADOW or n>=20 + WR>=52% + PF>=1.3 for PROBATION.
 #   See audit_trail/symbol_reviews/XOM_review_20260519.json.
 EQUITY_BLOCKED_SYMBOLS = {"XLE", "XOM"}  # CVX removed 2026-05-16 (SHADOW in PENDING_UNBLOCK_REVIEW)
 
@@ -2006,30 +2007,31 @@ PENDING_UNBLOCK_REVIEW: dict[str, str] = {
     "RENDERUSDT": "2026-08-01",  # blocked 2026-04-15; AU audit WR=31.1%/PF=0.40 (n=45) — below criteria. Quarterly re-review.
     # 2026-05-16 live analyzer results (tools/analyze_symbol_rehab_candidates.py):
     # Stage PROBATION — n>=20, WR>=52%, PF>=1.3 (needs n>=30 + 14d+ for full unblock)
-    "IMXUSDT": "2026-06-06",  # CRYPTO: post n=29, WR 62.1%, PF 2.54, Wilson LB 46.8% — PROBATION.
-                              # Blocked 2026-04-15 (n=7, 0% WR). Recovery confirmed 23d (MySQL data).
-                              # 2026-05-23 review: extended — MySQL table missing (Q-001 sync 2026-05-24).
-                              # Unblock: 1 more resolved trade + Wilson LB >45%. See claude_ml_moderate_mut
-                              # per-strategy block (WR=12% on that strategy, keep separate block).
+    "IMXUSDT": "2026-06-06",  # CRYPTO: post-dedup MySQL (2026-05-19): n=0 resolved (1 OPEN). Prior
+                              # n=29/WR=62.1%/PF=2.54 were duplicates invalidated by dedup. Stage RESET.
+                              # Blocked 2026-04-15. Q-001 sync issue; organic picks must re-accumulate.
+                              # At 2026-06-06: if n>=10/WR>=50%/PF>=1.3 → SHADOW; n>=20 → PROBATION.
+                              # See audit_trail/symbol_reviews/IMXUSDT_review_20260519.json.
     # Stage SHADOW — n>=10, WR>=50%, PF>=1.3 (needs n>=20 for PROBATION)
     "DYDXUSDT": "2026-06-30",  # CRYPTO: DATA ARTIFACT — DO NOT PROMOTE (2026-05-17 AU audit).
                                # n=33 in closed_picks; ALL from source_system='?' (unknown source).
                                # avg_win=+0.02%, avg_loss=-0.02% — near-zero PnL, not real trading edge.
                                # WR=90.9%/PF=11.33 are arithmetic artifacts of tiny PnL values, not alpha.
                                # Remains blocked. Re-review only if source_system='?' entries are traced.
-    "TRXUSDT":  "2026-06-30",  # CRYPTO: post n=24, WR 50.0%, PF 2.42 — SHADOW (MySQL). Was -10,064% PnL
-                               # (2026-04-02 block). Local closed_picks.json shows n=276 all-time WR=46%/PF=0.79
-                               # and post-block n=19 WR=15.8% — below SHADOW thresholds. MySQL verification
-                               # required before any promotion. Date extended from 2026-05-30 (2026-05-19 audit).
+    "TRXUSDT":  "2026-06-30",  # CRYPTO: post-dedup MySQL (2026-05-19): n=31, WR=22.6%, PF=0.046. KEEP_BLOCKED.
+                               # Pre-dedup claimed n=24/WR=50%/PF=2.42 were inflated duplicates. Real data
+                               # shows WR=22.6% — decisively below 52% PROBATION floor. Was -10,064% PnL
+                               # (2026-04-02 block). If WR<40% at 2026-06-30 review with n>=50, consider kill.
                                # See audit_trail/symbol_reviews/TRXUSDT_review_20260519.json.
     "CVX":      "2026-07-01",  # EQUITY: post n=12, WR 75.0%, PF 3.48 — SHADOW (MySQL). NOT in
                                # EQUITY_BLOCKED_SYMBOLS (removed 2026-05-16). Local data n=4, WR=25%, PF=0.32.
                                # Date extended from 2026-05-30 (2026-05-19 audit). Needs MySQL confirmation
                                # of n>=20 before PROBATION. See audit_trail/symbol_reviews/CVX_review_20260519.json.
-    "XOM":      "2026-07-01",  # EQUITY: post n=15, WR 60.0%, PF 1.33 — SHADOW (weak PF, MySQL). Still in
-                               # EQUITY_BLOCKED_SYMBOLS. Zero picks in local closed_picks.json.
-                               # Date aligned from 2026-05-30 to 2026-07-01 per comment at line ~1520.
-                               # Keep blocked until n>=20 + PF>=1.5. See audit_trail/symbol_reviews/XOM_review_20260519.json.
+    "XOM":      "2026-07-01",  # EQUITY: post-dedup MySQL (2026-05-19): n=3 resolved (all WON), 97 OPEN.
+                               # Pre-dedup claimed n=15 was inflated. PF undefined (no losses). Still in
+                               # EQUITY_BLOCKED_SYMBOLS. 97 OPEN picks will provide much more data by Jul.
+                               # At 2026-07-01: if n>=10/WR>=50%/PF>=1.3 → SHADOW; n>=20 → PROBATION.
+                               # See audit_trail/symbol_reviews/XOM_review_20260519.json.
 }
 
 # ── COT_DEDUP_SYSTEMS / COT_DEDUP_WINDOW_HOURS (PR-#994, 2026-05-15) ──
