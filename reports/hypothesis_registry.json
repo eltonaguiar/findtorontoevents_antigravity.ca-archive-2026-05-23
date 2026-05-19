@@ -1238,6 +1238,73 @@
         "recorded_utc": "2026-05-19"
       },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/e1_scaffold_2026_05_18.md. Reproducer: python tools/e1_insider_cluster_buy_research.py"
+    },
+    {
+      "id": "H-028v2",
+      "asset_class": "EQUITY",
+      "family": "insider_open_market_cluster_buy",
+      "stratification": "small_cap_diverse",
+      "stratification_disclosure": "Diverse Russell-2000-style universe (80 tickers across 8 sectors: banks, insurance, REITs, industrials, materials, energy, healthcare, consumer). Same small-cap <$2B cap filter as H-028. Pre-registered per M-107 before any data fetch.",
+      "description": "H-028 re-run with diverse universe (vs. H-028 concentrated financial-only basket). Tests whether the insider cluster-buy signal generalises across sectors. Same signal definition: >=3 distinct insiders, code P, same ticker, within 10-day window. Full continuous-position LONG-only book, 20-day hold, strict no-look-ahead.",
+      "test_statistic": "walk_forward eff = (mean_signal_z|WON - mean_signal_z|LOST)/pooled_sd, 14-day windows; edge_stability_harness.is_admissible() unmodified",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80,
+        "validation": "edge_stability_harness.is_admissible() UNMODIFIED; post-cost gate net edge >= 60% of gross after 15bps round-trip"
+      },
+      "economic_prior": "Same as H-028 \u2014 SEC Form-4 code-P cluster-buy signal, small-cap stratification. Diverse universe tests generalisability beyond financial sector.",
+      "data_source": "FREE only: SEC EDGAR data.sec.gov submissions API + Form-4 ownership XML; yfinance daily OHLCV. Dense EDGAR code-P tape required but largely unavailable (most tickers degraded to synthetic fallback). Real clusters found for: CCNE (1), BSVN (2), GOOD (7), FWRD (1).",
+      "status": "TESTED_KILL",
+      "registered_at": "2026-05-19",
+      "tested_at": "2026-05-19T22:48:44+00:00",
+      "result_verdict": "UNTESTED-data-gap",
+      "backtest_result": {
+        "run_date": "2026-05-19",
+        "universe": "diverse",
+        "n_tickers": 82,
+        "n_tickers_real_clusters": 4,
+        "n_tickers_synthetic": 78,
+        "offline_synthetic": true,
+        "n_records": 7813,
+        "n_excluded_large_cap": 2,
+        "windows_scored": 11,
+        "windows_strong": 0,
+        "per_window_eff": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "is_admissible": false,
+        "harness_reason": "REJECTED - only 0/11 windows reach eff>=0.3",
+        "pooled_wr_gross": 0.493,
+        "pooled_wr_net": 0.458,
+        "gross_edge_bps": -0.9008,
+        "net_edge_bps": -15.9008,
+        "cost_survival_pct": 0.0,
+        "cost_gate_passes": false,
+        "profit_factor": null,
+        "avg_return_pct": null,
+        "cluster_active_tickers": [
+          "GOOD (7 clusters)",
+          "BSVN (2 clusters)",
+          "CCNE (1 cluster)",
+          "FWRD (1 cluster)"
+        ],
+        "verdict": "DATA_FETCH_FAILED_PARTIALLY: SEC EDGAR Form-4 ownership-XML parser not wired; 78/82 tickers used synthetic fallback. 4 tickers returned real clusters (n=11 total) but insufficient for harness. Classified TESTED_KILL because harness rejected on available data and signal density is insufficient."
+      },
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. No production caller. Report: reports/h028v2_backtest_2026_05_19.md. Reproducer: python tools/e1_insider_cluster_buy_research.py --universe diverse --out reports/h028v2_backtest_2026_05_19.md",
+      "next_step": "Wire SEC EDGAR Form-4 ownership-XML parser (walk nonDerivativeTable for transactionCode==P) to get real cluster tape for all tickers. Re-register as H-028v3 once tape is available and re-run from scratch."
     }
   ],
   "local_harvest_2026_05_19": [
