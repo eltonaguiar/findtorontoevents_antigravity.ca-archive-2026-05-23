@@ -897,8 +897,11 @@ ETF_SYMBOLS: dict[str, dict] = {
     "XBI":  {"name": "Biotech",           "cat": "etf"},
     "GDX":  {"name": "Gold Miners",       "cat": "etf"},  # higher beta than GLD
     "GDXJ": {"name": "Junior Gold Miners","cat": "etf"},
-    # Vol ETFs (good for regime gates)
-    "VIXY": {"name": "Short-Term VIX",    "cat": "etf"},
+    # Vol ETFs removed 2026-05-18 (M-112): VIXY tracks short-term VIX futures —
+    # structural mismatch with momentum/trend strategies (negative carry from VIX
+    # contango, strong mean-reversion, no trend persistence). ETF_SYMBOLS drives
+    # etf_dual_momentum/etf_trend_following — VIX products invalidate those signals.
+    # If regime-gate logic needs VIXY, add it to a separate REGIME_GATE_SYMBOLS list.
     # 2026-05-14: Factor ETFs (swarm P1 — academic backing for factor rotation)
     "MTUM": {"name": "iShares Momentum",  "cat": "etf"},
     "QUAL": {"name": "iShares Quality",   "cat": "etf"},

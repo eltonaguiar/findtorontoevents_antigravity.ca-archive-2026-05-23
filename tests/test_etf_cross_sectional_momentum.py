@@ -144,3 +144,19 @@ class TestM111LeveragedETFRemoval:
         leveraged = {"TQQQ", "SQQQ", "SOXL"}
         present = leveraged & set(_H003_UNIVERSE)
         assert not present, f"Leveraged ETFs must not be in H003_UNIVERSE: {present}"
+
+    def test_vixy_not_in_etf_symbols(self):
+        """M-112: VIXY (Short-Term VIX) must not be in ETF_SYMBOLS.
+
+        VIX products have negative carry (VIX futures contango), strong mean-reversion,
+        and no trend persistence — all of which invalidate momentum/trend strategies
+        that are calibrated for equity ETFs. Re-add only to a dedicated REGIME_GATE_SYMBOLS
+        config variable, not to ETF_SYMBOLS.
+        """
+        from alpha_engine.config import ETF_SYMBOLS
+        vol_etfs = {"VIXY", "UVXY", "SVXY"}
+        present = vol_etfs & set(ETF_SYMBOLS)
+        assert not present, (
+            f"M-112: VIX/vol ETFs must not be in ETF_SYMBOLS: {present}. "
+            "These belong in a dedicated REGIME_GATE_SYMBOLS config, not the momentum universe."
+        )
