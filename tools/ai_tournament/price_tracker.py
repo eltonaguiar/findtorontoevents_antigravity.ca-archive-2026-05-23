@@ -243,7 +243,11 @@ def load_all_picks() -> list[dict[str, Any]]:
                 if isinstance(data, list):
                     picks.extend(data)
                 elif isinstance(data, dict):
-                    picks.append(data)
+                    # Submission envelope: {"model_id": ..., "picks": [...]}
+                    if "picks" in data:
+                        picks.extend(data["picks"])
+                    else:
+                        picks.append(data)
             except Exception:
                 pass
     return picks
