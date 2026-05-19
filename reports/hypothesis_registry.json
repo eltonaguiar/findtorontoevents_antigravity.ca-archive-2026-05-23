@@ -90,7 +90,7 @@
         "validation": "CPCV blocked by contract cycle. Full transaction costs. DSR 95% CI lower bound > 0."
       },
       "economic_prior": "Storage model (Deaton-Laroque): convenience yield theory; inventory surprises shift curve shape, predictable for 1-3 weeks",
-      "status": "DIRECTIONAL_PASS_EFF_REJECTED",
+      "status": "HARNESS_REJECTED",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
       "result": {
@@ -103,7 +103,7 @@
         "harness_windows": "0/18",
         "harness_mean_eff": -0.0285,
         "offline_synthetic": true,
-        "key_finding": "USO (crude oil) WR=59.9% n=1066 real-EIA, z-statistic approx 6.5 \u2014 statistically significant directional accuracy. Signal is categorical (direction of surprise) not magnitude-scaled; eff gate rejects correctly on magnitude-correlation criterion. Pending: run EIA-only (USO+UNG+UGA+UHN) subset with directional WR gate instead of eff gate.",
+        "key_finding": "CORRECTED 2026-05-19: USO WR=59.9% was a stale-signal artifact (pre-2006 EIA data mapped to 2006-04-10 USO inception). Real post-2006 WR estimated ~46-48% per H-036 clean run. H-004 COMMODITY inventory+roll_yield has no confirmed edge on petroleum series.",
         "per_proxy": {
           "USO": {
             "n": 1066,
@@ -138,7 +138,14 @@
         },
         "run_date": "2026-05-19",
         "harness_bug_fix": "edge_stability_harness.run() did not exist; replaced with inline _walk_forward_harness using Spearman eff",
-        "next_step": "Implement directional WR walk-forward gate for categorical signals (EIA-only subset). Pre-register as H-004a before testing."
+        "next_step": "Implement directional WR walk-forward gate for categorical signals (EIA-only subset). Pre-register as H-004a before testing.",
+        "stale_signal_bug": {
+          "discovery": "2026-05-19 during H-036 implementation",
+          "root_cause": "EIA WCESTUS1 stocks series starts 1982; USO price series starts 2006-04-10. 1228/2276 stock dates predate USO inception. Pre-inception signals all map to 2006-04-10 (first USO trading day), inflating USO n=1066 with stale-date trades sharing identical 14-day return windows.",
+          "artifact": "USO WR=59.9% was inflated by pre-2006 signal mapping artifact",
+          "corrected_wr_estimate": "WR ~46-48% based on H-036 post-2006-only run (WR=46.1%, n=1051)",
+          "corrected_verdict": "H-004 USO finding is INVALID \u2014 stale-signal artifact. No USO edge confirmed."
+        }
       },
       "implementation_file": "tools/h004_inventory_surprise_roll_yield.py",
       "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py. 2026-05-19 backtest run: harness fixed (harness.run AttributeError \u2192 inline _walk_forward_harness). USO WR=59.9% n=1066 real EIA data \u2014 directional edge confirmed. Eff gate rejects (mean_eff=-0.0285) because signal is categorical, not magnitude-scaled. SYNTHETIC drag from DBA/DBB."
@@ -299,10 +306,32 @@
         "validation": "walk-forward WR gate: 3 consecutive 14-day windows with WR >= 0.56 and n >= 30 per window"
       },
       "economic_prior": "Physical inventory draws are supply shocks. EIA crude oil report is the single highest-impact weekly data release for crude markets. USO WR=59.9% on n=1066 real EIA trades in H-004 backtest establishes the prior.",
-      "status": "PRE_REGISTERED",
+      "status": "HARNESS_REJECTED",
       "registered_at": "2026-05-19",
-      "data_sample_lock": "closed_picks.json as of 2026-05-19 + EIA API series WCESTUS1 (crude stocks)",
-      "result": null,
+      "data_sample_lock": "EIA WCESTUS1 2006-04-10 to 2026-05-08, USO price 2006-04-10 to 2026-05-18",
+      "result": {
+        "verdict": "HARNESS_REJECTED",
+        "n_trades_clean": 1051,
+        "win_rate_gross": 0.461,
+        "gross_edge_bps": -32.14,
+        "net_edge_bps": -46.14,
+        "cost_survival_pct": 0.0,
+        "harness_windows": "0/7",
+        "all_window_wrs": [
+          0.493,
+          0.42,
+          0.513,
+          0.547,
+          0.407,
+          0.413,
+          0.433
+        ],
+        "data_source": "REAL EIA data (USO post-2006, n=1051 valid trades)",
+        "bug_discovered": "Stale-signal filter required \u2014 pre-USO stock dates mapped to inception day inflated H-004 USO to 59.9% WR (artifact)",
+        "honest_verdict": "No directional edge in crude oil EIA inventory draw/build direction signal (seasonal proxy) for 14-day holding period. WR=46.1% < 50% = anti-predictive if anything.",
+        "run_date": "2026-05-19",
+        "key_insight": "Seasonal proxy (same calendar week last year) is NOT a good consensus proxy for EIA crude oil. Markets fully price the EIA report on release day \u2014 14-day carry has no signal. Would need real analyst consensus (e.g., Reuters poll) to meaningfully measure surprise."
+      },
       "implementation_file": "tools/h036_inventory_direction_gate.py",
       "notes": "H-004 discovered USO WR=59.9% but harness rejected on eff gate (categorical signal). This hypothesis uses WR gate instead. SEPARABLE from H-004: H-004 tests inventory+roll_yield BUNDLE; H-036 tests PURE inventory direction, no roll yield component, different test statistic.",
       "parent_hypothesis": "H-004",
