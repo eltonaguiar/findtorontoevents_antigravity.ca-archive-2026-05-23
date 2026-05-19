@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-05-19T16:12:51.339887+00:00",
+  "generated_at": "2026-05-19T18:27:37.163159+00:00",
   "strategy_name": "cot_positioning",
   "symbol": "CT=F",
   "asset_class": "COMMODITY",
   "tier": "SHADOW_INSUFFICIENT_N",
   "dsr": null,
-  "dsr_note": "DSR withheld: only 4 unique CFTC COT releases (need >=20). The prior DSR=1.0 / TIER_1_RENAISSANCE headline was an over-emission artifact (~20x re-emission of the same weekly release inflated n and WR). DSR=1.0 cannot be honestly emitted on this sample. See reports/cot_paper_pilot_overemission_falsified_20260513.md ; reports/cot_timing_leakage_audit_2026-05-13.md.",
-  "tier_note": "Tier downgraded to SHADOW_INSUFFICIENT_N: deduped n=4 < 20 unique releases.",
+  "dsr_note": "DSR withheld: only 5 unique CFTC COT releases (need >=20). The prior DSR=1.0 / TIER_1_RENAISSANCE headline was an over-emission artifact (~20x re-emission of the same weekly release inflated n and WR). DSR=1.0 cannot be honestly emitted on this sample. See reports/cot_paper_pilot_overemission_falsified_20260513.md ; reports/cot_timing_leakage_audit_2026-05-13.md.",
+  "tier_note": "Tier downgraded to SHADOW_INSUFFICIENT_N: deduped n=5 < 20 unique releases.",
   "falsification_refs": [
     "reports/cot_paper_pilot_overemission_falsified_20260513.md",
     "reports/cot_timing_leakage_audit_2026-05-13.md"
@@ -23,17 +23,17 @@
   },
   "window_days": 90,
   "stats": {
-    "n_total": 4,
+    "n_total": 5,
     "n_wins": 2,
-    "n_losses": 2,
-    "wr_pct": 50.0,
-    "cum_pnl_usd": -22.11,
-    "avg_pnl_per_trade_usd": -5.53,
+    "n_losses": 3,
+    "wr_pct": 40.0,
+    "cum_pnl_usd": -51.29,
+    "avg_pnl_per_trade_usd": -10.26,
     "expected_per_trade_low_usd": 3.4,
     "expected_per_trade_high_usd": 13.4,
-    "n_unique_releases": 4,
-    "n_raw_emissions": 119,
-    "over_emission_ratio": 29.75,
+    "n_unique_releases": 5,
+    "n_raw_emissions": 121,
+    "over_emission_ratio": 24.2,
     "dedup_basis": "one trade per unique CFTC COT release week (Tue report period)",
     "trades": [
       {
@@ -91,12 +91,26 @@
         "cum_pnl_net": -22.11,
         "created_at": "2026-05-12 08:29:16",
         "closed_at": ""
+      },
+      {
+        "id": "multi_asset_cot_positioning::CT=F::2026-05-19_1516",
+        "release_week": "2026-W21",
+        "status": "LOST",
+        "direction": "SHORT",
+        "entry_price": 82.650002,
+        "exit_price": 87.183215,
+        "pnl_pct": -0.0548,
+        "pnl_usd_gross": -19.18,
+        "pnl_usd_net": -29.18,
+        "cum_pnl_net": -51.29,
+        "created_at": "2026-05-19 15:16:48",
+        "closed_at": ""
       }
     ]
   },
   "graduation_gate": {
     "verdict": "BELOW_EXPECTED",
-    "detail": "avg $-5.53 below tolerance floor $4.20; investigate before sizing",
+    "detail": "avg $-10.26 below tolerance floor $4.20; investigate before sizing",
     "ready_for_live": false
   },
   "codex_state_machine": {
