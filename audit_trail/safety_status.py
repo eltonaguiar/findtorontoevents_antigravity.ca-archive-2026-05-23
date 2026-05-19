@@ -33,9 +33,17 @@ def get_binance_circuit_breaker_status() -> dict:
         except Exception:
             return default
 
-    # Fallback: check if CI environment (always blocked in CI)
+    # No breaker state file means score_booster never tripped the breaker this
+    # session — the breaker is NOT open. 2026-05-19: the old fallback returned
+    # `open: True` for any CI run ("always blocked in CI"). But a CI runner
+    # being geo-blocked from Binance is a *data-source* availability problem —
+    # handled by the 3+ API failover chain (CoinGecko/KuCoin/CryptoCompare per
+    # the API Failover Rule) — NOT a circuit-breaker trip. That invented halt
+    # made the M-049 safety gate (quality_gates.py) reject 100% of picks and
+    # zeroed every /audit asset-class tile on every scheduled run. Report the
+    # geo-block via `reason` for visibility, but do not flag the breaker open.
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        return {"open": True, "reason": "CI_GEO_BLOCK", "fail_count": 999}
+        return {"open": False, "reason": "CI_GEO_BLOCK", "fail_count": 0}
 
     return default
 

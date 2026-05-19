@@ -9830,6 +9830,24 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
             except (TypeError, ValueError):
                 _blend = 0.4
             _blend = max(0.0, min(1.0, _blend))
+            # IDEA-A: stamp sector_rs_score on EQUITY picks before scoring
+            try:
+                from alpha_engine.equity_sector_rs import stamp_pick as _stamp_srs
+                _stamp_srs(pick)
+            except Exception:
+                pass
+            # IDEA-A: stamp bdi_momentum_score on bulk COMMODITY picks before scoring
+            try:
+                from alpha_engine.commodity_bdi import stamp_pick as _stamp_bdi
+                _stamp_bdi(pick)
+            except Exception:
+                pass
+            # IDEA-A: stamp crop_condition_score on CT=F picks before scoring
+            try:
+                from alpha_engine.commodity_crop_condition import stamp_pick as _stamp_crop
+                _stamp_crop(pick)
+            except Exception:
+                pass
             adjusted = _pacp_score(pick, base_smart_score=clamped, blend_with_base=_blend)
             adjusted = round(max(0.0, min(100.0, adjusted)), 1)
             if _pacp_shadow():
