@@ -336,9 +336,15 @@ class Signal:
             self.tp_price_2_0 = entry_price * (1 - sl_pct * 2.0 / 100)
 
     def to_dict(self) -> dict:
+        # confidence is held internally on a 0-95 percent scale; the canonical
+        # pick schema (and the edge-stability harness) expect 0-1. Emit /100 so
+        # downstream ledgers do not store a percent-as-integer (issue #1241).
+        _conf = self.confidence
+        if _conf is not None and _conf > 1.0:
+            _conf = round(_conf / 100.0, 4)
         return {
             'symbol': self.symbol, 'direction': self.direction,
-            'strategy': self.strategy, 'confidence': self.confidence,
+            'strategy': self.strategy, 'confidence': _conf,
             'entry_price': self.entry_price, 'reason': self.reason,
             'sl_price': self.sl_price, 'tp_price_1_5': self.tp_price_1_5,
             'tp_price_2_0': self.tp_price_2_0, 'sl_pct': self.sl_pct,
