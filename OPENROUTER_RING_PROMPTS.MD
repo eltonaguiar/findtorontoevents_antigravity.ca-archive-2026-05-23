@@ -1,646 +1,941 @@
-# OPENROUTER_RING_PROMPTS.MD
-
-> **Purpose:** Consolidated prompt library for diagnosing failing predictions per asset class in the findtorontoevents.ca/audit system, with modified versions of the miner-capitulation causal strategy prompt and adapted variants for each class. Designed for use with OpenRouter ring models (Grok, DeepSeek, Kimi, Claude, etc.) via `tools/swarm_v2` or manual submission.
->
-> **Generated:** 2026-05-19  
-> **Context:** 11/11 pre-registered causal hypotheses killed by walk-forward sign-stability harness (eff≥0.30, same sign ≥3/5 14-day windows, net of 30bps). The system needs a per-asset-class diagnostic plan to determine whether failures stem from: insufficient symbols, insufficient strategies, insufficient research, broken plumbing, or genuinely absent edge.
->
-> **Forbidden mechanisms** (carried forward from original prompt): COT positioning, funding-rate directional, roll-yield, yield-curve momentum, PEAD, funding-arb carry, options-flow, on-chain counts, funding-settlement cascade, exchange net-flow, cross-exchange premium.
+# OPENROUTER RING PROMPTS
+**Repository:** findtorontoevents.ca/audit — Algorithmic Trading System  
+**Compiled:** 2026-05-19  
+**Purpose:** Catalogued, enhanced, and per-asset-class prompt variants for OpenRouter ring runs.  
+**Sections:** 5 (Base prompt, Enhanced variants, Per-class diagnosis, Status table, Action plan)
 
 ---
 
-## Table of Contents
+## HOW TO USE THIS FILE
 
-1. [Original Prompt: BTC Miner Capitulation (Causal Strategy)](#1-original-prompt-btc-miner-capitulation)
-2. [Modified Variants for Future Investigation](#2-modified-variants-for-future-investigation)
-3. [Per-Asset-Class Diagnostic Prompts](#3-per-asset-class-diagnostic-prompts)
-4. [Failing-Prediction Root-Cause Prompts](#4-failing-prediction-root-cause-prompts)
-5. [Infrastructure & Plumbing Diagnostics](#5-infrastructure--plumbing-diagnostics)
-6. [Edge Research & Discovery Prompts](#6-edge-research--discovery-prompts)
-7. [Action Plan: What's Wrong and What To Do](#7-action-plan-whats-wrong-and-what-to-do)
+These prompts are designed for **OpenRouter ring runs** — fan-out to multiple models simultaneously
+at $0.01/$0.02/$0.06 quality tiers. Copy-paste any prompt block below into your ring runner.
 
----
+For sign-stability harness prompts, the standard grading criteria are:
+- **eff >= 0.30** (effect size on DAILY return series)
+- **Same sign in >= 3/5 of 14-day rolling windows**
+- **Net of 30bps round-trip transaction cost**
 
-## 1. Original Prompt: BTC Miner Capitulation (Causal Strategy)
-
-> **Signal**: Go long BTC when estimated daily miner profit margin per TH/s drops below zero (revenue < electricity floor) AND the 30-day hash-rate MA crosses beneath the 60-day MA (confirming active capitulation/shutdowns). Exit when 30-day MA crosses back above 60-day MA.
->
-> **Data Sources**: Binance/CoinGecko spot price (free), mempool.space hash rate & difficulty (free), Cambridge CBECI ASIC fleet efficiency (free), EIA US commercial electricity rate (~$0.10–0.12/kWh, free).
->
-> **Causal Mechanism**: Mining is a commodity production business with a hard variable-cost floor. When revenue < electricity cost, miners are mechanically forced to sell BTC to pay utilities — involuntary supply pressure, not speculative behavior. Hash rate decline is the observable signature of the selling cohort shrinking. Price recovers because: (a) supply shock exhausts, (b) difficulty adjustment lags ~2 weeks boosting surviving miners' revenue, (c) speculative buyers recognize structural bottom.
->
-> **Why it plausibly clears PF>1.5**: Signal fires ~once per 18–24 months with +80% to +250% moves over 3–6 months (2015.1, 2018.12, 2020.03, 2022.11). Transaction costs <5bps round-trip. Structural exit rule eliminates whipsaw.
->
-> **Why it survives sign-stability**: The sign is structurally fixed — miners always sell when underwater across all regimes. Effect size 0.4–0.8 in rolling 14-day windows. Cost drag ~10–15bps leaves 15bps buffer within the 30bps budget.
+Models that propose signals failing any of these criteria score 0 for that proposal.
 
 ---
 
-## 2. Modified Variants for Future Investigation
+## SECTION 1: THE BASE RING PROMPT (V1 — as used in 2026-05-18 sessions)
 
-### 2A. ETH Miner→Staker Capitulation (EQUITY-adjacent crypto)
+The following is the exact prompt used during the walk-forward sign-stability ring runs that killed
+11/11 pre-registered causal hypotheses. It is preserved here verbatim as the baseline for all
+variants below.
 
-> **Modification**: Replace BTC hash rate with Ethereum staking yield vs. electricity cost for GPU miners. Signal fires when staking APR on consensus-layer ETH falls below the blended electricity + hardware depreciation cost of GPU mining, triggering mass GPU sell-offs into ETH (which then depresses ETH price, creating a mean-reversion long entry).
->
-> **Data**: Ethereum staking yield (beaconcha.in API, free), GPU pricing (MSRP via retail APIs), electricity cost (EIA), ETH spot (CoinGecko).
->
-> **Causal difference from #1**: Post-Merge ETH has no hash rate — the signal is *staker capitulation* (selling ETH to exit staking) vs. *miner capitulation* (selling BTC to pay bills). The supply dynamics differ: stakers who exit reduce ETH supply staked but don't necessarily sell ETH on market.
->
-> **Harness compatibility**: Same sign-stability logic — unprofitable stakers always reduce exposure. Test with 5 rolling 14-day windows on ETH staking yield time series.
+```
+Algo system, 11/11 pre-registered causal hypotheses killed by a walk-forward sign-stability
+harness (eff>=0.30, same sign in >=3/5 14-day windows, net of 30bps). Killed hypotheses included:
 
-### 2B. BTC Difficulty-Price Divergence (Pure Price Signal)
+1. COT Commercials net positioning (COMMODITY) — sign flips across regimes
+2. BTC funding-rate directional (CRYPTO) — inverts in bear markets
+3. Roll-yield carry (FUTURES) — inverts when curves flatten/invert
+4. Post-Earnings Announcement Drift — sign-flips with earnings quality
+5. On-chain exchange net-flow directional — inverts with stablecoin substitution
+6. FOREX carry rate-differential — inverted by BoJ tightening 2024-25
+7. VIX slope directional (ETF) — sign-dependent on vol regime
+8. Miner hash-rate directional (CRYPTO) — regulatory vs economic hash drops conflated
+9. Dual momentum cross-asset (EQUITY/BOND rotation) — sign-unstable at 14d resolution
+10. USD Index inverse correlation (COMMODITY) — DXY regime shift 2024
+11. Options put/call ratio contrarian (EQUITY) — gamma-squeeze regime inverts signal
 
-> **Modification**: Instead of miner profit margin, use the **Bitcoin Difficulty vs. Price divergence** directly. When difficulty makes a positive adjustment (more miners joining) while price is declining (20-day MA below 60-day MA), the signal is **short-term mean-reversion long** — difficulty reflects confidence that price will support higher hash rate, price hasn't caught up yet.
->
-> **Exit**: When difficulty adjusts downward AND price is below the 20-day MA (both signals confirm bearish alignment).
->
-> **Data**: Blockchain.com difficulty API, Binance BTCUSDT klines (both free).
->
-> **Advantage**: No electricity cost estimation needed. Two directly observable on-chain signals. Removes one subjective input (ASIC fleet efficiency estimate).
->
-> **Risk**: Difficulty adjusts every 2,016 blocks (~2 weeks) — signal granularity is low. May not produce enough trades for statistical significance within the harness window.
+The common failure mode: all signals are BEHAVIORAL or REGIME-DEPENDENT — their causal
+mechanism's sign can flip between market states.
 
-### 2C. Cross-Miner-Capitulation Basket (Multi-Signal Aggregate)
+Your task: propose ONE new causal hypothesis that is STRUCTURALLY SIGN-STABLE — meaning the
+underlying mechanism CANNOT logically invert regardless of market regime. Explain why.
 
-> **Modification**: Instead of a single BTC signal, construct a **miner distress index** across BTC, ETH (legacy GPU), and LTC. Weight each by market cap. Go long the basket when the composite index crosses below the zero-profit threshold.
->
-> **Rationale**: Diversifies the single-asset risk. LTC miners (Scrypt) and ETH GPU miners have different cost structures and respond to different price stimuli. A composite signal tests whether the causal mechanism (unprofitable → forced selling → price depression) is **universal across PoW chains**.
->
-> **Data**: Litecoin hash rate (blockchair.com), LTC price, BTC/ETH data as above.
->
-> **Harness impact**: Aggregation should reduce variance of effect size across windows, making it easier to clear the ≥3/5 same-sign requirement.
+Requirements:
+- Must name the specific asset class
+- Must name the data source (free, retail-accessible)
+- Must estimate eff size at 14-day resolution
+- Must identify the one scenario that could cause the signal to fail anyway
+- Must NOT be any of the 11 killed hypotheses above or close variants
 
-### 2D. Hash Rate Momentum (Trend-Following Variant)
+Return JSON: {"hypothesis_id": "<H-NNN>", "signal_name": "<>", "asset_class": "<>",
+"causal_mechanism": "<>", "sign_stability_argument": "<why the sign cannot flip>",
+"data_source": "<>", "estimated_eff_14d": <0.0-1.0>, "failure_scenario": "<>",
+"pre_register": true|false}
+```
 
-> **Modification**: Drop the profit-margin threshold entirely. Signal is purely **hash rate momentum**: go long BTC when 30-day hash-rate MA crosses above 60-day hash-rate MA (hash rate accelerating = miners are confident = bullish forward signal). Exit on cross-under.
->
-> **Causal basis**: Hash rate is a forward-looking investment signal — miners commit capital (ASICs, electricity contracts) months in advance. Rising hash rate = revealed preference for future profitability.
->
-> **Trade-off**: Loses the "forced selling" structural guarantee of the original. This is a **revealed-preference** signal, not a **mechanical-distress** signal. Sign stability is weaker but may still pass the harness with more windows.
->
-> **Advantage**: Simpler, fewer inputs, no electricity cost proxy needed.
-
-### 2E. Seasonal Hash Rate + Halving Cycle (Macro Overlay)
-
-> **Modification**: Add a halving-cycle filter. The miner capitulation signal only fires within 12 months post-halving (when block subsidy halves, compressing margins mechanically). Outside that window, signal is dormant.
->
-> **Causal basis**: Post-halving is when miner profit margins compress most rapidly. The 2015, 2020, and 2024 capitulations all occurred within 6–12 months of halving.
->
-> **Data**: Block height → halving schedule (deterministic, no API needed).
->
-> **Harness impact**: Restricts sample to the highest-signal regime. Fewer trade opportunities but higher expected effect size per window.
+**Session context:** This prompt ran at $0.02 quality tier across 5-7 models per ring run.
+Result: 0/11 hypotheses survived the harness. Only H-032 (BTC miner capitulation via hash ribbon)
+survived initial screening but was flagged as potentially failing the 14-day window resolution
+requirement (signal fires ~once per 18-24 months; 14-day windows too short to capture).
 
 ---
 
-## 3. Per-Asset-Class Diagnostic Prompts
+## SECTION 2: ENHANCED RING PROMPT VARIANTS
 
-### 3A. CRYPTO Diagnostics
+### V2 — Daily Return Series + Window Count Specificity
+
+**What is different from V1:** V2 requires that eff be computed on a DAILY PnL series, not
+on aggregated entry-to-exit buckets. Several killed hypotheses appeared sign-stable on bucket-level
+averages but failed when decomposed into daily returns. V2 also specifies the exact window structure.
 
 ```
-You are a quant researcher diagnosing why the CRYPTO asset class on 
-findtorontoevents.ca/audit is sub-Tier-2 (PF≈1.2, WR≈44%, n≈2083).
+Algo system, walk-forward sign-stability harness. 11/11 pre-registered causal hypotheses killed.
+Harness spec (EXACT, not approximate):
 
-BACKGROUND:
-- 11 pre-registered causal hypotheses killed by walk-forward sign-stability 
-  harness (eff≥0.30, same sign ≥3/5 14-day windows, net of 30bps)
-- Confidence inversion confirmed: conf≥0.9 → WR 14.4% (anti-signal)
-- 15m timeframe ML models quarantined (overfit)
-- Various emitter blacklists in place (kimi_signal_tracking, crypto_soc_*)
-- Ghost rows (655k+) inflate n and mask true WR
+HARNESS REQUIREMENTS:
+- eff = Cohen's d computed on DAILY PnL% return series (NOT entry-to-exit bucket averages)
+  - eff = mean(daily_returns_in_signal_on) / std(daily_returns_in_signal_on) × sqrt(n)
+  - Minimum n_daily_obs = 20 per 14-day window to count as valid
+- Window count = FIVE non-overlapping 14-day windows in the test period (70 calendar days total)
+- Sign-stable = same sign of eff in >= 3 of the 5 windows
+- Net = subtract 15bps per entry leg and 15bps per exit leg from each trade's return before
+  computing daily return series
+- Test period = most recent 70 calendar days of live data (NOT backtest, NOT synthetic)
 
-Your job: DIAGNOSE the root cause. Specifically answer:
+KILLED HYPOTHESES (do not propose variants of these):
+COT net positioning, BTC funding-rate directional, roll-yield carry, PEAD, on-chain
+exchange net-flow, FOREX carry rate-differential, VIX slope directional,
+miner hash-rate directional (on-chain count variant), dual momentum cross-asset,
+DXY inverse correlation (directional), options put/call ratio contrarian.
 
-1. Is the CRYPTO sub-floor performance a DATA problem (ghost rows, 
-   misclassified picks, bad resolution) or a SIGNAL problem (no edge 
-   in the strategy set)?
-   
-2. After applying all current quarantines and blacklists, what is 
-   the TRUE crypto PF/WR on clean data? Provide the calculation 
-   methodology.
+TASK: Propose ONE new signal. For it to be valid, it must produce eff >= 0.30 on a DAILY
+return series in 3/5 14-day windows. This rules out low-frequency signals (monthly, quarterly)
+unless they produce a measurable daily drift during the signal-on period.
 
-3. Which emitter families (if any) show genuine promise after 
-   cleaning? Rank them by post-clean PF.
-
-4. What causal mechanism could explain CRYPTO's persistent WR<50%? 
-   Is it structural (e.g., retail-dominated market, mean-reverting 
-   microstructure) or methodological (e.g., look-ahead bias in 
-   training, execution slippage not modeled)?
-
-5. Propose exactly ONE new signal/gate that is:
-   - NOT on the forbidden list (no COT, funding-rate directional, 
-     roll-yield, yield-curve momentum, PEAD, funding-arb carry, 
-     options-flow, on-chain counts, funding-settlement cascade, 
-     exchange net-flow, cross-exchange premium)
-   - Retail-accessible (free data)
-   - Mechanically grounded (not behavioral)
-   - Testable with existing backtest infrastructure
-   
-Return strict JSON:
+Return JSON:
 {
-  "root_cause": "data | signal | mixed",
-  "clean_crypto_metrics": {"pf": <num>, "wr": <pct>, "n_clean": <int>},
-  "promising_emitters": [{"name": "...", "clean_pf": <num>, "clean_wr": <pct>}],
-  "structural_explanation": "<1 sentence>",
-  "new_signal_proposal": {
-    "name": "...",
-    "causal_mechanism": "...",
-    "data_source": "...",
-    "expected_pf": <num>,
-    "implementation_hours": <int>
-  }
-}
-```
-
-### 3B. EQUITY Diagnostics
-
-```
-You are a quant researcher diagnosing the EQUITY asset class on 
-findtorontoevents.ca/audit.
-
-CURRENT STATE: PF≈1.3, WR≈46%, n≈37 (down from 447 in prior snapshot).
-The resolution pipeline is producing near-zero closed picks for EQUITY.
-
-Known issues:
-- Overnight_intraday_reversal sidecar exists but picks don't close
-- earnings_drift + sector_RS features planned but not implemented  
-- Bottom-symbol pruning + HC parity not started
-- VIX regime gate wired (M-045)
-- Gap-risk helper wired but impact unmeasured
-
-DIAGNOSE:
-
-1. Why did n drop from 447 to 37? Is this a resolution pipeline bug 
-   (picks not closing) or a genuine reduction in signal generation?
-   
-2. What is the MINIMUM VIABLE EQUITY STRATEGY SET that could reach 
-   T2 (PF≥1.5, WR≥50%, n≥100) within 60 days of clean data?
-   
-3. The existing equity emitters use momentum, RSI, and earnings signals.
-   What CAUSAL mechanism could explain WR<50%? Is the edge regime-dependent
-   (strong in trending markets, absent in choppy)?
-   
-4. Propose ONE new causal signal for equity that avoids the forbidden list:
-   - NOT: COT, funding-rate, roll-yield, yield-curve momentum, PEAD, 
-     funding-arb carry, options-flow, on-chain, funding-settlement, 
-     exchange net-flow, cross-exchange premium
-   - Must use free retail data (yfinance, FRED, SEC EDGAR)
-   - Must have clear economic mechanism
-   
-Return strict JSON:
-{
-  "n_drop_diagnosis": "pipeline_bug | signal_reduction | both",
-  "min_viable_set": ["strategy1", "strategy2", ...],
-  "causal_explanation": "...",
-  "new_signal": {
-    "name": "...",
-    "mechanism": "...",
-    "data_source": "...",
-    "expected_pf": <num>
-  }
-}
-```
-
-### 3C. FOREX Diagnostics
-
-```
-FOREX is the worst-performing class: PF≈0.2, WR≈13%, n≈295, hard-disabled.
-Deep-dive showed JPY-cross pairs are catastrophic (4% WR across 484 trades) 
-while non-JPY majors are positive-edge (65% WR, n=88).
-Root cause identified: BoJ tightening 2024-2025 inverted prior LONG-USD-vs-JPY 
-carry bias without strategy update.
-
-But the broader question remains: WHY is the non-JPY edge (EURGBP, GBPUSD, 
-AUDUSD, USDCHF — ~65% WR) NOT being captured at scale?
-
-1. What is the per-pair sample size for the non-JPY winners? Are they 
-   statistically significant or lucky survivors?
-   
-2. The existing multi_asset_copytrader is a carry/momentum hybrid. 
-   What CAUSAL mechanism explains its failure on JPY crosses specifically?
-   
-3. Propose a FOREX strategy that:
-   - Uses interest-rate differentials (FRED has DGS10, BAMLH0A0HYM2)
-   - Is NOT funding-rate directional or yield-curve momentum (forbidden)
-   - Handles regime changes (BoJ, ECB, Fed pivots)
-   - Expected PF≥1.5, holding period ≤30 days
-   
-4. What is the MINIMUM data requirement (n) before any FOREX signal 
-   can be promoted from RESEARCH_ONLY?
-
-Return strict JSON:
-{
-  "non_jpy_edge_significance": {"eur_gbp": {...}, "gbp_usd": {...}, ...},
-  "jpy_failure_mechanism": "...",
-  "new_forex_signal": {...},
-  "min_n_for_promotion": <int>
-}
-```
-
-### 3D. COMMODITY Diagnostics
-
-```
-COMMODITY headline PF≈1.67/WR≈56.9%/n=51, but:
-- 73% concentration on CT=F (cotton)
-- COT over-emission found (PR #994)
-- Lag-corrected COT WR estimated 45-55% (was 89.8% before lag fix)
-- carry_momo sidecar exists but unclear if generating picks
-- Paper pilot not started (60-day track record required)
-
-1. After COT dedup + lag correction, what is the TRUE CT=F PF/WR?
-   Is cotton still the #1 real-money candidate?
-   
-2. The existing strategies are COT-positioning and seasonal. 
-   What CAUSAL mechanism makes COT positioning work? 
-   (Is it commercial hedging pressure? Speculative overreaction? 
-   Information asymmetry at report time?)
-   
-3. Diversification requirement: 4+ symbols with ≥15% each. 
-   Which symbols (GC, SI, CL, NG, ZS, ZC, HG, PL) have the cleanest 
-   separate edge? Provide backtest approach.
-   
-4. The forbidden list eliminates several commodity signals. 
-   What remains that is CAUSALLY grounded?
-
-Return strict JSON:
-{
-  "post_dedup_ctf_metrics": {"pf": <num>, "wr": <pct>, "n": <int>},
-  "causal_mechanism": "...",
-  "diversification_plan": [{"symbol": "...", "source": "...", "expected_pf": <num>}],
-  "paper_pilot_readiness": "ready | needs_work | not_ready"
-}
-```
-
-### 3E. BOND/ETF Diagnostics
-
-```
-BOND: n=0 in readiness (legacy 21 rows were misclassified futures_momentum). 
-FRED API wired but picks not flowing through resolution pipeline.
-ETF: n=0 in readiness. Sector-dual-momentum sidecar wired but picks don't close.
-
-Both classes are blocked by the resolution pipeline defect, not by 
-strategy quality.
-
-1. What specific resolution pipeline defects prevent BOND/ETF picks 
-   from closing? (ref: commit 762b5952d0 documented 3 defects)
-   
-2. For BOND specifically: HYG/LQD 6m momentum backtested at PF=1.62/WR=62.7%.
-   What execution friction (bid-ask, duration risk, rate sensitivity) 
-   would reduce live PF below 1.5?
-   
-3. For ETF: sector_dual_momentum_12_1 backtested at PF≈2.05. Why does 
-   it not produce closing picks? Is it a universe coverage issue or 
-   a signal frequency issue?
-   
-4. Propose a unified resolution fix that works for BOTH BOND and ETF 
-   without requiring separate per-class patches.
-
-Return strict JSON:
-{
-  "bond_pipeline_defect": "...",
-  "etf_pipeline_defect": "...",
-  "bond_live_adjusted_pf": <num>,
-  "etf_live_adjusted_pf": <num>,
-  "unified_fix_description": "..."
+  "hypothesis_id": "<H-NNN>",
+  "signal_name": "<>",
+  "asset_class": "<CRYPTO|EQUITY|FOREX|COMMODITY|FUTURES|BOND|ETF>",
+  "causal_mechanism": "<>",
+  "daily_drift_explanation": "<how does this signal produce a daily drift, not just a periodic jump?>",
+  "sign_stability_argument": "<>",
+  "data_source": "<free, retail-accessible>",
+  "estimated_eff_14d_daily": <0.0-1.0>,
+  "n_daily_obs_per_window_estimate": <integer>,
+  "failure_scenario": "<>",
+  "pre_register": true|false,
+  "daily_vs_entry_exit_difference": "<does computing on daily vs entry/exit change your eff estimate significantly?>"
 }
 ```
 
 ---
 
-## 4. Failing-Prediction Root-Cause Prompts
+### V3 — Per-Asset-Class Split with Class-Specific Forbidden Lists
 
-### 4A. 11-Hypothesis Kill Autopsy
+**What is different from V1/V2:** V3 is run as 7 parallel instances (one per asset class),
+each with a class-specific forbidden list that goes beyond the global kill list. This prevents
+models from proposing class-inappropriate variants of already-killed ideas.
+
+**Instructions:** Replace `{ASSET_CLASS}` with the target class when launching each ring instance.
+Run all 7 in parallel. Compare cross-model consensus within each class.
 
 ```
-All 11 pre-registered causal hypotheses were killed by the walk-forward 
-sign-stability harness (eff≥0.30, same sign ≥3/5 14-day windows, net of 30bps).
+Algo system, walk-forward sign-stability harness (eff>=0.30, same sign >=3/5 14-day windows,
+net 30bps). All 11 pre-registered hypotheses killed. Now running PER-ASSET-CLASS investigation.
 
-CLASSIFY each likely failure mode. For each mode, determine whether it 
-is a RESEARCH problem (wrong hypothesis) or an INFRASTRUCTURE problem 
-(bad data/measurement hiding a real effect):
+GLOBAL FORBIDDEN LIST (killed across all classes):
+COT net positioning, funding-rate directional, roll-yield carry, PEAD, on-chain exchange
+net-flow, FOREX carry differential, VIX slope, dual momentum cross-asset, DXY inverse corr,
+put/call contrarian, miner hash-rate raw directional.
 
-Failure Mode A: Effect sign flips across regimes
-  - Example: signal works in bull markets, inverts in bear
-  - Fix: regime-conditional harness (allow different signs per regime)
-  
-Failure Mode B: Effect size barely below 0.30 threshold
-  - Example: eff=0.28 in 3 of 5 windows, 0.32 in 2
-  - Fix: larger sample, tighter entry criteria, or accept marginal signal
-  
-Failure Mode C: Cost drag (30bps budget too tight)
-  - Example: gross eff=0.40 but net of spread/slippage = 0.28
-  - Fix: better execution, wider TP/SL, lower frequency
-  
-Failure Mode D: Data contamination (ghost rows, misclassified closes)
-  - Example: apparent sign instability caused by stale/wrong PnL records
-  - Fix: pipeline repair, not hypothesis repair
+You will answer for EXACTLY ONE asset class. Your class is: {ASSET_CLASS}
 
-For each of the 11 killed hypotheses, assign the most likely mode 
-(A/B/C/D) and state whether it's WORTH RETRYING after the fix.
+CLASS-SPECIFIC ADDITIONAL FORBIDDEN LIST:
 
-Return strict JSON:
+If CRYPTO:
+  Also forbidden: stablecoin market cap directional, liquidation cascade leading indicator,
+  hash-rate raw directional (see global list), whale wallet count, social sentiment directional
+  (Fear & Greed Index), NVT ratio directional.
+  Rationale: sign flips with market maturity, regulatory actions, or macro regime.
+
+If EQUITY:
+  Also forbidden: momentum factor (12-1m) without regime gate, value spread directional,
+  earnings revision pure momentum, analyst consensus directional, short interest contrarian pure.
+  Rationale: all sign-flip in growth/value regime transitions and during earnings seasons.
+
+If FOREX:
+  Also forbidden: carry differential (already global), rate-differential directional without lag
+  adjustment, PPP fair-value directional (30yr convergence is sign-unstable at 14d),
+  retail sentiment contrarian (sign flips with institutional flow).
+  Rationale: BoJ 2024-25 tightening killed carry; PPP too slow; sentiment inverts at extremes.
+
+If COMMODITY:
+  Also forbidden: seasonal pattern pure (COT timing leakage risk + seasonal shifts),
+  roll-yield directional, inventory directional alone (EIA report sign instability),
+  DXY inverse correlation directional.
+  Rationale: all killed or pending kill in sessions AO/AX/BB.
+
+If FUTURES:
+  Also forbidden: CTA trend-following pure (already killed in prior sessions), roll-yield carry
+  (global), COT commercials/speculators net directional.
+  Rationale: CTA trend sign-flips with vol regime; roll-yield killed globally.
+
+If BOND:
+  Also forbidden: duration momentum pure, yield-curve slope directional (sign flips with Fed
+  pivot timing), credit-spread lead directional (noisy at 14d resolution).
+  Rationale: BOND offline PF 1.62 but Sharpe 0.57 (low consistency); live n too thin.
+
+If ETF:
+  Also forbidden: sector rotation momentum pure, VIX slope (global), cross-ETF correlation
+  directional, factor tilt (value/growth/momentum) without regime gate.
+  Rationale: sector rotation sign-flips with macro regime; factor tilts killed in Q factor crash.
+
+TASK: Propose ONE hypothesis for your assigned class that avoids ALL forbidden items (global +
+class-specific). The mechanism must be sign-stable within YOUR CLASS's specific market structure.
+
+Return JSON:
 {
-  "hypotheses": [
-    {"id": "H-001", "likely_mode": "A|B|C|D", "retry_after_fix": true|false},
-    ...
-  ],
-  "summary": {
-    "mode_counts": {"A": <n>, "B": <n>, "C": <n>, "D": <n>},
-    "retry_count": <n>,
-    "infrastructure_fixes_needed": [...]
-  }
-}
-```
-
-### 4B. Cross-Asset Failure Pattern Analysis
-
-```
-Analyze the pattern of failures across ALL asset classes on findtorontoevents.ca/audit:
-
-CRYPTO:  sub-T2 (PF≈1.2, WR≈44%), highest volume
-EQUITY:  T2 borderline (PF≈1.3-1.6, WR≈46-54%), declining n
-FOREX:   hard-disabled (PF≈0.2, WR≈13%)
-COMMODITY: research-only, concentration risk, COT artifact
-BOND:    n=0 (pipeline broken)
-ETF:     n=0 (pipeline broken)
-FUTURES: n=0 or n≈12 (classification confusion)
-
-QUESTIONS:
-1. Is there a SYSTEMATIC issue causing failure across multiple classes?
-   (e.g., slippage model too optimistic, confidence calibration broken,
-   resolution pipeline universally broken for non-crypto)
-   
-2. Or are the failures CLASS-SPECIFIC? (e.g., crypto has too many toxic 
-   emitters, forex has regime shift, equity has universe too narrow)
-   
-3. What is the SINGLE highest-leverage fix that would improve the MOST 
-   classes simultaneously? (Examples: fix resolution pipeline, add cost 
-   model to all backtests, implement regime-aware harness)
-
-4. Rank the classes by their PROBABILITY OF REACHING T2 within 90 days,
-   given current state and known blockers.
-
-Return strict JSON:
-{
-  "systematic_issue": "yes: <description> | no: classes are independent",
-  "highest_leverage_fix": "<description>",
-  "class_probability_t2_90d": {
-    "CRYPTO": <pct>, "EQUITY": <pct>, "COMMODITY": <pct>,
-    "FOREX": <pct>, "BOND": <pct>, "ETF": <pct>, "FUTURES": <pct>
-  }
+  "asset_class": "{ASSET_CLASS}",
+  "hypothesis_id": "<H-NNN>",
+  "signal_name": "<>",
+  "causal_mechanism": "<>",
+  "why_not_in_forbidden_list": "<explicit argument distinguishing from forbidden items>",
+  "sign_stability_argument": "<class-specific reasoning>",
+  "data_source": "<free, retail-accessible>",
+  "estimated_eff_14d": <0.0-1.0>,
+  "failure_scenario": "<>",
+  "pre_register": true|false
 }
 ```
 
 ---
 
-## 5. Infrastructure & Plumbing Diagnostics
+### V4 — Adversarial Red-Team Constraint
 
-### 5A. Resolution Pipeline Fix Specification
+**What is different from V1/V2/V3:** V4 forces the model to argue AGAINST itself before
+proposing. Models that red-team their own ideas produce more sign-stable proposals because the
+internal contradiction (if any) surfaces before commitment. Run V4 at the highest quality tier
+($0.06) only on hypotheses that survived V1/V2 screening.
 
 ```
-The outcome resolver is the #1 blocker for the entire system. 
-Non-crypto classes (EQUITY, ETF, BOND, FOREX, FUTURES) produce near-zero 
-closed picks because the resolution pipeline fails to close them.
+Algo system, walk-forward sign-stability harness (eff>=0.30, same sign >=3/5 14-day windows,
+net 30bps). 11/11 pre-registered causal hypotheses killed. Common failure mode: signals that
+look structurally sound have a regime-dependent sign.
 
-CURRENT STATE (as of 2026-05-18):
-- Stage A (active_picks_sync) is in dry-run for non-CRYPTO
-- 3 defects documented in commit 762b5952d0
-- PHP-side lm_signals expire-cron has exit_price=0 bug
-- signal_tier writer at at_discord_notifications is broken
-- at_consensus_picks has a time-travel guard issue
+ADVERSARIAL TASK (two-stage):
 
-Your task: Write a SPECIFICATION for fixing the resolution pipeline.
+STAGE 1 — RED-TEAM FIRST (complete before Stage 2):
+Before proposing a new signal, argue the STRONGEST POSSIBLE CASE for why ANY new signal
+you could propose will ALSO be killed by this harness. Your red-team must:
+- Name at least 2 market regimes in which the sign could flip
+- Name at least 1 data quality issue that could corrupt the daily return series
+- Name at least 1 structural change (regulatory, technological, macro) that has historically
+  changed the sign of similar signals in the past 5 years
+- Score your own red-team confidence: how confident are you (0-100%) that ANY new signal
+  you propose will fail the harness?
 
-1. What are the 3 defects in commit 762b5952d0 and what is the fix for each?
-2. What is the correct exit_price=0 fix for the PHP expire-cron?
-3. How would you architect the pipeline to be CLASS-AGNOSTIC (works for 
-   all asset classes without per-class patches)?
-4. What monitoring/alerting would you add to catch future resolution failures?
-5. What is the estimated timeline to go from 0 closed non-CRYPTO picks 
-   to ≥30/week?
+STAGE 2 — PROPOSE ANYWAY:
+After the red-team, propose ONE hypothesis. Constraints:
+- You MUST explicitly neutralize each of your own Stage 1 red-team objections in the proposal
+- You MUST explain which component of this signal's mechanism is INVARIANT to regime change
+- You MUST propose a falsification pre-screen (a quick test to run BEFORE the full 70-day harness)
 
-Return strict JSON:
+Return JSON:
 {
-  "defects": [{"id": 1, "description": "...", "fix": "..."}, ...],
-  "php_fix": "...",
-  "class_agnostic_architecture": "...",
-  "monitoring_plan": "...",
-  "timeline_weeks": <int>
-}
-```
-
-### 5B. Cost Model Integration
-
-```
-Most backtests and live metrics run on GROSS PnL. The harness, DSR gate, 
-and money_ready_verdict all need NET-OF-COST metrics but the cost model 
-is incomplete or missing for most asset classes.
-
-CURRENT STATE:
-- Charter slippage.py exists but isn't wired to all gates
-- No continuous funding cost model (only round-trip)
-- Crypto has exchange fee estimates but no slippage model
-- FOREX/BOND/ETF have NO cost model at all
-- The 30bps budget in the harness is applied to gross numbers
-
-SPECIFY:
-1. What cost components must be modeled per asset class?
-   (e.g., exchange fee, slippage, spread, funding, borrow cost, commission)
-2. What data source provides each component? (free/retail-accessible only)
-3. How should the cost model integrate with the existing gate stack?
-   (quality_gates.py → calculate_smart_score → pf_registry)
-4. What is the correct "30bps budget" accounting — is it per-trade or per-period?
-
-Return strict JSON:
-{
-  "cost_components": {
-    "CRYPTO": [...], "EQUITY": [...], "FOREX": [...],
-    "COMMODITY": [...], "BOND": [...], "ETF": [...]
+  "red_team": {
+    "regime_flip_scenarios": [
+      "<regime 1 description + mechanism that would flip sign>",
+      "<regime 2 description + mechanism that would flip sign>"
+    ],
+    "data_quality_corruption_risk": "<specific field or API that could produce bad daily returns>",
+    "historical_structural_sign_change": "<event + year + mechanism that changed a similar signal>",
+    "red_team_confidence_pct": <0-100>
   },
-  "data_sources": {...},
-  "integration_plan": "...",
-  "budget_accounting": "per_trade | per_period | both"
+  "proposal": {
+    "hypothesis_id": "<H-NNN>",
+    "signal_name": "<>",
+    "asset_class": "<>",
+    "causal_mechanism": "<>",
+    "red_team_neutralization": {
+      "regime_flip_rebuttal": "<why neither flip scenario applies to this signal>",
+      "data_quality_mitigation": "<specific data cleaning step that prevents corruption>",
+      "structural_change_robustness": "<why the structural change cited does not affect this mechanism>"
+    },
+    "invariant_mechanism_component": "<the one element that physically cannot change sign>",
+    "pre_screen_falsification_test": "<run this first, <5 lines of Python, to reject quickly>",
+    "estimated_eff_14d": <0.0-1.0>,
+    "pre_register": true|false
+  }
 }
 ```
 
 ---
 
-## 6. Edge Research & Discovery Prompts
+## SECTION 3: PER-ASSET-CLASS DIAGNOSIS PROMPTS
 
-### 6A. Structural Alpha Sources (Retail-Accessible, Causal)
+One ring-ready prompt per class. Each is self-contained — no need to read other sections before
+running. Each asks four core diagnostic questions. Run these when a class is in distress.
 
-```
-The system needs NEW edge sources that are:
-1. Structurally/CAUSALLY grounded (not behavioral/statistical)
-2. Retail-accessible (free or low-cost data)
-3. NOT on the forbidden list:
-   - NO COT, funding-rate directional, roll-yield, yield-curve momentum,
-     PEAD, funding-arb carry, options-flow, on-chain counts,
-     funding-settlement cascade, exchange net-flow, cross-exchange premium
-4. Testable with the existing backtest infrastructure
+---
 
-For EACH asset class, identify ONE structural alpha source:
-
-CRYPTO: (beyond miner capitulation)
-  - e.g., Block propagation time → mempool congestion → fee spike → 
-    price impact signal
-  
-EQUITY: (beyond momentum/mean-reversion)
-  - e.g., Share buyback authorization filings → supply reduction → 
-    price support signal
-  
-FOREX: (beyond carry)
-  - e.g., Central bank communication tone (FRED has meeting minutes) → 
-    rate expectation shift → directional signal
-  
-COMMODITY: (beyond COT)
-  - e.g., Inventory drawdown rate (EIA weekly reports) → supply tightness → 
-    price signal
-  
-BOND: (beyond yield curve)
-  - e.g., Auction tail size (treasury direct data) → demand pressure → 
-    yield direction
-  
-ETF: (beyond sector rotation)
-  - e.g., Creation/redemption unit data → institutional flow signal
-
-For each, provide:
-- Exact data source URL/API (free tier)
-- Signal construction rule (entry/exit)
-- Expected holding period
-- Why it's causally grounded (not just correlated)
-- Known failure modes
-
-Return strict JSON:
-{
-  "CRYPTO": {...}, "EQUITY": {...}, "FOREX": {...},
-  "COMMODITY": {...}, "BOND": {...}, "ETF": {...}
-}
-```
-
-### 6B. Regime-Dependent Edge Discovery
+### CRYPTO Diagnosis Prompt
 
 ```
-Many hypotheses fail because they work in ONE regime but invert in another.
-The harness penalizes this. But regime-conditional signals are VALID — 
-they just need to be declared as regime-specific.
+Asset class under review: CRYPTO
+System: findtorontoevents.ca/audit algorithmic trading pipeline
 
-Your task: For each asset class, identify the PRIMARY MARKET REGIMES 
-and which signal types work in each:
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 1,087 (stable sample — sufficient for verdict)
+- win_rate: 44.3% (sub-50% T2 floor — losing picks majority)
+- profit_factor: 0.63 (stressed — destroying capital on net)
+- realized_wr_30d: 45.7% (2,897 picks in 30d rolling — high volume, thin edge)
+- sizing_allowed: FALSE
+- Elite strategies: PF 2.34-3.97 (e.g., ml_crypto_pred SHORT, btc_miner_capitulation)
+- Key drags identified: quan_engine (18% volume share @ PF 0.70),
+  unknown source (7% @ PF 0.35) dragging the class average down
 
-1. CRYPTO regimes: trending (bull/bear), ranging, high-vol event, low-vol accumulation
-2. EQUITY regimes: risk-on, risk-off, earnings season, low-volume summer
-3. FOREX regimes: carry-trade funding, risk-off unwind, intervention, policy transition
-4. COMMODITY regimes: supply shock, demand growth, seasonal, geopolitical
+KNOWN INTERVENTIONS ALREADY APPLIED:
+- BTC 4h regime gate (NS-F): rejects LONG signals in BEAR regime (close < SMA10)
+- ml_crypto_pred LONG reject (NS-D): hard-rejects long-only emitter longs
+- 6 UTC death-zone filter: marginal +1.11pp WR lift (real death zone, not 22 UTC as prior memory claimed)
+- per_source_volume_cap.py: wired but quan_engine volume share remains high
+- DYDXUSDT blocked: data artifact (source='?', avg PnL ~0.02%)
 
-For each regime, provide ONE signal that has structural causality in that regime.
-Mark whether the signal should be INVERTED (trade opposite) in opposing regimes,
-or DORMANT (no signal) outside its regime.
+QUESTIONS FOR DIAGNOSIS:
 
-Key constraint: The harness must know the regime at the time of the signal.
-If regime detection itself has lag or uncertainty, account for that.
+Q1. ROOT CAUSE: What is the MOST LIKELY root cause of CRYPTO's PF=0.63?
+Evaluate each option with a confidence score (0-100%):
+(a) Insufficient symbol diversity — system over-concentrated on BTC/ETH while altcoin
+    alpha has shifted to memecoins/L2s post-2024
+(b) Strategy family exhaustion — all active CRYPTO strategies use the same momentum/
+    mean-reversion family, producing correlated failures
+(c) Data quality — quan_engine source system emits signals on bad or delayed data
+(d) Cost floor — 30bps is too high for the tick-size and spread of the traded universe
+(e) Direction asymmetry — LONGs have ~38% WR but represent 8x the volume of SHORTs (65% WR)
+Rank all 5 by confidence. For the top-ranked, specify the exact fix (file + function + change).
 
-Return strict JSON:
-{
-  "CRYPTO": {
-    "trending_bull": {"signal": "...", "invert_in_bear": true|false},
-    "ranging": {"signal": "...", "invert_in_bear": true|false},
-    ...
-  },
-  "EQUITY": {...},
-  ...
-}
+Q2. THREE HIGHEST-LEVERAGE CHANGES: What 3 changes have the highest expected PF lift per
+dev-hour? For each:
+- Exact code change (file + function + logic rule)
+- Expected PF delta (e.g., +0.3 PF)
+- Implementation hours
+- Risk of regression on working SHORT signals
+
+Q3. DATA SOURCE UNLOCK: What free, retail-accessible data source would unlock the most
+CRYPTO edge that we are NOT currently using?
+Rank these candidates by expected PF lift:
+- mempool.space block data (hash rate, miner revenue, difficulty)
+- Binance funding rate history (free API, hourly)
+- CoinGlass liquidation data (free tier, aggregated OI)
+- Glassnode community metrics (SOPR, MVRV, NVT — free tier)
+- DeFiLlama TVL by chain (L2 flow as leading indicator)
+For each: name the specific signal (not just the source) and estimate eff at 14d resolution.
+
+Q4. MINIMUM VIABLE UNIVERSE: What N_symbols × M_strategies is needed to expect
+eff >= 0.30 in 3/5 14-day windows at the CRYPTO class level?
+Assumptions: strategies are partially correlated (rho=0.3 avg). Current: n=1,087 resolved.
+Is n=1,087 sufficient (power is not the problem), or is the problem signal quality?
+What is the minimum per-signal eff needed for a blended class eff of 0.30?
+
+Return JSON with keys: root_cause_ranking, leverage_changes, data_source_ranking,
+minimum_viable_universe, single_most_important_action.
 ```
 
 ---
 
-## 7. Action Plan: What's Wrong and What To Do
-
-### Diagnosis Summary (Based on Full Codebase Review)
-
-The system's core problem is **NOT lack of strategies** — it's a **measurement crisis** that makes edge undetectable:
-
-| Problem Class | Severity | Description |
-|---|---|---|
-| **P0: Resolution Pipeline** | CRITICAL | 5 of 6 classes produce near-zero closed picks. The outcome resolver fails for non-CRYPTO. Without closed picks, NO metrics (PF, WR, DSR, harness) are computable. |
-| **P0: Ghost Rows** | CRITICAL | 655k+ phantom rows inflate CRYPTO n=2083 and mask true WR. No crypto metric is trustworthy until purged. |
-| **P0: Cost Model** | HIGH | All backtests run on gross PnL. The harness's 30bps budget is applied to numbers that don't include slippage/spread. Net-of-cost reality is worse than reported. |
-| **P1: Confidence Inversion** | HIGH | Higher confidence → LOWER WR (14.4% at conf≥0.9 vs 60.3% at conf<0.5). The ranking system is actively selecting worse picks. |
-| **P1: Data Integrity** | HIGH | COT timing leakage, duplicate emissions, misclassified asset classes, stale fills — the data layer cannot be trusted for edge measurement. |
-| **P2: Strategy Quality** | MEDIUM | 33 of 42 audited strategies fail DSR ≥ 0.95. 15m timeframe models are overfit-bait. The strategy set needs pruning before expansion. |
-| **P2: Universe Coverage** | MEDIUM | Too few symbols per class (especially EQUITY, COMMODITY). Not enough independent observations for statistical testing. |
-
-### Recommended Execution Order
+### EQUITY Diagnosis Prompt
 
 ```
-PHASE 0 — FIX MEASUREMENT (Weeks 1-4)
-├── 0a. Fix resolution pipeline (3 defects + PHP expire-cron)
-│       Target: ≥30 closed non-CRYPTO picks/week
-├── 0b. Purge ghost rows (June maintenance window)
-├── 0c. Add cost model to quality_gates.py (shadow mode)
-└── 0d. Fix confidence inversion (calibrate or invert gate)
+Asset class under review: EQUITY
+System: findtorontoevents.ca/audit algorithmic trading pipeline
 
-PHASE 1 — PRUNE & STABILIZE (Weeks 3-6)
-├── 1a. Kill/archive stub strategies (zero picks for 60+ days)
-├── 1b. Quarantine 15m ML family entirely (DASR=0)
-├── 1c. Wire DSR≥0.95 gate into production (default-ON)
-├── 1d. Activate anti-overfit validator
-└── 1e. Complete COT lag correction + re-run COMMODITY
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 5 (insufficient_data — likely a pipeline staleness bug)
+- win_rate: 20.0% (meaningless at n=5 — sampling artifact)
+- profit_factor: 0.25 (insufficient_data)
+- realized_wr_30d: 57.1% (84 picks in 30d rolling — this is the real signal)
+- sizing_allowed: FALSE
+- Historical peak: PF 1.58 / WR 53.7% / n=421 (as of 2026-05-13)
+- Offline backtest evidence: EQUITY VIX<22 + YC>0 (10y-2y yield curve positive):
+  PF 4.98 / Sharpe 2.08 / MDD 16.8% (already wired, default OFF)
+- AMD blocked (WR=8%, n=12, monitoring-only declared Session BC)
 
-PHASE 2 — EDGE HUNT WITH DISCIPLINE (Weeks 6-12)
-├── 2a. Run modified miner-capitulation prompt (variant 2A or 2E)
-│       as the ONE allowed new causal hypothesis
-├── 2b. Run per-class diagnostic prompts (Section 3) via swarm
-├── 2c. Test structural alpha sources (Section 6A) — ONE per class
-├── 2d. Pre-register EVERY hypothesis in hypothesis_registry.json
-│       BEFORE running the harness
-└── 2e. Run harness with regime-conditional mode (Section 6B)
+CRITICAL OBSERVATION: The 30-day realized WR = 57.1% (n=84) is ABOVE the T2 floor of 50%,
+but aggregate resolved_n = 5. This discrepancy suggests a resolver or dashboard payload bug,
+not a signal quality problem.
 
-PHASE 3 — VALIDATE & DECIDE (Weeks 12+)
-├── 3a. Any hypothesis surviving harness → 30-day paper pilot
-├── 3b. Paper pilot with full cost model + slippage simulation
-├── 3c. If ≥1 class reaches T2 (PF≥1.5, WR≥50%, n≥100, DSR≥0.95):
-│       → LIVE_ELIGIBLE promotion with graduated sizing
-└── 3d. If zero classes pass → archive, reset, new hypothesis cycle
+QUESTIONS FOR DIAGNOSIS:
+
+Q1. ROOT CAUSE OF n=5 DISCREPANCY: Why would EQUITY resolved_n drop from 421 to 5 while
+30d realized_n=84 and realized_wr=57.1%?
+Rank these explanations by likelihood:
+(a) Outcome resolver stopped resolving picks (EQUITY picks not reaching CLOSED state)
+(b) Pick emitters stopped generating EQUITY signals (EQUITY emission rate = 0)
+(c) Dashboard payload for EQUITY class is stale / not refreshing correctly
+(d) Quality gates over-filtering EQUITY picks post-recent gate tightening (M-019 MDD gate,
+    M-040 verify_citations, M-041 slippage wire-in)
+(e) BLOCKED_SYMBOLS or BLOCKED_ASSET_STRATEGY combinations eliminated most EQUITY universe
+Name the specific diagnostic query (Python or SQL) to confirm the top-ranked cause.
+
+Q2. OFFLINE-TO-LIVE GAP: If the pipeline is restored, what 3 changes close the gap from
+live PF 1.58 to the offline target of PF 2.5+?
+The VIX<22 + YC>0 gate is already wired (default OFF). Is enabling it the primary lever,
+or does the offline edge depend on the pick universe being more diversified than the live one?
+
+Q3. DATA SOURCE UNLOCK: What free EQUITY-specific data source produces sign-stable signals
+at 14-day resolution?
+Rank these candidates:
+- FRED EFFR + DGS10 (yield curve proxy, already partially wired)
+- yfinance ^VIX (volatility regime, already partially wired)
+- SEC EDGAR 13F filings (institutional flow, quarterly — 14d resolution mismatch?)
+- FINRA short interest (monthly, 14d resolution mismatch?)
+- Earnings calendar (event-driven, free via yfinance .calendar)
+For each: is this a timing-leakage risk? Estimated eff at 14d resolution?
+
+Q4. MINIMUM VIABLE UNIVERSE: How many symbols × strategies does EQUITY need to sustain
+eff >= 0.30 in 3/5 14-day windows?
+Current 30d run rate: 84 picks / 30 days = ~2.8 picks/day.
+Is the universe (top-30 large-cap) sufficient, or does EQUITY need a broader symbol set
+(mid-cap, international ADRs, sector ETFs) to generate enough daily signal volume?
+
+Return JSON with keys: root_cause_ranking, pipeline_diagnostic_query, offline_to_live_gap_fixes,
+data_source_ranking, minimum_viable_universe, single_most_important_action.
 ```
-
-### What Each Person Should Do Right Now
-
-| Role | Action | Deadline |
-|---|---|---|
-| **Swarm Operator** | Run `swarm coding _task_crypto_utc_hour_filter.md --agents 3 --strict --verify` | Today |
-| **Data Engineer** | Diagnose resolution pipeline defects (commit 762b5952d0) | This week |
-| **Quant Researcher** | Execute prompt 3A (CRYPTO diagnostic) and 4A (kill autopsy) | This week |
-| **Quant Researcher** | Execute prompts 3B-3E (remaining class diagnostics) | Next week |
-| **DevOps** | Set up FRED_API_KEY in GitHub secrets (unlocks BOND/ETF/EQUITY) | This week |
-| **Architect** | Design cost model integration into gate stack (prompt 5B) | This week |
-| **Strategist** | Review and pre-register new hypothesis (2A or 2E) in hypothesis_registry.json | After diagnostics complete |
-
-### Key Principle
-
-> **"There is nothing so useless as doing efficiently that which should not be done at all."**  
-> — Peter Drucker, applied to this system:
->
-> The system generates ~100 strategies/month. 33/42 audited ones are overfit.
-> The value is not in MORE signals — it's in TRUSTWORTHY measurement of
-> the few signals that have structural causality. Fix the pipeline, prune
-> ruthlessly, then hunt for edge with discipline.
 
 ---
 
-## Appendix: Source References
+### FOREX Diagnosis Prompt
 
-This file was synthesized from the following existing codebase artifacts:
+```
+Asset class under review: FOREX
+System: findtorontoevents.ca/audit algorithmic trading pipeline
 
-- `DAILY_IDEAS_PROMPTS.MD` — original 10-prompt suite (Mercury/Cerebras/Claude/Gemini variants)
-- `reports/swarm_revalid_20260513/*` — 14 per-class swarm revalidation prompts (crypto, equity, forex, futures, bond, alt-data, growth/breakout, vix-yc, ns-d, ns-f, edge11, ml_crypto_pred, real_money_plan, next_harvest)
-- `reports/MASTER_ENHANCEMENT_PLAN_2026_05_18.md` — authoritative 202-line enhancement plan
-- `reports/PLAN_VET_PREREQ_2026_05_18.md` — self-contained briefing for external AI reviewers
-- `reports/PLAN_VET_DEBATE_2026_05_18.md` — 3-AI debate (Grok/DeepSeek/kilo) with 8 adopted amendments
-- `reports/prompt_library_analysis_2026-05-16.md` — analysis ranking top 5 prompts to execute
-- `PLAN_FIX_LOWPICKSCOUNT.MD` — 6-phase infrastructure recovery plan
-- `PLAN_COMPARISON_RESPONSE.md` — cross-examination of two complementary plans
-- `SUPREME_PLAN_90days.md` — 90-day roadmap with per-class plans
-- `supreme_plan_gap_analysis_20260518.md` — current asset class health + blocker inventory
-- `DAILY_IDEAS_GROK_2026_05_16.MD` — Grok session findings and next-ideas queue
-- `DAILY_IDEAS_CURSORCLI_2026_05_16.MD` — Cursor CLI strict-filter findings
-- `memory/2026-05-19-transcript.md` — original strategy discussion transcript
-- `memory/2026-05-19-feedback-and-actions.md` — feedback + action items from prior session
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 144 (stable sample — sufficient for T2 verdict)
+- win_rate: 57.6% (ABOVE T2 floor of 50% — significant turnaround)
+- profit_factor: 1.64 (AT T2 threshold — improvement from PF=0.27 six sessions ago)
+- realized_wr_30d: 57.7% (n=78 in 30d rolling — consistent)
+- sizing_allowed: TRUE (circuit breaker not breached)
+
+TURNAROUND CONTEXT (prior state 2026-05-13):
+- n=1,169, WR=46.4%, PF=0.27 — catastrophically sub-floor
+- Per-symbol decomposition: ALL 5 JPY-cross pairs were catastrophic (n=484, ~4% WR)
+  EURJPY: WR=1.9%, USDJPY: WR=3.0%, GBPJPY: WR=7.1% — all near zero
+- Non-JPY majors were positive: EURGBP WR=63.2%/PF=2.35, GBPUSD WR=61.5%/PF=1.87,
+  AUDUSD WR=62.5%/PF=2.67, USDCHF WR=100%/n=8
+
+INTERVENTIONS APPLIED:
+- FX1 + M-063: JPY-cross block (EURJPY/USDJPY/GBPJPY/AUDJPY/CADJPY blocked)
+- M-078: FOREX session gate (fail-closed 08-16 UTC)
+- FOREX_COPYTRADER direction-bias correction (WR corrected to 16.5% from claimed 64.7%)
+- M-063 JPY-cross hypothesis registered: BoJ tightening 2024-25 inverted LONG-USD-vs-JPY carry
+
+QUESTIONS FOR DIAGNOSIS:
+
+Q1. SUSTAINABILITY RISK: FOREX has improved dramatically. What is the highest-risk scenario
+that could push PF back below 1.0?
+Rank:
+(a) BoJ reversal or further surprise tightening reactivates JPY-cross losses (even with block)
+(b) Non-JPY major edge (n=88) is noise — small sample with lucky WR, will mean-revert
+(c) Session gate (08-16 UTC) is too restrictive, filtering out genuinely good signals outside hours
+(d) 30bps cost floor is eating all the edge on FOREX (tight spreads but frequent trades)
+(e) ECB/Fed divergence inverts EURGBP or GBPUSD edge (rate-differential sign flip)
+For the top-ranked risk: what is the specific early warning indicator to monitor weekly?
+
+Q2. THREE HIGHEST-LEVERAGE CHANGES: To push FOREX PF from 1.64 to a stable 1.5+ across
+5+ consecutive 14-day windows, what 3 changes are most important?
+Consider: (a) adding a second non-JPY strategy family to reduce copytrader dependence,
+(b) extending the session gate hours, (c) adding FRED rate-differential filter for ECB/Fed.
+
+Q3. DATA SOURCE UNLOCK: What free FOREX data source would most improve sign-stability?
+Rank these candidates:
+- FRED DGS10 by country proxy (yields for USD/EUR/GBP/AUD rate differential)
+- OANDA free sentiment API (COT-like retail positioning)
+- Central bank policy calendars (BoE, ECB, Fed, RBA schedule — event-driven gate)
+- CFTC COT non-commercial positioning (weekly, FOREX futures — timing lag risk)
+- BIS effective exchange rate indices (broad trade-weighted FX, monthly)
+For each: estimate sign-stability at 14d resolution; is this a timing-leakage risk?
+
+Q4. MINIMUM VIABLE UNIVERSE: What N_pairs × M_strategies does FOREX need to sustain T2
+across diverse macro regimes (rate-hiking, rate-cutting, range-bound)?
+Current: 144 resolved across ~8-10 pairs × ~3 strategy families. Non-JPY base: ~88 picks.
+Is diversification the limiting factor (need more non-JPY pairs), or is the current edge
+deep enough if we add one more strategy family per pair?
+
+Return JSON with keys: sustainability_risk_ranking, early_warning_indicators, leverage_changes,
+data_source_ranking, minimum_viable_universe, single_most_important_action.
+```
+
+---
+
+### COMMODITY Diagnosis Prompt
+
+```
+Asset class under review: COMMODITY
+System: findtorontoevents.ca/audit algorithmic trading pipeline
+
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 52 (candidate tier — above display floor of 10, below stable floor of 100)
+- win_rate: 57.7% (above T2 floor)
+- profit_factor: 1.73 (T2 candidate — needs n=100 to confirm)
+- realized_wr_30d: 54.4% (n=57 — slightly lower than resolved WR, within tolerance)
+- sizing_allowed: FALSE (n below stable floor)
+
+KNOWN ISSUES:
+- COT timing leakage: COT 3-day publication lag may inflate WR in backtest vs live.
+  Estimated corrected WR: 45-55% (unverified post-patch, per prior swarm estimate)
+- CT=F (Cotton) concentration: ~87% of COMMODITY picks on single symbol — extreme idiosyncratic risk
+- cta_cross_asset_tsmom: WR=12.7% / n=71 — blocking raises estimated PF from 2.28 → 6.67
+  BUT: cot_net_z field was NEVER populated in live (dead field emitting signals on zero data)
+- cta_replicator: WR=12% / n=83 / 0 CT=F picks — similar dead-field issue suspected
+- Walk-forward: NOT connected to live COMMODITY emission path
+
+QUESTIONS FOR DIAGNOSIS:
+
+Q1. ROOT CAUSE: Is COMMODITY's primary problem:
+(a) Symbol concentration risk (87% CT=F — single weather/policy event could corrupt the class)
+(b) Data quality — cot_net_z field never populated; strategies emitting signals on null data
+(c) Strategy family failure — cta_cross_asset_tsmom + cta_replicator both WR~12%
+(d) Timing leakage — COT 3-day lag inflating backtest WR vs live
+(e) Sample size — n=52 resolved; numbers will revert toward true mean as more picks resolve
+Rank all 5 by confidence. Name the specific fix for the top-ranked cause (file + function).
+
+Q2. THREE HIGHEST-LEVERAGE CHANGES: Beyond blocking cta_cross_asset_tsmom and cta_replicator,
+what 3 changes would push COMMODITY to verified T2 (PF>=1.5, WR>=50% post-lag-patch, n>=100)?
+For each: expected WR/PF delta, implementation hours, regression risk.
+
+Q3. DATA SOURCE UNLOCK: What free COMMODITY data source unlocks the most edge?
+Rank these candidates:
+- USDA WASDE (crop supply/demand, monthly — timing lag risk?)
+- NOAA climate forecasts (seasonal crop impact — 90-day horizon, 14d mismatch?)
+- EIA petroleum status (weekly, crude oil/products — sign stability?)
+- CFTC COT (already partially wired but cot_net_z dead — fix the dead field vs new source?)
+- LME inventory levels (metals — aluminum, copper, zinc; free via LME website)
+For each: is the timing lag (publication delay) a risk? Is it backtestable 10+ years?
+
+Q4. MINIMUM VIABLE UNIVERSE: What N_commodities × M_strategies is needed for COMMODITY
+to reach n=100 resolved and sustain T2?
+Current: 52 resolved. If emission rate = ~10/month, timeline to n=100 is ~5 more months.
+Would expanding from CT=F-dominant to a 5-symbol basket (CT/GC/SI/HG/ZC) cut that timeline?
+What is the minimum per-strategy WR needed across the basket to sustain class-level WR=50%?
+
+Return JSON with keys: root_cause_ranking, leverage_changes, data_source_ranking,
+minimum_viable_universe, timeline_to_stable_floor, cot_patch_recommendation,
+single_most_important_action.
+```
+
+---
+
+### FUTURES Diagnosis Prompt
+
+```
+Asset class under review: FUTURES
+System: findtorontoevents.ca/audit algorithmic trading pipeline
+
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 12 (thin sample)
+- win_rate: 16.7% (far below T2 floor — live emitters appear broken)
+- profit_factor: 0.96 (sub-1.0 — losing money on net)
+- realized_wr_30d: 66.7% (n=3 — micro sample, statistically unreliable)
+- sizing_allowed: FALSE
+
+ACADEMIC BACKTEST EVIDENCE (tools/backtest_futures_ts_momentum.py, session 2026-05-13):
+Universe: 14 liquid yfinance continuous-contract futures (CT/GC/SI/HG/ZC/ZW/ZS/NG/ES/NQ/ZN/ZB/6E/6J)
+Signal: Moskowitz-Ooi-Pedersen 2012 time-series momentum, 12m lookback, inverse-vol weights
+- LONG-ONLY variant: WR 61.4% / Sharpe 0.86 / MDD 6.57% — passes T1 MDD threshold
+- LONG-SHORT variant: PF 1.71 / WR 58.1% / MDD 13.6% / n=160 — T2 confirmed
+
+THE GAP: Academic backtest shows WR=61.4%. Live emitters show WR=16.7%. This is NOT a
+signal quality problem — it is a live-emission pipeline problem.
+
+KNOWN ISSUES:
+- multi_asset_copytrader FUTURES: WR=3% — essentially noise, not TS-momentum
+- FUTURES live emitters appear "silent-dead" — not generating TS-momentum signals
+- No walk-forward connected to live FUTURES emission
+- CL=F excluded from academic universe per prior memory
+
+QUESTIONS FOR DIAGNOSIS:
+
+Q1. ROOT CAUSE OF LIVE-TO-ACADEMIC GAP: Why does the live system show WR=16.7% when
+the academic TS-momentum backtest shows WR=61.4%?
+Rank these explanations:
+(a) Live emitter (multi_asset_copytrader) does not implement TS-momentum — uses different logic
+(b) Live universe does not match academic 14-symbol universe — may use different symbols
+(c) Picks are generated but the resolver does not correctly close/score FUTURES picks
+    (ticker format mismatch: "ES=F" vs "ES" vs "/ES")
+(d) 30bps cost assumption wrong — FUTURES actual slippage + roll cost > 30bps
+(e) TS-momentum signal fires on monthly rebalance but live system scores at shorter intervals,
+    producing mid-signal interference
+For each: name the diagnostic test to confirm or refute.
+
+Q2. PIPELINE RECONSTRUCTION: What 3 changes would translate the academic TS-momentum
+edge (Sharpe 0.86, MDD 6.57%) into live /audit picks?
+Specifically: which file in alpha_engine/ should emit TS-momentum FUTURES signals?
+What is the correct emission frequency (monthly vs weekly)? How should the inverse-vol
+weight translate into pick confidence scores?
+
+Q3. DATA SOURCE UNLOCK: What free data source would most improve FUTURES beyond TS-momentum?
+Rank:
+- yfinance continuous contracts (already used in academic backtest)
+- CFTC COT (wired via tools/cot_fetcher_socrata.py — but COT is already on global kill list for
+  direction signals; does it add value as a filter rather than a primary signal?)
+- FRED commodity prices (DCOILWTICO, copper, gold spot — potential regime overlay)
+- CME Group economic calendar (free, event-driven timing filter)
+For each: does it improve on TS-momentum baseline or just replicate a killed hypothesis?
+
+Q4. MINIMUM VIABLE UNIVERSE: What N_contracts × M_strategies does FUTURES need to hit
+n=100 resolved picks in 90 days?
+At monthly rebalance: 14 contracts × 12 months = 168 signal opportunities/year → n=100 in ~7 months.
+Is monthly the right rebalance period for 14-day harness windows?
+Would weekly rebalance (14 × 52 = 728 opportunities/year) produce enough n faster without
+destroying the academic edge (which is built on monthly momentum)?
+
+Return JSON with keys: root_cause_ranking, diagnostic_tests, pipeline_reconstruction_plan,
+data_source_ranking, minimum_viable_universe, rebalance_period_recommendation,
+single_most_important_action.
+```
+
+---
+
+### BOND Diagnosis Prompt
+
+```
+Asset class under review: BOND
+System: findtorontoevents.ca/audit algorithmic trading pipeline
+
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 1 (cold start — effectively no data)
+- win_rate: 0.0% (insufficient_data)
+- profit_factor: 0.0 (insufficient_data)
+- realized_wr_30d: 0 picks (no 30d rolling data)
+- sizing_allowed: FALSE (cold start)
+
+OFFLINE BACKTEST EVIDENCE (tools/backtest_bond_tlt_ief_momentum.py, session 2026-05-13):
+- HYG/LQD 6m skip-1 momentum: PF 1.62 / WR 62.7% / Sharpe 0.57 / n=~250 over 22 years
+- Known weakness: Sharpe 0.57 is the lowest of any backtested class (low consistency)
+- Historical live high: n=11, WR=54.5%, PF=0.66 (as of 2026-05-13)
+- Now regressed to n=1
+
+INFRASTRUCTURE IN PLACE:
+- etf-bond-scanner.yml confirmed canonical (8 strategies)
+- BOND VIX exemption added (Session CX — bonds exempt from VIX gate that applies to EQUITY)
+- B-003/B-004: FRED wire + UST TSMOM in flight (Session CX)
+- feed_hygiene = 0.0 sentinel documented (possible emission suppressor)
+
+QUESTIONS FOR DIAGNOSIS:
+
+Q1. ROOT CAUSE OF n=1: Why is BOND at cold-start despite the scanner running with 8 strategies?
+Rank:
+(a) feed_hygiene = 0.0 sentinel is causing the scanner to abort before emitting picks
+(b) B-003/B-004 FRED wire is coded but not yet generating live signals (wire-up incomplete)
+(c) The 8 bond strategies have quality gates too strict for BOND's thin universe
+    (e.g., WR floor > current expected WR, or confidence floor the strategies cannot meet)
+(d) Picks are generated but the outcome_resolver cannot close BOND picks (wrong ticker format
+    for bond ETFs: "HYG" vs "HYG=F" vs Yahoo Finance format)
+(e) The BOND VIX exemption (Session CX) introduced a logic error that accidentally blocks
+    BOND picks instead of exempting them
+For the top-ranked: name the exact diagnostic check (file + line range to inspect).
+
+Q2. VOLUME GROWTH PLAN: What 3 changes would most rapidly grow BOND resolved_n from 1 to 100
+while maintaining WR > 50%?
+For each: distinguish whether this is a volume-growth change (more picks emitted) or a
+quality change (better WR on existing picks). We need BOTH: n=100 AND WR>50%.
+
+Q3. DATA SOURCE UNLOCK: What free BOND data source produces sign-stable signals at 14d resolution?
+Rank:
+- FRED BAMLH0A0HYM2 (OAS HY credit spread, daily — strong economic logic)
+- FRED DGS10/DGS2 (10y-2y yield curve, daily)
+- FRED TEDRATE (TED spread, money market stress, daily)
+- Federal Reserve H.15 (full treasury yield history, free)
+- FRED MORTGAGE30US (mortgage rate as duration/rate sensitivity proxy)
+For each: (a) sign-stability at 14d, (b) economic causal logic strength,
+(c) data history depth (years available), (d) timing-leakage risk.
+
+Q4. MINIMUM VIABLE UNIVERSE: What N_instruments × M_strategies does BOND need?
+Current liquid universe: TLT / IEF / SHY / HYG / LQD / TIP / TIPX / BIL / VTIP / EMB (10 ETFs).
+With 8 strategies × 10 ETFs = 80 signal opportunities/cycle. At monthly rebalance:
+80/month × 12 = 960/year; at T2 WR=50% → 480 wins/year. But n=100 stable floor needed.
+Timeline to n=100 at current emission rate: estimate.
+Would moving to weekly rebalance accelerate n growth while maintaining edge?
+What is the trade-off between WR at monthly vs weekly rebalance for bond momentum signals?
+
+Return JSON with keys: root_cause_ranking, diagnostic_checks, volume_growth_plan,
+quality_protection_plan, data_source_ranking, minimum_viable_universe,
+rebalance_period_recommendation, single_most_important_action.
+```
+
+---
+
+### ETF Diagnosis Prompt
+
+```
+Asset class under review: ETF
+System: findtorontoevents.ca/audit algorithmic trading pipeline
+
+CURRENT STATUS (as of 2026-05-19, source: live dashboard_data.json):
+- resolved_n: 1 (insufficient_data — near cold-start)
+- win_rate: 100.0% (meaningless at n=1 — sampling artifact)
+- profit_factor: null (insufficient_data)
+- realized_wr_30d: 57.1% (49 picks in 30d rolling — positive signal of underlying health)
+- sizing_allowed: FALSE
+
+HISTORICAL PEAK (session 2026-05-13):
+- PF 1.24 / WR 55.2% / n=87 (borderline T2 — n approaching 100 stable floor)
+
+OFFLINE BACKTEST EVIDENCE (tools/backtest_etf_sector_rotation.py, session 2026-05-13):
+- ETF sector top-3 rotation (monthly) + VIX<22: PF 3.32 / Sharpe 1.68 / MDD 11.8% (near T1)
+- Without VIX gate: PF 2.05 / Sharpe 0.97 (T1 PF, T2 Sharpe)
+- VIX-ETF gate wired (VIX_REGIME_GATE_ENABLED=0 default OFF for ETF)
+
+CRITICAL OBSERVATION: Same pattern as EQUITY — resolved_n=1 but 30d realized shows 49 picks
+with WR=57.1%. This is almost certainly the same resolver/dashboard payload staleness bug.
+
+QUESTIONS FOR DIAGNOSIS:
+
+Q1. PIPELINE BUG ASSESSMENT: Is the ETF resolved_n=1 the same bug as EQUITY resolved_n=5?
+Compare:
+(a) Both EQUITY and ETF show near-zero resolved_n but positive 30d realized — same root cause?
+(b) Are ETF picks being classified as EQUITY (confusion on SPY/QQQ/VTI vs EQUITY universe)?
+(c) Is the ETF outcome_resolver using a different status field than the dashboard reads?
+(d) Did a recent quality gate change (M-019 MDD gate, M-080 ETF WR=0.0 bug fix) introduce
+    a regression that filters ETF picks before they reach resolved status?
+Name the specific code path to inspect (file + function + line range).
+
+Q2. VIX GATE ACTIVATION: Given offline PF 3.32 vs VIX<22, should VIX_REGIME_GATE_ENABLED
+be set to 1 for ETF?
+Arguments for: PF uplift 2.05 → 3.32 in offline; VIX<22 regime is most of the time.
+Arguments against: live n=1 (cannot verify live behavior); may over-filter good picks during
+VIX=22-25 range which historically still has edge.
+What shadow-mode test would confirm the gate is additive before enabling in production?
+
+Q3. DATA SOURCE UNLOCK: What free data source adds the most ETF edge?
+Rank:
+- yfinance ^VIX (volatility regime — already partially wired via VIX_REGIME_GATE_ENABLED)
+- FRED DGS10-DGS2 yield curve (macro regime overlay for sector rotation)
+- ETF fund flow data (ETF.com free summary, weekly — contrarian flow signal?)
+- Sector earnings calendar (finviz free, event-driven sector bias)
+- CBOE delayed options data (put/call per sector ETF — already on global kill list as
+  put/call contrarian; would per-ETF version be different?)
+For each: sign-stability score at 14d, and is this a variant of a killed hypothesis?
+
+Q4. MINIMUM VIABLE UNIVERSE: What N_ETFs × M_strategies does ETF need?
+Current tradeable universe: SPY/QQQ/IWM (broad), XLK/XLF/XLE/XLV/XLY/XLP/XLI (sector),
+GLD/SLV/USO (commodity ETF), TLT/HYG (bond ETF), EEM/EFA (international) — ~20 ETFs.
+With academic evidence for sector top-3 rotation (8 strategies × 20 ETFs = 160 signal ops/cycle):
+Is the symbol breadth sufficient? Is the strategy diversity sufficient?
+Is breadth (more ETFs, e.g., adding thematic ETFs: ARKK, BOTZ, ICLN) or depth
+(more strategy families per ETF) the higher-leverage axis?
+
+Return JSON with keys: pipeline_bug_assessment, root_cause_ranking, vix_gate_recommendation,
+shadow_test_plan, data_source_ranking, minimum_viable_universe, single_most_important_action.
+```
+
+---
+
+## SECTION 4: CURRENT ASSET CLASS STATUS TABLE
+
+Data sources: `audit_dashboard/data/dashboard_data.json` (live, 2026-05-19),
+session memory files (projects/sessions AH/AK/AO/AX/BA/BB/BC/BY/CX).
+
+| Class | Live n | Live WR% | Live PF | Status | 30d WR% | 30d n | T2? | Key Issue |
+|-------|-------:|----------:|--------:|:-------|----------:|------:|:---:|:----------|
+| CRYPTO | 1,087 | 44.3% | 0.63 | stressed | 45.7% | 2,897 | NO | quan_engine (18% vol, PF 0.70) drag; n large but WR sub-floor |
+| EQUITY | 5 | 20.0% | 0.25 | insuff. | 57.1% | 84 | BUG | Pipeline staleness; resolver not updating aggregate n counter |
+| FOREX | 144 | 57.6% | 1.64 | stable | 57.7% | 78 | YES | Turnaround post-JPY block; T2 threshold reached; sustain now |
+| COMMODITY | 52 | 57.7% | 1.73 | candidate | 54.4% | 57 | NEAR | COT timing leakage unverified; CT=F 87% concentration risk |
+| FUTURES | 12 | 16.7% | 0.96 | thin | 66.7% | 3 | NO | Live emitters broken; academic Sharpe 0.86 not wired to live |
+| BOND | 1 | 0.0% | 0.0 | cold | — | 0 | NO | Cold start; FRED wire in flight; feed_hygiene sentinel suspect |
+| ETF | 1 | 100% | null | insuff. | 57.1% | 49 | BUG | Same pipeline bug as EQUITY; offline PF 3.32 (near T1) |
+
+**T2 Criteria:** PF >= 1.5 / WR >= 50% / n >= 100 stable  
+**T1 Criteria:** PF >= 2.0 / WR >= 55% / MDD <= 10%  
+**T1 Renaissance Target:** PF >= 2.0 / WR >= 55% / MDD <= 10% (per CLAUDE.md MAJOR GOAL #1)
+
+### Classes at or approaching T2 (live):
+- **FOREX:** PF 1.64 / WR 57.6% / n=144 — AT T2 on all metrics. Sizing allowed. Sustain focus.
+- **COMMODITY:** PF 1.73 / WR 57.7% / n=52 — T2 metrics but n below 100 stable floor.
+  COT timing leakage patch needed before confirming.
+
+### Classes with healthy 30d signal but broken aggregate counter (pipeline bug):
+- **EQUITY:** 30d WR=57.1% (n=84) — healthy signal; aggregate counter broken (n=5 = bug)
+- **ETF:** 30d WR=57.1% (n=49) — healthy signal; aggregate counter broken (n=1 = bug)
+
+### Classes in structural distress:
+- **CRYPTO:** n=1,087 resolved (no pipeline bug) but PF=0.63. Contaminating sources must be cut.
+- **FUTURES:** n=12. Live emitters not implementing TS-momentum. Pipeline reconstruction needed.
+- **BOND:** n=1. Cold start. FRED wire in flight. Scanner running but not emitting.
+
+### Sign-Stability Harness Record (2026-05-18 sessions):
+- Hypotheses pre-registered and tested: **11**
+- Hypotheses killed by harness: **11** (0% survival rate)
+- Surviving candidate pending longer-window test: **H-032** (BTC miner capitulation / hash ribbon)
+- H-032 concern: signal fires ~once per 18-24 months; 14-day window may be too short to capture
+
+---
+
+## SECTION 5: ACTION PLAN BY ASSET CLASS
+
+### CRYPTO — Volume Surgery First, Research Second
+
+CRYPTO's problem is source contamination, not signal discovery. The elite strategies
+(PF 2.34-3.97) are being diluted by quan_engine (18% volume share, PF 0.70) and an unknown
+source (7% share, PF 0.35). These two source systems account for 25% of volume at sub-1.0 PF,
+pulling the class blended PF to 0.63. The fix is surgical, not research-intensive:
+(1) Apply a hard volume cap on quan_engine — reduce its share from 18% to under 5%.
+(2) Identify and block the unknown source (source field = '?' or blank).
+(3) After the volume surgery stabilizes, submit H-032 (miner capitulation) for 30-day window
+validation — this is the only surviving sign-stability candidate and the research path forward.
+Direction asymmetry (LONG WR ~38% vs SHORT WR ~65%) remains a secondary lever: a LONG-penalty
+on sources below ml_score 0.7 would further lift WR without touching working SHORT signals.
+
+### EQUITY — Pipeline Fix + Regime Gate Trial
+
+The live counter (n=5) is almost certainly a resolver or dashboard payload staleness bug.
+The 30-day realized data (WR 57.1%, n=84) is the true signal and it is healthy. Priority one:
+diagnose and fix the resolver so the aggregate n counter reflects reality. Priority two: run
+the VIX<22 + YC>0 gate (already wired, default-OFF) in shadow mode for 30 days — the offline
+evidence (PF 4.98 / Sharpe 2.08) is the strongest of any class, and live WR=57.1% suggests
+the underlying picks are already near-T1 quality. EQUITY does NOT need new symbol breadth —
+the top-30 large-cap universe is adequate for the TS-momentum signal. AMD and other
+monitoring-only symbols (WR=8%, n=12 per Session BC) should be hard-blocked to reduce noise.
+The biggest risk is that the regime gate was designed for monthly-rebalance signals — confirm
+it does not over-filter on shorter hold periods.
+
+### FOREX — Sustain and Diversify Non-JPY Edge
+
+FOREX has completed its triage. The action plan shifts from rescue to consolidation.
+(1) Monitor the next 5 consecutive 14-day windows to confirm PF 1.64 is durable across
+changing macro conditions — the non-JPY base (n=88) is thin for long-term stability.
+(2) Add a second non-JPY strategy family (FRED rate-differential based, not carry) to reduce
+single-source dependence on multi_asset_copytrader. The copy trader's FOREX picks currently
+account for nearly all FOREX signals — this is a concentration risk analogous to COMMODITY's CT=F.
+(3) Expand the non-JPY pair universe: NZDUSD and USDCAD showed partial-positive signals in the
+prior decomposition; adding them with appropriate quality gates could improve n and edge diversity.
+The most important single action: do not enable JPY-cross pairs again regardless of BoJ signals —
+the sign-flip risk is structural and the block is cost-free.
+
+### COMMODITY — Verify COT Patch + Diversify Beyond CT=F
+
+COMMODITY has a strong surface reading (PF 1.73 / WR 57.7%) but sits on an unverified foundation.
+The COT timing-leakage patch (3-day publication lag) has not been run in live — the current metrics
+may be pre-patch inflated. Step one: run the lag-corrected backtest and confirm COMMODITY retains
+T2 metrics post-correction. Step two: address CT=F 87% concentration — this is not a quality
+gate problem, it is a universe diversity problem. Adding GC=F, SI=F, HG=F, ZC=F as co-equal
+COMMODITY contributors with their own COT and price-momentum signals would both reduce concentration
+and increase n toward the 100 stable floor faster. Step three: block cta_cross_asset_tsmom and
+cta_replicator (both WR~12%) pending COT dead-field investigation — these are almost certainly
+emitting signals based on cot_net_z=0 (null) rather than real COT data.
+
+### FUTURES — Wire TS-Momentum to Live Emission
+
+FUTURES has a proven academic edge that is not reaching the live system. This is a wire-up task.
+The target is to implement the Moskowitz-Ooi-Pedersen TS-momentum logic (12m lookback,
+inverse-vol weights, monthly rebalance, 14 liquid continuous-contract futures) as a live alpha_engine
+emitter. The academic backtest tool (`tools/backtest_futures_ts_momentum.py`) already contains
+the correct signal logic — it needs to be factored into a production emitter in `alpha_engine/`
+that runs on the 14-symbol universe and generates picks for the /audit pipeline. Expected outcome:
+n grows from 12 toward 168+/year and WR approaches the academic 61.4%. The secondary question is
+rebalance period: monthly produces fewer picks (slower n growth) but matches the academic evidence.
+Consider a weekly rebalance variant with tighter lookback as a volume-growth experiment.
+
+### BOND — Fix Emission, Not Signal
+
+BOND does not need new research — the HYG/LQD 6m momentum (PF 1.62 / WR 62.7%) is a validated
+T2-level signal. The problem is that the live scanner is running but not emitting. The most likely
+culprits are the feed_hygiene=0.0 sentinel (suppressing the scanner output) and the B-003/B-004
+FRED wire being coded but not fully wired into the emission path. Step one: confirm feed_hygiene
+is not zeroing out BOND picks before they reach the resolver. Step two: trace the FRED signal
+through B-003/B-004 to confirm it is generating real picks (not just code that compiles without
+errors). Step three: consider moving from monthly to weekly rebalance on the bond ETF universe
+to accelerate n growth — at monthly rebalance, n=100 takes ~10 months even if the scanner works
+correctly; at weekly, it could reach n=100 in 3-4 months. The Sharpe risk (0.57 low consistency)
+is acceptable at cold-start and will self-correct with more n.
+
+### ETF — Pipeline Fix + VIX Gate Shadow Run
+
+ETF mirrors EQUITY: the 30-day realized data (WR 57.1%, n=49) is healthy but the aggregate
+counter shows n=1. Fix the same resolver/dashboard bug as EQUITY (likely the same root cause).
+Once the pipeline is restored, the priority is a 30-day shadow run of the VIX<22 gate
+(VIX_REGIME_GATE_ENABLED=1 in shadow mode for ETF). The offline evidence is compelling
+(PF 3.32 vs VIX<22, up from PF 2.05 without gate). Shadow mode: log the gate's would-fire
+decisions without actually filtering picks, and compare the shadow-filtered subset's WR to
+the unfiltered WR after 30 days. If the shadow-filtered subset consistently outperforms by
+>3pp WR, enable in production. ETF has the most attractive risk-adjusted offline profile of
+any class (PF 3.32 / Sharpe 1.68 / MDD 11.8%) and requires no new research — only pipeline
+restoration and VIX gate activation.
+
+---
+
+## APPENDIX A: PROMPT DESIGN LESSONS FROM PRIOR SESSIONS
+
+### Why All 11 Hypotheses Were Killed
+
+The sign-stability harness (eff>=0.30, same sign >=3/5 14-day windows) is intentionally strict.
+All 11 killed hypotheses failed for the same structural reason: behavioral or regime-dependent
+sign. The categories:
+
+**Behavioral (sign inverts with crowd composition change):**
+- COT net positioning — inverts when commercial hedgers change behavior post-regulation
+- BTC funding-rate directional — inverts in bear markets as fear-driven shorts dominate
+- Options put/call contrarian — gamma-squeeze regimes invert the contrarian signal
+
+**Regime-dependent carry (sign inverts with term structure):**
+- Roll-yield carry (FUTURES) — backwardation/contango switch inverts the signal
+- FOREX carry rate-differential — BoJ tightening 2024-25 inverted USD-JPY carry
+- Dual momentum cross-asset — sign depends on which macro factor is dominant
+
+**Count-based or noise-amplified:**
+- On-chain exchange net-flow — stablecoin substitution changes the signal population
+- Miner hash-rate directional raw — regulatory (China ban 2021) vs economic drops conflated
+- VIX slope directional — sign-dependent on vol regime which itself changes
+
+**Correlation-dependent (correlation sign can flip):**
+- DXY inverse correlation (COMMODITY) — DXY regime shift 2024 flipped the sign
+- Post-Earnings Announcement Drift — earnings quality regime shifts the direction
+
+**Only category with theoretical sign-stability:** physical/structural cost constraints.
+The miner capitulation signal (H-032) is the best candidate: miners MUST sell BTC when
+revenue < electricity cost, regardless of market sentiment. This mechanism cannot be behavioral.
+
+### The 14-Day Window Resolution Problem
+
+Signals with natural periods > 14 days (COT weekly, options monthly, earnings quarterly,
+12m momentum) appear sign-unstable at 14-day resolution even if the underlying edge is real.
+The harness was designed for high-frequency signals with daily drift.
+
+For slow signals: request a longer window variant from the harness operator (30-day, 60-day).
+H-032 (miner capitulation) fires once per 18-24 months — a 14-day window is structurally
+incompatible. A 60-day window harness would be the correct test vehicle.
+
+### Recommended Ring Run Protocol
+
+For any new hypothesis:
+1. V1 ($0.01 tier, 5 models) — fast consensus check. Reject if < 3 models pre-register.
+2. V4 ($0.06 tier, top-2 survivors from V1) — adversarial depth check.
+3. V3 class-specific ($0.02 tier, survivor's class) — forbidden-list cross-check.
+4. If all three tiers produce the same hypothesis with consistent eff estimates: pre-register.
+
+Cost estimate per full ring run (V1 + V4 + V3): approximately $0.30-0.50 at stated tiers.
+
+### Best Prompt Patterns from Existing Library
+
+Extracted from `reports/swarm_revalid_20260513/` and `reports/audit_enhancements_2026-05-13/`:
+
+| Pattern | Why It Works | Source Prompt |
+|---------|-------------|---------------|
+| Per-symbol decomposition table in context | Forces models to engage with heterogeneity, not average it | `prompt_forex_real.md` |
+| Three concrete options (A/B/C) with trade-offs | Models vote on existing options rather than inventing noise | `prompt_edge11_impl.md` |
+| Two-item design review structure | Prevents scope creep; each item gets a verdict | `prompt_dual_action_consult.md` |
+| `single_most_important_finding` final field | Forces the model to prioritize rather than hedge | All swarm prompts |
+| Forbidden list in constraints | Eliminates re-proposals of already-killed hypotheses | V3 variant above |
+| Numeric floors in constraints | `reject expected_pf < 1.5` eliminates weak proposals | All revalid prompts |
+
+### Prompt Anti-Patterns to Avoid
+
+- **"Propose 5-7 strategies"** — models pad to hit the count floor with weak proposals. Use "propose 3" max.
+- **No forbidden list** — models re-propose carry, momentum, sentiment (all killed). Always include.
+- **Open-ended JSON schemas** — keys drift across models, making aggregation hard. Specify all keys.
+- **Qualitative confidence ratings** — use numeric eff estimates with stated assumptions instead.
+- **No data source constraint** — models propose Bloomberg/Refinitiv dependent signals. Add `use yfinance + FRED only`.
+- **Asking for "reasons why X is failing"** without live data in context — models hallucinate metrics.
+
+---
+
+*End of OPENROUTER_RING_PROMPTS.MD*  
+*Source files consulted:*  
+*- reports/swarm_revalid_20260513/ (6 prompt files)*  
+*- reports/audit_enhancements_2026-05-13/ (2 prompt files)*  
+*- tools/swarm/prompts/h032_btc_miner_capitulation_validate.md*  
+*- reports/prompt_library_analysis_2026-05-16.md*  
+*- audit_dashboard/data/dashboard_data.json (asset_class_health live data)*  
+*- docs/STRATEGY_INVESTIGATION_rapid_fire_CRYPTO_2026-05-18.md*  
+*- Session memory files: AH/AK/AO/AX/BA/BB/BC/BY/CX*
