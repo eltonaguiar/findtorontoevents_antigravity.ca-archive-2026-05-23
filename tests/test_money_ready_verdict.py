@@ -210,6 +210,10 @@ class TestM105MlEnhancedQuarantine:
 
     def test_shadow_mode_stamps_quarantine_fields(self):
         # Shadow mode (default): verdict stays MONEY_READY but quarantine fields present.
+        # MDD gate is patched OFF because synthetic consecutive-wins data produces an
+        # unrealistically large MDD on the multiplicative equity curve (87%+), which would
+        # downgrade the verdict before the M-105 quarantine logic fires. The MDD gate
+        # behaviour is separately exercised by TestI3MddCvarGate.
         from alpha_engine.money_ready_verdict import money_ready_verdict
         import alpha_engine.money_ready_verdict as mrv
         picks = self._ml_crypto_picks(300, 100)
@@ -218,7 +222,8 @@ class TestM105MlEnhancedQuarantine:
                 with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
                     with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
                         with patch.object(mrv, "_ML_ENHANCED_CRYPTO_QUARANTINE", False):
-                            results = money_ready_verdict()
+                            with patch.object(mrv, "_MDD_GATE_ENFORCE", False):
+                                results = money_ready_verdict()
         r = results["CRYPTO"]
         assert "_ml_enhanced_quarantine_enabled" in r
         assert "_ml_enhanced_quarantine_n" in r
@@ -583,12 +588,13 @@ class TestQ2RegistryMddPreferred:
     max_drawdown_pct over the ephemeral _rolling_mdd recompute."""
 
     def test_registry_mdd_preferred_over_recompute(self):
-        # Returns alone would yield ~0 MDD; the registry value (0.30) must win.
+        # Returns alone would yield ~0 MDD; the registry value (0.60) must win.
+        # COMMODITY cap is 0.55 (CTA institutional norm, per b4664793f2); 0.60 > 0.55 → FAIL.
         returns = [0.01] * 100
-        result = _mdd_cvar_gate(returns, "COMMODITY", registry_mdd=0.30)
-        assert result["mdd"] == pytest.approx(0.30, abs=1e-6)
+        result = _mdd_cvar_gate(returns, "COMMODITY", registry_mdd=0.60)
+        assert result["mdd"] == pytest.approx(0.60, abs=1e-6)
         assert result["mdd_source"] == "registry"
-        assert result["mdd_ok"] is False  # 0.30 > 0.20 threshold
+        assert result["mdd_ok"] is False  # 0.60 > 0.55 COMMODITY cap
 
     def test_recompute_fallback_when_registry_mdd_none(self):
         returns = [0.02] * 20 + [-0.10] + [0.02] * 20

@@ -193,3 +193,39 @@ Secret Scan M-043 carried forward as resolved (superseded by clean Gitleaks on P
 **Most recently merged PR:** #1249 ("audit: hourly report 2026-05-19 09Z — FINDING-11 new + FOREX 5th confirmation", merged 2026-05-19T10:11:40Z).
 
 ---
+
+## 12:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-filtered (only fires on `paper_trading/**`, `alpha_engine/**`, `tests/**`, `requirements.txt`, `ci-tests.yml`). PRs #1246, #1249, #1250, #1251 — all audit/report PRs touching `reports/` and `updates/` — did not trigger CI Tests. PR #1247 (model grill, touches source files) has `test (3.11)` failure at 08:54Z — still open/unmerged. Last confirmed CI Tests run on main remains PR #1237 (2026-05-18T06:26Z): 2 success (py3.11 + py3.12), 0 failure. Gate status: **GREEN** on main (no new qualifying push since last clean run).
+
+**Chronic workflows:** none (carry-forward from 05:00Z guardian scan: `chronic_cancel_workflows_count: 0`; per-workflow queries unavailable in MCP-only environment — no new evidence of chronic cancellations at 12:00Z)
+
+**Operational failures (≥5 unresolved from 11:00Z scan — resolution unverifiable via MCP):**
+
+| Workflow | Run # | Failed at | Age at 12:15Z | URL |
+|---|---|---|---|---|
+| Check Streamer Live Status | #2281 | 05:20Z | ~6.9h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26077901771 |
+| Gate Config Emit | #60 | 03:48Z | ~8.5h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26074988945 |
+| ALPHA ENGINE - Adaptive Trust Tuner | #158 | 01:19Z | ~10.9h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26070262102 |
+| DB Freshness Guardian | #13 | 01:10Z | ~11.1h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26069984624 |
+| Strategy Health Monitor | #452 | 00:23Z | ~11.9h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26068405857 |
+
+Secret Scan M-043 carried forward as resolved (superseded by clean Gitleaks on PRs #1244–#1251 — most recently PR #1251 at ~11:18Z).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | Checks | Classification | Action |
+|---|---|---|---|---|
+| #1247 | feat(ai): model grill sequential + API roster | `test (3.11)` FAIL 08:54Z; `test (3.12)` cancelled; 5 other checks pass | **AUTHOR_FIX** | Author must fix test failure; run: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26086549497 |
+
+PR #1251 (audit: hourly report 2026-05-19 11Z): 3/3 security checks passed; merged to main at 12:13:20Z. No CI Tests triggered (path-filtered audit content).
+
+**Action required:** author should fix CI failure on PR #1247 (`test (3.11)` — logs at run #26086549497, unchanged since 09:00Z, now ~3.4h stale); operator should manually re-run the 5 unresolved operational workflow failures above (guardian bot re-run blocked by 403 since 05:00Z; Strategy Health Monitor now ~11.9h old with no retry — escalation warranted).
+
+**Status change vs prior hour:** DEGRADED → DEGRADED (verdict unchanged; open PRs RED still #1247 AUTHOR_FIX, unchanged since 09:00Z; chronic list unchanged; most-recently-merged PR updated #1249 → #1251, merged 12:13Z). No commit per step-5 policy (verdict + chronic list unchanged).
+
+**Most recently merged PR:** #1251 ("audit: hourly report 2026-05-19 11Z — FINDING-12 resolving, FINDING-14 new", merged 2026-05-19T12:13:20Z).
+
+---
