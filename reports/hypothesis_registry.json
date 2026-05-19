@@ -1023,5 +1023,120 @@
         "tested_at": "2026-05-19T00:00:00+00:00"
       }
     }
+  ],
+  "tier2_2026_05_19": [
+    {
+      "id": "H-032",
+      "asset_class": "CRYPTO",
+      "family": "intraday_orderbook_imbalance_reversion",
+      "description": "CRYPTO intraday order-flow-imbalance mean-reversion at 1-minute resolution. For each of ~10 Binance USDT majors, build 1m klines plus 1m-aggregated order-flow from the kline takerBuyBaseVolume field. SIGNAL at minute t: OFI_t = (buy_volume_t - sell_volume_t) / (buy_volume_t + sell_volume_t); standardise OFI to a z-score against a strictly-past rolling 240-minute window (minute t excluded). When |OFI_z| is extreme (>= 2.0) the order book has a liquidity vacuum that mean-reverts: ENTER at the close of minute t FADING the imbalance (SHORT when OFI_z >> 0 buy-pressure spike, LONG when OFI_z << 0 sell-pressure spike). EXIT at the close of minute t+5 (5-minute time stop). Continuous-position multi-asset book: every instrument-minute is one resolved record; signal_z carries |OFI_z| gated to 0 on non-qualifying minutes. STRICT NO-LOOK-AHEAD: OFI_z baseline uses only minutes strictly before t; entry is minute-t close; exit scan reads only t+1..t+5.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved records, 14-day windows; harness score field signal_z = |OFI_z|, gated to 0 on non-qualifying minutes",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "post_cost_gate_bps": 30,
+        "density_note": "Binance free aggTrade/klines are limited to recent history; <5 scored harness windows -> UNTESTED (data-gap), not REJECTED. 2-4 week PROBE framing per NEXT_MOVES_2026-05-19 Tier-2."
+      },
+      "economic_prior": "Top-of-book / short-horizon order-flow imbalance is the most-documented microstructure signal: an extreme one-minute buy- or sell-pressure burst is uninformed liquidity demand that temporarily exhausts the resting book (a liquidity vacuum). Market makers are compensated for refilling, so price mean-reverts over the next few minutes. This is the ONE untested axis the 11 prior daily-bar kills point toward. A sound prior is not an edge; only the harness verdict counts.",
+      "data_source": "Binance 1m klines via the api-failover chain (api/api1/api2/api3.binance.com), free, no key. Cached to tools/cache/.",
+      "status": "TESTED_KILL",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
+      "result": {
+        "verdict": "REJECTED",
+        "n_records": 519020,
+        "n_signal_days": 9919,
+        "windows_scored": 7,
+        "windows_strong": 0,
+        "sign": "mixed",
+        "same_sign": false,
+        "pooled_wr": 0.5015,
+        "gross_mean_ret": -1.7e-05,
+        "net_mean_ret": -0.003017,
+        "cost_survival": 0.0746,
+        "cost_survival_pass": false,
+        "notes": "Continuous-position multi-asset 1-minute book over 4 deep-liquidity Binance USDT majors (BTC/ETH/SOL/XRP), 90 days of 1m klines, 519020 instrument-minute resolved records (9919 qualifying |OFI_z|>=2.0 extreme-imbalance minutes). Order-flow split from the Binance 1m kline takerBuyBaseVolume field; OFI z-scored vs a strictly-past 240-minute window; fade extreme imbalance, 5-minute hold. Harness (imported UNMODIFIED, 14d windows) scored 7 windows (>=5 -> a firm verdict, not a data-gap); ZERO reached eff>=0.30 -- every per-window eff sits in [-0.005,+0.018], i.e. 17-60x below the 0.30 admissibility floor. The 1-minute order-flow-imbalance does not separate winners from losers at all. Pooled WR 50.15% (coin-flip). Cost is the second, independent kill: cost-survival is only 7.5% -- a 5-minute crypto scalp almost never produces a gross move exceeding a 30bps round-trip, and net mean per trade is -30bp. Clean REJECTED. This was the ONE untested data axis the 11 prior daily-bar crypto kills pointed toward (NEXT_MOVES Tier-2 probe) -- it also fails, on both signal AND cost. Note: an earlier 30-day pull gave the identical signal (eff 0.011-0.018, cost-survival 3.5%) but only 3 windows; this 90-day run lifts the window count to 7 for a firm kill. Tool: tools/h032_orderbook_imbalance_reversion.py. Report: reports/h032_orderbook_imbalance_reversion_2026-05-19.md.",
+        "tested_at": "2026-05-19T00:00:00+00:00"
+      },
+      "banned_check": "Distinct from all 11 prior CRYPTO kills: every prior crypto hypothesis (funding-rate H-006, dune-netflow H-018/H-019, cross-exchange-premium H-020, volatility-cluster-reversion H-029, etc.) was tested at DAILY-bar resolution. H-032 is the first 1-minute / order-flow-microstructure test - a structurally different data axis. Not a re-test of H-029: H-029 faded a daily extreme-range+volume bar; H-032 fades a 1-minute order-flow-imbalance spike. Different timeframe, signal, and exit horizon."
+    },
+    {
+      "id": "H-033",
+      "asset_class": "EQUITY",
+      "family": "residualized_overnight_return_xs_reversal",
+      "description": "EQUITY cross-sectional reversal of the RESIDUALIZED overnight return. Universe: a fixed pre-registered basket of liquid large/mid-cap US equities. Each trading day D: overnight return ON_i = open_D/close_{D-1}-1; market overnight MKT = cross-sectional mean of ON; residualize resid_i = ON_i - beta_i*MKT where beta_i is a STRICTLY-PAST rolling 60-day regression of ON_i on MKT (day D excluded). Rank residuals cross-sectionally: LONG the bottom quintile, SHORT the top quintile; ENTER at the open of D, EXIT at the close of D. Continuous-position multi-asset book; signal_z = |residual z-score| on quintile days, 0 otherwise. STRICT NO-LOOK-AHEAD: beta uses only D-61..D-1; the overnight return uses close_{D-1} and open_D both known at the open of D; entry open_D, exit close_D.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved records, 14-day windows; harness score field signal_z = |residualized-overnight-return z-score|",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "post_cost_gate_bps": 30
+      },
+      "economic_prior": "Overnight returns are dominated by uninformed retail order flow and illiquid pre-market trading; a name that gaps far from the market move (after removing market beta) has over-reacted to idiosyncratic noise. The residualization isolates the idiosyncratic overshoot; cross-sectional reversal of that overshoot reverts intraday as liquid daytime traders arbitrage it. A sound prior is not an edge; only the harness verdict counts.",
+      "data_source": "yfinance daily OHLCV (open + close), free, no key. Cached to tools/cache/.",
+      "status": "TESTED_KILL",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
+      "result": {
+        "verdict": "REJECTED",
+        "n_records": 98080,
+        "n_signal_days": 39232,
+        "windows_scored": 255,
+        "windows_strong": 13,
+        "sign": "mixed",
+        "same_sign": false,
+        "pooled_wr": 0.516,
+        "gross_mean_ret": 0.000137,
+        "net_mean_ret": -0.002863,
+        "cost_survival": 0.7997,
+        "cost_survival_pass": true,
+        "notes": "Continuous cross-sectional book over a fixed 40-name large/mid-cap US equity basket, 98080 instrument-day resolved records (39232 qualifying top/bottom-quintile residualized-overnight picks). Harness (imported UNMODIFIED, 14d windows) scored 255 windows; only 13 reached eff>=0.30 and the signs are mixed -> not stable, not same-sign. Pooled WR on qualifying picks 51.6% but gross mean per-trade return is +1.4bp and net after 30bps is -28.6bp -> the residualized-overnight cross-sectional reversal does not survive cost. Clean kill. Tool: tools/h033_overnight_xs_reversal.py. Report: reports/h033_overnight_xs_reversal_2026-05-19.md.",
+        "tested_at": "2026-05-19T00:00:00+00:00"
+      },
+      "banned_check": "Distinct from PEAD (H-010): H-010 keys off an EARNINGS surprise (SUE) and trades a 20-60 day DRIFT; H-033 has NO earnings anchor, trades every day on every name, and is a 1-day cross-sectional REVERSAL of the residualized overnight return. Distinct from H-030 small-cap liquidity-shock reversion (daily high-volume weak-close shock, +3d/ATR exit, small-cap basket). The residualization-against-market-overnight-move construction is novel to the registry."
+    },
+    {
+      "id": "H-034",
+      "asset_class": "EQUITY",
+      "family": "anti_pead_oneday_postearnings_reversal",
+      "description": "EQUITY anti-PEAD 1-day post-earnings over-reaction reversal. Universe: a fixed pre-registered basket of liquid large/mid-cap US equities with yfinance earnings_dates. For each earnings announcement on day d, measure GAP = close_d/close_{d-1}-1 (the day-of reaction). On day d+1 FADE the over-reaction: SHORT names whose GAP was a strong positive spike, LONG names whose GAP was a strong negative spike. ENTER at the open of d+1, EXIT at the close of d+2. 'Strong' = |GAP| in the top tercile of the name's own past earnings gaps (strictly-past, current event excluded). Continuous-position book; signal_z = |GAP z-score| against the name's strictly-past earnings-gap distribution, gated to 0 on non-strong events. Direction signed (SHORT gap-ups, LONG gap-downs). STRICT NO-LOOK-AHEAD: the gap uses close_{d-1} and close_d both known at the close of d; the strong-gap tercile uses only the name's earnings strictly before this event; entry open d+1, exit close d+2.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved records, 14-day windows; harness score field signal_z = |earnings-gap z-score|, gated to 0 on non-strong events",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "post_cost_gate_bps": 30,
+        "density_note": "Earnings events are quarterly per name; <5 scored harness windows -> UNTESTED (data-gap), not REJECTED."
+      },
+      "economic_prior": "PEAD (H-010) says markets UNDER-react to the earnings number and drift over 20-60 days. The over-reaction hypothesis is the opposite at a shorter horizon: the DAY-OF gap is often an emotional/algorithmic over-shoot, and the immediate next day sees a partial reversal as analysts re-price and liquidity providers fade the spike. Short-horizon post-announcement reversal is documented alongside the longer drift. A sound prior is not an edge; only the harness verdict counts.",
+      "data_source": "yfinance earnings_dates + daily OHLCV, free, no key. Cached to tools/cache/.",
+      "status": "UNTESTED_DATA_GAP",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
+      "result": {
+        "verdict": "UNTESTED",
+        "n_records": 1985,
+        "n_signal_days": 709,
+        "windows_scored": 0,
+        "windows_strong": 0,
+        "sign": "mixed",
+        "same_sign": false,
+        "pooled_wr": 0.5219,
+        "gross_mean_ret": 0.002215,
+        "net_mean_ret": -0.000785,
+        "cost_survival": 0.921,
+        "cost_survival_pass": true,
+        "notes": "Continuous earnings-event book over a fixed 50-name large/mid-cap US equity basket, 1985 earnings-event resolved records (709 qualifying strong-gap over-reaction events). UNTESTED data-gap per the registered density_note: earnings are quarterly per name, so 1985 events over ~10 years of 14-day windows leave each window with only ~7-8 events -- far below the harness MIN_WINDOW_N=80 and the 15-WON/15-LOST per-window floor. 0 windows scored -> harness could NOT render a verdict. Honest non-verdict, NOT a pass and NOT a clean fail. Descriptive only: pooled WR 52.2%, gross +22bp, net after 30bps -7.9bp. Tool: tools/h034_anti_pead_reversal.py. Report: reports/h034_anti_pead_reversal_2026-05-19.md.",
+        "tested_at": "2026-05-19T00:00:00+00:00"
+      },
+      "banned_check": "EXPLICITLY OPPOSITE-SIGN to killed H-010 (PEAD_post_earnings_drift). H-010: on a positive earnings surprise (SUE) it goes LONG and holds 20-60 trading days expecting price to DRIFT FURTHER in the surprise direction. H-034: does NOT use the EPS surprise (SUE) at all - it uses the day-of price GAP; trades the OPPOSITE sign (SHORT the gap-up / LONG the gap-down); holds 1 day (d+1 open -> d+2 close), not 20-60 days. H-010 = ~30-day DRIFT in the surprise direction; H-034 = 1-day REVERSAL against the day-of price spike. Different input (price gap vs SUE), opposite direction, ~30x shorter horizon. Not a re-test of H-010 - it is the killed hypothesis's negation, which a kill of the drift does not pre-decide."
+    }
   ]
 }
