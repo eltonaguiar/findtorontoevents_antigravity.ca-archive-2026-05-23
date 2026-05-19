@@ -1043,8 +1043,19 @@ def test_b19_carve_out_disabled_by_default_smart_gate(monkeypatch) -> None:
 
 def test_b19_carve_out_enabled_passes_smart_gate(monkeypatch) -> None:
     """With PAIR_EXCEPTION_CARVE_OUT_ENABLED=1, the registered pair bypasses
-    the R:R floor and passes passes_smart_gate."""
+    the R:R floor and passes passes_smart_gate.
+
+    The emitter registry gate is patched to pass so this test stays focused on
+    B19+RR interaction. CRYPTO/atr_percentile_gate can become a toxic_pair in the
+    live pf_registry (n≥20, PF<1.2), which the emitter gate correctly blocks in
+    production — that interaction is tested separately in
+    test_b19_carve_out_does_not_bypass_emitter_toxic_pair.
+    """
     monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    monkeypatch.setattr(
+        "alpha_engine.emitter_whitelist.passes_emitter_registry_gate",
+        lambda pick: True,
+    )
     pick = _atr_btcusdt_pick()
     assert passes_smart_gate(pick) is True
     assert pick.get("exception_carve_out") is True
@@ -1057,9 +1068,29 @@ def test_b19_carve_out_enabled_passes_active_gate(monkeypatch) -> None:
     # The carve-out's exception_carve_out flag is only set on the pick when the
     # strict-mode floor path is reached (line ~4856 of quality_gates.py).
     monkeypatch.setenv("PER_ASSET_QUALITY_ACTIVE_PERMISSIVE", "0")
+    monkeypatch.setattr(
+        "alpha_engine.emitter_whitelist.passes_emitter_registry_gate",
+        lambda pick: True,
+    )
     pick = _atr_btcusdt_pick(score=5)
     assert passes_active_gate(pick) is True
     assert pick.get("exception_carve_out") is True
+
+
+def test_b19_carve_out_does_not_bypass_emitter_toxic_pair(monkeypatch) -> None:
+    """B19 carve-out does NOT override the emitter registry toxic-pair block.
+    The carve-out is scoped to score/R:R/forward-WR floors only; the emitter
+    gate is a hard block (like BLOCKED_ASSET_STRATEGY_PAIRS).
+    """
+    monkeypatch.setenv("PAIR_EXCEPTION_CARVE_OUT_ENABLED", "1")
+    # Force the emitter gate to flag this pair as toxic (simulates real pf_registry state
+    # where CRYPTO/atr_percentile_gate has n≥20 and PF<1.2).
+    monkeypatch.setattr(
+        "alpha_engine.emitter_whitelist.passes_emitter_registry_gate",
+        lambda pick: False,
+    )
+    pick = _atr_btcusdt_pick()
+    assert passes_smart_gate(pick) is False
 
 
 def test_b19_non_registry_pair_unaffected(monkeypatch) -> None:

@@ -221,11 +221,20 @@ Do **not** run parallel Ollama or parallel API grills — contention causes fals
 ## Recommended stack (May 2026)
 
 1. **Paid cloud first:** Grok (SuperGrok) + xAI + Inception mercury-2 for verdict-grade consults.
-2. **Fast local screen:** `phi3.5` / `qwen2.5-coder:7b` for idea breadth (harvest prompt).
-3. **Deep local pass:** `qwen2.5-coder:14b-instruct-q4_K_M` or `qwen3:14b` for structured tables.
+2. **Fast local screen:** `mistral-nemo` (~80 tok/s) or `gemma3:4b` for idea breadth.
+3. **Deep local pass:** `qwen3:14b` / `deepseek-r1:14b` at **100% GPU** with `num_predict≥800` (HTTP API).
 4. **GPU push benchmark:** `python tools/ollama_gpu_push_benchmark.py --phase all`
-5. **32B on this PC:** `deepseek-r1:32b` runs **52%/48% CPU/GPU** hybrid (~253s/harvest); not full GPU.
-6. **14B reasoning:** set `num_gpu=99`, `num_predict≥800` via API (see `ollama_gpu_push_benchmark.py`).
+5. **32B on this PC:** hybrid ~4.5 tok/s (`num_ctx=2048`, `num_gpu=35`) — batch consults only.
+6. **Best “over spec” local:** `mixtral:8x7b-instruct-v0.1-q4_K_M` ~7.5 tok/s (MoE). 70B Q3 overnight only.
+7. **Borderline research:** `python tools/borderline_model_lab.py` → `reports/BORDERLINE_MODEL_RESEARCH_2026-05-19.md`
+
+### Critical API settings (12GB VRAM)
+
+| Parameter | 14B | 32B / MoE | 70B Q3 |
+|-----------|-----|-----------|--------|
+| `num_predict` | **≥800** | 500–600 | 400 |
+| `num_ctx` | 4096 | **2048** | 2048 |
+| `num_gpu` | 99 (full GPU) | 35 or auto | auto |
 
 ## Commands
 
@@ -248,7 +257,7 @@ python tools/ai_consult_orchestrator.py --phase 3
 | 2026-05-19 | inclusionai/ring-2.6-1t | api | cloud | r3 | 19.21 | Y | 5116 | intel=3 | cloud/openrouter |
 | 2026-05-19 | deepseek-chat | api | cloud | r2 | 36.9 | Y | 6990 | intel=3 | cloud/deepseek |
 | 2026-05-19 | mercury-2 | api | cloud | r1 | 2.53 | Y | 3953 | intel=3 | cloud/inception |
-| 2026-05-19 | qwen3:14b | ollama | local | harvest | 240 | N | 0 | intel=- | local seq cap=240s |
+| 2026-05-19 | qwen3:14b | ollama | local | harvest | 27.3 | Y | 1619 | intel=2 | HTTP num_predict=1200 |
 | 2026-05-19 | inclusionai/ring-2.6-1t | api | cloud | harvest | 19.26 | Y | 2546 | intel=3 | sequential grill |
 | 2026-05-19 | openrouter/free | api | cloud | harvest | 32.48 | Y | 5768 | intel=4 | sequential grill |
 | 2026-05-19 | deepseek-chat | api | cloud | harvest | 21.39 | Y | 4279 | intel=4 | sequential grill |

@@ -145,12 +145,51 @@ def fetch_price_equity(symbol: str) -> float | None:
     return None
 
 
+FOREX_YFINANCE_SUFFIX: dict[str, str] = {
+    "EURUSD": "EURUSD=X", "GBPUSD": "GBPUSD=X", "USDJPY": "JPY=X",
+    "AUDUSD": "AUDUSD=X", "USDCAD": "CAD=X", "USDCHF": "CHF=X",
+    "NZDUSD": "NZDUSD=X",
+}
+
+
+def fetch_price_forex(symbol: str) -> float | None:
+    """yfinance → exchangerate-api failover for G10 FOREX pairs."""
+    yf_symbol = FOREX_YFINANCE_SUFFIX.get(symbol.upper(), f"{symbol}=X")
+    try:
+        ticker = yf.Ticker(yf_symbol)
+        hist = ticker.history(period="2d")
+        if not hist.empty:
+            return float(hist["Close"].iloc[-1])
+    except Exception:
+        pass
+
+    # Tier 2: exchangerate-api (free, no key)
+    base = symbol[:3].upper()
+    quote = symbol[3:].upper()
+    try:
+        r = requests.get(
+            f"https://open.er-api.com/v6/latest/{base}",
+            timeout=8,
+        )
+        if r.status_code == 200:
+            data = r.json()
+            rate = data.get("rates", {}).get(quote)
+            if rate:
+                return float(rate)
+    except Exception:
+        pass
+
+    return None
+
+
 def fetch_price(pick: dict[str, Any]) -> float | None:
     """Route price fetch by asset class."""
     symbol = pick["symbol"]
     asset_class = pick.get("asset_class", "EQUITY")
     if asset_class == "CRYPTO":
         return fetch_price_crypto(symbol)
+    if asset_class == "FOREX":
+        return fetch_price_forex(symbol)
     return fetch_price_equity(symbol)
 
 

@@ -2425,6 +2425,14 @@ BLOCKED_STRATEGY_SYMBOL_PAIRS = {
     # Cross-AI consensus: Claude per-asset audit + Kimi #691 + Grok-4 review.
     # Expected lift: CRYPTO 30d PF 1.33 -> ~1.40-1.45 (Grok estimate +0.15-0.20).
     ("quan_engine", "HYPEUSDT"),
+    # 2026-05-19 FINDING-19: multi_asset_copytrader × metals cluster — 7d regime collapse.
+    # 7d: n=22, PF=0.177, WR=9.1%, sum=-62.2%. 30d healthy (PF=1.633, WR=53.6%, CT=F anchor).
+    # 3/3 AI consensus (deepseek+kilo+claude): targeted symbol block, not class-level kill.
+    # Review: 2026-06-09. Unblock if metals regime softens AND 14d WR returns to ≥35%.
+    # Report: reports/finding19_3ai_consensus_2026_05_19.md
+    ("multi_asset_copytrader", "PL=F"),  # Platinum: 0% WR 7d
+    ("multi_asset_copytrader", "GC=F"),  # Gold: 0% WR 7d, near ATH $4,511
+    ("multi_asset_copytrader", "HG=F"),  # Copper: 0% WR 7d
 }
 
 # Symbols with known data quality issues (token redenomination, bad price feeds)
