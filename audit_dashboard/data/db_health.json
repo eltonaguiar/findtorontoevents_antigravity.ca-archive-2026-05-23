@@ -1,15 +1,23 @@
 {
-  "generated_at": "2026-05-18T23:17:29.989952+00:00",
+  "generated_at": "2026-05-19T00:15:32.754711+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
   "checks": {
+    "won_pnl_contradiction": {
+      "name": "won_pnl_contradiction",
+      "ok": false,
+      "elapsed_s": 6.89,
+      "attempts": 3,
+      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+      "tier_label": "Tier 3"
+    },
     "open_bloat": {
       "name": "open_bloat",
       "ok": false,
-      "elapsed_s": 6.8,
+      "elapsed_s": 6.7,
       "attempts": 3,
-      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
+      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
       "tier_label": "Tier 1"
     },
     "pnl_integrity": {
@@ -17,45 +25,37 @@
       "ok": false,
       "elapsed_s": 6.54,
       "attempts": 3,
-      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
+      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
       "tier_label": "Tier 1"
     },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 1.62,
+      "elapsed_s": 1.61,
       "attempts": 1,
       "data": {
         "total_ghost_rows": 0,
         "cohort_count": 0,
         "top_cohorts": [],
         "per_class_errors": {
-          "CRYPTO": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "MEMECOIN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "FOREX": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "EQUITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "FUTURES": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "ETF": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "PENNY_STOCK": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "COMMODITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-          "UNKNOWN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")"
+          "CRYPTO": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "MEMECOIN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "FOREX": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "EQUITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "FUTURES": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "ETF": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "PENNY_STOCK": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "COMMODITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")",
+          "UNKNOWN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'20.168.110.17' (using password: YES)\")"
         },
         "tier": "green",
         "threshold_pass": true
       },
       "tier_label": "Tier 1"
-    },
-    "won_pnl_contradiction": {
-      "name": "won_pnl_contradiction",
-      "ok": false,
-      "elapsed_s": 6.52,
-      "attempts": 3,
-      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'52.238.24.39' (using password: YES)\")",
-      "tier_label": "Tier 3"
     }
   },
   "overall": {
-    "elapsed_s": 21.48,
+    "elapsed_s": 21.74,
     "checks_run": 4,
     "checks_passed": 1,
     "checks_failed": 3,
