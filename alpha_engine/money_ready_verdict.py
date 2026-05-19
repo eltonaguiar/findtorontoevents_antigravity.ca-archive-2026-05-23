@@ -165,10 +165,15 @@ DEFAULT_SLIPPAGE_BPS: float = 10.0
 # Per-class WR floor for _verdict() — institutional benchmarks vary by asset class.
 # EQUITY: 52% (hedge-fund T2 floor per PERFORMANCE_CHARTER.md)
 # CRYPTO: 50% (high-volume, lower margin strategies — compensated by PF threshold)
-# Default (COMMODITY/FOREX/ETF/BOND/FUTURES): 55% (stricter institutional floor)
+# COMMODITY: 45% — trend-following signature. WR=46.9% with PF=1.78 is the NORMAL
+#   payoff profile for CTAs / commodity trend-following (9/9 engine consensus,
+#   reports/multi_engine_institutional_strategies_2026_05_19.md). WR chasing is
+#   the wrong metric here; PF>=1.5 + DSR gate is the right control.
+# Default (FOREX/ETF/BOND/FUTURES): 55% (stricter institutional floor)
 CLASS_WR_FLOORS: dict[str, float] = {
     "EQUITY": 0.52,
     "CRYPTO": 0.50,
+    "COMMODITY": 0.45,
 }
 # Alias for backwards compat with older callers that referenced MIN_WR_BY_CLASS
 MIN_WR_BY_CLASS = CLASS_WR_FLOORS

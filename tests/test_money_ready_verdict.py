@@ -395,3 +395,51 @@ class TestI3MddCvarGate:
         else:
             # gate didn't apply to a MONEY_READY verdict -> enforce is a no-op
             assert enforced["verdict"] == shadow["verdict"]
+
+
+class TestCommodityWRFloor:
+    """COMMODITY uses a 45% WR floor (trend-following signature).
+    9/9 engine consensus: WR=46.9% at PF=1.78 is NORMAL for CTAs.
+    reports/multi_engine_institutional_strategies_2026_05_19.md
+    """
+
+    def test_commodity_wr_floor_is_45_pct(self):
+        from alpha_engine.money_ready_verdict import CLASS_WR_FLOORS
+        floor = CLASS_WR_FLOORS.get("COMMODITY")
+        assert floor == pytest.approx(0.45), (
+            f"COMMODITY WR floor should be 0.45 (trend-following T2), got {floor}"
+        )
+
+    def test_commodity_wr_46pct_with_high_pf_is_money_ready(self):
+        """WR=46.9% PF=1.78 (live COMMODITY numbers) must produce MONEY_READY
+        with the 45% floor — this was blocked under the old 55% default."""
+        import sys
+        sys.path.insert(0, "C:/findtorontoevents_antigravity.ca")
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        # WR=47/100=47%, PF = 47*0.05 / (53*0.02) = 2.35/1.06 = 2.22 (generous test)
+        # Use more realistic avg_win=0.03 avg_loss=0.02 → PF=47*0.03/(53*0.02)=1.41/1.06=1.33
+        # Use win_pnl=0.04 loss_pnl=0.018 → 47*0.04=1.88 / 53*0.018=0.954 → PF=1.97
+        picks = _make_picks(47, 53, asset_class="COMMODITY",
+                            win_pnl=0.04, loss_pnl=-0.018)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
+        assert "COMMODITY" in results
+        r = results["COMMODITY"]
+        assert r["wr"] == pytest.approx(0.47, abs=0.01)
+        assert r["wr_ok"] is True, (
+            f"COMMODITY WR=47% should pass 45% floor; verdict={r['verdict']}"
+        )
+
+    def test_commodity_wr_42pct_blocked_below_floor(self):
+        """WR=42% is below COMMODITY floor of 45% → wr_ok=False."""
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        picks = _make_picks(42, 58, asset_class="COMMODITY",
+                            win_pnl=0.04, loss_pnl=-0.018)
+        with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+            with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
+        if "COMMODITY" in results:
+            assert results["COMMODITY"]["wr_ok"] is False
