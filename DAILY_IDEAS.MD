@@ -2208,3 +2208,43 @@ Grok proposed 4 code changes; swarm validation in progress (see reports/audit_sw
 - **WFE (Walk-Forward Efficiency)**: OOS Sharpe / IS Sharpe. Below 60% suggests overfitting.
 
 Status: swarm analysis in progress — see reports/audit_swarm_2026-05-19.md for results
+
+### Swarm Audit Results (2026-05-19) — Final Verdicts
+Swarm completed (agent a85d3551), report at reports/audit_swarm_2026-05-19.md:
+- **Grok DSR**: OVERSIMPLIFIED — missing N (trials), skewness/kurtosis, T scaling. Our existing statistical_gates.py has the correct implementation.
+- **Grok PBO**: FLAWED — `1-WR²` has no theoretical basis; real PBO needs CPCV rank comparison. Even Grok's v3 "PBO proxy" using forward_wr is not real PBO.
+- **Grok forward_wr_30 in hybrid score**: CRITICAL LOOKAHEAD — future WR as scoring input invalidates all backtest results.
+- **Grok regime global std()**: LOOKAHEAD — fixed with `rolling(252).std().shift(1)` benchmark.
+- **Confidence inversion root cause**: Label leakage #1 (ml_score negatively correlated with forward returns = textbook diagnostic), overfit #2, regime change #3.
+- **Best action for 0/14 gate passes**: Ensemble of weak signals first (variance reduces √14 = 3.7×), then intraday data if still failing (14-day window with daily data = only 14 observations; with 5-min = ~1,092).
+
+### Equity Validation Results (2026-05-19)
+Script: alpha_engine/validation/run_equity_edge_test.py (uses correct LdP DSR, not Grok's formula)
+Output:
+  n=69 EQUITY resolved picks (from 87 found, 9953 total pool)
+  WR=46.4% (32W/37L), Mean PnL=+0.41%, PF=1.23, SR=1.487
+  DSR: PASS (probability=1.000, E[maxSR|50trials]=~0)
+  Newey-West t-stat: FAIL (t=0.578, p=0.563 — not significant)
+  VERDICT: NOT YET PROVEN — n=69 below 100 threshold, NW fails
+Primary blocker: need n≥100 resolved EQUITY picks for reliable inference.
+
+### Grok Rounds 4-8 (2026-05-19) — Persistent Errors + What Changed
+Round 4 (v2 "final corrected"): DSR still wrong (`sr * norm.cdf(...)`) — acknowledged by Grok in round 7.
+Round 5 (validation script): Same DSR bug, new format. PBO still `1-forward_wr**2`.
+Round 6 (swarm feedback): Meta-advice on swarm prompt design; no new code.
+Round 7 (acknowledging DSR error): Grok admits `sr * norm.cdf(...)` was wrong. Provides correct formula.
+Round 8 ("what prompt would prevent this"): Grok proposes ideal prompt format. Reasonable lesson.
+PBO: STILL NOT FIXED across all rounds — `1 - mean_forward_wr**2` persists.
+
+Correct DSR (verified in statistical_gates.py line 239): `norm_cdf((SR - E[maxSR]) / sr_std)` — no `sr *` prefix.
+Real PBO requires CPCV (Bailey et al. 2016) — not achievable with just WR data.
+Our purged_cv.py has PurgedKFoldCV (purge_days=5, embargo_days=5) — can be extended to CPCV.
+
+### New Deliverables (2026-05-19 session)
+- alpha_engine/validation/run_equity_edge_test.py — correct DSR (uses statistical_gates.py), NW t-stat, real data
+- alpha_engine/strategies/equity_momentum_regime.py — point-in-time regime signal (rolling vol + shift(1))
+- docs/STRATEGY_PERFORMANCE_BLUEPRINT.md — where to find strategies/performance in repo + DB
+- reports/audit_swarm_2026-05-19.md — full swarm verdicts on Grok feedback + 4 audit prompts
+- tools/h035_funding_settlement_pressure.py — H-035 TESTED_KILL (sign-flip)
+- tools/mysql_dedup_fix.py + .github/workflows/mysql_dedup_fix.yml — dedup fix via GHA (IP-restricted)
+- audit_trail/quality_gates.py — _normalize_confidence extended (val>10 → /100)
