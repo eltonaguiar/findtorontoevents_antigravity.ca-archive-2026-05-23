@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from audit_trail.db import get_connection
 from audit_trail.recorder import derive_asset_class, compute_dedup_hash
+from audit_trail.asset_classification import canonicalize_symbol
 
 # ── Extended asset class derivation ──
 
@@ -215,6 +216,9 @@ class Backfiller:
                     entry, tp, sl, conf, strategy, signal_ts,
                     status, exit_price, pnl, exit_reason, payload):
         """Insert into local SQLite raw_picks + generate MySQL INSERT."""
+        # Canonicalize symbol so FOREX/FUTURES rows carry their yfinance suffix
+        # (=X/=F) — prevents re-introducing the EURUSD vs EURUSD=X split.
+        symbol = canonicalize_symbol(symbol, asset_class)
         pick_id = str(uuid.uuid4())
         dedup = compute_dedup_hash(symbol, direction or "LONG", entry or 0,
                                    signal_ts or "")
