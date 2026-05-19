@@ -95,7 +95,16 @@
       "data_sample_lock": null,
       "result": null,
       "implementation_file": "tools/h004_inventory_surprise_roll_yield.py",
-      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py."
+      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py.",
+      "preliminary_result": {
+        "verdict": "HARNESS_REJECTED",
+        "n": 2293,
+        "wr_gross": 0.54,
+        "gross_edge_bps": 4.39,
+        "net_edge_bps": -9.61,
+        "data_quality": "SYNTHETIC_OFFLINE",
+        "note": "EIA API not wired locally. Net edge cost-dominated at 14bp RT. Re-run with real EIA data via CI (EIA_API_KEY in GH secrets). USO WR=59.9% is promising subset."
+      }
     },
     {
       "id": "H-005",
