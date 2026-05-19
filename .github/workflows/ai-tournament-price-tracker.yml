@@ -51,5 +51,7 @@ jobs:
           git add audit_dashboard/data/ai_tournament_leaderboard.json
           git add data/ai_tournament/
           git add audit_dashboard/data/ai_tournament_picks_latest.json || true
-          git diff --cached --quiet || git commit -m "chore(tournament): daily price update $(date -u +%Y-%m-%d) [skip ci]"
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "chore(tournament): daily price update $(date -u +%Y-%m-%d) [skip ci]"
+          git pull --rebase origin main
           git push

@@ -58,17 +58,30 @@ RESOLUTION_WINDOWS_DAYS = {
 }
 
 
+COINGECKO_IDS: dict[str, str] = {
+    "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "BNB": "binancecoin",
+    "XRP": "ripple", "ADA": "cardano", "AVAX": "avalanche-2", "DOT": "polkadot",
+    "MATIC": "matic-network", "LINK": "chainlink", "UNI": "uniswap", "LTC": "litecoin",
+    "BCH": "bitcoin-cash", "ATOM": "cosmos", "NEAR": "near", "FTM": "fantom",
+    "ALGO": "algorand", "SAND": "the-sandbox", "MANA": "decentraland", "CRO": "crypto-com-chain",
+    "IMX": "immutable-x", "DYDX": "dydx", "TRX": "tron", "APT": "aptos",
+    "ARB": "arbitrum", "OP": "optimism", "SUI": "sui", "SEI": "sei-network",
+    "INJ": "injective-protocol", "HBAR": "hedera-hashgraph",
+}
+
+
 def fetch_price_crypto(symbol: str) -> float | None:
     """Binance → CoinGecko → KuCoin failover for crypto prices."""
-    # Strip USDT suffix for CoinGecko
-    base = symbol.replace("USDT", "").replace("BTC", "").lower()
+    # Normalize: BTCUSDT -> BTC, BTC -> BTC
+    base = symbol.upper().replace("USDT", "").replace("USD", "")
+    cg_id = COINGECKO_IDS.get(base, base.lower())
 
-    # Tier 1: Binance
+    # Tier 1: Binance (requires API key in GHA secrets)
     try:
         binance_key = os.environ.get("BINANCE_API_KEY", "")
         headers = {"X-MBX-APIKEY": binance_key} if binance_key else {}
         r = requests.get(
-            f"https://api.binance.com/api/v3/ticker/price?symbol={symbol.upper()}USDT",
+            f"https://api.binance.com/api/v3/ticker/price?symbol={base}USDT",
             headers=headers, timeout=8
         )
         if r.status_code == 200:
@@ -76,16 +89,16 @@ def fetch_price_crypto(symbol: str) -> float | None:
     except Exception:
         pass
 
-    # Tier 2: CoinGecko
+    # Tier 2: CoinGecko (free, no key required)
     try:
         r = requests.get(
-            f"https://api.coingecko.com/api/v3/simple/price?ids={base}&vs_currencies=usd",
+            f"https://api.coingecko.com/api/v3/simple/price?ids={cg_id}&vs_currencies=usd",
             timeout=10
         )
         if r.status_code == 200:
             data = r.json()
-            if base in data:
-                return float(data[base]["usd"])
+            if cg_id in data:
+                return float(data[cg_id]["usd"])
     except Exception:
         pass
 
