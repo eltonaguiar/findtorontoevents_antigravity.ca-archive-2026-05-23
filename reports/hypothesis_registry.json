@@ -427,12 +427,38 @@
         "validation": "edge_stability_harness.is_admissible() on resolved records; purged+embargoed walk-forward (5-day embargo); post-cost gate: net edge >= 60% gross after 5bps ETF round-trip"
       },
       "economic_prior": "VIX contango produces negative carry for long-vol ETFs (VXX decay) and signals low-volatility regimes where momentum and growth sectors outperform. Backwardation signals acute risk-off where defensive and low-beta sectors lead. Academic: Erb & Harvey (2006) commodity futures curve; Koijen et al. VIX carry; Simon (2003) VIX contango returns. Ring 2.6 1T recommendation: diversifies crypto/forex/commodity cluster with a volatility-regime signal.",
-      "status": "PRE_REGISTERED",
+      "status": "TESTED",
       "registered_at": "2026-05-19",
       "data_source": "Free: yfinance ^VIX, ^VIX3M, ^VIX6M daily. CBOE VIX futures settlement via cboe.com (free CSV). 11 SPDR sector ETF daily OHLCV via yfinance. No paid data required.",
       "ring_recommendation": "Ring 2.6 1T session review 2026-05-19: Top free-data hypothesis. Well-documented edge, high signal frequency, zero data cost, diversifies existing cluster.",
-      "result": null,
-      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107 BEFORE any data fetch or backtest."
+      "result": {
+        "backtest_status": "PASS",
+        "n": 1185,
+        "wr": 0.589,
+        "pf": 1.2949,
+        "avg_win_pct": 1.37,
+        "avg_loss_pct": 1.517,
+        "carry_spearman": -0.0955,
+        "walk_forward": {
+          "folds": [
+            0.569620253164557,
+            0.5443037974683544,
+            0.6286919831223629,
+            0.569620253164557
+          ],
+          "eff": 0.75,
+          "mean_wr": 0.5780590717299579,
+          "admissible": true
+        },
+        "sample_window": {
+          "start": "2021-05-19",
+          "end": "2026-05-11"
+        },
+        "verdict": "PASS \u2014 WR=58.9%, PF=1.295, n=1185, 3/4 walk-forward folds admissible. Contango regime favors long ETF basket 5-day hold.",
+        "notes": "Fold 2 (WR=54.4%) below 55% threshold but majority pass. Avg loss (+1.52%) > avg win (+1.37%) warning \u2014 edge is win-rate driven, not win-size driven. Recommend: live-shadow with 10% Kelly on ETF basket when VIX < VIX3M. Stop: if live WR drops below 52% after n=50."
+      },
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107 BEFORE any data fetch or backtest.",
+      "tested_at": "2026-05-19"
     }
   ],
   "fork2_new_signals": [

@@ -456,6 +456,14 @@ def _normalize_symbol(sym):
     if not sym:
         return sym
     s = sym.strip().upper().replace("-", "").replace("_", "").replace("/", "")
+    # 2026-05-19: yfinance-suffixed symbols already correct.
+    if s.endswith("=X") or s.endswith("=F"):
+        return s
+    # FOREX guard: 6-char symbol with both halves fiat = forex pair (EURUSD),
+    # NOT crypto (BTCUSD). Appending T mangled it -> EURUSDT -> yfinance no_price.
+    _FIAT = {"USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD"}
+    if len(s) == 6 and s.isalpha() and s[:3] in _FIAT and s[3:] in _FIAT:
+        return s + "=X"
     if s.endswith("USD") and not s.endswith("USDT") and not s.endswith("BUSD"):
         s += "T"
     return s
