@@ -72,8 +72,36 @@ jobs:
       - name: Commit merged ETF picks
         if: ${{ inputs.merge != 'false' }}
         run: |
+          set -e
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # --- Conflict-safe reset (BUG FIX) ---------------------------------
+          # The previous inline rebase loop left the working tree with unmerged
+          # files after a failed pull/rebase, so every subsequent run aborted
+          # with "Pulling is not possible because you have unmerged files".
+          # Stash the freshly-generated pick JSONs aside, abort any in-progress
+          # merge/rebase, hard-reset to a clean origin/main, then restore.
+          GEN_FILES="alpha_engine/data/active_picks.json alpha_engine/data/scanner_output/active_picks_etf.json"
+          mkdir -p /tmp/etf_gen_backup
+          for f in $GEN_FILES; do
+            if [ -f "$f" ]; then
+              mkdir -p "/tmp/etf_gen_backup/$(dirname "$f")"
+              cp "$f" "/tmp/etf_gen_backup/$f"
+            fi
+          done
+          git merge --abort 2>/dev/null || true
+          git rebase --abort 2>/dev/null || true
+          git fetch origin main
+          git reset --hard origin/main
+          for f in $GEN_FILES; do
+            if [ -f "/tmp/etf_gen_backup/$f" ]; then
+              mkdir -p "$(dirname "$f")"
+              cp "/tmp/etf_gen_backup/$f" "$f"
+            fi
+          done
+          # -------------------------------------------------------------------
+
           # active_picks.json is the file the dashboard ingests — it must
           # persist. The scanner_output dump is best-effort (also uploaded
           # as an artifact); add it tolerantly so a missing/renamed path
@@ -84,12 +112,7 @@ jobs:
             echo "No ETF pick changes to commit"
           else
             git commit -m "chore: ETF scanner picks merge [skip ci]"
-            for i in 1 2 3 4 5; do
-              git pull --rebase --autostash origin main \
-                && git push origin HEAD:main && break
-              echo "push retry $i failed — re-fetching"
-              sleep 7
-            done
+            bash .github/scripts/safe_push.sh
           fi
 
       - name: Upload ETF picks
@@ -142,24 +165,57 @@ jobs:
       - name: Commit merged Bond picks
         if: ${{ inputs.merge != 'false' }}
         run: |
+          set -e
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # active_picks.json is the file the dashboard ingests — it must
-          # persist. The scanner_output dump is best-effort (also uploaded
-          # as an artifact); add it tolerantly so a missing/renamed path
-          # never aborts the commit.
+
+          # --- Conflict-safe reset (BUG FIX) ---------------------------------
+          # The previous inline rebase loop left the working tree with unmerged
+          # files after a failed pull/rebase, so every subsequent run aborted
+          # with "Pulling is not possible because you have unmerged files".
+          # Stash the freshly-generated pick JSONs aside, abort any in-progress
+          # merge/rebase, hard-reset to a clean origin/main, then restore.
+          #
+          # WRONG-PATH FIX: the bond scanner's PRIMARY output is the FLAT path
+          # alpha_engine/data/active_picks_bond.json — that is the file
+          # audit_trail/dashboard_generator.py reads (bond_scanner registry
+          # entry). scanner_output/active_picks_bond.json is only a secondary
+          # audit copy that nothing ingests. The old workflow staged only the
+          # scanner_output copy, so bond picks never reached /audit.
+          GEN_FILES="alpha_engine/data/active_picks.json alpha_engine/data/active_picks_bond.json alpha_engine/data/scanner_output/active_picks_bond.json"
+          mkdir -p /tmp/bond_gen_backup
+          for f in $GEN_FILES; do
+            if [ -f "$f" ]; then
+              mkdir -p "/tmp/bond_gen_backup/$(dirname "$f")"
+              cp "$f" "/tmp/bond_gen_backup/$f"
+            fi
+          done
+          git merge --abort 2>/dev/null || true
+          git rebase --abort 2>/dev/null || true
+          git fetch origin main
+          git reset --hard origin/main
+          for f in $GEN_FILES; do
+            if [ -f "/tmp/bond_gen_backup/$f" ]; then
+              mkdir -p "$(dirname "$f")"
+              cp "/tmp/bond_gen_backup/$f" "$f"
+            fi
+          done
+          # -------------------------------------------------------------------
+
+          # active_picks.json is the file the dashboard ingests for the merged
+          # pipeline; active_picks_bond.json (flat path) is the file the
+          # dashboard generator reads for the bond_scanner source. BOTH must
+          # persist. The scanner_output dump is best-effort (also uploaded as
+          # an artifact); add it tolerantly so a missing/renamed path never
+          # aborts the commit.
           git add alpha_engine/data/active_picks.json
+          git add alpha_engine/data/active_picks_bond.json 2>/dev/null || true
           git add alpha_engine/data/scanner_output/active_picks_bond.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No Bond pick changes to commit"
           else
             git commit -m "chore: Bond scanner picks merge [skip ci]"
-            for i in 1 2 3 4 5; do
-              git pull --rebase --autostash origin main \
-                && git push origin HEAD:main && break
-              echo "push retry $i failed — re-fetching"
-              sleep 7
-            done
+            bash .github/scripts/safe_push.sh
           fi
 
       - name: Upload Bond picks

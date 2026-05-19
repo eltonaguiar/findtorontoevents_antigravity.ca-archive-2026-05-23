@@ -37,12 +37,12 @@ Pure function. No global state. Single entry point::
 Designed for opt-in wire-up behind an env flag.
 
 Wiring Plan (per CLAUDE.md Wire-Up Rule):
-    Target caller: ``audit_trail/quality_gates.py::calculate_smart_score``
-    or ``passes_smart_gate``. Behind env flag
-    ``PER_ASSET_CLASS_SCORING_ENABLED`` default-OFF for 14-day shadow.
-    Activation gated on (a) #961 COT dedup merged, (b) #942 anti-overfit
-    default-ON soak complete, (c) one re-run of IC reproducer on
-    post-#961 data confirming trust_score ρ still > 0.10.
+    Target caller: ``audit_trail/quality_gates.py::calculate_smart_score``.
+    Wired and active in shadow mode (stamps ``smart_score_v2_shadow``,
+    returns legacy score). Shadow mode default-ON; flip
+    ``PER_ASSET_CLASS_SCORING_SHADOW=0`` to activate live scoring.
+    trust_score is now enriched on-demand inside calculate_smart_score
+    if not pre-populated by production_scanner (2026-05-19 fix).
 
 NFA. Read-only. No side-effects.
 """
@@ -84,11 +84,13 @@ WEIGHTS_BY_CLASS: dict[str, dict[str, float]] = {
     },
     "COMMODITY": {
         "trust_score":          0.35,
-        "elite_score":          0.15,
+        "elite_score":          0.10,  # reduced from 0.15 (elite_score IC ≈ noise; room for fundamentals)
         "direction_x_regime":   0.20,
         "freshness":            0.10,
         "tp_upside_remaining":  0.10,
-        "htf_alignment":        0.10,
+        "htf_alignment":        0.05,  # reduced from 0.10 to make room for new factors
+        "bdi_momentum_score":   0.05,  # IDEA-A: Baltic Dry Index momentum (bulk commodities)
+        "crop_condition_score": 0.05,  # IDEA-A: USDA NASS crop condition z-score (CT=F)
     },
     "FOREX": {
         "trust_score":          0.40,
@@ -209,7 +211,13 @@ def _feature_value(pick: dict, name: str) -> float:
     if name == "trust_score":
         v = pick.get("trust_score")
         if v is not None:
-            return max(0.0, min(100.0, _safe_float(v)))
+            raw = _safe_float(v)
+            # trust_score is 0-10; scale to 0-100 for weighted-sum consistency.
+            # Values already in 0-100 range (>10) are passed through unchanged to
+            # tolerate any future re-scaling of the trust model.
+            if raw <= 10.0:
+                raw = raw * 10.0
+            return max(0.0, min(100.0, raw))
         # Fallback to tier string (mimo design suggestion incorporated)
         tier = (pick.get("trust_tier") or "").upper()
         if tier in TRUST_TIER_FALLBACK:
@@ -245,6 +253,14 @@ def _feature_value(pick: dict, name: str) -> float:
     if name == "sector_rs_score":
         # IDEA-A: sector ETF relative-strength score in [0, 100]. Missing → 50 (neutral).
         v = pick.get("sector_rs_score")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    if name == "bdi_momentum_score":
+        # IDEA-A: Baltic Dry Index 7-day ROC score in [0, 100]. Missing → 50 (neutral).
+        v = pick.get("bdi_momentum_score")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    if name == "crop_condition_score":
+        # IDEA-A: USDA NASS cotton crop condition z-score in [0, 100]. Missing → 50 (neutral).
+        v = pick.get("crop_condition_score")
         return _safe_float(v, 50.0) if v is not None else 50.0
     return 0.0
 

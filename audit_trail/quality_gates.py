@@ -9830,10 +9830,39 @@ def calculate_smart_score(pick: Dict[str, Any]) -> float:
             except (TypeError, ValueError):
                 _blend = 0.4
             _blend = max(0.0, min(1.0, _blend))
+            # Enrich trust_score on-demand if not already set by production_scanner.
+            # trust_score is the highest-IC feature (ρ=+0.154); without it the PACP
+            # computes with 0 in the 35% slot, producing systematically wrong scores.
+            if pick.get("trust_score") is None:
+                try:
+                    from alpha_engine.trust_score import compute_trust_score as _compute_ts
+                    _ts_result = _compute_ts(pick)
+                    pick["trust_score"] = _ts_result.get("trust_score", 0)
+                    pick["trust_label"] = _ts_result.get("trust_label", "")
+                except Exception:
+                    pass
             # IDEA-A: stamp sector_rs_score on EQUITY picks before scoring
             try:
                 from alpha_engine.equity_sector_rs import stamp_pick as _stamp_srs
                 _stamp_srs(pick)
+            except Exception:
+                pass
+            # IDEA-A: stamp earnings_surprise_score on EQUITY picks before scoring
+            try:
+                from alpha_engine.equity_earnings_surprise import stamp_pick as _stamp_eps
+                _stamp_eps(pick)
+            except Exception:
+                pass
+            # IDEA-A: stamp bdi_momentum_score on bulk COMMODITY picks before scoring
+            try:
+                from alpha_engine.commodity_bdi import stamp_pick as _stamp_bdi
+                _stamp_bdi(pick)
+            except Exception:
+                pass
+            # IDEA-A: stamp crop_condition_score on CT=F picks before scoring
+            try:
+                from alpha_engine.commodity_crop_condition import stamp_pick as _stamp_crop
+                _stamp_crop(pick)
             except Exception:
                 pass
             adjusted = _pacp_score(pick, base_smart_score=clamped, blend_with_base=_blend)

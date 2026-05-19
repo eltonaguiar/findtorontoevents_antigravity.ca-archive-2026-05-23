@@ -340,7 +340,9 @@ def main() -> int:
                         help="Force re-fetch all market data")
     args = parser.parse_args()
 
-    proxies = ["USO", "UNG", "CT=F"] if args.quick else list(co1.COMMODITY_PROXIES)
+    # CT=F has no EIA/USDA inventory series → use USO/UNG/DBA for quick mode
+    # (CT=F is covered as a roll-yield-only signal via ROLL_YIELD_PAIRS)
+    proxies = ["USO", "UNG", "DBA"] if args.quick else list(co1.COMMODITY_PROXIES)
 
     print(f"# H-004 inventory surprise + roll yield backtest", file=sys.stderr)
     print(f"# proxies={proxies} hold_days={HOLD_DAYS}", file=sys.stderr)
