@@ -449,7 +449,10 @@
       } catch (e) { return null; }
     }
     const oldData = await fetchJson('../ml_gatekeeper/data/active_picks.json');
-    const newData = await fetchJson('../ml_gatekeeper/data/active_picks_ab_new.json');
+    // 2026-05-19: active_picks_ab_new.json is never produced by any repo
+    // pipeline -> permanent 404. Dropped. The NEW sleeve degrades to "no
+    // data" until a real producer ships that file.
+    const newData = null;
     if (!Array.isArray(oldData) && !Array.isArray(newData)) {
       return; // No A/B data shipped yet
     }
@@ -505,12 +508,17 @@
             '<div class="enh-card-sub">avg score ' + (oldAvg != null ? oldAvg.toFixed(1) : '—') +
             ' &middot; A/B/C/D: ' + oldGrades.A + '/' + oldGrades.B + '/' + oldGrades.C + '/' + oldGrades.D +
             '</div></div>';
+    const newHasData = Array.isArray(newData);
     html += '<div class="enh-card">' +
             '<div class="enh-card-title">NEW sleeve (leakage-purged)</div>' +
-            '<div class="enh-card-value" style="color:' + (rollbackWarning ? '#ef4444' : '#22c55e') + '">' + newCount + '</div>' +
-            '<div class="enh-card-sub">avg score ' + (newAvg != null ? newAvg.toFixed(1) : '—') +
-            ' &middot; A/B/C/D: ' + newGrades.A + '/' + newGrades.B + '/' + newGrades.C + '/' + newGrades.D +
-            (rollbackWarning ? ' &middot; <strong style="color:#ef4444">ROLLBACK WARNING — 0 emissions this cycle</strong>' : '') +
+            '<div class="enh-card-value" style="color:' + (rollbackWarning ? '#ef4444' : '#22c55e') + '">' +
+            (newHasData ? newCount : '—') + '</div>' +
+            '<div class="enh-card-sub">' +
+            (newHasData
+              ? ('avg score ' + (newAvg != null ? newAvg.toFixed(1) : '—') +
+                 ' &middot; A/B/C/D: ' + newGrades.A + '/' + newGrades.B + '/' + newGrades.C + '/' + newGrades.D +
+                 (rollbackWarning ? ' &middot; <strong style="color:#ef4444">ROLLBACK WARNING — 0 emissions this cycle</strong>' : ''))
+              : 'A/B NEW sleeve: no data') +
             '</div></div>';
     // Score delta diagnostic
     if (oldAvg != null && newAvg != null) {
