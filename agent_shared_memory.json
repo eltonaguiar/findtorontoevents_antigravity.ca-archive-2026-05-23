@@ -2,7 +2,7 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-18T06:19:15Z",
+    "last_updated": "2026-05-19T06:46:11Z",
     "updated_by": "unknown"
   },
   "swarm": {
@@ -1093,6 +1093,17 @@
       "tags": [
         "pipeline",
         "protocol"
+      ]
+    },
+    {
+      "id": "88211805c3a0",
+      "lesson": "/audit dashboard 2026-05-19: 3 root-cause fixes on main. (1) b863dc392f7 FTP-deploy embedded Python syntax error (12sp/16sp mis-indent) so deploy step never ran -> stale dashboard + 6 resource 404s; fixed+verified live. (2) 5f036a205bc get_binance_circuit_breaker_status() returned open:True for any CI run (CI_GEO_BLOCK) -> safety verdict STOP -> M-049 gate rejects 100% of picks -> all 7 tiles active 0; CI geo-block now open:False. (3) 6a007ad0732 etf-bond-scanner.yml wrong bond commit path + chronic unmerged-files failure; fixed path + conflict-safe safe_push.sh. Open: active_raw snapshotted post-staleness-expiry in dashboard_generator.py:16841 -> non-crypto picks vanish; deferred (peer WIP).",
+      "context": "",
+      "learned_by": "unknown",
+      "learned_at": "2026-05-19T06:46:11Z",
+      "pc": "DESKTOP-081G9OH",
+      "tags": [
+        "pipeline"
       ]
     }
   ],
