@@ -264,7 +264,7 @@
       },
       "economic_prior": "At each 8h settlement, longs mechanically pay shorts (or vice versa). When positive funding is extreme, the mechanical payment creates a temporary sell wall as longs hedge, reduce, or close positions. Unlike funding-rate DIRECTIONAL (killed H-003) or funding-CARRY (killed), this is a TIMING hypothesis: the settlement time is FIXED and PUBLIC. The causal direction is regime-invariant: a 0.01% positive funding rate ALWAYS transfers 0.01% from longs to shorts at settlement. This is a friction-cost harvest, not a directional bet. The mechanism is bounded by its own constraint: if the effect were too predictable, arbitrageurs would front-run it, but the 30-60s system latency means front-running by THIS system is on the correct side (settle T+0 re-entry is not front-running).",
       "data_source": "Binance USDT-perp funding rate: fapi.binance.com/fapi/v1/fundingRate (free, no key, limit=1000 covers ~14 months). 8h OHLCV klines: fapi.binance.com/fapi/v1/klines. Settlement times: every 8h from epoch (00:00, 08:00, 16:00 UTC). All public, retail-accessible.",
-      "status": "NEAR_ADMISSIBLE",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-19",
       "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
       "distinction_from_killed": {
@@ -290,7 +290,8 @@
           -0.231,
           0.321
         ]
-      }
+      },
+      "kill_reason": "sign-flip: SHORT effs [0.547,-0.496,0.07,0.066], LONG effs [-0.626,0.138,-0.231,0.321] \u2014 both legs regime-dependent, not stable"
     },
     {
       "id": "H-036",
@@ -306,36 +307,106 @@
         "validation": "walk-forward WR gate: 3 consecutive 14-day windows with WR >= 0.56 and n >= 30 per window"
       },
       "economic_prior": "Physical inventory draws are supply shocks. EIA crude oil report is the single highest-impact weekly data release for crude markets. USO WR=59.9% on n=1066 real EIA trades in H-004 backtest establishes the prior.",
-      "status": "HARNESS_REJECTED",
+      "status": "TESTED_KILL",
       "registered_at": "2026-05-19",
       "data_sample_lock": "EIA WCESTUS1 2006-04-10 to 2026-05-08, USO price 2006-04-10 to 2026-05-18",
       "result": {
+        "tested_at": "2026-05-19",
         "verdict": "HARNESS_REJECTED",
-        "n_trades_clean": 1051,
-        "win_rate_gross": 0.461,
-        "gross_edge_bps": -32.14,
-        "net_edge_bps": -46.14,
-        "cost_survival_pct": 0.0,
-        "harness_windows": "0/7",
-        "all_window_wrs": [
-          0.493,
-          0.42,
-          0.513,
-          0.547,
-          0.407,
-          0.413,
-          0.433
-        ],
-        "data_source": "REAL EIA data (USO post-2006, n=1051 valid trades)",
-        "bug_discovered": "Stale-signal filter required \u2014 pre-USO stock dates mapped to inception day inflated H-004 USO to 59.9% WR (artifact)",
-        "honest_verdict": "No directional edge in crude oil EIA inventory draw/build direction signal (seasonal proxy) for 14-day holding period. WR=46.1% < 50% = anti-predictive if anything.",
-        "run_date": "2026-05-19",
-        "key_insight": "Seasonal proxy (same calendar week last year) is NOT a good consensus proxy for EIA crude oil. Markets fully price the EIA report on release day \u2014 14-day carry has no signal. Would need real analyst consensus (e.g., Reuters poll) to meaningfully measure surprise."
+        "wr": 0.461,
+        "n": 1051,
+        "windows_pass": 0,
+        "windows_total": 7,
+        "data": "REAL_EIA"
       },
       "implementation_file": "tools/h036_inventory_direction_gate.py",
       "notes": "H-004 discovered USO WR=59.9% but harness rejected on eff gate (categorical signal). This hypothesis uses WR gate instead. SEPARABLE from H-004: H-004 tests inventory+roll_yield BUNDLE; H-036 tests PURE inventory direction, no roll yield component, different test statistic.",
       "parent_hypothesis": "H-004",
-      "family_rule": "Max 5 families per COMMODITY \u2014 current: COT_positioning (H-001), inventory_surprise_roll_yield (H-004), inventory_direction_gate (H-036 = 3/5 slots used)"
+      "family_rule": "Max 5 families per COMMODITY \u2014 current: COT_positioning (H-001), inventory_surprise_roll_yield (H-004), inventory_direction_gate (H-036 = 3/5 slots used)",
+      "kill_reason": "HARNESS_REJECTED with real EIA data: WR=46.1% n=1051, 0/7 windows pass WR>=56%. Direction-only inventory signal is not a stable edge."
+    },
+    {
+      "id": "H-015",
+      "asset_class": "CRYPTO",
+      "family": "exchange_netflow_cross_sectional",
+      "description": "Exchange net-flow cross-sectional spread. Per major coin, netflow_z = strictly-past 30-day z-score of (exchange inflow - outflow). Each day rank ~10 majors by netflow_z: LONG the 2 with largest OUTFLOW (accumulation to cold storage), SHORT the 2 with largest INFLOW (distribution to exchanges = sell pressure). Market-neutral daily-rebalanced spread, NOT a market-timing bet.",
+      "test_statistic": "walk_forward eff on the per-day long-leg-minus-short-leg spread-return series via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Large coin transfers INTO spot exchanges precede selling; transfers OUT precede accumulation. CryptoQuant/Glassnode exchange-attributed wallet flow leads price by hours \u2014 genuine information asymmetry.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Requires CryptoQuant exchange-flow API (~$30-200/mo) \u2014 paid-data decision pending operator approval.",
+        "blocked_on": "operator paid-data approval (CryptoQuant ~$30-200/mo)"
+      }
+    },
+    {
+      "id": "H-016",
+      "asset_class": "EQUITY",
+      "family": "pead_intraday_anchored",
+      "description": "PEAD intraday-anchored: day d+1 after earnings at 09:45 ET, if first-15-min move overshot the gap, enter in the SUE direction at the reversal price; hold to close of d+3. SUE standardized by firm rolling surprise std (>=4 prior events). Act only on |SUE| >= 1.0. Materially different from killed H-010 (30-day daily holds).",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved-pick records, purged+embargoed",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "slippage_bps": 10
+      },
+      "economic_prior": "PEAD (Bernard & Thomas 1989) + first-15-min retail-driven open overshoot. H-010 killed the 30-day daily-bar version; 3-day intraday-anchored construction is the materially-different retry H-010 next_step required.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Requires 1-minute intraday equity bars \u2014 Polygon.io Stocks Starter ~$30/mo. Paid-data decision pending operator approval.",
+        "blocked_on": "operator paid-data approval (Polygon.io ~$30/mo)"
+      }
+    },
+    {
+      "id": "H-017",
+      "asset_class": "CRYPTO",
+      "family": "funding_settlement_liquidation_cascade",
+      "description": "Funding-settlement liquidation cascade. At each 8h perp funding settlement (00:00/08:00/16:00 UTC) fade mechanical price dislocation: entry at settlement+1min, exit at VWAP reversion or 30-min time stop. Condition: displacement > 1.5x recent realized vol AND funding magnitude in top quartile. NOT a funding-rate directional bet \u2014 fades a mechanical settlement-CLOCK liquidity event.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() on resolved-pick records, 14-day windows",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Perp funding settles every 8h at fixed UTC clock times; over-leveraged positions get squeezed; thin books at settlement minute overshoot then mean-revert. Mechanical forced-flow signal \u2014 not predictive, reactive.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-18",
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 BEFORE backtest. Free-data build (Binance klines + fundingRate) approved by operator 2026-05-18. tools/c3_funding_settlement_research.py to be run."
+      },
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY \u2014 no production wiring until harness clears."
+    },
+    {
+      "id": "H-018",
+      "asset_class": "CRYPTO",
+      "family": "sopr_realized_profit_cross_sectional_spread",
+      "description": "C-2 realized-profit cross-sectional spread. LONG 2 CRYPTO majors with highest SOPR-flush signal (capitulation). SHORT 2 with highest realized-profit inflow (sell pressure). Beta-neutral equal-dollar sizing. Signal: daily Glassnode realized_profit/realized_loss. Universe: BTC, ETH, SOL, BNB, XRP, ADA, AVAX, LINK.",
+      "test_statistic": "walk_forward eff = (mean_sopr_z|WON - mean_sopr_z|LOST) / pooled_sd, 14-day windows, edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "min_window_n": 80
+      },
+      "economic_prior": "SOPR > 1: coins moved at profit (sell pressure). SOPR < 1: capitulation bottom. Cross-sectional ranking isolates relative signal from beta. Academic: Checkmate (2021) Bitcoin SOPR revisited.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-18",
+      "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier ~$29/mo needed for 8-asset coverage. Operator decision required before build.",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
     }
   ],
   "fork2_new_signals": [
