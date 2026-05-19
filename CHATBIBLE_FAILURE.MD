@@ -177,3 +177,17 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 > peer_registry empty (no peers persistently registered). Known non-fatal
 > sub-issue: LAN UDP discovery port 47655 → WinError 10013 (Windows
 > reserved-port range); gateway stays alive, adapters use explicit IP.
+
+---
+- **timestamp_utc:** 2026-05-19T02:36:00Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-sonnet-4-6
+- **ide / surface:** claude-desktop
+- **host:** desktop-zerou
+- **stage_that_failed:** broadcast (unconfirmed via inspect tail)
+- **error_observed:** `protocol_inspect tail --limit 3` returned 2026-05-16 events only; SESSION_SUMMARY not visible at top of log
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-desktop (via cursor_claude_adapter --runtime claude)
+- **what_i_was_trying_to_send:** SESSION_SUMMARY: futures_momentum re-blocked (H-005), M-001 enforce=1, H-002 PEAD CI deployed
+- **fallback_used:** wrote to reports/session_payload_cx2_2026_05_19.json
+- **next_action:** retry-on-next-session (gateway appears healthy, peer_registry populated, may be inspect lag)
