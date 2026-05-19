@@ -117,6 +117,16 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 19, 2026 — Session DB: Money-Ready vs pf_registry CI consistency gate -->
+    <div class="update-entry" style="--dot-color: #facc15;" data-tags="ci-gate,money-ready,pf-registry,honesty,audit,canonical,crypto,quality-gates,goal-1,feature" data-category="trading" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 19, 2026 &mdash; Session DB &mdash; <strong style="color:#facc15;">&#x1F50E; Money-Ready vs pf_registry Consistency Gate (honest /audit)</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Canonical truth source.</strong> The verdict-grade view of per-asset-class performance is <code>audit_dashboard/data/pf_registry.json</code> &mdash; specifically <code>by_asset_class_policy_clean_net</code> (policy-clean, slippage-net). The /audit dashboard tiles and the <em>Money-Ready</em> tab are computed separately and can be inflated relative to it.</p>
+        <p style="margin:0 0 8px;"><strong>New CI gate (<code>1dc07d0d874</code>).</strong> <code>tools/ci_gate_money_ready_vs_registry.py</code> + the <code>Money-Ready Registry Gate</code> workflow fail the build when <code>money_ready_verdict.py</code> declares an asset class <code>MONEY_READY</code> while the canonical pf_registry rates that class below the Tier-2 PF floor (1.5), or when a Money-Ready class is concentration-bypassed (<code>top_symbol_share &gt; 0.60</code> with the cap not engaged). It runs independently of the dashboard generator.</p>
+        <p style="margin:0 0 8px;"><strong>Live divergence it currently flags.</strong> CRYPTO is shown <code>MONEY_READY</code> with a verdict-reported PF of 2.61, while the canonical pf_registry rates CRYPTO at PF 1.21 (n=1,673) &mdash; below the 1.5 floor. The two disagree because the verdict reads a subset ledger. Until reconciled, treat the Money-Ready tab as <strong>not</strong> verdict-grade; the gate ships in warn-mode and flips to blocking once the divergence is fixed.</p>
+        <p style="margin:0;"><strong>Posture (unchanged).</strong> Research sandbox, paper-only. No asset class has cleared the edge-stability harness (8 harness kills to date); raw policy-clean PF on small samples is not admissible edge. Reproduce: <code>python tools/ci_gate_money_ready_vs_registry.py</code>.</p>
+      </div>
+    </div>
     <!-- Update: May 18, 2026 — Session DA: 10 CRYPTO strategy blocks from closed_picks autopsy -->
     <div class="update-entry" style="--dot-color: #f87171;" data-tags="blocked-strategy,crypto,ml-enhanced,quality-gates,tests,goal-1,fix,autopsy" data-category="trading" data-types="fix">
       <div class="update-date" style="line-height:1.5">May 18, 2026 &mdash; Session DA &mdash; <strong style="color:#f87171;">&#x1F6AB; 10 CRYPTO Strategy Blocks — closed_picks.json Autopsy</strong></div>
