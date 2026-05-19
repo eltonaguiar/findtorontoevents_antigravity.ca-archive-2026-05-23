@@ -26,6 +26,10 @@ jobs:
           python-version: '3.12'
       - run: pip install numpy scipy
       - name: Generate money-ready snapshot
+        env:
+          # 2026-05-19 resolver step 3: enforce monotone-conservative shadow gates (downgrade-only).
+          MDD_GATE_ENFORCE: '1'
+          ML_ENHANCED_CRYPTO_QUARANTINE: '1'
         run: python tools/money_ready_snapshot.py
       - name: Commit snapshot + archive
         run: |

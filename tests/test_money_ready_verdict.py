@@ -361,3 +361,37 @@ class TestI3MddCvarGate:
         assert r["_mdd_cvar_gate_ok"] is False
         if r["verdict"] == "MONEY_READY":
             assert r["_mdd_cvar_recommend"] == "NOT_READY"
+
+    def test_enforce_mode_downgrades_money_ready_to_not_ready_when_mdd_fails(self):
+        """When MDD_GATE_ENFORCE=1 and the tail-risk gate fails, a verdict that
+        would otherwise be MONEY_READY must hard-downgrade to NOT_READY."""
+        from alpha_engine.money_ready_verdict import money_ready_verdict
+        import alpha_engine.money_ready_verdict as mrv
+        picks_win = _make_picks(n_won=40, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks_crash = _make_picks(n_won=0, n_lost=1, asset_class="COMMODITY", loss_pnl=-0.80)
+        picks_recover = _make_picks(n_won=60, n_lost=0, asset_class="COMMODITY", win_pnl=0.05)
+        picks = picks_win + picks_crash + picks_recover
+
+        def _run():
+            with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
+                with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
+                    with patch("alpha_engine.money_ready_verdict._load_blocked_symbols", return_value=set()):
+                        with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                            return money_ready_verdict()
+
+        # Shadow (default OFF): verdict unchanged, advisory stamped.
+        with patch.object(mrv, "_MDD_GATE_ENFORCE", False):
+            shadow = _run()["COMMODITY"]
+        assert shadow["_mdd_cvar_gate_ok"] is False
+
+        # Enforce ON: gate fails -> verdict hard-downgraded to NOT_READY.
+        with patch.object(mrv, "_MDD_GATE_ENFORCE", True):
+            enforced = _run()["COMMODITY"]
+        assert enforced["_mdd_cvar_gate_ok"] is False
+        if shadow["verdict"] == "MONEY_READY":
+            assert enforced["verdict"] == "NOT_READY"
+            # advisory suppressed in enforce mode (it only fires when OFF)
+            assert enforced["_mdd_cvar_recommend"] is None
+        else:
+            # gate didn't apply to a MONEY_READY verdict -> enforce is a no-op
+            assert enforced["verdict"] == shadow["verdict"]

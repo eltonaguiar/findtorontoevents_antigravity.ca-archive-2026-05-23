@@ -115,3 +115,130 @@ Vote counts across the 9 usable engines (deepseek twin counted once; pollination
 6. **EQUITY — upgrade the signal toward residual-momentum + PEAD.** Closest class to Tier-2; shift away from any short-horizon mean-reversion depressing PF. Sector/beta-neutral 12-1 momentum + earnings-revision overlay.
 7. **ETF — shrink; fold into the equity pipeline.** Stop running ETF as a duplicate equity-beta book. Keep only a genuine NAV-premium/discount arb if infra supports it.
 8. **Methodology fix (codex) — add class-level MDD to `asset_class_health` and stop using a flat `WR > 50%` gate.** A WR floor structurally penalizes valid trend/carry sleeves (commodity, FX, rates trend). Replace with a payoff-ratio-aware / expectancy-based gate, and certify tiers only when MDD is present.
+
+---
+
+## Open-Question Verdicts (2026-05-19, swarm-settled)
+
+The two methodology-gap open questions flagged by codex (see Dissents/outliers above)
+were settled by a 2-round multi-engine swarm — `deepseek` + `xai` (Grok) + `kilo`.
+Round 1 (`swarm_runs/open_q_gate_r1_2026_05_19/`) reached structural agreement;
+round 2 (`swarm_runs/open_q_gate_r2_2026_05_19/`) converged the two remaining
+quantitative points. Verdicts only — no production code was changed.
+
+Prompts: `tools/swarm/prompts/open_questions_gate_design_2026_05_19.md` (R1),
+`tools/swarm/prompts/open_questions_gate_design_r2_2026_05_19.md` (R2).
+
+### Q1 — Switch the money-ready / tier gate from flat `WR > 50%` to an EXPECTANCY-based gate?
+
+**Swarm consensus (3/3): YES.** The hard win-rate AND-term structurally under-ranks
+valid trend-following / carry sleeves that legitimately win < 50% of the time.
+COMMODITY (PF 1.78 / WR 46.9% / n=750) — a textbook healthy trend book — is currently
+blocked from `MONEY_READY` purely by the 55% default WR floor (`MIN_WR`), which is
+*stricter than any PERFORMANCE_CHARTER tier* (charter T2 = WR≥50%, T3 = WR≥45%).
+The fix replaces the hard WR floor with a net-of-cost expectancy gate plus a low WR
+*sanity* floor.
+
+**Current gate (the bug):** `alpha_engine/money_ready_verdict.py`, `_verdict()` —
+line 620 `wr_floor = MIN_WR_BY_CLASS.get(...)`, line 621 `wr_ok = wr >= wr_floor`,
+line 628 `if wr_ok and pf_ok and (dsr_ok or spa_ok) and (pbo_ok or spa_ok)`. WR is a
+hard AND-term: a sub-floor WR can never reach `MONEY_READY` regardless of PF.
+
+**Concrete formula / new gate predicate** (replaces the `wr_ok` term at line 628):
+
+```python
+# (a) low WR SANITY floor — soft, never zero, per-class
+WR_SANITY_FLOOR = {"COMMODITY": 0.40, "FOREX": 0.40, "FUTURES": 0.40,
+                   "EQUITY": 0.52, "CRYPTO": 0.50, "ETF": 0.50, "BOND": 0.50}
+wr_sanity_ok = wr >= WR_SANITY_FLOOR.get(asset_class.upper(), 0.45)
+
+# (b) net-of-cost expectancy HARD gate (same math as the existing
+#     shadow _expectancy_gate() at lines 650-673)
+slip = SLIPPAGE_BPS.get(asset_class.upper(), DEFAULT_SLIPPAGE_BPS) / 10000.0
+E = wr * (avg_win - slip) - (1 - wr) * (avg_loss + slip)
+expectancy_ok = E > 0          # SHIP threshold
+
+# new gate line 628:
+if wr_sanity_ok and pf_ok and expectancy_ok and (dsr_ok or spa_ok) and (pbo_ok or spa_ok):
+    return "MONEY_READY"
+```
+
+- **Expectancy threshold = `E > 0`** (strictly positive, net-of-round-trip-slippage).
+  2/3 engines (xai, deepseek) — the gate already requires `PF≥1.5` *and* DSR/SPA, so a
+  larger 0.5%-per-trade buffer is redundant and risks blocking valid low-vol books.
+- **Slippage:** net-of-cost using the per-class `SLIPPAGE_BPS` round-trip table that
+  `_expectancy_gate()` already uses (COMMODITY 12bp, CRYPTO 15bp, FOREX 5bp, ...).
+- **WR is NOT dropped** — demoted from hard gate to a ~40% per-class *sanity* floor
+  (trend/carry classes) so a pathological 2%-WR book still can't sneak through.
+
+**Verification (round 2):** PF mathematically pins the payoff ratio
+`avg_win/avg_loss = PF*(1-WR)/WR`. For COMMODITY = `1.78*0.531/0.469 = 2.02`. With
+avg_loss in 1.0–2.0%: **E ≈ +0.29% to +0.71% → COMMODITY PASSES.** FOREX
+(PF 0.27 → ratio 0.31, inverted payoff): **E ≈ −0.71% → FOREX correctly BLOCKED**
+(now on the *right* reason — PF/expectancy, not WR). The gate is correct.
+
+**Target for the change:** `alpha_engine/money_ready_verdict.py` — `_verdict()`
+(line 628 predicate) + `CLASS_WR_FLOORS` (line 169, add COMMODITY/FOREX/FUTURES at
+0.40). Promote the existing shadow `_expectancy_gate()` (lines 650-673) /
+`_SLIPPAGE_GATE_ENABLED` path from warning-only to a hard AND-term.
+
+**Dissent (recorded):** `kilo` argued `E ≥ 0.005` (0.5%/trade) as an
+estimation-noise buffer. Defensible but minority (1/3); and moot for the case at
+hand — COMMODITY clears 0.5% anyway. Recommendation: ship `E > 0`; the 0.5% buffer
+is available as an optional hardening if a 30-day shadow shows a borderline class
+oscillating around zero.
+
+**Recommended implementation step:** open a single PR against
+`alpha_engine/money_ready_verdict.py` that (1) adds the per-class WR sanity floor,
+(2) makes `E > 0` net-of-slippage a hard AND-term in `_verdict()`, (3) keeps the `wr`
+value stamped in the verdict JSON for transparency. Add a regression test asserting
+COMMODITY(PF 1.78/WR 46.9%) → `MONEY_READY`-eligible on expectancy and FOREX(PF 0.27)
+→ blocked. Add a PERFORMANCE_CHARTER §2 footnote: the class-level money-ready gate
+uses a 40% WR sanity floor (vs the 50% strategy-tier floor) — intentional, documented.
+
+### Q2 — Where should class-level MDD be computed and stored?
+
+**Swarm consensus (3/3): compute MDD in `tools/build_pf_registry.py` and persist it
+into `pf_registry.json`.** `pf_registry.json::by_asset_class_policy_clean_net` is
+already the canonical single source of truth for per-class PF/WR (it is what
+`money_ready_verdict.py` reads via `_load_dashboard_health()`). MDD belongs there as
+the third tier-certification leg so a sleeve can be certified on PF + WR + MDD
+together. Note: `money_ready_verdict.py` *already* computes per-class MDD ephemerally
+(`_rolling_mdd()` line 680, `_mdd_cvar_gate()` line 702) but never persists it, and
+neither `pf_registry.json` nor `dashboard_data.json::asset_class_health` carries it.
+
+**Concrete key + definition:**
+- **Key name:** `max_drawdown_pct` (matches the existing convention in
+  `dashboard_generator._classify_tier()`; avoids the per-strategy `max_drawdown`
+  key already used elsewhere in that file).
+- **Definition (matches PERFORMANCE_CHARTER §6):** max peak-to-trough drawdown on the
+  per-class cumulative **NET-return** equity curve — `equity_0 = 1.0`,
+  `equity_n = equity_{n-1} * (1 + net_pnl_pct_n)`, `DD_n = (peak - equity_n)/peak`,
+  `max_drawdown_pct = max(DD_n)`. Stored as a **fraction** (0.20 = 20%). Tier
+  thresholds: T1 ≤ 0.10, T2 ≤ 0.20, T3 ≤ 0.25.
+- **Critical:** computed from the SAME net per-pick series that produces the row's
+  PF/WR (`aggregate(..., net=True)` path) — using gross would inflate MDD via
+  COMMODITY spot-flicker artifacts and break row self-consistency.
+
+**Target for the change:** `tools/build_pf_registry.py` — add a per-class net-return
+accumulator inside `aggregate()` (~line 492), a module-scope `_rolling_mdd()` helper
+(copy the algorithm from `money_ready_verdict._rolling_mdd()` so the two stay
+identical), and in `main()` (~line 562-566, after the `kept_policy net=True`
+aggregation) attach `row["max_drawdown_pct"]` to every
+`by_asset_class_policy_clean_net` row. Downstream:
+`audit_trail/dashboard_generator.py::_registry_backed_ac_breakdown()` (~line 5574)
+passes the key through to `asset_class_health` so `dashboard_data.json` inherits it.
+`money_ready_verdict._mdd_cvar_gate()` should prefer the persisted registry value
+with a recompute fallback (backward compatible with old registry files).
+
+**Dissent (recorded):** minor — `pf_registry.json` is cron-refreshed so the persisted
+MDD is only as fresh as the last build (same staleness profile as PF/WR; acceptable).
+Both `_rolling_mdd()` copies should be consolidated into a shared
+`tools/mdd_calculator.py` in a later refactor — out of scope for the immediate fix.
+
+**Recommended implementation step:** one PR against `tools/build_pf_registry.py`
+adding `max_drawdown_pct` to the canonical class rows, plus the
+`dashboard_generator` pass-through, plus a `tools/ci_gate_*` assertion that every
+`by_asset_class_policy_clean_net` row carries `max_drawdown_pct`. Once persisted, the
+charter §2 tier table can finally be evaluated on PF + WR + MDD together — and
+no class should be promoted past Tier 3 with a `null` MDD.

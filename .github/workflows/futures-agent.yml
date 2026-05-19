@@ -146,6 +146,26 @@ jobs:
           print(f"Raw picks       : {len(picks)}")
           print(f"Quality picks   : {len(quality)}")
           print(f"Performance note: {perf_note}")
+
+          # ── fail-loud 0-signal guard ──────────────────────────────────────
+          # Data fetch already validated above (>=50% symbol load or ::error::
+          # + exit 1). Here the fetch was healthy, so a quality==0 result is a
+          # genuine no-signal / too-strict-curation outcome — surface it as a
+          # ::warning:: so the green workflow status stops hiding near-zero
+          # futures pick volume. Mirrors etf_scanner.py / bond_scanner.py.
+          # NOTE: this does NOT decide whether to relax thresholds or build a
+          # new scanner — that is operator-gated. It only makes the silence loud.
+          if len(quality) == 0:
+              if len(picks) == 0:
+                  print(f"::warning::FUTURES emitter produced 0 raw signals on healthy "
+                        f"data ({_n_loaded}/{_n_req} symbols loaded) — genuine no-signal "
+                        f"market across all 4 strategies; FUTURES pick volume is zero")
+              else:
+                  print(f"::warning::FUTURES emitter produced 0 QUALITY picks from "
+                        f"{len(picks)} raw on healthy data ({_n_loaded}/{_n_req} symbols "
+                        f"loaded) — all raw picks rejected by curation gate "
+                        f"(confidence>=0.50 AND risk_reward>=1.15 AND elite_score>="
+                        f"{_elite_floor:g}); FUTURES pick volume is zero")
           EOF
 
       - name: Commit results

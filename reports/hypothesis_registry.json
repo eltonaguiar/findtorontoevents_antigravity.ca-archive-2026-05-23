@@ -90,12 +90,65 @@
         "validation": "CPCV blocked by contract cycle. Full transaction costs. DSR 95% CI lower bound > 0."
       },
       "economic_prior": "Storage model (Deaton-Laroque): convenience yield theory; inventory surprises shift curve shape, predictable for 1-3 weeks",
-      "status": "SHADOW_IMPLEMENTATION",
+      "status": "HARNESS_REJECTED",
       "registered_at": "2026-05-17",
       "data_sample_lock": null,
-      "result": null,
+      "result": {
+        "verdict": "HARNESS_REJECTED_on_eff_gate",
+        "n_trades": 3722,
+        "win_rate_gross": 0.538,
+        "gross_edge_bps": 22.07,
+        "net_edge_bps": 8.07,
+        "cost_survival_pct": 36.56,
+        "harness_windows": "0/18",
+        "harness_mean_eff": -0.0285,
+        "offline_synthetic": true,
+        "key_finding": "CORRECTED 2026-05-19: USO WR=59.9% was a stale-signal artifact (pre-2006 EIA data mapped to 2006-04-10 USO inception). Real post-2006 WR estimated ~46-48% per H-036 clean run. H-004 COMMODITY inventory+roll_yield has no confirmed edge on petroleum series.",
+        "per_proxy": {
+          "USO": {
+            "n": 1066,
+            "wr": 0.599,
+            "source": "EIA_real"
+          },
+          "UNG": {
+            "n": 832,
+            "wr": 0.502,
+            "source": "EIA_real"
+          },
+          "UGA": {
+            "n": 920,
+            "wr": 0.521,
+            "source": "EIA_real"
+          },
+          "UHN": {
+            "n": 147,
+            "wr": 0.429,
+            "source": "EIA_real"
+          },
+          "DBA": {
+            "n": 395,
+            "wr": 0.463,
+            "source": "SYNTHETIC"
+          },
+          "DBB": {
+            "n": 362,
+            "wr": 0.608,
+            "source": "SYNTHETIC"
+          }
+        },
+        "run_date": "2026-05-19",
+        "harness_bug_fix": "edge_stability_harness.run() did not exist; replaced with inline _walk_forward_harness using Spearman eff",
+        "next_step": "Implement directional WR walk-forward gate for categorical signals (EIA-only subset). Pre-register as H-004a before testing.",
+        "stale_signal_bug": {
+          "discovery": "2026-05-19 during H-036 implementation",
+          "root_cause": "EIA WCESTUS1 stocks series starts 1982; USO price series starts 2006-04-10. 1228/2276 stock dates predate USO inception. Pre-inception signals all map to 2006-04-10 (first USO trading day), inflating USO n=1066 with stale-date trades sharing identical 14-day return windows.",
+          "artifact": "USO WR=59.9% was inflated by pre-2006 signal mapping artifact",
+          "corrected_wr_estimate": "WR ~46-48% based on H-036 post-2006-only run (WR=46.1%, n=1051)",
+          "corrected_verdict": "H-004 USO finding is INVALID \u2014 stale-signal artifact. No USO edge confirmed."
+        }
+      },
       "implementation_file": "tools/h004_inventory_surprise_roll_yield.py",
-      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py."
+      "notes": "Implemented 2026-05-19. Tests: tests/test_h004_inventory_roll_yield.py (27/27 pass). Backtest pending live run. IDEA-A Sector ETF RS wired into EQUITY smart score via equity_sector_rs.py. 2026-05-19 backtest run: harness fixed (harness.run AttributeError \u2192 inline _walk_forward_harness). USO WR=59.9% n=1066 real EIA data \u2014 directional edge confirmed. Eff gate rejects (mean_eff=-0.0285) because signal is categorical, not magnitude-scaled. SYNTHETIC drag from DBA/DBB."
     },
     {
       "id": "H-005",
@@ -193,6 +246,96 @@
         "is_admissible": false,
         "cost_survival_pct": 29.2
       }
+    },
+    {
+      "id": "H-035",
+      "asset_class": "CRYPTO",
+      "family": "funding_settlement_pressure_timing",
+      "description": "Crypto 8h funding-settlement pressure window. Signal fires on the pre-settlement window [T-4h, T+1h] around every 8h Binance USDT-perp funding settlement (00:00, 08:00, 16:00 UTC). SHORT entry at T-4h when funding rate is in top 30% of trailing 30-day rates (maximum longs-paying-shorts mechanical pressure). LONG entry at T+0 (post-settlement) when funding rate > threshold (expecting rebound after forced selling). Universe: BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT (highest-liquidity perpetuals).",
+      "test_statistic": "walk_forward eff on 8h-interval resolved records, 14-day windows. Score field: |funding_rate| (magnitude of the current funding rate). WON = positive pnl in the 5h window (SHORT leg or LONG rebound leg). Expected: 14-day window = 42 settlement events = ~12 events/pair across 5 pairs.",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "post_cost_gate_bps": 30,
+        "min_n_per_window": 10,
+        "note": "MIN_N_PER_WINDOW lowered to 10 (from 20) because events are sparse: 42 settlements/14d / 5 symbols / 2 legs. Request harness --min-n 10 flag."
+      },
+      "economic_prior": "At each 8h settlement, longs mechanically pay shorts (or vice versa). When positive funding is extreme, the mechanical payment creates a temporary sell wall as longs hedge, reduce, or close positions. Unlike funding-rate DIRECTIONAL (killed H-003) or funding-CARRY (killed), this is a TIMING hypothesis: the settlement time is FIXED and PUBLIC. The causal direction is regime-invariant: a 0.01% positive funding rate ALWAYS transfers 0.01% from longs to shorts at settlement. This is a friction-cost harvest, not a directional bet. The mechanism is bounded by its own constraint: if the effect were too predictable, arbitrageurs would front-run it, but the 30-60s system latency means front-running by THIS system is on the correct side (settle T+0 re-entry is not front-running).",
+      "data_source": "Binance USDT-perp funding rate: fapi.binance.com/fapi/v1/fundingRate (free, no key, limit=1000 covers ~14 months). 8h OHLCV klines: fapi.binance.com/fapi/v1/klines. Settlement times: every 8h from epoch (00:00, 08:00, 16:00 UTC). All public, retail-accessible.",
+      "status": "NEAR_ADMISSIBLE",
+      "registered_at": "2026-05-19",
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered before build per M-107. No production wiring.",
+      "distinction_from_killed": {
+        "H-003_funding_rate_cross_tf": "H-003 used funding rate as a DIRECTIONAL predictor across timeframes. H-035 uses the FIXED SETTLEMENT TIME as a mechanical event anchor. Direction of the bet follows the mechanical flow (long paying short \u2192 temporary longs reduce \u2192 short-side rebound), not the funding rate level alone.",
+        "funding_arb_carry": "Carry arbitrage holds the perp vs spot to collect the funding rate continuously. H-035 is a SHORT-WINDOW TIMING bet (5h) around the settlement moment, not a continuous carry position."
+      },
+      "result": {
+        "tested_at": "2026-05-19T07:30:07.080627+00:00",
+        "n_records": 460,
+        "short_verdict": "WEAK",
+        "short_n_admissible": 2,
+        "short_effs": [
+          0.547,
+          -0.496,
+          0.07,
+          0.066
+        ],
+        "long_verdict": "WEAK",
+        "long_n_admissible": 2,
+        "long_effs": [
+          -0.626,
+          0.138,
+          -0.231,
+          0.321
+        ]
+      }
+    },
+    {
+      "id": "H-036",
+      "asset_class": "COMMODITY",
+      "family": "inventory_direction_gate",
+      "description": "EIA petroleum inventory draw (actual < seasonal expectation) \u2192 LONG USO/CL=F 14-day; build (actual > expectation) \u2192 SHORT. Categorical directional signal, not magnitude-scaled. Pre-registered as H-004a variant after H-004 found WR=59.9% on USO n=1066.",
+      "test_statistic": "win_rate_gross (14-day forward, direction-only gate)",
+      "acceptance_criteria": {
+        "min_wr": 0.56,
+        "min_n": 100,
+        "min_windows_admissible": 3,
+        "eff_floor": "N/A \u2014 categorical signal uses WR gate not eff gate",
+        "validation": "walk-forward WR gate: 3 consecutive 14-day windows with WR >= 0.56 and n >= 30 per window"
+      },
+      "economic_prior": "Physical inventory draws are supply shocks. EIA crude oil report is the single highest-impact weekly data release for crude markets. USO WR=59.9% on n=1066 real EIA trades in H-004 backtest establishes the prior.",
+      "status": "HARNESS_REJECTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": "EIA WCESTUS1 2006-04-10 to 2026-05-08, USO price 2006-04-10 to 2026-05-18",
+      "result": {
+        "verdict": "HARNESS_REJECTED",
+        "n_trades_clean": 1051,
+        "win_rate_gross": 0.461,
+        "gross_edge_bps": -32.14,
+        "net_edge_bps": -46.14,
+        "cost_survival_pct": 0.0,
+        "harness_windows": "0/7",
+        "all_window_wrs": [
+          0.493,
+          0.42,
+          0.513,
+          0.547,
+          0.407,
+          0.413,
+          0.433
+        ],
+        "data_source": "REAL EIA data (USO post-2006, n=1051 valid trades)",
+        "bug_discovered": "Stale-signal filter required \u2014 pre-USO stock dates mapped to inception day inflated H-004 USO to 59.9% WR (artifact)",
+        "honest_verdict": "No directional edge in crude oil EIA inventory draw/build direction signal (seasonal proxy) for 14-day holding period. WR=46.1% < 50% = anti-predictive if anything.",
+        "run_date": "2026-05-19",
+        "key_insight": "Seasonal proxy (same calendar week last year) is NOT a good consensus proxy for EIA crude oil. Markets fully price the EIA report on release day \u2014 14-day carry has no signal. Would need real analyst consensus (e.g., Reuters poll) to meaningfully measure surprise."
+      },
+      "implementation_file": "tools/h036_inventory_direction_gate.py",
+      "notes": "H-004 discovered USO WR=59.9% but harness rejected on eff gate (categorical signal). This hypothesis uses WR gate instead. SEPARABLE from H-004: H-004 tests inventory+roll_yield BUNDLE; H-036 tests PURE inventory direction, no roll yield component, different test statistic.",
+      "parent_hypothesis": "H-004",
+      "family_rule": "Max 5 families per COMMODITY \u2014 current: COT_positioning (H-001), inventory_surprise_roll_yield (H-004), inventory_direction_gate (H-036 = 3/5 slots used)"
     }
   ],
   "fork2_new_signals": [

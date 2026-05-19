@@ -383,6 +383,12 @@ def deploy_audit_dashboard(ftp: ftplib.FTP, main_remote_base: str) -> int:
     if data_dir.is_dir():
         for data_file in (
             "dashboard_data.json",
+            # pf_registry.json is the CANONICAL policy-clean-net per-class view.
+            # template.html `#pf-registry-banner` fetches it directly so the
+            # honest (deduped, net-of-slippage) PF/WR is always visible even
+            # when asset_class_health is inflated. Without this upload the
+            # banner 404s on the live site. (Issue #1221, 2026-05-19.)
+            "pf_registry.json",
             "hyrotrader_picks.json",
             "hyrotrader_journal.json",
             "hyro_live_strategies.json",

@@ -28,6 +28,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CLOSED_PATH = REPO_ROOT / "alpha_engine" / "data" / "closed_picks.json"
 OUTPUT_PATH = REPO_ROOT / "reports" / "walk_forward_eff_stability.json"
 
+# Additional ledger files whose closed picks are not merged into closed_picks.json.
+# Each entry is read, deduped by 'id', and merged into the pool for the harness.
+EXTRA_LEDGER_PATHS: list[Path] = [
+    REPO_ROOT / "alpha_engine" / "data" / "closed_picks_fast.json",
+    REPO_ROOT / "alpha_engine" / "data" / "augmented_training.json",
+]
+
 # Admissibility thresholds
 WINDOW_DAYS: int = 14
 MIN_WINDOWS: int = 3
@@ -221,10 +228,40 @@ def run_harness(
     }
 
 
-def load_picks(path: Path = CLOSED_PATH) -> list[dict]:
+def _read_json_picks(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("picks", "closed_picks", "data"):
+            if isinstance(data.get(key), list):
+                return data[key]
+        # fallback: first list value
+        for v in data.values():
+            if isinstance(v, list):
+                return v
+    return []
+
+
+def load_picks(path: Path = CLOSED_PATH) -> list[dict]:
+    picks = _read_json_picks(path)
+    seen_ids: set[str] = {p.get("id", "") for p in picks if p.get("id")}
+    extra_count = 0
+    for extra_path in EXTRA_LEDGER_PATHS:
+        for pick in _read_json_picks(extra_path):
+            pid = pick.get("id", "")
+            if pid and pid in seen_ids:
+                continue
+            picks.append(pick)
+            if pid:
+                seen_ids.add(pid)
+            extra_count += 1
+    if extra_count:
+        print(f"[harness] merged {extra_count} extra picks from {len(EXTRA_LEDGER_PATHS)} ledger files "
+              f"(total pool: {len(picks)})", file=sys.stderr)
+    return picks
 
 
 def print_report(result: dict) -> None:
@@ -265,7 +302,11 @@ def main() -> None:
     parser.add_argument("--floor", type=float, default=EFF_FLOOR, help="Eff floor for admissibility")
     parser.add_argument("--json", action="store_true", help="Output JSON")
     parser.add_argument("--out", type=str, default=str(OUTPUT_PATH), help="Output path for JSON")
+    parser.add_argument("--ledger", nargs="*", help="Extra ledger JSON file paths to merge (in addition to EXTRA_LEDGER_PATHS)")
     args = parser.parse_args()
+
+    if args.ledger:
+        EXTRA_LEDGER_PATHS.extend(Path(p) for p in args.ledger)
 
     picks = load_picks()
     if not picks:
