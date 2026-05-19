@@ -649,18 +649,30 @@ def main():
             pp.get("n", "-"),
         ))
 
-    # COMMODITY multi_asset_cot / CT=F sanity check (signal-level, per report)
+    # COMMODITY COT / CT=F sanity check (signal-level, per report)
+    # Strategy names in local data: cot_positioning, cftc_cot_commercial_signal
+    _COT_STRATS = {"cot_positioning", "cftc_cot_commercial_signal", "multi_asset_cot"}
     print()
-    for r in css:
-        if (r["asset_class"] == "COMMODITY"
-                and r["strategy"] == "multi_asset_cot"
-                and r["symbol"] == "CT=F"):
-            print("  SANITY (COMMODITY/multi_asset_cot/CT=F): deduped PF=%s WR=%s "
+    ctf_rows = [r for r in css
+                if r["asset_class"] == "COMMODITY"
+                and r["strategy"] in _COT_STRATS
+                and r.get("symbol") == "CT=F"]
+    if ctf_rows:
+        for r in ctf_rows:
+            print("  SANITY (COMMODITY/%s/CT=F): deduped PF=%s WR=%s "
                   "n=%d (report expects PF~4.69, WR~77.5%%, n~40)" % (
-                      r.get("profit_factor"), r.get("win_rate_pct"), r["n"]))
-            break
+                      r["strategy"], r.get("profit_factor"), r.get("win_rate_pct"), r["n"]))
     else:
-        print("  SANITY: COMMODITY/multi_asset_cot/CT=F not found in registry.")
+        # Aggregate across all COT strategy names for CT=F
+        ctf_all = [r for r in css
+                   if r["asset_class"] == "COMMODITY" and r.get("symbol") == "CT=F"]
+        if ctf_all:
+            strats = [r["strategy"] for r in ctf_all]
+            print("  SANITY (COMMODITY/CT=F): found under strategy=%s; "
+                  "no row with strategy in %s" % (strats, sorted(_COT_STRATS)))
+        else:
+            print("  SANITY: COMMODITY/CT=F not found in deduped registry "
+                  "(likely all excluded or not yet in local closed_picks.json).")
 
     return 0
 

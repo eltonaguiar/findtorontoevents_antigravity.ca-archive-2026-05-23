@@ -151,6 +151,15 @@ CACHE = ROOT / "tools" / "cache" / "co1_commodity_inventory_surprise_cache.json"
 EIA_API_KEY = os.environ.get("EIA_API_KEY", "").strip()
 EIA_BASE = "https://api.eia.gov/v2"
 
+# Alpha Vantage free API key — commodity price series (COPPER n=555 monthly).
+# Register free at alphavantage.co. Read from env; never hard-code.
+ALPHAVANTAGE_API_KEY = os.environ.get("ALPHAVANTAGE_API_KEY", "").strip()
+ALPHAVANTAGE_BASE = "https://www.alphavantage.co/query"
+
+# FRED free API key — monthly commodity prices (PCOPPUSDM, PZINCUSDM).
+FRED_API_KEY = os.environ.get("FRED_API_KEY", "").strip()
+FRED_BASE = "https://api.stlouisfed.org/fred/series/observations"
+
 # Commodity proxies — each maps an inventory series to a free price proxy.
 # CO-1's proposal explicitly says: trade the slower-adjusting ETF (USO/UNG/DBA)
 # and use the 5-day drift, not the report-day spike.
@@ -261,6 +270,96 @@ def fetch_eia_weekly_stocks(route: str, series_id: str) -> dict:
     return out
 
 
+def fetch_alphavantage_base_metals(function: str = "COPPER") -> dict:
+    """Fetch monthly global commodity price from Alpha Vantage (free tier).
+
+    LME direct warehouse data requires login/subscription; Alpha Vantage
+    COPPER (n=555 monthly from IMF) serves as a price-momentum proxy for DBB.
+    Falling copper price → supply surplus → inventory building → bearish DBB.
+    Returns {iso_month_date: price_usd_per_mt}.
+
+    Alpha Vantage free key: set ALPHAVANTAGE_API_KEY env var.
+    Available functions: COPPER (confirmed), ALUMINUM/ZINC (empty as of 2026-05).
+    """
+    if not ALPHAVANTAGE_API_KEY:
+        return {}
+    url = (f"{ALPHAVANTAGE_BASE}?function={function}"
+           f"&apikey={ALPHAVANTAGE_API_KEY}")
+    payload = _http_json(url, timeout=15)
+    if not isinstance(payload, dict):
+        return {}
+    rows = payload.get("data", [])
+    out: dict[str, float] = {}
+    for row in rows:
+        try:
+            date = str(row.get("date", ""))[:10]
+            val = float(row.get("value") or 0)
+            if date and val > 0:
+                out[date] = val
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def fetch_fred_monthly(series_id: str) -> dict:
+    """Fetch a monthly FRED series using FRED_API_KEY. Returns {iso_date: value}."""
+    if not FRED_API_KEY:
+        return {}
+    url = (f"{FRED_BASE}?series_id={series_id}"
+           f"&observation_start=2010-01-01&api_key={FRED_API_KEY}"
+           f"&file_type=json&limit=300")
+    payload = _http_json(url, timeout=10)
+    if not isinstance(payload, dict):
+        return {}
+    out: dict[str, float] = {}
+    for obs in payload.get("observations", []):
+        try:
+            date = str(obs.get("date", ""))[:10]
+            val_str = obs.get("value", ".")
+            if val_str != "." and date:
+                out[date] = float(val_str)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def fetch_usda_fas_psd(commodity_code: str = "corn") -> dict:
+    """Fetch crop ending-stocks from USDA FAS PSD API v1 (free, no key).
+
+    Endpoint discovered via swarm D-001 eval 2026-05-19 (inception engine).
+    Returns {iso_week_date: ending_stocks_1000_mt}. Falls back to {} on any
+    error so the caller degrades to synthetic/UNTESTED — never a fake pass.
+
+    Reference: https://apps.fas.usda.gov/psdonline/app/index.html#/app/aboutApi
+    """
+    # Commodity codes: corn=0440000, wheat=0410000, soybeans=2222000, sugar=0611000
+    _COMMODITY_CODES: dict[str, str] = {
+        "corn": "0440000",
+        "wheat": "0410000",
+        "soybeans": "2222000",
+        "sugar": "0611000",
+    }
+    code = _COMMODITY_CODES.get(commodity_code.lower(), commodity_code)
+    url = (
+        f"https://apps.fas.usda.gov/psdonline/api/v1/psd/commodity/{code}"
+        "?frequency=annual&attributes=endingStocks&format=json"
+    )
+    payload = _http_json(url, timeout=20)
+    if not isinstance(payload, list):
+        return {}
+    out: dict[str, float] = {}
+    for row in payload:
+        try:
+            year = int(row.get("marketYear", 0))
+            val = float(row.get("endingStocks", 0) or 0)
+            if year >= 2015 and val > 0:
+                # Use Oct 1 as the annual reference date (northern hemisphere crop year start)
+                out[f"{year}-10-01"] = val
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
 def fetch_price_series(ticker: str) -> dict:
     """Fetch a free daily close series for one commodity proxy via yfinance."""
     price: dict[str, float] = {}
@@ -336,15 +435,42 @@ def load_market_data(proxies: list[str], refresh: bool) -> dict:
     for t in proxies:
         spec = COMMODITY_PROXIES[t]
         print(f"# fetching {t} ({spec['label']}) ...", file=sys.stderr)
-        stocks = fetch_eia_weekly_stocks(spec["eia_route"], spec["eia_series_id"])
+        data_class = spec.get("data_class", "petroleum")
+        if data_class == "usda":
+            # USDA FAS PSD annual crop ending-stocks (free, no key required).
+            # Annual granularity → fewer than 60 obs is expected; threshold relaxed.
+            stocks = fetch_usda_fas_psd("corn")
+            if not stocks:
+                stocks = fetch_usda_fas_psd("wheat")  # fallback crop
+        elif data_class == "lme":
+            # LME direct warehouse data requires login/paid tier.
+            # Alpha Vantage COPPER monthly (n=555) is the best free proxy:
+            # copper price momentum → supply surplus/deficit signal for DBB.
+            # FRED PCOPPUSDM (n=135) as secondary fallback.
+            stocks = fetch_alphavantage_base_metals("COPPER")
+            if not stocks:
+                stocks = fetch_fred_monthly("PCOPPUSDM")
+        else:
+            stocks = fetch_eia_weekly_stocks(spec["eia_route"], spec["eia_series_id"])
         price = fetch_price_series(t)
-        # CO-1 needs a dense weekly inventory tape + a daily price grid. EIA
-        # petroleum/natgas are weekly (free); USDA/LME require a curated parser
-        # not wired here. When the real tape is unavailable the run is honestly
-        # UNTESTED — fall back to a labelled synthetic.
-        if len(stocks) < 60 or len(price) < 200:
-            reason = ("EIA series unavailable" if spec["eia_series_id"]
-                      else f"{spec['data_class'].upper()} free parser not wired")
+        # CO-1 needs a dense inventory tape + a daily price grid. EIA is weekly;
+        # USDA FAS PSD is annual (lower bar: ≥8 years of data = ≥8 obs).
+        # LME warehouse data not yet wired → synthetic for DBB.
+        if data_class == "usda":
+            min_stocks = 8   # annual FAS PSD: 8+ years required
+        elif data_class == "lme":
+            min_stocks = 60  # monthly Alpha Vantage: 5+ years required
+        else:
+            min_stocks = 60  # EIA weekly: 60+ weekly obs required
+        if len(stocks) < min_stocks or len(price) < 200:
+            if data_class == "lme":
+                reason = "LME warehouse parser not yet wired (see tools/co1 TODO)"
+            elif data_class == "usda" and not stocks:
+                reason = "USDA FAS PSD API returned empty (check endpoint/network)"
+            elif spec["eia_series_id"]:
+                reason = "EIA series unavailable"
+            else:
+                reason = f"{data_class.upper()} parser unavailable"
             print(f"#   {t}: {reason} -> synthetic fallback "
                   f"(verdict will be UNTESTED)", file=sys.stderr)
             syn = _synthetic_series(t)
