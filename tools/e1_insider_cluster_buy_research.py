@@ -103,10 +103,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -169,6 +171,16 @@ def _http_json(url: str, timeout: int = 30, ua: str = "e1-research/1.0"):
         return None
 
 
+def _http_text(url: str, timeout: int = 15, ua: str = "e1-research/1.0") -> str | None:
+    """GET text (HTML/XML) with a descriptive UA; return content string or None."""
+    req = urllib.request.Request(url, headers={"User-Agent": ua})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
+            return r.read().decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _ticker_to_cik() -> dict:
     """Map ticker -> zero-padded CIK via the free SEC company_tickers.json."""
     out: dict[str, str] = {}
@@ -179,6 +191,102 @@ def _ticker_to_cik() -> dict:
             if isinstance(rec, dict) and rec.get("ticker") and rec.get("cik_str"):
                 out[str(rec["ticker"]).upper()] = str(rec["cik_str"]).zfill(10)
     return out
+
+
+def _parse_form4_xml(xml: str, filing_date: str) -> list[dict]:
+    """Extract code-P non-derivative transactions from one Form 4 ownership XML.
+
+    Returns [{filing_date, txn_date, insider, shares, price, usd}, ...].
+    Returns [] on any parse error (caller degrades gracefully).
+    """
+    results: list[dict] = []
+    try:
+        root = ET.fromstring(xml.encode("utf-8", "replace"))
+    except ET.ParseError:
+        return results
+
+    insider = ""
+    for ro in root.findall(".//reportingOwner"):
+        name_el = ro.find(".//rptOwnerName")
+        if name_el is not None and name_el.text:
+            insider = name_el.text.strip()
+            break
+
+    for txn in root.findall(".//nonDerivativeTransaction"):
+        code_el = txn.find(".//transactionCode")
+        if code_el is None or (code_el.text or "").strip().upper() != "P":
+            continue
+        txn_date = filing_date
+        date_el = txn.find(".//transactionDate/value")
+        if date_el is not None and date_el.text:
+            txn_date = date_el.text.strip()[:10]
+        shares = 0.0
+        shares_el = txn.find(".//transactionShares/value")
+        if shares_el is not None and shares_el.text:
+            try:
+                shares = float(shares_el.text.strip().replace(",", ""))
+            except ValueError:
+                pass
+        price = 0.0
+        price_el = txn.find(".//transactionPricePerShare/value")
+        if price_el is not None and price_el.text:
+            try:
+                price = float(price_el.text.strip().replace(",", ""))
+            except ValueError:
+                pass
+        results.append({
+            "filing_date": filing_date,
+            "txn_date": txn_date,
+            "insider": insider,
+            "shares": shares,
+            "price": price,
+            "usd": round(shares * price, 2),
+        })
+    return results
+
+
+def _form4_xml_for_accession(filer_cik_int: int, acc_no: str,
+                             primary_doc: str = "") -> str | None:
+    """Best-effort fetch of the ownership XML for one Form 4 accession.
+
+    Tries the primary_doc name first (from EFTS _id suffix); then falls back
+    to common Form 4 naming conventions and finally to scanning the filing
+    index HTML for any .xml link containing ownershipDocument.
+    Returns the XML string on success, None on any failure.
+    """
+    acc_nodash = acc_no.replace("-", "")
+    base = f"https://www.sec.gov/Archives/edgar/data/{filer_cik_int}/{acc_nodash}"
+
+    # Build candidate URL list in priority order.
+    candidates: list[str] = []
+    if primary_doc:
+        candidates.append(f"{base}/{primary_doc}")
+    for fallback in (f"{acc_no}.xml", "form4.xml", "xsForm4.xml"):
+        url = f"{base}/{fallback}"
+        if url not in candidates:
+            candidates.append(url)
+
+    for xml_url in candidates:
+        xml = _http_text(xml_url, timeout=15, ua=SEC_UA)
+        if xml and "<ownershipDocument" in xml:
+            return xml
+
+    # Last resort: scan the filing index page for any .xml link.
+    idx_html = _http_text(f"{base}/", timeout=15, ua=SEC_UA)
+    if not idx_html:
+        return None
+    for m in re.finditer(r'href="([^"]+\.xml)"', idx_html, re.IGNORECASE):
+        candidate = m.group(1)
+        if candidate.startswith("http"):
+            xml_url = candidate
+        elif candidate.startswith("/"):
+            xml_url = "https://www.sec.gov" + candidate
+        else:
+            xml_url = f"{base}/{candidate}"
+        xml = _http_text(xml_url, timeout=15, ua=SEC_UA)
+        if xml and "<ownershipDocument" in xml:
+            return xml
+    return None
 
 
 def fetch_form4_purchases(ticker: str, cik: str) -> list[dict]:
@@ -201,26 +309,62 @@ def fetch_form4_purchases(ticker: str, cik: str) -> list[dict]:
     purchases: list[dict] = []
     if not cik:
         return purchases
-    subs = _http_json(
-        f"https://data.sec.gov/submissions/CIK{cik}.json", ua=SEC_UA)
-    if not isinstance(subs, dict):
+
+    # Form 4 filings are stored under each INSIDER's own CIK, NOT the issuer's
+    # CIK. The issuer's submissions JSON lists the company's own 10-K/8-K/etc.
+    # — it does NOT list insiders' Form 4s. Use the EDGAR EFTS full-text search
+    # instead: the issuerCik field in every Form 4 XML is zero-padded to 10
+    # digits, so searching for the padded CIK finds exactly this issuer's Form
+    # 4s across all insider filers.
+    cik_padded = cik.zfill(10)
+    efts_url = (
+        f"https://efts.sec.gov/LATEST/search-index"
+        f"?q=%22{cik_padded}%22&forms=4"
+        f"&dateRange=custom&startdt=2020-01-01&enddt=2026-06-01"
+        f"&hits.hits.total.value=true"
+    )
+    efts = _http_json(efts_url, timeout=20, ua=SEC_UA)
+    if not isinstance(efts, dict):
         return purchases
-    recent = (subs.get("filings", {}) or {}).get("recent", {})
-    forms = recent.get("form", []) or []
-    dates = recent.get("filingDate", []) or []
-    # The submissions API confirms Form-4 filing CADENCE for this issuer; the
-    # per-insider transaction-code detail lives in each ownership XML document.
-    # This block documents the canonical free EDGAR path. Per-document XML
-    # parsing is intentionally bounded — when a document is unreachable the run
-    # degrades honestly rather than fabricating a transaction.
-    form4_count = sum(1 for f in forms if str(f).strip() == "4")
-    if form4_count == 0:
+    hits = (efts.get("hits", {}) or {}).get("hits", []) or []
+    if not hits:
         return purchases
-    # NOTE: a dense per-insider code-P transaction tape requires walking each
-    # Form-4 ownership XML (ownershipDocument/nonDerivativeTable). That walk is
-    # left to the documented free path; this scaffold run treats a missing
-    # dense tape as a data-gap so the verdict is honestly UNTESTED, never faked.
-    time.sleep(0.2)  # SEC fair-access courtesy delay
+
+    # Cap at 40 XML fetches to stay well under SEC's 10 req/sec guideline.
+    MAX_FILINGS = 40
+    count = 0
+    for hit in hits:
+        if count >= MAX_FILINGS:
+            break
+        src = hit.get("_source", {}) or {}
+        hit_id = hit.get("_id", "")
+
+        # EFTS _id format: "{accession_no}:{document_name}"
+        # EFTS _source.adsh: the accession number (with dashes).
+        acc_no = (src.get("adsh") or hit_id.split(":")[0]).strip()
+        primary_doc = hit_id.split(":")[-1] if ":" in hit_id else ""
+        filing_date = (src.get("file_date") or "")[:10]
+        if not acc_no or "-" not in acc_no:
+            count += 1
+            continue
+
+        # _source.ciks is [insider_cik, issuer_cik]; ciks[0] is the FILER.
+        ciks_list = src.get("ciks") or []
+        try:
+            filer_cik_int = int(ciks_list[0]) if ciks_list else int(
+                acc_no.replace("-", "")[:10]
+            )
+        except (ValueError, IndexError):
+            count += 1
+            continue
+
+        xml = _form4_xml_for_accession(filer_cik_int, acc_no, primary_doc)
+        if xml:
+            txns = _parse_form4_xml(xml, filing_date)
+            purchases.extend(txns)
+        count += 1
+        time.sleep(0.12)  # SEC fair-access courtesy delay
+
     return purchases
 
 

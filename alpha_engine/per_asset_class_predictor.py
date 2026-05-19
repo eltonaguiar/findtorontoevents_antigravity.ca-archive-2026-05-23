@@ -74,13 +74,14 @@ WEIGHTS_BY_CLASS: dict[str, dict[str, float]] = {
         "htf_alignment":        0.05,
     },
     "EQUITY": {
-        "trust_score":          0.35,
-        "elite_score":          0.15,
-        "direction_x_regime":   0.20,
-        "freshness":            0.10,
-        "tp_upside_remaining":  0.10,
-        "htf_alignment":        0.05,
-        "sector_rs_score":      0.05,  # IDEA-A: sector ETF RS (Moskowitz & Grinblatt 1999)
+        "trust_score":              0.30,
+        "elite_score":              0.15,
+        "direction_x_regime":       0.20,
+        "freshness":                0.10,
+        "tp_upside_remaining":      0.10,
+        "htf_alignment":            0.05,
+        "sector_rs_score":          0.05,  # IDEA-A: sector ETF RS (Moskowitz & Grinblatt 1999)
+        "earnings_surprise_score":  0.05,  # IDEA-A: PEAD (Bernard & Thomas 1989)
     },
     "COMMODITY": {
         "trust_score":          0.35,
@@ -245,6 +246,10 @@ def _feature_value(pick: dict, name: str) -> float:
     if name == "sector_rs_score":
         # IDEA-A: sector ETF relative-strength score in [0, 100]. Missing → 50 (neutral).
         v = pick.get("sector_rs_score")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    if name == "earnings_surprise_score":
+        # IDEA-A: Post-Earnings-Announcement Drift score in [0, 100]. Missing → 50 (neutral).
+        v = pick.get("earnings_surprise_score")
         return _safe_float(v, 50.0) if v is not None else 50.0
     return 0.0
 
