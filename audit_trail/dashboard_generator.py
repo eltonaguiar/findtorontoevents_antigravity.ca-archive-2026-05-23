@@ -5577,6 +5577,11 @@ def _registry_backed_ac_breakdown():
                 "win_rate": float(row.get("win_rate_pct") or 0.0),
                 "pnl": float(row.get("total_pnl_pct") or 0.0),
                 "profit_factor": row.get("profit_factor"),
+                # Q2 (2026-05-19): class-level max drawdown persisted in
+                # pf_registry.json (fraction, 0.20 = 20%). Pass through so
+                # asset_class_health carries PF + WR + MDD together. None on
+                # older registry files that predate the key.
+                "max_drawdown_pct": row.get("max_drawdown_pct"),
             }
         if not out:
             return None
@@ -5630,6 +5635,12 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             pf = float(pf_raw) if pf_raw is not None else None
         except (TypeError, ValueError):
             pf = None
+        # Q2 (2026-05-19): class-level max drawdown (fraction; None if absent).
+        mdd_raw = b.get("max_drawdown_pct")
+        try:
+            mdd_pct = float(mdd_raw) if mdd_raw is not None else None
+        except (TypeError, ValueError):
+            mdd_pct = None
         if n < min_display_n:
             status = "insufficient_data"
         elif n < min_candidate_n:
@@ -5684,6 +5695,9 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
             "wr_pct": wr,
             "pf": pf,
             "pnl_pct": round(pnl, 2),
+            # Q2 (2026-05-19): class-level max drawdown as a fraction
+            # (0.20 = 20%). Third tier-certification leg alongside pf/wr.
+            "max_drawdown_pct": mdd_pct,
             "min_display_n": min_display_n,
             "min_candidate_n": min_candidate_n,
             "min_stable_n": min_stable_n,
@@ -5703,6 +5717,7 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
         "wr_pct": 0.0,
         "pf": None,
         "pnl_pct": 0.0,
+        "max_drawdown_pct": None,
         "min_display_n": min_display_n,
         "min_candidate_n": min_candidate_n,
         "min_stable_n": min_stable_n,

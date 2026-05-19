@@ -388,7 +388,8 @@ def pull_small_models(min_free_gb: float = 15.0) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tier", choices=["paid", "free", "local", "api", "all"], default="all")
-    ap.add_argument("--max-parallel", type=int, default=3)
+    ap.add_argument("--max-parallel", type=int, default=1,
+                    help="API parallelism (default 1 — avoids GPU/API contention; use 1 always for fair benchmarks)")
     ap.add_argument("--pull-small", action="store_true", help="ollama pull small models if C: has space")
     ap.add_argument("--no-pull", action="store_true", help="skip ollama pull even if --pull-small")
     ap.add_argument("--skip-import", action="store_true")
