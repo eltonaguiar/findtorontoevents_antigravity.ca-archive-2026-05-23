@@ -3,12 +3,12 @@
 /opt/hostedtoolcache/Python/3.11.15/x64/lib/python3.11/site-packages/numpy/_core/_methods.py:211: RuntimeWarning: invalid value encountered in scalar divide
   ret = ret.dtype.type(ret / rcount)
 # ASSET CLASS STRATEGY SCORECARD
-## Generated: 2026-05-19 03:26 UTC
+## Generated: 2026-05-19 05:40 UTC
 
 ### CRYPTO
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
 ------------------------------------------------------------------------------------------
-❌ st_fear_greed_contrarian         UNPROVEN          225   61.3%  2.32   5.35   0.000337
+🟠 st_fear_greed_contrarian         BACKTEST_ONLY     246   65.0%  2.77   6.50   0.000001
 ❌ keltner_compression_expansion    UNPROVEN          n/a
 ❌ copy_hl_whale                    UNPROVEN          n/a
 ❌ st_atr_vol_breakout              UNPROVEN          n/a
@@ -16,7 +16,7 @@ Strategy                            Tier                n      WR     PF  Sharpe
 ### EQUITY
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
 ------------------------------------------------------------------------------------------
-❌ connors_rsi2                     UNPROVEN            2   50.0%  2.61   5.01   1.000000
+❌ connors_rsi2                     UNPROVEN          n/a
 ❌ supertrend_vwma                  UNPROVEN          n/a
 ❌ quality_value                    UNPROVEN          n/a
 ❌ pead_earnings_drift              UNPROVEN          n/a
@@ -31,7 +31,7 @@ Strategy                            Tier                n      WR     PF  Sharpe
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
 ------------------------------------------------------------------------------------------
 ❌ supertrend_vwma                  UNPROVEN          n/a
-❌ connors_rsi2                     UNPROVEN            3   33.3%  0.28  -8.11   1.000000
+❌ connors_rsi2                     UNPROVEN          n/a
 
 ### FOREX
 Strategy                            Tier                n      WR     PF  Sharpe    p-value
