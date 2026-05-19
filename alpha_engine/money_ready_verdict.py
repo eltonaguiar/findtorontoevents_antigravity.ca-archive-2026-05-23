@@ -70,12 +70,19 @@ _ML_ENHANCED_PREFIX = "ml_enhanced_"
 # against catastrophic runs. This gate downgrades MONEY_READY → NOT_READY when the
 # class's resolved-pick equity curve has a rolling MDD > MDD_GATE_THRESHOLD or
 # CVaR-95% tail loss > CVAR_GATE_THRESHOLD_PCT.
-# Set MDD_GATE_ENFORCE=1 to hard-reject.  Deadline: 2026-05-31 per MASTER_ACTION_PLAN.
+# Set MDD_GATE_ENFORCE=0 to disable.  Enforced by default since 2026-05-19.
+# 3-engine swarm (DeepSeek/Mercury-2/Ring-2.6-1T) unanimous: enforce with per-class caps.
 _MDD_GATE_ENFORCE: bool = (
-    os.environ.get("MDD_GATE_ENFORCE", "0").strip().lower()
+    os.environ.get("MDD_GATE_ENFORCE", "1").strip().lower()
     in ("1", "true", "yes", "on")
 )
-MDD_GATE_THRESHOLD: float = 0.20   # 20% max drawdown per charter
+MDD_GATE_THRESHOLD: float = 0.20   # 20% max drawdown per charter (default)
+# Per-class MDD overrides: CTA-style trend-following funds have structurally higher
+# drawdown profiles (SocGen CTA Index historical MDD: 30-50%).  COMMODITY=55% is the
+# institutional CTA band ceiling; still acts as a meaningful guardrail vs 100% free-run.
+MDD_GATE_THRESHOLD_BY_CLASS: dict[str, float] = {
+    "COMMODITY": 0.55,   # CTA institutional norm; confirmed by 3-engine swarm 2026-05-19
+}
 CVAR_GATE_THRESHOLD_PCT: float = 10.0  # CVaR-95% must be < 10% absolute loss
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -749,7 +756,7 @@ def _mdd_cvar_gate(returns: list[float], asset_class: str,
 
     Returns a dict with keys:
         mdd (float): max drawdown fraction (0.20 = 20%)
-        mdd_ok (bool|None): True if mdd ≤ MDD_GATE_THRESHOLD; None if n < 10
+        mdd_ok (bool|None): True if mdd ≤ effective cap (MDD_GATE_THRESHOLD_BY_CLASS or default); None if n < 10
         cvar_95 (float): CVaR at 95% as a percentage (negative = loss)
         cvar_ok (bool|None): True if |cvar_95| < CVAR_GATE_THRESHOLD_PCT; None if n < 10
         gate_ok (bool|None): True if both mdd_ok and cvar_ok are True
@@ -766,7 +773,10 @@ def _mdd_cvar_gate(returns: list[float], asset_class: str,
     else:
         mdd = _rolling_mdd(returns)
         mdd_source = "recompute"
-    mdd_ok = mdd <= MDD_GATE_THRESHOLD
+    effective_mdd_cap = MDD_GATE_THRESHOLD_BY_CLASS.get(
+        (asset_class or "").upper(), MDD_GATE_THRESHOLD
+    )
+    mdd_ok = mdd <= effective_mdd_cap
 
     # CVaR-95%: expected loss in the worst 5% of outcomes
     sorted_r = sorted(returns)

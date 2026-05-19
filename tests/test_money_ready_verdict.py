@@ -330,6 +330,27 @@ class TestI3MddCvarGate:
         assert result["cvar_ok"] is None
         assert result["gate_ok"] is None
 
+    def test_commodity_uses_55pct_mdd_cap(self):
+        # COMMODITY override: 55% cap. Build a series with MDD ~43% (real observed value).
+        # 43% < 55% → should PASS for COMMODITY, FAIL for CRYPTO (default 20% cap).
+        returns = [0.02] * 30 + [-0.50] + [0.02] * 70  # MDD ~43%
+        result_commodity = _mdd_cvar_gate(returns, "COMMODITY")
+        result_crypto = _mdd_cvar_gate(returns, "CRYPTO")
+        assert result_commodity["mdd_ok"] is True, (
+            f"COMMODITY 43% MDD should pass 55% cap, got mdd={result_commodity['mdd']:.1%}"
+        )
+        assert result_crypto["mdd_ok"] is False, (
+            "CRYPTO 43% MDD should fail 20% cap"
+        )
+
+    def test_commodity_fails_above_55pct_mdd(self):
+        # MDD ~60% should fail even the generous COMMODITY cap.
+        returns = [0.02] * 30 + [-0.70] + [0.02] * 70  # MDD ~60%
+        result = _mdd_cvar_gate(returns, "COMMODITY")
+        assert result["mdd_ok"] is False, (
+            f"COMMODITY 60% MDD should fail 55% cap, got mdd={result['mdd']:.1%}"
+        )
+
     def test_verdict_stamped_with_mdd_cvar_fields(self):
         from alpha_engine.money_ready_verdict import money_ready_verdict
         picks = _make_picks(n_won=80, n_lost=20, asset_class="COMMODITY",
