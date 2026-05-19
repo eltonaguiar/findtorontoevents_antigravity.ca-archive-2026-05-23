@@ -31,6 +31,19 @@ on:
         description: "Max at_raw_picks rows to read per run (cap)"
         required: true
         default: '500'
+      asset_class:
+        description: "Asset class to process (CRYPTO/EQUITY/FOREX/COMMODITY/FUTURES/BOND/ETF). 2026-05-19 added — script's --asset-class flag was always present but the workflow input wasn't exposed."
+        required: true
+        default: 'CRYPTO'
+        type: choice
+        options:
+          - CRYPTO
+          - EQUITY
+          - FOREX
+          - COMMODITY
+          - FUTURES
+          - BOND
+          - ETF
 
 concurrency:
   group: resolver-step7-apply
@@ -96,6 +109,7 @@ jobs:
           cd "${GITHUB_WORKSPACE}"
           python -m alpha_engine.active_picks_sync \
             --apply \
+            --asset-class ${{ inputs.asset_class }} \
             --max-rows ${{ inputs.max_rows }}
 
       # Print the shadow-diff / result summary the script wrote to reports/.
