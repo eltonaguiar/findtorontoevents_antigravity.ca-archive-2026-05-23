@@ -1,7 +1,7 @@
 # Strategy Investigation: rapid_fire CRYPTO/FOREX
-**Date:** 2026-05-18
-**Analyst:** Claude Code (Session CK)
-**Status:** MONITOR — Positive Edge, Below T2 Threshold
+**Date:** 2026-05-18 (Session CK) | Updated: 2026-05-18 (Session CU)
+**Analyst:** Claude Code (Session CK → CU) + 3-engine swarm (deepseek/kilo/xai)
+**Status:** ~~MONITOR~~ → **KILL RECOMMENDED** (pf_registry update shows deterioration)
 
 ---
 
@@ -120,3 +120,43 @@ No action required for system-wide CRYPTO PF improvement.
 Review on 2026-08-18 (90 days). Key triggers for earlier review:
 - CRYPTO-only sub-filter computed and shows T2 metrics → promote to weekly filter
 - WR drops below 35% on next 50 picks → re-evaluate for block
+
+---
+
+## Addendum — Session CU (2026-05-18T22:00Z) — pf_registry policy-clean update
+
+### Updated Data (pf_registry.json 2026-05-19T02:18:04Z, policy_clean_net)
+
+| Metric | Old (CK, dashboard) | New (CU, pf_registry) | Change |
+|---|---|---|---|
+| n | 148 | **91** | −57 (dedup removed re-emissions) |
+| WR | 40% | **33%** | −7pp |
+| PF | 1.10 | **0.368** | −0.73 |
+| Total PnL | +23.6% | **−13.07%** | NEGATIVE |
+| Kelly | +0.025 | **−0.563** | NEGATIVE |
+
+**Source discrepancy resolved:** the Session CK doc used `dashboard_data.json::performance` (raw, includes re-emissions). The pf_registry policy-clean view deduplicates re-emitted picks — same signal emitted multiple scan cycles counts once. Policy-clean n=91 is the authoritative count.
+
+### Revised Kelly at n=91
+
+- avg_win = 7.59% / 30 wins = **0.253% per win**
+- avg_loss = 20.66% / 61 losses = **0.339% per loss**
+- RR = 0.253/0.339 = **0.746** (wins smaller than losses)
+- Kelly = (WR × RR − (1−WR)) / RR = (0.33 × 0.746 − 0.67) / 0.746 = **−0.563** (NEGATIVE)
+
+### 3-Engine Swarm Recommendation
+
+| Engine | Verdict | Reasoning |
+|---|---|---|
+| deepseek | BLOCK | n=91 ≥30, PF<0.5, evidence threshold met |
+| kilo | BLOCK | Highest-ROI action; cleans CRYPTO PF |
+| xai | (no response) | — |
+
+### Kill Proposal
+
+Add to `audit_trail/quality_gates.py::BLOCKED_ASSET_STRATEGY_PAIRS`:
+```python
+("CRYPTO", "rapid_fire"),  # n=91 WR=33% PF=0.37 Kelly=-0.56 — CU 2026-05-18
+```
+
+**Awaiting user approval per CLAUDE.md constraint (no BLOCKED_ASSET_STRATEGY_PAIRS edit without explicit approval).**
