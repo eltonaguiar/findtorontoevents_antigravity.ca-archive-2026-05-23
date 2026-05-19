@@ -110,6 +110,60 @@ cleared the unmodified gate. Two viable paths to retest:
   Default-14 is the canonical gate; only adjust with M-107-compliant
   re-registration.
 
+## Densification probe (this audit, post-finding)
+
+Tested two density-increase variants to see if H-037 could clear MIN_WINDOW_N
+and reach a canonical verdict:
+
+### Variant A — 1-day hold, every contango day (basket-averaged)
+
+```
+n=1189  WR=53.99%  PF=1.14
+14d windows: 130; qualifying (>=80): 0
+density gap unchanged — basket-average still emits 1 record/day
+```
+
+### Variant B — per-symbol per-contango-day (11x density)
+
+```
+n=13,079  WR=52.89%
+14d windows: 130; qualifying (>=80): 118
+scored=118  strong (|eff|>=0.30): 68
+  positive eff: 4
+  negative eff: 64
+same_sign: 64 (need >= 3 AND == len(strong)=68)
+CANONICAL_ADMISSIBLE: False
+```
+
+**This is the diagnostic finding.** With the density gap resolved, the
+canonical harness verdict is **REJECT (sign-unstable)**, NOT untested:
+
+- 64 of 68 strong windows show **negative `eff`** — i.e. WINNERS have LOWER
+  carry than LOSERS, the OPPOSITE of the pre-registered prior.
+- 4 windows show positive `eff` — sign-flip events.
+- `same_sign (64) != strong (68)` — fails the harness's all-same-sign rule.
+
+**Interpretation:** The hypothesis's direction-of-effect is **inverted in most
+periods** (high contango predicts under-performance, not out-performance),
+AND it sign-flips between regimes. This is precisely the regime-noise failure
+mode that the harness was built to catch.
+
+Pre-registered prior was: "VIX contango → risk-on → sector ETFs out-perform."
+Canonical evidence on 5y daily: relationship is mostly the OPPOSITE, with
+regime sign-flips. The custom-WF's WR-based PASS missed this entirely because
+WR computed on a basket-averaged once-per-day record doesn't tell you whether
+**stronger contango** separates winners from losers — only that on the
+*average* day a basket fires LONG and goes up 53%. That's beta, not edge.
+
+### Updated verdict
+
+H-037 = **REJECTED under unmodified `is_admissible()`** (sign-unstable +
+inverted direction-of-effect in majority of windows). Not UNTESTED.
+
+Adding H-037 to the kill column: **17 pre-registered, 0 admissible** becomes
+**18 pre-registered (counting H-037 retest), 0 admissible**. The no-edge
+verdict holds.
+
 ## Lesson reinforced
 
 This is the **convergence trap** documented in
@@ -117,7 +171,8 @@ This is the **convergence trap** documented in
 "PASS" on shared, similarly-named-but-different math. Pre-registration is
 necessary but **only valid if the impl matches the pre-registered
 test_statistic verbatim**. Naming a function `_walk_forward_eff` does not make
-it the canonical harness.
+it the canonical harness. WR-on-a-basket-average isn't a magnitude-separation
+test — it's a beta proxy.
 
 ---
 
