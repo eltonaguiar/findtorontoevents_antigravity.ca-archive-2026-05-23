@@ -5,6 +5,8 @@ description: Execute complex JavaScript on TradingView Desktop reliably — the 
 
 # tv-eval-bridge — run complex JS on TradingView without quoting hell
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 If you are fighting "the PowerShell bridge mangles my JS", getting
 `SyntaxError: missing ) after argument list`, writing temp `.ps1` files to
 sneak JS through, or **asking a human to paste commands** — stop. This skill

@@ -5,6 +5,8 @@ description: Review a TradingView paper portfolio — classify each holding's or
 
 # tv-portfolio-review — origin attribution + lessons-learned per portfolio
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 Takes a `/tv-portfolio-extract` dump and answers, per portfolio: where did
 each pick come from, which holdings should be closed, and is the pick engine
 actually working. Read-only analysis — no trades; to close, hand off to

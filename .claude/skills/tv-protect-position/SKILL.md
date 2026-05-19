@@ -5,6 +5,8 @@ description: Attach a Take-Profit and Stop-Loss to an ALREADY-OPEN TradingView D
 
 # tv-protect-position — TP/SL onto an already-open position
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 When a market order filled but the Positions table shows empty TP/SL columns.
 This procedure was verified end-to-end on a live HYROTRADER BTCUSDT Long —
 the row went from empty to `Take profit 80,500 / Stop loss 78,000`.

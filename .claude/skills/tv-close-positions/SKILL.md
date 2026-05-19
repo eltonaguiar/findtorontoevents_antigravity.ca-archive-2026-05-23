@@ -5,6 +5,8 @@ description: Close one or more TradingView paper positions safely. Verifies the 
 
 # tv-close-positions
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 Two ways to close: (a) per-row Close button, (b) market-side reverse order. Default to (a) — it's idempotent, verifies cleanly, and skips order-panel state.
 
 ## Pre-flight (NON-NEGOTIABLE)

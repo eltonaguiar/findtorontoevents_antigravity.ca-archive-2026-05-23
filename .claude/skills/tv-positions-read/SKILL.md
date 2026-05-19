@@ -5,6 +5,8 @@ description: Read open positions from the TradingView Desktop positions table, w
 
 # tv-positions-read
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 The DOM exposes positions through generic `<table>`s. The Positions tab and History tab share the same selector. If History is the foreground tab, a naive reader returns trade-log rows whose first cell (a timestamp) contains `:` and looks symbol-shaped. This skill pins to the Positions tab and tightens the symbol regex.
 
 ## When to use

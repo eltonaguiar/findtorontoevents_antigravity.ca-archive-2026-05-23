@@ -5,6 +5,8 @@ description: Diagnostic matrix for every failure mode encountered when driving T
 
 # tv-debug
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 Symptom → cause → fix matrix. Cross-references the other `tv-*` skills.
 
 ## Decision tree

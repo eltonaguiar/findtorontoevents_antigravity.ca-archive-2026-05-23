@@ -5,6 +5,8 @@ description: Switch between TradingView paper portfolios reliably using DOM inde
 
 # tv-account-switch
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 The user has ~13 paper portfolios with overlapping name substrings (`HIGHFWWRABV55_SCOREABOVE50`, `…_V2`, `…_V3`, `…_V4`). Text-match clicks pick the wrong row. Use DOM index instead.
 
 ## When to use

@@ -5,6 +5,8 @@ description: Launch TradingView Desktop with Chrome DevTools Protocol so the tra
 
 # tv-cdp-launch
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 Bring TradingView Desktop up with `--remote-debugging-port` and make sure the `mcp__tradingview-desktop__*` tool family can reach it.
 
 ## When to use

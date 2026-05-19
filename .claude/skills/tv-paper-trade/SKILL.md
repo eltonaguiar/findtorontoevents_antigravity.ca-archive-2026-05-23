@@ -5,6 +5,8 @@ description: Use when placing trades on TradingView paper trading portfolios, sw
 
 # TradingView Paper Trading Skill
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 Place, close, and manage positions across 5 paper trading portfolios via TradingView MCP.
 
 ## Portfolio Definitions

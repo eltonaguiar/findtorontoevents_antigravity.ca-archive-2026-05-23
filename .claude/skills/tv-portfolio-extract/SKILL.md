@@ -5,6 +5,8 @@ description: Extract the FULL dataset of a TradingView paper portfolio — open 
 
 # tv-portfolio-extract — dump every tab of a TV paper portfolio
 
+> **MCP server:** [tradesdontlie/tradingview-mcp](https://github.com/tradesdontlie/tradingview-mcp) — the `mcp__tradingview-desktop__*` tool family.
+
 Scrapes all five Paper Trading tabs for one account into structured JSON.
 Feeds `/tv-portfolio-review`. For driving the JS reliably use `/tv-eval-bridge`
 (MCP tool direct, or base64). Account switching: `/tv-account-switch`.
