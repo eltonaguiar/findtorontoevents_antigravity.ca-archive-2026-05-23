@@ -231,6 +231,18 @@ SYSTEM_SOURCES = [
     ("ueps",                            "audit_dashboard/data/ueps_picks.json"),
     ("penny_screener",                  "data/penny_screener_active.json"),
     ("cot_positioning",                 "data/cot_positioning_active.json"),
+    # ── FOREX/FUTURES orphan-source retrofit (Tier-4 #10, 2026-05-19) ──
+    # alpha_engine/outcome_resolver.py writes audit_dashboard/data/forex_futures_picks.json
+    # on every resolver run, and dashboard_generator.py JSON_PICK_SOURCES reads it
+    # (tagged orphan_emitter_forex_futures via ORPHAN_EMITTER_SOURCES) — but it was
+    # MISSING from SYSTEM_SOURCES here, so the universal resolver never time-exited
+    # its stale FUTURES picks (DB_PICK_TRACEBACK_2026-05-18.md §5: ~86% of FUTURES
+    # rows from this file's emitter sat OPEN 17-37 days, far past the 96h FUTURES
+    # max-hold). outcome_resolver resolves the TP/SL path; this entry adds the
+    # universal resolver's no-live-price TIME_EXIT fallback as a backstop so the
+    # past-max-hold OPEN backlog closes out. Mirrors the tradingagents/stocksunify2
+    # retrofit pattern above.
+    ("forex_futures_orphan",            "audit_dashboard/data/forex_futures_picks.json"),
 ]
 
 
