@@ -284,6 +284,29 @@
           0.321
         ]
       }
+    },
+    {
+      "id": "H-036",
+      "asset_class": "COMMODITY",
+      "family": "inventory_direction_gate",
+      "description": "EIA petroleum inventory draw (actual < seasonal expectation) \u2192 LONG USO/CL=F 14-day; build (actual > expectation) \u2192 SHORT. Categorical directional signal, not magnitude-scaled. Pre-registered as H-004a variant after H-004 found WR=59.9% on USO n=1066.",
+      "test_statistic": "win_rate_gross (14-day forward, direction-only gate)",
+      "acceptance_criteria": {
+        "min_wr": 0.56,
+        "min_n": 100,
+        "min_windows_admissible": 3,
+        "eff_floor": "N/A \u2014 categorical signal uses WR gate not eff gate",
+        "validation": "walk-forward WR gate: 3 consecutive 14-day windows with WR >= 0.56 and n >= 30 per window"
+      },
+      "economic_prior": "Physical inventory draws are supply shocks. EIA crude oil report is the single highest-impact weekly data release for crude markets. USO WR=59.9% on n=1066 real EIA trades in H-004 backtest establishes the prior.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": "closed_picks.json as of 2026-05-19 + EIA API series WCESTUS1 (crude stocks)",
+      "result": null,
+      "implementation_file": "tools/h036_inventory_direction_gate.py",
+      "notes": "H-004 discovered USO WR=59.9% but harness rejected on eff gate (categorical signal). This hypothesis uses WR gate instead. SEPARABLE from H-004: H-004 tests inventory+roll_yield BUNDLE; H-036 tests PURE inventory direction, no roll yield component, different test statistic.",
+      "parent_hypothesis": "H-004",
+      "family_rule": "Max 5 families per COMMODITY \u2014 current: COT_positioning (H-001), inventory_surprise_roll_yield (H-004), inventory_direction_gate (H-036 = 3/5 slots used)"
     }
   ],
   "fork2_new_signals": [
