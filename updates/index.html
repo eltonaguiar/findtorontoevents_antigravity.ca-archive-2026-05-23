@@ -117,6 +117,15 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Update: May 19, 2026 — Session CT: /audit dashboard root-cause repair -->
+    <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="audit,dashboard,bugfix,ci,deploy,infrastructure,honesty,feature" data-category="trading" data-types="feature">
+      <div class="update-date" style="line-height:1.5">May 19, 2026 &mdash; Session CT &mdash; <strong style="color:#22d3ee;">&#x1F527; /audit dashboard root-cause repair (stale data, 404s, zero tiles)</strong></div>
+      <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
+        <p style="margin:0 0 8px;"><strong>Three root causes fixed + verified.</strong> The /audit dashboard was showing stale data, several 404s, and all seven asset-class tiles reading <em>active 0</em>. Diagnosed and fixed: (1) the FTP-deploy step's embedded Python had a syntax error so the deploy never ran &mdash; repaired, plus six missing/starved resources now upload (commit <code>b863dc392f7</code>, verified live). (2) On every CI run the Binance circuit-breaker falsely reported <em>open</em> for a geo-block, which tripped the safety-halt gate and rejected 100&#37; of picks &mdash; now treated as a data-source issue, not a trading halt (<code>5f036a205bc</code>). (3) The bond scanner committed picks to the wrong path and chronically failed &mdash; fixed (<code>6a007ad0732</code>).</p>
+        <p style="margin:0 0 8px;"><strong>Honesty pass.</strong> Two monotone shadow gates (MDD/CVaR tail-risk + ml_enhanced quarantine) were enforced &mdash; they only ever downgrade a verdict, never upgrade &mdash; so the Money-Ready labels now reflect reality rather than optimistic placeholders. Three new research-signal candidates (ETF flow, commodity inventory, insider clusters) were run through the edge-stability harness and all three were <strong>rejected</strong> &mdash; none wired to production.</p>
+        <p style="margin:0;"><strong>Posture (unchanged).</strong> Research sandbox, paper-only. No asset class has cleared the edge-stability harness. This session was infrastructure repair and honest labelling &mdash; no profit claim.</p>
+      </div>
+    </div>
     <!-- Update: May 19, 2026 — Session DB: Money-Ready vs pf_registry CI consistency gate -->
     <div class="update-entry" style="--dot-color: #facc15;" data-tags="ci-gate,money-ready,pf-registry,honesty,audit,canonical,crypto,quality-gates,goal-1,feature" data-category="trading" data-types="feature">
       <div class="update-date" style="line-height:1.5">May 19, 2026 &mdash; Session DB &mdash; <strong style="color:#facc15;">&#x1F50E; Money-Ready vs pf_registry Consistency Gate (honest /audit)</strong></div>
