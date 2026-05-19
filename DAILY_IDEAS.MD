@@ -2119,3 +2119,92 @@ Operator-supplied prompt for consulting AIs on diagnosing a failing prediction s
 
 Status: used 2026-05-19 — responses from Mercury 2 + Grok harvested + reviewed
 (see reports/QUANT_RESCUE_REVIEW_2026-05-19.md). Reusable for future AI consults.
+
+
+---
+
+## 2026-05-19 — Full System Audit Prompt (Lopez de Prado level)
+
+Source: User-supplied AI consultation prompts for cracking the edge problem.
+All 4 prompts below submitted to agent swarm 2026-05-19.
+
+### Context (from audit snapshot)
+- Overall (55k+ closed picks): 11.13% WR, −3.56% avg return, Sharpe −2.34, PF 0.46
+- EQUITY: best performer (recent PF ~1.55, WR 51%, n=426). T2 candidate.
+- COMMODITY (CT=F COT): headline PF 2.48 but recent decay + data artifacts.
+- CRYPTO: 46% WR, PF <1.3; inverted confidence (high ML_score = worse WR).
+- FOREX/ETF/BOND: Sub-floor or tiny n.
+- Core problems: lookahead leakage, inverted confidence, strategy decay, sparse forward-testing, no CPCV/DSR/PBO/MinTRL gates in GHA.
+
+### Prompt 1 – Full System Audit (Claude Opus)
+```
+You are a world-class quant researcher (Lopez de Prado level).
+Audit this entire repo: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/
+Focus ONLY on the prediction pipeline (alpha_engine, feature_store, data_pipeline, backtest_results, audit_trail).
+Identify every source of lookahead bias, survivorship bias, data leakage, inverted confidence, and strategy decay.
+Then propose concrete fixes + new validation gates (WFE, CPCV, DSR, PBO, MinTRL).
+Output in this exact format:
+1. Leakage inventory (file + line)
+2. Confidence recalibration plan
+3. New readiness gates to add to GitHub Actions
+4. One new strategy skeleton per asset class that would pass the new gates
+```
+
+### Prompt 2 – Strategy Regeneration (Ring-2.6-1T or GLM-5.1)
+```
+Act as a senior quant PM.
+We have poor forward WR and inverted confidence across asset classes.
+Using only the data schema from database/ and the current feature_store, generate 3 new high-conviction strategy ideas (one each for EQUITY, CRYPTO, COMMODITY) that explicitly avoid the failures in failed_strategies/.
+For each idea provide:
+- Entry/exit rules
+- Feature list (no lookahead)
+- Walk-forward test plan
+- Expected statistical edge (Sharpe target, MinTRL)
+```
+
+### Prompt 3 – Confidence & Scoring Fix (MiMo or Claude)
+```
+Our ml_score is inverted (high score → low WR).
+Fix the scoring booster in alpha_engine/config.py and audit_trail/quality_gates.py so that confidence becomes monotonic with forward performance.
+Propose a new hybrid score (ml_score × regime_factor × freshness) and show the math.
+```
+
+### Prompt 4 – GitHub Actions Upgrade
+```
+Add automated gates to .github/workflows/audit-dashboard.yml:
+- Run full CPCV + DSR + PBO on every new pick batch
+- Auto-quarantine any strategy with forward WR <48% or PF <1.2
+- Alert on confidence inversion
+Output the complete updated workflow YAML.
+```
+
+### Bounce-Back Plan (7–14 day execution order)
+1. **Kill multi-asset mixing** — freeze to EQUITY only (strongest cohort: WR 51%, PF 1.55)
+2. **Add LDP gates** — CPCV, DSR>0.95, PBO<0.05, MinTRL<90d, WFE>60% in GHA
+3. **Rebuild confidence** — monotonic hybrid: 0.55×ml + 0.25×regime + 0.15×freshness + 0.05×fwd_wr_30
+4. **Paper-pilot 4 weeks** — top 3 EQUITY strategies through new gates, 30-50 closed picks
+5. **External model review** — Claude Opus 4.7 Max or GLM-5.1 with top 5 failing strategies + backtest CSV
+
+### Model Priority for IDE Agents
+| Priority | Model | Strength | Prompt Focus |
+|----------|-------|----------|--------------|
+| 1 | Claude Opus 4.6/4.7 | Lowest hallucination on quant pipelines | Strategy audit + LDP gate implementation |
+| 2 | GLM-5.1 (Zhipu) | Leakage & decay detection | Feature-store + backtest hygiene |
+| 3 | Ring-2.6-1T (inclusionAI) | Multi-step planning | Strategy generation + walk-forward redesign |
+| 4 | MiMo-V2.5-Pro (Xiaomi) | Fast iteration | Confidence recalibration experiments |
+
+### Grok Feedback (2026-05-19) — Validity Verdict
+Grok proposed 4 code changes; swarm validation in progress (see reports/audit_swarm_2026-05-19.md):
+- `lopez_de_prado_gates()`: DSR formula appears SIMPLIFIED (real LDP DSR accounts for trials/non-normality). PBO=1-WR² is not the standard formula. Flag for swarm review.
+- `hybrid_score(... forward_wr_30)`: using 30-day FORWARD WR in a live scoring function = lookahead bias if `forward_wr_30` is future data. Valid concept if `forward_wr_30` = trailing 30d historical.
+- `equity_momentum_regime_signal()`: `df['close'].pct_change(252).std()` on full DataFrame = lookahead. Needs to be rolling or computed on strictly past data.
+- Hybrid score weights (0.55/0.25/0.15/0.05): reasonable starting point but unvalidated.
+
+### CPCV / DSR — Definitions
+- **CPCV (Combinatorial Purged Cross-Validation)**: Lopez de Prado 2018. Generates multiple test paths by combinatorially splitting the data timeline, with purging to prevent leakage between train/test. Avoids path-dependency of standard k-fold.
+- **DSR (Deflated Sharpe Ratio)**: Sharpe corrected for selection bias (number of trials, non-normality, skewness). DSR = SR × (1 - γ × ln(N_trials)) approximately. Rejects results that pass only by overfitting.
+- **PBO (Probability of Backtest Overfitting)**: From CPCV. Fraction of test paths where the best in-sample strategy performs below median out-of-sample. PBO > 0.5 = strategy is likely overfit.
+- **MinTRL (Minimum Track Record Length)**: How long a strategy needs to live to achieve SR confidence above a target at given significance.
+- **WFE (Walk-Forward Efficiency)**: OOS Sharpe / IS Sharpe. Below 60% suggests overfitting.
+
+Status: swarm analysis in progress — see reports/audit_swarm_2026-05-19.md for results
