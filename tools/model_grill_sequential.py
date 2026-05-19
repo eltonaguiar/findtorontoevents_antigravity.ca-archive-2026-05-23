@@ -20,20 +20,29 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 LOCK = REPO / "swarm_runs" / ".model_grill.lock"
+def _prompt_path(name: str) -> Path:
+    tracked = REPO / "docs" / "swarm_prompts" / name
+    local = REPO / "swarm_runs" / "_prompts" / name
+    return tracked if tracked.is_file() else local
+
+
 PROMPTS = {
-    "harvest": REPO / "swarm_runs/_prompts/MONEY_READY_HARVEST_v1.md",
-    "master": REPO / "swarm_runs/_prompts/MONEY_READY_MASTER_v1.md",
-    "r1": REPO / "swarm_runs/_prompts/DOUBLE_CHECK_R1.md",
-    "r2": REPO / "swarm_runs/_prompts/METHODOLOGY_R2.md",
-    "r3": REPO / "swarm_runs/_prompts/WORST_STRATEGY_R3.md",
+    "harvest": _prompt_path("MONEY_READY_HARVEST_v1.md"),
+    "master": _prompt_path("MONEY_READY_MASTER_v1.md"),
+    "r1": _prompt_path("DOUBLE_CHECK_R1.md"),
+    "r2": _prompt_path("METHODOLOGY_R2.md"),
+    "r3": _prompt_path("WORST_STRATEGY_R3.md"),
 }
 API = REPO / "tools/swarm/api_consult.py"
+OLLAMA_GENERATE = "http://localhost:11434/api/generate"
 BENCHMARK = REPO / "BENCHMARK_LOCALAI_DESKTOP.md"
 _BENCH_LOCK = threading.Lock()
 SYSTEM = (
@@ -223,31 +232,49 @@ def run_api(provider: str, model: str, prompt: str, out_path: Path, timeout: int
         return {"ok": False, "elapsed_s": timeout, "error": "TIMEOUT", "provider": provider, "model": model}
 
 
+def ollama_http_generate(tag: str, prompt: str, timeout: int) -> tuple[bool, str, str]:
+    """HTTP /api/generate — avoids CLI hang on long harvest prompts."""
+    low = tag.lower()
+    num_predict = 900 if any(x in low for x in ("14b", "32b", "70b", "r1")) else 500
+    body = json.dumps({
+        "model": tag,
+        "prompt": prompt,
+        "stream": False,
+        "options": {"num_predict": num_predict, "temperature": 0.2, "num_ctx": 8192},
+    }).encode("utf-8")
+    req = urllib.request.Request(OLLAMA_GENERATE, data=body, method="POST")
+    req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        text = (data.get("response") or "").strip()
+        return True, text, ""
+    except urllib.error.HTTPError as e:
+        return False, "", f"HTTP {e.code}"
+    except Exception as e:
+        return False, "", str(e)[:200]
+
+
 def run_ollama(tag: str, prompt: str, out_path: Path) -> dict:
     ollama_stop_all()
     time.sleep(2)
     timeout = ollama_timeout(tag)
     full = SYSTEM + prompt
     t0 = time.time()
-    try:
-        proc = subprocess.run(
-            ["ollama", "run", tag, full],
-            capture_output=True, text=True, timeout=timeout,
-            encoding="utf-8", errors="replace",
+    ok, text, err = ollama_http_generate(tag, full, timeout)
+    elapsed = round(time.time() - t0, 2)
+    if not ok:
+        out_path.write_text(
+            f"# ollama:{tag}\n\nelapsed={elapsed}s ok=False err={err}\n",
+            encoding="utf-8",
         )
-        elapsed = round(time.time() - t0, 2)
-        text = (proc.stdout or "").strip()
-        if not text and proc.stderr:
-            text = proc.stderr[:2000]
-        ok = proc.returncode == 0 and len(text) > 150
-        out_path.write_text(f"# ollama:{tag}\n\nelapsed={elapsed}s ok={ok}\n\n{text}\n", encoding="utf-8")
-        sc = score_response(text) if ok else {"intelligence_1_5": 0, "chars": len(text)}
         ollama_stop_all()
-        return {"ok": ok, "elapsed_s": elapsed, "model": tag, "backend": "ollama", **sc}
-    except subprocess.TimeoutExpired:
-        ollama_stop_all()
-        out_path.write_text(f"# ollama:{tag}\n\nTIMEOUT {timeout}s\n", encoding="utf-8")
-        return {"ok": False, "elapsed_s": timeout, "error": "TIMEOUT", "model": tag, "backend": "ollama"}
+        return {"ok": False, "elapsed_s": elapsed, "error": err or "http_fail", "model": tag, "backend": "ollama"}
+    ok = len(text) > 150
+    out_path.write_text(f"# ollama:{tag}\n\nelapsed={elapsed}s ok={ok}\n\n{text}\n", encoding="utf-8")
+    sc = score_response(text) if ok else {"intelligence_1_5": 0, "chars": len(text)}
+    ollama_stop_all()
+    return {"ok": ok, "elapsed_s": elapsed, "model": tag, "backend": "ollama", **sc}
 
 
 def run_job(job: str, prompt_name: str, out_dir: Path, api_timeout: int, row_notes: str = "grill") -> dict:

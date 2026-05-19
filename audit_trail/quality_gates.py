@@ -2538,6 +2538,13 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "crypto_soc_orderflow_absorption_a02_v1"),   # severity 4.37
     ("CRYPTO", "crypto_choppiness_regime_switch_v1"),        # severity 4.35
     ("CRYPTO", "crypto_soc_orderflow_absorption_a09_v1"),   # severity 4.15
+    # ── 2026-05-19 T2-02 model grill / MERGED_ACTION_PLAN toxic kill switch ──
+    # Grok pf_registry autopsy + 11/11 harness posture: block worst draggers at class level.
+    # quan_engine* partially covered by BLOCKED_SOURCE_SYSTEMS; pairs are defense-in-depth.
+    ("CRYPTO", "quan_engine"),
+    ("COMMODITY", "cta_replicator"),
+    ("FOREX", "multi_asset_copytrader"),
+    ("EQUITY", "multi_asset_copytrader"),
     # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
     # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
     #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
@@ -7988,6 +7995,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         except Exception:
             pass
         return False
+
+    # ── T2-01 emitter registry gate (pf_registry whitelist + toxic kill, 2026-05-19) ──
+    try:
+        from alpha_engine.emitter_whitelist import passes_emitter_registry_gate
+        if not passes_emitter_registry_gate(pick):
+            logger.debug(
+                "Pick rejected: emitter_registry_gate %s",
+                pick.get("_hf_quality_gate_reason", ""),
+            )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(
+                        _pll_pick_id_m110,
+                        "emitter_registry_gate",
+                        str(pick.get("_hf_quality_gate_reason", "blocked")),
+                        rule_id="RULE-EMITTER-REGISTRY",
+                        pick_values={"symbol": pick.get("symbol"), "strategy": strategy},
+                    )
+            except Exception:
+                pass
+            return False
+    except Exception:
+        pass  # fail-soft
 
     # 2026-05-13 NS-C (4-engine swarm UNANIMOUS SHIP) + NS-E (3-of-4 SHIP):
     # Two execution-gate filters added at this layer per memory
