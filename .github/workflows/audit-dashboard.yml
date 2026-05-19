@@ -359,6 +359,13 @@ jobs:
         run: |
           pip install pymysql -q 2>/dev/null || true
           python tools/top_n_rank_backtest.py --n 10 --asset-class EQUITY --lookback-days 90 || echo "top_n_rank_backtest failed (non-fatal)"
+          # 2026-05-19 (Tier-4 #11): the generator sys.exit(1)s on a DB-connect
+          # failure, so audit_dashboard/data/top_n_rank_backtest.json may not
+          # exist -> dashboard_enhancements.js:691 fetch 404s in the live
+          # /audit console. Write a minimal placeholder when the generator
+          # produced nothing, so the deploy glob always has a file to upload
+          # and the JS degrades to "no data" instead of a console 404.
+          python -c "import json,os; p='audit_dashboard/data/top_n_rank_backtest.json'; os.path.exists(p) or (os.makedirs(os.path.dirname(p),exist_ok=True), open(p,'w',encoding='utf-8').write(json.dumps({'generated_at':None,'windows':{},'detail':{},'_note':'placeholder - top_n_rank_backtest generator failed or produced no rows this run'},indent=2)), print('wrote placeholder '+p))"
         continue-on-error: true
 
       - name: Run COT Step 7 risk-of-ruin Monte Carlo (cot_positioning + CT=F at $5k/$10k/$25k tiers)
