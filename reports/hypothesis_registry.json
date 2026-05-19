@@ -880,5 +880,74 @@
       "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/e1_scaffold_2026_05_18.md. Reproducer: python tools/e1_insider_cluster_buy_research.py"
     }
+  ],
+  "local_harvest_2026_05_19": [
+    {
+      "id": "H-029",
+      "asset_class": "CRYPTO",
+      "family": "volatility_cluster_mean_reversion",
+      "description": "Fade the next-session open after an extreme-range day: a daily bar whose true range is in its own top decile (rolling 90d) AND volume >2.5x its 20d average. SHORT the open if the extreme day closed up, LONG if it closed down; exit at prior-session VWAP reversion or 24h time stop or +/-1xATR. Daily bars, ~15 liquid Binance USDT majors, multi-asset continuous-position book for harness density.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible(); signal magnitude = the range-decile z-score",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "An extreme-range high-volume day exhausts passive liquidity; market-makers re-quote and the overshoot mean-reverts over the next session. Retail-observable, latency-tolerant. Local-model harvest seed (qwen3.5:9b).",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 before backtest. Free Binance OHLCV. To be built + harness-run."
+      },
+      "banned_check": "NOT a killed family \u2014 not funding/COT/F&G/yield-curve/PEAD/options-flow/on-chain-counts/net-flow/funding-settlement/cross-exchange-premium. This is a pure price/volume volatility-exhaustion mean-reversion signal."
+    },
+    {
+      "id": "H-030",
+      "asset_class": "EQUITY",
+      "family": "smallcap_liquidity_shock_reversion",
+      "description": "Fade a liquidity-shock day in Russell-2000 small caps: a day with relative volume >3x the 20d average AND a weak close (close in the bottom 25% of the day's range). LONG the next open, exit at +3d close or +/-1xATR. Daily bars, liquid R2000 subset (price>$5), multi-asset continuous-position book.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible(); signal magnitude = relative-volume z-score",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "slippage_bps": 15
+      },
+      "economic_prior": "Thin small-cap float overshoots on a volume shock; the lagged institutional bid reverts the weak close over 1-3 days. Local-model harvest seed (qwen3.5:9b). NOT PEAD (no earnings anchor) and NOT daily-momentum.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 before backtest. Free yfinance. To be built + harness-run."
+      },
+      "banned_check": "NOT H-010 PEAD (no earnings event), NOT a killed family. Pure volume-shock + weak-close reversion on small caps."
+    },
+    {
+      "id": "H-031",
+      "asset_class": "COMMODITY",
+      "family": "agricultural_harvest_seasonality",
+      "description": "Calendar-anchored seasonality on corn (ZC=F) + wheat (ZW=F): take a directional position over historically-consistent harvest-cycle windows (e.g. pre-harvest strength / post-harvest weakness), entry/exit on fixed calendar dates derived ONLY from pre-sample years. Daily bars.",
+      "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6
+      },
+      "economic_prior": "Harvest supply cycles are calendar-anchored, so the effect-size SIGN is structurally stable across regimes (the failure mode that killed 11 hypotheses). Local-model harvest seed. Caveat: possibly already arbitraged \u2014 the harness decides.",
+      "status": "UNTESTED",
+      "registered_at": "2026-05-19",
+      "data_sample_lock": null,
+      "result": {
+        "verdict": "UNTESTED",
+        "reason": "Pre-registered per M-107 before backtest. Free yfinance futures. To be built + harness-run. NOTE: COMMODITY density is thin \u2014 may return UNTESTED."
+      },
+      "banned_check": "NOT COT positioning (H-001, killed), NOT roll-yield (H-007, killed). Pure calendar seasonality, no COT/term-structure input."
+    }
   ]
 }
