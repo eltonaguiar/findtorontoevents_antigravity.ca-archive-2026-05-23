@@ -46,7 +46,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 
 ---
 
-## Consecutive no-progress count: 15 (post-escalation)
+## Consecutive no-progress count: 16 (post-escalation)
 
 | Run | Date | Progress? |
 |-----|------|-----------|
@@ -65,6 +65,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 | Post-escalation run 10 | 2026-05-19 (hourly) | None — B10 Gate 2: 0/10 UEPS closed; active_raw UEPS dropped 22→0 (dashboard rebuild after pick expiry/clear); B22 still 🛑 awaiting operator |
 | **Post-escalation run 11** | **2026-05-19 (latest hourly)** | **None — V1-V7 re-verified (V1: 141 active picks/0 UEPS-tagged by design; V7: 1 bond_credit_spread; V6: 157/157 active_raw tagged; V3: emitter OFF confirmed; V4: all 5 workflows present). B10 Gate 1 ✅ bypass flag confirmed set. Gate 2: 0/10 UEPS closed. B22 still 🛑. No actionable items.** |
 | **Post-escalation run 12** | **2026-05-19 (+1 hourly)** | **None — V1: 85 active picks, 0 UEPS-tagged (by design); V2: 0/3500 EQUITY×POSITION closed (self-resolves); V3: TRADINGAGENTS_EMITTER_ENABLED: OFF ✅; V4: all 5 penny/ueps workflows ✅; V5: alpha_engine/data auto-commits confirmed ✅; V6: 157/157 active_raw tagged concept_family ✅; V7: 1 bond_credit_spread ✅. B10 Gate 2: 0/10 UEPS closed. B22 still 🛑 awaiting operator.** |
+| **Post-escalation run 13** | **2026-05-19 (~09:10Z)** | **None — V1: 81 active picks, 0 UEPS-tagged (by design); V2: ⏳ self-resolves; V3: TRADINGAGENTS_EMITTER_ENABLED: OFF ✅; V4: all 5 penny/skyrocket/ueps workflows ✅ + bypass flag confirmed in ueps-pick-runner.yml ✅; V5: alpha_engine/data auto-commits confirmed (latest: 08:48Z) ✅; V6: 202/202 active_raw + 21/21 active tagged concept_family ✅; V7: 1 bond_credit_spread ✅. B10 Gate 1 ✅ Gate 2: 0/≥10 UEPS closed. B22 still 🛑 awaiting operator.** |
 
 ---
 
@@ -104,7 +105,7 @@ Guardian bot attempted re-run on all 4; received 403 `Resource not accessible by
 ## Loop state
 
 **STOPPED** — second escalation (`LOOP_ESCALATION_2026-05-16.md`).
-Stop criterion met: 3+ consecutive no-progress iterations post-resume (now **15 consecutive post-escalation**).
+Stop criterion met: 3+ consecutive no-progress iterations post-resume (now **16 consecutive post-escalation**).
 
 **Exception:** B10 will self-unblock ~2026-05-22 when UEPS picks begin closing. The loop
 should be re-triggered on or after that date without requiring additional operator action
