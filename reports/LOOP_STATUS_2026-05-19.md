@@ -10,7 +10,7 @@ No operator actions taken since the 2026-05-18T0717Z run.
 
 | ID | Status | Evidence |
 |----|--------|----------|
-| V1 | ✅ | 147 picks in `active_picks.json` (flat list), 0 UEPS-tagged — by design (B28 path uses separate UEPS emitter; 22 UEPS picks in `active_raw`). |
+| V1 | ✅ | 164 picks in `active_picks.json` (flat list), 0 UEPS-tagged — by design (B28 path uses separate UEPS emitter; UEPS active_raw now 0 after dashboard rebuild post-pick-expiry). |
 | V2 | ⏳ | 0/3500 EQUITY×POSITION closed picks. Self-resolves as POSITION-timeframe picks close naturally. No code action needed. |
 | V3 | ✅ | `TRADINGAGENTS_EMITTER_ENABLED: OFF` + zero file writes confirmed (dry-run passed). |
 | V4 | ✅ | `penny-skyrocket-runner.yml`, `penny-stock-picks.yml`, `skyrocket-detector.yml`, `ueps-pick-runner.yml`, `ueps_smoke_tests.yml` all present. |
@@ -25,7 +25,7 @@ No operator actions taken since the 2026-05-18T0717Z run.
 | Gate | Status | Evidence |
 |------|--------|----------|
 | Gate 1: bypass flag | ✅ | `UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1'` confirmed at `.github/workflows/ueps-pick-runner.yml`. |
-| Gate 2: ≥10 UEPS closed picks | ⏳ | 0 UEPS closed picks in `dashboard_data.json::picks.recent_closed` (3500 total, 0 with `source_system` starting with `ueps`). 22 UEPS picks currently open in `active_raw`. Expected ~2026-05-22. |
+| Gate 2: ≥10 UEPS closed picks | ⏳ | 0 UEPS closed picks in `dashboard_data.json::picks.recent_closed` (0 in active_raw after rebuild; active picks open 22→0 post-expiry). Expected ~2026-05-22. |
 
 **B10 implementation is ready to execute the moment Gate 2 clears.** Work scope:
 - `audit_trail/dashboard_generator.py` → add `picks.ueps_kpi` payload section
@@ -38,7 +38,7 @@ No operator actions taken since the 2026-05-18T0717Z run.
 
 | ID | Status | Notes |
 |----|--------|-------|
-| B10 | ⏳ gate 2 | Gate 1 ✅. Gate 2: 0/≥10 UEPS closed picks. Expected ~2026-05-22. |
+| B10 | ⏳ gate 2 | Gate 1 ✅. Gate 2: 0/≥10 UEPS closed picks. Active UEPS dropped 22→0 (pick expiry/dashboard rebuild). Expected ~2026-05-22. |
 | B22 | 🛑 ESCALATED | Operator decision pending 19+ days. Status-quo recommended (zero code). Meme picks already flow via existing scanners with `concept_family=meme_coin`. |
 | V2 | ⏳ self-resolves | No code action needed. |
 
@@ -46,7 +46,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 
 ---
 
-## Consecutive no-progress count: 12 (post-escalation)
+## Consecutive no-progress count: 13 (post-escalation)
 
 | Run | Date | Progress? |
 |-----|------|-----------|
@@ -61,7 +61,8 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 | Post-escalation run 6 | 2026-05-18 (0615Z) | None |
 | Post-escalation run 7 | 2026-05-18 (0617Z) | None — V1-V7 re-verified; B10 Gate 2 still 0/≥10 UEPS closed |
 | Post-escalation run 8 | 2026-05-18 (0717Z) | None — V1-V7 re-verified; B10 Gate 2 still 0/≥10 UEPS closed; B22 still 🛑 |
-| **Post-escalation run 9** | **2026-05-19** | **None — V7 improved 0→1 bond_credit_spread (was already ✅); B10 Gate 2 still 0/22; B22 still 🛑** |
+| Post-escalation run 9 | 2026-05-19 (05:00Z) | None — V7 improved 0→1 bond_credit_spread (was already ✅); B10 Gate 2 still 0/22; B22 still 🛑 |
+| **Post-escalation run 10** | **2026-05-19 (hourly)** | **None — B10 Gate 2: 0/10 UEPS closed; active_raw UEPS dropped 22→0 (dashboard rebuild after pick expiry/clear); B22 still 🛑 awaiting operator** |
 
 ---
 
@@ -101,7 +102,7 @@ Guardian bot attempted re-run on all 4; received 403 `Resource not accessible by
 ## Loop state
 
 **STOPPED** — second escalation (`LOOP_ESCALATION_2026-05-16.md`).
-Stop criterion met: 3+ consecutive no-progress iterations post-resume (now 12 consecutive post-escalation).
+Stop criterion met: 3+ consecutive no-progress iterations post-resume (now **13 consecutive post-escalation**).
 
 **Exception:** B10 will self-unblock ~2026-05-22 when UEPS picks begin closing. The loop
 should be re-triggered on or after that date without requiring additional operator action
