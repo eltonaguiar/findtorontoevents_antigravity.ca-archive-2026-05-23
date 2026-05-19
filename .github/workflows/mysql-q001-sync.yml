@@ -1,6 +1,11 @@
 name: MySQL Q-001 — Create picks table + sync from JSON
 
 on:
+  # 2026-05-24 08:00 UTC — EQUITY MySQL unlock date (MySQL purge clears stale
+  # pre-resolver data; post-purge n≥240 EQUITY picks become available).
+  # After that date this schedule is harmless (idempotent upsert).
+  schedule:
+    - cron: "0 8 24 5 *"
   workflow_dispatch:
     inputs:
       dry_run:
