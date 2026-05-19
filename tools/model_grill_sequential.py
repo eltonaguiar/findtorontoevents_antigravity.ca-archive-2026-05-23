@@ -29,17 +29,22 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 LOCK = REPO / "swarm_runs" / ".model_grill.lock"
 def _prompt_path(name: str) -> Path:
+    staged = REPO / "swarm_runs" / "_prompts" / name
+    if staged.is_file():
+        return staged
     tracked = REPO / "docs" / "swarm_prompts" / name
-    local = REPO / "swarm_runs" / "_prompts" / name
-    return tracked if tracked.is_file() else local
+    return tracked if tracked.is_file() else staged
 
 
 PROMPTS = {
     "harvest": _prompt_path("MONEY_READY_HARVEST_v1.md"),
     "master": _prompt_path("MONEY_READY_MASTER_v1.md"),
+    "narrow": _prompt_path("CODEBASE_NARROW_v1.md"),
     "r1": _prompt_path("DOUBLE_CHECK_R1.md"),
     "r2": _prompt_path("METHODOLOGY_R2.md"),
     "r3": _prompt_path("WORST_STRATEGY_R3.md"),
+    "rescue_factory": _prompt_path("RESCUE_QUESTION_FACTORY_v1.md"),
+    "rescue_execute": _prompt_path("RESCUE_EDGE_EXECUTE_v1.md"),
 }
 API = REPO / "tools/swarm/api_consult.py"
 OLLAMA_GENERATE = "http://localhost:11434/api/generate"
@@ -70,10 +75,42 @@ WAVES: dict[str, list[str]] = {
         "ofox:z-ai/glm-4.7-flash:free",
         "pollinations:openai",
     ],
+    "cloud_deep": [
+        "xai:grok-3-latest",
+        "deepseek:deepseek-chat",
+        "openrouter:inclusionai/ring-2.6-1t",
+        "openrouter:deepseek/deepseek-v4-flash",
+        "openrouter:qwen/qwen3.6-max-preview",
+    ],
     "local_smoke": [
         "ollama:gemma3:4b",
         "ollama:qwen2.5-coder:14b-instruct-q4_K_M",
         "ollama:qwen3:14b",
+    ],
+    "local_variety": [
+        "ollama:mistral-nemo:latest",
+        "ollama:qwen3:14b",
+        "ollama:deepseek-r1:14b",
+        "ollama:qwen2.5-coder:14b-instruct-q4_K_M",
+        "ollama:mixtral:8x7b-instruct-v0.1-q4_K_M",
+    ],
+    "local_giants": [
+        "ollama:qwen2.5-coder:32b-instruct",
+        "ollama:deepseek-r1:32b",
+        "ollama:qwen3:32b",
+    ],
+    "rescue_cloud": [
+        "xai:grok-3-latest",
+        "deepseek:deepseek-chat",
+        "openrouter:inclusionai/ring-2.6-1t",
+        "openrouter:qwen/qwen3.6-max-preview",
+        "inception:mercury-2",
+    ],
+    "rescue_local": [
+        "ollama:qwen3:14b",
+        "ollama:qwen2.5-coder:14b-instruct-q4_K_M",
+        "ollama:mistral-nemo:latest",
+        "ollama:deepseek-r1:14b",
     ],
 }
 
@@ -236,11 +273,17 @@ def ollama_http_generate(tag: str, prompt: str, timeout: int) -> tuple[bool, str
     """HTTP /api/generate — avoids CLI hang on long harvest prompts."""
     low = tag.lower()
     num_predict = 900 if any(x in low for x in ("14b", "32b", "70b", "r1")) else 500
+    if re.search(r"(70b|32b|8x7b|mixtral)", low):
+        num_ctx = 2048
+    elif re.search(r"(14b|12b|13b|nemo)", low):
+        num_ctx = 4096
+    else:
+        num_ctx = 8192
     body = json.dumps({
         "model": tag,
         "prompt": prompt,
         "stream": False,
-        "options": {"num_predict": num_predict, "temperature": 0.2, "num_ctx": 8192},
+        "options": {"num_predict": num_predict, "temperature": 0.2, "num_ctx": num_ctx},
     }).encode("utf-8")
     req = urllib.request.Request(OLLAMA_GENERATE, data=body, method="POST")
     req.add_header("Content-Type", "application/json")
