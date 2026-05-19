@@ -79,7 +79,8 @@ WEIGHTS_BY_CLASS: dict[str, dict[str, float]] = {
         "direction_x_regime":   0.20,
         "freshness":            0.10,
         "tp_upside_remaining":  0.10,
-        "htf_alignment":        0.10,
+        "htf_alignment":        0.05,
+        "sector_rs_score":      0.05,  # IDEA-A: sector ETF RS (Moskowitz & Grinblatt 1999)
     },
     "COMMODITY": {
         "trust_score":          0.35,
@@ -240,6 +241,10 @@ def _feature_value(pick: dict, name: str) -> float:
         v = pick.get("htf_alignment_score")
         if v is None:
             v = pick.get("htf_alignment")
+        return _safe_float(v, 50.0) if v is not None else 50.0
+    if name == "sector_rs_score":
+        # IDEA-A: sector ETF relative-strength score in [0, 100]. Missing → 50 (neutral).
+        v = pick.get("sector_rs_score")
         return _safe_float(v, 50.0) if v is not None else 50.0
     return 0.0
 
