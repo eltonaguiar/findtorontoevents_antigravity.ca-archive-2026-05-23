@@ -1,20 +1,20 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-19T11:46:24.235579+00:00
+Generated: 2026-05-19T13:47:14.059658+00:00
 
 ## Topline
-- Open positions: 153
-- Price coverage: 71.9%
-- Open average PnL: 47.9951%
-- Directional correctness: 49.09%
+- Open positions: 141
+- Price coverage: 71.63%
+- Open average PnL: 91.6721%
+- Directional correctness: 53.47%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (77732.4m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (524.7m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (106025.4m old)
-- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 71.9%
+- [HIGH] PEER_STALE: alpha_engine data is stale (77853.2m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (645.5m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (106146.3m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 71.6%
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on SOLUSDT ({'SHORT': 6, 'LONG': 1})
 

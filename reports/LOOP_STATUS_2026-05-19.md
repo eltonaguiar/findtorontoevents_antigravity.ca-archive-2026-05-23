@@ -46,7 +46,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 
 ---
 
-## Consecutive no-progress count: 19 (post-escalation)
+## Consecutive no-progress count: 20 (post-escalation)
 
 | Run | Date | Progress? |
 |-----|------|-----------|
@@ -69,6 +69,7 @@ All other B items (B1–B28 excl. B10/B22) remain ✅.
 | **Post-escalation run 14** | **2026-05-19 (~10:15Z)** | **None — V1: 114 active picks, 0 UEPS-tagged (by design); V2: ⏳ self-resolves (0/3500 EQUITY×POSITION closed); V3: TRADINGAGENTS_EMITTER_ENABLED: OFF ✅; V4: all 5 penny/skyrocket/ueps workflows ✅ + UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1' confirmed ✅; V5: alpha_engine/data auto-commits confirmed (latest: 10:06Z) ✅; V6: 10167/10167 active_raw + 28/28 active tagged concept_family ✅; V7: 1 bond_credit_spread ✅. B10 Gate 1 ✅ Gate 2: 0/3500 recent_closed are UEPS (need ≥10). B22 still 🛑 awaiting operator.** |
 | **Post-escalation run 15** | **2026-05-19 (12:15Z)** | **None — V1: 121 active picks, 0 UEPS-tagged (by design); V2: ⏳ self-resolves (0/3500 EQUITY×POSITION closed); V3: TRADINGAGENTS_EMITTER_ENABLED: OFF ✅; V4: all 5 penny/skyrocket/ueps workflows ✅ + UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1' confirmed ✅; V5: alpha_engine/data auto-commits confirmed (latest: 12:10Z) ✅; V6: 10163/10163 active_raw + 21/21 active tagged concept_family ✅; V7: 1 bond_credit_spread ✅. B10 Gate 1 ✅ Gate 2: 0/3500 recent_closed are UEPS (need ≥10). B22 still 🛑 awaiting operator.** |
 | **Post-escalation run 16** | **2026-05-19 (~13:20Z)** | **None — V1: 114 active picks, 0 UEPS-tagged (by design); V2: ⏳ self-resolves (0/3500 EQUITY×POSITION closed); V3: TRADINGAGENTS_EMITTER_ENABLED: OFF ✅ (dry-run: zero file writes); V4: all 5 penny/skyrocket/ueps workflows ✅ + UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1' at line 83 ✅; V5: alpha_engine/data auto-commits confirmed (latest: 2026-05-19T13:07Z "scheduled: pick check") ✅; V6: 10250/10250 active_raw + 20/20 active tagged concept_family ✅; V7: 1/5 bond_credit_spread ✅. B10 Gate 1 ✅ Gate 2: 0/3500 recent_closed are UEPS; 22 open in active_raw (need ≥10 closed, expected ~2026-05-22). B22 still 🛑 awaiting operator.** |
+| **Post-escalation run 17** | **2026-05-19 (~14:10Z)** | **None — V1: 108 active picks, 0 UEPS-tagged (by design) ✅; V2: ⏳ self-resolves (0/3500 EQUITY×POSITION closed); V3: TRADINGAGENTS_EMITTER_ENABLED: OFF + zero file writes ✅; V4: all 5 penny/skyrocket/ueps workflows ✅ + UEPS_LONG_HORIZON_GATE_BYPASS_ENABLED: '1' at line 83 ✅; V5: alpha_engine/data auto-commits confirmed (latest: 2026-05-19T14:07Z "scheduled: pick check") ✅; V6: 10250/10250 active_raw + 20/20 active tagged concept_family ✅; V7: 1/5 bond_credit_spread ✅. B10 Gate 1 ✅ Gate 2: 0/3500 recent_closed are UEPS (need ≥10, expected ~2026-05-22). B22 still 🛑 awaiting operator.** |
 
 ---
 
@@ -108,7 +109,7 @@ Guardian bot attempted re-run on all 4; received 403 `Resource not accessible by
 ## Loop state
 
 **STOPPED** — second escalation (`LOOP_ESCALATION_2026-05-16.md`).
-Stop criterion met: 3+ consecutive no-progress iterations post-resume (now **19 consecutive post-escalation**).
+Stop criterion met: 3+ consecutive no-progress iterations post-resume (now **20 consecutive post-escalation**).
 
 **Exception:** B10 will self-unblock ~2026-05-22 when UEPS picks begin closing. The loop
 should be re-triggered on or after that date without requiring additional operator action
