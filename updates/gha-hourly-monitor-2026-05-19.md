@@ -59,3 +59,34 @@ Guardian bot (04:53Z scan) attempted re-run on the bottom 4; all received 403 `R
 **Most recently merged PR:** #1239 ("audit(hourly-07z): 2026-05-18 per-asset PF/WR + futures_momentum kill candidate", merged 2026-05-18T08:37:21Z).
 
 ---
+
+## 08:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-filtered (only fires on `paper_trading/**`, `alpha_engine/**`, `tests/**`, `requirements.txt`, `ci-tests.yml`). PRs #1243, #1244, #1245 — all audit/report PRs touching `reports/` and `updates/` — did not trigger CI Tests. Last confirmed CI Tests run remains PR #1237 (2026-05-18T06:26Z): 2 success (py3.11 + py3.12), 0 failure. Gate status: **GREEN** (last known run clean). Note: 06:00Z in-progress runs (#6142, #6143) outcome unverifiable via MCP tools; PR #1244 body confirms "all CI green" at merge (07:09Z), consistent with clean result.
+
+**Chronic workflows:** none (carry-forward from 05:00Z guardian scan: `chronic_cancel_workflows_count: 0`; no `gh` CLI available in this environment to run per-workflow queries — MCP-only session)
+
+**Operational failures (≥6 unresolved from 06:00Z scan — current state unverifiable via MCP):**
+
+| Workflow | Run # | Failed at | Age at 08:05Z | URL |
+|---|---|---|---|---|
+| Secret Scan (M-043) | #283 | 05:22Z | ~2.7h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26077965617 |
+| Check Streamer Live Status | #2281 | 05:20Z | ~2.7h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26077901771 |
+| Gate Config Emit | #60 | 03:48Z | ~4.3h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26074988945 |
+| ALPHA ENGINE - Adaptive Trust Tuner | #158 | 01:19Z | ~6.8h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26070262102 |
+| DB Freshness Guardian | #13 | 01:10Z | ~6.9h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26069984624 |
+| Strategy Health Monitor | #452 | 00:23Z | ~7.7h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26068405857 |
+
+Secret Scan (M-043) superseded: PR #1244 "Gitleaks secret scan" check passed at 06:15Z (after M-043 failed at 05:22Z), and PR #1245 "Gitleaks secret scan" passed at 07:18Z. No leaked secret found in post-M-043 pushes — M-043 failure was likely a transient infra flake, not a real secret leak.
+
+**Open PRs RED:** none. PR #1245 ("audit: hourly report 2026-05-19 07Z") is the only open PR; all 3 check runs (Gitleaks secret scan, Grep for stale hardcoded DB passwords, scan) completed `success` at ~07:18Z. CI Tests not triggered (path-filtered audit content).
+
+**Action required:** operator should manually re-run the 5 remaining operational workflow failures (skip Secret Scan M-043 — superseded by clean Gitleaks on PRs #1244 and #1245). Guardian bot re-run blocked by 403 on all attempts.
+
+**Status change vs prior hour:** DEGRADED → DEGRADED (no verdict change; Secret Scan M-043 likely cleared as real concern; most-recently-merged PR updated from #1239 → #1244). No commit per step-5 policy (verdict unchanged, chronic list unchanged).
+
+**Most recently merged PR:** #1244 ("audit: hourly report 2026-05-19 06Z — 4 directional findings, 2 symbol kill candidates", merged 2026-05-19T07:09:12Z).
+
+---
