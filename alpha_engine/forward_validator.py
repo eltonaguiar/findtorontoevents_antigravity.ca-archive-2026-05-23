@@ -57,6 +57,21 @@ import numpy as np
 from alpha_engine.strategy_suppression import is_row_killed, is_strategy_killed, load_kill_list
 
 
+def _emitter_registry_blocks_signal(signal: dict) -> bool:
+    """T2-01: block toxic (class, strategy) at emission time in forward_validator."""
+    try:
+        from alpha_engine.emitter_whitelist import passes_emitter_registry_gate
+        probe = {
+            "asset_class": signal.get("asset_class", "CRYPTO"),
+            "strategy": signal.get("strategy") or signal.get("strategy_name"),
+            "source_system": signal.get("source_system") or signal.get("source"),
+            "symbol": signal.get("symbol"),
+        }
+        return not passes_emitter_registry_gate(probe)
+    except Exception:
+        return False
+
+
 def binomial_p_value(wins: int, total: int, null_hypothesis: float = 0.5) -> float:
     """One-sided binomial test: is win rate significantly better than chance?
     Returns p-value. Lower = more confident the edge is real.
@@ -2203,6 +2218,15 @@ def run_generation():
                 and not _gen_sym.startswith("DEX:")):
             print(f"  [PRICE SANITY] SKIP {_gen_sym} {strategy}: "
                   f"entry=${_gen_ep:.8f} suspiciously low for USD pair")
+            continue
+
+        if _emitter_registry_blocks_signal(signal):
+            print(f"  [EMITTER REGISTRY] SKIP {signal.get('symbol')} {strategy}: toxic or not whitelisted")
+            try:
+                if record_blocked_signal is not None:
+                    record_blocked_signal(signal, "EMITTER_REGISTRY", "emitter_registry_gate")
+            except Exception:
+                pass
             continue
 
         # --- STRUCTURAL TRADE BYPASS ---

@@ -2550,6 +2550,12 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     ("CRYPTO", "crypto_soc_orderflow_absorption_a02_v1"),   # severity 4.37
     ("CRYPTO", "crypto_choppiness_regime_switch_v1"),        # severity 4.35
     ("CRYPTO", "crypto_soc_orderflow_absorption_a09_v1"),   # severity 4.15
+    # ── 2026-05-19 T2-02 defense-in-depth: quan_engine already in BLOCKED_SOURCE_SYSTEMS ──
+    # policy_clean_net: n=3037, WR=36.4%, PF=0.41 — confirmed losing. Pair is redundant safety net.
+    # cta_replicator/COMMODITY, multi_asset_copytrader/FOREX+EQUITY REMOVED: insufficient
+    # policy-clean picks (n=1, n=25, n=2) — below 30-pick floor required for a block verdict.
+    # 2-engine swarm consensus (DeepSeek+Cerebras) 2026-05-19. Re-evaluate when n≥30.
+    ("CRYPTO", "quan_engine"),
     # ── 2026-05-12 SUPREME EDGE — decay-alert P0 hard-blocks ──
     # Per /audit Decay Alerts panel rolling-7d WR drop > 20pp + master plan triage:
     #   futures_momentum: 7d WR 4% vs baseline 42% (-38pp). FUTURES class already
@@ -8000,6 +8006,29 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
         except Exception:
             pass
         return False
+
+    # ── T2-01 emitter registry gate (pf_registry whitelist + toxic kill, 2026-05-19) ──
+    try:
+        from alpha_engine.emitter_whitelist import passes_emitter_registry_gate
+        if not passes_emitter_registry_gate(pick):
+            logger.debug(
+                "Pick rejected: emitter_registry_gate %s",
+                pick.get("_hf_quality_gate_reason", ""),
+            )
+            try:
+                if _pll_tracer_m110 and _pll_pick_id_m110:
+                    _pll_tracer_m110.log_filter(
+                        _pll_pick_id_m110,
+                        "emitter_registry_gate",
+                        str(pick.get("_hf_quality_gate_reason", "blocked")),
+                        rule_id="RULE-EMITTER-REGISTRY",
+                        pick_values={"symbol": pick.get("symbol"), "strategy": strategy},
+                    )
+            except Exception:
+                pass
+            return False
+    except Exception as _emitter_err:
+        logger.warning("emitter_registry_gate import/call failed (fail-open): %s", _emitter_err)
 
     # 2026-05-13 NS-C (4-engine swarm UNANIMOUS SHIP) + NS-E (3-of-4 SHIP):
     # Two execution-gate filters added at this layer per memory

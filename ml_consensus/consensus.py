@@ -102,6 +102,20 @@ def score_consensus_group(picks, symbol_history):
     if not picks:
         return None
 
+    try:
+        from alpha_engine.emitter_whitelist import is_toxic_pair
+        picks = [
+            p for p in picks
+            if not is_toxic_pair(
+                str(p.get("asset_class") or "CRYPTO").upper(),
+                str(p.get("strategy") or p.get("strategy_name") or "").strip(),
+            )
+        ]
+    except Exception:
+        pass
+    if not picks:
+        return None
+
     n_systems = len(set(p.get("source_system", "") for p in picks))
     if n_systems < 1:
         return None
