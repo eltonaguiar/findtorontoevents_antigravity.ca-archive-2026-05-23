@@ -612,7 +612,8 @@ def _spa_gate(picks: list[dict]) -> dict[str, Any]:
 
 def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
              asset_class: str = "", top_symbol_share: float = 0.0,
-             avg_win: float = 0.0, avg_loss: float = 0.0) -> str:
+             avg_win: float = 0.0, avg_loss: float = 0.0,
+             mdd_cvar_gate_ok: bool | None = None) -> str:
     n_ok = n >= MIN_N_CLASS
     if not n_ok:
         return "INSUFFICIENT_DATA"
@@ -640,6 +641,13 @@ def _verdict(n: int, wr: float, pf: float, dsr: dict, pbo: dict, spa: dict,
             expectancy = wr * (avg_win - slippage) - (1 - wr) * (avg_loss + slippage)
             if expectancy <= 0:
                 return "NOT_READY"
+        # I-3: MDD ≤ 20% + CVaR-95% < 10% tail-risk gate.
+        # When MDD_GATE_ENFORCE is set, a failed tail-risk gate hard-downgrades
+        # MONEY_READY → NOT_READY. Monotone-conservative: only ever downgrades,
+        # and only when gate_ok is explicitly False (None = insufficient data,
+        # leaves the verdict untouched). Default OFF (shadow) — no-op when unset.
+        if _MDD_GATE_ENFORCE and mdd_cvar_gate_ok is False:
+            return "NOT_READY"
         return "MONEY_READY"
     elif wr_ok or pf_ok:
         return "WATCH"
@@ -798,12 +806,13 @@ def money_ready_verdict(asset_class: str | None = None, n_boot: int = 500) -> di
         top_symbol_share = stats.get("top_symbol_share", 0.0)
         avg_win = stats.get("avg_win", 0.0)
         avg_loss = stats.get("avg_loss", 0.0)
+        mdd_cvar = _mdd_cvar_gate(returns, asset_class=ac)
         verdict = _verdict(n, wr, pf, dsr, pbo, spa, asset_class=ac,
                            top_symbol_share=top_symbol_share,
-                           avg_win=avg_win, avg_loss=avg_loss)
+                           avg_win=avg_win, avg_loss=avg_loss,
+                           mdd_cvar_gate_ok=mdd_cvar.get("gate_ok"))
         wr_floor = MIN_WR_BY_CLASS.get(ac.upper(), MIN_WR)
         exp_gate = _expectancy_gate(wr, avg_win, avg_loss, asset_class=ac)
-        mdd_cvar = _mdd_cvar_gate(returns, asset_class=ac)
 
         results[ac] = {
             "n_resolved": n,
