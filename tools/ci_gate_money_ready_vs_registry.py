@@ -31,7 +31,25 @@ PF_REGISTRY = REPO / "audit_dashboard" / "data" / "pf_registry.json"
 VERDICT_SCRIPT = REPO / "alpha_engine" / "money_ready_verdict.py"
 
 PF_FLOOR = 1.5      # Tier-2 minimum profit factor (CLAUDE.md / PERFORMANCE_CHARTER)
-CONC_LIMIT = 0.60   # top-symbol share above which a class is concentration-bypassed
+CONC_LIMIT_DEFAULT = 0.60   # default top-symbol-share concentration limit
+
+
+def _conc_limits() -> tuple[float, dict]:
+    """The concentration limits money_ready_verdict.py actually enforces.
+
+    The gate must enforce the SAME per-class policy money_ready uses (e.g. the
+    documented COMMODITY=0.85 override for the CT=F PROBATION->FULL promotion),
+    not an invented stricter rule. Falls back to a flat default if the import
+    is unavailable.
+    """
+    try:
+        sys.path.insert(0, str(REPO / "alpha_engine"))
+        from money_ready_verdict import (  # type: ignore
+            MAX_SYMBOL_CONCENTRATION, MAX_SYMBOL_CONCENTRATION_BY_CLASS,
+        )
+        return float(MAX_SYMBOL_CONCENTRATION), dict(MAX_SYMBOL_CONCENTRATION_BY_CLASS)
+    except Exception:
+        return CONC_LIMIT_DEFAULT, {}
 
 
 def _load_verdicts() -> dict:
@@ -71,6 +89,7 @@ def _load_registry_pf() -> dict:
 def main() -> int:
     verdicts = _load_verdicts()
     registry_pf, canon_key = _load_registry_pf()
+    conc_default, conc_by_class = _conc_limits()
 
     flags: list[str] = []
     checked: list[str] = []
@@ -92,13 +111,16 @@ def main() -> int:
                 f"(verdict-reported PF={v.get('pf')})"
             )
 
-        # (2) Concentration bypass.
+        # (2) Concentration bypass. Enforce money_ready's OWN per-class limit
+        # (e.g. the documented COMMODITY=0.85 CT=F-promotion override) -- the
+        # gate must not invent a stricter rule than the policy it audits.
         share = v.get("top_symbol_share")
         capped = v.get("concentration_capped")
-        if isinstance(share, (int, float)) and share > CONC_LIMIT and not capped:
+        limit = conc_by_class.get(cls.upper(), conc_default)
+        if isinstance(share, (int, float)) and share > limit and not capped:
             flags.append(
                 f"{cls}: MONEY_READY with top_symbol_share={share:.3f} "
-                f"> {CONC_LIMIT} and concentration_capped=False "
+                f"> {limit} class limit and concentration_capped=False "
                 f"(top_symbol={v.get('top_symbol')})"
             )
 
