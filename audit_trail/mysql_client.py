@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 logger = logging.getLogger("audit_trail.mysql")
-from audit_trail.asset_classification import resolve_asset_class
+from audit_trail.asset_classification import resolve_asset_class, canonicalize_symbol
 
 # ── Configuration ────────────────────────────────────────────────────────────
 
@@ -472,8 +472,12 @@ def mysql_record_raw_pick(
          was_stale, was_banned, was_demoted, was_wr_suppressed, created_by)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'aggregator')
     """
+    # Canonicalize symbol (defensive): FOREX/FUTURES rows keep their =X/=F
+    # yfinance suffix so new inserts don't re-create the EURUSD vs EURUSD=X split.
+    _ac = _derive_asset_class(symbol)
+    symbol = canonicalize_symbol(symbol, _ac)
     return _execute_with_retry(sql, (
-        pick_id, run_id, source_system, symbol, _derive_asset_class(symbol),
+        pick_id, run_id, source_system, symbol, _ac,
         direction, _safe_float(entry_price), _safe_float(take_profit),
         _safe_float(stop_loss), _safe_float(risk_reward), _safe_float(confidence),
         strategy, _json_dumps(raw_payload), sig_ts, now, dedup_hash,
