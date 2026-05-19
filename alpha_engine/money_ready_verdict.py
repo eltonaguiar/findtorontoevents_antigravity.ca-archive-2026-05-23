@@ -85,6 +85,44 @@ CLOSED_PATH = REPO_ROOT / "alpha_engine/data/closed_picks.json"
 DASHBOARD_PATH = REPO_ROOT / "audit_dashboard/data/dashboard_data.json"
 GATES_PATH = REPO_ROOT / "audit_trail/quality_gates.py"
 
+# ---------------------------------------------------------------------------
+# Canonical row pipeline (2026-05-19, swarm-debated — deepseek/xai 3-round).
+#
+# The Money-Ready verdict MUST read the same deduped, policy-clean per-pick
+# rows that feed audit_dashboard/data/pf_registry.json. Previously this file
+# read closed_picks.json directly with its own strategy filter, producing a
+# small non-representative subset (CRYPTO n=292, PF 2.61) that contradicted
+# the canonical registry (CRYPTO n=1673, PF 1.21) — a live falsehood on the
+# /audit Money-Ready surface (caught by tools/ci_gate_money_ready_vs_registry).
+#
+# build_pf_registry exposes the exact pipeline:
+#   load_rows()        -> all SOURCE_FILES raw rows (wider than closed_picks)
+#   classify_rows()    -> dedup re-emissions + drop flicker + closed-only
+#   _is_policy_excluded-> Layer 1/2/3 exclusion (PERMANENTLY_KILLED,
+#                         BLOCKED_SOURCE_SYSTEMS, PF_REGISTRY_POLICY_EXCLUDED,
+#                         BLOCKED_DIRECTION_TRIPLES, BLOCKED_ASSET_STRATEGY_PAIRS).
+# Layer 3 already applies the 119 BLOCKED_ASSET_STRATEGY_PAIRS, so this file's
+# old per-class strategy filter was redundant and has been removed.
+# build_pf_registry is imported lazily inside _load_picks() — a module-level
+# import here triggers a circular import (build_pf_registry -> audit_trail
+# -> ... chain). Lazy import runs after every module is fully initialized.
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+
+
+def _canonical_pipeline():
+    """Lazily import the build_pf_registry pipeline. Returns the 4-tuple of
+    callables, or None if unavailable (caller falls back to the legacy loader)."""
+    try:
+        from build_pf_registry import (  # type: ignore
+            load_rows, classify_rows, _is_policy_excluded, _asset_class,
+        )
+        return load_rows, classify_rows, _is_policy_excluded, _asset_class
+    except Exception as exc:  # noqa: BLE001 — fail-open to the legacy loader
+        print(f"WARN: build_pf_registry pipeline unavailable ({exc}); "
+              f"money_ready_verdict falling back to closed_picks.json",
+              file=sys.stderr)
+        return None
+
 # Tier-2 floors per PERFORMANCE_CHARTER.md
 MIN_N_CLASS = 50          # minimum resolved picks for a class verdict
 MIN_WR = 0.55             # win-rate floor (default — COMMODITY/FOREX/FUTURES/ETF/BOND)
@@ -246,14 +284,76 @@ def _load_blocked_symbols() -> set[str]:
     return syms
 
 
-def _load_picks() -> list[dict]:
+def _load_picks_legacy() -> list[dict]:
+    """Legacy loader — closed_picks.json only. Kept as the fail-open fallback."""
     if not CLOSED_PATH.exists():
         return []
     return json.loads(CLOSED_PATH.read_text())
 
 
+def _load_picks() -> list[dict]:
+    """Canonical pick loader — the deduped, policy-clean per-pick rows that
+    feed pf_registry.json (by_asset_class_policy_clean_net).
+
+    Falls back to the legacy closed_picks.json loader if the build_pf_registry
+    pipeline is unavailable.
+    """
+    pipeline = _canonical_pipeline()
+    if pipeline is None:
+        return _load_picks_legacy()
+    _bpr_load_rows, _bpr_classify_rows, _bpr_is_policy_excluded, _bpr_asset_class = pipeline
+    try:
+        rows, _meta = _bpr_load_rows()
+        res = _bpr_classify_rows(rows)
+        kept_policy = [r for r in res["kept"] if not _bpr_is_policy_excluded(r)]
+        # Normalize each row so the existing _class_stats / gate code consumes
+        # it unchanged: `asset_class` to the registry-normalized class,
+        # `pnl_pct` to the sanitized `_pnl_pct`, `status` so _resolved() keeps
+        # every closed row (win/loss is recomputed NET downstream anyway).
+        for r in kept_policy:
+            r["asset_class"] = _bpr_asset_class(r)
+            r["pnl_pct"] = r.get("_pnl_pct", r.get("pnl_pct"))
+            r["status"] = "WON" if (r.get("pnl_pct") or 0) > 0 else "LOST"
+        return kept_policy
+    except Exception as exc:  # noqa: BLE001 — fail-open to legacy
+        print(f"WARN: canonical pick pipeline failed ({exc}); "
+              f"falling back to closed_picks.json", file=sys.stderr)
+        return _load_picks_legacy()
+
+
+PF_REGISTRY_PATH = REPO_ROOT / "audit_dashboard/data/pf_registry.json"
+
+
 def _load_dashboard_health() -> dict[str, dict]:
-    """Load asset_class_health from dashboard_data.json for fallback n/wr/pf."""
+    """Per-class n/wr/pf used as a display fallback when a class has fewer
+    than MIN_N_CLASS resolved picks.
+
+    Reads the CANONICAL pf_registry (by_asset_class_policy_clean_net) so the
+    fallback is consistent with the verdict-grade ledger — NOT the /audit
+    dashboard tiles, which can be inflated (2026-05-19, swarm-debated: the
+    Money-Ready surface must read one source of truth). Falls back to
+    dashboard_data.json::asset_class_health only if pf_registry is missing.
+    """
+    if PF_REGISTRY_PATH.exists():
+        try:
+            reg = json.loads(PF_REGISTRY_PATH.read_text())
+            canon_key = reg.get("canonical_view", "by_asset_class_policy_clean_net")
+            rows = reg.get(canon_key) or []
+            out: dict[str, dict] = {}
+            for r in rows:
+                if not isinstance(r, dict) or "asset_class" not in r:
+                    continue
+                out[str(r["asset_class"]).upper()] = {
+                    "n": r.get("n", 0),
+                    "win_rate": r.get("win_rate_pct") or 0,
+                    "pf": r.get("profit_factor") or 0,
+                    "_health_source": "pf_registry",
+                }
+            if out:
+                return out
+        except Exception:
+            pass
+    # Legacy fallback — only if pf_registry is unavailable.
     if not DASHBOARD_PATH.exists():
         return {}
     try:
@@ -290,16 +390,19 @@ def _net_pnl(pick: dict) -> float:
 
 
 def _class_stats(picks: list[dict]) -> dict[str, dict]:
-    # Exclude picks from blocked strategies (global + per-class pairs) AND blocked symbols.
-    # Without this, killed strategies/symbols inflate gross_loss in PF calculations.
+    # Picks arrive deduped + policy-clean from _load_picks() (the canonical
+    # build_pf_registry pipeline). The strategy filtering below is therefore a
+    # redundant no-op on the canonical path — kept only as defense-in-depth for
+    # the legacy fail-open path (closed_picks.json). NOTE: blocked-symbol
+    # filtering was REMOVED here (2026-05-19) — pf_registry's policy-clean view
+    # excludes by strategy/source, never by symbol, so a symbol filter here put
+    # money_ready's CRYPTO n below the canonical registry n (1365 vs 1673).
     global_blocked = _load_blocked()
-    blocked_symbols = _load_blocked_symbols()
     by_class: dict[str, list[dict]] = defaultdict(list)
     for p in _resolved(picks):
         strat = p.get("strategy") or p.get("source_system") or ""
-        sym = str(p.get("symbol") or "")
         ac = str(p.get("asset_class") or "UNKNOWN").upper()
-        if strat in global_blocked or sym in blocked_symbols:
+        if strat in global_blocked:
             continue
         by_class[ac].append(p)
 

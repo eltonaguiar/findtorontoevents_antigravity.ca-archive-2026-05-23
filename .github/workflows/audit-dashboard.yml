@@ -107,7 +107,10 @@ concurrency:
   # commits, so the cron-kill cascade the previous comment warned about is
   # already mitigated by an orthogonal mechanism.
   group: dashboard-publish-${{ github.event_name == 'push' && 'push' || 'cron' }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # 2026-05-18: push-storm self-cancellation killed ~14/20 runs mid-flight
+  # (30-35min pipeline + Stage-A active_picks_sync never completed -> Stage B
+  # blocked). cancel-in-progress=false: push runs now QUEUE + finish in order.
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -940,7 +943,11 @@ jobs:
 
               SITE_ROOT = "findtorontoevents.ca"
               label = "findtorontoevents.ca"
-              ftp = ftplib.FTP(host, timeout=30)
+              # 2026-05-19: timeout 30->300s. The 17-22MB dashboard_data.json
+              # upload exceeded the 30s socket timeout -> socket.timeout caught
+              # by the per-file except -> big file silently never uploaded ->
+              # live /audit data frozen 47h + empty tiles. 300s covers it.
+              ftp = ftplib.FTP(host, timeout=300)
               ftp.login(user, pwd)
               ftp.cwd(SITE_ROOT)
               ensure_dir(ftp, "audit")
@@ -1038,7 +1045,7 @@ jobs:
                   return f"torontoevent.net: REFUSED — host {host!r} is multi-tenant 50webs; root-relative deploy would corrupt other sites"
 
               label = "torontoevent.net"
-              ftp = ftplib.FTP(host, timeout=30)
+              ftp = ftplib.FTP(host, timeout=300)
               ftp.login(user, pwd)
               ensure_dir(ftp, "audit")
               ftp.cwd("audit")
@@ -1102,7 +1109,7 @@ jobs:
 
               SITE_ROOT = "tdotevent.ca"
               label = "tdotevent.ca"
-              ftp = ftplib.FTP(host, timeout=30)
+              ftp = ftplib.FTP(host, timeout=300)
               ftp.login(user, pwd)
               ftp.cwd(SITE_ROOT)
               ensure_dir(ftp, "audit")
