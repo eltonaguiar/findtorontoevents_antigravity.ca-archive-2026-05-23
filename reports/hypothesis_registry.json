@@ -380,11 +380,15 @@
         "cost_survival_min": 0.6
       },
       "economic_prior": "Perp funding settles every 8h at fixed UTC clock times; over-leveraged positions get squeezed; thin books at settlement minute overshoot then mean-revert. Mechanical forced-flow signal \u2014 not predictive, reactive.",
-      "status": "UNTESTED",
+      "status": "UNTESTED_DATA_GAP",
       "registered_at": "2026-05-18",
       "result": {
-        "verdict": "UNTESTED",
-        "reason": "Pre-registered per M-107 BEFORE backtest. Free-data build (Binance klines + fundingRate) approved by operator 2026-05-18. tools/c3_funding_settlement_research.py to be run."
+        "verdict": "UNTESTED_DATA_GAP",
+        "reason": "2026-05-19: Binance free /fapi/v1/klines 1-min only covers ~1-3 days. Funding settlements every 8h produce ~4-9 settlements in window. With cascade filters (displacement>1.5xATR + volume>2x), 0/5 symbols produced qualifying cascade events. Full backtest needs historical liquidation data or 6-month 1-min kline archive.",
+        "data_limitation": "Binance free API: 1-min klines limited to ~1500 bars (~1 day). /fapi/v1/liquidationOrders covers last 24h only. Free workarounds: (a) collect 1-min klines daily for 3+ months then backtest, (b) use Coinalyze free tier for historical liquidations.",
+        "implementation": "tools/h017_liquidation_cascade.py",
+        "ring_approval": "Ring 2.6 1T 2026-05-19 confirmed different alpha from H-035. Proxy-based cascade detection implemented. Data gap is the only blocker.",
+        "forward_path": "Shadow implementation: run daily to collect cascade events. Re-test when n>=50 cascade trades accumulated (est. 2-3 months)."
       },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY \u2014 no production wiring until harness clears."
     },
@@ -407,6 +411,28 @@
       "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier ~$29/mo needed for 8-asset coverage. Operator decision required before build.",
       "result": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
+    },
+    {
+      "id": "H-037",
+      "asset_class": "ETF",
+      "family": "vix_term_structure_carry",
+      "description": "VIX futures term-structure carry: when VIX futures are in contango (front < back), sell near-month / buy spot VIX exposure; when backwardated, reverse. Test whether contango/backwardation slope predicts SPX sector ETF rotation over 5-20 day horizons. Free CBOE VIX data via yfinance (^VIX, ^VIX3M); VIX futures settlement from CBOE. Universe: 11 SPDR sector ETFs (XLF, XLK, XLE, XLV, XLI, XLY, XLP, XLU, XLB, XLRE, XLC).",
+      "test_statistic": "walk_forward eff on per-rotation period spread return series via edge_stability_harness.is_admissible()",
+      "acceptance_criteria": {
+        "eff_floor": 0.3,
+        "min_windows_admissible": 3,
+        "same_sign": true,
+        "cost_survival_min": 0.6,
+        "slippage_bps": 5,
+        "validation": "edge_stability_harness.is_admissible() on resolved records; purged+embargoed walk-forward (5-day embargo); post-cost gate: net edge >= 60% gross after 5bps ETF round-trip"
+      },
+      "economic_prior": "VIX contango produces negative carry for long-vol ETFs (VXX decay) and signals low-volatility regimes where momentum and growth sectors outperform. Backwardation signals acute risk-off where defensive and low-beta sectors lead. Academic: Erb & Harvey (2006) commodity futures curve; Koijen et al. VIX carry; Simon (2003) VIX contango returns. Ring 2.6 1T recommendation: diversifies crypto/forex/commodity cluster with a volatility-regime signal.",
+      "status": "PRE_REGISTERED",
+      "registered_at": "2026-05-19",
+      "data_source": "Free: yfinance ^VIX, ^VIX3M, ^VIX6M daily. CBOE VIX futures settlement via cboe.com (free CSV). 11 SPDR sector ETF daily OHLCV via yfinance. No paid data required.",
+      "ring_recommendation": "Ring 2.6 1T session review 2026-05-19: Top free-data hypothesis. Well-documented edge, high signal frequency, zero data cost, diversifies existing cluster.",
+      "result": null,
+      "wiring": "OPT-IN RESEARCH SIDECAR. Pre-registered per M-107 BEFORE any data fetch or backtest."
     }
   ],
   "fork2_new_signals": [
