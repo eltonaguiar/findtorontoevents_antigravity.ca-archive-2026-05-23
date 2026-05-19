@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-19T05:08:42.545450+00:00",
+  "generated_at": "2026-05-19T06:43:33.130327+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
@@ -7,7 +7,7 @@
     "won_pnl_contradiction": {
       "name": "won_pnl_contradiction",
       "ok": true,
-      "elapsed_s": 0.4,
+      "elapsed_s": 0.56,
       "attempts": 1,
       "data": {
         "by_status": [
@@ -42,10 +42,29 @@
       },
       "tier_label": "Tier 3"
     },
+    "pnl_integrity": {
+      "name": "pnl_integrity",
+      "ok": true,
+      "elapsed_s": 1.28,
+      "attempts": 1,
+      "data": {
+        "sampled": 26945,
+        "id_range": [
+          16262086,
+          16462086
+        ],
+        "gt1pct_mismatch": 10501,
+        "gt001pct_mismatch": 12735,
+        "mismatch_pct": 38.97,
+        "tier": "red",
+        "threshold_pass": false
+      },
+      "tier_label": "Tier 1"
+    },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 408.53,
+      "elapsed_s": 403.31,
       "attempts": 1,
       "data": {
         "total_ghost_rows": 36085,
@@ -159,35 +178,16 @@
       },
       "tier_label": "Tier 1"
     },
-    "pnl_integrity": {
-      "name": "pnl_integrity",
-      "ok": true,
-      "elapsed_s": 0.81,
-      "attempts": 1,
-      "data": {
-        "sampled": 26945,
-        "id_range": [
-          16262086,
-          16462086
-        ],
-        "gt1pct_mismatch": 10501,
-        "gt001pct_mismatch": 12735,
-        "mismatch_pct": 38.97,
-        "tier": "red",
-        "threshold_pass": false
-      },
-      "tier_label": "Tier 1"
-    },
     "open_bloat": {
       "name": "open_bloat",
       "ok": true,
-      "elapsed_s": 93.39,
+      "elapsed_s": 96.41,
       "attempts": 1,
       "data": {
         "open_count": 29254204,
         "info_schema_estimate": 1271867,
         "last_terminal_write": "2026-05-12 23:42:27",
-        "hours_since_last_close": 149,
+        "hours_since_last_close": 151,
         "validator_frozen": true,
         "tier": "red",
         "threshold_pass": false
@@ -196,7 +196,7 @@
     }
   },
   "overall": {
-    "elapsed_s": 503.12,
+    "elapsed_s": 501.56,
     "checks_run": 4,
     "checks_passed": 1,
     "checks_failed": 3,
