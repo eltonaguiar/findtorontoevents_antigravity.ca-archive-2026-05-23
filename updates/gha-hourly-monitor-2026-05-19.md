@@ -120,3 +120,40 @@ Secret Scan M-043 carried forward as resolved (superseded by clean Gitleaks on P
 **Most recently merged PR:** #1248 ("docs(audit): localrun round5/6 update + bounce-back mapping", merged 2026-05-19T09:07:16Z).
 
 ---
+
+## 10:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-filtered (only fires on `paper_trading/**`, `alpha_engine/**`, `tests/**`, `requirements.txt`, `ci-tests.yml`). PRs #1246, #1247, #1249 open on audit/report/model-grill content — none triggered CI Tests on qualifying paths (except PR #1247 which also touches source files). Last confirmed CI Tests run: PR #1237 (2026-05-18T06:26Z) — 2 success (py3.11 + py3.12), 0 failure. Gate status: **GREEN** (last known run clean).
+
+**Chronic workflows:** none (carry-forward from 05:00Z guardian scan: `chronic_cancel_workflows_count: 0`; per-workflow queries unavailable in MCP-only environment — no new evidence of chronic cancellations at 10:00Z)
+
+**Operational failures (≥5 unresolved from 09:00Z scan — resolution unverifiable via MCP):**
+
+| Workflow | Run # | Failed at | Age at 10:10Z | URL |
+|---|---|---|---|---|
+| Check Streamer Live Status | #2281 | 05:20Z | ~4.8h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26077901771 |
+| Gate Config Emit | #60 | 03:48Z | ~6.3h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26074988945 |
+| ALPHA ENGINE - Adaptive Trust Tuner | #158 | 01:19Z | ~8.8h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26070262102 |
+| DB Freshness Guardian | #13 | 01:10Z | ~8.9h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26069984624 |
+| Strategy Health Monitor | #452 | 00:23Z | ~9.7h | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26068405857 |
+
+Secret Scan M-043 carried forward as resolved (superseded by clean Gitleaks on PRs #1244, #1245, #1248, #1249 — most recently at 09:18Z on PR #1249).
+
+**Open PRs RED:**
+
+| PR | Title | Failing Check | Classification | Action |
+|---|---|---|---|---|
+| #1247 | feat(ai): model grill sequential + API roster | `test (3.11)` failure (08:54Z); `test (3.12)` cascaded cancelled | **AUTHOR_FIX** | Author must fix test failures; run: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26086549497 |
+
+PR #1249 (audit/hourly-09z): all 3 checks green (Gitleaks, scan, pwd-grep) — no CI Tests triggered.
+PR #1246 (audit/hourly-08z): all 3 checks green — no CI Tests triggered.
+
+**Action required:** author should fix CI failure on PR #1247 (test (3.11) — review run logs at URL above); operator should manually re-run the 5 unresolved operational workflow failures (guardian bot re-run blocked by 403 since 05:00Z; 4 of these are now >8h old with no retry).
+
+**Status change vs prior hour:** DEGRADED → DEGRADED (verdict unchanged; open PRs RED still #1247 AUTHOR_FIX, unchanged from 09:00Z; chronic list unchanged). No commit per step-5 policy.
+
+**Most recently merged PR:** #1248 ("docs(audit): localrun round5/6 update + bounce-back mapping", merged 2026-05-19T09:07:16Z).
+
+---
