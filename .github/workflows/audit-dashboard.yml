@@ -554,6 +554,9 @@ jobs:
           # After 30d accumulation, check WR of 50-54 picks. If WR>52%, lower gate to 50.
           # Rollback: set to "0" or remove this line.
           EQUITY_SHADOW_FLOOR_50: '1'
+          # 2026-05-19 resolver step 3: enforce monotone-conservative shadow gates (downgrade-only).
+          MDD_GATE_ENFORCE: '1'
+          ML_ENHANCED_CRYPTO_QUARANTINE: '1'
         run: |
           python -m alpha_engine.score_booster || echo "Score booster warning (non-fatal)"
           # M-067: build the canonical PF registry BEFORE the dashboard

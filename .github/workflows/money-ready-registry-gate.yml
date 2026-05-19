@@ -54,6 +54,10 @@ jobs:
 
       - name: Run money-ready / pf-registry consistency gate
         id: gate
+        env:
+          # 2026-05-19 resolver step 3: enforce monotone-conservative shadow gates (downgrade-only).
+          MDD_GATE_ENFORCE: '1'
+          ML_ENHANCED_CRYPTO_QUARANTINE: '1'
         run: |
           python tools/ci_gate_money_ready_vs_registry.py
 
