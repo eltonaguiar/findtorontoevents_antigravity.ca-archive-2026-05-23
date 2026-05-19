@@ -328,7 +328,7 @@ def load_market_data(proxies: list[str], refresh: bool) -> dict:
             cached = json.loads(CACHE.read_text(encoding="utf-8"))
             if all(t in cached.get("data", {}) for t in proxies):
                 print(f"# loaded cache {CACHE}", file=sys.stderr)
-                return cached["data"]
+                return {t: cached["data"][t] for t in proxies}
         except Exception:  # noqa: BLE001
             pass
 
