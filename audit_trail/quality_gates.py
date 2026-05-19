@@ -2182,6 +2182,22 @@ BLOCKED_STRATEGIES = {
     # All 28 picks LONG direction, no SHORT. WR=43% < 50% floor; no direction rescue.
     # D_ensemble_stack variant for HBAR failing on 1d LONG. Session DA autopsy.
     ("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "CRYPTO"),
+    # 2026-05-18: quan_engine_swing CRYPTO — LONG WR=26%, n=104, source=quan_engine.
+    # quan_engine_scalp already in BLOCKED_SOURCE_SYSTEMS; swing sub-strategy is
+    # a separate pick type from the same source. LONG direction WR=26% (n=104) is
+    # structurally broken. SHORT has WR=60% but n=5 — statistically insufficient to
+    # rescue. Session DA autopsy from closed_picks.json.
+    ("quan_engine_swing", "CRYPTO"),
+    # 2026-05-18: rsi_bounce CRYPTO — LONG WR=28%, n=25, source=rapid_fire.
+    # All 25 picks LONG direction, no SHORT. WR=28% < 50% floor; no direction rescue.
+    # rapid_fire source is under data quality review (raw vs dashboard discrepancy);
+    # rsi_bounce sub-strategy is independently failing within that source.
+    # Session DA autopsy from closed_picks.json.
+    ("rsi_bounce", "CRYPTO"),
+    # 2026-05-18: macd_rsi_confluence CRYPTO — LONG WR=36%, n=66, source=rapid_fire.
+    # All 66 picks LONG direction, no SHORT. WR=36% < 50% floor; no direction rescue.
+    # Largest-n rapid_fire sub-strategy; consistently below floor. Session DA autopsy.
+    ("macd_rsi_confluence", "CRYPTO"),
 }
 
 

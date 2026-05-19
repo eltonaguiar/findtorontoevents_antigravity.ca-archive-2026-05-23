@@ -639,6 +639,25 @@ def test_ml_enhanced_hbarusdt_1d_blocked_crypto_only() -> None:
     assert is_strategy_blocked("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "CRYPTO") is True
     assert is_strategy_blocked("ml_enhanced_HBARUSDT_1d_D_ensemble_stack", "EQUITY") is False
 
+
+def test_quan_engine_swing_blocked_crypto_only() -> None:
+    """quan_engine_swing CRYPTO: LONG WR=26%, n=104. Source quan_engine (scalp already blocked).
+    Swing sub-strategy independently failing. SHORT n=5 statistically insufficient."""
+    assert is_strategy_blocked("quan_engine_swing", "CRYPTO") is True
+    assert is_strategy_blocked("quan_engine_swing", "EQUITY") is False
+
+
+def test_rsi_bounce_blocked_crypto_only() -> None:
+    """rsi_bounce CRYPTO: LONG WR=28%, n=25. Source rapid_fire. All LONG, no direction rescue."""
+    assert is_strategy_blocked("rsi_bounce", "CRYPTO") is True
+    assert is_strategy_blocked("rsi_bounce", "EQUITY") is False
+
+
+def test_macd_rsi_confluence_blocked_crypto_only() -> None:
+    """macd_rsi_confluence CRYPTO: LONG WR=36%, n=66. Source rapid_fire. All LONG, no rescue."""
+    assert is_strategy_blocked("macd_rsi_confluence", "CRYPTO") is True
+    assert is_strategy_blocked("macd_rsi_confluence", "EQUITY") is False
+
 # ─── normalize_exit_reason() — issue #186 ────────────────────────────────────
 #
 # Helper that canonicalizes closed-pick exit_reason strings into one of:
