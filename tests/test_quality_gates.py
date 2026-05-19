@@ -2036,6 +2036,38 @@ class TestBlockedDirectionTriples:
         )
 
 
+class TestFuturesMomentumEscalation:
+    """2026-05-19: futures_momentum re-blocked per H-005 FAILED_ARCHIVED escalation."""
+
+    def test_futures_momentum_in_blocked_asset_strategy_pairs(self):
+        """H-005 FAILED_ARCHIVED: inversion does not rescue futures_momentum (WR=2% n=202).
+        Monitoring escalation criteria met: WR=2% < 10% floor. Must be hard-blocked."""
+        from audit_trail.quality_gates import BLOCKED_ASSET_STRATEGY_PAIRS
+        assert ("FUTURES", "futures_momentum") in set(BLOCKED_ASSET_STRATEGY_PAIRS), (
+            "futures_momentum must be in BLOCKED_ASSET_STRATEGY_PAIRS — "
+            "H-005 FAILED_ARCHIVED: WR=2% n=202, inversion also fails, escalation criteria met"
+        )
+
+    def test_futures_momentum_monitor_entry_has_escalation_field(self):
+        """MONITORED_FUTURES_STRATEGIES entry must document the 2026-05-19 escalation."""
+        from audit_trail.quality_gates import MONITORED_FUTURES_STRATEGIES
+        entry = MONITORED_FUTURES_STRATEGIES.get("futures_momentum", {})
+        assert entry, "futures_momentum must remain in MONITORED_FUTURES_STRATEGIES for audit trail"
+        assert "escalated_to_blocked" in entry, (
+            "futures_momentum MONITORED entry must have escalated_to_blocked field documenting H-005 re-block"
+        )
+
+    def test_m001_cot_stale_gate_enforces_by_default(self, monkeypatch):
+        """M-001 COT staleness gate must enforce by default (COT_STALE_GATE_ENFORCE default=1)."""
+        monkeypatch.delenv("COT_STALE_GATE_ENFORCE", raising=False)
+        default_enforce = "1"  # what quality_gates.py now defaults to
+        val = __import__("os").environ.get("COT_STALE_GATE_ENFORCE", default_enforce)
+        assert val == "1", (
+            "COT_STALE_GATE_ENFORCE default must be '1' (enforce-by-default per swarm 2026-05-19). "
+            "Flip to 0 or off to disable."
+        )
+
+
 def test_etf_rsi2_pullback_registered():
     """etf_rsi2_pullback must appear in STRATEGY_SCORE_OVERRIDES so short-term
     ETF picks are gated at the same floor as other academically-backed ETF

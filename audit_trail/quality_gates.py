@@ -2544,9 +2544,10 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # Mutation-before-kill protocol satisfied: alerts are dashboard-auto-flagged
     # from rolling 7d window vs cumulative baseline — already statistical, not
     # gut-call.
-    # 2026-05-18 OPERATOR DECISION: futures_momentum moved to MONITORED_FUTURES_STRATEGIES
-    # (shadow/stats accumulation mode). Removed from hard-block to allow stats collection.
-    # ("FUTURES", "futures_momentum"),  # unblocked 2026-05-18 — monitor mode
+    # 2026-05-19 ESCALATION (autonomous, per MONITORED_FUTURES_STRATEGIES criteria):
+    # H-005 FAILED_ARCHIVED — inversion does NOT rescue it (WR=2% n=202, both directions broken).
+    # Escalation criterion met: WR=2% < 10% escalation_wr_floor + H-005 confirms no rescue path.
+    ("FUTURES", "futures_momentum"),  # re-blocked 2026-05-19 — H-005 escalation
     ("CRYPTO", "MeanReversionBB"),
     ("EQUITY", "MeanReversionBB"),
     # ── 2026-05-12 MEMECOIN class-wide quarantine (Kimi F13/F14 + 5-agent synthesis) ──
@@ -2939,12 +2940,13 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 201, "wr": 0.020, "pf": None},
         "reason": "WR=2% on n=201. Monitor to collect regime-stratified stats for optimization.",
-        # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for sufficient n at 2% WR)
+        # 2026-05-19: ESCALATED back to BLOCKED. H-005 FAILED_ARCHIVED (inversion does NOT rescue it).
+        # WR=2% n=202 — well below escalation_wr_floor=0.10. Added back to BLOCKED_ASSET_STRATEGY_PAIRS.
+        "escalated_to_blocked": "2026-05-19",
+        "escalation_reason": "H-005 FAILED_ARCHIVED: inversion WR also ~2%. No rescue path. Swarm unanimous.",
         "review_date": "2026-07-18",
-        "sizing": "zero",  # NEVER size for real capital during monitor
-        # If WR < 10% at review_date, escalate immediately back to BLOCKED
+        "sizing": "zero",
         "escalation_wr_floor": 0.10,
-        # Early escalation trigger: if <5 picks/week for 2+ weeks, re-evaluate strategy health
         "min_picks_per_week": 5,
     },
     "multi_asset_copytrader": {
@@ -7728,7 +7730,7 @@ def passes_active_gate(pick: Dict[str, Any]) -> bool:
                     _m001_cot_dt = _dt_m001.datetime.strptime(_m001_cot_date_str[:10], "%Y-%m-%d")
                     _m001_age_days = (_dt_m001.datetime.utcnow() - _m001_cot_dt).days
                     if _m001_age_days > _m001_stale_days:
-                        _m001_enforce = _os_m001.environ.get("COT_STALE_GATE_ENFORCE", "0") == "1"
+                        _m001_enforce = _os_m001.environ.get("COT_STALE_GATE_ENFORCE", "1") == "1"
                         if _m001_enforce:
                             logger.info(
                                 "M-001 cot_stale_gate: REJECTED %s cot_date=%s age=%dd > %dd",
