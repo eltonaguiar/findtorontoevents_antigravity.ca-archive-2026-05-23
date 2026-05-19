@@ -2643,7 +2643,11 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # FOREX-side block deferred to AA-7 after mutation-axes analysis.
     # 2026-05-18 OPERATOR DECISION: FUTURES/multi_asset_copytrader moved to
     # MONITORED_FUTURES_STRATEGIES for stats accumulation. Picks tagged _monitor_mode=True.
-    # ("FUTURES", "multi_asset_copytrader"),  # unblocked 2026-05-18 — monitor mode
+    # 2026-05-19 ESCALATION (autonomous, per MONITORED_FUTURES_STRATEGIES criteria):
+    # WR=2.5% n=157 well below escalation_wr_floor=0.10 (same pattern as futures_momentum).
+    # No profitable per-symbol subset found in FUTURES class (copper/platinum monitor-only).
+    # Escalation criterion met: monitoring confirms no rescue path.
+    ("FUTURES", "multi_asset_copytrader"),  # re-blocked 2026-05-19 — WR=2.5% escalation
 
     # ── 2026-05-14 Money-Maker-Ready P0: dragger quarantine ──
     # mercury2_fast (CRYPTO): n=32, -140% PnL, PF 0.07
@@ -2965,6 +2969,11 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 157, "wr": 0.025, "pf": 0.06},
         "reason": "FUTURES WR=2.5% on n=157. Monitor per-symbol breakdown for optimization.",
+        # 2026-05-19: ESCALATED back to BLOCKED. WR=2.5% < 10% escalation_wr_floor.
+        # No profitable per-symbol subset in FUTURES (copper/platinum monitor-only, no clean edge).
+        # Added back to BLOCKED_ASSET_STRATEGY_PAIRS.
+        "escalated_to_blocked": "2026-05-19",
+        "escalation_reason": "WR=2.5% < 10% floor. No FUTURES sub-segment with positive edge found.",
         # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for n≥50)
         "review_date": "2026-07-18",
         "sizing": "zero",
