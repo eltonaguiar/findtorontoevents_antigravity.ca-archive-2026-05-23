@@ -2004,18 +2004,27 @@ class TestBlockedDirectionTriples:
                 f"{pair} must NOT be blocked — _B_lightgbm is elite (PF=9.70 WR=81.6%)"
             )
 
-    def test_futures_multi_asset_copytrader_monitor_mode(self):
-        # 2026-05-18 OPERATOR DECISION (Hermes 3d08ab72ea): moved from hard-block to
-        # MONITORED_FUTURES_STRATEGIES (zero-sizing, stats accumulation mode).
-        # WR=2.5% n=157 PF=0.06 at unblock — review_date 2026-07-18.
-        # Verify it is in monitor mode (not blocked, but not freely sized either).
+    def test_futures_multi_asset_copytrader_monitor_entry_exists(self):
+        # 2026-05-18: moved from hard-block to MONITORED_FUTURES_STRATEGIES (zero-sizing).
+        # 2026-05-19: ESCALATED back to BLOCKED (WR=2.5% < 10% floor, no rescue path).
+        # Monitor entry must still exist for audit trail even after escalation.
         from audit_trail.quality_gates import MONITORED_FUTURES_STRATEGIES
         assert "multi_asset_copytrader" in MONITORED_FUTURES_STRATEGIES, (
-            "multi_asset_copytrader must be in MONITORED_FUTURES_STRATEGIES "
-            "(operator decision 2026-05-18: zero-sized monitor, not hard-blocked)"
+            "multi_asset_copytrader must remain in MONITORED_FUTURES_STRATEGIES for audit trail"
         )
-        assert MONITORED_FUTURES_STRATEGIES["multi_asset_copytrader"]["sizing"] == "zero", (
-            "multi_asset_copytrader monitor sizing must be 'zero' (no real capital)"
+        assert MONITORED_FUTURES_STRATEGIES["multi_asset_copytrader"]["sizing"] == "zero"
+
+    def test_futures_multi_asset_copytrader_escalated_to_blocked(self):
+        """2026-05-19 escalation: WR=2.5% < 10% floor, same as futures_momentum.
+        Must be in BLOCKED_ASSET_STRATEGY_PAIRS AND have escalated_to_blocked field."""
+        from audit_trail.quality_gates import BLOCKED_ASSET_STRATEGY_PAIRS, MONITORED_FUTURES_STRATEGIES
+        assert ("FUTURES", "multi_asset_copytrader") in set(BLOCKED_ASSET_STRATEGY_PAIRS), (
+            "multi_asset_copytrader must be in BLOCKED_ASSET_STRATEGY_PAIRS — "
+            "WR=2.5% n=157, well below 10% escalation_wr_floor"
+        )
+        entry = MONITORED_FUTURES_STRATEGIES.get("multi_asset_copytrader", {})
+        assert "escalated_to_blocked" in entry, (
+            "multi_asset_copytrader MONITORED entry must have escalated_to_blocked field"
         )
 
     def test_passes_active_gate_rejects_blocked_triple(self):

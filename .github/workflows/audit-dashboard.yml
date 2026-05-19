@@ -897,38 +897,38 @@ jobs:
               except Exception:
                   pass
 
-            def ensure_nested_dir(ftp, path):
+          def ensure_nested_dir(ftp, path):
               path = (path or "").strip("/")
               if not path:
-                return
+                  return
               start = ftp.pwd()
               try:
-                ftp.cwd("/")
-                for part in path.split("/"):
-                  if not part:
-                    continue
-                  ensure_dir(ftp, part)
-                  ftp.cwd(part)
+                  ftp.cwd("/")
+                  for part in path.split("/"):
+                      if not part:
+                          continue
+                      ensure_dir(ftp, part)
+                      ftp.cwd(part)
               finally:
-                try:
-                  ftp.cwd(start)
-                except Exception:
-                  pass
+                  try:
+                      ftp.cwd(start)
+                  except Exception:
+                      pass
 
-            def upload_research_tree(ftp, remote_prefix, site_label):
+          def upload_research_tree(ftp, remote_prefix, site_label):
               root = Path("research/asset_class")
               if not root.exists():
-                print(f"  [{site_label}] research/asset_class missing; skipping research artifact deploy")
-                return
+                  print(f"  [{site_label}] research/asset_class missing; skipping research artifact deploy")
+                  return
 
               for local_file in root.rglob("*"):
-                if not local_file.is_file():
-                  continue
-                rel = local_file.relative_to(root)
-                rel_parent = rel.parent.as_posix()
-                remote_dir = remote_prefix if rel_parent in ("", ".") else f"{remote_prefix}/{rel_parent}"
-                ensure_nested_dir(ftp, remote_dir)
-                ftp_upload(ftp, str(local_file), remote_dir, local_file.name, site_label)
+                  if not local_file.is_file():
+                      continue
+                  rel = local_file.relative_to(root)
+                  rel_parent = rel.parent.as_posix()
+                  remote_dir = remote_prefix if rel_parent in ("", ".") else f"{remote_prefix}/{rel_parent}"
+                  ensure_nested_dir(ftp, remote_dir)
+                  ftp_upload(ftp, str(local_file), remote_dir, local_file.name, site_label)
 
           # ---------------------------------------------------------------------------
           # Site deploy functions
@@ -943,7 +943,11 @@ jobs:
 
               SITE_ROOT = "findtorontoevents.ca"
               label = "findtorontoevents.ca"
-              ftp = ftplib.FTP(host, timeout=30)
+              # 2026-05-19: timeout 30->300s. The 17-22MB dashboard_data.json
+              # upload exceeded the 30s socket timeout -> socket.timeout caught
+              # by the per-file except -> big file silently never uploaded ->
+              # live /audit data frozen 47h + empty tiles. 300s covers it.
+              ftp = ftplib.FTP(host, timeout=300)
               ftp.login(user, pwd)
               ftp.cwd(SITE_ROOT)
               ensure_dir(ftp, "audit")
@@ -952,6 +956,12 @@ jobs:
               # Main dashboard
               ftp_upload(ftp, "audit_dashboard/index.html", f"/{SITE_ROOT}/audit", "index.html", label)
               ftp_upload(ftp, "audit_dashboard/dashboard_enhancements.js", f"/{SITE_ROOT}/audit", "dashboard_enhancements.js", label)
+              # 2026-05-19: index.html <script src>s these 3 too — never deployed -> 404
+              for jsf in ["money_ready_filter.js", "hc_filter.js", "validation_metrics.js"]:
+                  try:
+                      ftp_upload(ftp, f"audit_dashboard/{jsf}", f"/{SITE_ROOT}/audit", jsf, label)
+                  except Exception as e:
+                      print(f"  [{label}] Failed {jsf}: {e}")
               ftp_upload(ftp, "audit_dashboard/funds.html", f"/{SITE_ROOT}/audit", "funds.html", label)
 
               # Apache config: gzip + cache-control. Without mod_deflate the
@@ -967,11 +977,21 @@ jobs:
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")
               if data_dir.exists():
-                  for df in data_dir.glob("*.json"):
+                  # 2026-05-19: dashboard_data.json is 17.8MB and sorts mid-
+                  # alphabet; uploading it mid-loop exhausts the FTP session so
+                  # later files (pf_registry.json, money_ready_verdict.json)
+                  # never upload -> 404. Defer the big file to LAST.
+                  _critical = {"pf_registry.json", "money_ready_verdict.json", "dashboard_data.json"}
+                  _jsons = sorted(data_dir.glob("*.json"),
+                                  key=lambda p: (p.name == "dashboard_data.json", p.name))
+                  for df in _jsons:
                       try:
                           ftp_upload(ftp, str(df), f"/{SITE_ROOT}/audit/data", df.name, label)
                       except Exception as e:
-                          print(f"  [{label}] Failed {df.name}: {e}")
+                          if df.name in _critical:
+                              print(f"::warning title=audit-deploy::[{label}] CRITICAL file {df.name} failed to upload: {e}")
+                          else:
+                              print(f"  [{label}] Failed {df.name}: {e}")
 
               # Extra data from audit_trail
               for src_path, name in [
@@ -982,6 +1002,16 @@ jobs:
                       ftp_upload(ftp, src_path, f"/{SITE_ROOT}/audit/data", name, label)
                   except Exception as e:
                       print(f"  [{label}] Failed {name}: {e}")
+
+              # ml_gatekeeper data (page fetches ../ml_gatekeeper/data/active_picks.json)
+              try:
+                  ftp.cwd(f"/{SITE_ROOT}")
+                  for d in ["ml_gatekeeper", "ml_gatekeeper/data"]:
+                      ensure_dir(ftp, d)
+                  ftp_upload(ftp, "ml_gatekeeper/data/active_picks.json",
+                             f"/{SITE_ROOT}/ml_gatekeeper/data", "active_picks.json", label)
+              except Exception as e:
+                  print(f"  [{label}] ml_gatekeeper data deploy failed (non-fatal): {e}")
 
               # HTML pages
               ftp.cwd(f"/{SITE_ROOT}/audit")
@@ -995,10 +1025,10 @@ jobs:
                   except Exception:
                       pass
 
-                # Research run artifacts (for /audit/research/asset_class/* links)
-                try:
+              # Research run artifacts (for /audit/research/asset_class/* links)
+              try:
                   upload_research_tree(ftp, f"/{SITE_ROOT}/audit/research/asset_class", label)
-                except Exception as e:
+              except Exception as e:
                   print(f"  [{label}] research artifact deploy failed (non-fatal): {e}")
 
               # KIMI genome data
@@ -1041,23 +1071,38 @@ jobs:
                   return f"torontoevent.net: REFUSED — host {host!r} is multi-tenant 50webs; root-relative deploy would corrupt other sites"
 
               label = "torontoevent.net"
-              ftp = ftplib.FTP(host, timeout=30)
+              ftp = ftplib.FTP(host, timeout=300)
               ftp.login(user, pwd)
               ensure_dir(ftp, "audit")
               ftp.cwd("audit")
 
               # Main dashboard
               ftp_upload(ftp, "audit_dashboard/index.html", "/audit", "index.html", label)
+              # 2026-05-19: index.html <script src>s these 4 — never deployed -> 404
+              for jsf in ["dashboard_enhancements.js", "money_ready_filter.js",
+                          "hc_filter.js", "validation_metrics.js"]:
+                  try:
+                      ftp_upload(ftp, f"audit_dashboard/{jsf}", "/audit", jsf, label)
+                  except Exception as e:
+                      print(f"  [{label}] Failed {jsf}: {e}")
 
               # Data folder
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")
               if data_dir.exists():
-                  for df in data_dir.glob("*.json"):
+                  # 2026-05-19: defer 17.8MB dashboard_data.json to LAST so it
+                  # doesn't exhaust the FTP session before critical files.
+                  _critical = {"pf_registry.json", "money_ready_verdict.json", "dashboard_data.json"}
+                  _jsons = sorted(data_dir.glob("*.json"),
+                                  key=lambda p: (p.name == "dashboard_data.json", p.name))
+                  for df in _jsons:
                       try:
                           ftp_upload(ftp, str(df), "/audit/data", df.name, label)
                       except Exception as e:
-                          print(f"  [{label}] Failed {df.name}: {e}")
+                          if df.name in _critical:
+                              print(f"::warning title=audit-deploy::[{label}] CRITICAL file {df.name} failed to upload: {e}")
+                          else:
+                              print(f"  [{label}] Failed {df.name}: {e}")
 
               # Extra data from audit_trail
               for src_path, name in [
@@ -1069,6 +1114,16 @@ jobs:
                   except Exception as e:
                       print(f"  [{label}] Failed {name}: {e}")
 
+              # ml_gatekeeper data (page fetches ../ml_gatekeeper/data/active_picks.json)
+              try:
+                  ftp.cwd("/")
+                  for d in ["ml_gatekeeper", "ml_gatekeeper/data"]:
+                      ensure_dir(ftp, d)
+                  ftp_upload(ftp, "ml_gatekeeper/data/active_picks.json",
+                             "/ml_gatekeeper/data", "active_picks.json", label)
+              except Exception as e:
+                  print(f"  [{label}] ml_gatekeeper data deploy failed (non-fatal): {e}")
+
               # HTML pages
               ftp.cwd("/audit")
               for page in ["claudes_test.html", "trading_blueprint.html", "funds.html",
@@ -1079,10 +1134,10 @@ jobs:
                   except Exception:
                       pass
 
-                # Research run artifacts (for /audit/research/asset_class/* links)
-                try:
+              # Research run artifacts (for /audit/research/asset_class/* links)
+              try:
                   upload_research_tree(ftp, "/audit/research/asset_class", label)
-                except Exception as e:
+              except Exception as e:
                   print(f"  [{label}] research artifact deploy failed (non-fatal): {e}")
 
               # all-dashboards.html -> investments/
@@ -1105,7 +1160,7 @@ jobs:
 
               SITE_ROOT = "tdotevent.ca"
               label = "tdotevent.ca"
-              ftp = ftplib.FTP(host, timeout=30)
+              ftp = ftplib.FTP(host, timeout=300)
               ftp.login(user, pwd)
               ftp.cwd(SITE_ROOT)
               ensure_dir(ftp, "audit")
@@ -1113,6 +1168,13 @@ jobs:
 
               # Main dashboard + HTML pages
               ftp_upload(ftp, "audit_dashboard/index.html", f"/{SITE_ROOT}/audit", "index.html", label)
+              # 2026-05-19: index.html <script src>s these 4 — never deployed -> 404
+              for jsf in ["dashboard_enhancements.js", "money_ready_filter.js",
+                          "hc_filter.js", "validation_metrics.js"]:
+                  try:
+                      ftp_upload(ftp, f"audit_dashboard/{jsf}", f"/{SITE_ROOT}/audit", jsf, label)
+                  except Exception as e:
+                      print(f"  [{label}] Failed {jsf}: {e}")
               for page in ["funds.html", "claudes_test.html", "trading_blueprint.html",
                            "paper_pilot.html", "crypto_paper_pilot.html", "anti_overfit.html", "edge_stability.html",
                            "real_money.html", "research_sidecars.html", "research_index.html"]:
@@ -1121,21 +1183,29 @@ jobs:
                   except Exception:
                       pass
 
-                # Research run artifacts (for /audit/research/asset_class/* links)
-                try:
+              # Research run artifacts (for /audit/research/asset_class/* links)
+              try:
                   upload_research_tree(ftp, f"/{SITE_ROOT}/audit/research/asset_class", label)
-                except Exception as e:
+              except Exception as e:
                   print(f"  [{label}] research artifact deploy failed (non-fatal): {e}")
 
               # Data folder
               ensure_dir(ftp, "data")
               data_dir = Path("audit_dashboard/data")
               if data_dir.exists():
-                  for df in data_dir.glob("*.json"):
+                  # 2026-05-19: defer 17.8MB dashboard_data.json to LAST so it
+                  # doesn't exhaust the FTP session before critical files.
+                  _critical = {"pf_registry.json", "money_ready_verdict.json", "dashboard_data.json"}
+                  _jsons = sorted(data_dir.glob("*.json"),
+                                  key=lambda p: (p.name == "dashboard_data.json", p.name))
+                  for df in _jsons:
                       try:
                           ftp_upload(ftp, str(df), f"/{SITE_ROOT}/audit/data", df.name, label)
                       except Exception as e:
-                          print(f"  [{label}] Failed {df.name}: {e}")
+                          if df.name in _critical:
+                              print(f"::warning title=audit-deploy::[{label}] CRITICAL file {df.name} failed to upload: {e}")
+                          else:
+                              print(f"  [{label}] Failed {df.name}: {e}")
 
               # Extra data from audit_trail
               for src_path, name in [
@@ -1146,6 +1216,16 @@ jobs:
                       ftp_upload(ftp, src_path, f"/{SITE_ROOT}/audit/data", name, label)
                   except Exception as e:
                       print(f"  [{label}] Failed {name}: {e}")
+
+              # ml_gatekeeper data (page fetches ../ml_gatekeeper/data/active_picks.json)
+              try:
+                  ftp.cwd(f"/{SITE_ROOT}")
+                  for d in ["ml_gatekeeper", "ml_gatekeeper/data"]:
+                      ensure_dir(ftp, d)
+                  ftp_upload(ftp, "ml_gatekeeper/data/active_picks.json",
+                             f"/{SITE_ROOT}/ml_gatekeeper/data", "active_picks.json", label)
+              except Exception as e:
+                  print(f"  [{label}] ml_gatekeeper data deploy failed (non-fatal): {e}")
 
               ftp.quit()
               return f"{label}: OK"

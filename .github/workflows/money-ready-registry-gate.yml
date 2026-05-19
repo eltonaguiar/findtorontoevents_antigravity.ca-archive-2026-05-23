@@ -1,12 +1,12 @@
-# Money-Ready vs PF-Registry consistency gate.
-# Fails (warn-mode for now) when money_ready_verdict.py declares a class
-# MONEY_READY while the canonical pf_registry rates it below the Tier-2 PF
-# floor, or when a MONEY_READY class is concentration-bypassed.
+# Money-Ready vs PF-Registry consistency gate (BLOCKING).
+# Fails when money_ready_verdict.py declares a class MONEY_READY while the
+# canonical pf_registry rates it below the Tier-2 PF floor, or when a
+# MONEY_READY class breaches money_ready's own per-class concentration limit.
 # See tools/ci_gate_money_ready_vs_registry.py for the rationale.
 #
-# TODO(flip-to-blocking): once the known CRYPTO divergence is resolved
-# (money_ready_verdict.py PF source reconciled with pf_registry), remove
-# `continue-on-error: true` from the gate step so this becomes a hard gate.
+# 2026-05-19: flipped warn-mode -> blocking. The CRYPTO divergence is resolved
+# (money_ready_verdict.py now consumes the canonical build_pf_registry pipeline)
+# and the gate passes; `continue-on-error` removed so regressions hard-fail.
 name: Money-Ready Registry Gate
 
 'on':
@@ -54,17 +54,10 @@ jobs:
 
       - name: Run money-ready / pf-registry consistency gate
         id: gate
-        continue-on-error: true   # warn-mode — see TODO(flip-to-blocking) header
         run: |
           python tools/ci_gate_money_ready_vs_registry.py
 
       - name: Summary
-        if: always()
+        if: success()
         run: |
-          if [ "${{ steps.gate.outcome }}" = "failure" ]; then
-            echo "::warning::Money-Ready/PF-Registry divergence detected " \
-                 "(warn-mode). See gate step log. This will become a hard " \
-                 "gate once the divergence is fixed."
-          else
-            echo "Money-Ready surface is consistent with the canonical pf_registry."
-          fi
+          echo "Money-Ready surface is consistent with the canonical pf_registry."

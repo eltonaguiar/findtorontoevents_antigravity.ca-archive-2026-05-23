@@ -1,22 +1,22 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-18T23:03:08.842587+00:00
+Generated: 2026-05-19T04:03:32.870550+00:00
 
 ## Topline
-- Open positions: 144
-- Price coverage: 68.75%
-- Open average PnL: 132113.2583%
-- Directional correctness: 63.64%
+- Open positions: 160
+- Price coverage: 72.5%
+- Open average PnL: 81.5125%
+- Directional correctness: 55.17%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (76969.1m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (151.5m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (105262.2m old)
-- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 68.8%
+- [HIGH] PEER_STALE: alpha_engine data is stale (77269.5m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (61.9m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (105562.6m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 72.5%
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on SOLUSDT ({'LONG': 2, 'SHORT': 6})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on SOLUSDT ({'SHORT': 7, 'LONG': 2})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.

@@ -5713,6 +5713,156 @@ def compute_asset_class_health(ac_breakdown: dict) -> dict:
     return out
 
 
+def _resolution_class_for_pick(pick: dict) -> str:
+    """Bucket a pick into one of the 6 canonical classes (or CRYPTO/OTHER).
+
+    Reuses ``nc_asset_category_for_pick`` for non-crypto buckets and falls back
+    to the pick's own ``asset_class`` field (closed picks carry it) so that the
+    resolution-coverage panel uses the SAME class taxonomy as
+    ``asset_class_health``. FUTURES is folded into COMMODITY only if it is not
+    a canonical key on its own — we keep FUTURES separate here since the closed
+    ledger carries a distinct FUTURES bucket.
+    """
+    nc = nc_asset_category_for_pick(pick)
+    if nc:
+        return nc
+    raw = str((pick or {}).get("asset_class") or "").upper()
+    if raw in {"CRYPTO", "EQUITY", "FOREX", "COMMODITY", "ETF", "BOND", "FUTURES"}:
+        return raw
+    # Symbol heuristic: crypto pairs end in USDT/USD/BTC etc.
+    sym = str((pick or {}).get("symbol") or "").upper()
+    if sym.endswith(("USDT", "USDC", "BUSD")) or "USDT" in sym:
+        return "CRYPTO"
+    return "CRYPTO" if raw == "" else raw
+
+
+def _open_pick_unresolved_reason(pick: dict) -> str:
+    """Classify WHY an open (non-terminal) pick has not been resolved yet.
+
+    Buckets (matches the deliverable's by_reason taxonomy):
+      - no-price       : pick has no usable entry/current price -> resolver
+                         cannot mark an outcome.
+      - orphan-source  : pick's source_system is blank or in the blocked /
+                         orphan aggregator set -> nothing feeds it a close.
+      - past-max-hold  : pick is older than the per-class max-hold window but
+                         still flagged open -> resolver should have expired it.
+      - pending        : legitimately still inside its hold window.
+    """
+    entry = pick.get("entry_price") or pick.get("entry") or pick.get("price")
+    current = (
+        pick.get("currentPrice")
+        or pick.get("current_price")
+        or pick.get("_resolved_price")
+    )
+    try:
+        entry_f = float(entry) if entry not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        entry_f = 0.0
+    if entry_f <= 0 and not current:
+        return "no-price"
+    src = str(pick.get("source_system") or pick.get("source") or "").strip().lower()
+    if not src:
+        return "orphan-source"
+    try:
+        if src in {s.lower() for s in BLOCKED_SOURCE_SYSTEMS}:
+            return "orphan-source"
+    except Exception:
+        pass
+    # past-max-hold: generous 7-day (168h) ceiling; anything still "open"
+    # past that should have been EXPIRED by the resolver.
+    try:
+        age_h = float(pick.get("age_hours") or 0)
+    except (TypeError, ValueError):
+        age_h = 0.0
+    if age_h > 168.0:
+        return "past-max-hold"
+    return "pending"
+
+
+def _build_resolution_coverage(
+    resolved_closed: list, open_picks: list
+) -> dict:
+    """Resolver fix Step 4: per-asset-class resolution-coverage metric.
+
+    For each canonical asset class compute::
+
+        resolved_pct = resolved / (resolved + open_non_terminal)
+
+    plus an ``by_reason`` breakdown of WHY the open picks are unresolved
+    (no-price / orphan-source / past-max-hold / pending).
+
+    Inputs are the SAME lists the rest of the payload already uses:
+      - ``resolved_closed``: metric-safe resolved trades (closed ledger).
+      - ``open_picks``:      currently-open active picks (final_active_picks).
+
+    No live DB call — reads only in-memory pick lists. The 80% gate
+    (``RESOLUTION_GATE_PCT``) is surfaced so the dashboard can show a
+    visual cue when a class falls below it.
+    """
+    _CANONICAL = ["CRYPTO", "EQUITY", "FOREX", "COMMODITY", "ETF", "BOND", "FUTURES"]
+    gate_pct = 80.0
+    out: dict[str, dict] = {}
+    for cls in _CANONICAL:
+        out[cls] = {
+            "resolved": 0,
+            "open": 0,
+            "resolved_pct": None,
+            "by_reason": {
+                "no-price": 0,
+                "orphan-source": 0,
+                "past-max-hold": 0,
+                "pending": 0,
+            },
+        }
+
+    for p in resolved_closed or []:
+        cls = _resolution_class_for_pick(p)
+        if cls not in out:
+            out[cls] = {
+                "resolved": 0,
+                "open": 0,
+                "resolved_pct": None,
+                "by_reason": {
+                    "no-price": 0,
+                    "orphan-source": 0,
+                    "past-max-hold": 0,
+                    "pending": 0,
+                },
+            }
+        out[cls]["resolved"] += 1
+
+    for p in open_picks or []:
+        cls = _resolution_class_for_pick(p)
+        if cls not in out:
+            out[cls] = {
+                "resolved": 0,
+                "open": 0,
+                "resolved_pct": None,
+                "by_reason": {
+                    "no-price": 0,
+                    "orphan-source": 0,
+                    "past-max-hold": 0,
+                    "pending": 0,
+                },
+            }
+        out[cls]["open"] += 1
+        reason = _open_pick_unresolved_reason(p)
+        out[cls]["by_reason"][reason] = out[cls]["by_reason"].get(reason, 0) + 1
+
+    for cls, rec in out.items():
+        denom = rec["resolved"] + rec["open"]
+        if denom > 0:
+            rec["resolved_pct"] = round(rec["resolved"] / denom * 100.0, 1)
+        rec["meets_gate"] = (
+            rec["resolved_pct"] is not None and rec["resolved_pct"] >= gate_pct
+        )
+
+    return {
+        "gate_pct": gate_pct,
+        "by_class": out,
+    }
+
+
 def _build_slippage_validation(closed_picks: list) -> dict:
     """M-041: Wire slippage_validator scaffold into dashboard payload.
 
@@ -16178,6 +16328,13 @@ def generate():
             "hourly_24h": hourly_24h,
             "asset_class_health": asset_class_health,
             "asset_class_concentration": asset_class_concentration,
+            # Resolver fix Step 4: per-asset-class resolution-coverage metric.
+            # resolved_pct = resolved / (resolved + open_non_terminal), plus an
+            # unresolved-by-reason breakdown. Reads only the in-memory pick
+            # lists (resolved_closed + final_active_picks) — no live DB call.
+            "resolution_coverage": _build_resolution_coverage(
+                resolved_closed, final_active_picks
+            ),
             "asset_class_timeframe_grid": _build_ac_timeframe_grid(final_active_picks),
             "smart_gate_failure_histogram": _build_smart_gate_failure_histogram(active),
         },

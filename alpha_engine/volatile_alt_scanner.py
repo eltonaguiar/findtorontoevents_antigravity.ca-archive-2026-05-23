@@ -80,6 +80,20 @@ MAX_HOLD_HOURS = 12
 DEFAULT_ALLOCATION = 200.0     # $200 per pick (small size for volatile alts)
 MAX_VOLATILE_PICKS = 8         # Cap concurrent volatile alt picks
 
+# Last-run data-fetch diagnostics. Populated by run_scan() so the CLI entry
+# point can distinguish a real-empty market (exit 0 + ::warning::) from a
+# data-provider outage (exit 1 + ::error::). Without this the scanner exited
+# GitHub Actions GREEN on a total Hyperliquid API failure — "fail-open
+# masking". Mirrors etf_scanner.py / bond_scanner.py. Resolver-fix Step 2.
+# The Hyperliquid metaAndAssetCtxs fetch is all-or-nothing, so symbols_loaded
+# is 0 on an outage (ratio 0.0 -> ::error::) or the full universe size on
+# success (ratio 1.0 -> healthy); symbols_requested is a sentinel 1.
+LAST_RUN_DIAGNOSTICS: dict = {
+    "symbols_requested": 0,
+    "symbols_loaded": 0,
+    "raw_signals": 0,
+}
+
 
 # ---------------------------------------------------------------------------
 # Hyperliquid API helpers
@@ -552,11 +566,18 @@ def run_scan(merge: bool = True) -> List[dict]:
 
     # Step 1: Fetch all Hyperliquid perp data
     result = fetch_meta_and_contexts()
+    # symbols_requested=1 is a sentinel: the metaAndAssetCtxs call is
+    # all-or-nothing, so loaded=0 on failure (ratio 0.0) vs the full
+    # universe size on success (ratio 1.0).
+    LAST_RUN_DIAGNOSTICS["symbols_requested"] = 1
+    LAST_RUN_DIAGNOSTICS["symbols_loaded"] = 0
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = 0
     if result is None:
         print("[FATAL] Could not fetch Hyperliquid market data")
         return []
 
     meta, ctxs = result
+    LAST_RUN_DIAGNOSTICS["symbols_loaded"] = len(meta)
     print(f"[HL] Loaded {len(meta)} perpetual markets")
 
     # Step 2: Qualify tokens
@@ -567,6 +588,7 @@ def run_scan(merge: bool = True) -> List[dict]:
 
     # Step 3: Generate signals
     signals = generate_signals(qualified)
+    LAST_RUN_DIAGNOSTICS["raw_signals"] = len(signals)
 
     # Step 4: Save standalone picks file
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -599,3 +621,20 @@ if __name__ == "__main__":
     args = parser.parse_args()
     picks = run_scan(merge=not args.no_merge)
     print(f"\nTotal signals: {len(picks)}")
+
+    # ── fail-open guard ────────────────────────────────────────────────────
+    # Stop the scanner from exiting GitHub Actions GREEN on a Hyperliquid API
+    # outage (which otherwise looks identical to a calm market). Mirrors the
+    # ratio logic in etf_scanner.py / bond_scanner.py. Resolver-fix Step 2.
+    _requested = max(1, LAST_RUN_DIAGNOSTICS["symbols_requested"])
+    _loaded = LAST_RUN_DIAGNOSTICS["symbols_loaded"]
+    _ratio = _loaded / _requested
+    if _ratio < 0.5:
+        print(f"::error::DATA FETCH FAILURE — Hyperliquid metaAndAssetCtxs "
+              f"returned no market data; refusing to exit green on missing "
+              f"data")
+        sys.exit(1)
+    if LAST_RUN_DIAGNOSTICS["raw_signals"] == 0:
+        print(f"::warning::Volatile alt scanner produced 0 raw signals on "
+              f"healthy data ({_loaded} perp markets loaded) — real-empty "
+              f"market, not a data failure")

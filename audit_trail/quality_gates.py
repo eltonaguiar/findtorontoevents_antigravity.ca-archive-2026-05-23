@@ -1489,6 +1489,11 @@ PF_REGISTRY_POLICY_EXCLUDED: set = {
     # Kept here (vs BLOCKED_DIRECTION_TRIPLES only) because it also appears as
     # source_system in some COMMODITY rows.
     "cta_commodity_momentum_term",
+    # futures_connors_rsi2: FUTURES picks stored pnl_pct in dollar scale (YM=F/ES=F/NQ=F
+    # raw point values ≈ 140k% per pick). build_pf_registry.py now auto-drops pnl_pct > 100%
+    # (DOLLAR_SCALE_ARTIFACT_THRESHOLD). Belt-and-suspenders exclusion until source is fixed.
+    # Artifact discovered 2026-05-19 (Session CU): gross_profit=19,081,667, PF=613,777.
+    "futures_connors_rsi2",
     # cta_replicator REMOVED 2026-05-18 (M-110): COMMODITY picks blocked by
     # BLOCKED_DIRECTION_TRIPLES (cta_cross_asset_tsmom COMMODITY LONG+SHORT).
     # FOREX cta_cross_asset_tsmom SHORT (n=120, WR=66%, PF=2.8) is T1-grade
@@ -2643,7 +2648,11 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # FOREX-side block deferred to AA-7 after mutation-axes analysis.
     # 2026-05-18 OPERATOR DECISION: FUTURES/multi_asset_copytrader moved to
     # MONITORED_FUTURES_STRATEGIES for stats accumulation. Picks tagged _monitor_mode=True.
-    # ("FUTURES", "multi_asset_copytrader"),  # unblocked 2026-05-18 — monitor mode
+    # 2026-05-19 ESCALATION (autonomous, per MONITORED_FUTURES_STRATEGIES criteria):
+    # WR=2.5% n=157 well below escalation_wr_floor=0.10 (same pattern as futures_momentum).
+    # No profitable per-symbol subset found in FUTURES class (copper/platinum monitor-only).
+    # Escalation criterion met: monitoring confirms no rescue path.
+    ("FUTURES", "multi_asset_copytrader"),  # re-blocked 2026-05-19 — WR=2.5% escalation
 
     # ── 2026-05-14 Money-Maker-Ready P0: dragger quarantine ──
     # mercury2_fast (CRYPTO): n=32, -140% PnL, PF 0.07
@@ -2767,6 +2776,21 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # aggregated_picks overall n=389 PF=6.90 (other classes healthy) — per-class block only.
     # Unblock when: aggregator confidence filter tightened + CRYPTO PF≥1.5 on n≥50 re-test.
     ("CRYPTO", "aggregated_picks"),                         # n=106 WR=35% PF=0.93 MDD=39%
+    # ── 2026-05-18 Session CU: rapid_fire CRYPTO — 3-engine swarm BLOCK ──
+    # docs/STRATEGY_INVESTIGATION_rapid_fire_CRYPTO_2026-05-18.md updated (addendum):
+    # Session CK said MONITOR (WR=40% PF=1.10 dashboard view). pf_registry policy-clean
+    # (post-dedup, authoritative) shows WR=33% PF=0.368 Kelly=-0.563 — reversed to KILL.
+    # Swarm consensus: deepseek+kilo unanimous BLOCK. User approved: "proceed to your discretion".
+    ("CRYPTO", "rapid_fire"),                               # n=91 WR=33% PF=0.37 Kelly=-0.56
+    # ── 2026-05-18 Session CU: copy_trader_intel CRYPTO — zero-win kill ──
+    # docs/STRATEGY_INVESTIGATION_copy_trader_intel_CRYPTO_2026-05-18.md:
+    # n=32 WR=0.0% PF=0.000 — zero wins across 32 resolved picks. Unambiguous kill.
+    # Swarm consensus: deepseek unanimous BLOCK. User approved: "proceed to your discretion".
+    ("CRYPTO", "copy_trader_intel"),                        # n=32 WR=0% PF=0 zero wins
+    # ── 2026-05-19 Session CV: copy_trader_clones CRYPTO — negative Kelly kill ──
+    # docs/STRATEGY_INVESTIGATION_copy_trader_clones_CRYPTO_2026-05-19.md:
+    # n=34 WR=44% PF=0.78 Kelly=-0.123 RR=0.990 (symmetric). Negative expectancy at n>=30.
+    ("CRYPTO", "copy_trader_clones"),                       # n=34 WR=44% PF=0.78 Kelly=-0.12
 }
 
 
@@ -2954,6 +2978,11 @@ MONITORED_FUTURES_STRATEGIES: dict[str, dict] = {
         "unblocked_for_monitor": "2026-05-18",
         "stats_at_unblock": {"n": 157, "wr": 0.025, "pf": 0.06},
         "reason": "FUTURES WR=2.5% on n=157. Monitor per-symbol breakdown for optimization.",
+        # 2026-05-19: ESCALATED back to BLOCKED. WR=2.5% < 10% escalation_wr_floor.
+        # No profitable per-symbol subset in FUTURES (copper/platinum monitor-only, no clean edge).
+        # Added back to BLOCKED_ASSET_STRATEGY_PAIRS.
+        "escalated_to_blocked": "2026-05-19",
+        "escalation_reason": "WR=2.5% < 10% floor. No FUTURES sub-segment with positive edge found.",
         # Extended 2026-06-18→2026-07-18 per swarm review (60 days needed for n≥50)
         "review_date": "2026-07-18",
         "sizing": "zero",
