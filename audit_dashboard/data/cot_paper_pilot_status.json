@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-05-19T09:12:46.888563+00:00",
+  "generated_at": "2026-05-19T10:15:13.801480+00:00",
   "strategy_name": "cot_positioning",
   "symbol": "CT=F",
   "asset_class": "COMMODITY",
   "tier": "SHADOW_INSUFFICIENT_N",
   "dsr": null,
-  "dsr_note": "DSR withheld: only 6 unique CFTC COT releases (need >=20). The prior DSR=1.0 / TIER_1_RENAISSANCE headline was an over-emission artifact (~20x re-emission of the same weekly release inflated n and WR). DSR=1.0 cannot be honestly emitted on this sample. See reports/cot_paper_pilot_overemission_falsified_20260513.md ; reports/cot_timing_leakage_audit_2026-05-13.md.",
-  "tier_note": "Tier downgraded to SHADOW_INSUFFICIENT_N: deduped n=6 < 20 unique releases.",
+  "dsr_note": "DSR withheld: only 4 unique CFTC COT releases (need >=20). The prior DSR=1.0 / TIER_1_RENAISSANCE headline was an over-emission artifact (~20x re-emission of the same weekly release inflated n and WR). DSR=1.0 cannot be honestly emitted on this sample. See reports/cot_paper_pilot_overemission_falsified_20260513.md ; reports/cot_timing_leakage_audit_2026-05-13.md.",
+  "tier_note": "Tier downgraded to SHADOW_INSUFFICIENT_N: deduped n=4 < 20 unique releases.",
   "falsification_refs": [
     "reports/cot_paper_pilot_overemission_falsified_20260513.md",
     "reports/cot_timing_leakage_audit_2026-05-13.md"
@@ -23,47 +23,19 @@
   },
   "window_days": 90,
   "stats": {
-    "n_total": 6,
+    "n_total": 4,
     "n_wins": 2,
-    "n_losses": 4,
-    "wr_pct": 33.33,
-    "cum_pnl_usd": -63.22,
-    "avg_pnl_per_trade_usd": -10.54,
+    "n_losses": 2,
+    "wr_pct": 50.0,
+    "cum_pnl_usd": -22.43,
+    "avg_pnl_per_trade_usd": -5.61,
     "expected_per_trade_low_usd": 3.4,
     "expected_per_trade_high_usd": 13.4,
-    "n_unique_releases": 6,
-    "n_raw_emissions": 123,
-    "over_emission_ratio": 20.5,
+    "n_unique_releases": 4,
+    "n_raw_emissions": 27,
+    "over_emission_ratio": 6.75,
     "dedup_basis": "one trade per unique CFTC COT release week (Tue report period)",
     "trades": [
-      {
-        "id": "multi_asset_cot_positioning::CT=F::2026-04-13_0558",
-        "release_week": "2026-W15",
-        "status": "LOST",
-        "direction": "SHORT",
-        "entry_price": 73.220001,
-        "exit_price": 75.385357,
-        "pnl_pct": -0.0296,
-        "pnl_usd_gross": -10.36,
-        "pnl_usd_net": -20.36,
-        "cum_pnl_net": -20.36,
-        "created_at": "2026-04-13 05:58:47",
-        "closed_at": ""
-      },
-      {
-        "id": "multi_asset_cot_positioning::CT=F::2026-04-15_0845",
-        "release_week": "2026-W16",
-        "status": "LOST",
-        "direction": "SHORT",
-        "entry_price": 74.339996,
-        "exit_price": 76.62321,
-        "pnl_pct": -0.0307,
-        "pnl_usd_gross": -10.75,
-        "pnl_usd_net": -20.75,
-        "cum_pnl_net": -41.11,
-        "created_at": "2026-04-15 08:45:15",
-        "closed_at": ""
-      },
       {
         "id": "multi_asset_cot_positioning::CT=F::2026-04-23_0435",
         "release_week": "2026-W17",
@@ -74,7 +46,7 @@
         "pnl_pct": -0.0328,
         "pnl_usd_gross": -11.48,
         "pnl_usd_net": -21.48,
-        "cum_pnl_net": -62.59,
+        "cum_pnl_net": -21.48,
         "created_at": "2026-04-23 04:35:59",
         "closed_at": ""
       },
@@ -88,22 +60,22 @@
         "pnl_pct": -0.0311,
         "pnl_usd_gross": -10.88,
         "pnl_usd_net": -20.88,
-        "cum_pnl_net": -83.47,
+        "cum_pnl_net": -42.36,
         "created_at": "2026-04-28 04:45:17",
         "closed_at": ""
       },
       {
-        "id": "multi_asset_cot_positioning::CT=F::2026-05-05_0702",
+        "id": "multi_asset_cot_positioning::CT=F::2026-05-05_0856",
         "release_week": "2026-W19",
         "status": "WON",
         "direction": "SHORT",
-        "entry_price": 80.580002,
-        "exit_price": 77.102861,
-        "pnl_pct": 0.0432,
-        "pnl_usd_gross": 15.12,
-        "pnl_usd_net": 5.12,
-        "cum_pnl_net": -78.35,
-        "created_at": "2026-05-05 07:02:40",
+        "entry_price": 83.809998,
+        "exit_price": 80.265713,
+        "pnl_pct": 0.0423,
+        "pnl_usd_gross": 14.8,
+        "pnl_usd_net": 4.8,
+        "cum_pnl_net": -37.56,
+        "created_at": "2026-05-05 08:56:04",
         "closed_at": ""
       },
       {
@@ -116,7 +88,7 @@
         "pnl_pct": 0.0718,
         "pnl_usd_gross": 25.13,
         "pnl_usd_net": 15.13,
-        "cum_pnl_net": -63.22,
+        "cum_pnl_net": -22.43,
         "created_at": "2026-05-12 08:29:16",
         "closed_at": ""
       }
@@ -124,7 +96,7 @@
   },
   "graduation_gate": {
     "verdict": "BELOW_EXPECTED",
-    "detail": "avg $-10.54 below tolerance floor $4.20; investigate before sizing",
+    "detail": "avg $-5.61 below tolerance floor $4.20; investigate before sizing",
     "ready_for_live": false
   },
   "codex_state_machine": {
