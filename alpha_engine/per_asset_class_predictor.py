@@ -37,12 +37,12 @@ Pure function. No global state. Single entry point::
 Designed for opt-in wire-up behind an env flag.
 
 Wiring Plan (per CLAUDE.md Wire-Up Rule):
-    Target caller: ``audit_trail/quality_gates.py::calculate_smart_score``
-    or ``passes_smart_gate``. Behind env flag
-    ``PER_ASSET_CLASS_SCORING_ENABLED`` default-OFF for 14-day shadow.
-    Activation gated on (a) #961 COT dedup merged, (b) #942 anti-overfit
-    default-ON soak complete, (c) one re-run of IC reproducer on
-    post-#961 data confirming trust_score ρ still > 0.10.
+    Target caller: ``audit_trail/quality_gates.py::calculate_smart_score``.
+    Wired and active in shadow mode (stamps ``smart_score_v2_shadow``,
+    returns legacy score). Shadow mode default-ON; flip
+    ``PER_ASSET_CLASS_SCORING_SHADOW=0`` to activate live scoring.
+    trust_score is now enriched on-demand inside calculate_smart_score
+    if not pre-populated by production_scanner (2026-05-19 fix).
 
 NFA. Read-only. No side-effects.
 """
@@ -211,7 +211,13 @@ def _feature_value(pick: dict, name: str) -> float:
     if name == "trust_score":
         v = pick.get("trust_score")
         if v is not None:
-            return max(0.0, min(100.0, _safe_float(v)))
+            raw = _safe_float(v)
+            # trust_score is 0-10; scale to 0-100 for weighted-sum consistency.
+            # Values already in 0-100 range (>10) are passed through unchanged to
+            # tolerate any future re-scaling of the trust model.
+            if raw <= 10.0:
+                raw = raw * 10.0
+            return max(0.0, min(100.0, raw))
         # Fallback to tier string (mimo design suggestion incorporated)
         tier = (pick.get("trust_tier") or "").upper()
         if tier in TRUST_TIER_FALLBACK:
