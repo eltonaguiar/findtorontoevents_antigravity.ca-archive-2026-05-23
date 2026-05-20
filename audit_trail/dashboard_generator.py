@@ -7942,6 +7942,27 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
         "entry_time": entry_ts,
+        # 2026-05-20: resolved_at fallback chain — fixes quan_engine_scalp + similar emitters
+        # that write only closed_at/exit_time. Harness reads resolved_at; without this fallback,
+        # 5,293 quan_engine_scalp closed picks invisible to edge_stability_harness. (peer freebuff
+        # discovery, this session.)
+        "resolved_at": raw.get("resolved_at")
+        or raw.get("_resolved_at")
+        or raw.get("resolvedAt")
+        or raw.get("resolved_at_est")
+        or raw.get("closed_at")
+        or raw.get("closedAt")
+        or raw.get("closed_at_est")
+        or raw.get("exit_time")
+        or raw.get("exitTime")
+        or raw.get("exit_time_est")
+        or raw.get("exit_timestamp")
+        or raw.get("exitDate")
+        or raw.get("exit_date")
+        or raw.get("close_time")
+        or raw.get("closeTime")
+        or raw.get("closeDate")
+        or "",
         "closed_at": raw.get("resolved_at")
         or raw.get("_resolved_at")
         or raw.get("resolvedAt")
