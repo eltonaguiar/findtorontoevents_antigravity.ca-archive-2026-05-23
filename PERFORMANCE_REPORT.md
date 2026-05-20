@@ -1,6 +1,6 @@
 # Autonomous Trading Bot - Performance Report
 
-**Last Updated:** 2026-05-20 01:19:40 UTC
+**Last Updated:** 2026-05-20 05:48:38 UTC
 
 ## Portfolio Summary
 
@@ -21,8 +21,8 @@
 
 | Symbol | Direction | Entry Price | Stop Loss | Take Profit | Strategy |
 |--------|-----------|-------------|-----------|-------------|----------|
-| BTC-USD | SHORT | $76,762.00 | $78,297.24 | $72,156.28 | MomentumStrategy |
-| SOL-USD | SHORT | $84.23 | $85.91 | $79.18 | MomentumStrategy |
+| BTC-USD | SHORT | $77,091.00 | $78,632.82 | $72,465.54 | MomentumStrategy |
+| SOL-USD | SHORT | $84.72 | $86.41 | $79.64 | MomentumStrategy |
 | ADA-USD | SHORT | $0.25 | $0.25 | $0.23 | MomentumStrategy |
 
 ---
