@@ -37,3 +37,37 @@ All rerun attempts blocked with HTTP 403 ("Resource not accessible by integratio
 **Most recently merged PR:** #1 (Feb 2026 — no recent PRs merged; all recent main commits are direct pushes).
 
 ---
+
+## 06:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh run list` available (MCP-only environment). No CI-triggering commits landed on main between 05:00Z and 06:07Z — all 10 most-recent main commits carry `[skip ci]` (bot data pushes). Last confirmed CI signal: `alpha_engine/statistical_rigor.py` + `alpha_engine/active_picks_sync.py` pushes ~03:55-03:59Z per 05:00Z guardian scan; both passed. PR #1247 `test(3.11)` failure (merged 2026-05-19 12:31Z) remains the last known real failure but appears superseded. **Assessment: CI Tests likely GREEN** — no new CI-triggering push since 05:00Z assessment, no new failure signal.
+
+**Chronic workflows:** none (per 05:00Z guardian scan: 0 chronic cancellations in 351 workflows / 600 runs; no new per-workflow data available without gh CLI).
+
+**Operational failures (status from 05:00Z; no updated run-list available):**
+
+| Workflow | Run # | Failed at | Age at 06:10Z | Note |
+|---|---|---|---|---|
+| Refresh Creator Updates | #100 | 03:12Z | ~3.0h | May have re-run by now |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 | 01:19Z | ~4.9h | Escalating if still open |
+| Refresh Top Movies Data | #363 | 01:13Z | ~4.9h | Escalating if still open |
+| DB Freshness Guardian | #17 | 01:12Z | ~5.0h | Escalating if still open |
+
+Cannot confirm resolution — guardian auto-rerun still blocked by HTTP 403 (PAT lacks `workflow` write scope).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1256 | audit: 05Z hourly 2026-05-20 | Not triggered (audit branch) | ✅ 3/3 green | None — awaiting author merge |
+
+**Action required:**
+1. Operator should manually re-run the 4 failing operational workflows if they haven't auto-recovered (GitHub UI → re-run failed jobs). Ages now ~3–5h.
+2. No CI Tests action needed — last signal was green; no new triggering code landed.
+3. PR #1256 (audit) is ready to merge (security checks clean, CI Tests not applicable).
+
+**Status change vs 05:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI data; operational failures from 05Z carry forward as unresolved; new open PR #1256 added but does not affect verdict).
+
+---
