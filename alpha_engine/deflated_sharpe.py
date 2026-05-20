@@ -165,7 +165,7 @@ def expected_max_sharpe(mean_sr: float, var_sr: float, nb_trials: int) -> float:
     if nb_trials == 1:
         return mean_sr
 
-    std_sr = max(math.sqrt(max(var_sr, 1e-16)), 1e-12)
+    std_sr = math.sqrt(var_sr) if var_sr > 0 else float("nan")  # NaN-safe BUG-1 fix
     euler_mascheroni = 0.5772156649
 
     # E[max(Z_1,...,Z_N)] approximation
@@ -205,7 +205,7 @@ def deflated_sharpe_ratio(
     e_max_sr = expected_max_sharpe(0.0, sr_variance, nb_trials)
 
     # Standard error of the SR estimate
-    sr_std = max(math.sqrt(max(sr_variance, 1e-16)), 1e-12)
+    sr_std = math.sqrt(sr_variance) if sr_variance > 0 else float("nan")  # NaN-safe BUG-1 fix
 
     # One-sided test: P(SR > E[max_SR])
     z = (estimated_sharpe - e_max_sr) / sr_std
@@ -345,3 +345,4 @@ if __name__ == "__main__":
         print("\nGenuine strategies:")
         for s in genuine:
             print(f"  - {s['name']} (Sharpe={s['sharpe']:.2f}, DSR={s['dsr_score']:.4f})")
+
