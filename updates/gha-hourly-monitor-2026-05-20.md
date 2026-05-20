@@ -105,3 +105,37 @@ Guardian auto-rerun remains blocked (HTTP 403 — PAT lacks `workflow` write sco
 **Status change vs 06:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI data; operational failures from 05Z carry forward as unresolved; PR #1256 merged at 06:14Z, PR #1257 now the sole open PR with clean security checks).
 
 ---
+
+## 08:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh run list` available (MCP-only environment). All 10 most-recent main commits (07:59–08:11Z) carry `[skip ci]` or are bot data pushes that don't touch gated paths — no CI Tests trigger landed since last confirmed signal. Last verified CI Tests run: PR #694 (2026-05-02) — both `test (3.11)` and `test (3.12)` ✅ success. **Assessment: CI Tests GREEN** (no failures detected; path-gated workflow effectively dormant while repo is in audit/bot-data-only mode).
+
+**Chronic workflows:** none — per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs. No new per-workflow scan data available without `gh` CLI; no change to report.
+
+**Operational failures (4 carried from 05:00Z; ages at 08:14Z):**
+
+| Workflow | Run # | Failed at | Age at 08:14Z | Note |
+|---|---|---|---|---|
+| Refresh Creator Updates | #100 | 03:12Z | ~5.0h | Hourly cron — likely self-healed via subsequent fire |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 | 01:19Z | ~6.9h | Escalating — hourly cron may have re-fired |
+| Refresh Top Movies Data | #363 | 01:13Z | ~7.0h | Escalating |
+| DB Freshness Guardian | #17 | 01:12Z | ~7.0h | Escalating |
+
+Guardian auto-rerun remains blocked (HTTP 403 — PAT lacks `workflow` write scope). Given that these are scheduled workflows that fire hourly or more frequently, subsequent cron fires since 05:00Z may have resolved the single-run failures without intervention. Cannot confirm resolution without direct workflow run access.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1258 | audit: 07Z hourly 2026-05-20 — FINDING-24 P0→P1, FINDING-25/26 | Not triggered (audit branch) | ✅ 3/3 green (scan, gitleaks, grep-DB) | None — awaiting author merge; FINDING-24 reassessed P1 (gate bypass profitable), FINDING-25/26 sub-floor watches |
+
+**Action required:**
+1. Operator should verify the 4 operational failures have self-healed via subsequent scheduled runs (GitHub UI → Actions → filter by workflow name). If still failing after ~7h, manual re-run needed.
+2. No CI Tests action needed — last signal was green; no new code-path commits since 05:00Z assessment.
+3. PR #1258 (audit) is ready to merge (3/3 security checks clean, CI Tests N/A). No blocking findings — FINDING-24 reassessed P1, FINDING-25/26 are sub-floor monitors only.
+
+**Status change vs 07:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; operational failures from 05Z aging to ~5–7h; PR #1257 merged at 07:10Z per PR data; PR #1258 now the sole open PR with clean security checks; FINDING-24 P0→P1 reassessment noted in audit data).
+
+---
