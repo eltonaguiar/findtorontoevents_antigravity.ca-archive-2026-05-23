@@ -759,7 +759,9 @@ def _write_outcomes_to_mysql(resolved_picks: list) -> int:
                     else:
                         outcome = status or "OPEN"
 
-                    pnl_pct = round(float(pick.get("pnl_pct", pick.get("pnl", 0)) or 0), 4)
+                    pnl_pct_raw = round(float(pick.get("pnl_pct", pick.get("pnl", 0)) or 0), 4)
+                    # F-1 PnL outlier cap +/-100% (freebuff May-17): CADJPY +8559% inflated FOREX PF 26.57
+                    pnl_pct = max(-100.0, min(100.0, pnl_pct_raw))
 
                     # Parse timestamps
                     def _parse_ts(ts):
@@ -1013,6 +1015,13 @@ def main():
             result = check_tp_sl(pick, current_price)
             if result:
                 reason, exit_price, pnl_pct = result
+            # F-1 PnL outlier cap +/-100% applied to JSON-side resolution too
+            if pnl_pct is not None:
+                pnl_pct_raw_json = pnl_pct
+                pnl_pct = max(-100.0, min(100.0, float(pnl_pct)))
+                if abs(pnl_pct_raw_json) > 100.0:
+                    import logging as _log
+                    _log.warning(f"[F-1] pnl_pct outlier capped: raw={pnl_pct_raw_json:.2f}% -> {pnl_pct:.2f}% (symbol={pick.get('symbol','?')} strategy={pick.get('strategy','?')})")
                 resolved = {
                     **pick,
                     "exit_price": exit_price,
