@@ -111,12 +111,69 @@ E-ANON-001 lands close to the live system PF. At lower PF (1.23 vs 1.41), it add
 
 ---
 
-## Registry Update
+## VIX Gate Results
 
-`reports/hypothesis_registry.json` updated:
-- `status`: `PRE_REGISTERED` → `TESTED_PASS`
-- `backtest_result` block added with full metrics, fold breakdown, and verdict rationale.
+**Added: 2026-05-20 — Recommended by backtest agent (Fold 2 PF=1.009 concern)**
+
+### Gate Specification
+
+| Parameter | Value |
+|-----------|-------|
+| Indicator | CBOE VIX (`^VIX`) daily close |
+| Threshold | VIX >= 28 → block all entry signals on that day |
+| Direction | `block_when_above` |
+| Blocked days | 206 / 1,589 total days (13.0%) |
+
+### Gated vs Ungated Comparison
+
+| Metric | Ungated (original) | VIX-Gated (VIX < 28) | Change |
+|--------|-------------------|----------------------|--------|
+| n_trades | 48,616 | 43,684 | −4,932 (−10.2%) |
+| Win Rate | 53.79% | 53.23% | −0.56 pp |
+| Profit Factor | **1.2307** | **1.1907** | **−0.040** |
+| Avg Return/Trade | 0.307% | 0.244% | −0.063% |
+| SL Triggered | 10.2% | 9.18% | −1.0 pp |
+
+### Per-Fold Comparison (key: Fold 2)
+
+| Fold | Period | n (ungated) | PF (ungated) | n (gated) | WR (gated) | PF (gated) |
+|------|--------|-------------|--------------|-----------|------------|------------|
+| 1 | 2021-01-27 → 2022-02-10 | 8,469 | 1.272 | 8,329 | 54.6% | 1.245 |
+| **2** | **2022-02-11 → 2023-03-02** | **7,744** | **1.009** | **6,029** | **47.9%** | **0.871** |
+| 3 | 2023-03-03 → 2024-03-20 | 8,524 | 1.596 | 8,524 | 58.2% | 1.596 |
+| 4 | 2024-03-21 → 2025-04-09 | 8,062 | 1.059 | 8,025 | 51.5% | 1.054 |
+| 5 | 2025-04-10 → 2026-04-29 | 8,382 | 1.273 | 8,026 | 52.6% | 1.258 |
+| **AGG** | | **48,616** | **1.2307** | **43,684** | **53.23%** | **1.1907** |
+
+**Gated verdict: TESTED_WEAK** (aggregate PF 1.1907 < 1.2 threshold)
+
+### Key Finding: VIX Gate Does NOT Rescue Fold 2
+
+**Counter-intuitive result:** Blocking VIX >= 28 days in Fold 2 (the 2022 bear market) made performance *worse*, not better:
+- Ungated Fold 2: WR=50.6%, PF=1.009 (marginal but positive edge)
+- Gated Fold 2: WR=47.9%, PF=0.871 (edge turned negative)
+- This means the few trades that *did* fire during high-VIX days in 2022 were net positive relative to the low-VIX days that were removed
+
+**Root cause:** The 2022 bear market degradation in E-ANON-001 is regime-wide, not VIX-spike-specific. During sustained bear markets, short-term momentum reverses (stocks that rose 5 days continue falling) regardless of whether VIX is at 28 or 35. The VIX gate removes some of the worst days but also removes the brief bear-rally recoveries that were generating wins.
+
+### Recommendation
+
+1. **Do NOT apply VIX gate** — it reduces both aggregate PF and Fold 2 performance
+2. Keep E-ANON-001 status as **TESTED_PASS** (ungated results: WR=53.79%, PF=1.231 still valid)
+3. Alternative Fold 2 mitigations to test:
+   - Trend filter: only trade when SPY 50d MA > 200d MA (bull regime filter)
+   - Sector rotation: avoid sectors where 5d return < -5% in broad market
+   - VIX *level* gate at higher threshold (e.g., VIX >= 40) — only block true panic regimes
 
 ---
 
-*Backtest executed: 2026-05-20 | Script: `tools/e_anon_001_momentum_backtest.py` | Raw output: `reports/e_anon_001_backtest_raw.json`*
+## Registry Update
+
+`reports/hypothesis_registry.json` updated:
+- `status`: `PRE_REGISTERED` → `TESTED_PASS` (status unchanged — ungated results remain valid)
+- `backtest_result.vix_gate` block added with gated metrics and key finding
+- F-ANON-001 appended as new entry (TESTED_WEAK)
+
+---
+
+*Original backtest: 2026-05-20 | VIX gate added: 2026-05-20 | Script: `tools/e_anon_001_momentum_backtest.py` | Raw: `reports/e_anon_001_backtest_raw.json`*

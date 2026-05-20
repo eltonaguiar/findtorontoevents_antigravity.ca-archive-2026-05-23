@@ -7,6 +7,11 @@ Exit: Holding period expiry OR SL at -5%
 Universe: S&P 500 mid/large caps (56 symbols)
 Period: 2020-01-01 to 2026-04-30
 OOS validation: TimeSeriesSplit (5 folds)
+
+VIX Gate (added 2026-05-20):
+  Block any entry day where ^VIX daily close >= VIX_BLOCK_THRESHOLD (28).
+  Rationale: Fold 2 (2022 bear market) PF=1.009 — extreme volatility suppresses
+  short-term momentum. VIX>=28 identifies systemic risk-off regimes.
 """
 
 import sys
@@ -19,6 +24,10 @@ import yfinance as yf
 from sklearn.model_selection import TimeSeriesSplit
 
 warnings.filterwarnings("ignore")
+
+# ── VIX Gate ──────────────────────────────────────────────────────────────────
+VIX_BLOCK_THRESHOLD = 28   # Block entries when VIX daily close >= this level
+VIX_GATE_ENABLED    = True  # Set False to reproduce original (ungated) results
 
 # ── Universe ─────────────────────────────────────────────────────────────────
 UNIVERSE = [
@@ -48,6 +57,20 @@ def fetch_data(symbols, start, end):
     print(f"[fetch] Got {close.shape[1]} symbols × {close.shape[0]} days")
     return close
 
+
+def fetch_vix(start, end):
+    """Download ^VIX daily close and return as a Series indexed by date."""
+    print(f"[fetch] Downloading ^VIX {start} → {end}…")
+    vix_raw = yf.download("^VIX", start=start, end=end,
+                          auto_adjust=True, progress=False, threads=False)
+    if isinstance(vix_raw.columns, pd.MultiIndex):
+        vix_close = vix_raw["Close"]["^VIX"]
+    else:
+        vix_close = vix_raw["Close"]
+    vix_close = vix_close.dropna()
+    print(f"[fetch] ^VIX: {len(vix_close)} days, range {vix_close.min():.1f}–{vix_close.max():.1f}")
+    return vix_close
+
 # ── Signal generation (NO look-ahead) ────────────────────────────────────────
 def compute_signals(close: pd.DataFrame) -> pd.DataFrame:
     """
@@ -66,15 +89,24 @@ def compute_signals(close: pd.DataFrame) -> pd.DataFrame:
 
 # ── Trade simulation ──────────────────────────────────────────────────────────
 def simulate_trades(close: pd.DataFrame, signal: pd.DataFrame,
-                    date_indices):
+                    date_indices, vix_series: pd.Series = None):
     """
     For each (date, symbol) where signal == 1 and date is in date_indices,
     open a position on next day's open (approximated as next close).
     Exit after HOLD_DAYS or on SL.
+
+    VIX gate: if vix_series is provided and VIX_GATE_ENABLED is True,
+    skip entries where the signal date's VIX close >= VIX_BLOCK_THRESHOLD.
+
     Returns list of trade dicts.
     """
     dates = close.index
     date_set = set(date_indices)
+
+    # Build VIX block set: dates where VIX >= threshold
+    vix_blocked_dates = set()
+    if vix_series is not None and VIX_GATE_ENABLED:
+        vix_blocked_dates = set(vix_series.index[vix_series >= VIX_BLOCK_THRESHOLD])
     trades = []
 
     symbols = signal.columns.tolist()
@@ -89,6 +121,9 @@ def simulate_trades(close: pd.DataFrame, signal: pd.DataFrame,
         if dt not in date_set:
             continue
         if ti + 1 >= len(dates):
+            continue
+        # VIX gate: skip this entry day if VIX is elevated
+        if dt in vix_blocked_dates:
             continue
         for si, sym in enumerate(symbols):
             if signal_arr[ti, si] != 1:
@@ -159,17 +194,28 @@ def main():
     close = fetch_data(UNIVERSE, START_DATE, END_DATE)
     signal, ret5d, close = compute_signals(close)
 
+    # ── VIX gate data ─────────────────────────────────────────────────────────
+    vix_series = fetch_vix(START_DATE, END_DATE) if VIX_GATE_ENABLED else None
+    if vix_series is not None:
+        # Align VIX index to market dates (forward-fill any gaps)
+        vix_series = vix_series.reindex(close.index, method="ffill")
+        n_vix_blocked = int((vix_series >= VIX_BLOCK_THRESHOLD).sum())
+        pct_blocked = n_vix_blocked / len(vix_series) * 100
+        print(f"\n[VIX gate] Threshold={VIX_BLOCK_THRESHOLD} | "
+              f"Blocked days: {n_vix_blocked}/{len(vix_series)} ({pct_blocked:.1f}%)")
+
     dates = close.index
     n = len(dates)
 
     tscv = TimeSeriesSplit(n_splits=N_SPLITS)
     fold_results = []
 
-    print(f"\n[OOS] TimeSeriesSplit {N_SPLITS} folds over {n} trading days\n")
+    gate_label = f"VIX<{VIX_BLOCK_THRESHOLD} gated" if VIX_GATE_ENABLED else "ungated"
+    print(f"\n[OOS] TimeSeriesSplit {N_SPLITS} folds over {n} trading days [{gate_label}]\n")
 
     for fold_i, (train_idx, test_idx) in enumerate(tscv.split(dates), 1):
         test_dates = set(dates[test_idx])
-        trades = simulate_trades(close, signal, test_dates)
+        trades = simulate_trades(close, signal, test_dates, vix_series)
         m = compute_metrics(trades)
         m["fold"] = fold_i
         m["test_start"] = str(dates[test_idx[0]].date())
@@ -186,7 +232,7 @@ def main():
     # Rerun on full test set excluding warm-up
     warmup_cut = dates[35]
     all_test_dates_list = set(d for d in dates if d >= warmup_cut)
-    all_trades = simulate_trades(close, signal, all_test_dates_list)
+    all_trades = simulate_trades(close, signal, all_test_dates_list, vix_series)
     agg = compute_metrics(all_trades)
 
     print("\n" + "=" * 70)
@@ -218,6 +264,11 @@ def main():
         "fold_results": fold_results,
         "universe_size": close.shape[1],
         "period": f"{START_DATE} to {END_DATE}",
+        "vix_gate": {
+            "enabled": VIX_GATE_ENABLED,
+            "threshold": VIX_BLOCK_THRESHOLD,
+            "direction": "block_when_above",
+        },
     }
     out_path = "reports/e_anon_001_backtest_raw.json"
     with open(out_path, "w") as f:
