@@ -175,3 +175,39 @@ PR #1259 details: head sha `b0cd3daaef`, base is main at `1a2423d54b`. No CI che
 **Status change vs 08:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; operational failures from 05Z aging to ~6–8h; PR #1258 merged at 08:12Z, PR #1259 now sole open PR with 0 check runs as expected; FINDING-27 borderline watch documented in PR body; no chronic workflow changes).
 
 ---
+
+## 10:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh run list` available (MCP-only environment). All 20 most-recent main commits (09:54Z–10:06Z) carry `[skip ci]` and are bot data pushes: conviction scan, universe expansion (22 new symbols), prediction market signals, System F sync, Claude Gainer ML scan, Crypto Smart Picks, mega mutation tracker, prediction quality metrics, continuous improvement report, dashboard pick trader, live spike trading, copy trader portfolio, sustained gainer scan, Claude Gainer ST scan, gainer capture, real forward baby picks, Mercury 2 scan, skyrocket detector, dynamic universe update (170 total), momentum tracker. No CI-triggering code landed on main between 09:00Z and 10:06Z. **Assessment: CI Tests likely GREEN** — no new code-path commits in this window.
+
+**Chronic workflows:** none (no change from prior scans; `gh` CLI unavailable for per-workflow history scan; guardian baseline from 05:00Z confirmed 0 chronic cancellations).
+
+**Operational failures (carried from 05:00Z; ages at 10:10Z):**
+
+| Workflow | Last known failure | Age at 10:10Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~7.0h | Likely self-healed (7+ cron refires since) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~8.9h | Likely self-healed (9+ refires since) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~9.0h | Likely self-healed (9+ refires since) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~9.0h | Likely self-healed (9+ refires since) |
+
+All 4 are hourly-cadence scheduled workflows. At 10:00Z each has had ≥7 automatic re-fires since the 01–03Z failures. Self-healing probability is high; operator verification still recommended if symptoms persist.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1260 | audit: 09Z hourly 2026-05-20 — FINDING-28 new, FINDING-27 threshold correction | 0 check runs (not triggered) | pending/no-checks | None — audit branch; no CI-gated paths touched; ready to merge |
+
+PR #1259 (08Z audit) merged at 09:12Z ✅. PR #1260 (09Z audit, created 09:21Z) is now the sole open PR. Head sha `9f17dd12`, base main at `6c303107`. Status `pending` with 0 check runs — expected for an audit-only branch that does not touch `alpha_engine/**`, `tests/**`, or other CI-gated paths. No REQUEST_CHANGES.
+
+**Action required:**
+1. Operator should verify the 4 operational failures have self-healed (GitHub UI → Actions → filter by workflow name). If any still showing failure after 9+ hours, manual re-run needed.
+2. No CI Tests action needed — no new code-path commits in this window.
+3. PR #1260 (09Z audit) is ready to merge when convenient (FINDING-28 `futures_momentum × COMMODITY` n=17, approaching kill floor; FINDING-27 threshold corrected; no blocking action required).
+
+**Status change vs 09:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; operational failures from 05Z aging to ~7–9h with high probability of self-healing; PR #1259 merged at 09:12Z; PR #1260 sole open PR with 0 check runs as expected; chronic workflow list unchanged at none).
+
+---
