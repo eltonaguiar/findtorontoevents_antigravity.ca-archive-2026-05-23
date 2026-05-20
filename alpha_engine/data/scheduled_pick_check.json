@@ -1,16 +1,53 @@
 {
-  "checked_at": "2026-05-20T17:11:45+00:00",
+  "checked_at": "2026-05-20T18:10:22.964279+00:00",
   "edge_picks_found": [],
   "data_freshness": {
-    "copy_trader_intel/data/okx_picks.json": {"last_modified": "2026-05-20T17:11:28+00:00", "age_seconds": 17, "stale": false},
-    "copy_trader_intel/data/bybit_picks.json": {"last_modified": "2026-05-20T17:11:28+00:00", "age_seconds": 17, "stale": false},
-    "copy_trader_intel/data/bitget_picks.json": {"last_modified": "2026-05-15T22:02:06+00:00", "age_seconds": 414579, "stale": true},
-    "copy_trader_intel/data/polymarket_picks.json": {"last_modified": "2026-05-20T17:11:28+00:00", "age_seconds": 17, "stale": false},
-    "copy_trader_intel/data/highscore_active_picks.json": {"last_modified": "2026-05-20T17:11:28+00:00", "age_seconds": 17, "stale": false},
-    "alpha_engine/data/polymarket_signals.json": {"last_modified": "2026-05-20T17:11:27+00:00", "age_seconds": 18, "stale": false},
-    "alpha_engine/data/kalshi_signals.json": {"last_modified": "2026-05-20T17:11:27+00:00", "age_seconds": 18, "stale": false},
-    "alpha_engine/data/prediction_market_whales.json": {"last_modified": "2026-05-20T17:11:27+00:00", "age_seconds": 18, "stale": false}
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-05-20T18:09:09+00:00",
+      "age_seconds": 29,
+      "stale": false
+    },
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-05-20T18:09:09+00:00",
+      "age_seconds": 29,
+      "stale": false
+    },
+    "copy_trader_intel/data/bitget_picks.json": {
+      "last_modified": "2026-05-15T22:02:06+00:00",
+      "age_seconds": 418052,
+      "stale": true,
+      "note": "~4.8 days old — bitget feed appears down"
+    },
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-05-20T18:09:09+00:00",
+      "age_seconds": 29,
+      "stale": false
+    },
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-05-20T18:09:09+00:00",
+      "age_seconds": 29,
+      "stale": false
+    },
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-05-20T18:09:07+00:00",
+      "age_seconds": 31,
+      "stale": false
+    },
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-05-20T18:09:07+00:00",
+      "age_seconds": 31,
+      "stale": false
+    },
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-05-20T18:09:07+00:00",
+      "age_seconds": 31,
+      "stale": false
+    }
   },
-  "recommendation": "STALE_DATA",
-  "notes": "No Tier A or Tier B edge picks found in 30 active picks. bitget_picks.json stale by ~115h (last updated 2026-05-15). All other pipeline files fresh (<30s)."
+  "recommendation": "WAIT",
+  "notes": [
+    "30 active picks scanned — 0 match Tier A (fear_greed+LONG on target symbols) or Tier B (claude_gainer_st LONG / dna_winner SHORT) criteria.",
+    "bitget_picks.json is stale (~4.8 days) — bitget copy-trader feed may be down.",
+    "All other pipeline files fresh (< 60s old)."
+  ]
 }
