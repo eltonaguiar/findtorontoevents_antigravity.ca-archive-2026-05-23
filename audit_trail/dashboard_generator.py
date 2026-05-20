@@ -7534,6 +7534,24 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         )
         if not is_futures_or_forex:
             asset_class = "CRYPTO"
+    # 2026-05-20 SUBAGENT FIX: UNKNOWN-class 40 picks rooted in emitters that omit
+    # asset_class but DO write category (experimental_strategies / statistical_strategies /
+    # community_strategies). Fallback: derive from raw.get("category") if asset_class
+    # is still UNKNOWN after the explicit source-based assignment above.
+    if asset_class == "UNKNOWN":
+        _cat = (raw.get("category") or raw.get("Category") or "").strip().lower()
+        _cat_map = {
+            "crypto": "CRYPTO", "cryptocurrency": "CRYPTO", "altcoin": "CRYPTO",
+            "equity": "EQUITY", "stock": "EQUITY", "stocks": "EQUITY",
+            "etf": "ETF", "etfs": "ETF",
+            "forex": "FOREX", "fx": "FOREX", "currency": "FOREX",
+            "commodity": "COMMODITY", "commodities": "COMMODITY",
+            "futures": "FUTURES", "future": "FUTURES",
+            "bond": "BOND", "bonds": "BOND", "fixed_income": "BOND",
+            "meme": "MEME", "meme_coin": "MEME", "memecoin": "MEME",
+        }
+        if _cat in _cat_map:
+            asset_class = _cat_map[_cat]
     dashboard_source_system = _logical_dashboard_source_system(
         source_system, raw, asset_class
     )
