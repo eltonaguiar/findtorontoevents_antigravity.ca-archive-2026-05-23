@@ -463,3 +463,33 @@ Most recently merged PR: **#1267** (audit: 16Z hourly 2026-05-20) — merged 17:
 **Status change vs 16:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits in 16:00Z–18:05Z are [skip ci] bot scans or non-gated operational commits; PR #1267 merged at 17:13:39Z; PR #1268 (17Z audit) is now the sole open PR with 0 check runs confirmed via MCP; operational failures from 01–03Z now ~15–17h old with near-certain self-healing probability; chronic workflow list unchanged at none; FINDING-37/38 newly documented in open PR; 17:00 UTC monitor run was not executed — observations from that window folded into this 18:00 UTC section).
 
 ---
+
+## 19:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). All 10 most-recent main commits in the 18:00Z–19:11Z window carry `[skip ci]` (bot data pushes: portfolio tracker, DNA picks, correlation report, incubator strategy picks, prediction market agents, signal tracker, forward test/scorecard, QuickGuess ML, hindsight learner, etc.). The 4 non-`[skip ci]` commits in the last 100 are operational data commits (`scheduled: pick check`, `chore(loop): status run #27`, `OBI snapshot`) that do not touch CI-gated paths. **Assessment: CI Tests likely GREEN** — no new code-path commits have landed on main since the last confirmed CI signal (~03:55–03:59Z alpha_engine pushes per 05:00Z guardian baseline, both passed).
+
+**Chronic workflows:** none — consistent with all prior 2026-05-20 scans (0 chronic cancellations confirmed at 05:00Z guardian baseline across 351 workflows / 600 runs; no new evidence in 18:00Z–19:11Z window).
+
+**Operational failures (carried from 05:00Z; ages at 19:11Z):**
+
+| Workflow | Last known failure | Age at 19:11Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~16.0h | Near-certain self-healed (16+ hourly cron refires) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~17.9h | Near-certain self-healed (17+ hourly cron refires) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~18.0h | Near-certain self-healed (18+ hourly cron refires) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~18.0h | Near-certain self-healed (18+ hourly cron refires) |
+
+All 4 are hourly-cadence scheduled workflows with ≥16 automatic re-fires since the original failures. Self-healing probability is near-certain. DEGRADED verdict retained because direct confirmation is not possible in MCP-only environment without `gh` CLI.
+
+**Open PRs CI snapshot:** No open PRs. PR #1268 (17Z audit) merged at 18:09:57Z; PR #1269 (18Z audit) merged at 18:17:40Z. `mcp__github__list_pull_requests(state=open)` returned `[]`. No CI failures to classify.
+
+**Action required:**
+1. Operator should confirm the 4 operational failures (now ~16–18h old, 16+ hourly re-fires each) have self-healed via GitHub UI → Actions. If confirmed clean, verdict can be upgraded to GREEN.
+2. No CI Tests action needed — no new code-path commits in 18:00Z–19:11Z window.
+3. **FINDING-24 P0 remains open** — HYPEUSDT 7d n=53 via `unknown` source bypassing #694 block. Fix needed in `audit_trail/quality_gates.py`.
+
+**Status change vs 18:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all recent main commits are [skip ci] bot data pushes; PRs #1268 and #1269 merged at 18:09Z and 18:17Z respectively; no open PRs confirmed; operational failures from 01–03Z now ~16–18h old with near-certain self-healing; chronic workflow list unchanged at none).
+
+---
