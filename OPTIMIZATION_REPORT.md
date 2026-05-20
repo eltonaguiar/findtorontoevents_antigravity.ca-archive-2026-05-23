@@ -1,6 +1,6 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-05-20T13:09:25.351362
+**Generated:** 2026-05-20T13:23:50.169468
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 325
@@ -23,7 +23,7 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-05-20T13:09:24**
+**2026-05-20T13:23:49**
 - SYMBOL_DISABLE: BTC-USD
   - Reason: Accuracy 51.9% below minimum 55.0%
   - Change: enabled → disabled
