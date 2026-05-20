@@ -1,60 +1,67 @@
 {
-  "checked_at": "2026-05-20T19:15:00+00:00",
-  "dashboard_data_generated_at": "2026-05-20T04:13:12+00:00",
-  "active_picks_scanned": 30,
+  "checked_at": "2026-05-20T20:09:07Z",
   "edge_picks_found": [],
-  "scan_notes": [
-    "30 active picks scanned. 0 matched Tier A/B edge criteria.",
-    "XRPUSDT LONG present but source_system=aggregated_picks (not claude_gainer_st); no fear_greed in strategy.",
-    "SEIUSDT/ATOMUSDT from dna_winner_picks but direction=LONG (Tier B requires SHORT).",
-    "QQQ blocked: confidence=0.99 >= 0.90 danger zone.",
-    "SUIUSDT/ZECUSDT/NEARUSDT blocked: source=tsmom_strategy."
+  "no_tier_a_reason": "No fear_greed strategy picks present in active picks",
+  "no_tier_b_reason": "No claude_gainer_st source_system picks; dna_winner_picks are LONG only (SHORT required for Tier B)",
+  "blocklisted_skipped": [
+    {
+      "symbol": "SUIUSDT",
+      "reason": "tsmom_strategy"
+    },
+    {
+      "symbol": "NEARUSDT",
+      "reason": "tsmom_strategy"
+    },
+    {
+      "symbol": "ZECUSDT",
+      "reason": "tsmom_strategy"
+    },
+    {
+      "symbol": "QQQ",
+      "reason": "confidence=0.99 >= 0.90"
+    }
   ],
   "data_freshness": {
     "copy_trader_intel/data/okx_picks.json": {
-      "last_modified": "2026-05-20T19:06:45+00:00",
-      "age_seconds": 495,
+      "last_modified": "2026-05-20T20:07:53Z",
+      "age_hours": 0.02,
       "stale": false
     },
     "copy_trader_intel/data/bybit_picks.json": {
-      "last_modified": "2026-05-20T19:06:45+00:00",
-      "age_seconds": 495,
+      "last_modified": "2026-05-20T20:07:53Z",
+      "age_hours": 0.02,
       "stale": false
     },
     "copy_trader_intel/data/bitget_picks.json": {
-      "last_modified": "2026-05-15T22:02:06+00:00",
-      "age_seconds": 421974,
+      "last_modified": "2026-05-15T22:02:06Z",
+      "age_hours": 118.12,
       "stale": true
     },
     "copy_trader_intel/data/polymarket_picks.json": {
-      "last_modified": "2026-05-20T19:06:45+00:00",
-      "age_seconds": 495,
+      "last_modified": "2026-05-20T20:07:53Z",
+      "age_hours": 0.02,
       "stale": false
     },
     "copy_trader_intel/data/highscore_active_picks.json": {
-      "last_modified": "2026-05-20T19:06:45+00:00",
-      "age_seconds": 495,
+      "last_modified": "2026-05-20T20:07:53Z",
+      "age_hours": 0.02,
       "stale": false
     },
     "alpha_engine/data/polymarket_signals.json": {
-      "last_modified": "2026-05-20T19:06:42+00:00",
-      "age_seconds": 498,
+      "last_modified": "2026-05-20T20:07:51Z",
+      "age_hours": 0.02,
       "stale": false
     },
     "alpha_engine/data/kalshi_signals.json": {
-      "last_modified": "2026-05-20T19:06:42+00:00",
-      "age_seconds": 498,
+      "last_modified": "2026-05-20T20:07:51Z",
+      "age_hours": 0.02,
       "stale": false
     },
     "alpha_engine/data/prediction_market_whales.json": {
-      "last_modified": "2026-05-20T19:06:42+00:00",
-      "age_seconds": 498,
+      "last_modified": "2026-05-20T20:07:51Z",
+      "age_hours": 0.02,
       "stale": false
     }
   },
-  "stale_files": [
-    "copy_trader_intel/data/bitget_picks.json"
-  ],
-  "recommendation": "WAIT",
-  "recommendation_reason": "No Tier A/B edge picks among 30 active picks. bitget_picks.json stale (5d+) but not a source for tracked edge strategies. All other pipeline files fresh (<10 min)."
+  "recommendation": "WAIT"
 }
