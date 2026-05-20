@@ -187,7 +187,7 @@ PR #1259 details: head sha `b0cd3daaef`, base is main at `1a2423d54b`. No CI che
 **Operational failures (carried from 05:00Z; ages at 10:10Z):**
 
 | Workflow | Last known failure | Age at 10:10Z | Status |
-|---|---|---|
+|---|---|---|---|
 | Refresh Creator Updates | #100 @ ~03:12Z | ~7.0h | Likely self-healed (7+ cron refires since) |
 | ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~8.9h | Likely self-healed (9+ refires since) |
 | Refresh Top Movies Data | #363 @ ~01:13Z | ~9.0h | Likely self-healed (9+ refires since) |
@@ -275,5 +275,41 @@ All 4 are hourly-cadence scheduled workflows with 9–11 automatic re-fires sinc
 3. No open PRs requiring attention.
 
 **Status change vs 11:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1262 merged at 12:12Z; 0 open PRs; operational failures from 01–03Z now 9–11h old with very high self-healing probability; chronic workflow list unchanged at none).
+
+---
+
+## 13:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). All 10 most-recent main commits (12:54Z–13:05Z) carry `[skip ci]` (bot cycles: forward tracking stats, ML feedback loop, buy-now analysis, events scraper, social media investigator, DARWIN ENGINE, QuantumFusion report, Signal Engine scan 0 active picks, FRED macro refresh, KIMI validate cycle). No CI-triggering code-path commits landed on main between 12:00Z and 13:07Z. **Assessment: CI Tests likely GREEN** — no new code-path commits in this window; last confirmed CI signal remains the ~03:55–03:59Z alpha_engine pushes (per 05:00Z guardian baseline), both passed.
+
+**Chronic workflows:** none — consistent with all prior 2026-05-20 scans. `gh` CLI unavailable for per-workflow history scan; per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs. No new evidence of chronic cancellations.
+
+**Operational failures (carried from 05:00Z; ages at 13:07Z):**
+
+| Workflow | Last known failure | Age at 13:07Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~9.9h | Almost certainly self-healed (10+ hourly cron refires) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~11.8h | Almost certainly self-healed (12+ hourly cron refires) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~11.9h | Almost certainly self-healed (12+ hourly cron refires) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~11.9h | Almost certainly self-healed (12+ hourly cron refires) |
+
+All 4 are hourly-cadence scheduled workflows. Each has had ≥10 automatic re-fires since the original 01–03Z failures. Self-healing probability is very high. DEGRADED verdict retained until operator confirms resolution via GitHub UI, or a fresh guardian scan returns a clean state.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1263 | audit: 12Z hourly 2026-05-20 — stale snapshot, FINDING-30 WATCH (n=29), #1262 merged [skip ci] | 0 check runs (not triggered) | pending/no-checks | None — audit branch; no gated paths touched; ready to merge |
+
+PR #1263 details: head sha `14ebcc88`, created 12:20Z, base main at `a682f3b4`. Status `pending` with 0 check runs — expected for an audit-only branch. No REQUEST_CHANGES. Contains FINDING-30 WATCH (`stocks_rsi2_pullback×EQUITY` n=29, WR=34.5%, PF=0.980 — below n=30 escalation threshold; no action this hour).
+
+**Action required:**
+1. Operator should verify the 4 operational failures (now ~10–12h old) have self-healed via GitHub UI → Actions → filter by workflow name. All have had 10+ hourly re-fires; if confirmed clean, next monitor run can upgrade verdict to GREEN.
+2. No CI Tests action needed — no new code-path commits in this window.
+3. PR #1263 (12Z audit) is ready to merge when convenient — no blocking findings.
+
+**Status change vs 12:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1262 merged at 12:12Z; PR #1263 (12Z audit) is sole open PR with 0 check runs as expected; operational failures from 01–03Z now ~10–12h old with very high self-healing probability; chronic workflow list unchanged at none).
 
 ---
