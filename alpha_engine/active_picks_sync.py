@@ -370,6 +370,7 @@ def append_to_closed_picks_json(transitions: list[dict]) -> dict:
         tid = str(t.get("id"))
         if tid in seen:
             continue
+        closed_ts = datetime.now(timezone.utc).isoformat()
         entry = {
             "id": t.get("id"),
             "symbol": t.get("symbol"),
@@ -381,7 +382,8 @@ def append_to_closed_picks_json(transitions: list[dict]) -> dict:
             "pnl_pct": t.get("pnl_pct"),
             "status": t.get("new_status"),
             "exit_reason": t.get("exit_reason"),
-            "closed_at": datetime.now(timezone.utc).isoformat(),
+            "closed_at": closed_ts,
+            "resolved_at": closed_ts,  # MANDATORY: harness reads resolved_at for date computation
             "_writer": "active_picks_sync_live",
         }
         existing.append(entry)

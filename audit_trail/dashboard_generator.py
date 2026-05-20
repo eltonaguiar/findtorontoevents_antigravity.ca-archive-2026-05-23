@@ -2254,6 +2254,11 @@ def _build_claude_perf_pick(
         and fallback_timestamp
     ):
         pick["resolved_at"] = fallback_timestamp
+    # QUAN_ENGINE_SCALP FIX (2026-05-20): active_picks_sync writes closed_at
+    # but not resolved_at. Fallback resolved_at from closed_at so harness
+    # date-computation doesn't treat 5,293 picks as invisible.
+    if not pick.get("resolved_at") and pick.get("closed_at"):
+        pick["resolved_at"] = pick["closed_at"]
     return pick
 
 
