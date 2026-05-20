@@ -2150,3 +2150,54 @@ STRATEGY_TRACK_ALIASES: dict[str, str] = {
     "crypto_keltner_compression_expansion_v1": "keltner_compression_expansion",  # versioned -> base
     "hoffman_keltner_expansion":              "keltner_compression_expansion",  # alternate name
 }
+
+
+# ────────────────────────────────────────────────────────────────────────
+# Renaissance LDP-Gate hybrid_score — Grok-extracted via scrapling
+# (reports/GROK_SHARE_EXTRACTION_2026-05-20T0110Z.md sec 3 fix2)
+# Anti-edge fix per NS-2/H-014: confidence is INVERTED in CRYPTO; replace
+# raw ml_score with monotonic composite hybrid. Apply behind env-gate so
+# rollback is one env var. Pre-registered for harness clearance before
+# any production gating.
+# ────────────────────────────────────────────────────────────────────────
+
+HYBRID_SCORE_ENABLED = os.environ.get("HYBRID_SCORE_ENABLED", "0") == "1"
+
+# Charter weights (Grok-supplied; sum to 1.0; tuned for "confidence becomes
+# monotonic with forward performance"). Override via env vars for sensitivity
+# sweeps. All weights non-negative.
+HYBRID_W_ML       = float(os.environ.get("HYBRID_W_ML",       "0.55"))
+HYBRID_W_REGIME   = float(os.environ.get("HYBRID_W_REGIME",   "0.25"))
+HYBRID_W_FRESH    = float(os.environ.get("HYBRID_W_FRESH",    "0.15"))
+HYBRID_W_FWD_WR   = float(os.environ.get("HYBRID_W_FWD_WR",   "0.05"))
+
+
+def hybrid_score(ml_score, regime_factor=1.0, freshness=1.0, forward_wr_30=0.5):
+    """Monotonic hybrid score — fixes confidence-inversion anti-edge.
+
+    Composition: w_ml * ml_score + w_regime * regime_factor + w_fresh * freshness
+                 + w_fwd * forward_wr_30
+
+    Inputs are expected normalised to [0,1]. ``forward_wr_30`` is the rolling
+    30-day win rate observed for the (strategy, asset_class) cell.
+
+    Returns a float; NaN-propagating per López de Prado convention if any
+    input is NaN (consistent with anti_overfit_validator BUG-1 fix
+    b19d6d6: refuse to floor garbage to 1e-16).
+
+    Source: Grok share bGVnYWN5LWNvcHk_3251982f-f5b3-41e8-846a-999e8d51b78e
+    sec 3 fix2; codified verbatim 2026-05-20.
+    """
+    import math
+    for v in (ml_score, regime_factor, freshness, forward_wr_30):
+        try:
+            if v is None or (isinstance(v, float) and math.isnan(v)):
+                return float("nan")
+        except Exception:
+            return float("nan")
+    return (
+        HYBRID_W_ML     * float(ml_score)
+        + HYBRID_W_REGIME * float(regime_factor)
+        + HYBRID_W_FRESH  * float(freshness)
+        + HYBRID_W_FWD_WR * float(forward_wr_30)
+    )
