@@ -687,12 +687,12 @@ def _is_closed_like_raw_pick(raw: dict) -> bool:
 
 
 def _write_outcomes_to_mysql(resolved_picks: list) -> int:
-    """Upsert resolved pick outcomes into ejaguiar1_stocks.at_signal_outcomes.
+    """Upsert resolved pick outcomes into ejaguiar1_stocks.at_pick_outcomes.
 
-    Gated by PICK_OUTCOMES_MYSQL_ENABLED env var (truthy = on).
+    Gated by PICK_OUTCOMES_MYSQL_ENABLED env var (truthy = on; DEFAULT NOW "1" per 2026-05-20 bug fix that revealed 99.91% MySQL outcomes write was dead via wrong default).
     Returns number of picks written / updated.
     """
-    if not os.environ.get("PICK_OUTCOMES_MYSQL_ENABLED", "").lower() in ("1", "true", "yes", "on"):
+    if not os.environ.get("PICK_OUTCOMES_MYSQL_ENABLED", "1").lower() in ("1", "true", "yes", "on"):
         logging.info("[mysql] PICK_OUTCOMES_MYSQL_ENABLED not set — skipping outcomes write")
         return 0
 
@@ -709,12 +709,12 @@ def _write_outcomes_to_mysql(resolved_picks: list) -> int:
     database = os.environ.get("DB_STOCKS_NAME", os.environ.get("DB_NAME_STOCKS", "ejaguiar1_stocks"))
 
     UPSERT_SQL = """
-        INSERT INTO at_signal_outcomes
-            (symbol, direction, source_system, strategy, asset_class,
+        INSERT INTO at_pick_outcomes
+            (pick_id, symbol, direction, source_system, strategy, asset_class,
              entry_price, take_profit, stop_loss, exit_price,
              outcome, pnl_pct, opened_at, closed_at)
         VALUES
-            (%(symbol)s, %(direction)s, %(source_system)s, %(strategy)s, %(asset_class)s,
+            (%(pick_id)s, %(symbol)s, %(direction)s, %(source_system)s, %(strategy)s, %(asset_class)s,
              %(entry_price)s, %(take_profit)s, %(stop_loss)s, %(exit_price)s,
              %(outcome)s, %(pnl_pct)s, %(opened_at)s, %(closed_at)s)
         ON DUPLICATE KEY UPDATE
@@ -759,7 +759,9 @@ def _write_outcomes_to_mysql(resolved_picks: list) -> int:
                     else:
                         outcome = status or "OPEN"
 
-                    pnl_pct = round(float(pick.get("pnl_pct", pick.get("pnl", 0)) or 0), 4)
+                    pnl_pct_raw = round(float(pick.get("pnl_pct", pick.get("pnl", 0)) or 0), 4)
+                    # F-1 PnL outlier cap +/-100% (freebuff May-17): CADJPY +8559% inflated FOREX PF 26.57
+                    pnl_pct = max(-100.0, min(100.0, pnl_pct_raw))
 
                     # Parse timestamps
                     def _parse_ts(ts):
@@ -790,12 +792,17 @@ def _write_outcomes_to_mysql(resolved_picks: list) -> int:
                         "opened_at": opened_at,
                         "closed_at": closed_at,
                     }
+                    # BUG-FIX 2026-05-20: add pick_id PK (formerly missing, broke UPSERT)
+                    if "pick_id" not in params or not params.get("pick_id"):
+                        import hashlib
+                        _seed = f"{params.get('symbol','')}|{params.get('opened_at','')}|{params.get('strategy','')}|{params.get('direction','')}"
+                        params["pick_id"] = hashlib.md5(_seed.encode("utf-8")).hexdigest()[:36]
                     cur.execute(UPSERT_SQL, params)
                     written += 1
                 except Exception as e:
                     logging.warning(f"[mysql] failed to write pick {symbol}: {e}")
 
-        logging.info(f"[mysql] wrote/updated {written} outcomes to at_signal_outcomes")
+        logging.info(f"[mysql] wrote/updated {written} outcomes to at_pick_outcomes")
     except Exception as e:
         logging.warning(f"[mysql] connection/upsert error: {e}")
 
@@ -1008,6 +1015,13 @@ def main():
             result = check_tp_sl(pick, current_price)
             if result:
                 reason, exit_price, pnl_pct = result
+            # F-1 PnL outlier cap +/-100% applied to JSON-side resolution too
+            if pnl_pct is not None:
+                pnl_pct_raw_json = pnl_pct
+                pnl_pct = max(-100.0, min(100.0, float(pnl_pct)))
+                if abs(pnl_pct_raw_json) > 100.0:
+                    import logging as _log
+                    _log.warning(f"[F-1] pnl_pct outlier capped: raw={pnl_pct_raw_json:.2f}% -> {pnl_pct:.2f}% (symbol={pick.get('symbol','?')} strategy={pick.get('strategy','?')})")
                 resolved = {
                     **pick,
                     "exit_price": exit_price,
@@ -1068,10 +1082,10 @@ def main():
     if len(all_resolved) > 5000:
         all_resolved = all_resolved[-5000:]
 
-    # --- Sync resolved outcomes to MySQL (at_signal_outcomes) ---
+    # --- Sync resolved outcomes to MySQL (at_pick_outcomes) ---
     try:
         written = _write_outcomes_to_mysql(all_resolved)
-        log.info(f"MySQL sync: %d outcomes written to at_signal_outcomes", written)
+        log.info(f"MySQL sync: %d outcomes written to at_pick_outcomes", written)
     except Exception as exc:
         log.warning(f"MySQL sync skipped (non-fatal): %s", exc)
 

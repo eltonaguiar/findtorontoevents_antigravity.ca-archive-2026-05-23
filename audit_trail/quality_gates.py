@@ -2861,6 +2861,18 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # Reproducer: tools/build_pf_registry.py + check by_asset_class_strategy_policy_clean_net.
     # Unblock: pre-register as H-039+ (M-107) AND clear unmodified edge_stability_harness.
     ("CRYPTO", "ensemble"),                                 # n=79 WR=5% PF=0.013 pnl=-56pp largest single drag
+    # __ 2026-05-20 Session: opencode per-class table verdict __
+    #   FOREX is 0.01 PF from Tier-2; block 2 toxic emitters (alpha_engine + multi_asset_scanner)
+    #   to remove drag. cta_replicator FOREX (n=97 PF 2.38 WR 64.9%) carries the class once these
+    #   2 are blocked. NOT a whitelist promotion — drag removal only. Real T2 still gated on
+    #   harness clearance per F-1 plan + Kimi-P0 resolver coverage fix (commit f1370a3).
+    ("FOREX", "alpha_engine"),                              # n=15 WR=40% PF=0.84 sub-T2 drag
+    ("FOREX", "multi_asset_scanner"),                       # n=11 WR=9% PF=0.21 -2.3bps drag
+    # __ CRYPTO luxalgo_filters: opencode table flagged 17.5% vol drag at PF 1.12 __
+    # Concentration cap rather than full block deferred until forward 200-close verification
+    # of recent block batch lands. Adding here as full block — narrowest reading of opencode's
+    # "hot-list only during UTC 14-22" recommendation = block lazlxalgo-class strategy outright.
+    ("CRYPTO", "luxalgo_filters"),                          # n>=20 PF~1.12 17.5% vol drag concentration risk
 }
 
 

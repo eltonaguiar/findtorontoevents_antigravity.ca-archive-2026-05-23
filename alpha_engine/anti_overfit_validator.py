@@ -26,6 +26,7 @@ function that needs that dependency, never at import time):
 from __future__ import annotations
 
 import math
+import os
 from typing import Sequence
 
 import numpy as np
@@ -115,7 +116,7 @@ def cpcv_pbo(
         cv = CombPurgedKFoldCV(
             n_splits=n_folds,
             n_test_splits=n_test_groups,
-            embargo_td=pd.Timedelta(0),
+            embargo_td=pd.Timedelta(days=int(os.environ.get("CPCV_EMBARGO_DAYS", "2"))),
         )
         # CombPurgedKFoldCV.split requires a pandas DataFrame as X.
         X_df = pd.DataFrame(M, index=idx)
@@ -266,7 +267,9 @@ def deflated_sharpe(
     sr_var = (1.0 / n) * (
         1.0 - skew * strategy_sharpe + (kurt / 4.0) * strategy_sharpe ** 2
     )
-    sr_std = math.sqrt(max(sr_var, 1e-16))
+    # NaN-safe: negative sr_var (numerical instability, n<<) propagates NaN through DSR
+    # instead of flooring to 1e-16 (Kimi BUG-1 / cavecrew confirmed 2026-05-20)
+    sr_std = math.sqrt(sr_var) if sr_var > 0 else float("nan")
 
     # Expected max SR under null (mean=0, variance=sr_var) -- AFML eq. 14.5
     if n_trials == 1:
@@ -381,3 +384,4 @@ __all__ = [
     "deflated_sharpe",
     "evaluate_strategy",
 ]
+

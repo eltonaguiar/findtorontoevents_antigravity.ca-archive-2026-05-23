@@ -115,13 +115,13 @@ jobs:
         id: resolve_active_picks
         run: python -m audit_trail.universal_pick_resolver
         timeout-minutes: 20  # 2026-04-16: was 8 — resolver was hitting step cap under load
-        continue-on-error: true
+        continue-on-error: false  # 2026-05-20: was true — Kimi-flagged silent fail; f1370a3 resolver fix requires fail-hard to surface errors
         env:
           PICK_OUTCOMES_MYSQL_ENABLED: '1'
 
       - name: Sync paper trades to MySQL (paper_trades + paper_portfolio_daily)
         id: paper_trade_mysql_sync
-        continue-on-error: true
+        continue-on-error: false  # 2026-05-20: fail-hard on MySQL sync per Kimi audit
         env:
           PICK_OUTCOMES_MYSQL_ENABLED: '1'
           PAPER_TRADE_MYSQL_ENABLED: '1'

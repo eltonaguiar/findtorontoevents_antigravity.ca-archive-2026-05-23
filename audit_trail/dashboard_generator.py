@@ -7534,6 +7534,24 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         )
         if not is_futures_or_forex:
             asset_class = "CRYPTO"
+    # 2026-05-20 SUBAGENT FIX: UNKNOWN-class 40 picks rooted in emitters that omit
+    # asset_class but DO write category (experimental_strategies / statistical_strategies /
+    # community_strategies). Fallback: derive from raw.get("category") if asset_class
+    # is still UNKNOWN after the explicit source-based assignment above.
+    if asset_class == "UNKNOWN":
+        _cat = (raw.get("category") or raw.get("Category") or "").strip().lower()
+        _cat_map = {
+            "crypto": "CRYPTO", "cryptocurrency": "CRYPTO", "altcoin": "CRYPTO",
+            "equity": "EQUITY", "stock": "EQUITY", "stocks": "EQUITY",
+            "etf": "ETF", "etfs": "ETF",
+            "forex": "FOREX", "fx": "FOREX", "currency": "FOREX",
+            "commodity": "COMMODITY", "commodities": "COMMODITY",
+            "futures": "FUTURES", "future": "FUTURES",
+            "bond": "BOND", "bonds": "BOND", "fixed_income": "BOND",
+            "meme": "MEME", "meme_coin": "MEME", "memecoin": "MEME",
+        }
+        if _cat in _cat_map:
+            asset_class = _cat_map[_cat]
     dashboard_source_system = _logical_dashboard_source_system(
         source_system, raw, asset_class
     )
@@ -7942,6 +7960,27 @@ def _normalize_pick(raw, source_system: str, status: str = "OPEN") -> dict:
         "exit_reason": str(exit_reason) if exit_reason else "",
         "timestamp": ts,
         "entry_time": entry_ts,
+        # 2026-05-20: resolved_at fallback chain — fixes quan_engine_scalp + similar emitters
+        # that write only closed_at/exit_time. Harness reads resolved_at; without this fallback,
+        # 5,293 quan_engine_scalp closed picks invisible to edge_stability_harness. (peer freebuff
+        # discovery, this session.)
+        "resolved_at": raw.get("resolved_at")
+        or raw.get("_resolved_at")
+        or raw.get("resolvedAt")
+        or raw.get("resolved_at_est")
+        or raw.get("closed_at")
+        or raw.get("closedAt")
+        or raw.get("closed_at_est")
+        or raw.get("exit_time")
+        or raw.get("exitTime")
+        or raw.get("exit_time_est")
+        or raw.get("exit_timestamp")
+        or raw.get("exitDate")
+        or raw.get("exit_date")
+        or raw.get("close_time")
+        or raw.get("closeTime")
+        or raw.get("closeDate")
+        or "",
         "closed_at": raw.get("resolved_at")
         or raw.get("_resolved_at")
         or raw.get("resolvedAt")
