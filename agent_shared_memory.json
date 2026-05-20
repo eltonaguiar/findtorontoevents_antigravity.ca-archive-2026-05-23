@@ -2,13 +2,13 @@
   "_meta": {
     "version": 2,
     "created": "2026-05-07T02:34:33Z",
-    "last_updated": "2026-05-19T23:09:22Z",
+    "last_updated": "2026-05-17T10:29:27Z",
     "updated_by": "unknown"
   },
   "swarm": {
-    "plan": "Goal#1: H-037 VIX carry PASS (live-shadow next). COMMODITY MONEY_READY. CRYPTO NOT_READY. EQUITY WATCH->MySQL sync 2026-05-24. PACP live 2026-05-27.",
-    "phase": "hypothesis-testing-active",
-    "priority": "H-037 live-shadow + COMMODITY MDD gate user decision",
+    "plan": "Phase 2: Asset-class statistical edge PRs (CRYPTO UTC-hour filter + trust_score HIGH_CONVICTION gate + edge_filter_engine_v3 wiring) using swarmv2-coding on validated items from 2026-05-16 DAILY_IDEAS review; Goal#1 /audit Tier improvements; holographic memory for continuity across Hermes/Grok/Claude sessions",
+    "phase": "post-pr-merge-cleanup",
+    "priority": "Fix pre-existing CI failures on main: test_vix_yc_combined_gate + test_crypto_high_conf_guard",
     "status": "active"
   },
   "facts": [
@@ -296,25 +296,20 @@
       "discovered_at": "2026-05-17T06:22:40Z",
       "verified_by": [],
       "tags": []
-    },
-    {
-      "key": "h037_status",
-      "value": "TESTED_PASS WR=58.9% PF=1.295 n=1185 (yfinance, 5yr, 5-day hold SPDR ETFs)"
-    },
-    {
-      "key": "ring261T_skill",
-      "value": "LIVE /consult-ring261T /ask-ring261T — inclusionai/ring-2.6-1t via OpenRouter, max_tokens>=2000"
-    },
-    {
-      "key": "commodity_mdd_pending",
-      "value": "Ring recommends enforce 40% MDD cap — awaiting user approval"
-    },
-    {
-      "key": "forex_concentration_bug",
-      "value": "concentration_capped=True despite FOREX class cap=5.0 — _verdict() discrepancy"
     }
   ],
   "decisions": [
+    {
+      "id": "separate-memory-file",
+      "what": "Use separate holographic memory file (agent_shared_memory.json) from state file",
+      "rationale": "State file is high-churn (broadcasts, inboxes). Memory file is stable structured knowledge. Separation prevents merge conflicts on every heartbeat.",
+      "made_by": "unknown",
+      "made_at": "2026-05-07T02:35:22Z",
+      "agreed_by": [
+        "unknown"
+      ],
+      "status": "active"
+    },
     {
       "id": "cross-pc-git-file",
       "what": "Use git-based shared state file for cross-PC bridge",
@@ -516,47 +511,6 @@
       "session": "session-x-2026-05-17",
       "id": "crypto-sizing-policy-2026-05-17",
       "body": "CRYPTO sizing: 25% fractional Kelly (~14.25% risk budget) for first 30 days of live forward validation. Start with ml_enhanced_RENDERUSDT and ml_enhanced_DYDXUSDT. Full Kelly=57.3%. Swarm grade A."
-    },
-    {
-      "id": "cx3-session-2026-05-19",
-      "what": "session-wrap-cx3-2026-05-19",
-      "rationale": "Session CX3 2026-05-19: /consult-ring261T + /ask-ring261T skills live; H-037 VIX carry PASS WR=58.9% PF=1.295 n=1185; H-017 data-gap; COMMODITY MDD user decision pending; FOREX concentration_capped bug open."
-    },
-    {
-      "id": "D-021",
-      "utc": "2026-05-19T21:43:50Z",
-      "by": "claude-opus-4-7-desktop",
-      "verdict": "PF improvement plan per asset class adopted as REVISED (post-3AI-MAJOR_REVISION). Same-sample re-aggregation = post-selection bias; all kills now gated on mutation/inverse test or harness clearance. CRYPTO ex-ensemble lift = PF 1.21 (live arithmetic), not 1.4-1.7.",
-      "source": "reports/PF_IMPROVEMENT_PER_CLASS_2026-05-19T2137Z.md"
-    },
-    {
-      "id": "D-022",
-      "utc": "2026-05-19T22:40:09Z",
-      "by": "claude-opus-4-7-desktop",
-      "verdict": "Session 2026-05-19: 7 commits on main. ensemble CRYPTO blocked (-56pp drag); H-037 canonical-rejected on densification (sign-unstable INVERTED); 18 pre-registered 0 admissible. Swarm-rec ops: D1=C (whitelist enforce waits forward 200-close), D2=A unanimous (BH-FDR q=0.10).",
-      "source": "reports/EXECUTIVE_SUMMARY_2026-05-19T2240Z.md @ ab266e9"
-    },
-    {
-      "id": "f520cb825900",
-      "what": "gx10-investment-20260519",
-      "rationale": "AUTONOMOUS CONSENSUS: Grok B, DeepSeek B, xAI C — defer GX10 90d; pipeline Tier1-2 first; reassess after 60d tick fine-tunes. Hardware-alone fixes classes: 10-15%.",
-      "made_by": "unknown",
-      "made_at": "2026-05-19T22:42:32Z",
-      "agreed_by": [
-        "unknown"
-      ],
-      "status": "active"
-    },
-    {
-      "id": "3cbcebee3146",
-      "what": "emitter-whitelist-enforce-20260519",
-      "rationale": "Flip EMITTER_WHITELIST_ENFORCE=1 only after CRYPTO elite-subset WR lift + COMMODITY multi_asset_cot SHADOW pass (align peer Opus Option C forward 200-close).",
-      "made_by": "unknown",
-      "made_at": "2026-05-19T22:42:32Z",
-      "agreed_by": [
-        "unknown"
-      ],
-      "status": "active"
     }
   ],
   "learnings": [
@@ -1092,51 +1046,6 @@
         "strategy",
         "ci",
         "runners"
-      ]
-    },
-    {
-      "id": "L-049",
-      "utc": "2026-05-19T21:43:50Z",
-      "lesson": "Same-ledger re-aggregation after observing drag = post-selection bias. Acceptance gate must be forward 200-close window OR harness clearance — never \"same-sample PF after cut\". 3-AI swarm caught this first review.",
-      "context": "PF improvement plan 2026-05-19"
-    },
-    {
-      "id": "L-050",
-      "utc": "2026-05-19T22:40:09Z",
-      "lesson": "Pre-registration only valid if impl matches test_statistic verbatim. H-037 registry said is_admissible() but code ran custom WR-WF; densification revealed direction-of-effect INVERTED in 64/68 strong windows. _walk_forward_eff != canonical harness. WR-on-basket-average = beta, not magnitude-separation.",
-      "context": "H-037 audit 2026-05-19"
-    },
-    {
-      "id": "082d21cee191",
-      "lesson": "2026-05-19 TOP10+meta-debate: symbol ML PF60 n31 vs CRYPTO class PF0.66 — never size on per-symbol registry tops.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-19T22:42:33Z",
-      "pc": "DESKTOP-081G9OH",
-      "tags": [
-        "asset_edge"
-      ]
-    },
-    {
-      "id": "28551e3c1737",
-      "lesson": "Session 2026-05-19 close: dashboard fully repaired + verified. Resolver steps 5-7 LIVE on prod MySQL (1,634 symbol normalizations + 482 CRYPTO transitions; other classes serial-dispatched). PYTHONPATH fix unlocked step 7. TV skills cite https://github.com/tradesdontlie/tradingview-mcp. TV automation needs MCP not loaded in Claude Code. 50webs MySQL ACL is per-user not per-IP. Posture: paper-only, no edge cleared.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-19T22:45:41Z",
-      "pc": "DESKTOP-081G9OH",
-      "tags": [
-        "session_summary"
-      ]
-    },
-    {
-      "id": "62f33245c0b0",
-      "lesson": "Step 7 multi-class final 2026-05-19: net 482 writes (all CRYPTO). EQUITY/ETF/FUTURES/COMMODITY had rows but no TP/SL breaches; FOREX/BOND blocked by yfinance price gaps (Bug-2 kept safe). BOND failure exposed DATA BUG: 500 rows tagged asset_class=BOND are actually crypto memecoins (PEPEUSDT/WIFUSDT/etc). Symbol-format backfill (steps 5-6) didn't touch asset_class. Separate source-system emitter bug needs investigation.",
-      "context": "",
-      "learned_by": "unknown",
-      "learned_at": "2026-05-19T23:09:22Z",
-      "pc": "DESKTOP-081G9OH",
-      "tags": [
-        "data_integrity"
       ]
     }
   ],

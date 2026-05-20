@@ -2704,7 +2704,12 @@ BLOCKED_ASSET_STRATEGY_PAIRS = {
     # Same RSI(2) Connors/Alvarez pattern as forex_rsi2_mean_reversion (already
     # blocked in BLOCKED_STRATEGIES). All 37 picks are LONG; still actively
     # emitting as of 2026-05-16. n=37 exceeds kill threshold (n>=30).
-    ("EQUITY", "stocks_rsi2_pullback"),
+    # PENDING_UNBLOCK_REVIEW 2026-05-19: WR=50.7%/n=73 above 45% floor; circuit_breaker 55.1%/n=89.
+    # 2/2 swarm engines (deepseek + kilo) voted PENDING_UNBLOCK_REVIEW (xai key unavailable).
+    # Risk: post-block resolved n≈3 — pre-block performance may contaminate 30d window.
+    # Auto-reblock trigger: if WR<40% on next 30 resolved picks, reinstate block immediately.
+    # Mandatory re-review: 2026-06-15 (or when post-block n_resolved>=30, whichever is later).
+    # ("EQUITY", "stocks_rsi2_pullback"),  # REMOVED 2026-05-19: WR=50.7% (n=73) now exceeds 45% floor
 
     # ── 2026-05-16 CRYPTO WR lift: sub-floor strategy quarantine ──
     # Dashboard audit 2026-05-16T02:47Z: CRYPTO WR=46.5%, PF=1.31, n=7885.
