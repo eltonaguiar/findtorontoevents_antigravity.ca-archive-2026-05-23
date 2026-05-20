@@ -529,3 +529,44 @@ PR #1270 details: head sha `4f3b5658`, created 19:19Z, base main at `94fe836f`. 
 **Status change vs 19:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits in 19:00Z–20:06Z are [skip ci] bot data pushes; no PRs merged in this window; PR #1270 (19Z audit) is the sole open PR with 3/3 security checks ✅ and 0 CI Tests checks as expected; operational failures from 01–03Z now ~17–19h old with near-certain self-healing; chronic workflow list unchanged at none; P1 COMMODITY bypass newly documented in open PR — escalated to issue #686).
 
 ---
+
+## 21:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). All 10 most-recent main commits (21:00Z–21:05Z) carry `[skip ci]` (bot data pushes: Enhanced ML predict, audit hourly update, Auto-update crypto test portfolios, Missed opportunity scan, Claude Code ML 511 active/171 resolved, Meta-strategy validate, Signal tracking & validation, Self-optimized trading cycle, Portfolio tracker update, incubator strategy picks). No CI-triggering code-path commits landed on main between 20:00Z and 21:05Z. **Assessment: CI Tests likely GREEN** — no new code-path commits since last confirmed signal (~03:55–03:59Z alpha_engine pushes per 05:00Z guardian baseline, both passed).
+
+**Chronic workflows:** none — consistent with all prior 2026-05-20 scans. Per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs. No new evidence in 20:00Z–21:05Z window.
+
+**Operational failures (carried from 05:00Z; ages at 21:05Z):**
+
+| Workflow | Last known failure | Age at 21:05Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~17.9h | Near-certain self-healed (18+ hourly cron refires) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~19.8h | Near-certain self-healed (20+ hourly cron refires) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~19.9h | Near-certain self-healed (20+ hourly cron refires) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~19.9h | Near-certain self-healed (20+ hourly cron refires) |
+
+All 4 are hourly-cadence scheduled workflows with ≥18 automatic re-fires since the original 01–03Z failures. Self-healing probability is near-certain. DEGRADED verdict retained as direct confirmation is not possible in MCP-only environment without `gh` CLI.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1271 | audit: hourly 2026-05-20T20Z — EQUITY recovery, COMMODITY bypass watch, FINDING-40 | 3/3 ✅ (scan, Gitleaks, Grep-DB — all success, 20:18–20:21Z) | pending / 0 commit statuses | None for CI — security checks clean. **Do NOT merge** without operator review per PR body. |
+| #1270 | audit: hourly 2026-05-20T19Z — P1 multi_asset_copytrader bypass + FOREX recovery | 3/3 ✅ (confirmed 19Z) | pending / 0 commit statuses | None for CI — **Do NOT merge** without operator review and issue #686 consensus. |
+
+PR #1271 details: head sha `f3ffb07b`, created 20:18Z, base main at `be8fede2`. Check runs: `Grep for stale hardcoded DB passwords` ✅ (20:18–20:21Z), `Gitleaks secret scan` ✅ (20:18–20:21Z), `scan` ✅ (20:18–20:21Z). No `CI Tests` triggered (audit-only branch — expected). PR documents: EQUITY 7d PF 0.722 (+0.044 vs 19Z), COMMODITY bypass active, FINDING-40 (CRYPTO 24h PF 0.54 / WR 28.8% — assessed as stale-window artifact). PR body: "Do NOT merge without operator review."
+
+PR #1270 details: head sha `4f3b5658`, created 19:19Z, 3/3 ✅ confirmed per 20:00Z entry. P1 COMMODITY bypass (`multi_asset_copytrader` routing FUTURES picks through COMMODITY, last pick 2026-05-19T21:47Z post-FUTURES re-block). Also marked "Do NOT merge."
+
+Most recently merged PR: **#1269** (audit: 18Z hourly 2026-05-20) — merged 18:17:40Z. No CI checks were triggered (audit-only branch, [skip ci]).
+
+**Action required:**
+1. Operator should confirm the 4 operational failures (now ~18–20h old, 18+ hourly re-fires each) have self-healed via GitHub UI → Actions → filter by workflow name. If confirmed clean, verdict can be upgraded to GREEN.
+2. No CI Tests action needed — no new code-path commits in this window.
+3. PRs #1270 and #1271 both have clean security checks but carry operator-hold flags — do NOT merge without review. P1 COMMODITY bypass (issue #686) and FINDING-40 stale-window artifact both require consensus before action.
+
+**Status change vs 20:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits in 20:00Z–21:05Z are [skip ci] bot data pushes; no PRs merged in this window; PRs #1270 and #1271 are both open with 3/3 security checks ✅ each and 0 CI Tests checks as expected; operational failures from 01–03Z now ~18–20h old with near-certain self-healing; chronic workflow list unchanged at none; FINDING-40 newly documented in PR #1271).
+
+---
