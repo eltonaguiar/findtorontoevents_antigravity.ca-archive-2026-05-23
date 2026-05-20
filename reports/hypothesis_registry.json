@@ -512,11 +512,46 @@
         "universe": "59 S&P 500 mid/large-cap symbols",
         "validation": "TimeSeriesSplit 5-fold OOS",
         "fold_breakdown": [
-          {"fold": 1, "period": "2021-01-27 to 2022-02-10", "n": 8469, "wr": 0.549, "pf": 1.272, "avg_ret_pct": 0.304},
-          {"fold": 2, "period": "2022-02-11 to 2023-03-02", "n": 7744, "wr": 0.506, "pf": 1.009, "avg_ret_pct": 0.016},
-          {"fold": 3, "period": "2023-03-03 to 2024-03-20", "n": 8524, "wr": 0.582, "pf": 1.596, "avg_ret_pct": 0.565},
-          {"fold": 4, "period": "2024-03-21 to 2025-04-09", "n": 8062, "wr": 0.515, "pf": 1.059, "avg_ret_pct": 0.081},
-          {"fold": 5, "period": "2025-04-10 to 2026-04-29", "n": 8382, "wr": 0.528, "pf": 1.273, "avg_ret_pct": 0.345}
+          {
+            "fold": 1,
+            "period": "2021-01-27 to 2022-02-10",
+            "n": 8469,
+            "wr": 0.549,
+            "pf": 1.272,
+            "avg_ret_pct": 0.304
+          },
+          {
+            "fold": 2,
+            "period": "2022-02-11 to 2023-03-02",
+            "n": 7744,
+            "wr": 0.506,
+            "pf": 1.009,
+            "avg_ret_pct": 0.016
+          },
+          {
+            "fold": 3,
+            "period": "2023-03-03 to 2024-03-20",
+            "n": 8524,
+            "wr": 0.582,
+            "pf": 1.596,
+            "avg_ret_pct": 0.565
+          },
+          {
+            "fold": 4,
+            "period": "2024-03-21 to 2025-04-09",
+            "n": 8062,
+            "wr": 0.515,
+            "pf": 1.059,
+            "avg_ret_pct": 0.081
+          },
+          {
+            "fold": 5,
+            "period": "2025-04-10 to 2026-04-29",
+            "n": 8382,
+            "wr": 0.528,
+            "pf": 1.273,
+            "avg_ret_pct": 0.345
+          }
         ],
         "verdict": "TESTED_PASS",
         "verdict_rationale": "WR=53.79% >= 50% threshold AND PF=1.231 >= 1.2 threshold. Edge is consistent across 4/5 folds (only fold 2 bear-market period marginally sub-T2 at PF=1.009). Large n=48,616 trades gives high statistical confidence. Jegadeesh & Titman short-term momentum confirmed on 2020-2026 S&P 500 universe. Recommend shadow-testing in live system before promoting to production picks."
@@ -1716,5 +1751,155 @@
       "data_sample_lock": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/h033_scaffold_2026-05-19.md. Reproducer: python tools/h033_equity_sector_momentum_research.py (uses tools/cache/h033_equity_sector_momentum_cache.json; --refresh-cache to re-fetch; --no-trend-filter is the alternate config, separately registered if ever evaluated)."
     }
-  ]
+  ],
+  "sub_class_grok_extracted_2026_05_20": {
+    "_meta": {
+      "source": "reports/GROK_SHARE_EXTRACTION_2026-05-20T0110Z.md sec 2 (Grok share bGVnYWN5LWNvcHk_3251982f scrapling-extracted)",
+      "registered_at_utc": "2026-05-20T03:50Z",
+      "M-107_compliant": "Registry entries committed to main BEFORE any backtest run.",
+      "honest_framing": "All 4 entries pre-registered with verbatim Grok signal definitions. Grok-projected metrics (WR 57-64% PF 2.0-2.7 DSR 1.1-1.18 PBO 0.03-0.04) are post-selection-bias claims from swarm consensus and DO NOT constitute admissibility. Each must clear unmodified is_admissible() + BH-FDR q=0.10 + DSR>0.95 + PBO<0.05 (with patched CPCV embargo>=2) + forward 200-close clean before any real-capital sizing.",
+      "deferred": {
+        "H-045_DEFERRED": "MUTUAL_FUNDS relative_strength_rotation - lowest Grok projection WR 56-61% PF 1.9-2.3; defer until 4 above return verdicts.",
+        "H-046_DEFERRED": "NO_FEE_MUTUAL_FUNDS - same family with expense_ratio=0 filter; defer."
+      }
+    },
+    "hypotheses": [
+      {
+        "id": "H-041",
+        "asset_class": "PENNY_STOCKS",
+        "family": "momentum_volume_spike_breakout",
+        "description": "PENNY_STOCKS (mark price < $5): LONG when 5-day pct_change * (volume > 20-day MA * 2) > 75th percentile of recent score distribution. Universe: yfinance penny universe. Exit: TP +10%, SL -5%, max-hold 10 days. Signal-magnitude = mom * vol_spike indicator.",
+        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR q=0.10 across 4-hypothesis sub-class batch + DSR>0.95 + PBO<0.05 with CPCV_EMBARGO_DAYS>=2",
+        "acceptance_criteria": {
+          "eff_floor": 0.3,
+          "min_windows_admissible": 3,
+          "same_sign": true,
+          "cost_survival_min": 0.6,
+          "slippage_bps": 30,
+          "min_n": 100,
+          "min_wr_pct": 50,
+          "min_pf_net": 1.5,
+          "max_mdd_pct": 20,
+          "min_dsr": 0.95,
+          "max_pbo": 0.05,
+          "min_wfe_pct": 60,
+          "max_fdr_q": 0.1
+        },
+        "economic_prior": "Penny-stock momentum + volume spikes capture small-cap retail-driven runners (PLUG, FCEL, SNDL, SAVA exemplars 2020-2021). Mechanism: low-cap names move on volume bursts due to limited institutional sell pressure + momentum reflexivity. NOT free of survivorship bias - backtest universe must include delisted tickers via point-in-time price history.",
+        "status": "PRE_REGISTERED",
+        "registered_at": "2026-05-20",
+        "data_sample_lock": null,
+        "result": {
+          "verdict": "UNTESTED",
+          "reason": "Pre-registered per M-107 BEFORE backtest. Signal verbatim from Grok share (reports/GROK_SHARE_EXTRACTION_2026-05-20T0110Z.md sec 2)."
+        },
+        "banned_check": "Distinct from killed families H-009 (options iv skew), H-010 (PEAD), H-011 (options gamma), H-020 (insider cluster), H-026 (ETF creation share), H-028 (insider EDGAR). PENNY universe novel to registry. Survivorship-bias control mandatory.",
+        "honest_caveats": [
+          "PENNY is classic data-mining honeypot. DSR/PBO backtest projections do NOT account for live execution slippage on <$5 stocks - require 30d paper-live before sizing.",
+          "Survivorship bias risk - delisted penny stocks would have been -100% outcomes filtered out of yfinance universe.",
+          "Borrow cost on shorts impractical; LONG-only design required.",
+          "Halts + circuit breakers can prevent SL execution; live MDD likely exceeds backtest MDD."
+        ]
+      },
+      {
+        "id": "H-042",
+        "asset_class": "CHEAP_STOCKS",
+        "family": "value_momentum",
+        "description": "CHEAP_STOCKS (price < $20): LONG when (5-day pct_change / price-to-book) > 75th percentile. Universe: yfinance $5-$25 mid-cap with positive book value. Exit: TP +12%, SL -6%, max-hold 15 days. Signal-magnitude = mom/value composite.",
+        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR q=0.10 + DSR>0.95 + PBO<0.05 + CPCV_EMBARGO_DAYS>=2",
+        "acceptance_criteria": {
+          "eff_floor": 0.3,
+          "min_windows_admissible": 3,
+          "same_sign": true,
+          "cost_survival_min": 0.6,
+          "slippage_bps": 15,
+          "min_n": 100,
+          "min_wr_pct": 50,
+          "min_pf_net": 1.5,
+          "max_mdd_pct": 20,
+          "min_dsr": 0.95,
+          "max_pbo": 0.05
+        },
+        "economic_prior": "Cheap-stock value-momentum: low P/B + recent momentum captures 'turning-around' value names before 10-bagger phase (AMD/NVDA/TSLA pre-rally exemplars). Mechanism: when value-anchored stocks show momentum, retail flow + institutional re-rating compound.",
+        "status": "PRE_REGISTERED",
+        "registered_at": "2026-05-20",
+        "data_sample_lock": null,
+        "result": {
+          "verdict": "UNTESTED",
+          "reason": "Pre-registered per M-107 BEFORE backtest."
+        },
+        "banned_check": "Distinct from PENNY_STOCKS (price gate) + H-040 industry-momentum (no value component) + H-010 PEAD (event-driven, not value+momentum).",
+        "honest_caveats": [
+          "Requires reliable book-value point-in-time data - yfinance may have look-ahead-revised fundamentals."
+        ]
+      },
+      {
+        "id": "H-043",
+        "asset_class": "IPOs",
+        "family": "post_ipo_momentum_lockup_expiry",
+        "description": "IPOs: LONG when 10-day pct_change > 75th percentile of recent IPO universe. Hold 5-10 days targeting lockup-expiry-anchored institutional buying. Exemplars: COIN, RIVN, ABNB, CRSP. Universe: yfinance IPO calendar + listed-symbols filter (first 365 days post-IPO).",
+        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR + DSR/PBO/CPCV embargo>=2",
+        "acceptance_criteria": {
+          "eff_floor": 0.3,
+          "min_windows_admissible": 3,
+          "same_sign": true,
+          "cost_survival_min": 0.6,
+          "slippage_bps": 25,
+          "min_n": 100,
+          "min_wr_pct": 50,
+          "min_pf_net": 1.5,
+          "max_mdd_pct": 20,
+          "min_dsr": 0.95,
+          "max_pbo": 0.05
+        },
+        "economic_prior": "Post-IPO drift over 5-10 day window captures price-discovery + lockup-related institutional initiation flows. Mechanism: IPO underpricing + index-inclusion buying + analyst-initiation-coverage create persistent momentum in first quarter of trading.",
+        "status": "PRE_REGISTERED",
+        "registered_at": "2026-05-20",
+        "data_sample_lock": null,
+        "result": {
+          "verdict": "UNTESTED",
+          "reason": "Pre-registered per M-107 BEFORE backtest."
+        },
+        "banned_check": "Distinct from PEAD (H-010) - IPO universe is news-event-anchored, not earnings-anchored. Distinct from H-011 options gamma - equity-cash-only.",
+        "honest_caveats": [
+          "IPO sample small; n>=100 may take 2+ years to accrue.",
+          "Survivorship bias if backtest only includes survivors."
+        ]
+      },
+      {
+        "id": "H-044",
+        "asset_class": "MEME_COINS_SAFEST",
+        "family": "momentum_liquidity",
+        "description": "MEME_COINS_SAFEST: LONG when 5-day pct_change * (volume > 20-day MA * 1.5) > 75th percentile. Universe: DOGE, SHIB, PEPE (top-3 most-liquid 'safest' meme). Exit: TP +15%, SL -8%, max-hold 7 days. Signal-magnitude = mom * liquidity-filter indicator.",
+        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR + DSR/PBO/CPCV embargo>=2",
+        "acceptance_criteria": {
+          "eff_floor": 0.3,
+          "min_windows_admissible": 3,
+          "same_sign": true,
+          "cost_survival_min": 0.6,
+          "slippage_bps": 40,
+          "min_n": 100,
+          "min_wr_pct": 50,
+          "min_pf_net": 1.5,
+          "max_mdd_pct": 25,
+          "min_dsr": 0.95,
+          "max_pbo": 0.05
+        },
+        "economic_prior": "'Safest' meme coins (top-3 by liquidity + market-cap) maintain enough float for momentum strategies to work without complete rug-pull risk. Mechanism: social momentum + concentrated retail flow + low borrow cost = directional moves; liquidity gate keeps slippage controllable.",
+        "status": "PRE_REGISTERED",
+        "registered_at": "2026-05-20",
+        "data_sample_lock": null,
+        "result": {
+          "verdict": "UNTESTED",
+          "reason": "Pre-registered per M-107 BEFORE backtest."
+        },
+        "banned_check": "Distinct from prior CRYPTO hypotheses (H-006 funding, H-012 funding-arb, H-014 onchain, H-019 vol-cluster, H-025 fear-greed, H-029 vol-cluster-MR, H-032 orderbook, H-035 funding-settlement, H-038 mining-difficulty). Meme universe + momentum+liquidity gate is novel design.",
+        "honest_caveats": [
+          "'Safest' is regime-dependent - bull-only sample biases projection.",
+          "Liquidity can collapse in 5 minutes; live MDD likely exceeds backtest.",
+          "Borrow + funding costs on perpetuals reduce net edge - must be modeled."
+        ]
+      }
+    ]
+  }
 }
