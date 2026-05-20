@@ -460,6 +460,9 @@ NON_CRYPTO_POLICY = {
             # M-114 shadow mode — regime-aware EQUITY strategies (forward-test only)
             "regime_accumulation", "regime_mild_bull", "regime_strong_bull",
             "regime_mild_bear", "regime_strong_bear",
+            # E-ANON-001 shadow mode — 5d/30d momentum (WR=53.8%/PF=1.23/n=48k OOS, 2026-05-20)
+            # VIX gate required: block when VIX > 28 (Fold 2 bear-market drag)
+            "e_anon_001_momentum", "short_term_momentum_5d30d",
         },
         "min_trades": 5,
         "min_wr": 40.0,
