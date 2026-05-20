@@ -1,49 +1,79 @@
 # North Star Action Plan — Hedge-Fund-Grade Edge Per Asset Class
 
 **Created:** 2026-05-19  
-**Last Updated:** 2026-05-20 (PEER REVIEWED: Grok WSL x2, DeepSeek API, xAI Grok-3-mini, Cerebras gpt-oss-120b)  
+**Last Updated:** 2026-05-20 (KIMI RENAISSANCE REVIEW + 5-ENGINE PEER REVIEW)  
 **Standing Order:** Main mission = statistical edge per asset class. Credential fixes, infra-only work, and UI polish are PARKED until edge is proven.
 
 ---
 
-## ⚠ CRITICAL UPDATE — PEER REVIEW FINDINGS (2026-05-20)
+## 🚨 EMERGENCY UPDATE — KIMI RENAISSANCE REVIEW (2026-05-20)
+
+**Kimi (Renaissance/Two Sigma background) conducted a comprehensive audit of the audit infrastructure and GitHub codebase. The verdict: CONDITIONALLY OPERATIONAL with significant remediation required.**
+
+### CRITICAL FINDINGS (Previously Unknown)
+
+| # | Severity | Finding | Impact |
+|---|----------|---------|--------|
+| **K-01** | 🔴 CRITICAL | **Outcome resolver at 0.09% coverage** — effectively dead. No new pick is being validated. Every "live" metric is stale. | All downstream metrics invalid |
+| **K-02** | 🔴 CRITICAL | **DB integrity at 61%** — 10,501/26,945 picks have PnL mismatch >1pp. 655K ghost rows unresolved. | PF/WR/DSR/PBO/WFE computed on corrupt data |
+| **K-03** | 🔴 CRITICAL | **4 statistical bugs**: (1) DSR negative variance returns garbage via `max(sr_var, 1e-16)`, (2) PBO fallback has ZERO purging (massive info leakage), (3) IS Sharpe uses market avg return not strategy return, (4) trade-level Sharpe annualizes by sqrt(250) on trade PnLs | All statistical gates mathematically invalid |
+| **K-04** | 🔴 CRITICAL | **Score thresholds actively snooped** — CRYPTO 70→65→60, FOREX 55→40, COMMODITY 60→30, all lowered since plan written to maintain pick flow | Manufacturing false edges |
+| **K-05** | 🔴 CRITICAL | **DB credentials exposed** — `mysql.50webs.com` + `ejaguiar1_stocks` in public `.github/workflows/ab_analysis.yml` | Security breach risk |
+| **K-06** | 🔴 CRITICAL | **`continue-on-error: true` on ALL CI steps** — every failure swallowed silently. Pipeline permanently green. | No failure detection |
+| **K-07** | 🟡 HIGH | **H-037/H-001 invisible on dashboard** — hypothesis IDs exist only in JSON, not wired to active_picks or any dashboard view | No traceability |
+| **K-08** | 🟡 HIGH | **No threshold freeze mechanism** — thresholds being actively lowered | Data snooping ongoing |
+| **K-09** | 🟡 HIGH | **No hypothesis-to-emitter wiring** — rejected hypotheses (H-004 "HARNESS_REJECTED") can still trade | No enforcement |
+| **K-10** | 🟡 HIGH | **No liquidity/ADV hard gate** — strategies validated on illiquid instruments | Execution risk |
+| **K-11** | 🟡 HIGH | **17 strategies with >20% 7-day WR decay** — including cot_positioning (7d WR 23% vs baseline 93%) | Edge decay unaddressed |
+| **K-12** | 🟡 HIGH | **COMMODITY PF=2.48 unadjusted** — inflated by COT dedup artifact (dashboard WR=85.5% vs raw WR=60.2%) | Misleading metrics |
+
+### ONE HIGHEST-IMPACT CHANGE (per Kimi)
+
+**Emergency-freeze all score thresholds for 90 days, then fix the outcome resolver (0.09% → >90% coverage) and DB integrity (61% → 95%) before declaring any hypothesis "live" — because H-037's "passed" status and every PF/WR/DSR metric on the dashboard are computed on data that is 39% PnL-corrupt and 99.91% unresolved, making statistical gates mathematically invalid regardless of how well the formulas are implemented.**
+
+---
+
+## ⚠ PEER REVIEW FINDINGS (2026-05-20)
 
 **5-engine consensus (Grok WSL, DeepSeek, xAI, Cerebras):**
 
 1. **H-037 (VIX term structure carry, ETF) is the FIRST harness-admissible hypothesis** — WR=58.9%, PF=1.295, n=1185, 3/4 WF folds admissible, eff=0.75. The plan's "0 admissible" premise is **structurally invalid** and must be rewritten.
 2. **H-037 PF=1.295 is below Tier-2 PF>=1.5 gate** — "harness-admissible" ≠ "Tier-2 ready." Needs PF boost (~+0.22 achievable via vol-scaled sizing + tighter stops, per Cerebras review).
-3. **H-001 COT (COMMODITY) gets priority over H-037** — WR=78.4% > 58.9%, already 2/3 windows stable, approaching admissibility.
-4. **KILL H-035 intraday crypto probe** — 5-20% odds too low; redirect resources to H-001 live testing + H-037 PF boost.
-5. **Immediate action (next 24h):** Stand up paper trading for H-037 + H-001, ship missing Phase 0 diagnostics (DSR/PBO/WFE/FDR), rewrite plan around live baseline.
+3. **H-001 COT (COMMODITY) REJECTED** — M-095 look-ahead leakage. WR=78.4% was falsified. After fix: WR=30%, PF=0.51.
+4. **KILL H-035 intraday crypto probe** — 5-20% odds too low; redirect resources to H-021 COT small-spec.
+5. **3-engine consensus on PF boost**: +0.10-0.18 realistic (not +0.22). Regime filter (VIX>14, contango>5%) needed for Tier-2.
 
 ---
 
 ## 0. HONEST CURRENT STATE (as of 2026-05-20)
 
+### ⚠ DATA INTEGRITY WARNING
+
+**Per Kimi Renaissance Review:** The outcome resolver is at 0.09% coverage (effectively dead). DB integrity is 61% (39% PnL mismatch). 655K ghost rows unresolved. **All metrics below are computed on corrupt/stale data.** Fix resolver + DB integrity BEFORE trusting any number.
+
 ### Canonical Performance (`pf_registry` → `policy_clean_net`)
 
-| Class | n | PF (net) | WR% | Verdict |
-|-------|--:|---------:|----:|---------|
-| **CRYPTO** | 1116 | 0.64 | 44.1% | 🔴 Losing; ensemble drag −56pp |
-| **FOREX** | 148 | **1.49** | 56.1% | 🟡 Closest to T2 (PF 0.01 shy) |
-| **COMMODITY** | 55 | 1.42 | 54.5% | 🟡 Best rescue; n < 100 |
-| **UNKNOWN** | 38 | 1.72 | 52.6% | ⚠ Unclassified |
-| **FUTURES** | 12 | 0.96 | 16.7% | 🔴 Halt emission |
-| **EQUITY** | 5 | 0.25 | 20.0% | 🔴 Broken flow |
-| **ETF** | 2 | — | 50.0% | 🔴 n=2 |
-| **BOND** | 5 | 0.00 | 0.0% | 🔴 Freeze |
+| Class | n | PF (net) | WR% | MDD% | Tier-2 Gap | Tier-1 Gap |
+|-------|--:|---------:|----:|---:|-----------|-----------|
+| **FOREX** | 148 | **1.49** | 56.1 | 4.3 | PF +0.01 | PF +0.51, n +352 |
+| **CRYPTO** | 1053 | 1.24 | 47.4 | 100.0 | PF +0.26, WR +2.6pp, MDD -80pp | PF +0.76, WR +7.6pp, MDD -90pp |
+| **COMMODITY** | 55 | 1.42 | 54.5 | 52.4 | PF +0.08, MDD -32pp, n +45 | All 4 gaps |
+| **ETF** | 2 | 11.99 | 50.0 | 2.0 | n +98 | WR +5pp, n +498 |
+| **FUTURES** | 12 | 0.96 | 16.7 | 16.6 | All 3 gaps | All 4 gaps |
+| **EQUITY** | 5 | 0.25 | 20.0 | 12.9 | All 3 gaps | All 4 gaps |
+| **BOND** | 6 | 0.00 | 0.0 | 48.2 | All 4 gaps | All 4 gaps |
 
 ### Live Hypothesis Status (from `hypothesis_registry.json`)
 
 | ID | Hypothesis | Class | Status | Key Metrics |
 |----|------------|-------|--------|-------------|
 | **H-037** | VIX term structure carry | ETF | **PASSED** harness | WR=58.9%, PF=1.295, n=1185, 3/4 folds, eff=0.75 |
-| **H-001** | COT positioning | COMMODITY | **REJECTED** | M-095 look-ahead leakage (WR=78.4% was falsified). After fix: WR=30%, PF=0.51 |
-| **H-021** | COT small spec exhaustion | COMMODITY | NEAR_ADMISSIBLE | — |
+| **H-001** | COT positioning | COMMODITY | **REJECTED** | M-095 look-ahead leakage. After fix: WR=30%, PF=0.51 |
+| **H-021** | COT small spec exhaustion | COMMODITY | NEAR_ADMISSIBLE | 2/3 windows stable, eff_z=1.48/1.21, await window 3 (~2026-05-26) |
 | **H-002** | PEAD (SUE-based) | EQUITY | SHADOW_IMPLEMENTATION | — |
 | ~14 others | Various | Various | KILLED/REJECTED | Sign instability dominant failure mode |
 
-**30+ hypotheses registered. 1 PASSED, 1 LIVE_TESTING, 1 NEAR_ADMISSIBLE, ~14 killed.**
+**30+ hypotheses registered. 1 PASSED, 0 LIVE_TESTING, 1 NEAR_ADMISSIBLE, ~14 killed.**
 
 ### What Has Been Tested & Killed (EDGE_VERDICT 2026-05-18)
 
@@ -60,6 +90,8 @@
 | H-006 CRYPTO funding-rate | 6yr history, n=4,838: sign-unstable | DEAD |
 | H-007 COMMODITY roll-yield | n=2,964: sign-unstable | DEAD |
 | H-008 BOND 2s10s | n=57,117 continuous: sign-unstable (regime noise) | DEAD |
+| H-035 intraday crypto | 5-20% odds too low | DEAD |
+| H-027 inventory surprise | 4/6 real EIA proxies WR=48.8%, edge=-1.03bps | DEAD |
 
 ---
 
@@ -79,54 +111,72 @@
 | **Cost survival** (% gross retained after 30bps) | ≥ 60% | ≥ 70% |
 
 **H-037 Status:** PASSED harness (eff=0.75, 3/4 folds) but PF=1.295 < 1.5 → **not Tier-2 ready**. Needs PF boost.  
-**H-001 Status:** LIVE_TESTING, WR=78.4%, n=134, 2/3 windows → **approaching admissibility**.
+**H-001 Status:** REJECTED (M-095 look-ahead leakage). Not salvageable.  
+**H-021 Status:** NEAR_ADMISSIBLE — 2/3 windows stable, await window 3 (~2026-05-26).
+
+### ⚠ STATISTICAL GATE BUGS (per Kimi Code Review)
+
+| Bug | File | Severity | Impact |
+|-----|------|----------|--------|
+| DSR negative variance returns garbage via `max(sr_var, 1e-16)` | `statistical_gates.py` (SG-01) | CRITICAL | DSR values corrupted for high-Sharpe, negative-skew strategies |
+| PBO fallback has ZERO purging | `anti_overfit_validator.py` (AOV-01) | CRITICAL | Massive information leakage; PBO meaningless |
+| IS Sharpe uses market avg return, not strategy return | `walk_forward.py` (WF-02) | CRITICAL | sharpe_decay metric meaningless |
+| Trade-level Sharpe annualizes by sqrt(250) on trade PnLs | `walk_forward.py` (WF-01) | HIGH | Incorrect performance assessment |
+| No enforcement of rejected hypotheses | `hypothesis_registry.json` (HR-01) | MEDIUM | H-004 "HARNESS_REJECTED" can still trade |
 
 ---
 
-## 2. STRATEGIC FORK — DECIDED (Updated Per Peer Review)
+## 2. STRATEGIC FORK — DECIDED (Updated Per Kimi + Peer Review)
 
-**Decision:** Fix pipeline first, defer hardware 90d. **Paper-only** until harness passes + Tier-2 gates met.
+**Decision:** **EMERGENCY FREEZE** all score thresholds for 90 days. Fix outcome resolver + DB integrity BEFORE declaring any hypothesis "live." Paper-only until harness passes + Tier-2 gates met + data integrity >95%.
 
-**Priority Reordering (per 5-engine consensus):**
-1. **H-001 COT (COMMODITY)** — highest priority (WR=78.4%, 2/3 windows stable)
-2. **H-037 VIX carry (ETF)** — second priority (passed harness, needs PF boost to 1.5)
-3. **KILL H-035 intraday crypto probe** — 5-20% odds too low, redirect resources
-4. All other hypotheses — secondary until H-001/H-037 resolved
+**Priority Reordering (per Kimi Renaissance Review + 5-engine consensus):**
+1. **P0: Fix outcome resolver** (0.09% → >90% coverage) — without this, ALL metrics are stale
+2. **P0: Fix DB integrity** (61% → 95%, 655K ghost rows) — without this, ALL metrics are corrupt
+3. **P0: Freeze all score thresholds** for 90 days — stop data snooping immediately
+4. **P0: Fix 4 statistical bugs** (DSR variance, PBO purging, IS Sharpe, trade Sharpe) — without this, ALL gates are invalid
+5. **H-037 VIX carry (ETF)** — paper trading active, 30-day forward verification started
+6. **H-021 COT small-spec (COMMODITY)** — await window 3 (~2026-05-26)
+7. **FOREX** — 0.01 PF away from Tier-2; fastest unlock if data integrity fixed
 
 ---
 
 ## 3. CONCRETE ACTION PLAN — PRIORITIZED
 
-### PHASE 0: Immediate (Next 24-48 Hours) — P0
+### PHASE 0: EMERGENCY — Data Integrity + Statistical Gate Fixes (Next 24-48 Hours) — P0
+
+**Per Kimi Renaissance Review: "Emergency-freeze all score thresholds for 90 days, then fix the outcome resolver and DB integrity before declaring any hypothesis 'live' — because H-037's 'passed' status and every PF/WR/DSR metric are computed on data that is 39% PnL-corrupt and 99.91% unresolved."**
 
 | ID | Action | File(s) | Expected Impact | Effort |
 |----|--------|---------|-----------------|--------|
-| **D0-1** | **Stand up H-037 paper trading** — 30-day forward verification with kill-switch | `paper_trading/` + MySQL | First live validation of admissible hypothesis | 4h |
-| **D0-2** | **Ship DSR/PBO/WFE/FDR tools** — complete north-star metric suite for H-037 | `tools/dsr.py`, `tools/pbo.py`, `tools/wfe.py`, `tools/fdr_control.py` | Full institutional-grade validation | 6h |
-| **D0-3** | **H-037 PF boost** — vol-scaled sizing + regime filter (VIX>14, contango>5%) | `audit_trail/edge_filters.py` risk engine | Target +0.10-0.18 PF → ~1.40-1.48 (regime filter needed for 1.5) | 4h |
-| **D0-4** | **H-001 COT 3rd window** — lock parameters, pre-commit window 3 end date, stream forward | `tools/edge_stability_harness.py` | Reach 3/3 windows → full admissibility | 2h |
-| **D0-5** | **Kill H-035** in hypothesis_registry.json — set status=KILLED, remove from scheduler | `reports/hypothesis_registry.json` | Redirect resources to H-001/H-037 | 30min |
-| **D0-6** | **Rewrite plan baseline** — update "0 admissible" → "1 passed, 1 live testing, 1 near" | This document | Fix structurally invalid premise | 1h |
+| **E0-1** | **EMERGENCY FREEZE all score thresholds** for 90 days | `audit_trail/quality_gates.py` | Stop data snooping immediately | 1h |
+| **E0-2** | **Fix outcome resolver** (0.09% → >90% coverage) | `audit_trail/universal_pick_resolver.py` | Enable live validation of all new picks | 8h |
+| **E0-3** | **Fix DB integrity** (61% → 95%, 655K ghost rows) | `audit_trail/dashboard_generator.py` + SQL | All downstream metrics valid | 12h |
+| **E0-4** | **Fix DSR negative variance bug** (SG-01) — return DSR=0 when variance invalid | `tools/statistical_gates.py`, `alpha_engine/anti_overfit_validator.py` | DSR values correct | 2h |
+| **E0-5** | **Fix PBO fallback zero-purging bug** (AOV-01) — install `timeseriescv` as hard dependency, remove non-purging fallback | `alpha_engine/anti_overfit_validator.py` | PBO meaningful | 2h |
+| **E0-6** | **Fix IS Sharpe computation** (WF-02) — use actual strategy returns, not market average | `alpha_engine/walk_forward.py` | sharpe_decay metric valid | 2h |
+| **E0-7** | **Fix trade-level Sharpe annualization** (WF-01) — use correct formula with trading frequency | `alpha_engine/walk_forward.py` | Performance assessment correct | 2h |
+| **E0-8** | **Remove `continue-on-error: true`** from critical CI steps | `.github/workflows/audit-dashboard.yml`, `ab_analysis.yml` | Failures visible | 1h |
+| **E0-9** | **Redact DB credentials** from workflow files (host + username in plaintext) | `.github/workflows/ab_analysis.yml` | Security fix | 30min |
+| **E0-10** | **Wire hypothesis-to-emitter** — prevent rejected hypotheses from trading | `alpha_engine/production_scanner.py` + `hypothesis_registry.json` | H-004 can't trade if rejected | 4h |
 
-**3-Engine Consensus (DeepSeek, xAI, Cerebras — 2026-05-20):**
-- PF boost via sizing/stops alone: **+0.10 to +0.18**, NOT +0.22. Regime filter required for 1.5.
-- Paper-trade H-037 NOW (2/3 engines); H-021 gets parallel priority (Cerebras).
-- Highest-ROI action: **volatility regime filter** (VIX>14, contango>5%) → PF ~1.55, n -30%.
+**H-037 paper trading already shipped** (commit dfaba75f32f). 30-day forward verification ACTIVE, Day 0/30.
+**DSR/PBO/WFE/FDR tools already shipped** (`tools/dsr.py`, `tools/pbo.py`, `tools/wfe.py`, `tools/fdr_control.py`).
+**H-035 already killed** in hypothesis_registry.json.
 
-**H-001 Status Update (2026-05-20):** REJECTED due to M-095 look-ahead leakage. The WR=78.4% was falsified by future-data bias. After fix: WR=30%, PF=0.51. H-021 (COT small-spec exhaustion) is now the COMMODITY priority — 2/3 windows stable, eff_z=1.48/1.21, awaiting window 3 (~2026-05-26).
-
-### PHASE 1: Data Integrity (Days 2-7) — P1
+### PHASE 1: Data Pipeline + Emitter Hygiene (Days 2-7) — P1
 
 | ID | Action | File(s) | Expected Impact | Effort |
 |----|--------|---------|-----------------|--------|
-| **D1-1** | **Widen harness ledger scope** (1/32 → ≥80% of files visible) | `tools/edge_stability_harness.py::_load()` | All cohorts scoreable | 4h |
-| **D1-2** | **Clamp confidence >1.0** at emission — percent-as-integer encoding bug | `audit_trail/recorder.py` | Zero corrupted confidence rows | 2h |
-| **D1-3** | **Dedup guard** before `at_raw_picks` append — re-emission 36% → <5% | emitter layer + `dedup_hash` | Tightens canonical n | 4h |
-| **D1-4** | **Dashboard reads only `pf_registry.json::by_asset_class_policy_clean_net`** | `audit_dashboard/dashboard_generator.py` | Stops inflated tiles | 4h |
-| **D1-5** | **Investigate `ensemble` CRYPTO** (n=79, WR=5.1%, PF=0.01, −56pp) | `tools/mutation_analysis.py` | Confirm ghost vs real drag | 1h |
-| **D1-6** | **Block confirmed drag emitters** — ensemble/CRYPTO, toxic pairs | `BLOCKED_ASSET_STRATEGY_PAIRS` | CRYPTO PF 0.64 → 1.21 | 1h |
-| **D1-7** | **Classify UNKNOWN rows** (n=38, PF=1.72) | `audit_trail/asset_classification.py` | UNKNOWN row → 0 | 4h |
-| **D1-8** | **Halt FUTURES emitter** — n=12, PF=0.96, zero edge | workflow gate | Stop wasting compute | 1h |
+| **D1-1** | **Add threshold freeze mechanism** — env var `THRESHOLD_FREEZE=1` blocks all score floor changes | `audit_trail/quality_gates.py` | Prevent future snooping | 2h |
+| **D1-2** | **Add liquidity/ADV hard gate** — minimum ADV filter per asset class | `audit_trail/quality_gates.py` | No illiquid instrument validation | 4h |
+| **D1-3** | **Widen harness ledger scope** (1/32 → ≥80% of files visible) | `tools/edge_stability_harness.py::_load()` | All cohorts scoreable | 4h |
+| **D1-4** | **Dedup guard** before `at_raw_picks` append — re-emission 36% → <5% | emitter layer + `dedup_hash` | Tightens canonical n | 4h |
+| **D1-5** | **Dashboard reads only `pf_registry.json::by_asset_class_policy_clean_net`** | `audit_dashboard/dashboard_generator.py` | Stops inflated tiles | 4h |
+| **D1-6** | **Investigate `ensemble` CRYPTO** (n=79, WR=5.1%, PF=0.01, −56pp) | `tools/mutation_analysis.py` | Confirm ghost vs real drag | 1h |
+| **D1-7** | **Block confirmed drag emitters** — ensemble/CRYPTO, toxic pairs | `BLOCKED_ASSET_STRATEGY_PAIRS` | CRYPTO PF 0.64 → 1.21 | 1h |
+| **D1-8** | **Classify UNKNOWN rows** (n=38, PF=1.72) | `audit_trail/asset_classification.py` | UNKNOWN row → 0 | 4h |
+| **D1-9** | **Halt FUTURES emitter** — n=12, PF=0.96, zero edge | workflow gate | Stop wasting compute | 1h |
 
 ### PHASE 2: Emitter Hygiene (Days 7-14) — P1
 
