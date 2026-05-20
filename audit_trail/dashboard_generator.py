@@ -8335,6 +8335,27 @@ def _normalize_orphan_emitter_pick(raw: dict, source_system: str) -> dict:
     if not isinstance(raw, dict):
         return raw
     inferred_ac = _ORPHAN_EMITTER_ASSET_CLASS.get(source_system)
+    # 2026-05-19 defense-in-depth (resolver-step7 BOND dispatch bug): refuse a
+    # non-crypto label on an obviously-crypto symbol. The bond_picks.json
+    # filename used to stamp BOND on any contents, which is how 500 memecoin
+    # rows landed in at_raw_picks tagged BOND.
+    sym = str(raw.get("symbol") or "")
+    if inferred_ac and inferred_ac != "CRYPTO":
+        try:
+            from audit_trail.asset_classification import is_obviously_crypto_symbol
+        except Exception:
+            is_obviously_crypto_symbol = lambda _s: False  # fail-soft
+        if is_obviously_crypto_symbol(sym):
+            logging.warning(
+                "[orphan_emitter] refusing %s tag on crypto symbol %s (source=%s) - "
+                "downgrading to CRYPTO to prevent at_raw_picks contamination",
+                inferred_ac, sym, source_system,
+            )
+            raw["asset_class"] = "CRYPTO"
+            raw["_orphan_emitter_class_override"] = (
+                f"refused_{inferred_ac}_for_crypto_symbol"
+            )
+            inferred_ac = "CRYPTO"
     if inferred_ac and not raw.get("asset_class"):
         raw["asset_class"] = inferred_ac
     if not raw.get("source_system"):

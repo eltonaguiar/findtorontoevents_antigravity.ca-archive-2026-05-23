@@ -500,6 +500,55 @@ def is_etf(symbol: str) -> bool:
 
 
 # ============================================================================
+# CRYPTO SYMBOL GUARD — defends against the resolver-step7 BOND dispatch bug
+# (2026-05-19): 500 rows in at_raw_picks were tagged asset_class='BOND' but
+# carried crypto memecoin symbols (PEPEUSDT/WIFUSDT/BONKUSDT/DOGEUSDT/
+# SHIBUSDT/FLOKIUSDT). The orphan-emitter normalization in
+# dashboard_generator.py stamped BOND from the bond_picks.json filename
+# without any symbol-vs-class consistency check. resolve_asset_class()
+# trusted the upstream tag.
+# ============================================================================
+
+# Stablecoin/crypto pair suffixes — unambiguous crypto markers.
+_CRYPTO_PAIR_SUFFIXES = ("USDT", "USDC", "BUSD", "DAI", "TUSD", "USDP")
+
+# Known meme + major crypto bases (bare symbol or BASE-USD form).
+_CRYPTO_KNOWN_BASES = frozenset({
+    "PEPE", "WIF", "BONK", "DOGE", "SHIB", "FLOKI", "TURBO", "BRETT",
+    "NEIRO", "POPCAT", "MOG", "BOME", "SLERF", "PONKE", "SATS", "ORDI",
+    "BTC", "ETH", "SOL", "XRP", "ADA", "BNB", "AVAX", "DOT", "MATIC",
+    "LINK", "UNI", "AAVE", "NEAR", "SUI", "FIL", "INJ", "TON", "SEI",
+    "TIA", "RENDER", "FET", "AR", "OP", "ARB", "APT", "ATOM", "ALGO",
+    "ICP", "HBAR", "VET", "FTM", "CRV", "LTC", "BCH", "ETC", "TRX",
+})
+
+# Forex base codes used to exclude rare cross-pair confusions (e.g. EURUSDT).
+_FX_BASE_CODES = frozenset({"EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD"})
+
+
+def is_obviously_crypto_symbol(symbol) -> bool:
+    """Return True when the symbol is unambiguously a crypto pair or known
+    crypto base. Defensive helper: NO classifier path should ever assign
+    BOND/ETF/EQUITY/FOREX/COMMODITY to a symbol that matches this. Mirrors
+    the Bug-2 fail-loud intent of resolver-step7.
+    """
+    if not symbol:
+        return False
+    s = str(symbol).upper().strip().replace("-", "").replace("/", "").replace("_", "")
+    if any(s.endswith(sfx) for sfx in _CRYPTO_PAIR_SUFFIXES):
+        # Exclude forex-base + stablecoin (rare cross-pairs).
+        if s[:3] in _FX_BASE_CODES and len(s) <= 7:
+            return False
+        return True
+    if s in _CRYPTO_KNOWN_BASES:
+        return True
+    for base in _CRYPTO_KNOWN_BASES:
+        if s.startswith(base) and s[len(base):] in ("", "USD"):
+            return True
+    return False
+
+
+# ============================================================================
 # BACKWARD COMPATIBILITY: Keep old API for existing code
 # ============================================================================
 
@@ -512,15 +561,22 @@ def resolve_asset_class(
 ) -> str:
     """
     Backward compatibility function.
-    
+
     Resolves asset class from symbol and optional metadata.
     """
     if raw is None:
         raw = {}
 
+    sym_upper = str(symbol or "").upper().strip()
+
+    # 2026-05-19 defensive guard (resolver-step7 BOND dispatch bug): obviously
+    # crypto symbols can NEVER be BOND/ETF/EQUITY/FOREX/COMMODITY. Refuses any
+    # upstream `asset_class=BOND` tag on PEPEUSDT-style symbols at the source.
+    if is_obviously_crypto_symbol(sym_upper):
+        return AssetClass.CRYPTO.value
+
     # Suffix override: a yfinance "=F"/"=X" symbol suffix is unambiguous and
     # must beat any conflicting category hint (e.g. prevents NG=F -> FOREX).
-    sym_upper = str(symbol or "").upper().strip()
     if sym_upper.endswith("=F"):
         return AssetClass.FUTURES.value
     if sym_upper.endswith("=X"):
