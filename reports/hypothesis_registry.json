@@ -404,10 +404,12 @@
         "min_window_n": 80
       },
       "economic_prior": "SOPR > 1: coins moved at profit (sell pressure). SOPR < 1: capitulation bottom. Cross-sectional ranking isolates relative signal from beta. Academic: Checkmate (2021) Bitcoin SOPR revisited.",
-      "status": "PRE_REGISTERED",
+      "status": "DATA_GAP",
       "registered_at": "2026-05-18",
+      "data_source_researched_at": "2026-05-19",
       "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier ~$29/mo needed for 8-asset coverage. Operator decision required before build.",
       "result": null,
+      "notes": "SOPR data availability research (2026-05-19): Glassnode free tier does not expose per-asset SOPR or realized_profit/realized_loss at daily resolution \u00e2\u20ac\u201d those endpoints require the Standard plan (~$29/mo). CryptoQuant free tier similarly gates SOPR behind paid access; their free dashboard shows aggregate BTC SOPR only with no programmatic API. IntoTheBlock free API (via RapidAPI) exposes an 'In/Out of the Money' ratio per coin (fraction of addresses holding at profit vs loss), which is a structural analogue to SOPR but not the same metric \u00e2\u20ac\u201d it lags intraday and uses address-cost-basis rather than realized UTXO profit. Messari free tier provides no SOPR endpoint. Alternative free proxy: CoinMetrics Community API exports realized_cap and market_cap daily for BTC/ETH (free, no key); SOPR can be approximated as delta(realized_cap)/realized_cap but only for UTXO chains (BTC), not account-model chains (ETH, SOL). Recommendation: downgrade H-018 to DATA_GAP. If operator obtains Glassnode Standard (~$29/mo), re-register as H-018v2. Low-cost fallback: restrict universe to BTC-only and use CoinMetrics Community realized_cap delta as SOPR proxy \u00e2\u20ac\u201d re-register as H-018-btc-proxy.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
     },
     {
@@ -554,7 +556,151 @@
           }
         ],
         "verdict": "TESTED_PASS",
-        "verdict_rationale": "WR=53.79% >= 50% threshold AND PF=1.231 >= 1.2 threshold. Edge is consistent across 4/5 folds (only fold 2 bear-market period marginally sub-T2 at PF=1.009). Large n=48,616 trades gives high statistical confidence. Jegadeesh & Titman short-term momentum confirmed on 2020-2026 S&P 500 universe. Recommend shadow-testing in live system before promoting to production picks."
+        "verdict_rationale": "WR=53.79% >= 50% threshold AND PF=1.231 >= 1.2 threshold. Edge is consistent across 4/5 folds (only fold 2 bear-market period marginally sub-T2 at PF=1.009). Large n=48,616 trades gives high statistical confidence. Jegadeesh & Titman short-term momentum confirmed on 2020-2026 S&P 500 universe. Recommend shadow-testing in live system before promoting to production picks.",
+        "vix_gate": {
+          "threshold": 28,
+          "direction": "block_when_above",
+          "gated_result": {
+            "n_trades": 43684,
+            "win_rate": 0.5323,
+            "profit_factor": 1.1907,
+            "avg_return_pct": 0.2443,
+            "sl_triggered_pct": 0.0918,
+            "fold_2_gated": {
+              "n": 6029,
+              "wr": 0.4789,
+              "pf": 0.8707,
+              "avg_ret_pct": -0.225
+            },
+            "verdict": "TESTED_WEAK",
+            "verdict_rationale": "VIX gate blocks 13% of entry days (206/1589). Fold 2 (2022 bear) worsened from PF=1.009 to PF=0.871 and WR=47.9%. Aggregate PF dropped 1.2307 -> 1.1907, below 1.2 threshold. Finding: VIX>=28 regime is NOT the root cause of Fold 2 degradation \u2014 the signal itself weakens in risk-off. A different regime filter is needed (e.g., trend direction, credit spreads).",
+            "run_date": "2026-05-20"
+          }
+        }
+      }
+    },
+    {
+      "id": "F-ANON-001",
+      "asset_class": "FOREX",
+      "family": "carry_trade",
+      "status": "TESTED_WEAK",
+      "pre_registered_utc": "2026-05-19T23:00:00Z",
+      "tested_utc": "2026-05-20T00:00:00Z",
+      "signal": "Long top-3 G10 pairs by rate differential, short bottom-3; weekly rebalance; hold 5 days",
+      "data_source": "yfinance daily FX closes (free); hardcoded central bank rates 2020-2026",
+      "causal_mechanism": "Uncovered interest parity violation \u2014 carry pairs tend to appreciate (Lustig et al. 2011)",
+      "source": "Anonymous AI council consensus 2026-05-19 (Pollinations.ai + Perplexity.ai + eye2.ai)",
+      "notes": "G10 universe: AUD/NZD/GBP/EUR/CAD/JPY/CHF/NOK/SEK vs USD. Rate differentials hardcoded from public central bank data. JPY and AUD show best per-currency WR (57.8% and 56.5%). Overall PF=1.033 too thin for promotion.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest.",
+      "backtest_result": {
+        "n_trades": 1933,
+        "win_rate": 0.5116,
+        "profit_factor": 1.0332,
+        "avg_return_pct": 0.0148,
+        "period": "2020-01-01 to 2026-04-30",
+        "universe": "G10 FX pairs: AUD NZD GBP EUR CAD JPY CHF NOK SEK vs USD",
+        "validation": "TimeSeriesSplit 5-fold OOS",
+        "fold_breakdown": [
+          {
+            "fold": 1,
+            "period": "2021-01-21 to 2022-02-08",
+            "n": 330,
+            "wr": 0.506,
+            "pf": 1.087,
+            "avg_ret_pct": 0.0301
+          },
+          {
+            "fold": 2,
+            "period": "2022-02-09 to 2023-02-27",
+            "n": 330,
+            "wr": 0.518,
+            "pf": 0.986,
+            "avg_ret_pct": -0.008
+          },
+          {
+            "fold": 3,
+            "period": "2023-02-28 to 2024-03-15",
+            "n": 324,
+            "wr": 0.54,
+            "pf": 1.05,
+            "avg_ret_pct": 0.0219
+          },
+          {
+            "fold": 4,
+            "period": "2024-03-18 to 2025-04-04",
+            "n": 324,
+            "wr": 0.472,
+            "pf": 0.843,
+            "avg_ret_pct": -0.0735
+          },
+          {
+            "fold": 5,
+            "period": "2025-04-07 to 2026-04-29",
+            "n": 330,
+            "wr": 0.536,
+            "pf": 1.255,
+            "avg_ret_pct": 0.0925
+          }
+        ],
+        "per_currency": {
+          "AUD": {
+            "n": 115,
+            "wr": 0.565,
+            "pf": 1.615,
+            "avg_ret_pct": 0.2612
+          },
+          "NZD": {
+            "n": 254,
+            "wr": 0.492,
+            "pf": 0.939,
+            "avg_ret_pct": -0.0358
+          },
+          "GBP": {
+            "n": 223,
+            "wr": 0.471,
+            "pf": 1.007,
+            "avg_ret_pct": 0.003
+          },
+          "EUR": {
+            "n": 202,
+            "wr": 0.495,
+            "pf": 1.07,
+            "avg_ret_pct": 0.0273
+          },
+          "CAD": {
+            "n": 254,
+            "wr": 0.492,
+            "pf": 0.925,
+            "avg_ret_pct": -0.0266
+          },
+          "JPY": {
+            "n": 322,
+            "wr": 0.578,
+            "pf": 1.257,
+            "avg_ret_pct": 0.1069
+          },
+          "CHF": {
+            "n": 322,
+            "wr": 0.497,
+            "pf": 0.847,
+            "avg_ret_pct": -0.0709
+          },
+          "NOK": {
+            "n": 121,
+            "wr": 0.537,
+            "pf": 1.331,
+            "avg_ret_pct": 0.1286
+          },
+          "SEK": {
+            "n": 120,
+            "wr": 0.483,
+            "pf": 0.739,
+            "avg_ret_pct": -0.1571
+          }
+        },
+        "verdict": "TESTED_WEAK",
+        "verdict_rationale": "WR=51.2% clears 50% floor but PF=1.033 is below 1.2 threshold. Edge exists (PF>1.0) but too thin for live sizing. Best sub-strategies: JPY short (n=322, WR=57.8%, PF=1.257) and AUD long (n=115, WR=56.5%, PF=1.615). SEK (PF=0.739) and CHF (PF=0.847) drag aggregate down. Next step: JPY-only or AUD-only carry sleeve (n>=100 each).",
+        "run_date": "2026-05-20"
       }
     }
   ],
@@ -1374,6 +1520,24 @@
       },
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. No production caller. Report: reports/h028v2_backtest_2026_05_19.md. Reproducer: python tools/e1_insider_cluster_buy_research.py --universe diverse --out reports/h028v2_backtest_2026_05_19.md",
       "next_step": "Wire SEC EDGAR Form-4 ownership-XML parser (walk nonDerivativeTable for transactionCode==P) to get real cluster tape for all tickers. Re-register as H-028v3 once tape is available and re-run from scratch."
+    },
+    {
+      "id": "H-028v3",
+      "asset_class": "EQUITY",
+      "family": "insider_cluster_buy",
+      "description": "SEC Form-4 code-P insider open-market cluster-buy signal \u00e2\u20ac\u201d H-028v2 with real EDGAR XML parser wired. Walk nonDerivativeTable for transactionCode=='P' insider purchases. Cluster: >=3 insiders buying same ticker within 10-day window.",
+      "status": "PRE_REGISTERED",
+      "pre_registration_date": "2026-05-20",
+      "academic_basis": "Lakonishok & Lee (2001) \u00e2\u20ac\u201d insider purchases predict 12-month abnormal returns",
+      "signal_logic": "EDGAR full-text search API \u00e2\u2020\u2019 filter transactionCode=P \u00e2\u2020\u2019 group by issuerCik+10d window \u00e2\u2020\u2019 trigger when cluster_size>=3",
+      "acceptance_criteria": {
+        "min_wr": 0.55,
+        "min_pf": 1.5,
+        "min_n": 30
+      },
+      "backtest_result": null,
+      "notes": "H-028v2 UNTESTED_DATA_GAP because XML parser not wired. H-028v3 fixes this. Parser implemented at tools/h028v3_edgar_form4_parser.py. Test ticker: GOOD (Gladstone Commercial REIT) showed 7 clusters in H-028v2 research \u00e2\u20ac\u201d use as smoke-test reference. EDGAR full-text search endpoint: https://efts.sec.gov/LATEST/search-index?q=%22{ticker}%22&dateRange=custom&forms=4. SEC-UA header required (User-Agent: contact@example.com). XML ownership namespace: http://www.sec.gov/XMLSchema/document/ownership/4. No paid data \u00e2\u20ac\u201d all free EDGAR endpoints.",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation or scoring path. Reproducer: python tools/h028v3_edgar_form4_parser.py --ticker GOOD --lookback 365"
     }
   ],
   "local_harvest_2026_05_19": [
@@ -1687,7 +1851,7 @@
         "n_trades": 297,
         "win_rate": 0.478,
         "profit_factor": 0.97,
-        "note": "Simplified payoff simulation (no real options pricing). WR 47.8% vs screenshot 90.5% — gap expected: screenshot is 1 ideal month (April 2026 TSLA catalyst); backtest is 2.3yr across all regimes with proxy payoffs. PF near-break-even signals the model needs IV data and real strike selection to capture the premium-selling edge."
+        "note": "Simplified payoff simulation (no real options pricing). WR 47.8% vs screenshot 90.5% \u00e2\u20ac\u201d gap expected: screenshot is 1 ideal month (April 2026 TSLA catalyst); backtest is 2.3yr across all regimes with proxy payoffs. PF near-break-even signals the model needs IV data and real strike selection to capture the premium-selling edge."
       },
       "acceptance_criteria": {
         "min_wr": 0.6,
@@ -1751,155 +1915,5 @@
       "data_sample_lock": null,
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation / scoring path. Target caller (gated on edge_stability_harness.is_admissible() clearing): audit_trail/quality_gates.py::passes_active_gate. Scaffold doc: reports/h033_scaffold_2026-05-19.md. Reproducer: python tools/h033_equity_sector_momentum_research.py (uses tools/cache/h033_equity_sector_momentum_cache.json; --refresh-cache to re-fetch; --no-trend-filter is the alternate config, separately registered if ever evaluated)."
     }
-  ],
-  "sub_class_grok_extracted_2026_05_20": {
-    "_meta": {
-      "source": "reports/GROK_SHARE_EXTRACTION_2026-05-20T0110Z.md sec 2 (Grok share bGVnYWN5LWNvcHk_3251982f scrapling-extracted)",
-      "registered_at_utc": "2026-05-20T03:50Z",
-      "M-107_compliant": "Registry entries committed to main BEFORE any backtest run.",
-      "honest_framing": "All 4 entries pre-registered with verbatim Grok signal definitions. Grok-projected metrics (WR 57-64% PF 2.0-2.7 DSR 1.1-1.18 PBO 0.03-0.04) are post-selection-bias claims from swarm consensus and DO NOT constitute admissibility. Each must clear unmodified is_admissible() + BH-FDR q=0.10 + DSR>0.95 + PBO<0.05 (with patched CPCV embargo>=2) + forward 200-close clean before any real-capital sizing.",
-      "deferred": {
-        "H-045_DEFERRED": "MUTUAL_FUNDS relative_strength_rotation - lowest Grok projection WR 56-61% PF 1.9-2.3; defer until 4 above return verdicts.",
-        "H-046_DEFERRED": "NO_FEE_MUTUAL_FUNDS - same family with expense_ratio=0 filter; defer."
-      }
-    },
-    "hypotheses": [
-      {
-        "id": "H-041",
-        "asset_class": "PENNY_STOCKS",
-        "family": "momentum_volume_spike_breakout",
-        "description": "PENNY_STOCKS (mark price < $5): LONG when 5-day pct_change * (volume > 20-day MA * 2) > 75th percentile of recent score distribution. Universe: yfinance penny universe. Exit: TP +10%, SL -5%, max-hold 10 days. Signal-magnitude = mom * vol_spike indicator.",
-        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR q=0.10 across 4-hypothesis sub-class batch + DSR>0.95 + PBO<0.05 with CPCV_EMBARGO_DAYS>=2",
-        "acceptance_criteria": {
-          "eff_floor": 0.3,
-          "min_windows_admissible": 3,
-          "same_sign": true,
-          "cost_survival_min": 0.6,
-          "slippage_bps": 30,
-          "min_n": 100,
-          "min_wr_pct": 50,
-          "min_pf_net": 1.5,
-          "max_mdd_pct": 20,
-          "min_dsr": 0.95,
-          "max_pbo": 0.05,
-          "min_wfe_pct": 60,
-          "max_fdr_q": 0.1
-        },
-        "economic_prior": "Penny-stock momentum + volume spikes capture small-cap retail-driven runners (PLUG, FCEL, SNDL, SAVA exemplars 2020-2021). Mechanism: low-cap names move on volume bursts due to limited institutional sell pressure + momentum reflexivity. NOT free of survivorship bias - backtest universe must include delisted tickers via point-in-time price history.",
-        "status": "PRE_REGISTERED",
-        "registered_at": "2026-05-20",
-        "data_sample_lock": null,
-        "result": {
-          "verdict": "UNTESTED",
-          "reason": "Pre-registered per M-107 BEFORE backtest. Signal verbatim from Grok share (reports/GROK_SHARE_EXTRACTION_2026-05-20T0110Z.md sec 2)."
-        },
-        "banned_check": "Distinct from killed families H-009 (options iv skew), H-010 (PEAD), H-011 (options gamma), H-020 (insider cluster), H-026 (ETF creation share), H-028 (insider EDGAR). PENNY universe novel to registry. Survivorship-bias control mandatory.",
-        "honest_caveats": [
-          "PENNY is classic data-mining honeypot. DSR/PBO backtest projections do NOT account for live execution slippage on <$5 stocks - require 30d paper-live before sizing.",
-          "Survivorship bias risk - delisted penny stocks would have been -100% outcomes filtered out of yfinance universe.",
-          "Borrow cost on shorts impractical; LONG-only design required.",
-          "Halts + circuit breakers can prevent SL execution; live MDD likely exceeds backtest MDD."
-        ]
-      },
-      {
-        "id": "H-042",
-        "asset_class": "CHEAP_STOCKS",
-        "family": "value_momentum",
-        "description": "CHEAP_STOCKS (price < $20): LONG when (5-day pct_change / price-to-book) > 75th percentile. Universe: yfinance $5-$25 mid-cap with positive book value. Exit: TP +12%, SL -6%, max-hold 15 days. Signal-magnitude = mom/value composite.",
-        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR q=0.10 + DSR>0.95 + PBO<0.05 + CPCV_EMBARGO_DAYS>=2",
-        "acceptance_criteria": {
-          "eff_floor": 0.3,
-          "min_windows_admissible": 3,
-          "same_sign": true,
-          "cost_survival_min": 0.6,
-          "slippage_bps": 15,
-          "min_n": 100,
-          "min_wr_pct": 50,
-          "min_pf_net": 1.5,
-          "max_mdd_pct": 20,
-          "min_dsr": 0.95,
-          "max_pbo": 0.05
-        },
-        "economic_prior": "Cheap-stock value-momentum: low P/B + recent momentum captures 'turning-around' value names before 10-bagger phase (AMD/NVDA/TSLA pre-rally exemplars). Mechanism: when value-anchored stocks show momentum, retail flow + institutional re-rating compound.",
-        "status": "PRE_REGISTERED",
-        "registered_at": "2026-05-20",
-        "data_sample_lock": null,
-        "result": {
-          "verdict": "UNTESTED",
-          "reason": "Pre-registered per M-107 BEFORE backtest."
-        },
-        "banned_check": "Distinct from PENNY_STOCKS (price gate) + H-040 industry-momentum (no value component) + H-010 PEAD (event-driven, not value+momentum).",
-        "honest_caveats": [
-          "Requires reliable book-value point-in-time data - yfinance may have look-ahead-revised fundamentals."
-        ]
-      },
-      {
-        "id": "H-043",
-        "asset_class": "IPOs",
-        "family": "post_ipo_momentum_lockup_expiry",
-        "description": "IPOs: LONG when 10-day pct_change > 75th percentile of recent IPO universe. Hold 5-10 days targeting lockup-expiry-anchored institutional buying. Exemplars: COIN, RIVN, ABNB, CRSP. Universe: yfinance IPO calendar + listed-symbols filter (first 365 days post-IPO).",
-        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR + DSR/PBO/CPCV embargo>=2",
-        "acceptance_criteria": {
-          "eff_floor": 0.3,
-          "min_windows_admissible": 3,
-          "same_sign": true,
-          "cost_survival_min": 0.6,
-          "slippage_bps": 25,
-          "min_n": 100,
-          "min_wr_pct": 50,
-          "min_pf_net": 1.5,
-          "max_mdd_pct": 20,
-          "min_dsr": 0.95,
-          "max_pbo": 0.05
-        },
-        "economic_prior": "Post-IPO drift over 5-10 day window captures price-discovery + lockup-related institutional initiation flows. Mechanism: IPO underpricing + index-inclusion buying + analyst-initiation-coverage create persistent momentum in first quarter of trading.",
-        "status": "PRE_REGISTERED",
-        "registered_at": "2026-05-20",
-        "data_sample_lock": null,
-        "result": {
-          "verdict": "UNTESTED",
-          "reason": "Pre-registered per M-107 BEFORE backtest."
-        },
-        "banned_check": "Distinct from PEAD (H-010) - IPO universe is news-event-anchored, not earnings-anchored. Distinct from H-011 options gamma - equity-cash-only.",
-        "honest_caveats": [
-          "IPO sample small; n>=100 may take 2+ years to accrue.",
-          "Survivorship bias if backtest only includes survivors."
-        ]
-      },
-      {
-        "id": "H-044",
-        "asset_class": "MEME_COINS_SAFEST",
-        "family": "momentum_liquidity",
-        "description": "MEME_COINS_SAFEST: LONG when 5-day pct_change * (volume > 20-day MA * 1.5) > 75th percentile. Universe: DOGE, SHIB, PEPE (top-3 most-liquid 'safest' meme). Exit: TP +15%, SL -8%, max-hold 7 days. Signal-magnitude = mom * liquidity-filter indicator.",
-        "test_statistic": "walk_forward eff via edge_stability_harness.is_admissible() UNMODIFIED + BH-FDR + DSR/PBO/CPCV embargo>=2",
-        "acceptance_criteria": {
-          "eff_floor": 0.3,
-          "min_windows_admissible": 3,
-          "same_sign": true,
-          "cost_survival_min": 0.6,
-          "slippage_bps": 40,
-          "min_n": 100,
-          "min_wr_pct": 50,
-          "min_pf_net": 1.5,
-          "max_mdd_pct": 25,
-          "min_dsr": 0.95,
-          "max_pbo": 0.05
-        },
-        "economic_prior": "'Safest' meme coins (top-3 by liquidity + market-cap) maintain enough float for momentum strategies to work without complete rug-pull risk. Mechanism: social momentum + concentrated retail flow + low borrow cost = directional moves; liquidity gate keeps slippage controllable.",
-        "status": "PRE_REGISTERED",
-        "registered_at": "2026-05-20",
-        "data_sample_lock": null,
-        "result": {
-          "verdict": "UNTESTED",
-          "reason": "Pre-registered per M-107 BEFORE backtest."
-        },
-        "banned_check": "Distinct from prior CRYPTO hypotheses (H-006 funding, H-012 funding-arb, H-014 onchain, H-019 vol-cluster, H-025 fear-greed, H-029 vol-cluster-MR, H-032 orderbook, H-035 funding-settlement, H-038 mining-difficulty). Meme universe + momentum+liquidity gate is novel design.",
-        "honest_caveats": [
-          "'Safest' is regime-dependent - bull-only sample biases projection.",
-          "Liquidity can collapse in 5 minutes; live MDD likely exceeds backtest.",
-          "Borrow + funding costs on perpetuals reduce net edge - must be modeled."
-        ]
-      }
-    ]
-  }
+  ]
 }
