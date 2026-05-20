@@ -425,3 +425,41 @@ Most recently merged PR: **#1265** (audit: 14Z hourly 2026-05-20) — merged 15:
 **Status change vs 15:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1265 merged at 15:11:40Z; PR #1266 (15Z audit) is now the sole open PR with 0 check runs confirmed via MCP; operational failures from 01–03Z now ~13–15h old with near-certain self-healing probability; chronic workflow list unchanged at none; FINDING-35/36 newly documented in open PR).
 
 ---
+
+## 18:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). All main commits in the 16:00Z–18:05Z observation window (including 17:00Z, which had no monitor run) carry `[skip ci]` or are non-code operational commits. 50+ bot cycles observed: Signal Engine scan, Regime Terminal scan, ML Tracker, Conviction scan, Forex agent, ueps picks refresh, universe expansion scan, System F Claws of Doom, real forward baby picks, Signal recorder, Crypto Smart Picks, continuous improvement report, QuickGuess ML, mega mutation tracker, Alpha Engine FAST, signal integrator, Mercury 2, copy-trader, Recommended portfolio, LuxAlgo signals, Prediction verification, Meta-strategy validate, OBI snapshot, Hindsight learner, Gainer Capture, Claude Gainer ST scan, etc. Two human commits landed directly on main without `[skip ci]`: `f8b5babb89ca` (17:13Z, "chore(loop): run #26 post-escalation") and `7d81be0ec1e0` (17:14Z, "scheduled: pick check") — both are operational/data commits that do not touch CI-gated paths. **Assessment: CI Tests likely GREEN** — no new code-path commits since last confirmed signal (~03:55–03:59Z alpha_engine pushes per 05:00Z guardian baseline, both passed). Last directly confirmed CI run: PR #1247 (merged 2026-05-19T12:31Z, ~30h ago) — test (3.11) `failure`, test (3.12) `cancelled`, gate `success`; predates today's guardian baseline.
+
+**Chronic workflows:** none — consistent with all prior 2026-05-20 scans. Per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs. No new evidence in 16:00Z–18:05Z window.
+
+**Operational failures (carried from 05:00Z; ages at 18:05Z):**
+
+| Workflow | Last known failure | Age at 18:05Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~14.9h | Almost certainly self-healed (14+ hourly cron refires) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~16.8h | Almost certainly self-healed (16+ hourly cron refires) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~16.9h | Almost certainly self-healed (16+ hourly cron refires) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~16.9h | Almost certainly self-healed (16+ hourly cron refires) |
+
+All 4 are hourly-cadence scheduled workflows. Each has had ≥14 automatic re-fires since the original 01–03Z failures — self-healing probability is near-certain. DEGRADED verdict retained as no direct confirmation of clean state is possible in MCP-only environment without `gh` CLI.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1268 | audit: 17Z hourly 2026-05-20 — FINDING-37/38 direction anomalies, COMMODITY residual, HYPEUSDT bypass P0 [skip ci] | 0 check runs (confirmed via MCP, state: pending) | no-checks | None — audit branch; no gated paths touched; ready to merge |
+
+PR #1268 details: head sha `ab42a1a3`, created 17:21Z, base main at `988aafc7`. MCP `get_check_runs` confirmed `total_count: 0` and commit status `pending` with 0 statuses — expected for audit-only branch. Contains: FINDING-37 (`ig_contrarian_sentiment` LONG direction anomaly, WR=16.5% vs SHORT WR=60.3%, 44pp spread — Axis-1 candidate); FINDING-38 (`myfxbook_retail_contrarian` LONG, WR=13.7% vs SHORT WR=50.0%, 36pp spread); FINDING-24 HYPEUSDT bypass P0 OPEN (53 picks via `unknown` in 7d post-#694); FINDING-35 `futures_momentum` n=18 WATCH.
+
+Most recently merged PR: **#1267** (audit: 16Z hourly 2026-05-20) — merged 17:13:39Z. No CI checks triggered (audit-only branch, [skip ci]).
+
+**Action required:**
+1. Operator should confirm the 4 operational failures (now ~15–17h old, 14+ hourly re-fires each) have self-healed via GitHub UI → Actions → filter by workflow name. If confirmed clean, verdict can be upgraded to GREEN next hour.
+2. No CI Tests action needed — no new code-path commits in 16:00Z–18:05Z window.
+3. PR #1268 (17Z audit) is ready to merge — no blocking CI issues. **FINDING-24 P0 remains open** — HYPEUSDT 7d n=53 via `unknown` source bypassing #694 block; fix needed in `audit_trail/quality_gates.py`. **FINDING-37/38 direction anomalies** — both `ig_contrarian_sentiment` and `myfxbook_retail_contrarian` LONG sides have ~14–17% WR vs 50–60% for SHORT; block LONG direction on both, escalate to 3-AI consensus.
+
+**Status change vs 16:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits in 16:00Z–18:05Z are [skip ci] bot scans or non-gated operational commits; PR #1267 merged at 17:13:39Z; PR #1268 (17Z audit) is now the sole open PR with 0 check runs confirmed via MCP; operational failures from 01–03Z now ~15–17h old with near-certain self-healing probability; chronic workflow list unchanged at none; FINDING-37/38 newly documented in open PR; 17:00 UTC monitor run was not executed — observations from that window folded into this 18:00 UTC section).
+
+---
