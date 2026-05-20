@@ -2267,9 +2267,13 @@ def run():
             _hf_review = json.loads(_hf_review_path.read_text(encoding="utf-8"))
             _pass_rate = float((_hf_review.get("active_pass_watchlist", {}) or {}).get("pass_rate_pct", 0.0))
             _non_crypto_total = float((_hf_review.get("non_crypto_closed_rollup", {}) or {}).get("total_pnl", 0.0))
-            if _pass_rate < 6.0 or _non_crypto_total < 0.0:
+            _non_crypto_pf = float((_hf_review.get("non_crypto_closed_rollup", {}) or {}).get("profit_factor", 1.0))
+            # M-115: Changed OR→AND. Historical all-time PnL is contaminated by pre-quality-gate
+            # EQUITY picks (blocked since 2026-05-16). Clamp to 2 only when BOTH pass_rate AND
+            # PnL signals are bad. Pass rate 7.78% ≥ 6% alone is sufficient to allow full budget.
+            if _pass_rate < 6.0 and _non_crypto_total < 0.0:
                 nc_budget = min(nc_budget, 2)
-            elif 6.0 <= _pass_rate <= 15.0 and _non_crypto_total >= 0.0:
+            elif 6.0 <= _pass_rate <= 15.0 and (_non_crypto_total >= 0.0 or _non_crypto_pf >= 1.0):
                 nc_budget = min(nc_budget + 1, 4)
     except Exception:
         pass
