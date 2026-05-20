@@ -382,6 +382,10 @@ def append_to_closed_picks_json(transitions: list[dict]) -> dict:
             "status": t.get("new_status"),
             "exit_reason": t.get("exit_reason"),
             "closed_at": datetime.now(timezone.utc).isoformat(),
+            # 2026-05-20: ALSO emit resolved_at so edge_stability_harness can see this pick
+            # (peer freebuff discovery: quan_engine_scalp 5293 picks invisible because writer
+            # never set resolved_at; harness reads resolved_at primarily)
+            "resolved_at": datetime.now(timezone.utc).isoformat(),
             "_writer": "active_picks_sync_live",
         }
         existing.append(entry)
