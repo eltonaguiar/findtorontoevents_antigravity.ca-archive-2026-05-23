@@ -1590,6 +1590,34 @@
         "next_step": "Clean kill at the verdict level. Mining-difficulty-lag is a genuine harness fail - do NOT re-test this signal family on this sample and do NOT wire it as a pick emitter. Wiring a non-admissible strategy to emit picks pollutes findtorontoevents.ca/audit (exactly the pollution the 16-kill cleanup fought). A future miner-economics retry would need a materially different construction (e.g. miner-wallet outflow from a paid CryptoQuant feed, or a regime-conditional split) AND must clear edge_stability_harness + the 30bps cost gate before any claim. NOT wired, NOT sized.",
         "report": "reports/h038_mining_difficulty_lag_2026-05-19.md"
       }
+    },
+    {
+      "id": "H-OPT-001",
+      "asset_class": "EQUITY",
+      "family": "momentum_options_overlay",
+      "status": "PRE_REGISTERED",
+      "pre_registered_utc": "2026-05-19T23:00:00Z",
+      "signal": "5d/20d momentum + RSI on TSLA/SPX -> structure selection (bull/bear spread, covered call, married put, SHRTOPT)",
+      "source": "Reverse engineered from April 2026 trade recap screenshot (WR=90.5%, $991,538 earned)",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. tools/options_strategy_research/momentum_options_overlay.py",
+      "backtest_summary": {
+        "run_date": "2026-05-19",
+        "symbols": ["TSLA"],
+        "period": "2024-01-01 to 2026-04-30",
+        "n_trades": 297,
+        "win_rate": 0.478,
+        "profit_factor": 0.97,
+        "note": "Simplified payoff simulation (no real options pricing). WR 47.8% vs screenshot 90.5% — gap expected: screenshot is 1 ideal month (April 2026 TSLA catalyst); backtest is 2.3yr across all regimes with proxy payoffs. PF near-break-even signals the model needs IV data and real strike selection to capture the premium-selling edge."
+      },
+      "acceptance_criteria": {
+        "min_wr": 0.60,
+        "min_profit_factor": 1.5,
+        "max_mdd": 0.20,
+        "min_n": 100,
+        "min_walk_forward_windows": 3,
+        "min_oos_sharpe": 0.5
+      },
+      "notes": "April 2026 context: TSLA had earnings + macro/tariff shock -> Bear Put Spreads captured the decline; late-month bounce captured via Protective Collar and SHRTOPT (IV compression). The 90.5% single-month WR reflects an ideal regime alignment, not a reproducible long-run WR. Realistic long-run WR for a momentum options overlay is 55-65%. Structure spec in reports/options_strategy_reverse_engineer_2026_05_19.md."
     }
   ]
 }

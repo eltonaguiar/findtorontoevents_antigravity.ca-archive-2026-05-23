@@ -445,6 +445,9 @@ NON_CRYPTO_POLICY = {
         # stocks_ema_golden_cross, smart_money_consensus/accumulation (active picks),
         # donchian-stock-breakout (80% WR n=5), price-accel-scout (50% WR n=6),
         # vix-mean-rev-scout (50% WR n=6), keltner-bounce, gap-and-go-stocks
+        # 2026-05-19 (M-114): Added regime_* strategies in shadow/forward-test mode.
+        # Expected: +400 raw picks/month entering scoring pipeline → higher consensus probability.
+        # Auto-promotes if WR≥50% + PF≥1.5 at n≥30 per strategy (tracked via shadow_tracker).
         "allowlist": {
             "post-earnings-rev-scout", "quality-momentum-scout", "stocks_rsi2_pullback",
             "cot_positioning", "rs-breakout-scout", "Breakout Momentum", "Classic Momentum",
@@ -454,6 +457,9 @@ NON_CRYPTO_POLICY = {
             "smart_money_consensus", "smart_money_accumulation",
             "donchian-stock-breakout", "price-accel-scout", "vix-mean-rev-scout",
             "keltner-bounce", "gap-and-go-stocks", "golden-cross-stocks",
+            # M-114 shadow mode — regime-aware EQUITY strategies (forward-test only)
+            "regime_accumulation", "regime_mild_bull", "regime_strong_bull",
+            "regime_mild_bear", "regime_strong_bear",
         },
         "min_trades": 5,
         "min_wr": 40.0,
