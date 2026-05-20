@@ -139,3 +139,39 @@ Guardian auto-rerun remains blocked (HTTP 403 — PAT lacks `workflow` write sco
 **Status change vs 07:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; operational failures from 05Z aging to ~5–7h; PR #1257 merged at 07:10Z per PR data; PR #1258 now the sole open PR with clean security checks; FINDING-24 P0→P1 reassessment noted in audit data).
 
 ---
+
+## 09:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh run list` available (MCP-only environment). All 15 most-recent main commits (08:33Z–09:07Z) carry `[skip ci]` or are bot data pushes (scan cycles, feed summaries, portfolio updates, meme scanner, ML tracker, forex agent, KIMI scan, momentum scan, pick monitor). No CI-triggering code landed on main between 08:00Z and 09:07Z. Last confirmed CI signal: `alpha_engine/statistical_rigor.py` + `alpha_engine/active_picks_sync.py` pushes ~03:55–03:59Z per 05:00Z guardian scan; both passed. **Assessment: CI Tests likely GREEN** — no new code-path commits in this window.
+
+**Chronic workflows:** none (per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs; no updated scan data without `gh` CLI; no change to report).
+
+**Operational failures (carried from 05:00Z; ages at 09:10Z):**
+
+| Workflow | Run # | Failed at | Age at 09:10Z | Note |
+|---|---|---|---|---|
+| Refresh Creator Updates | #100 | 03:12Z | ~6.0h | Hourly cron — subsequent fires since 05:00Z likely self-healed this |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 | 01:19Z | ~7.9h | Escalating — hourly cron should have re-fired 7× since failure |
+| Refresh Top Movies Data | #363 | 01:13Z | ~7.9h | Escalating |
+| DB Freshness Guardian | #17 | 01:12Z | ~8.0h | Escalating |
+
+These are scheduled workflows with hourly (or higher) cadence. Single-run failures at 01:12–03:12Z would have had 6–8 subsequent automatic re-fires by now. Most probable outcome: self-healed via subsequent cron fire. Cannot confirm without direct workflow-run access (gh CLI / PAT with `workflow` scope unavailable).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1259 | audit: 08Z hourly 2026-05-20 — FINDING-27 new, FINDING-22/25 continued | 0 check runs (not triggered) | pending/no-checks | None — audit branch doesn't touch CI-gated paths; awaiting author merge |
+
+PR #1259 details: head sha `b0cd3daaef`, base is main at `1a2423d54b`. No CI checks fired (expected for audit-only branches). No REQUEST_CHANGES. Safe to merge.
+
+**Action required:**
+1. Operator should verify the 4 operational failures have self-healed via subsequent scheduled runs (GitHub UI → Actions → filter by workflow name). If still failing after ~8h, manual re-run needed.
+2. No CI Tests action needed — no new code-path commits landed in this window.
+3. PR #1259 (08Z audit) is ready to merge (no CI checks needed; FINDING-27 borderline watch, no blocking action).
+
+**Status change vs 08:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; operational failures from 05Z aging to ~6–8h; PR #1258 merged at 08:12Z, PR #1259 now sole open PR with 0 check runs as expected; FINDING-27 borderline watch documented in PR body; no chronic workflow changes).
+
+---
