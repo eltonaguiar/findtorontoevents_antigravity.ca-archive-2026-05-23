@@ -408,8 +408,37 @@ def _reset_system_concentration_cache() -> None:
 
 
 # Quality thresholds
+# =============================================================================
+# ⚠ THRESHOLD FREEZE — 2026-05-20 to 2026-08-18 (90 days)
+# Per Kimi Renaissance Review: all score thresholds frozen to stop data snooping.
+# DO NOT modify any SMART_PICKS_MIN_SCORE_* value until 2026-08-18 without
+# operator approval + documented justification in updates/.
+# Frozen values (as of 2026-05-20):
+#   CRYPTO:     60 (was 70→65→60)
+#   EQUITY:     50
+#   FOREX:      40 (was 55→40)
+#   COMMODITY:  30 (was 60→30)
+#   FUTURES:    45 (was 65→45)
+#   BOND:       35 (was 60→35)
+#   ETF:        35 (was 40→35)
+#   ASSET_CLASS_SMART_THRESHOLDS: frozen as-is below
+# =============================================================================
+
+import os as _os
+
+_THRESHOLD_FREEZE_ENV = _os.environ.get("THRESHOLD_FREEZE", "1")  # Default ON
+_THRESHOLD_FREEZE_UNTIL = "2026-08-18"
+
+if _THRESHOLD_FREEZE_ENV == "1":
+    import logging as _freeze_log
+    _freeze_log.getLogger("quality_gates").warning(
+        "THRESHOLD FREEZE ACTIVE until %s — score floors locked. "
+        "Set THRESHOLD_FREEZE=0 to override (NOT RECOMMENDED).",
+        _THRESHOLD_FREEZE_UNTIL,
+    )
+
 ACTIVE_PICKS_MIN_SCORE = 0  # REVERTED: let ALL picks through, sort by score. Hiding picks starves the dashboard.
-SMART_PICKS_MIN_SCORE = 60  # RAISED 50->60 (2026-04-21): Hedge fund level - top 40% only
+SMART_PICKS_MIN_SCORE = 60  # FROZEN 2026-05-20 to 2026-08-18
 # 5+ agent consensus (Kimi/Codex/claude-dash-fix/antigrav-scoring-review/me):
 # At threshold=70, ZERO active picks qualify (max live score=60).
 # At threshold=60, 1 pick qualifies; at 50, 7 qualify.
@@ -424,7 +453,7 @@ SMART_PICKS_MIN_SCORE = 60  # RAISED 50->60 (2026-04-21): Hedge fund level - top
 # floor=60 H1=81%WR -> H2=50%WR. Raised to 70, but scoring recalibration gaps
 # prevented live picks from reaching 70. Lowering back until recalibration lands.
 SMART_PICKS_MIN_SCORE_EQUITY = (
-    50  # Lowered to match EQUITY's elite score distribution (median 36, 0% ≥ 70) and allow more candidates through
+    50  # FROZEN 2026-05-20 to 2026-08-18
 )
 # vs old floor=30 recent-third: 40%WR PF 1.06 (stale calibration).
 # Chrono-stable: H1 67%WR PF 2.69 / H2 64%WR PF 2.91.
@@ -437,8 +466,8 @@ SMART_PICKS_MIN_SCORE_EQUITY = (
     #   Connors & Alvarez (2008) = 68% WR academic baseline. Re-evaluate after resolver fix.
 #   but must now pass additional quality gates beyond score
 # - The FwdWR≥50 gate (added in PR #191) provides the real quality filtering for forex
-SMART_PICKS_MIN_SCORE_FOREX = 40  # LOWERED 55->40 (2026-05-03): Phase 1 remediation — proven strategies score 30-45, floor was unreachable without crypto boosters
-SMART_PICKS_MIN_SCORE_COMMODITY = 30  # LOWERED 60->30 (2026-05-15): Align with MIN_ELITE_SCORE_BY_CLASS["COMMODITY"]=30. Achievable range 30-55.
+SMART_PICKS_MIN_SCORE_FOREX = 40  # FROZEN 2026-05-20 to 2026-08-18
+SMART_PICKS_MIN_SCORE_COMMODITY = 30  # FROZEN 2026-05-20 to 2026-08-18
 # Antigravity P2 diagnosis. Floor=60 was unreachable: commodity strategies
 # can't accumulate score booster enrichment (score_booster has crypto-only
 # guards in MTF + ensemble gates), so achievable score range is ~30-55.
@@ -447,15 +476,14 @@ SMART_PICKS_MIN_SCORE_COMMODITY = 30  # LOWERED 60->30 (2026-05-15): Align with 
 # BLOCKED_ASSET_STRATEGY_PAIRS, _is_valid_resolved_pick (commit 19b8eda365),
 # and hc_filter per-class WR/score floors at 40 (commit 8e97a8500d).
 SMART_PICKS_MIN_SCORE_BOND = (
-    35  # LOWERED 60->35 (2026-05-03): Phase 1 remediation — lower vol = lower natural scores, WR floor already 0.35
+    35  # FROZEN 2026-05-20 to 2026-08-18
 )
-SMART_PICKS_MIN_SCORE_FUTURES = 45  # LOWERED 65->45 (2026-05-03): Phase 1 remediation — slightly above commodity for thinner market
+SMART_PICKS_MIN_SCORE_FUTURES = 45  # FROZEN 2026-05-20 to 2026-08-18
 # Note: futures_momentum was the winner in that window but has since been
 # KILLED (0% WR on 56 closed, PF 0.00 — added 2026-05-06).
 # Score floor override remains for other futures strategies.
 SMART_PICKS_MIN_SCORE_ETF = (
-    35  # LOWERED 40->35 (2026-05-16): ETF WR=66.7%, PF=2.25, n=75. BOND floor=35. super_signals
-    # SPY/QQQ score=35/conf=0.99 blocked previously. COMMODITY floor=30. Match BOND floor.
+    35  # FROZEN 2026-05-20 to 2026-08-18
 )
 ASSET_CLASS_SMART_THRESHOLDS = {
     "CRYPTO": {"min_score": 65.0, "min_fwr": 0.62, "min_trades": 10},
@@ -466,7 +494,7 @@ ASSET_CLASS_SMART_THRESHOLDS = {
     "BOND": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
     "ETF": {"min_score": 35.0, "min_fwr": 0.50, "min_trades": 0},
 }
-SMART_PICKS_MIN_CONFIDENCE = 0.60  # Sweet spot: 0.60-0.70 = 61% WR per decile test
+SMART_PICKS_MIN_CONFIDENCE = 0.60  # FROZEN 2026-05-20 to 2026-08-18
 # ML score gate is currently DISABLED — ml_score is not reliably populated upstream,
 # so enforcing a floor rejects large fractions of otherwise-valid picks.
 # Historical target was 0.60 (IC=+0.33 on decile test; <0.50 was the 22% WR kill zone).
