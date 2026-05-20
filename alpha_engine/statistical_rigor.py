@@ -408,9 +408,12 @@ def deflated_sharpe_ratio(
             # Excess kurtosis (Fisher), bias-corrected
             kurtosis = ((n + 1) * m4 - 3.0 * (n - 1)) * (n - 1) / ((n - 2) * (n - 3))
 
-    # Variance of Sharpe estimator (non-normality adjusted)
+    # Variance of Sharpe estimator (non-normality adjusted).
+    # Floor at 1/n (i.i.d. normal baseline) to prevent sr_var <= 0 when the
+    # non-normality terms over-correct for highly regular return sequences.
     sr_var = (1.0 / n) * (1.0 - skewness * sharpe + (kurtosis / 4.0) * sharpe * sharpe)
-    sr_std = math.sqrt(sr_var) if sr_var > 0 else float("nan")  # NaN-safe BUG-1 fix (Kimi-flagged 2026-05-20)
+    sr_var = max(sr_var, 1.0 / n)  # never less than the i.i.d.-normal lower bound
+    sr_std = math.sqrt(sr_var)
 
     # Expected max SR under the null (mean=0, variance=sr_var)
     if n_trials == 1:

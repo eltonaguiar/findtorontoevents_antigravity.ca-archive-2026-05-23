@@ -409,7 +409,7 @@
       "data_source_researched_at": "2026-05-19",
       "data_source": "Glassnode API realized_profit/realized_loss/sopr. Standard tier ~$29/mo needed for 8-asset coverage. Operator decision required before build.",
       "result": null,
-      "notes": "SOPR data availability research (2026-05-19): Glassnode free tier does not expose per-asset SOPR or realized_profit/realized_loss at daily resolution \u00e2\u20ac\u201d those endpoints require the Standard plan (~$29/mo). CryptoQuant free tier similarly gates SOPR behind paid access; their free dashboard shows aggregate BTC SOPR only with no programmatic API. IntoTheBlock free API (via RapidAPI) exposes an 'In/Out of the Money' ratio per coin (fraction of addresses holding at profit vs loss), which is a structural analogue to SOPR but not the same metric \u00e2\u20ac\u201d it lags intraday and uses address-cost-basis rather than realized UTXO profit. Messari free tier provides no SOPR endpoint. Alternative free proxy: CoinMetrics Community API exports realized_cap and market_cap daily for BTC/ETH (free, no key); SOPR can be approximated as delta(realized_cap)/realized_cap but only for UTXO chains (BTC), not account-model chains (ETH, SOL). Recommendation: downgrade H-018 to DATA_GAP. If operator obtains Glassnode Standard (~$29/mo), re-register as H-018v2. Low-cost fallback: restrict universe to BTC-only and use CoinMetrics Community realized_cap delta as SOPR proxy \u00e2\u20ac\u201d re-register as H-018-btc-proxy.",
+      "notes": "SOPR data availability research (2026-05-19): Glassnode free tier does not expose per-asset SOPR or realized_profit/realized_loss at daily resolution â€” those endpoints require the Standard plan (~$29/mo). CryptoQuant free tier similarly gates SOPR behind paid access; their free dashboard shows aggregate BTC SOPR only with no programmatic API. IntoTheBlock free API (via RapidAPI) exposes an 'In/Out of the Money' ratio per coin (fraction of addresses holding at profit vs loss), which is a structural analogue to SOPR but not the same metric â€” it lags intraday and uses address-cost-basis rather than realized UTXO profit. Messari free tier provides no SOPR endpoint. Alternative free proxy: CoinMetrics Community API exports realized_cap and market_cap daily for BTC/ETH (free, no key); SOPR can be approximated as delta(realized_cap)/realized_cap but only for UTXO chains (BTC), not account-model chains (ETH, SOL). Recommendation: downgrade H-018 to DATA_GAP. If operator obtains Glassnode Standard (~$29/mo), re-register as H-018v2. Low-cost fallback: restrict universe to BTC-only and use CoinMetrics Community realized_cap delta as SOPR proxy â€” re-register as H-018-btc-proxy.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest."
     },
     {
@@ -573,7 +573,7 @@
               "avg_ret_pct": -0.225
             },
             "verdict": "TESTED_WEAK",
-            "verdict_rationale": "VIX gate blocks 13% of entry days (206/1589). Fold 2 (2022 bear) worsened from PF=1.009 to PF=0.871 and WR=47.9%. Aggregate PF dropped 1.2307 -> 1.1907, below 1.2 threshold. Finding: VIX>=28 regime is NOT the root cause of Fold 2 degradation \u2014 the signal itself weakens in risk-off. A different regime filter is needed (e.g., trend direction, credit spreads).",
+            "verdict_rationale": "VIX gate blocks 13% of entry days (206/1589). Fold 2 (2022 bear) worsened from PF=1.009 to PF=0.871 and WR=47.9%. Aggregate PF dropped 1.2307 -> 1.1907, below 1.2 threshold. Finding: VIX>=28 regime is NOT the root cause of Fold 2 degradation — the signal itself weakens in risk-off. A different regime filter is needed (e.g., trend direction, credit spreads).",
             "run_date": "2026-05-20"
           }
         }
@@ -588,7 +588,7 @@
       "tested_utc": "2026-05-20T00:00:00Z",
       "signal": "Long top-3 G10 pairs by rate differential, short bottom-3; weekly rebalance; hold 5 days",
       "data_source": "yfinance daily FX closes (free); hardcoded central bank rates 2020-2026",
-      "causal_mechanism": "Uncovered interest parity violation \u2014 carry pairs tend to appreciate (Lustig et al. 2011)",
+      "causal_mechanism": "Uncovered interest parity violation — carry pairs tend to appreciate (Lustig et al. 2011)",
       "source": "Anonymous AI council consensus 2026-05-19 (Pollinations.ai + Perplexity.ai + eye2.ai)",
       "notes": "G10 universe: AUD/NZD/GBP/EUR/CAD/JPY/CHF/NOK/SEK vs USD. Rate differentials hardcoded from public central bank data. JPY and AUD show best per-currency WR (57.8% and 56.5%). Overall PF=1.033 too thin for promotion.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest.",
@@ -702,6 +702,37 @@
         "verdict_rationale": "WR=51.2% clears 50% floor but PF=1.033 is below 1.2 threshold. Edge exists (PF>1.0) but too thin for live sizing. Best sub-strategies: JPY short (n=322, WR=57.8%, PF=1.257) and AUD long (n=115, WR=56.5%, PF=1.615). SEK (PF=0.739) and CHF (PF=0.847) drag aggregate down. Next step: JPY-only or AUD-only carry sleeve (n>=100 each).",
         "run_date": "2026-05-20"
       }
+    },
+    {
+      "id": "F-ANON-001-JPY",
+      "asset_class": "FOREX",
+      "family": "carry_trade",
+      "status": "PRE_REGISTERED",
+      "pre_registered_utc": "2026-05-20T00:30:00Z",
+      "signal": "JPY SHORT carry: short USDJPY when JPY has lowest rate differential vs USD; hold 5 days; weekly rebalance",
+      "data_source": "yfinance USDJPY daily closes; BoJ vs Fed rate differential (public)",
+      "causal_mechanism": "JPY persistently low/negative rates 2016-2024. F-ANON-001 per-currency: JPY n=322, WR=57.8%, PF=1.257.",
+      "source": "Sub-hypothesis derived from F-ANON-001 per-currency breakdown (2026-05-20)",
+      "parent_hypothesis": "F-ANON-001",
+      "notes": "JPY is short side of carry (short JPY = long USDJPY). SEK/CHF drag aggregate F-ANON-001 below T2. JPY sleeve alone may reach T2 (PF>=1.5). AUD LONG complementary (PF=1.615).",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any backtest on isolated JPY data.",
+      "backtest_result": null,
+      "review_date": "2026-06-15"
+    },
+    {
+      "id": "H-028v3",
+      "asset_class": "EQUITY",
+      "family": "insider_cluster_buy",
+      "status": "PRE_REGISTERED",
+      "pre_registered_utc": "2026-05-20T01:00:00Z",
+      "signal": "Cluster insider buying: >=3 Form-4 purchases from different insiders within 10-day rolling window. Long signal.",
+      "data_source": "EDGAR Form-4 XML (free, public). CIK resolution via company_tickers.json. No paid API required.",
+      "causal_mechanism": "Insider cluster buys (multiple officers/directors buying simultaneously) predict positive 30d returns. Per Seyhun (1998) and Cohen et al. (2012), cluster buys are more informative than isolated buys.",
+      "source": "Extension of H-028 (E-001 insider buy signal) with cluster detection + EDGAR XML parser",
+      "notes": "H-028v2 used premium InsiderSentiment API (now deprecated/paywalled). v3 uses free EDGAR FTS endpoint. Parser: tools/h028v3_edgar_form4_parser.py. Desktop IP 142.198.176.179 is not rate-limited by EDGAR (10 req/sec limit applies).",
+      "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Wire to score_pick() after n>=50 forward test picks accumulate.",
+      "backtest_result": null,
+      "review_date": "2026-06-20"
     }
   ],
   "fork2_new_signals": [
@@ -1525,18 +1556,18 @@
       "id": "H-028v3",
       "asset_class": "EQUITY",
       "family": "insider_cluster_buy",
-      "description": "SEC Form-4 code-P insider open-market cluster-buy signal \u00e2\u20ac\u201d H-028v2 with real EDGAR XML parser wired. Walk nonDerivativeTable for transactionCode=='P' insider purchases. Cluster: >=3 insiders buying same ticker within 10-day window.",
+      "description": "SEC Form-4 code-P insider open-market cluster-buy signal â€” H-028v2 with real EDGAR XML parser wired. Walk nonDerivativeTable for transactionCode=='P' insider purchases. Cluster: >=3 insiders buying same ticker within 10-day window.",
       "status": "PRE_REGISTERED",
       "pre_registration_date": "2026-05-20",
-      "academic_basis": "Lakonishok & Lee (2001) \u00e2\u20ac\u201d insider purchases predict 12-month abnormal returns",
-      "signal_logic": "EDGAR full-text search API \u00e2\u2020\u2019 filter transactionCode=P \u00e2\u2020\u2019 group by issuerCik+10d window \u00e2\u2020\u2019 trigger when cluster_size>=3",
+      "academic_basis": "Lakonishok & Lee (2001) â€” insider purchases predict 12-month abnormal returns",
+      "signal_logic": "EDGAR full-text search API â†’ filter transactionCode=P â†’ group by issuerCik+10d window â†’ trigger when cluster_size>=3",
       "acceptance_criteria": {
         "min_wr": 0.55,
         "min_pf": 1.5,
         "min_n": 30
       },
       "backtest_result": null,
-      "notes": "H-028v2 UNTESTED_DATA_GAP because XML parser not wired. H-028v3 fixes this. Parser implemented at tools/h028v3_edgar_form4_parser.py. Test ticker: GOOD (Gladstone Commercial REIT) showed 7 clusters in H-028v2 research \u00e2\u20ac\u201d use as smoke-test reference. EDGAR full-text search endpoint: https://efts.sec.gov/LATEST/search-index?q=%22{ticker}%22&dateRange=custom&forms=4. SEC-UA header required (User-Agent: contact@example.com). XML ownership namespace: http://www.sec.gov/XMLSchema/document/ownership/4. No paid data \u00e2\u20ac\u201d all free EDGAR endpoints.",
+      "notes": "H-028v2 UNTESTED_DATA_GAP because XML parser not wired. H-028v3 fixes this. Parser implemented at tools/h028v3_edgar_form4_parser.py. Test ticker: GOOD (Gladstone Commercial REIT) showed 7 clusters in H-028v2 research â€” use as smoke-test reference. EDGAR full-text search endpoint: https://efts.sec.gov/LATEST/search-index?q=%22{ticker}%22&dateRange=custom&forms=4. SEC-UA header required (User-Agent: contact@example.com). XML ownership namespace: http://www.sec.gov/XMLSchema/document/ownership/4. No paid data â€” all free EDGAR endpoints.",
       "wiring": "OPT-IN RESEARCH SIDECAR ONLY. Pre-registered per M-107 BEFORE any data fetch or backtest. No caller in any pick-generation or scoring path. Reproducer: python tools/h028v3_edgar_form4_parser.py --ticker GOOD --lookback 365"
     }
   ],
@@ -1851,7 +1882,7 @@
         "n_trades": 297,
         "win_rate": 0.478,
         "profit_factor": 0.97,
-        "note": "Simplified payoff simulation (no real options pricing). WR 47.8% vs screenshot 90.5% \u00e2\u20ac\u201d gap expected: screenshot is 1 ideal month (April 2026 TSLA catalyst); backtest is 2.3yr across all regimes with proxy payoffs. PF near-break-even signals the model needs IV data and real strike selection to capture the premium-selling edge."
+        "note": "Simplified payoff simulation (no real options pricing). WR 47.8% vs screenshot 90.5% â€” gap expected: screenshot is 1 ideal month (April 2026 TSLA catalyst); backtest is 2.3yr across all regimes with proxy payoffs. PF near-break-even signals the model needs IV data and real strike selection to capture the premium-selling edge."
       },
       "acceptance_criteria": {
         "min_wr": 0.6,
