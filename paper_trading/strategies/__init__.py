@@ -190,6 +190,9 @@ from paper_trading.strategies.walkforward_elite_strategies import (
     STOBVSupportDivergence, STFearGreedContrarian, STMultiDayMomentum,
 )
 
+# H-037 VIX Term Structure Carry — harness-admissible ETF strategy
+from paper_trading.strategies.h037_vix_carry import H037VIXCarry
+
 # Hoffman IRB Variations (8) — incubator portfolio (requires pandas)
 try:
     from paper_trading.strategies.hoffman_variation_strategies import (
@@ -335,6 +338,8 @@ ALL_STRATEGIES = [
     STOBVSupportDivergence(),     # 68.3% WR, PF 4.75, n=101, Sharpe 9.85
     STFearGreedContrarian(),      # 58.1% WR, PF 2.50, n=344, Sharpe 5.51
     STMultiDayMomentum(),         # 62.7% WR, PF 3.84, n=75, Sharpe 8.32
+    # H-037 VIX Term Structure Carry — harness-admissible ETF strategy
+    H037VIXCarry(),               # 58.9% WR, PF 1.295, n=1185, eff=0.75
 ] + _CATERED_STRATS + _HOFFMAN_WINNING + _CHAMPIONSHIP + _PROP_CLASSICS  # Symbol-Catered + Winning combos + Championship + Prop Firm Classics
 
 # Map strategy name -> portfolio type
@@ -387,6 +392,8 @@ def _get_system_name(strategy) -> str:
         return "Prop Firm Classics (Battle-Tested)"
     if name in ("st_obv_support_divergence", "st_fear_greed_contrarian", "st_multi_day_momentum"):
         return "Walk-Forward Elite (CI-Validated)"
+    if name == "h037_vix_carry":
+        return "H-037 VIX Term Structure Carry (Harness-Admissible)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies

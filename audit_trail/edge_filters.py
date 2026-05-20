@@ -172,11 +172,27 @@ EDGE_FILTERS: dict[str, list[dict]] = {
             'recommendation': 'Wider MEME filter — just LONG-only direction. Use when LONG_RR pickings too thin.',
         },
     ],
-    # Bonds / ETF / Futures / Commodities — INSUFFICIENT DATA in current pipeline
+    # Bonds / Futures / Commodities — INSUFFICIENT DATA in current pipeline
     # (n=0 closed picks as of 2026-05-16). Do NOT deploy real capital until pipeline
     # produces picks. See "Known Limitations" in the report.
     'BOND': [],
-    'ETF': [],
+    'ETF': [
+        {
+            'name': 'H037_VIX_CARRY_REGIME',
+            'tier': 'PAPER_TRADE',  # 2026-05-20: H-037 harness-admissible, 30-day forward verification
+            'spec': {
+                'direction': 'LONG',
+                'source_in': ['h037_vix_carry'],
+                '_vix_min': 14.0,           # VIX spot floor
+                '_contango_min': 0.05,      # 5% annualized contango minimum
+            },
+            'expected_picks_per_week': 3.0,
+            'full_n': 1185, 'full_pf': 1.295, 'full_wr': 0.589,
+            'oos_n': None, 'oos_pf': None, 'oos_wr': None,  # Forward verification in progress
+            'bootstrap_p_pf_above_1': None,  # Pending 30-day forward verification
+            'recommendation': 'H-037: VIX term structure carry. Harness: WR=58.9%, PF=1.295, n=1185, eff=0.75, 3/4 WF folds. Regime filter: VIX>14, contango>5%. 30-day paper verification started 2026-05-20. Target PF>=1.5 for Tier-2.',
+        },
+    ],
     'FUTURES': [],
     'COMMODITY': [],
 }
