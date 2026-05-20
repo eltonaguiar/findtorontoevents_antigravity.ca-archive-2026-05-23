@@ -313,3 +313,39 @@ PR #1263 details: head sha `14ebcc88`, created 12:20Z, base main at `a682f3b4`. 
 **Status change vs 12:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1262 merged at 12:12Z; PR #1263 (12Z audit) is sole open PR with 0 check runs as expected; operational failures from 01–03Z now ~10–12h old with very high self-healing probability; chronic workflow list unchanged at none).
 
 ---
+
+## 14:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). All 10 most-recent main commits (13:49Z–14:04Z) carry `[skip ci]` (bot cycles: Conviction scan, ML Tracker, Forex agent, auto pre-spike scan, forward tracking stats, specialized scanner picks, QuantumFusion report, DARWIN ENGINE DNA evolution cycle, Signal Engine scan). No CI-triggering code-path commits landed on main between 13:00Z and 14:15Z. **Assessment: CI Tests likely GREEN** — no new code-path commits; last confirmed CI signal remains the ~03:55–03:59Z `alpha_engine/` pushes (per 05:00Z guardian baseline), both passed; PR #1247 `test(3.11)` failure (merged 2026-05-19) noted as superseded in prior entries.
+
+**Chronic workflows:** none — consistent with all prior 2026-05-20 scans. Per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs. Notable: `audit-dashboard.yml` chronic push-trigger cancellations were fixed in PR #1247 (push trigger removed; hourly cron + workflow_dispatch retained). No new evidence of chronic cancellations.
+
+**Operational failures (carried from 05:00Z; ages at 14:15Z):**
+
+| Workflow | Last known failure | Age at 14:15Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~11.0h | Almost certainly self-healed (11+ hourly cron refires) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~12.9h | Almost certainly self-healed (13+ hourly cron refires) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~13.0h | Almost certainly self-healed (13+ hourly cron refires) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~13.1h | Almost certainly self-healed (13+ hourly cron refires) |
+
+All 4 are hourly-cadence scheduled workflows. Each has had ≥11 automatic re-fires since the original 01–03Z failures. Self-healing probability is very high. DEGRADED verdict retained until operator confirms resolution via GitHub UI or a fresh guardian scan returns a clean state.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1264 | audit: 13Z hourly 2026-05-20 — FINDING-31/32 new kill candidates, FINDING-30 WATCH (n=29) [skip ci] | 0 check runs (not triggered) | pending/no-checks | None — audit branch; no gated paths touched; ready to merge |
+
+PR #1264 details: head sha `1452d5f7`, created 13:18Z, base main at `320ca935`. 0 check runs — expected for an audit-only branch that does not touch CI-gated paths. No REQUEST_CHANGES. Contains FINDING-31 (`rapid_fire×UUSDT`, 7d WR=0%, n=34), FINDING-32 (`cta_replicator×NG=F`, 7d WR=0%, n=24) — both posted to issue #686 for 3-AI consensus. FINDING-33 direction-flip mutation candidates (WATCH). FINDING-30 WATCH (`stocks_rsi2_pullback×EQUITY`, n=29, WR=34.5%, PF=0.980) — below n=30 escalation threshold.
+
+**Action required:**
+1. Operator should verify the 4 operational failures (now ~11–13h old) have self-healed via GitHub UI → Actions → filter by workflow name. All have had 11+ hourly re-fires. If confirmed clean, next monitor run can upgrade verdict to GREEN.
+2. No CI Tests action needed — no new code-path commits in this window.
+3. PR #1264 (13Z audit) is ready to merge — no blocking CI issues. FINDING-31/32 require 3-AI consensus before kill action (already posted to issue #686).
+
+**Status change vs 13:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1263 (12Z audit) merged at 13:12Z; PR #1264 (13Z audit) is now the sole open PR with 0 check runs as expected; operational failures from 01–03Z now ~11–13h old with very high self-healing probability; chronic workflow list unchanged at none).
+
+---
