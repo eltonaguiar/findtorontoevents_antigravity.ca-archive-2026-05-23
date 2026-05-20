@@ -78,7 +78,7 @@ Cannot confirm resolution — guardian auto-rerun still blocked by HTTP 403 (PAT
 
 **Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh run list` available (MCP-only environment). All 10 most-recent main commits carry `[skip ci]` (bot data pushes — scanner outputs, feed summaries, hyrotrader bridge regeneration). No CI-triggering code landed on main between 06:00Z and 07:04Z. Last confirmed CI signal: `alpha_engine/statistical_rigor.py` + `alpha_engine/active_picks_sync.py` pushes ~03:55–03:59Z per 05:00Z guardian scan; both passed. PR #1247 `test(3.11)` failure (merged 2026-05-19 12:31Z) remains the last known real failure but appears superseded by post-merge alpha_engine patches. **Assessment: CI Tests likely GREEN** — no new CI-triggering push in this window.
 
-**Chronic workflows:** none (per 05:00Z guardian scan: 0 chronic cancellations across 351 workflows / 600 runs; no updated scan data available without gh CLI in this environment).
+**Chronic workflows:** none (per 05:00Z guardian scan: 0 chronic cancellations in 351 workflows / 600 runs; no updated scan data available without gh CLI in this environment).
 
 **Operational failures (carried from 05:00Z; ages estimated at 07:04Z):**
 
@@ -347,5 +347,43 @@ PR #1264 details: head sha `1452d5f7`, created 13:18Z, base main at `320ca935`. 
 3. PR #1264 (13Z audit) is ready to merge — no blocking CI issues. FINDING-31/32 require 3-AI consensus before kill action (already posted to issue #686).
 
 **Status change vs 13:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1263 (12Z audit) merged at 13:12Z; PR #1264 (13Z audit) is now the sole open PR with 0 check runs as expected; operational failures from 01–03Z now ~11–13h old with very high self-healing probability; chronic workflow list unchanged at none).
+
+---
+
+## 15:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). All 10 most-recent main commits (14:58Z–15:05Z) carry `[skip ci]` (bot cycles: Alpha Engine FAST scan, ML Tracker 0-active/19-resolved, Meme scanner export, Pick monitor + price validation, Forex Smart Picks scan, Futures agent scan, ETF scanner picks merge, auto pre-spike scan, KIMI_FEB172026 scan cycle). No CI-triggering code-path commits landed on main between 14:00Z and 15:10Z. **Assessment: CI Tests likely GREEN** — no new code-path commits in this window; last confirmed CI signal remains the ~03:55–03:59Z `alpha_engine/` pushes (per 05:00Z guardian baseline), both passed; `test(3.11)` failure from PR #1247 (merged 2026-05-19) noted as superseded by overnight alpha_engine fixes in prior entries.
+
+**Chronic workflows:** none — consistent with all prior 2026-05-20 scans. `gh` CLI unavailable for per-workflow history scan; per 05:00Z guardian baseline: 0 chronic cancellations across 351 workflows / 600 runs. No new evidence of chronic cancellations in this window.
+
+**Operational failures (carried from 05:00Z; ages at 15:10Z):**
+
+| Workflow | Last known failure | Age at 15:10Z | Status |
+|---|---|---|---|
+| Refresh Creator Updates | #100 @ ~03:12Z | ~12.0h | Almost certainly self-healed (12+ hourly cron refires) |
+| ALPHA ENGINE - Adaptive Trust Tuner | #160 @ ~01:19Z | ~13.9h | Almost certainly self-healed (14+ hourly cron refires) |
+| Refresh Top Movies Data | #363 @ ~01:13Z | ~14.0h | Almost certainly self-healed (14+ hourly cron refires) |
+| DB Freshness Guardian | #17 @ ~01:12Z | ~14.1h | Almost certainly self-healed (14+ hourly cron refires) |
+
+All 4 are hourly-cadence scheduled workflows. Each has had ≥12 automatic re-fires since the original 01–03Z failures. Self-healing probability is very high. DEGRADED verdict retained until operator confirms resolution via GitHub UI or a fresh guardian scan returns a clean state.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI check runs | Status | Recommended action |
+|---|---|---|---|---|
+| #1265 | audit: 14Z hourly 2026-05-20 — #1264 merged, FINDING-31/32 continued, FINDING-24 gate-bypass flag [skip ci] | 0 check runs (confirmed via MCP) | no-checks | None — audit branch; no gated paths touched; ready to merge |
+
+PR #1265 details: head sha `8e19efba`, created 14:23Z, base main at `cef9a11e`. MCP `get_check_runs` confirmed `total_count: 0` — expected for an audit-only branch. No REQUEST_CHANGES. Contains FINDING-31/32 (3-AI consensus awaited on issue #686), FINDING-22 (3-AI consensus pending), FINDING-30 WATCH (`stocks_rsi2_pullback×EQUITY`, n=29 WR=34.5% — check 15Z if n≥30), FINDING-24 P0 (`quan_engine×HYPEUSDT` gate bypass suspected post-#694).
+
+Most recently merged PR: **#1264** (audit: 13Z hourly 2026-05-20) — merged 14:12Z. No CI checks were triggered (audit-only branch, [skip ci]).
+
+**Action required:**
+1. Operator should verify the 4 operational failures (now ~12–14h old) have self-healed via GitHub UI → Actions → filter by workflow name. All have had 12+ hourly re-fires. If confirmed clean, next monitor run can upgrade verdict to GREEN.
+2. No CI Tests action needed — no new code-path commits in this window.
+3. PR #1265 (14Z audit) is ready to merge — no blocking CI issues. FINDING-31/32 require 3-AI consensus (issue #686). FINDING-24 gate-bypass is P0 — operator/author should investigate `quan_engine/HYPEUSDT` post-#694.
+
+**Status change vs 14:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot scans; PR #1264 (13Z audit) merged at 14:12Z; PR #1265 (14Z audit) is now the sole open PR with 0 check runs confirmed via MCP; operational failures from 01–03Z now ~12–14h old with very high self-healing probability; chronic workflow list unchanged at none).
 
 ---
