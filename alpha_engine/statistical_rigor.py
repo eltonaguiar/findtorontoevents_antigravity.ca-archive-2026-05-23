@@ -410,7 +410,7 @@ def deflated_sharpe_ratio(
 
     # Variance of Sharpe estimator (non-normality adjusted)
     sr_var = (1.0 / n) * (1.0 - skewness * sharpe + (kurtosis / 4.0) * sharpe * sharpe)
-    sr_std = math.sqrt(max(sr_var, 1e-16))
+    sr_std = math.sqrt(sr_var) if sr_var > 0 else float("nan")  # NaN-safe BUG-1 fix (Kimi-flagged 2026-05-20)
 
     # Expected max SR under the null (mean=0, variance=sr_var)
     if n_trials == 1:
