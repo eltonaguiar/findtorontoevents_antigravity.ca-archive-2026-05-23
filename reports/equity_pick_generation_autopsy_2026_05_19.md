@@ -179,7 +179,7 @@ assume picks are LOST just because they're old — use actual TP/SL price compar
 python -c "
 import mysql.connector
 conn = mysql.connector.connect(host='mysql.50webs.com', user='ejaguiar1_stocks',
-    password='stocks12345', database='ejaguiar1_stocks', connection_timeout=15)
+    password=os.environ['DB_PASS_STOCKS'], database='ejaguiar1_stocks', connection_timeout=15)  # REDACTED 2026-05-20: was hardcoded; use env var only
 c = conn.cursor()
 c.execute(\"SELECT status, COUNT(*), ROUND(AVG(pnl_pct),4) FROM trading_picks WHERE category='EQUITY' AND strategy='stocks_rsi2_pullback' GROUP BY status\")
 print(c.fetchall())
