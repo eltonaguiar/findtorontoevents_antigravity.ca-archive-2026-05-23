@@ -220,7 +220,7 @@ def deflated_sharpe_ratio(
 
     # Variance of Sharpe estimator (Bailey & Lopez de Prado 2014, Eq. 4)
     sr_var = (1.0 / n) * (1.0 - skew * sr + (kurt / 4.0) * sr ** 2)
-    sr_std = math.sqrt(max(sr_var, 1e-16))
+    sr_std = math.sqrt(sr_var) if sr_var > 0 else float("nan")  # NaN-safe BUG-1 fix (Kimi-flagged 2026-05-20)
 
     # Expected maximum Sharpe under null (mean_sr=0)
     # Uses Euler-Mascheroni corrected order statistic approximation
