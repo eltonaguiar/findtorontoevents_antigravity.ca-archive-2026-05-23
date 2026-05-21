@@ -31,18 +31,27 @@ jobs:
       
     - name: Collect Stock Picks
       run: |
-        curl -s "https://findtorontoevents.ca/findstocks/portfolio2/api/consolidated_picks.php?limit=100" \
-          -o data/goldmine/stock_picks.json || echo "Stock collection failed"
-          
+        if ! curl -fsS "https://findtorontoevents.ca/findstocks/portfolio2/api/consolidated_picks.php?limit=100" \
+          -o data/goldmine/stock_picks.json; then
+          echo '{"consensus_picks":[]}' > data/goldmine/stock_picks.json
+        fi
+        python3 -c "import json; p='data/goldmine/stock_picks.json'; t=open(p,encoding='utf-8').read().lstrip(); json.loads(t) if not t.startswith('<') else open(p,'w').write('{\"consensus_picks\":[]}')"
+
     - name: Collect Meme Coins
       run: |
-        curl -s "https://findtorontoevents.ca/findcryptopairs/api/meme_scanner.php?action=winners" \
-          -o data/goldmine/meme_winners.json || echo "Meme collection failed"
-          
+        if ! curl -fsS "https://findtorontoevents.ca/findcryptopairs/api/meme_scanner.php?action=winners" \
+          -o data/goldmine/meme_winners.json; then
+          echo '{"winners":[]}' > data/goldmine/meme_winners.json
+        fi
+        python3 -c "import json; p='data/goldmine/meme_winners.json'; t=open(p,encoding='utf-8').read().lstrip(); json.loads(t) if not t.startswith('<') else open(p,'w').write('{\"winners\":[]}')"
+
     - name: Collect Sports Value Bets
       run: |
-        curl -s "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=today" \
-          -o data/goldmine/sports_picks.json || echo "Sports collection failed"
+        if ! curl -fsS "https://findtorontoevents.ca/live-monitor/api/sports_picks.php?action=today" \
+          -o data/goldmine/sports_picks.json; then
+          echo '{"value_bets":[]}' > data/goldmine/sports_picks.json
+        fi
+        python3 -c "import json; p='data/goldmine/sports_picks.json'; t=open(p,encoding='utf-8').read().lstrip(); json.loads(t) if not t.startswith('<') else open(p,'w').write('{\"value_bets\":[]}')"
           
     - name: Process and Merge Data
       run: |
