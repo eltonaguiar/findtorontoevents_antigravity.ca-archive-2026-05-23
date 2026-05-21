@@ -1,0 +1,39 @@
+# GHA Hourly Health Monitor — 2026-05-21
+
+## 00:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). The 5 most-recent main commits (all landed 00:00–00:05Z) are bot `[skip ci]` pushes: MOMENTUM TRACKER, Skyrocket Detector scan, Alpha Engine FAST, Gainer scan, and signal integrator report. No CI-triggering code-path commits landed on main between 22:00Z (2026-05-20) and 00:07Z (2026-05-21). **Assessment: CI Tests likely GREEN** — no new code-path commits since the last confirmed-green signal (~03:55–03:59Z alpha_engine pushes on 2026-05-20 per 05:00Z guardian baseline, both passed). Last known real CI failure: PR #1247 `test (3.11)` (merged 2026-05-19T12:31Z), assessed as resolved by subsequent alpha_engine patches; unconfirmed via direct run inspection.
+
+**Chronic workflows:** none — consistent with all 2026-05-20 scan entries. Per 05:00Z 2026-05-20 guardian baseline: 0 chronic cancellations confirmed across 351 workflows / 600 runs. No new `gh`-based scan available in this MCP-only session; no new chronic signal observed.
+
+**Operational failures (prior stale data):** The 4 operational failures logged at 05:00Z on 2026-05-20 (Refresh Creator Updates #100, ALPHA ENGINE Adaptive Trust Tuner #160, Refresh Top Movies Data #363, DB Freshness Guardian #17) were all hourly-cadence scheduled workflows. At 22:00Z yesterday they had accrued ≥19 automatic re-fires with near-certain self-healing. No new failure evidence in the 22:00Z–00:07Z window. Cannot confirm via direct run access.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1274 | audit: hourly 2026-05-20T23Z — 18.9h stale snap, FINDING-41 7d recovery | Not triggered (audit branch) | ✅ 3/3 (scan ✅, Gitleaks ✅, Grep-DB ✅ — 23:16–23:20Z) | **Do NOT merge** without operator review per PR body |
+| #1273 | audit: hourly 2026-05-20T22Z — 18h stale snap, FINDING-41 stocks_rsi2_pullback 30d | Not triggered (audit branch) | ✅ 3/3 (22:21–22:24Z) | **Do NOT merge** without operator review |
+| #1272 | audit: hourly 2026-05-20T21Z — dashboard 17h stale, metrics stable, futures_momentum n=17 | Not triggered (audit branch) | ✅ 3/3 (21:19–21:22Z) | **Do NOT merge** without operator review |
+| #1271 | audit: hourly 2026-05-20T20Z — EQUITY recovery, COMMODITY bypass watch, FINDING-40 | Not triggered (audit branch) | ✅ 3/3 (20:18–20:22Z) | **Do NOT merge** without operator review |
+| #1270 | audit: hourly 2026-05-20T19Z — P1 multi_asset_copytrader bypass + FOREX recovery | Not triggered (audit branch) | ✅ 3/3 (19:19–19:22Z) | **Do NOT merge** without operator review |
+
+All 5 open PRs are hourly audit report PRs on operator hold. No CI Tests failures on any PR. Most recently merged PR: **#1269** (audit: 18Z hourly 2026-05-20, merged 2026-05-20T18:17:40Z) — no CI Tests triggered (audit-only branch).
+
+**Active operational notes from open PRs:**
+- COMMODITY bypass still active: `multi_asset_copytrader` routing `futures_momentum` + `cftc_cot_commercial_signal` picks through COMMODITY (issue #686, last pick 2026-05-19T21:47Z)
+- FINDING-24 P0: HYPEUSDT gate bypass via `unknown` source — 53 picks in 7d post-#694 (unresolved)
+- FINDING-41: `stocks_rsi2_pullback` 30d PF recovered to 1.175 at 23Z (mutation sandbox, no auto-kill)
+- Dashboard snapshot stale at 2026-05-20T04:13Z (19.8h stale as of 00:07Z)
+
+**Action required:**
+1. Operator should verify the 4 operational failures from 05:00Z (2026-05-20) have self-healed — check GitHub UI → Actions by workflow name. Near-certain self-healed at 22:00Z estimate.
+2. No CI Tests action — no code-path commits landed since last confirmed-green signal.
+3. PRs #1270–#1274 all clean on security checks; operator-hold applies to all. Do not merge without issue #686 consensus review.
+4. Dashboard snapshot is ~19.8h stale — operator should investigate cron health or manually trigger regeneration.
+
+**Status change vs 2026-05-20 22:00Z:** DEGRADED → DEGRADED (verdict unchanged — no new CI-triggering code; all main commits are [skip ci] bot data pushes; 2 new audit PRs (#1273, #1274) opened since 22:00Z, both with 3/3 clean security checks; FINDING-41 7d recovery noted (PF 1.175) but does not affect CI verdict; chronic workflow list unchanged at none; operational failures from 05:00Z 2026-05-20 at near-certain self-healed status). **First entry for 2026-05-21 — committing to establish daily baseline.**
+
+---
