@@ -418,3 +418,43 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 **Status change vs 13:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1288 merged (13:09Z, 3/3 security ✅); PR #1290 opened (13:21Z, 3/3 security ✅, FOREX 12th hr ≥1.0, FINDING-49 watch); main commits remain `[skip ci]` bot pushes through 14:06Z; chronic workflows unchanged (none); diagnosis for PR #1289 CI failure refined (implementation IS present; failure is from test-rewrite logic, not missing large file). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
 
 ---
+
+## 15:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** 0/5 triggered — all 5 most-recent main commits (14:47Z–15:06Z) are `[skip ci]` bot pushes (Rapid Fire scan, Bond scanner merge, ETF scanner merge, Pine Script auto-update, dxy-state-update). CI Tests path-gate not triggered. Last known main CI state: GREEN (no code-path commits have landed on main since all B10 code PRs remain open). Most recently merged PR: **#1290** (audit/hourly-13z, merged 2026-05-21T14:12:28Z) — audit-only branch, no CI Tests triggered.
+
+**Chronic workflows:** none — `test (3.12)` CANCELLED on PRs #1287 and #1292 is a cascade effect of `test (3.11)` failing first (same CI matrix run). No standalone chronic cancellation pattern. Consistent with all prior 2026-05-21 entries (00Z–14Z).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1292 (NEW) | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26232278629, jobs 77195695927/77195696120, 14:27–14:35Z) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅ — 14:27–14:30Z) | **AUTHOR_FIX** — PR claims 23/23 tests pass locally but CI `test (3.11)` still fails. Author should inspect run 26232278629 job 77195695927 for the specific failing test. |
+| #1291 (NEW) | audit(hourly): 14Z 2026-05-21 — FINDING-50/51 new kill candidates, COMMODITY drain attributed | Not triggered (audit branch) | ✅ 3/3 (Grep-DB ✅ 14:20Z, Gitleaks ✅ 14:22Z, scan ✅ 14:20Z) | Pending operator merge review |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26223207521, 11:33Z) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, ueps-pytest CANCELLED) | **AUTHOR_FIX** — superseded by #1292; author should close this PR |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only) | ✅ 3/3 (04:42–04:43Z) | Draft — operator review before undraft/merge |
+
+**PR landscape changes since 14:00 UTC:**
+- PR #1289 **CLOSED** (not merged) at 14:27Z — superseded by #1292
+- PR #1291 **OPENED** at 14:18Z — 14Z hourly audit (3/3 security ✅, no CI Tests)
+- PR #1292 **OPENED** at 14:26Z — new B10 CI-green attempt; `test (3.11)` still FAILING despite claim of 23/23 local passes
+- PR #1290 **MERGED** at 14:12Z — 13Z audit PR, 3/3 security ✅, no CI Tests triggered
+
+**New findings from PR #1291 (14Z audit):**
+- **FINDING-50** (`rapid_fire` × UUSDT): WR=0.0%, n=34, avg PnL=−0.17% — 1/3 AI vote, not yet blocked
+- **FINDING-51** (`cta_replicator` × NG=F): WR=0.0%, n=24, avg PnL=−0.03% — 1/3 AI vote, not yet blocked
+- COMMODITY: 14th consecutive hour crisis; `cftc_cot_commercial_signal` 7d WR=8.7% (n=23) active drain at 1/3 AI vote
+- FOREX: **13th consecutive hour 7d PF ≥1.0** post-#687/#692 recovery ✅
+
+**Action required:**
+1. **Author of PR #1292** should inspect `test (3.11)` log (run 26232278629, job 77195695927) for the specific failing test. Local-vs-CI divergence on a claimed 23/23-green PR warrants careful diagnosis.
+2. **Author of PR #1287** should close this PR — superseded by #1292.
+3. Operator should review and merge PR #1291 (14Z audit) — 3/3 security ✅, no CI Tests failures.
+4. FINDING-50 and FINDING-51 need 2nd+3rd AI votes to reach kill threshold.
+5. FINDING-48 (`cftc_cot_commercial_signal` × COMMODITY) still at 1/3 AI vote — escalate.
+
+**Status change vs 14:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1289 closed (14:27Z); PR #1290 merged (14:12Z, 3/3 security ✅); PR #1291 opened (14:18Z, audit, 3/3 security ✅); PR #1292 opened (14:26Z) with same `test (3.11)` CI failure; FINDING-50 and FINDING-51 logged; FOREX 13th consecutive hr ≥1.0.
+
+---
