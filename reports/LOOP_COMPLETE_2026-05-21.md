@@ -46,11 +46,11 @@ All 7 verification items confirmed against live data. Key findings:
 
 ---
 
-## Pending operator actions (2 items, low urgency)
+## Pending operator actions (1 item, low urgency)
 
 | # | Action | Why | Time estimate |
 |---|--------|-----|---------------|
-| 1 | Verify UEPS KPI panel at `/audit` → UEPS tab | B10 code merged; pending first dashboard cron post-merge to populate `picks.ueps_kpi` | ~2 min |
+| ~~1~~ | ~~Verify UEPS KPI panel at `/audit` → UEPS tab~~ | **✅ SELF-RESOLVED 2026-05-21T22:10Z** — `picks.ueps_kpi` confirmed populated in `dashboard_data.json` (22 open positions, strategies: `magic_formula_x_piotroski_x_acquirers`, status: "active") after post-merge cron run. | Done |
 | 2 | Mark B22 row ✅ in `reports/REMAINING_ACTION_ITEMS_2026_04_30.md` | Meme picks flowing via status-quo; just needs operator acknowledgement in queue doc | ~1 min |
 
 ---
