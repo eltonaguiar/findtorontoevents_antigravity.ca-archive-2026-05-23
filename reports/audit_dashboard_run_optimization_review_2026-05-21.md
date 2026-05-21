@@ -107,3 +107,60 @@ Watch dispatch runs 26202177578 / 26202182804 through **Commit updated data** + 
 1. After next green **Unified Audit Dashboard** run, confirm `https://findtorontoevents.ca/audit/` `dashboard_data.json` `generated_at` advances.
 2. Restore `findstocks/.../consolidated_picks.php` on server or keep empty `consensus_picks` until API returns JSON.
 3. Consider workflow alert when >2 consecutive resolver failures (actions-failure-guardian already logs DEGRADED).
+
+---
+
+## Post-run update (run 26202177578)
+
+**Recorded:** 2026-05-21T03:48:00Z UTC  
+**Run:** https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26202177578  
+**Job:** https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/runs/26202177578/job/77094254204
+
+### Final verdict
+
+| Field | Value |
+|-------|--------|
+| **Conclusion** | **success** |
+| **Wall clock** | **67.4 min** (02:39:10Z → 03:46:34Z UTC) |
+| **Failed step** | None |
+| **Duplicate dispatch 26202182804** | **cancelled** (did not compete with primary run) |
+
+### Step timeline (critical path)
+
+| Step | Name | Approx. duration | Notes |
+|------|------|------------------|--------|
+| 7 | Resolve active picks (TP/SL/time exits) | **~14 min** | 03:04:55 → 03:18:39 UTC; `UnboundLocalError` fix on `main` held; no resolver abort |
+| 8–34 | Sidecars (Hyro, ML, DB health, etc.) | **~13 min** | All steps **success** in API job summary |
+| 35 | Generate dashboard payload and build HTML | **~6 min** | 03:32:08 → 03:37:45; artifact **~42.5 MB** `dashboard_data.json` |
+| 43–42 | Commit + JS validate | **~2 min** | `[skip ci]` commit included refreshed data |
+| 44 | Deploy to all 3 FTP sites (parallel) | **~6 min** | 03:40:20 → 03:46:18; `dashboard_data.json` **43,472,947 B** uploaded last per site |
+| 45 | Verify URLs | **~2 s** | `/audit` and mirror hosts **HTTP 200** |
+
+**Bottleneck ranking (this run):** resolver ≈ sidecar bundle ≈ FTP (each ~6–14 min); `dashboard_generator` faster than historical 45m-cancel pattern.
+
+### Live `/audit` freshness
+
+| Check | Result |
+|-------|--------|
+| URL | `https://findtorontoevents.ca/audit/data/dashboard_data.json` |
+| **`generated_at` (live curl)** | **2026-05-21T03:32:29.802564+00:00** |
+| Advanced past 2026-05-19T08:28:00? | **Yes** (~46h gap closed) |
+| P0 stale `/audit` acceptance | **Met** for this dispatch |
+
+### P0 / P1 recommendation updates (post-outcome)
+
+| ID | Prior recommendation | Post-run status |
+|----|----------------------|-----------------|
+| **P0** | Stale `/audit` until green FTP deploy | **Closed** — run 26202177578 succeeded; live `generated_at` current |
+| **P1** | `stock_picks.json` corrupt XML/HTML | **Monitor** — session fixes (`_load_json_source` guard + valid empty JSON) did not block this run; confirm goldmine collector next cron |
+| **P1** | Binance `.com` 451 → try `.us` first on GHA | **Still open** — optimization only (noise/latency) |
+| **P1** | Duplicate `workflow_dispatch` | **Partially mitigated** — 26202182804 **cancelled**; add concurrency group to prevent double dispatch |
+| **P2** | Resolver step timeout vs >36m on step 7 | **Clarified** — step 7 ~14m wall time; earlier “>36m on step 7” was poll timing while sidecars had advanced (API lag) |
+| **P2** | Post-deploy `generated_at` guard in CI | **Still recommended** — would have caught pre-2026-05-21 stale regressions automatically |
+
+### Operator follow-ups
+
+1. Rely on **cron** + `workflow_dispatch` only when needed; stale banner should stay green while hourly/dispatch succeeds.
+2. Implement **concurrency group** `audit-dashboard` (single-flight) before next manual double-click dispatch.
+3. Optional: curl `generated_at` in step 45 Verify URLs and fail if older than 6h.
+

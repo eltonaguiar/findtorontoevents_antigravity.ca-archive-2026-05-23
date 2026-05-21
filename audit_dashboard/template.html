@@ -899,7 +899,7 @@ a:hover { text-decoration: underline; }
     <span data-mg-class="COMMODITY"><strong style="color:#f59e0b">COMMODITY</strong> &mdash; <strong style="color:#f59e0b">PF 2.48</strong>, WR 61.2%, n=345 (post-resolver-v2). <span class="metric-tip" tabindex="0" role="img" aria-label="COMMODITY CT=F duplication caveat" data-metric-tooltip="Phase 2-D audit 2026-05-16: 230/354 closed COMMODITY picks are CT=F COT duplicate signals (same SHORT emitted ~14×/day on 16 dates). Excl. duplicates: n=124, WR=12.9%, PF=0.24 — sub-floor. COT-dedup guard (72h window) now active; clean-n accumulating. T2 claim NOT SAFE until 100+ deduplicated picks confirm. Source: reports/commodity_phase2d_reaudit_2026-05-16.md">&#9432;</span> Headline inflated by CT=F COT dedup artifact — COT-dedup guard now active; awaiting 100 clean picks.</span>
     <span data-mg-class="FOREX"><strong style="color:#ef4444">FOREX</strong> &mdash; PF 0.86, WR 55.0%, n=309 (post-resolver-v2). Sub-floor (PF&lt;1.0). Mutation protocol active; LONG-direction blocks pending 2026-05-22 re-eval.</span>
     <span data-mg-class="BOND"><strong style="color:#ef4444">BOND</strong> &mdash; PF 0.66, WR 54.5%, n=11. Sub-floor (PF&lt;1.0); n&lt;100 charter floor. Scanner active; accumulating picks.</span>
-    <span id="major-goal-asof" style="color:#a5b4fc">Static data updated 2026-05-16 &mdash; source: asset_class_health (resolved_n, post-resolver-v2). JS banner auto-updates on page load.</span>
+    <span id="major-goal-asof" style="color:#a5b4fc">Static data updated 2026-05-21 &mdash; source: asset_class_health (resolved_n, post-resolver-v2). JS banner auto-updates on page load.</span>
   </div>
   <script>
   // MAJOR GOAL banner data-driven update (loop2 #11 2026-05-08).
@@ -1955,6 +1955,9 @@ a:hover { text-decoration: underline; }
     </div>
   </div>
 
+  <!-- B10 Path B: UEPS Open Positions KPI panel (rendered client-side from D.picks.ueps_kpi) -->
+  <div id="ueps-kpi-panel" style="margin-bottom:16px;"></div>
+
   <!-- Sub-tabs: Long-Term Value / Swing / Closed -->
   <div class="ueps-subtabs" style="display:flex;gap:8px;margin-bottom:14px;border-bottom:1px solid rgba(71,85,105,0.4);align-items:center;">
     <button class="ueps-subtab-btn active" data-ueps-subtab="longterm" style="background:none;border:none;color:#a78bfa;font-weight:700;padding:8px 14px;border-bottom:2px solid #a78bfa;cursor:pointer;" title="Long-Term Value Holds: 1y-3y+ horizon. Resolver never closes on price drawdown alone — thesis-break + IV-attainment + horizon expiry only.">Long-Term Value</button>
@@ -2030,6 +2033,70 @@ a:hover { text-decoration: underline; }
   </div>
 
   <script>
+    // B10 Path B: UEPS KPI sidecar panel — renders open position stats from D.picks.ueps_kpi.
+    // Closed-pick WR/PF shown as "n/a (accumulating)" until UEPS picks flow through resolver.
+    (function renderUepsKpiPanel() {
+      function waitForData(cb) {
+        if (window.DASHBOARD_DATA && window.DASHBOARD_DATA.picks) { cb(window.DASHBOARD_DATA); return; }
+        document.addEventListener('dashboard-data-loaded', function() { cb(window.DASHBOARD_DATA); }, { once: true });
+      }
+      function fmt1(v) { return (v === null || v === undefined || isNaN(v)) ? 'n/a' : Number(v).toFixed(1); }
+      function fmtPct1(v) { return (v === null || v === undefined || isNaN(v)) ? 'n/a' : Number(v).toFixed(1) + '%'; }
+      function fmtConf(v) { return (v === null || v === undefined || isNaN(v)) ? 'n/a' : (Number(v) * 100).toFixed(0) + '%'; }
+
+      waitForData(function(D) {
+        var panel = document.getElementById('ueps-kpi-panel');
+        if (!panel) return;
+        var kpi = ((D.picks || {}).ueps_kpi) || null;
+        if (!kpi) { panel.style.display = 'none'; return; }
+
+        var agg = kpi.aggregate || {};
+        var isEmpty = kpi.status === 'empty' || !kpi.open_positions;
+        var nOpen = kpi.open_positions || 0;
+        var tickers = (kpi.tickers || []).slice(0, 22).join(', ');
+        var strategies = (kpi.strategies || []).join(', ') || 'magic_formula_x_piotroski_x_acquirers';
+
+        // Metric cells
+        function metricCell(label, value, color) {
+          return '<div style="background:rgba(15,23,42,0.6);border-radius:6px;padding:8px 12px;min-width:90px;text-align:center;">' +
+            '<div style="color:#64748b;font-size:10px;margin-bottom:3px;">' + label + '</div>' +
+            '<div style="color:' + (color||'#e2e8f0') + ';font-weight:700;font-size:14px;">' + value + '</div>' +
+            '</div>';
+        }
+
+        var metricsHtml = isEmpty ? '' :
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px;">' +
+            metricCell('Open Positions', nOpen, '#a78bfa') +
+            metricCell('Avg Confidence', fmtConf(agg.avg_confidence), '#22d3ee') +
+            metricCell('Avg Score', fmt1(agg.avg_score), '#22d3ee') +
+            metricCell('TP Target', fmtPct1(agg.avg_tp_pct), '#22c55e') +
+            metricCell('SL Target', fmtPct1(agg.avg_sl_pct), '#f87171') +
+            metricCell('Avg RR', agg.avg_rr ? fmt1(agg.avg_rr) + 'x' : 'n/a', '#fbbf24') +
+            metricCell('Closed WR', 'n/a (accruing)', '#94a3b8') +
+            metricCell('Closed PF', 'n/a (accruing)', '#94a3b8') +
+          '</div>';
+
+        var tickerHtml = tickers
+          ? '<div style="font-size:11px;color:#94a3b8;margin-top:6px;"><span style="color:#64748b;">Positions:</span> ' + tickers + '</div>'
+          : '';
+
+        panel.innerHTML =
+          '<div style="background:rgba(167,139,250,0.06);border:1px solid rgba(167,139,250,0.25);border-radius:8px;padding:12px 16px;">' +
+            '<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">' +
+              '<strong style="color:#a78bfa;font-size:13px;">UEPS Strategy Performance</strong>' +
+              (isEmpty ? '' : '<span style="font-size:11px;background:rgba(167,139,250,0.15);color:#a78bfa;padding:2px 8px;border-radius:4px;">' + nOpen + ' open</span>') +
+              '<span style="margin-left:auto;font-size:10px;color:#64748b;" title="strategy">' + strategies + '</span>' +
+            '</div>' +
+            '<div style="font-size:11px;color:#94a3b8;font-style:italic;margin-bottom:4px;">' + (kpi.message || '') + '</div>' +
+            metricsHtml +
+            tickerHtml +
+          '</div>';
+        // Also update the n-count badge in the header
+        var nEl = document.getElementById('ueps-n-count');
+        if (nEl) nEl.textContent = 'n=' + nOpen + ' open';
+      });
+    })();
+
     // UEPS Glossary toggle
     (function () {
       var btn = document.getElementById('ueps-glossary-btn');

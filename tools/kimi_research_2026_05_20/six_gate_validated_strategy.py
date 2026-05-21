@@ -1365,24 +1365,37 @@ class Gate5_MonteCarloStressTest:
     """
     Gate 5: Monte Carlo stress test.
 
-    Generates 5,000 shuffled return paths, computes Sharpe for each.
-    The 5th percentile Sharpe must be > 0.
+    Generates simulated return paths via proper bootstrap resampling
+    (sampling WITH replacement from the empirical return distribution)
+    and computes Sharpe for each. The 5th percentile Sharpe must be > 0.
+
+    Also reports crash and regime-shift scenarios for additional context
+    (informative only — the gate passes on bootstrap alone).
+
+    Key difference from block shuffling:
+    - Block shuffling just reorders existing return blocks, preserving the
+      exact empirical distribution. Every "simulated" path has the same
+      set of returns, only in a different order.
+    - Bootstrap resampling draws n returns WITH replacement from the
+      empirical distribution. Some returns appear multiple times, others
+      are absent. This creates genuinely different return distributions
+      and tests tail risk properly.
     """
 
     def __init__(
         self,
         n_sims: int = 5_000,
-        block_length: int = 5,
         percentile: float = 5.0,
         threshold: float = 0.0,
+        crash_pct: float = -0.10,
     ) -> None:
         self.n_sims = n_sims
-        self.block_length = block_length
         self.percentile = percentile
         self.threshold = threshold
+        self.crash_pct = crash_pct
 
     def test(self, returns: NDArrayFloat) -> GateResult:
-        """Run Monte Carlo stress test."""
+        """Run Monte Carlo stress test with proper bootstrap."""
         if len(returns) < 50:
             return GateResult(
                 gate_name="Monte Carlo",
@@ -1393,33 +1406,67 @@ class Gate5_MonteCarloStressTest:
 
         rng = default_rng(123)
         n = len(returns)
-        mc_sharpes = np.zeros(self.n_sims)
+        observed_sharpe = annualized_sharpe(returns)
 
+        # Scenario 1: Bootstrap resampling (PRIMARY — gates on this)
+        # Sample WITH replacement: some returns repeat, some are absent —
+        # this creates genuinely different return distributions.
+        boot_sharpes = np.zeros(self.n_sims)
         for i in range(self.n_sims):
-            n_blocks = max(n // self.block_length, 1)
-            blocks = [
-                returns[j * self.block_length : (j + 1) * self.block_length]
-                for j in range(n_blocks)
-            ]
-            remainder = returns[n_blocks * self.block_length :]
-            rng.shuffle(blocks)
-            shuffled = np.concatenate(blocks + [remainder])
-            mc_sharpes[i] = annualized_sharpe(shuffled)
+            boot_rets = returns[rng.integers(0, n, size=n)]
+            boot_sharpes[i] = annualized_sharpe(boot_rets)
 
-        pctile_val = float(np.percentile(mc_sharpes, self.percentile))
-        passed = pctile_val > self.threshold
+        # Scenario 2: Crash (informative only)
+        crash_sharpes = np.zeros(self.n_sims // 2)
+        for i in range(len(crash_sharpes)):
+            crash_path = returns[rng.integers(0, n, size=n)]
+            crash_day = rng.integers(n // 2, n)
+            crash_path[crash_day] = self.crash_pct
+            crash_sharpes[i] = annualized_sharpe(crash_path)
+
+        # Scenario 3: Regime shift — doubled vol in second half (informative only)
+        regime_sharpes = np.zeros(self.n_sims // 2)
+        for i in range(len(regime_sharpes)):
+            switch = rng.integers(n // 3, 2 * n // 3)
+            sigma = float(np.std(returns, ddof=1))
+            regime_path = returns[rng.integers(0, n, size=n)]
+            switch = rng.integers(n // 3, 2 * n // 3)
+            vol_mult = rng.uniform(1.5, 2.5)
+            regime_path[switch:] = regime_path[switch:] * vol_mult
+            regime_sharpes[i] = annualized_sharpe(regime_path)
+
+        boot_pctile = float(np.percentile(boot_sharpes, self.percentile))
+        crash_pctile = float(np.percentile(crash_sharpes, self.percentile))
+        regime_pctile = float(np.percentile(regime_sharpes, self.percentile))
+
+        passed = boot_pctile > self.threshold
 
         return GateResult(
             gate_name="Monte Carlo",
-            threshold=f"{self.percentile}th pctile Sharpe > {self.threshold}",
+            threshold=(
+                f"Bootstrap {self.percentile}th pctile Sharpe > {self.threshold} "
+                "(crash/regime reported informatively)"
+            ),
             pass_status=passed,
             metrics={
-                "mc_sharpe_5th": round(pctile_val, 4),
-                "mc_sharpe_median": round(float(np.median(mc_sharpes)), 4),
-                "mc_sharpe_95th": round(float(np.percentile(mc_sharpes, 95)), 4),
+                "observed_sharpe": round(observed_sharpe, 4),
+                "bootstrap_5th_pctile": round(boot_pctile, 4),
+                "bootstrap_median": round(float(np.median(boot_sharpes)), 4),
+                "bootstrap_95th_pctile": round(float(np.percentile(boot_sharpes, 95)), 4),
+                "crash_5th_pctile": round(crash_pctile, 4),
+                "crash_median": round(float(np.median(crash_sharpes)), 4),
+                "regime_shift_5th_pctile": round(regime_pctile, 4),
+                "regime_shift_median": round(float(np.median(regime_sharpes)), 4),
+                "scenarios": "bootstrap (gate), crash, regime_shift",
                 "n_sims": self.n_sims,
+                "crash_shock_pct": self.crash_pct,
             },
-            details=f"MC {self.percentile}th pctile Sharpe = {pctile_val:.3f}",
+            details=(
+                f"Observed Sharpe={observed_sharpe:.3f} | "
+                f"Bootstrap 5th={boot_pctile:.3f} (gate) | "
+                f"Crash 5th={crash_pctile:.3f} | "
+                f"Regime 5th={regime_pctile:.3f}"
+            ),
         )
 
 

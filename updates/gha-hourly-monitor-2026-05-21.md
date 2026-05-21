@@ -574,3 +574,66 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 **Status change vs 17:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1294 merged (17:10Z, audit-only, 3/3 security ✅ — recommended merge executed ✅); PR #1292 still open with no new author push (CI last ran 16:31Z, now ~1h21m stale, 3 consecutive failures); no new PRs opened; main commits remain `[skip ci]` bot pushes; chronic workflows unchanged (none). **Verdict stable — pushed via MCP.**
 
 ---
+
+## 18:12 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** PR #1296 (`fix(ci): exclude integration/network tests; fix MDD gate leaking into unit tests`) merged at **18:13Z** with all 5 CI checks passing: `test (3.11)` ✅, `test (3.12)` ✅, Gitleaks ✅, Grep-DB ✅, scan ✅ (run 26242824060, jobs 77233362423/77233362525, completed 17:50–17:53Z). This is the first confirmed code-path CI run on main since `56922e59` (02:48Z, ~15h ago). The pre-existing `test (3.11)` failures that were flagging on PRs #1292 and #1287 are now fixed:
+- **Failure 1–3** (`TestIntegration` in `test_failover_system.py`) — fixed by adding `-m "not integration and not network"` to `ci-tests.yml` (GitHub Actions sandbox returns HTTP 403 for live API calls).
+- **Failure 4–5** (`TestMoneyReadyVerdict.test_money_ready_high_edge` + `test_m070_diversified_symbols_allow_money_ready`) — fixed by shuffling synthetic pick order with `random.Random(42)` (artificial 88% MDD eliminated → rolling MDD ≈ 8%) and patching `_load_dashboard_health` in test isolation.
+- Full suite: 5833 passed, 0 failed (Python 3.11.15) per PR #1296 test plan.
+
+**Chronic workflows:** none — no standalone chronic cancellation pattern detected. `test (3.12)` cancellations on PRs #1292/#1287 were cascade effects of `test (3.11)` failing first; root cause now resolved.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26239236282 — **pre-fix, stale since 16:31Z**) | ✅ 4/4 | **AUTHOR_FIX** — rebase onto main to pick up PR #1296 CI fix; should go GREEN after rebase. Then review Greptile P1 XSS finding (innerHTML injection in `renderUepsKpiPanel`) before merge. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521 — pre-fix) | ✅ 4/4 | **CLOSE** — superseded by #1292; pre-existing failures now resolved on main. |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 | Draft — operator review before undraft/merge. |
+
+**PR landscape changes since 18:00 UTC (initial section):**
+- PR #1296 **MERGED** at 18:13:12Z — CI fix for 5 pre-existing test failures; all 5 checks ✅ (most recently merged PR).
+- PR #1295 **MERGED** at 18:13:09Z — 17Z hourly audit; data-only, no CI triggered.
+- PR #1292: still open; CI last ran at 16:31Z (pre-fix state). **Needs rebase onto main.**
+- PR #1287: still open, stale; should be closed.
+
+**Action required:**
+1. **Author of PR #1292** — rebase `fix/b10-ueps-kpi-ci-2026-05-21` onto current main to pick up the CI fix from PR #1296. New CI run should go GREEN. Also address Greptile P1 XSS finding (escape `kpi.tickers`/`kpi.strategies`/`kpi.message` before innerHTML in `renderUepsKpiPanel`). Then request merge.
+2. **Author of PR #1287** — close this PR; superseded by #1292, and the pre-existing test failures it carried are now fixed on main.
+3. No operator action required for main branch CI — now confirmed GREEN.
+
+**Status change vs 18:00 UTC:** DEGRADED → **GREEN** (verdict changed). New data: PR #1296 merged (18:13Z, all 5 CI checks ✅, 5833 tests pass); PR #1295 merged (18:13Z, audit-only, 3/3 security ✅); pre-existing `test (3.11)` failures resolved; main CI confirmed GREEN for first time since 02:48Z today. **Verdict improved — committing.**
+
+---
+
+## 19:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last CI runs):** PR #1296 (merged 18:13Z): `test (3.11)` ✅ `test (3.12)` ✅ — 5/5 all checks success, 5833 tests pass. PR #1292 (open, rebased ~18:26Z): `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ `scan` ✅ `Gitleaks` ✅ `Grep-DB` ✅ — 6/6 all checks success. Recent main commits are all `[skip ci]` bot data-pipeline commits; no new CI-triggering code changes since PR #1296 merge. Main branch CI: **GREEN**.
+
+**Chronic workflows:** none — no chronic-cancellation pattern detected. The `ueps-pytest` cancellation visible on PR #1287 was a cascade from pre-fix `test (3.11)` failure; root cause resolved by PR #1296 on 18:13Z. All current non-stale PRs show clean CI runs.
+
+**Open PRs CI snapshot (19:00 UTC):**
+
+| PR | Title | CI Tests | Security | Status | Recommended action |
+|---|---|---|---|---|---|
+| #1297 | audit(hourly): 18Z — FINDING-55, FOREX 18th hr ≥1.0 | Not triggered (audit/data PR, no path-gate match) | 3/3 ✅ | OPEN | No action — data-only, merges on schedule |
+| #1292 | feat(B10): UEPS KPI sidecar panel (Path B, 23/23 tests) | `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ — **6/6 ALL GREEN** (run 26245197357, completed 18:36–18:39Z) | 3/3 ✅ | **OPEN — CI FULLY GREEN** | Ready for human review/merge. Greptile P1 XSS finding (innerHTML injection in `renderUepsKpiPanel`) should be addressed before merge: escape `kpi.tickers`/`kpi.strategies`/`kpi.message`. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar PnL (Path B); B22 resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, pre-fix) | 4/4 ✅ | OPEN — STALE | **CLOSE** — superseded by #1292. |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only) | 3/3 ✅ | DRAFT | Operator review before undraft/merge. |
+
+**Key updates since 18:00 UTC:**
+- ✅ **PR #1292 REBASED and CI-GREEN** — action item from 18:00 UTC section completed. `fix/b10-ueps-kpi-ci-2026-05-21` was rebased onto post-#1296 main; new CI run (26245197357) launched at 18:26Z, all 6 checks passed by 18:39Z. PR is now fully CI-green and ready for merge review.
+- ✅ PR #1297 (18Z audit) opened at 18:19Z, security scans all green.
+- Main branch only received `[skip ci]` bot commits this hour (data pipelines, scanners, portfolio tracker).
+
+**Action required:** none for CI health.
+- **Optional/author-discretion:** PR #1292 — address Greptile P1 XSS (innerHTML with unescaped `kpi.*` fields in `renderUepsKpiPanel`) before merge. PR #1287 — close as superseded.
+
+**Status change vs 18:00 UTC:** GREEN → GREEN (no change). PR #1292 action item resolved (rebase done, CI green). **No commit — verdict unchanged.**
+
+---

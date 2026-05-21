@@ -74,6 +74,7 @@ jobs:
         run: |
           python -m pytest tests/ paper_trading/tests/ alpha_engine/tests/ tools/tests/ \
             -v \
+            -m "not integration" \
             --tb=short \
             --durations=10 \
             --junitxml=test-results.xml \
@@ -81,7 +82,8 @@ jobs:
             --cov-report=xml:coverage.xml \
             --cov-report=term-missing:skip-covered \
             --cov-fail-under=10 \
-            --no-cov-on-fail
+            --no-cov-on-fail \
+            -m "not integration and not network"
 
       - name: Upload test results
         if: always()

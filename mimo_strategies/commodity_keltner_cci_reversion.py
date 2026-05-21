@@ -93,7 +93,7 @@ def generate_signals(df: pd.DataFrame, config: CommodityKeltnerCCIConfig) -> pd.
 STRATEGY_REGISTRY = {
     'commodity_keltner_cci_reversion': {
         'name': 'Commodity Keltner CCI Mean Reversion',
-        'asset_class': 'COMMODITIES',
+        'asset_class': 'COMMODITY',
         'type': 'Mean Reversion',
         'timeframe': '1d',
         'target_wr': '58-65%',

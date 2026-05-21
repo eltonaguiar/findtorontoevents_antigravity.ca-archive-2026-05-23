@@ -102,6 +102,52 @@ def _signal_to_dict(sig, strategy_name: str, category: str = "crypto") -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Shared asset-class inference (delegates to canonical alpha_engine.asset_class).
+# Post-swarm-review fix 2026-05-21: replaced naive substring matching that
+# misclassified SOL (Renesola stock→CRYPTO), EURO (Euro Tech→FOREX),
+# TLT/BND (bond ETF→ETF instead of BOND). Now delegates to the same
+# canonical frozenset-based classifier used by smart_picks_engine and
+# conviction_stack. No reimplementation — single source of truth.
+# Used for vt_pattern_sweep + vt_thematic + future EQUITY babies for consistent naming.
+# ---------------------------------------------------------------------------
+def _infer_asset_class(symbol: str) -> str:
+    """Asset-class inference delegating to canonical alpha_engine.asset_class.
+
+    Returns UPPERCASE: "BOND", "ETF", "EQUITY", "CRYPTO", "FOREX", "COMMODITY", "UNKNOWN".
+    Uses the same frozenset-based classifier as the rest of the pipeline,
+    with a pre-check for Yahoo Finance crypto convention (-USD suffix).
+    """
+    if not symbol:
+        return "UNKNOWN"
+    s = str(symbol).upper().strip()
+
+    # Yahoo Finance crypto convention (BTC-USD, ETH-USD, SOL-USD, etc.)
+    # This module's data pipeline sources from Yahoo Finance and uses
+    # the -USD suffix for all crypto pairs. Not in canonical because
+    # the main pipeline normalizes symbols differently (USDT suffixes).
+    if "-USD" in s:
+        return "CRYPTO"
+
+    # Delegate to canonical single source of truth — avoids substring
+    # false positives (SOL→CRYPTO, EURO→FOREX, TLT/BND→ETF-not-BOND)
+    # flagged by swarm review 2026-05-21.
+    from alpha_engine.asset_class import asset_class_from_symbol
+    raw = asset_class_from_symbol(str(symbol))
+    # Normalize output: the canonical function returns lowercase, but
+    # callers of _infer_asset_class expect UPPERCASE for consistency
+    # with resolved_picks asset_class tags.
+    map_lower_to_upper = {
+        "crypto": "CRYPTO",
+        "forex": "FOREX",
+        "futures": "COMMODITY",  # canonical uses "futures", pipeline uses "COMMODITY"
+        "bond": "BOND",
+        "etf": "ETF",
+        "equity": "EQUITY",
+    }
+    return map_lower_to_upper.get(raw, "UNKNOWN")
+
+
+# ---------------------------------------------------------------------------
 # 1. VWAP-RSI Institutional
 # ---------------------------------------------------------------------------
 def ag_vwap_rsi_institutional(data: dict, context: dict = None) -> list[dict]:
@@ -463,12 +509,13 @@ def ag_vt_pattern_sweep(data: dict, context: dict = None) -> list[dict]:
         try:
             signals = strategy.generate_signals(df, symbol=sym)
             for sig in signals:
-                asset_class = "etf" if sym.upper() in {
-                    "SPY", "QQQ", "XLK", "XLF", "XLE", "XLV", "XLY"
-                } else "equity"
-                d = _signal_to_dict(sig, "ag_vt_pattern_sweep", asset_class)
+                ac = _infer_asset_class(sym)  # "ETF" or "EQUITY" (upper, hygiene-grade)
+                # Use upper for consistent naming with post-patch _infer + resolved_picks
+                category = ac.lower() if ac in ("ETF", "EQUITY") else "structure"
+                d = _signal_to_dict(sig, "ag_vt_pattern_sweep", category)
                 if d:
                     d["symbol"] = sym
+                    d["asset_class"] = ac  # explicit for clean emission (F14 wiring hygiene)
                     d["extra"]["source_tool"] = "vibe-trading-mcp"
                     d["extra"]["pattern_pillar"] = "candlestick+smc+harmonic"
                     results.append(d)
@@ -491,29 +538,37 @@ def ag_vt_thematic_etf_momentum(data: dict, context: dict = None) -> list[dict]:
     weight accordingly.
     """
     try:
-        from baby_strategies.vt_thematic_etf_momentum import VTThematicETFMomentumStrategy
+        from baby_strategies.vt_thematic_etf_momentum import VTThematicETFMomentumStrategy, UNIVERSE
     except ImportError:
         return []
     strategy = VTThematicETFMomentumStrategy()
     results = []
-    universe = {"XBI", "ARKK", "SMH", "SOXX", "XHB", "IBB", "XRT", "XOP", "XME"}
+    # Build multi-symbol map (thematic is rotation/rank strategy — needs full universe view)
+    md: dict = {}
+    u_set = {u.upper() for u in UNIVERSE}
     for sym, df in data.items():
         if not isinstance(df, pd.DataFrame) or len(df) < 80:
             continue
-        if sym.upper() not in universe:
+        if sym.upper() not in u_set:
             continue
-        try:
-            signals = strategy.generate_signals(df, symbol=sym)
-            for sig in signals:
-                d = _signal_to_dict(sig, "ag_vt_thematic_etf_momentum", "etf")
-                if d:
-                    d["symbol"] = sym
-                    d["extra"]["source_tool"] = "vibe-trading-mcp"
-                    d["extra"]["framing"] = "thematic_momentum_rotation"
-                    d["extra"]["dd_warning"] = "-32.9% historical; scale weight"
-                    results.append(d)
-        except Exception:
-            continue
+        md[sym] = df
+    if len(md) < 2:
+        return []
+    try:
+        signals = strategy.generate_signals(md)
+        for sig in signals:
+            ac = _infer_asset_class(sig.symbol or next(iter(md.keys())))
+            category = ac.lower() if ac in ("ETF", "EQUITY") else "etf"
+            d = _signal_to_dict(sig, "ag_vt_thematic_etf_momentum", category)
+            if d:
+                d["symbol"] = sig.symbol
+                d["asset_class"] = ac  # explicit via _infer for clean post-patch emission
+                d["extra"]["source_tool"] = "vibe-trading-mcp"
+                d["extra"]["framing"] = "thematic_momentum_rotation"
+                d["extra"]["dd_warning"] = "-32.9% historical; scale weight"
+                results.append(d)
+    except Exception:
+        return []
     return results
 
 

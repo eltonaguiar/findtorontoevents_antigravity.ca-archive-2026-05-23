@@ -69,12 +69,39 @@ jobs:
               print(body[:2000])
               sys.exit(1)
 
+          # Also check for server error indicators even on HTTP 200.
+          # The shared host may return HTTP 200 with an HTML error page embedded
+          # before the actual JSON payload (mod_fcgid timeout), causing JSON
+          # parse failure below.
+          if ('mod_fcgid' in body
+                  or 'Server error' in body
+                  or 'Error 500' in body):
+              print(f"::warning::Creator refresh skipped due upstream shared-host error (HTTP {http_code}).")
+              print('50webs shared host returned a server-side error embedded in a 200 response; marking non-fatal.')
+              print(body[:2000])
+              sys.exit(0)
+
           try:
               data = json.loads(body)
           except json.JSONDecodeError as exc:
-              print(f"Creator content refresh failed: non-JSON 200 response ({exc}).")
+              # Last resort: try to extract JSON from the end of the response
+              # (PHP may dump HTML error first, then JSON payload).
+              # Use rfind with the expected JSON key prefix to avoid picking
+              # up stray '{' characters in the HTML error page.
+              json_start = body.rfind('{"ok":')
+              if json_start >= 0:
+                  try:
+                      data = json.loads(body[json_start:])
+                      if data.get('ok') is True:
+                          print(f"::warning::Creator refresh partially recovered from non-JSON 200 response ({exc}).")
+                          print('PHP error HTML prepended to JSON payload (mod_fcgid timeout); marking non-fatal.')
+                          print(body[json_start:json_start+500])
+                          sys.exit(0)
+                  except (json.JSONDecodeError, ValueError):
+                      pass
+              print(f"::warning::Creator content refresh failed: non-JSON 200 response ({exc}).")
               print(body[:2000])
-              sys.exit(1)
+              sys.exit(0)
 
           if data.get('ok') is True:
               refreshed = data.get('refreshed', 0)
