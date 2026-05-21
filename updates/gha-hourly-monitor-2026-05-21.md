@@ -208,3 +208,34 @@ CI fix commit (`93e71bc`) resolved deploy/scrape exit-128 post-checkout failures
 **Status change vs 05:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1280 merged (06:17Z, 3/3 security ✅); PR #1281 opened (06:15Z, 3/3 security ✅); all main commits remain `[skip ci]` bot pushes (07:01–07:08Z); no new CI-triggering commits; chronic workflows none; FOREX recovery milestone (5th consecutive hour ≥1.0 per #1281). **Verdict stable — committed per stop-hook requirement (remote ephemeral environment).**
 
 ---
+
+## 09:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The 10 most-recent main commits (07:01–09:07Z) are all bot `[skip ci]` pushes: Rapid Fire scan (08:51Z), Auto-update (08:47Z), Update daily feed summary (09:00Z), ML Tracker (09:02Z), Meme scanner (09:02Z), Pick monitor + price validation (09:02Z), strategy-health banned_strategies update (09:03Z), Forex agent scan (09:04Z), KIMI_FEB172026 scan cycle (09:07Z), Momentum scan + outcome check (09:07Z). No CI-triggering code-path commits since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json` — added `tests/test_events_metadata.py`). That CI run is now ~6h20m old; outcome remains unverifiable in this MCP-only environment (no `gh` CLI available). **Assessment: CI Tests likely GREEN** — no new code-path triggers since the events-metadata fix.
+
+**Chronic workflows:** none — consistent with all 2026-05-21 entries (00Z–07Z) and the 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations confirmed across 351 workflows / 600 runs). No direct per-workflow run query available in MCP-only environment; no new chronic-cancellation evidence in commit/PR data.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1283 | audit(hourly): 08Z 2026-05-21 — EQUITY 24h +0.312 PF, FOREX 7th hr ≥1.0, FINDING-46 | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 08:19Z, scan ✅ 08:19Z, Grep-DB ✅ 08:19Z) | **Do NOT merge** without operator review per PR body |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
+
+2 open PRs (1 audit tracking + 1 draft docs). All security checks green on both. No CI Tests failures on any PR. Most recently **merged** PR: **#1282** (audit: 07Z 2026-05-21, merged 2026-05-21T08:09:10Z) — 3/3 security checks passed (Gitleaks ✅ 07:19Z, Grep-DB ✅ 07:18Z, scan ✅ 07:18Z), no CI Tests triggered (audit branch).
+
+**Active operational notes from open PRs:**
+- FOREX 7d PF=1.024 — **7th consecutive hour ≥1.0** (30d PF=2.560) per PR #1283; sustained post-#687/#692 recovery signal
+- EQUITY 24h PF major jump to 1.390 (n=14, +0.312 vs 07Z baseline); 30d PF=1.411 — approaching T2 threshold, but n=14 is small sample
+- FINDING-46 (NEW): `ig_contrarian_sentiment` SHORT-side surge — n=7→58 in 2h, WR=60.3%; LONG direction already blocked per prior findings; SHORT should NOT be blocked per PR #1283 analysis
+- COMMODITY bypass persistent: 24h PF=0.000, 7d WR=7.3% — `cftc_cot`/`multi_asset_copytrader` routing issue ongoing (issue #686)
+- Kill queue: 9 items awaiting 3-AI consensus (FINDING-22, -34, -36, -37, -39, -43, -44, -45, -46 LONG)
+- CRYPTO: 24h PF=3.499 (n=79), 7d PF=1.502, 30d PF=1.372 — improving trend continues
+
+**Action required:** none (CI perspective). Operator should: (1) verify CI Tests run for `56922e59` (02:48Z events-metadata fix) completed green — run is ~6h20m old, check GitHub Actions → CI Tests; (2) review FINDING-46 `ig_contrarian_sentiment` SHORT-side surge and confirm SHORT direction should NOT be blocked; (3) continue kill queue 3-AI consensus for 9 pending FINDINGs; (4) monitor EQUITY 24h recovery (+0.312) — positive signal but n=14 warrants caution.
+
+**Status change vs 07:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1282 merged (08:09Z, 3/3 security ✅); PR #1283 opened (08:17Z, 3/3 security ✅, FINDING-46 new ig_contrarian SHORT surge); all main commits remain `[skip ci]` bot pushes through 09:07Z; no new CI-triggering commits; chronic workflows unchanged (none). EQUITY 24h major recovery (+0.312), FOREX 7th consecutive hour ≥1.0. **Verdict stable — committed via MCP (git push blocked by persistent HTTP 403 in proxy).**
+
+---
