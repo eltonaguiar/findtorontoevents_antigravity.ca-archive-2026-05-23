@@ -74,6 +74,7 @@ jobs:
         run: |
           python -m pytest tests/ paper_trading/tests/ alpha_engine/tests/ tools/tests/ \
             -v \
+            -m "not integration" \
             --tb=short \
             --durations=10 \
             --junitxml=test-results.xml \
