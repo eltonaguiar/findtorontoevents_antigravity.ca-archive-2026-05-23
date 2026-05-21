@@ -538,6 +538,39 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 5. FINDING-53 (`battleground × CRYPTO`) — monitor to n=20, then run 3-axis mutation analysis per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`.
 6. Operator should confirm via GitHub Actions → CI Tests that main branch test suite is currently green — loop run #39 warning (15:40Z) about potential pre-existing `test (3.11)` failure on main remains unresolved.
 
-**Status change vs 16:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1293 merged (16:15Z, audit-only, 3/3 security ✅); PR #1294 opened (16:23Z, 3/3 security ✅, FINDING-52 confirmed + FINDING-53 new, FOREX 16th hr ≥1.0); PR #1292 received 3rd CI run (16:31Z, run 26239236282) — still failing `test (3.11)` (AUTHOR_FIX outstanding for 5+ hours); main commits remain `[skip ci]` bot pushes; chronic workflows unchanged (none). **Verdict stable — pushed via MCP.**
+**Status change vs 16:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1293 merged (16:15Z, audit-only, 3/3 security ✅); PR #1294 opened (16:23Z, 3/3 security ✅, FINDING-52 confirmed + FINDING-53 new, FOREX 16th hr ≥1.0); PR #1292 received 3rd CI run (16:31Z, run 26239236282) — still failing `test (3.11)` (AUTHOR_FIX outstanding for 5+ hours); main commits remain `[skip ci]` bot pushes; chronic workflows unchanged (none). **Verdict stable — no commit (verdict unchanged).**
+
+---
+
+## 18:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The most-recent main commits (17:11Z–17:19Z) are all bot `[skip ci]` pushes: QuickGuess ML (17:11Z), outcome resolver (17:12Z), hindsight learner (17:12Z), forward test + scorecard (17:12Z), prediction market agents (17:14Z), Rapid Fire scan (17:14Z), signal tracking (17:14Z), incubator strategy picks (17:15Z), self-optimized trading cycle (17:16Z), portfolio tracker (17:17Z), Claude Code ML (17:17Z), crypto test portfolios (17:17Z), meta-strategy validate (17:17Z), missed opportunity scan (17:19Z). The GHA monitor commit (`ae469868`) at 17:18Z (human, `[skip ci]`) is the only non-bot commit in the window. No CI-triggering code-path commit has landed on main since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json` — ~15h ago). **Assessment: CI Tests likely GREEN on main** — no new code-path triggers; all recently merged PRs are audit-only. Caveat from loop run #39 (15:40Z) persists: `test (3.11)` failures on PR #1292/#1287 may reflect a pre-existing issue on main not yet surfaced by a CI run.
+
+**Chronic workflows:** none — `test (3.12)` CANCELLED on PRs #1287 and #1292 is a cascade effect of `test (3.11)` failing first (same CI matrix run). No standalone chronic cancellation pattern. Consistent with all 2026-05-21 entries (00Z–17Z) and 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26239236282, jobs 77220806087/77220805906, 16:31–16:39Z — **~1.5h stale, no new push**) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅) | **AUTHOR_FIX** — 3 consecutive CI runs failing `test (3.11)` over ~4.5h. No author push since PR creation (14:26Z, ~3.5h before last CI run). Inspect run 26239236282 job 77220806087. Apply XSS fix (innerHTML injection in `renderUepsKpiPanel`). Do not merge until both resolved. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, 11:33Z) | ✅ 4/4 | **AUTHOR_FIX / CLOSE** — superseded by #1292; should be closed |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (04:42–04:43Z) | Draft — operator review before undraft/merge |
+
+**PR landscape changes since 17:00 UTC:**
+- PR #1294 **MERGED** at 17:10:28Z — 16Z hourly audit, 3/3 security ✅, no CI Tests triggered. Most recently merged PR. (Recommended for merge in the 17:00 UTC section — completed ✅)
+- No new PRs opened since 17:00 UTC.
+- PR #1292: **no author push** since PR creation (14:26Z). CI last ran at 16:31Z (run 26239236282). Now ~1h21m stale with no new activity. Author action overdue.
+- PR #1287: unchanged — stale failure, should be closed.
+
+**Action required:**
+1. **Author of PR #1292** — 3 consecutive CI failures (13:xx, ~15:57, 16:31Z), no fix pushed in ~3.5h. Inspect run 26239236282 / job 77220806087 for the specific failing test. Apply XSS fix from Greptile P1 finding (`esc()` helper for innerHTML in `renderUepsKpiPanel` — `kpi.tickers`, `kpi.strategies`, `kpi.message` unescaped). Do not merge until both CI and XSS resolved.
+2. **Author of PR #1287** — close this PR; superseded by #1292.
+3. FINDING-52 (`multi_asset_copytrader × COMMODITY`) — needs 2nd+3rd AI votes at issue #686 before kill gate.
+4. FINDING-53 (`battleground × CRYPTO`) — monitor to n=20, then run 3-axis mutation analysis per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`.
+5. Operator should verify main branch `test (3.11)` state via GitHub Actions → CI Tests; ~15h without a code-path commit means no CI validation since 02:48Z.
+
+**Status change vs 17:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1294 merged (17:10Z, audit-only, 3/3 security ✅ — recommended merge executed ✅); PR #1292 still open with no new author push (CI last ran 16:31Z, now ~1h21m stale, 3 consecutive failures); no new PRs opened; main commits remain `[skip ci]` bot pushes; chronic workflows unchanged (none). **Verdict stable — pushed via MCP.**
 
 ---
