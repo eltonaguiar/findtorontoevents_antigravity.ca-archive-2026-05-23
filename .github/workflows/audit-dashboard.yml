@@ -951,6 +951,7 @@ jobs:
                            "kimi_top_picks.html", "antigravity_picks.html", "portfolio_history.html",
                            "paper_pilot.html", "crypto_paper_pilot.html", "anti_overfit.html", "edge_stability.html",
                            "real_money.html", "research_sidecars.html", "research_index.html",
+                           "ai_leaderboard.html", "ai-tournament.html",
                            "hyrotrader/index.html"]:
                   try:
                       ftp_upload(ftp, f"audit_dashboard/{page}", f"/{SITE_ROOT}/audit", page, label)
@@ -1060,7 +1061,8 @@ jobs:
               ftp.cwd("/audit")
               for page in ["claudes_test.html", "trading_blueprint.html", "funds.html",
                            "paper_pilot.html", "crypto_paper_pilot.html", "anti_overfit.html", "edge_stability.html",
-                           "real_money.html", "research_sidecars.html", "research_index.html"]:
+                           "real_money.html", "research_sidecars.html", "research_index.html",
+                           "ai_leaderboard.html", "ai-tournament.html"]:
                   try:
                       ftp_upload(ftp, f"audit_dashboard/{page}", "/audit", page, label)
                   except Exception:
@@ -1109,7 +1111,8 @@ jobs:
                       print(f"  [{label}] Failed {jsf}: {e}")
               for page in ["funds.html", "claudes_test.html", "trading_blueprint.html",
                            "paper_pilot.html", "crypto_paper_pilot.html", "anti_overfit.html", "edge_stability.html",
-                           "real_money.html", "research_sidecars.html", "research_index.html"]:
+                           "real_money.html", "research_sidecars.html", "research_index.html",
+                           "ai_leaderboard.html", "ai-tournament.html"]:
                   try:
                       ftp_upload(ftp, f"audit_dashboard/{page}", f"/{SITE_ROOT}/audit", page, label)
                   except Exception:
@@ -1208,3 +1211,13 @@ jobs:
           echo "torontoevent.net/audit:     $s3"
           s4=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/investments/all-dashboards.html" 2>/dev/null || echo "000")
           echo "findtorontoevents.ca/investments: $s4"
+
+          # Freshness content check for the primary public site (catches silent FTP partial failures)
+          echo "=== Freshness content check (findtorontoevents.ca/audit) ==="
+          banner=$(curl -sL --max-time 15 "https://findtorontoevents.ca/audit/" 2>/dev/null | grep -oE 'Static data updated [0-9-]+' | head -1 || echo "no-banner")
+          echo "Live banner: $banner"
+          if echo "$banner" | grep -qE '2026-05-(1[6-9]|2[0-9])'; then
+            echo "Freshness: OK (recent banner date)"
+          else
+            echo "::warning title=audit-deploy-stale::Live findtorontoevents.ca/audit still shows old banner: $banner (expected 2026-05-20 or later). FTP deploy likely partial or failed for the main site."
+          fi
