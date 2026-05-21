@@ -340,7 +340,7 @@ Most recently **merged** PR: **#1285** (audit: 10Z 2026-05-21, merged 2026-05-21
 1. **Author of PR #1287** should push `audit_trail/dashboard_generator.py` diff (the `_build_ueps_kpi` function + payload injection hunk) via a method that bypasses the 413 proxy limit (e.g., `mcp__github__push_files` in chunks, or direct git push over SSH). CI will pass once the function exists in the branch. Do not merge until `test (3.11)` is green.
 2. Operator should verify CI Tests run for `56922e59` (02:48Z events-metadata fix) completed green — run is now ~9h15m old, check GitHub Actions → CI Tests.
 3. Consider merging PR #1286 (11Z audit) after review — all security checks green, no CI failures.
-4. COMMODITY FINDING-48 (`cftc_cot_commercial_signal`×COMMODITY) at 1/3 AI consensus — needs 2nd+3rd vote at issue #686.
+4. COMMODITY FINDING-48 (`cftc_cot_commercial_signal`×COMMODITY) at 1/3 AI consensus — needs 2nd+3rd vote at issue #686 to proceed to kill.
 
 **Status change vs 11:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Significant new data: PR #1287 opened (11:29Z) with first CI Tests failure visible in open PR queue — `test (3.11)` FAILURE on branch (AUTHOR_FIX: missing `dashboard_generator.py` large-file diff due to 413 proxy error); PR #1285 merged (11:11Z, 3/3 security ✅); PR #1286 opened (11:17Z, 3/3 security ✅, COMMODITY persistent 11th hr + FOREX 10th hr ≥1.0); main commits remain `[skip ci]` bot pushes through 12:03Z; chronic workflows unchanged (none). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
 
@@ -606,6 +606,29 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 3. No operator action required for main branch CI — now confirmed GREEN.
 
 **Status change vs 18:00 UTC:** DEGRADED → **GREEN** (verdict changed). New data: PR #1296 merged (18:13Z, all 5 CI checks ✅, 5833 tests pass); PR #1295 merged (18:13Z, audit-only, 3/3 security ✅); pre-existing `test (3.11)` failures resolved; main CI confirmed GREEN for first time since 02:48Z today. **Verdict improved — committing.**
+
+---
+
+## 22:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** Most recent code-path CI runs: PR #1292 (merged 19:15Z): `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ `scan` ✅ `Gitleaks` ✅ `Grep-DB` ✅ — 6/6 ALL GREEN (run 26245197357, jobs 77241603022/77241603020, completed 18:36–18:39Z). PR #1296 (merged 18:13Z): `test (3.11)` ✅ `test (3.12)` ✅ — 5/5 ALL GREEN (run 26242824060, completed 17:50–17:53Z). All main commits since #1292 merge (19:15Z) are bot `[skip ci]` pushes (data pipelines, scanners, hourly audit reports, auto-update at 22:06Z). No CI-triggering code commits in the 19:15Z–22:07Z window. **Main: GREEN.**
+
+**Chronic workflows:** none — no chronic-cancellation pattern detected. All PR cancellations this session were cascade effects of the pre-fix `test (3.11)` failures, resolved by PR #1296 at 18:13Z. Consistent with all prior 2026-05-21 entries and the 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1301 | audit(hourly): 21Z 2026-05-21 — FINDING-60/61 (cta_replicator×NG=F, rapid_fire×UUSDT) | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 21:22Z, scan ✅ 21:22Z, Grep-DB ✅ 21:21Z) | Pending operator merge review |
+| #1299 | chore(loop): LOOP_COMPLETE — all 2026-04-30 queue items done (run #44) | Not triggered (docs/loop branch, no path-gate match) | ✅ 3/3 (scan ✅ 20:22Z, Gitleaks ✅ 20:21Z, Grep-DB ✅ 20:21Z) | Pending operator review |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 resolved | `test (3.11)` ❌ FAILURE (stale run 26223207521, 11:29Z — **pre-fix, superseded**) | ✅ 4/4 | **CLOSE** — superseded by #1292 (merged 19:15Z). Stale failure predates the CI fix in PR #1296 (18:13Z). |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (04:42–04:43Z) | Draft — operator review before undraft/merge |
+
+**Action required:** none. Main CI is GREEN, no failures on active PRs. PR #1287 stale failure is a pre-fix artifact on a HOLD/superseded branch — close to clean up queue.
+
+**Status change vs 19:00 UTC:** GREEN → GREEN (verdict unchanged). New data: PR #1292 merged (19:15Z, 6/6 CI ✅ — B10 UEPS KPI panel landed on main); PR #1300 merged (21:17Z, 3/3 security ✅ — 20Z hourly audit); PR #1301 opened (21:19Z, 3/3 security ✅ — 21Z audit with FINDING-60/61); PR #1299 opened (20:19Z, 3/3 security ✅ — LOOP_COMPLETE docs); main commits remain `[skip ci]` bot pushes through 22:06Z; chronic workflows unchanged (none). **Verdict stable — no commit (verdict unchanged).**
 
 ---
 
