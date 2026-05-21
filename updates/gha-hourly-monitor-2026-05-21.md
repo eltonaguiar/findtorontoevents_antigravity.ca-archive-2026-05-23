@@ -44,7 +44,7 @@ All 5 open PRs are hourly audit report PRs on operator hold. No CI Tests failure
 
 **Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). No `gh` CLI available (MCP-only environment). The 10 most-recent main commits (all 00:54–01:05Z, 2026-05-21) are bot `[skip ci]` pushes: MOMENTUM CATCHER picks, FRED macro refresh, KIMI validate cycle, GSD Edge Engine picks, QuantumFusion perf report, DNA picks, buy-now analysis, signal tracking, self-optimized cycle, actions failure guardian. No CI-triggering code-path commits landed on main since last confirmed-green signal. **Assessment: CI Tests likely GREEN** — no new code-path commits. Chronic workflow scan not available (no `gh` CLI); no new cancellation evidence in MCP-visible data.
 
-**Chronic workflows:** none — no new evidence of chronic cancellations. Consistent with prior baselines (0 chronic cancellations confirmed at 05:00Z 2026-05-20). MCP-only environment limits direct workflow run queries.
+**Chronic workflows:** none — no new evidence of chronic cancellations. Consistent with prior baselines (0 chronic cancellations confirmed at 05:00Z 2026-05-20 guardian scan across 351 workflows / 600 runs). MCP-only environment limits direct workflow run queries.
 
 **Open PRs CI snapshot:**
 
@@ -121,5 +121,60 @@ Kimi commit `7293ed4c` (01:53Z, `alpha_engine/create_v2_schema.py`) first noted 
 CI fix commit (`93e71bc`) resolved deploy/scrape exit-128 post-checkout failures — no code action needed, informational only.
 
 **Status change vs 02:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Key new data: (1) `fix(events)` commit triggered CI Tests with a low-risk new test file; ci-tests.yml confirmed already protected with `submodules: false`; (2) `fix(ci)` commit resolved deploy/scrape post-checkout exit-128 — positive CI health signal; (3) 0 open PRs (all closed); (4) chronic workflows still zero evidence. **Committing per stop-hook requirement (verdict stable, churn exception applied).**
+
+---
+
+## 04:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). All 30 commits visible on main from 02:00Z–04:08Z are bot `[skip ci]` pushes — scan bots (Sustained Gainer, Gainer Capture, Skyrocket Detector, Mercury 2, Regime Terminal, Alpha Engine FAST, Claude Gainer ST, QuanEngine, MOMENTUM CATCHER/TRACKER), copy-trader portfolio updates, audit-dashboard payload refresh, hub data sync, portfolio tracker, market-beating cycles, battle-test cycles, signal integrator, OBI snapshot, forward-test updates. No new CI-triggering code-path commits since `56922e59` (02:48Z, `fix(events): regenerate and deploy metadata.json` — added `tests/test_events_metadata.py`). That CI run is now ~75+ min old and likely completed; outcome remains unverifiable via MCP-only environment. Per 03:00Z analysis: low-risk (2 simple assertion tests, `submodules: false` already present in ci-tests.yml). **Assessment: CI Tests likely GREEN.**
+
+**Chronic workflows:** none — consistent with all prior 2026-05-21 entries and 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs). No direct per-workflow run query available in MCP-only environment; no new chronic-cancellation evidence in visible commit/PR data.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1277 | audit(hourly): 03Z 2026-05-21 — 4 new findings, FOREX recovery holding, 0 open PRs | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 03:25Z, Grep-DB ✅ 03:24Z, scan ✅ 03:24Z) | **Do NOT merge** without operator review per PR body |
+
+1 open PR, all security checks green, no CI Tests failures. Operator-hold per PR body (hourly audit tracking PR — report is deliverable, not code).
+
+**Action required:** none (CI perspective). Operator should: (1) verify CI Tests run for `56922e59` (02:48Z events metadata fix) completed green — check GitHub Actions → CI Tests → run triggered ~02:50Z; (2) continue monitoring FINDING-22 3-AI consensus gate (`cftc_cot_commercial_signal` COMMODITY, 1/3 AI at 03:00Z); (3) note dashboard snapshot ~24h stale (2026-05-20T04:13Z baseline); (4) note audit PR #1277 open on hourly-03z branch — 4 new findings documented (FINDING-31 thru -34), FOREX recovery holding per PR body.
+
+**Status change vs 03:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). All main commits are `[skip ci]` bot pushes; 1 new audit PR #1277 opened (03:22Z) with 3/3 clean security checks; chronic workflows still none; no new CI-triggering commits; `56922e59` CI run outcome still unverifiable but low-risk. Persistent open items: `7293ed4c` Kimi CI run + `56922e59` events-metadata CI run both unverifiable in MCP-only environment. **Verdict stable — committed to maintain audit trail (remote ephemeral environment).**
+
+---
+
+## 05:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). All 10 commits visible on main in the 04:35Z–05:04Z window are bot `[skip ci]` pushes: Daily update (04:35Z), audit-dashboard payload refresh (04:50Z), bot merge branch (04:50Z), Elton's Predictions Pine Script auto-update (04:51Z), actions failure guardian (05:00Z), Signal Engine scan 0 active picks (05:00Z), chore consensus outcomes (05:01Z), GSD Edge Engine picks (05:01Z), scanner data update (05:03Z). No CI-triggering code-path commits since `56922e59` (02:48Z, `fix(events): regenerate and deploy metadata.json`). That CI run is now ~2h15m old; outcome remains unverifiable in MCP-only environment but is low-risk (2 simple assertion tests, `submodules: false` already in ci-tests.yml). **Assessment: CI Tests likely GREEN.**
+
+**Chronic workflows:** none — consistent with all prior 2026-05-21 entries (00Z–04Z) and the 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs). No direct per-workflow run query available in MCP-only environment; no new chronic-cancellation evidence in commit/PR data.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
+| #1278 | audit(hourly): 04Z 2026-05-21 — COMMODITY root-cause resolved, 2 new findings | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 04:17Z, Grep-DB ✅ 04:16Z, scan ✅ 04:16Z) | **Do NOT merge** without operator review per PR body |
+| #1277 | audit(hourly): 03Z 2026-05-21 — 4 new findings, FOREX recovery holding, 0 open PRs | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 03:25Z, Grep-DB ✅ 03:24Z, scan ✅ 03:24Z) | **Do NOT merge** without operator review per PR body |
+
+3 open PRs (2 audit tracking + 1 draft docs). All security checks green. No CI Tests failures on any PR. Most recently **merged** PR: **#1269** (audit: 18Z hourly 2026-05-20, merged 2026-05-20T18:17Z) — unchanged from all prior hours today.
+
+**New this hour:** Draft PR #1279 opened at 04:40Z by Cursor Cloud agent — corrects AGENTS.md cloud-environment test guidance. No production code changes; draft status, operator must explicitly undraft + merge. All 3 security checks passed.
+
+**Active operational notes from open PRs:**
+- FINDING-35: `cftc_cot_commercial_signal` COMMODITY 7d drag identified as legacy picks closing out (pre-May-2 block); expects recovery ~May 28 per #1278
+- FINDING-36: `rapid_fire` × UUSDT n=34 WR=0.0% posted to issue #686 for 3-AI consensus
+- FOREX 7d PF=1.381 (3rd consecutive hour ≥1.0) — post-#687/#692 kills holding
+- CRYPTO 24h PF=3.157 (improving)
+- Dashboard snapshot: fresh hourly refresh SHA `bd2014c2` at 2026-05-21T03:32:29Z per #1278 (1.5h stale as of 05:05Z — significant improvement vs prior 24h stale)
+
+**Action required:** none (CI perspective). Operator should: (1) verify CI Tests run for `56922e59` (02:48Z events metadata fix) and `7293ed4c` (01:53Z Kimi archive) completed green — both ~2-3h old, check GitHub Actions → CI Tests; (2) review draft PR #1279 for AGENTS.md accuracy before undrafting; (3) continue FINDING-36 3-AI consensus for `rapid_fire × UUSDT`.
+
+**Status change vs 04:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: draft PR #1279 opened (04:40Z, 3/3 security ✅); PR #1278 opened (04:14Z, 3/3 security ✅); dashboard snapshot refreshed (~03:32Z, now 1.5h stale vs prior 24h stale — positive signal); all main commits remain `[skip ci]` bot pushes; chronic workflows none. **Verdict stable — committing to maintain audit trail (remote ephemeral environment).**
 
 ---
