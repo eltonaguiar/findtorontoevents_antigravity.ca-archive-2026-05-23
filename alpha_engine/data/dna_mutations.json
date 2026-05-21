@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-20T06:30:23.868637+00:00",
+  "generated_at": "2026-05-21T06:30:26.127506+00:00",
   "candidates": [
     {
       "strategy": "quan_engine_position",
@@ -31,10 +31,10 @@
     },
     {
       "strategy": "forex_carry_momentum",
-      "total_trades": 178,
-      "win_rate": 0.0506,
+      "total_trades": 179,
+      "win_rate": 0.0503,
       "avg_pnl_pct": -0.0044,
-      "total_pnl_pct": -0.7754
+      "total_pnl_pct": -0.782
     },
     {
       "strategy": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
@@ -87,10 +87,10 @@
     },
     {
       "strategy": "fx_smart_carry_trade_momentum",
-      "total_trades": 32,
-      "win_rate": 0.2188,
-      "avg_pnl_pct": -0.0022,
-      "total_pnl_pct": -0.0688
+      "total_trades": 35,
+      "win_rate": 0.2,
+      "avg_pnl_pct": -0.0027,
+      "total_pnl_pct": -0.0938
     },
     {
       "strategy": "ig_contrarian_sentiment",
@@ -191,19 +191,19 @@
     },
     {
       "strategy": "cot_positioning",
-      "total_trades": 140,
-      "win_rate": 0.75,
-      "avg_pnl_pct": 0.0267,
-      "avg_tp_dist": 0.051031,
-      "avg_sl_dist": 0.038034
+      "total_trades": 142,
+      "win_rate": 0.7394,
+      "avg_pnl_pct": 0.0255,
+      "avg_tp_dist": 0.051309,
+      "avg_sl_dist": 0.038246
     },
     {
       "strategy": "cftc_cot_commercial_signal",
-      "total_trades": 137,
-      "win_rate": 0.7153,
-      "avg_pnl_pct": 0.0255,
-      "avg_tp_dist": 0.049572,
-      "avg_sl_dist": 0.037179
+      "total_trades": 139,
+      "win_rate": 0.705,
+      "avg_pnl_pct": 0.0244,
+      "avg_tp_dist": 0.049876,
+      "avg_sl_dist": 0.037407
     },
     {
       "strategy": "macd_crossover",
@@ -40701,6 +40701,1348 @@
         "donor_tp_dist": 0.018927,
         "donor_sl_dist": 0.015141
       }
+    },
+    {
+      "parent": "quan_engine_position",
+      "type": "inverse",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_inverse_g42",
+      "created_at": "2026-05-21T06:30:26.120672+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 26,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "quan_engine_position",
+      "type": "tighter_stops",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_tight_g42",
+      "created_at": "2026-05-21T06:30:26.120690+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 26,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "quan_engine_position",
+      "type": "regime_gate",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_regime_g42",
+      "created_at": "2026-05-21T06:30:26.120718+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 26,
+      "params": {
+        "required_regime": "any",
+        "best_regime_wr": 0.0
+      }
+    },
+    {
+      "parent": "quan_engine_position",
+      "type": "crossover",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_position_mut_cross_g42",
+      "created_at": "2026-05-21T06:30:26.120723+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 26,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "cta_commodity_momentum_term",
+      "type": "inverse",
+      "generation": 6,
+      "status": "active",
+      "mutated_strategy_name": "cta_commodity_momentum_term_mut_inverse_g6",
+      "created_at": "2026-05-21T06:30:26.120850+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 11,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "cta_commodity_momentum_term",
+      "type": "tighter_stops",
+      "generation": 6,
+      "status": "active",
+      "mutated_strategy_name": "cta_commodity_momentum_term_mut_tight_g6",
+      "created_at": "2026-05-21T06:30:26.120854+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 11,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "cta_commodity_momentum_term",
+      "type": "regime_gate",
+      "generation": 6,
+      "status": "active",
+      "mutated_strategy_name": "cta_commodity_momentum_term_mut_regime_g6",
+      "created_at": "2026-05-21T06:30:26.120870+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 11,
+      "params": {
+        "required_regime": "any",
+        "best_regime_wr": 0.0
+      }
+    },
+    {
+      "parent": "cta_commodity_momentum_term",
+      "type": "crossover",
+      "generation": 6,
+      "status": "active",
+      "mutated_strategy_name": "cta_commodity_momentum_term_mut_cross_g6",
+      "created_at": "2026-05-21T06:30:26.120873+00:00",
+      "parent_wr": 0.0,
+      "parent_trades": 11,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "futures_momentum",
+      "type": "inverse",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "futures_momentum_mut_inverse_g20",
+      "created_at": "2026-05-21T06:30:26.120988+00:00",
+      "parent_wr": 0.0274,
+      "parent_trades": 219,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "futures_momentum",
+      "type": "tighter_stops",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "futures_momentum_mut_tight_g20",
+      "created_at": "2026-05-21T06:30:26.120991+00:00",
+      "parent_wr": 0.0274,
+      "parent_trades": 219,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "futures_momentum",
+      "type": "regime_gate",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "futures_momentum_mut_regime_g20",
+      "created_at": "2026-05-21T06:30:26.121105+00:00",
+      "parent_wr": 0.0274,
+      "parent_trades": 219,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.0274
+      }
+    },
+    {
+      "parent": "futures_momentum",
+      "type": "crossover",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "futures_momentum_mut_cross_g20",
+      "created_at": "2026-05-21T06:30:26.121109+00:00",
+      "parent_wr": 0.0274,
+      "parent_trades": 219,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ml_enhanced_INJUSDT_15m_D_ensemble_stack",
+      "type": "inverse",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_INJUSDT_15m_D_ensemble_stack_mut_inverse_g35",
+      "created_at": "2026-05-21T06:30:26.121236+00:00",
+      "parent_wr": 0.0385,
+      "parent_trades": 26,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ml_enhanced_INJUSDT_15m_D_ensemble_stack",
+      "type": "tighter_stops",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_INJUSDT_15m_D_ensemble_stack_mut_tight_g35",
+      "created_at": "2026-05-21T06:30:26.121240+00:00",
+      "parent_wr": 0.0385,
+      "parent_trades": 26,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ml_enhanced_INJUSDT_15m_D_ensemble_stack",
+      "type": "regime_gate",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_INJUSDT_15m_D_ensemble_stack_mut_regime_g35",
+      "created_at": "2026-05-21T06:30:26.121259+00:00",
+      "parent_wr": 0.0385,
+      "parent_trades": 26,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.0385
+      }
+    },
+    {
+      "parent": "ml_enhanced_INJUSDT_15m_D_ensemble_stack",
+      "type": "crossover",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_INJUSDT_15m_D_ensemble_stack_mut_cross_g35",
+      "created_at": "2026-05-21T06:30:26.121265+00:00",
+      "parent_wr": 0.0385,
+      "parent_trades": 26,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "forex_carry_momentum",
+      "type": "inverse",
+      "generation": 19,
+      "status": "active",
+      "mutated_strategy_name": "forex_carry_momentum_mut_inverse_g19",
+      "created_at": "2026-05-21T06:30:26.121380+00:00",
+      "parent_wr": 0.0503,
+      "parent_trades": 179,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "forex_carry_momentum",
+      "type": "tighter_stops",
+      "generation": 19,
+      "status": "active",
+      "mutated_strategy_name": "forex_carry_momentum_mut_tight_g19",
+      "created_at": "2026-05-21T06:30:26.121383+00:00",
+      "parent_wr": 0.0503,
+      "parent_trades": 179,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "forex_carry_momentum",
+      "type": "regime_gate",
+      "generation": 19,
+      "status": "active",
+      "mutated_strategy_name": "forex_carry_momentum_mut_regime_g19",
+      "created_at": "2026-05-21T06:30:26.121479+00:00",
+      "parent_wr": 0.0503,
+      "parent_trades": 179,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.0503
+      }
+    },
+    {
+      "parent": "forex_carry_momentum",
+      "type": "crossover",
+      "generation": 19,
+      "status": "active",
+      "mutated_strategy_name": "forex_carry_momentum_mut_cross_g19",
+      "created_at": "2026-05-21T06:30:26.121486+00:00",
+      "parent_wr": 0.0503,
+      "parent_trades": 179,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "type": "inverse",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_TRXUSDT_1d_B_lightgbm_mut_inverse_g35",
+      "created_at": "2026-05-21T06:30:26.121614+00:00",
+      "parent_wr": 0.1154,
+      "parent_trades": 26,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "type": "tighter_stops",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_TRXUSDT_1d_B_lightgbm_mut_tight_g35",
+      "created_at": "2026-05-21T06:30:26.121618+00:00",
+      "parent_wr": 0.1154,
+      "parent_trades": 26,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "type": "regime_gate",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_TRXUSDT_1d_B_lightgbm_mut_regime_g35",
+      "created_at": "2026-05-21T06:30:26.121636+00:00",
+      "parent_wr": 0.1154,
+      "parent_trades": 26,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1154
+      }
+    },
+    {
+      "parent": "ml_enhanced_TRXUSDT_1d_B_lightgbm",
+      "type": "crossover",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_TRXUSDT_1d_B_lightgbm_mut_cross_g35",
+      "created_at": "2026-05-21T06:30:26.121642+00:00",
+      "parent_wr": 0.1154,
+      "parent_trades": 26,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "stochrsi_macd_combo",
+      "type": "inverse",
+      "generation": 36,
+      "status": "active",
+      "mutated_strategy_name": "stochrsi_macd_combo_mut_inverse_g36",
+      "created_at": "2026-05-21T06:30:26.121778+00:00",
+      "parent_wr": 0.1176,
+      "parent_trades": 17,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "stochrsi_macd_combo",
+      "type": "tighter_stops",
+      "generation": 36,
+      "status": "active",
+      "mutated_strategy_name": "stochrsi_macd_combo_mut_tight_g36",
+      "created_at": "2026-05-21T06:30:26.121782+00:00",
+      "parent_wr": 0.1176,
+      "parent_trades": 17,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "stochrsi_macd_combo",
+      "type": "regime_gate",
+      "generation": 36,
+      "status": "active",
+      "mutated_strategy_name": "stochrsi_macd_combo_mut_regime_g36",
+      "created_at": "2026-05-21T06:30:26.121795+00:00",
+      "parent_wr": 0.1176,
+      "parent_trades": 17,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1176
+      }
+    },
+    {
+      "parent": "stochrsi_macd_combo",
+      "type": "crossover",
+      "generation": 36,
+      "status": "active",
+      "mutated_strategy_name": "stochrsi_macd_combo_mut_cross_g36",
+      "created_at": "2026-05-21T06:30:26.121798+00:00",
+      "parent_wr": 0.1176,
+      "parent_trades": 17,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "forex_rsi2_mean_reversion",
+      "type": "inverse",
+      "generation": 21,
+      "status": "active",
+      "mutated_strategy_name": "forex_rsi2_mean_reversion_mut_inverse_g21",
+      "created_at": "2026-05-21T06:30:26.121911+00:00",
+      "parent_wr": 0.1565,
+      "parent_trades": 147,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "forex_rsi2_mean_reversion",
+      "type": "tighter_stops",
+      "generation": 21,
+      "status": "active",
+      "mutated_strategy_name": "forex_rsi2_mean_reversion_mut_tight_g21",
+      "created_at": "2026-05-21T06:30:26.121913+00:00",
+      "parent_wr": 0.1565,
+      "parent_trades": 147,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "forex_rsi2_mean_reversion",
+      "type": "regime_gate",
+      "generation": 21,
+      "status": "active",
+      "mutated_strategy_name": "forex_rsi2_mean_reversion_mut_regime_g21",
+      "created_at": "2026-05-21T06:30:26.121997+00:00",
+      "parent_wr": 0.1565,
+      "parent_trades": 147,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1565
+      }
+    },
+    {
+      "parent": "forex_rsi2_mean_reversion",
+      "type": "crossover",
+      "generation": 21,
+      "status": "active",
+      "mutated_strategy_name": "forex_rsi2_mean_reversion_mut_cross_g21",
+      "created_at": "2026-05-21T06:30:26.122000+00:00",
+      "parent_wr": 0.1565,
+      "parent_trades": 147,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "volume_spike_breakout",
+      "type": "inverse",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "volume_spike_breakout_mut_inverse_g42",
+      "created_at": "2026-05-21T06:30:26.122129+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 78,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "volume_spike_breakout",
+      "type": "tighter_stops",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "volume_spike_breakout_mut_tight_g42",
+      "created_at": "2026-05-21T06:30:26.122132+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 78,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "volume_spike_breakout",
+      "type": "regime_gate",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "volume_spike_breakout_mut_regime_g42",
+      "created_at": "2026-05-21T06:30:26.122174+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 78,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1667
+      }
+    },
+    {
+      "parent": "volume_spike_breakout",
+      "type": "crossover",
+      "generation": 42,
+      "status": "active",
+      "mutated_strategy_name": "volume_spike_breakout_mut_cross_g42",
+      "created_at": "2026-05-21T06:30:26.122177+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 78,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "type": "inverse",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack_mut_inverse_g35",
+      "created_at": "2026-05-21T06:30:26.122302+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "type": "tighter_stops",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack_mut_tight_g35",
+      "created_at": "2026-05-21T06:30:26.122305+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "type": "regime_gate",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack_mut_regime_g35",
+      "created_at": "2026-05-21T06:30:26.122317+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1667
+      }
+    },
+    {
+      "parent": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack",
+      "type": "crossover",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_BTCUSDT_15m_D_ensemble_stack_mut_cross_g35",
+      "created_at": "2026-05-21T06:30:26.122319+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "type": "inverse",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack_mut_inverse_g35",
+      "created_at": "2026-05-21T06:30:26.122448+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "type": "tighter_stops",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack_mut_tight_g35",
+      "created_at": "2026-05-21T06:30:26.122451+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "type": "regime_gate",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack_mut_regime_g35",
+      "created_at": "2026-05-21T06:30:26.122461+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1667
+      }
+    },
+    {
+      "parent": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack",
+      "type": "crossover",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_ADAUSDT_15m_D_ensemble_stack_mut_cross_g35",
+      "created_at": "2026-05-21T06:30:26.122464+00:00",
+      "parent_wr": 0.1667,
+      "parent_trades": 12,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "myfxbook_retail_contrarian",
+      "type": "inverse",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "myfxbook_retail_contrarian_mut_inverse_g20",
+      "created_at": "2026-05-21T06:30:26.122583+00:00",
+      "parent_wr": 0.1739,
+      "parent_trades": 138,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "myfxbook_retail_contrarian",
+      "type": "tighter_stops",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "myfxbook_retail_contrarian_mut_tight_g20",
+      "created_at": "2026-05-21T06:30:26.122587+00:00",
+      "parent_wr": 0.1739,
+      "parent_trades": 138,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "myfxbook_retail_contrarian",
+      "type": "regime_gate",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "myfxbook_retail_contrarian_mut_regime_g20",
+      "created_at": "2026-05-21T06:30:26.122667+00:00",
+      "parent_wr": 0.1739,
+      "parent_trades": 138,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.1739
+      }
+    },
+    {
+      "parent": "myfxbook_retail_contrarian",
+      "type": "crossover",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "myfxbook_retail_contrarian_mut_cross_g20",
+      "created_at": "2026-05-21T06:30:26.122670+00:00",
+      "parent_wr": 0.1739,
+      "parent_trades": 138,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "fx_smart_carry_trade_momentum",
+      "type": "inverse",
+      "generation": 15,
+      "status": "active",
+      "mutated_strategy_name": "fx_smart_carry_trade_momentum_mut_inverse_g15",
+      "created_at": "2026-05-21T06:30:26.122793+00:00",
+      "parent_wr": 0.2,
+      "parent_trades": 35,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "fx_smart_carry_trade_momentum",
+      "type": "tighter_stops",
+      "generation": 15,
+      "status": "active",
+      "mutated_strategy_name": "fx_smart_carry_trade_momentum_mut_tight_g15",
+      "created_at": "2026-05-21T06:30:26.122797+00:00",
+      "parent_wr": 0.2,
+      "parent_trades": 35,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "fx_smart_carry_trade_momentum",
+      "type": "regime_gate",
+      "generation": 15,
+      "status": "active",
+      "mutated_strategy_name": "fx_smart_carry_trade_momentum_mut_regime_g15",
+      "created_at": "2026-05-21T06:30:26.122818+00:00",
+      "parent_wr": 0.2,
+      "parent_trades": 35,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2
+      }
+    },
+    {
+      "parent": "fx_smart_carry_trade_momentum",
+      "type": "crossover",
+      "generation": 15,
+      "status": "active",
+      "mutated_strategy_name": "fx_smart_carry_trade_momentum_mut_cross_g15",
+      "created_at": "2026-05-21T06:30:26.122821+00:00",
+      "parent_wr": 0.2,
+      "parent_trades": 35,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ig_contrarian_sentiment",
+      "type": "inverse",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "ig_contrarian_sentiment_mut_inverse_g20",
+      "created_at": "2026-05-21T06:30:26.122934+00:00",
+      "parent_wr": 0.2636,
+      "parent_trades": 258,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ig_contrarian_sentiment",
+      "type": "tighter_stops",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "ig_contrarian_sentiment_mut_tight_g20",
+      "created_at": "2026-05-21T06:30:26.122937+00:00",
+      "parent_wr": 0.2636,
+      "parent_trades": 258,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ig_contrarian_sentiment",
+      "type": "regime_gate",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "ig_contrarian_sentiment_mut_regime_g20",
+      "created_at": "2026-05-21T06:30:26.123074+00:00",
+      "parent_wr": 0.2636,
+      "parent_trades": 258,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2636
+      }
+    },
+    {
+      "parent": "ig_contrarian_sentiment",
+      "type": "crossover",
+      "generation": 20,
+      "status": "active",
+      "mutated_strategy_name": "ig_contrarian_sentiment_mut_cross_g20",
+      "created_at": "2026-05-21T06:30:26.123081+00:00",
+      "parent_wr": 0.2636,
+      "parent_trades": 258,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "quan_engine_swing",
+      "type": "inverse",
+      "generation": 43,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_swing_mut_inverse_g43",
+      "created_at": "2026-05-21T06:30:26.123211+00:00",
+      "parent_wr": 0.2752,
+      "parent_trades": 109,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "quan_engine_swing",
+      "type": "tighter_stops",
+      "generation": 43,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_swing_mut_tight_g43",
+      "created_at": "2026-05-21T06:30:26.123214+00:00",
+      "parent_wr": 0.2752,
+      "parent_trades": 109,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "quan_engine_swing",
+      "type": "regime_gate",
+      "generation": 43,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_swing_mut_regime_g43",
+      "created_at": "2026-05-21T06:30:26.123280+00:00",
+      "parent_wr": 0.2752,
+      "parent_trades": 109,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2752
+      }
+    },
+    {
+      "parent": "quan_engine_swing",
+      "type": "crossover",
+      "generation": 43,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_swing_mut_cross_g43",
+      "created_at": "2026-05-21T06:30:26.123283+00:00",
+      "parent_wr": 0.2752,
+      "parent_trades": 109,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "rsi_bounce",
+      "type": "inverse",
+      "generation": 29,
+      "status": "active",
+      "mutated_strategy_name": "rsi_bounce_mut_inverse_g29",
+      "created_at": "2026-05-21T06:30:26.123402+00:00",
+      "parent_wr": 0.28,
+      "parent_trades": 25,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "rsi_bounce",
+      "type": "tighter_stops",
+      "generation": 29,
+      "status": "active",
+      "mutated_strategy_name": "rsi_bounce_mut_tight_g29",
+      "created_at": "2026-05-21T06:30:26.123406+00:00",
+      "parent_wr": 0.28,
+      "parent_trades": 25,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "rsi_bounce",
+      "type": "regime_gate",
+      "generation": 29,
+      "status": "active",
+      "mutated_strategy_name": "rsi_bounce_mut_regime_g29",
+      "created_at": "2026-05-21T06:30:26.123424+00:00",
+      "parent_wr": 0.28,
+      "parent_trades": 25,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.28
+      }
+    },
+    {
+      "parent": "rsi_bounce",
+      "type": "crossover",
+      "generation": 29,
+      "status": "active",
+      "mutated_strategy_name": "rsi_bounce_mut_cross_g29",
+      "created_at": "2026-05-21T06:30:26.123428+00:00",
+      "parent_wr": 0.28,
+      "parent_trades": 25,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "inverse",
+      "generation": 50,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_inverse_g50",
+      "created_at": "2026-05-21T06:30:26.123563+00:00",
+      "parent_wr": 0.2995,
+      "parent_trades": 5293,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "tighter_stops",
+      "generation": 50,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_tight_g50",
+      "created_at": "2026-05-21T06:30:26.123567+00:00",
+      "parent_wr": 0.2995,
+      "parent_trades": 5293,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "regime_gate",
+      "generation": 50,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_regime_g50",
+      "created_at": "2026-05-21T06:30:26.126547+00:00",
+      "parent_wr": 0.2995,
+      "parent_trades": 5293,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.2995
+      }
+    },
+    {
+      "parent": "quan_engine_scalp",
+      "type": "crossover",
+      "generation": 50,
+      "status": "active",
+      "mutated_strategy_name": "quan_engine_scalp_mut_cross_g50",
+      "created_at": "2026-05-21T06:30:26.126552+00:00",
+      "parent_wr": 0.2995,
+      "parent_trades": 5293,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+      "type": "inverse",
+      "generation": 24,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_APEUSDT_1d_D_ensemble_stack_mut_inverse_g24",
+      "created_at": "2026-05-21T06:30:26.126671+00:00",
+      "parent_wr": 0.3333,
+      "parent_trades": 30,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+      "type": "tighter_stops",
+      "generation": 24,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_APEUSDT_1d_D_ensemble_stack_mut_tight_g24",
+      "created_at": "2026-05-21T06:30:26.126674+00:00",
+      "parent_wr": 0.3333,
+      "parent_trades": 30,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+      "type": "regime_gate",
+      "generation": 24,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_APEUSDT_1d_D_ensemble_stack_mut_regime_g24",
+      "created_at": "2026-05-21T06:30:26.126696+00:00",
+      "parent_wr": 0.3333,
+      "parent_trades": 30,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.3333
+      }
+    },
+    {
+      "parent": "ml_enhanced_APEUSDT_1d_D_ensemble_stack",
+      "type": "crossover",
+      "generation": 24,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_APEUSDT_1d_D_ensemble_stack_mut_cross_g24",
+      "created_at": "2026-05-21T06:30:26.126700+00:00",
+      "parent_wr": 0.3333,
+      "parent_trades": 30,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "macd_rsi_confluence",
+      "type": "inverse",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "macd_rsi_confluence_mut_inverse_g34",
+      "created_at": "2026-05-21T06:30:26.126837+00:00",
+      "parent_wr": 0.3636,
+      "parent_trades": 66,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "macd_rsi_confluence",
+      "type": "tighter_stops",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "macd_rsi_confluence_mut_tight_g34",
+      "created_at": "2026-05-21T06:30:26.126844+00:00",
+      "parent_wr": 0.3636,
+      "parent_trades": 66,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "macd_rsi_confluence",
+      "type": "regime_gate",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "macd_rsi_confluence_mut_regime_g34",
+      "created_at": "2026-05-21T06:30:26.126876+00:00",
+      "parent_wr": 0.3636,
+      "parent_trades": 66,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.3636
+      }
+    },
+    {
+      "parent": "macd_rsi_confluence",
+      "type": "crossover",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "macd_rsi_confluence_mut_cross_g34",
+      "created_at": "2026-05-21T06:30:26.126879+00:00",
+      "parent_wr": 0.3636,
+      "parent_trades": 66,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+      "type": "inverse",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_JTOUSDT_1d_B_lightgbm_mut_inverse_g34",
+      "created_at": "2026-05-21T06:30:26.127003+00:00",
+      "parent_wr": 0.3667,
+      "parent_trades": 30,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+      "type": "tighter_stops",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_JTOUSDT_1d_B_lightgbm_mut_tight_g34",
+      "created_at": "2026-05-21T06:30:26.127007+00:00",
+      "parent_wr": 0.3667,
+      "parent_trades": 30,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+      "type": "regime_gate",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_JTOUSDT_1d_B_lightgbm_mut_regime_g34",
+      "created_at": "2026-05-21T06:30:26.127030+00:00",
+      "parent_wr": 0.3667,
+      "parent_trades": 30,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.3667
+      }
+    },
+    {
+      "parent": "ml_enhanced_JTOUSDT_1d_B_lightgbm",
+      "type": "crossover",
+      "generation": 34,
+      "status": "active",
+      "mutated_strategy_name": "ml_enhanced_JTOUSDT_1d_B_lightgbm_mut_cross_g34",
+      "created_at": "2026-05-21T06:30:26.127033+00:00",
+      "parent_wr": 0.3667,
+      "parent_trades": 30,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "combined_confidence",
+      "type": "inverse",
+      "generation": 13,
+      "status": "active",
+      "mutated_strategy_name": "combined_confidence_mut_inverse_g13",
+      "created_at": "2026-05-21T06:30:26.127146+00:00",
+      "parent_wr": 0.375,
+      "parent_trades": 24,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "combined_confidence",
+      "type": "tighter_stops",
+      "generation": 13,
+      "status": "active",
+      "mutated_strategy_name": "combined_confidence_mut_tight_g13",
+      "created_at": "2026-05-21T06:30:26.127150+00:00",
+      "parent_wr": 0.375,
+      "parent_trades": 24,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "combined_confidence",
+      "type": "regime_gate",
+      "generation": 13,
+      "status": "active",
+      "mutated_strategy_name": "combined_confidence_mut_regime_g13",
+      "created_at": "2026-05-21T06:30:26.127171+00:00",
+      "parent_wr": 0.375,
+      "parent_trades": 24,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.375
+      }
+    },
+    {
+      "parent": "combined_confidence",
+      "type": "crossover",
+      "generation": 13,
+      "status": "active",
+      "mutated_strategy_name": "combined_confidence_mut_cross_g13",
+      "created_at": "2026-05-21T06:30:26.127177+00:00",
+      "parent_wr": 0.375,
+      "parent_trades": 24,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "inverse",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_inverse_g35",
+      "created_at": "2026-05-21T06:30:26.127315+00:00",
+      "parent_wr": 0.3761,
+      "parent_trades": 468,
+      "params": {
+        "flip": true,
+        "tp_mult": 1.0,
+        "sl_mult": 1.0
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "tighter_stops",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_tight_g35",
+      "created_at": "2026-05-21T06:30:26.127320+00:00",
+      "parent_wr": 0.3761,
+      "parent_trades": 468,
+      "params": {
+        "flip": false,
+        "tp_mult": 0.6,
+        "sl_mult": 0.6
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "regime_gate",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_regime_g35",
+      "created_at": "2026-05-21T06:30:26.127488+00:00",
+      "parent_wr": 0.3761,
+      "parent_trades": 468,
+      "params": {
+        "required_regime": "unknown",
+        "best_regime_wr": 0.3761
+      }
+    },
+    {
+      "parent": "unknown",
+      "type": "crossover",
+      "generation": 35,
+      "status": "active",
+      "mutated_strategy_name": "unknown_mut_cross_g35",
+      "created_at": "2026-05-21T06:30:26.127495+00:00",
+      "parent_wr": 0.3761,
+      "parent_trades": 468,
+      "params": {
+        "flip": true,
+        "donor": "ml_enhanced_DYDXUSDT_15m_D_ensemble_stack",
+        "donor_wr": 0.9677,
+        "donor_tp_dist": 0.018927,
+        "donor_sl_dist": 0.015141
+      }
     }
   ],
   "promoted": [],
@@ -40709,9 +42051,9 @@
     "total_candidates": 22,
     "total_donors": 14,
     "new_mutations_created": 88,
-    "total_active_mutations": 2653,
+    "total_active_mutations": 2741,
     "total_promoted": 0,
     "total_killed": 0
   },
-  "evaluated_at": "2026-05-20T06:30:24.162086+00:00"
+  "evaluated_at": "2026-05-21T06:30:26.438212+00:00"
 }
