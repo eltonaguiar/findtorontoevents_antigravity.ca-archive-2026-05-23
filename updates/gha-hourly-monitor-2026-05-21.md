@@ -70,3 +70,30 @@ All 6 open PRs are hourly audit report PRs on operator hold. No CI Tests failure
 **Status change vs 00:00 UTC:** DEGRADED → DEGRADED (verdict unchanged — 1 new audit PR #1275 opened with 3/3 clean security checks; all main commits remain [skip ci] bot pushes; no new chronic cancellations; operational notes unchanged). **No commit — verdict stable.**
 
 ---
+
+## 02:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). **NEW at 01:53Z: Hermes Agent committed `alpha_engine/create_v2_schema.py` directly to main (commit `7293ed4c`, "research(kimi): archive 18k-line Kimi multi-strategy fleet") — this IS the first CI-triggering code-path commit since the prior guardian baseline.** CI Tests would have fired on this push at ~01:55–02:05Z. Outcome cannot be confirmed in MCP-only environment (no direct workflow-run query available). Per PR check-run history: last CI Tests run with a verifiable result was **PR #1247** (`feat(ai): model grill`, merged 2026-05-19T12:31Z) — `test (3.11)` ❌ FAILURE, `test (3.12)` CANCELLED — **merged despite failure**. Prior clean run: PR #1232 (`feat(gates): direction-conflict reconciler`, merged 2026-05-18T05:08Z) — `test (3.11)` ✅, `test (3.12)` ✅. All `alpha_engine/` bot commits between PR #1247 and the Kimi commit carried `[skip ci]` and did not trigger CI Tests — the Kimi commit is the first new CI trigger since PR #1247's failure.
+
+**Chronic workflows:** none — no new evidence. Consistent with prior baselines (0 chronic cancellations at 05:00Z 2026-05-20 guardian scan across 351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1275 | audit: 00Z — 19.9h stale snap, FINDING-22 7th hr, 0 new kills | Not triggered (audit branch) | ✅ 3/3 (00:19–00:22Z) | Operator hold |
+| #1274 | audit: 23Z — 18.9h stale snap, FINDING-41 7d recovery | Not triggered (audit branch) | ✅ 3/3 (23:16–23:20Z) | Operator hold |
+| #1273 | audit: 22Z — 18h stale snap, FINDING-41 stocks_rsi2_pullback 30d | Not triggered (audit branch) | ✅ 3/3 (22:21–22:24Z) | Operator hold |
+| #1272 | audit: 21Z — dashboard 17h stale, metrics stable | Not triggered (audit branch) | ✅ 3/3 (21:19–21:22Z) | Operator hold |
+| #1271 | audit: 20Z — EQUITY recovery, COMMODITY bypass watch, FINDING-40 | Not triggered (audit branch) | ✅ 3/3 (20:18–20:22Z) | Operator hold |
+| #1270 | audit: 19Z — P1 multi_asset_copytrader bypass + FOREX recovery | Not triggered (audit branch) | ✅ 3/3 (19:19–19:22Z) | Operator hold |
+
+All 6 open PRs are hourly audit report PRs on operator hold. No CI Tests failures on any open PR. Most recently merged PR: **#1269** (audit 18Z 2026-05-20, merged 2026-05-20T18:17Z) — unchanged from 01:00Z.
+
+**Action required:** Operator should verify the Kimi commit CI Tests run for `alpha_engine/create_v2_schema.py` (Hermes Agent push `7293ed4c`, 01:53Z) completed successfully — check GitHub Actions → CI Tests → most recent run. If it failed: the new file is flagged in the commit message as "reference only / DO NOT deploy without audit," so rollback or fix may be needed.
+
+**Status change vs 01:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Significant new data: Kimi commit `7293ed4c` at 01:53Z is the first CI-triggering code-path push to main since the guardian baseline — the first real CI trigger since PR #1247's failure (2026-05-19). Outcome unverifiable in MCP-only environment. Chronic workflow list unchanged (none). All 6 open PR security checks green. **No commit — verdict stable.**
+
+---
