@@ -35,8 +35,9 @@ Integration (example)
 
 Target:  Eliminate fluke winners via rigorous statistical controls.
 
-Author: Alpha Engine Team
-Date: 2026-05-20
+Author: Alpha Engine Team (ported from Kimi research bundle)
+Date: 2026-05-21 (port)
+Originally: 2026-05-20
 ================================================================================
 """
 from __future__ import annotations
@@ -64,10 +65,68 @@ from typing import (
 import numpy as np
 import pandas as pd
 from numpy.random import default_rng
-from scipy import stats
-from scipy.cluster.hierarchy import fcluster, linkage
-from scipy.spatial.distance import squareform
-from sklearn.covariance import LedoitWolf
+
+# Lazy imports for heavy deps (scipy, sklearn) — core classes work with just numpy
+_scipy_stats: Any = None
+_scipy_cluster: Any = None
+_scipy_spatial: Any = None
+_sklearn_cov: Any = None
+
+
+def _ensure_scipy_stats():
+    global _scipy_stats
+    if _scipy_stats is None:
+        try:
+            import scipy.stats as s
+            _scipy_stats = s
+        except ImportError:
+            raise ImportError(
+                "scipy is required for statistical tests. "
+                "Install: pip install scipy"
+            )
+    return _scipy_stats
+
+
+def _ensure_scipy_cluster():
+    global _scipy_cluster
+    if _scipy_cluster is None:
+        try:
+            from scipy.cluster import hierarchy as h
+            _scipy_cluster = h
+        except ImportError:
+            raise ImportError(
+                "scipy.cluster is required for ensemble clustering. "
+                "Install: pip install scipy"
+            )
+    return _scipy_cluster
+
+
+def _ensure_scipy_spatial():
+    global _scipy_spatial
+    if _scipy_spatial is None:
+        try:
+            from scipy.spatial import distance as d
+            _scipy_spatial = d
+        except ImportError:
+            raise ImportError(
+                "scipy.spatial is required for ensemble clustering. "
+                "Install: pip install scipy"
+            )
+    return _scipy_spatial
+
+
+def _ensure_sklearn_cov():
+    global _sklearn_cov
+    if _sklearn_cov is None:
+        try:
+            from sklearn.covariance import LedoitWolf as L
+            _sklearn_cov = L
+        except ImportError:
+            raise ImportError(
+                "scikit-learn is required for covariance shrinkage (LedoitWolf). "
+                "Install: pip install scikit-learn"
+            )
+    return _sklearn_cov
 
 logger = logging.getLogger("statistical_validation_framework")
 
@@ -431,8 +490,9 @@ class StrategyBacktest:
         else:
             hit_rate = avg_win = avg_loss = profit_factor = expectancy = 0.0
 
-        # t-test p-value
-        t_stat, p_val = stats.ttest_1samp(strategy_returns, 0)
+        # t-test p-value (lazy import scipy.stats)
+        _stats = _ensure_scipy_stats()
+        t_stat, p_val = _stats.ttest_1samp(strategy_returns, 0)
         p_val = float(p_val) if np.isfinite(p_val) else 1.0
 
         return BacktestResult(
@@ -817,18 +877,21 @@ class EnsembleConstructor:
         np.fill_diagonal(dist.values, 0)
         # Ensure it's a valid distance matrix
         dist = np.clip(dist, 0, 1)
-        condensed = squareform(dist.values, checks=False)
-        Z = linkage(condensed, method="ward")
+        _spatial = _ensure_scipy_spatial()
+        condensed = _spatial.squareform(dist.values, checks=False)
+        _clust = _ensure_scipy_cluster()
+        Z = _clust.linkage(condensed, method="ward")
         n_clust = min(n_clusters, corr_matrix.shape[0])
-        labels = fcluster(Z, n_clust, criterion="maxclust")
+        labels = _clust.fcluster(Z, n_clust, criterion="maxclust")
         return {col: int(label) for col, label in zip(corr_matrix.columns, labels)}
 
     def _risk_parity_weights(self, cov_matrix: pd.DataFrame) -> pd.Series:
         """Inverse-volatility weights with risk-parity constraint."""
         if cov_matrix.empty:
             return pd.Series()
-        # Use Ledoit-Wolf shrinkage for stability
+        # Use Ledoit-Wolf shrinkage for stability (lazy import sklearn)
         try:
+            LedoitWolf = _ensure_sklearn_cov()
             lw = LedoitWolf().fit(cov_matrix.values)
             shrunk_cov = pd.DataFrame(lw.covariance_, index=cov_matrix.index, columns=cov_matrix.columns)
         except Exception:
