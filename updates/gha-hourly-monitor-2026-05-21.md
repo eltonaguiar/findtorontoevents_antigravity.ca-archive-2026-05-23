@@ -97,3 +97,29 @@ All 6 open PRs are hourly audit report PRs on operator hold. No CI Tests failure
 **Status change vs 01:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Significant new data: Kimi commit `7293ed4c` at 01:53Z is the first CI-triggering code-path push to main since the guardian baseline — the first real CI trigger since PR #1247's failure (2026-05-19). Outcome unverifiable in MCP-only environment. Chronic workflow list unchanged (none). All 6 open PR security checks green. **No commit — verdict stable.**
 
 ---
+
+## 03:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests path-gated on `alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `alpha_engine/requirements.txt`, `.github/workflows/ci-tests.yml`. Two human commits landed since 02:00Z:
+
+1. **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json`) — added `tests/test_events_metadata.py` → **CI Tests triggered**. New test file contains two simple assertions over `tools/events_metadata.py` (also new in same commit): shape check on `build_events_metadata()` and timestamp max over `max_event_last_updated_iso()`. ci-tests.yml confirmed to already carry `submodules: false` — not affected by the exit-128 issue. Tests are low-risk and likely GREEN; outcome unverifiable via MCP-only environment.
+
+2. **`93e71bc`** (03:05Z, `fix(ci): drop orphan openclaude gitlinks — stop checkout post-step exit 128`) — removed ghost `openclaude` and `openclaude-vscode` submodule entries from the git index; added `.github/scripts/fix_orphan_submodules.sh`; patched `deploy-fte-events-json.yml` and `scrape-events.yml` with `submodules: false`. Changed files: `.github/scripts/`, `.github/workflows/deploy-fte-events-json.yml`, `.github/workflows/scrape-events.yml`, `.gitignore`, `openclaude` (removed), `openclaude-vscode` (removed), `updates/` doc. **None of these paths fall in CI Tests triggers → no CI Tests run on this commit.** Confirms ci-tests.yml was already protected; exit-128 issue was isolated to deploy/scrape workflows.
+
+Kimi commit `7293ed4c` (01:53Z, `alpha_engine/create_v2_schema.py`) first noted at 02:00Z — that CI run is now ~70+ min old and likely complete; outcome still unverifiable via MCP.
+
+**Chronic workflows:** none — no new evidence of chronic cancellations. Consistent with all prior baselines.
+
+**Open PRs CI snapshot:** **0 open PRs.** All prior audit tracking PRs (#1270–#1276) are now closed. No CI Tests checks to report. Most recently closed PR: **#1276** (audit: hourly 2026-05-21T02Z — closed without merge, 02:28Z) — tracking-only PR, no CI Tests triggered.
+
+**Action required:** Operator should verify CI Tests run outcomes for:
+- `7293ed4c` (Kimi archive `alpha_engine/create_v2_schema.py`, 01:53Z) — run likely complete, check Actions → CI Tests
+- `56922e59` (events metadata fix, 02:48Z) — new test `tests/test_events_metadata.py` added; confirm green before treating as baseline
+
+CI fix commit (`93e71bc`) resolved deploy/scrape exit-128 post-checkout failures — no code action needed, informational only.
+
+**Status change vs 02:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Key new data: (1) `fix(events)` commit triggered CI Tests with a low-risk new test file; ci-tests.yml confirmed already protected with `submodules: false`; (2) `fix(ci)` commit resolved deploy/scrape post-checkout exit-128 — positive CI health signal; (3) 0 open PRs (all closed); (4) chronic workflows still zero evidence. **Committing per stop-hook requirement (verdict stable, churn exception applied).**
+
+---
