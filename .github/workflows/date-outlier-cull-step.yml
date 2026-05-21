@@ -1,0 +1,43 @@
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from datetime import datetime, timedelta
+
+          MIN_DATE = datetime(2020, 1, 1)
+          MAX_DATE = datetime.now() + timedelta(days=730)
+
+          def is_valid_date(d: str) -> bool:
+              try:
+                  dt = datetime.strptime(d[:10], "%Y-%m-%d")
+                  return MIN_DATE <= dt <= MAX_DATE
+              except (ValueError, IndexError):
+                  return True
+
+          for path in ("events.json", "next/events.json"):
+              p = Path(path)
+              data = json.loads(p.read_text(encoding="utf-8"))
+              events = data if isinstance(data, list) else data.get("events", [])
+              before = len(events)
+              culled = []
+              kept = []
+              for e in events:
+                  d = e.get("date", "")
+                  if d and not is_valid_date(d):
+                      culled.append((e.get("title", d), d))
+                  else:
+                      kept.append(e)
+              if culled:
+                  for title, d in culled[:30]:
+                      print(f"  CULLED: {d} - {title}")
+                  if len(culled) > 30:
+                      print(f"  ... and {len(culled) - 30} more")
+                  if isinstance(data, dict):
+                      data["events"] = kept
+                  else:
+                      data = kept
+                  p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                  print(f"  {path}: {before} -> {len(kept)} events ({len(culled)} date outliers removed)")
+              else:
+                  print(f"  {path}: {before} events, no date outliers")
+          PY
