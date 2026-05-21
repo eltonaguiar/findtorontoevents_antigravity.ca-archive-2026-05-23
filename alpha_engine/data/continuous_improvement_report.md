@@ -1,19 +1,20 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-21T10:00:44.617706+00:00
+Generated: 2026-05-21T11:49:10.950327+00:00
 
 ## Topline
-- Open positions: 114
-- Price coverage: 83.33%
-- Open average PnL: 104.5782%
-- Directional correctness: 55.79%
+- Open positions: 132
+- Price coverage: 79.55%
+- Open average PnL: 78.6498%
+- Directional correctness: 52.38%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (80506.7m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (104.2m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (108799.8m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (80615.1m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (212.6m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (108908.2m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 79.5%
 - [HIGH] STRATEGY_DECAY: ml_enhanced_ETHUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
 - [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on XRPUSDT ({'SHORT': 7, 'LONG': 2})
 
