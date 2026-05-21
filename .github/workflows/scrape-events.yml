@@ -112,6 +112,11 @@ jobs:
           if last_update.is_file():
               json.loads(last_update.read_text(encoding="utf-8"))
 
+          for meta_path in ("metadata.json", "next/metadata.json"):
+              meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+              assert meta.get("totalEvents") == len(root_events), meta_path
+              assert meta.get("lastUpdated"), meta_path
+
           print(f"Validated scrape outputs: {len(root_events)} events mirrored to next/events.json")
           PY
 
@@ -121,8 +126,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add events.json last_update.json
+          git add events.json last_update.json metadata.json
           [ -f next/events.json ] && git add next/events.json
+          [ -f next/metadata.json ] && git add next/metadata.json
           bash .github/scripts/assert_no_conflict_markers.sh
           if git diff --staged --quiet; then
             echo "No changes to commit"

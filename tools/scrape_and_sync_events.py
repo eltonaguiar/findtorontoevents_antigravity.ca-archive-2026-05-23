@@ -26,6 +26,8 @@ SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
+from events_metadata import max_event_last_updated_iso, write_events_metadata
+
 # Import the unified scraper
 from scrapers.unified_scraper import UnifiedTorontoScraper
 
@@ -274,6 +276,13 @@ def main():
     with open(last_update_path, "w", encoding="utf-8") as f:
         json.dump(last_update, f, indent=2)
     print(f"Wrote {last_update_path} (source={update_source}, new={added_count}, modified={updated_count})")
+
+    # React homepage header reads metadata.json (lastUpdated + totalEvents), not last_update.json
+    meta_ts = last_update["timestamp"]
+    event_max_ts = max_event_last_updated_iso(merged)
+    if event_max_ts and (not meta_ts or event_max_ts > meta_ts):
+        meta_ts = event_max_ts
+    write_events_metadata(merged, meta_ts)
     
     # Sync to database if requested
     if args.sync:

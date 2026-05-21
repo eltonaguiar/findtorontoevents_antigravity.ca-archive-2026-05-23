@@ -11,6 +11,8 @@ on:
     paths:
       - 'next/events.json'
       - 'last_update.json'
+      - 'metadata.json'
+      - 'next/metadata.json'
 
 permissions:
   contents: read
@@ -89,6 +91,32 @@ jobs:
           print('Deployed last_update.json')
           "
 
+      - name: Upload metadata.json (homepage Last updated header)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          test -f metadata.json || { echo 'metadata.json missing — skipping'; exit 0; }
+          test -f next/metadata.json || cp metadata.json next/metadata.json
+          python3 -c "
+          import ftplib, os
+          host, user, pw = os.environ['FTP_HOST'], os.environ['FTP_USER'], os.environ['FTP_PASS']
+          ftp = ftplib.FTP(host, timeout=120); ftp.login(user, pw)
+          ftp.cwd('/findtorontoevents.ca')
+          with open('metadata.json', 'rb') as f:
+              ftp.storbinary('STOR metadata.json', f)
+          try:
+              ftp.cwd('next')
+          except ftplib.error_perm:
+              ftp.mkd('next')
+              ftp.cwd('next')
+          with open('next/metadata.json', 'rb') as f:
+              ftp.storbinary('STOR metadata.json', f)
+          ftp.quit()
+          print('Deployed metadata.json to / and /next/')
+          "
+
       - name: Verify deployment
         run: |
           sleep 5
@@ -101,4 +129,16 @@ jobs:
             echo "✓ Live matches repo"
           else
             echo "::warning::Live count ($LIVE_COUNT) != repo count ($REPO_COUNT) — CDN or server-side cache may need a moment"
+          fi
+          if [ -f metadata.json ]; then
+            echo "Checking live metadata.json..."
+            curl -sL "https://findtorontoevents.ca/metadata.json?t=$(date +%s)" | python3 -c "
+          import json, sys
+          live = json.load(sys.stdin)
+          repo = json.load(open('metadata.json'))
+          print('Live totalEvents:', live.get('totalEvents'), 'lastUpdated:', live.get('lastUpdated'))
+          print('Repo totalEvents:', repo.get('totalEvents'), 'lastUpdated:', repo.get('lastUpdated'))
+          if live.get('totalEvents') != repo.get('totalEvents'):
+              print('::warning::metadata totalEvents mismatch (cache may lag)')
+          "
           fi
