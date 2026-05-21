@@ -28,6 +28,12 @@ jobs:
         with:
           ref: main
 
+      - name: Inject dynamic deploy version into index.html
+        run: |
+          VERSION="$(date -u +%Y-%m-%d)-$(git rev-parse --short HEAD)"
+          echo "Deploy version: ${VERSION}"
+          sed -i "s/2026-01-29-parallel-fix/${VERSION}/g" TORONTOEVENTS_ANTIGRAVITY/index.html
+
       - name: Validate site payload before FTP upload
         run: |
           python3 - <<'PY'

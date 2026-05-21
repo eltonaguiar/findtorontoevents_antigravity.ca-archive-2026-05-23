@@ -1,29 +1,40 @@
 {
-  "generated_at": "2026-05-21T21:10:01.849352+00:00",
+  "generated_at": "2026-05-21T22:06:43.328689+00:00",
   "metrics": {
-    "total_non_crypto": 37,
-    "flagged_count": 3,
-    "pass_count": 35,
-    "pass_rate": 94.6,
-    "avg_confidence": 0.678,
-    "avg_risk_reward": 1.57,
+    "total_non_crypto": 40,
+    "flagged_count": 4,
+    "pass_count": 38,
+    "pass_rate": 95.0,
+    "avg_confidence": 0.677,
+    "avg_risk_reward": 1.58,
     "direction_balance": {
       "long": 18,
-      "short": 17,
-      "ratio": "18L/17S",
-      "pct_long": 48.6
+      "short": 19,
+      "ratio": "18L/19S",
+      "pct_long": 45.0
     },
     "freshness_hours": 0.0,
     "coverage": {
       "etf": 3,
+      "bond": 3,
       "futures": 1,
-      "bond": 2,
       "equity": 7,
-      "forex": 12,
+      "forex": 14,
       "commodity": 12
     }
   },
   "flagged_picks": [
+    {
+      "id": "unknown",
+      "symbol": "TLT",
+      "category": "bond",
+      "strategy": "bond_yield_curve_slope",
+      "direction": "?",
+      "issues": [
+        "LONG but TP (81.6024) <= entry (82.975)",
+        "LONG but SL (83.6613) >= entry (82.975)"
+      ]
+    },
     {
       "id": "multi_asset_futures_connors_rsi2::YM=F::2026-05-04_1453",
       "symbol": "YM=F",
@@ -46,7 +57,7 @@
       ]
     },
     {
-      "id": "cta_commodity_momentum_term::SI=F::2026-05-21_2110",
+      "id": "cta_commodity_momentum_term::SI=F::2026-05-21_2206",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
@@ -84,7 +95,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 27,
+    "total_picks": 28,
     "commodity_class_count": 12
   }
 }
