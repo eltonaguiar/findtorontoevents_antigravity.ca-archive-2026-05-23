@@ -641,6 +641,22 @@ def check_tp_sl(pick, current_price):
     return None
 
 
+def _load_json_source(path, rel_path):
+    """Load a pick-source JSON file; skip HTML error pages (404/Apache bodies)."""
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8", errors="replace").lstrip()
+    head = text[:256].upper()
+    if text.startswith("<") or "<!DOCTYPE" in head or "<HTML" in head:
+        log.warning("Skipping non-JSON (HTML) source: %s", rel_path)
+        return None
+    try:
+        return json.loads(text)
+    except Exception as e:
+        log.warning("Failed to load %s: %s", rel_path, e)
+        return None
+
+
 def load_existing_resolved():
     """Load previously resolved picks to avoid duplicates."""
     if RESOLVED_FILE.exists():
@@ -823,8 +839,10 @@ def main():
         fpath = ROOT / rel_path
         if not fpath.exists():
             continue
+        raw_data = _load_json_source(fpath, rel_path)
+        if raw_data is None:
+            continue
         try:
-            raw_data = json.loads(fpath.read_text(encoding="utf-8"))
             if isinstance(raw_data, list):
                 pl = raw_data
             elif isinstance(raw_data, dict):
@@ -865,10 +883,8 @@ def main():
         if not path.exists():
             continue
 
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception as e:
-            log.warning("Failed to load %s: %s", rel_path, e)
+        data = _load_json_source(path, rel_path)
+        if data is None:
             continue
 
         # Extract picks list from various formats

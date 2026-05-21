@@ -11,6 +11,10 @@ on:
     paths:
       - 'next/events.json'
       - 'last_update.json'
+      - 'metadata.json'
+      - 'next/metadata.json'
+      - 'data/metadata.json'
+      - 'TORONTOEVENTS_ANTIGRAVITY/metadata.json'
 
 permissions:
   contents: read
@@ -27,6 +31,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: false
+
+      - name: Fix orphan submodule gitlinks (openclaude post-checkout noise)
+        run: bash .github/scripts/fix_orphan_submodules.sh
 
       - name: Upload next/events.json to findtorontoevents.ca (50webs FTP)
         env:
@@ -89,6 +98,42 @@ jobs:
           print('Deployed last_update.json')
           "
 
+      - name: Upload metadata.json (homepage Last updated header)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          test -f metadata.json || { echo 'metadata.json missing — skipping'; exit 0; }
+          test -f next/metadata.json || cp metadata.json next/metadata.json
+          python3 -c "
+          import ftplib, os
+          host, user, pw = os.environ['FTP_HOST'], os.environ['FTP_USER'], os.environ['FTP_PASS']
+          ftp = ftplib.FTP(host, timeout=120); ftp.login(user, pw)
+          ftp.cwd('/findtorontoevents.ca')
+          with open('metadata.json', 'rb') as f:
+              ftp.storbinary('STOR metadata.json', f)
+          try:
+              ftp.cwd('next')
+          except ftplib.error_perm:
+              ftp.mkd('next')
+              ftp.cwd('next')
+          with open('next/metadata.json', 'rb') as f:
+              ftp.storbinary('STOR metadata.json', f)
+          for subdir in ('data', 'TORONTOEVENTS_ANTIGRAVITY'):
+              ftp.cwd('/findtorontoevents.ca')
+              try:
+                  ftp.cwd(subdir)
+              except ftplib.error_perm:
+                  ftp.mkd(subdir)
+                  ftp.cwd(subdir)
+              with open('metadata.json', 'rb') as f:
+                  ftp.storbinary('STOR metadata.json', f)
+              print(f'Deployed metadata.json to /findtorontoevents.ca/{subdir}/')
+          ftp.quit()
+          print('Deployed metadata.json to /, /next/, /data/, /TORONTOEVENTS_ANTIGRAVITY/')
+          "
+
       - name: Verify deployment
         run: |
           sleep 5
@@ -102,3 +147,31 @@ jobs:
           else
             echo "::warning::Live count ($LIVE_COUNT) != repo count ($REPO_COUNT) — CDN or server-side cache may need a moment"
           fi
+          if [ -f metadata.json ]; then
+            echo "Checking live metadata.json..."
+            curl -sL "https://findtorontoevents.ca/metadata.json?t=$(date +%s)" | python3 -c "
+          import json, sys
+          live = json.load(sys.stdin)
+          repo = json.load(open('metadata.json'))
+          print('Live totalEvents:', live.get('totalEvents'), 'lastUpdated:', live.get('lastUpdated'))
+          print('Repo totalEvents:', repo.get('totalEvents'), 'lastUpdated:', repo.get('lastUpdated'))
+          if live.get('totalEvents') != repo.get('totalEvents'):
+              print('::warning::metadata totalEvents mismatch (cache may lag)')
+          "
+          fi
+          for path in data/metadata.json TORONTOEVENTS_ANTIGRAVITY/metadata.json; do
+            echo "Checking live /$path ..."
+            curl -sL "https://findtorontoevents.ca/$path?t=$(date +%s)" | python3 -c "
+          import json, sys
+          live = json.load(sys.stdin)
+          repo = json.load(open('metadata.json'))
+          if live.get('lastUpdated') != repo.get('lastUpdated'):
+              print('::warning::', '$path', 'lastUpdated', live.get('lastUpdated'), '!=', repo.get('lastUpdated'))
+          else:
+              print('✓', '$path', 'lastUpdated', live.get('lastUpdated'))
+          " || echo "::warning:: could not verify $path"
+          done
+
+      - name: Restore workspace (prevent post-checkout submodule exit 128)
+        if: always()
+        run: bash .github/scripts/fix_orphan_submodules.sh

@@ -217,8 +217,57 @@
       // React bundle finds it warm by the time it asks.
       loadEventsText();
 
+      // metadata.json: React useEventsMetadata does Promise.any() across root,
+      // TORONTOEVENTS_ANTIGRAVITY/, data/, and GitHub. Stale 309-byte copies at
+      // /data/ and /TORONTOEVENTS_ANTIGRAVITY/ (Jan 2026) often win the race and
+      // show "Last updated: Jan 27" until a hard refresh. Coalesce to fresh paths only.
+      var METADATA_SOURCES = ["/metadata.json", "/next/metadata.json"];
+      var metadataTextPromise = null;
+
+      function loadMetadataText() {
+        if (metadataTextPromise) return metadataTextPromise;
+        metadataTextPromise = (function tryAt(i) {
+          if (i >= METADATA_SOURCES.length) {
+            return Promise.reject(new Error("All metadata sources failed"));
+          }
+          var src = METADATA_SOURCES[i];
+          return nativeFetch.call(window, src, { cache: "no-store", credentials: "omit" })
+            .then(function (resp) {
+              if (!resp.ok) throw new Error("Status " + resp.status + " from " + src);
+              return resp.text();
+            })
+            .then(function (txt) {
+              var parsed;
+              try { parsed = JSON.parse(txt); }
+              catch (e) { throw new Error("Non-JSON metadata from " + src); }
+              if (!parsed || !parsed.lastUpdated) throw new Error("Missing lastUpdated from " + src);
+              console.log("✅ [metadata-cache] Loaded metadata from " + src);
+              return txt;
+            })
+            .catch(function (e) {
+              console.warn("⚠️ [metadata-cache] " + src + " failed (" + e.message + "). Trying next...");
+              return tryAt(i + 1);
+            });
+        })(0);
+        metadataTextPromise.catch(function () { metadataTextPromise = null; });
+        return metadataTextPromise;
+      }
+
+      loadMetadataText();
+
       window.fetch = function (input, opts) {
         var url = typeof input === "string" ? input : (input && input.url);
+        if (url && url.indexOf("metadata.json") !== -1) {
+          return loadMetadataText().then(function (txt) {
+            return new Response(txt, {
+              status: 200,
+              statusText: "OK",
+              headers: { "Content-Type": "application/json; charset=utf-8" }
+            });
+          }).catch(function (e) {
+            return nativeFetch.apply(window, [input, opts]);
+          });
+        }
         if (url && url.indexOf("events.json") !== -1) {
           return loadEventsText().then(function (txt) {
             // Each caller gets its own fresh Response — no body sharing, no clone race.
@@ -244,7 +293,9 @@
         var realXHR = new oldXHR();
         var oldOpen = realXHR.open;
         realXHR.open = function (method, url) {
-          if (url && (url.indexOf("events.json") !== -1)) {
+          if (url && url.indexOf("metadata.json") !== -1) {
+            url = "/metadata.json";
+          } else if (url && url.indexOf("events.json") !== -1) {
             url = "/next/events.json";
           }
           return oldOpen.apply(this, [method, url]);
@@ -1899,7 +1950,7 @@
       <section class="max-w-7xl mx-auto px-6 py-12 border-t border-white/5 text-[var(--text-2)]">
         <div class="grid md:grid-cols-2 gap-12">
           <article>
-            <h2 class="text-2xl font-bold text-white mb-4">Discover the Best Things to Do in Toronto This Weekend</h2>
+            <h2 class="text-2xl font-bold text-white mb-4">Discover 13,000+ Things to Do in Toronto</h2>
             <p class="mb-4 text-sm leading-relaxed">Looking for <strong>Things to do in Toronto</strong>? Our curated
               calendar is updated daily to bring you the best <strong>GTA Happenings</strong>. Whether you're searching
               for "What's On Toronto" guides or specific <strong>Toronto Activities</strong>, we categorize events to
@@ -1908,6 +1959,12 @@
               <strong>Toronto Calendar</strong> covers it all. We specifically highlight <strong>Best things to do in
                 Toronto this weekend</strong> so you never miss out on the action.
             </p>
+            <!-- Dynamic freshness badge — sources /last_update.json (or GitHub raw fallback) so the
+                 ancient "Jan 27 • 1084 events" wording can never appear again after deploy. -->
+            <div id="events-freshness"
+                 class="inline-flex items-center gap-2 mt-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-[var(--text-3)]">
+              Loading fresh event counts…
+            </div>
           </article>
           <article>
             <h2 class="text-2xl font-bold text-white mb-4">Toronto Dating &amp; Social Mixers</h2>
@@ -1921,6 +1978,32 @@
           </article>
         </div>
       </section>
+      <script>
+        // Live events freshness (executes on every page load). Updates the badge from the scraper feed.
+        (function(){
+          var el = document.getElementById('events-freshness');
+          if(!el) return;
+          function render(data){
+            try{
+              var ts = data && (data.timestamp || data.last_scrape || data.generated_at) ? new Date(data.timestamp || data.last_scrape || data.generated_at) : null;
+              var count = data && (data.total_events || data.new_count + data.modified_count) || '13k+';
+              var when = ts ? ts.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : 'recently';
+              el.innerHTML = 'Last updated: ' + when + ' • ' + count + ' events <span class="opacity-60">(live feed)</span>';
+            }catch(e){ el.textContent = '13,000+ events • feed refreshed daily'; }
+          }
+          // Primary: same-origin (after deploy-fte-events-json or the core index deploy)
+          fetch('/last_update.json', {cache:'no-store'}).then(function(r){return r.ok ? r.json() : null;}).then(function(j){
+            if(j) render(j);
+            else fallback();
+          }).catch(fallback);
+          function fallback(){
+            // GitHub raw fallback (public, always available)
+            fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/TORONTOEVENTS_ANTIGRAVITY/last_update.json', {cache:'no-store'})
+              .then(function(r){return r.ok?r.json():null;}).then(function(j){ if(j) render(j); else el.textContent='13,000+ Toronto events • updated daily'; })
+              .catch(function(){ el.textContent='13,000+ Toronto events • updated daily'; });
+          }
+        })();
+      </script>
       <footer class="py-12 text-center text-[var(--text-3)] border-t border-white/5 space-y-4">
         <div class="flex justify-center gap-6"><a
             class="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-full text-[10px] font-black uppercase tracking-widest transition-all border border-white/10"
