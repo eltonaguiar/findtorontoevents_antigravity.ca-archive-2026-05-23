@@ -1,39 +1,29 @@
 {
-  "generated_at": "2026-05-21T11:42:25.511229+00:00",
+  "generated_at": "2026-05-21T15:51:20.994758+00:00",
   "metrics": {
-    "total_non_crypto": 43,
-    "flagged_count": 6,
-    "pass_count": 39,
-    "pass_rate": 90.7,
-    "avg_confidence": 0.66,
+    "total_non_crypto": 49,
+    "flagged_count": 8,
+    "pass_count": 47,
+    "pass_rate": 95.9,
+    "avg_confidence": 0.666,
     "avg_risk_reward": 1.56,
     "direction_balance": {
       "long": 20,
-      "short": 20,
-      "ratio": "20L/20S",
-      "pct_long": 46.5
+      "short": 25,
+      "ratio": "20L/25S",
+      "pct_long": 40.8
     },
     "freshness_hours": 0.0,
     "coverage": {
       "etf": 3,
+      "bond": 8,
       "futures": 1,
-      "bond": 2,
-      "equity": 5,
-      "forex": 20,
+      "equity": 6,
+      "forex": 19,
       "commodity": 12
     }
   },
   "flagged_picks": [
-    {
-      "id": "multi_asset_futures_connors_rsi2::YM=F::2026-05-04_1453",
-      "symbol": "YM=F",
-      "category": "futures",
-      "strategy": "futures_connors_rsi2",
-      "direction": "LONG",
-      "issues": [
-        "risk_reward 0.14 < 1.0 minimum"
-      ]
-    },
     {
       "id": "unknown",
       "symbol": "TLT",
@@ -46,38 +36,68 @@
       ]
     },
     {
+      "id": "multi_asset_futures_connors_rsi2::YM=F::2026-05-04_1453",
+      "symbol": "YM=F",
+      "category": "futures",
+      "strategy": "futures_connors_rsi2",
+      "direction": "LONG",
+      "issues": [
+        "risk_reward 0.14 < 1.0 minimum"
+      ]
+    },
+    {
       "id": "unknown",
       "symbol": "AGG",
       "category": "bond",
       "strategy": "bond_yield_momentum",
       "direction": "?",
       "issues": [
-        "LONG but TP (97.0027) <= entry (97.9034)",
-        "LONG but SL (98.3357) >= entry (97.9034)"
+        "LONG but TP (97.0203) <= entry (97.985)",
+        "LONG but SL (98.4481) >= entry (97.985)"
       ]
     },
     {
-      "id": "multi_asset_stocks_rsi2_pullback::AMZN::2026-05-18_1939",
-      "symbol": "PFE",
-      "category": "equity",
-      "strategy": "stocks_rsi2_pullback",
+      "id": "unknown",
+      "symbol": "TLT",
+      "category": "bond",
+      "strategy": "bond_yield_momentum",
+      "direction": "SHORT",
+      "issues": [
+        "risk_reward 0.00 < 1.0 minimum"
+      ]
+    },
+    {
+      "id": "unknown",
+      "symbol": "IEF",
+      "category": "bond",
+      "strategy": "bond_yield_momentum",
+      "direction": "SHORT",
+      "issues": [
+        "risk_reward 0.00 < 1.0 minimum"
+      ]
+    },
+    {
+      "id": "unknown",
+      "symbol": "TLT",
+      "category": "bond",
+      "strategy": "bond_yield_curve_slope",
+      "direction": "SHORT",
+      "issues": [
+        "risk_reward 0.00 < 1.0 minimum"
+      ]
+    },
+    {
+      "id": "unknown",
+      "symbol": "IEF",
+      "category": "bond",
+      "strategy": "bond_yield_curve_slope",
       "direction": "LONG",
       "issues": [
-        "confidence 0.00 < 0.50 minimum"
+        "risk_reward 0.00 < 1.0 minimum"
       ]
     },
     {
-      "id": "multi_asset_futures_bb_mean_reversion::KC=F::2026-05-21_0732",
-      "symbol": "KC=F",
-      "category": "commodity",
-      "strategy": "futures_bb_mean_reversion",
-      "direction": "LONG",
-      "issues": [
-        "risk_reward 0.19 < 1.0 minimum"
-      ]
-    },
-    {
-      "id": "cta_commodity_momentum_term::SI=F::2026-05-21_1142",
+      "id": "cta_commodity_momentum_term::SI=F::2026-05-21_1551",
       "symbol": "SI=F",
       "category": "commodity",
       "strategy": "cta_commodity_momentum_term",
@@ -115,7 +135,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 25,
-    "commodity_class_count": 11
+    "total_picks": 33,
+    "commodity_class_count": 12
   }
 }
