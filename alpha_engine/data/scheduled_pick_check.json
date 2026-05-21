@@ -1,67 +1,96 @@
 {
-  "checked_at": "2026-05-21T22:10:24.216616+00:00",
+  "checked_at": "2026-05-21T23:04:17+00:00",
   "edge_picks_found": [
     {
-      "tier": "B",
+      "tier": "B_claude_gainer_st",
       "symbol": "ARBUSDT",
       "direction": "LONG",
-      "strategy": "st_rsi_momentum_confluence_symbol_locked",
       "source_system": "claude_gainer_st",
-      "confidence": 0.7471,
-      "score": 89.0,
-      "entry_price": 0.1137,
-      "take_profit": 0.12409648808140668,
-      "stop_loss": 0.1077591496677676,
+      "strategy": "st_rsi_momentum_confluence_symbol_locked",
+      "confidence": 0.7397,
+      "entry_price": 0.1142,
+      "take_profit": 0.12398,
+      "stop_loss": 0.10861,
       "rr_ratio": 1.75,
-      "id": "claude_gainer_st_ARBUSDT_LONG_st_rsi_momentum_confluence_20260521 192142",
-      "reason": "claude_gainer_st LONG (59% WR n=919, +300% cum)"
+      "forward_wr": 0.588,
+      "forward_trades": 257,
+      "bt_win_rate": 55.2,
+      "bt_profit_factor": 1.689,
+      "elite_score": 49,
+      "flags": [
+        "_killed_strategy=true",
+        "_phase1_dz_shadow_reject: confidence in dead zone [0.65,0.75)",
+        "_phase1_tod_shadow_reject: entry_hour=20 in blocked window",
+        "concentration_risk=MODERATE (LINKUSDT 30% of PnL)"
+      ]
+    },
+    {
+      "tier": "B_claude_gainer_st",
+      "symbol": "SUIUSDT",
+      "direction": "LONG",
+      "source_system": "claude_gainer_st",
+      "strategy": "st_atr_vol_breakout",
+      "confidence": 0.6608,
+      "entry_price": 1.1396,
+      "take_profit": 1.2974,
+      "stop_loss": 1.0703,
+      "rr_ratio": 2.27,
+      "forward_wr": 0.529,
+      "forward_trades": 85,
+      "bt_win_rate": 53.6,
+      "bt_profit_factor": 1.776,
+      "elite_score": 34,
+      "flags": [
+        "penalty: killed_strategy:-40",
+        "_phase1_dz_shadow_reject: confidence in dead zone [0.65,0.75)",
+        "_phase1_tod_shadow_reject: entry_hour=20 in blocked window",
+        "concentration_risk=HIGH (SUIUSDT 127.8% of PnL; ex-SUIUSDT PnL negative)",
+        "_emitter_registry_would_block=true"
+      ]
     }
   ],
   "data_freshness": {
-    "okx_picks": {
-      "last_modified": "2026-05-21T22:09:27+00:00",
-      "age_hours": 0.01,
+    "copy_trader_intel/data/okx_picks.json": {
+      "last_modified": "2026-05-21T23:04:00+00:00",
+      "age_seconds": 17,
       "stale": false
     },
-    "bybit_picks": {
-      "last_modified": "2026-05-21T22:09:27+00:00",
-      "age_hours": 0.01,
+    "copy_trader_intel/data/bybit_picks.json": {
+      "last_modified": "2026-05-21T23:04:00+00:00",
+      "age_seconds": 17,
       "stale": false
     },
-    "bitget_picks": {
+    "copy_trader_intel/data/bitget_picks.json": {
       "last_modified": "2026-05-15T22:02:06+00:00",
-      "age_hours": 144.13,
+      "age_seconds": 522131,
       "stale": true
     },
-    "polymarket_picks": {
-      "last_modified": "2026-05-21T22:09:27+00:00",
-      "age_hours": 0.01,
+    "copy_trader_intel/data/polymarket_picks.json": {
+      "last_modified": "2026-05-21T23:04:00+00:00",
+      "age_seconds": 17,
       "stale": false
     },
-    "highscore_active_picks": {
-      "last_modified": "2026-05-21T22:09:27+00:00",
-      "age_hours": 0.01,
+    "copy_trader_intel/data/highscore_active_picks.json": {
+      "last_modified": "2026-05-21T23:04:00+00:00",
+      "age_seconds": 17,
       "stale": false
     },
-    "polymarket_signals": {
-      "last_modified": "2026-05-21T22:09:26+00:00",
-      "age_hours": 0.01,
+    "alpha_engine/data/polymarket_signals.json": {
+      "last_modified": "2026-05-21T23:03:58+00:00",
+      "age_seconds": 19,
       "stale": false
     },
-    "kalshi_signals": {
-      "last_modified": "2026-05-21T22:09:26+00:00",
-      "age_hours": 0.01,
+    "alpha_engine/data/kalshi_signals.json": {
+      "last_modified": "2026-05-21T23:03:58+00:00",
+      "age_seconds": 19,
       "stale": false
     },
-    "prediction_market_whales": {
-      "last_modified": "2026-05-21T22:09:26+00:00",
-      "age_hours": 0.01,
+    "alpha_engine/data/prediction_market_whales.json": {
+      "last_modified": "2026-05-21T23:03:58+00:00",
+      "age_seconds": 19,
       "stale": false
     }
   },
-  "stale_files": [
-    "bitget_picks (144.13h)"
-  ],
-  "recommendation": "TRADE",
-  "notes": "1 Tier-B pick (ARBUSDT LONG, claude_gainer_st, 59% WR). bitget_picks stale 144h but non-blocking. No Tier-A fear_greed picks active."
+  "recommendation": "WAIT",
+  "recommendation_reason": "2 Tier-B claude_gainer_st LONG picks found (ARBUSDT, SUIUSDT) but both are disqualified: _killed_strategy flag active, confidence in dead zone [0.65,0.75), entry_hour=20 in blocked time window, HIGH/MODERATE concentration risk. bitget_picks.json stale (145h). No Tier-A fear_greed+symbol picks active."
 }
