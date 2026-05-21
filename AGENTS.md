@@ -375,9 +375,10 @@ Before sending any response, you MUST check for these patterns:
 
 ### Reliable local tests
 
-- `tests/mental-health-resources.spec.ts` — all 10 tests pass locally (no external deps)
+- `tests/mental-health-resources.spec.ts` — hardcodes `https://findtorontoevents.ca` as BASE_URL so it **fails in cloud agent VMs** (DNS cannot resolve the domain). Passes on a machine with external network access.
+- `tests/audit_dashboard_quality.spec.ts` — first 3 tests pass locally (page load, summary cards, tab navigation) using `baseURL` from config. **Best test for verifying the dev environment works.** Run with: `npx playwright test tests/audit_dashboard_quality.spec.ts --project="Desktop Chrome" --grep "page loads|summary cards|tab navigation"`
 - `tests/favcreators-guest-9000.spec.ts` — will fail due to `index-` vs `main-*` asset naming mismatch (known, see Gotchas)
-- Audit dashboard tests: first 3 pass (page load, summary cards, tab navigation); later tests that need live MySQL data will timeout
+- Audit dashboard tests: later tests that need live MySQL data will timeout
 
 ## Audit Dashboard Push Trigger — Path Registry
 
