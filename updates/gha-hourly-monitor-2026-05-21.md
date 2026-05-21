@@ -395,7 +395,7 @@ Most recently **merged** PR: **#1286** (audit: 11Z 2026-05-21, merged 2026-05-21
 |---|---|---|---|---|
 | #1290 | audit(hourly): 13Z 2026-05-21 — futures_momentum COMMODITY gap, FOREX 12th hr ≥1.0 | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Grep-DB ✅ 13:23Z, scan ✅ 13:24Z, Gitleaks ✅ 13:24Z) | Pending operator merge review |
 | #1289 | feat(B10): UEPS KPI sidecar panel — open-position metrics with graceful WR/PF accrual | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26225856745, completed 12:34Z) | ✅ 6/6 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅, drift ✅, manifest CANCELLED — 12:27–12:37Z) | **AUTHOR_FIX** — Greptile review confirms `_build_ueps_kpi_sidecar` IS present; failure likely from pre-existing test rewrites with broken logic (10 tests broadly rewritten per Greptile review, weakened/broken assertions). Investigate `test (3.11)` log for actual failing test name |
-| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26223207521, completed 11:33Z) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, ueps-pytest CANCELLED — 11:29–11:45Z) | **AUTHOR_FIX** — `_build_ueps_kpi` absent from branch (413 proxy blocked large-file push); import fails at test collection. Superseded by #1289 — author should close this PR |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26223207521, completed 11:33Z) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, ueps-pytest CANCELLED) | **AUTHOR_FIX** — `_build_ueps_kpi` absent from branch (413 proxy blocked large-file push); import fails at test collection. Superseded by #1289 — author should close this PR |
 | #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
 
 Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21T13:09:10Z) — 3/3 security checks passed (scan ✅, Gitleaks ✅, Grep-DB ✅ — all completed 12:16–12:19Z), no CI Tests triggered (audit-only branch).
@@ -554,7 +554,7 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 
 | PR | Title | CI Tests | Security | Recommended action |
 |---|---|---|---|---|
-| #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26239236282, jobs 77220806087/77220805906, 16:31–16:39Z — **~1.5h stale, no new push**) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅) | **AUTHOR_FIX** — 3 consecutive CI runs failing `test (3.11)` over ~4.5h. No author push since PR creation (14:26Z, ~3.5h before last CI run). Inspect run 26239236282 job 77220806087. Apply XSS fix (innerHTML injection in `renderUepsKpiPanel`). Do not merge until both resolved. |
+| #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26239236282, jobs 77220806087/77220805906, 16:31–16:39Z — **~1.5h stale, no new push**) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅) | **AUTHOR_FIX** — 3 consecutive CI failures (13:xx, ~15:57, 16:31Z), no fix pushed in ~3.5h. Inspect run 26239236282 / job 77220806087. Apply XSS fix (innerHTML injection in `renderUepsKpiPanel`). Do not merge until both CI and XSS resolved. |
 | #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, 11:33Z) | ✅ 4/4 | **AUTHOR_FIX / CLOSE** — superseded by #1292; should be closed |
 | #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (04:42–04:43Z) | Draft — operator review before undraft/merge |
 
@@ -591,7 +591,7 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 | PR | Title | CI Tests | Security | Recommended action |
 |---|---|---|---|---|
 | #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26239236282 — **pre-fix, stale since 16:31Z**) | ✅ 4/4 | **AUTHOR_FIX** — rebase onto main to pick up PR #1296 CI fix; should go GREEN after rebase. Then review Greptile P1 XSS finding (innerHTML injection in `renderUepsKpiPanel`) before merge. |
-| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521 — pre-fix) | ✅ 4/4 | **CLOSE** — superseded by #1292; pre-existing failures now resolved on main. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521 — pre-fix) | ✅ 4/4 | **CLOSE** — superseded by #1292; pre-existing failures now resolved on main. |
 | #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 | Draft — operator review before undraft/merge. |
 
 **PR landscape changes since 18:00 UTC (initial section):**
@@ -658,5 +658,39 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 - **Optional/author-discretion:** PR #1292 — address Greptile P1 XSS (innerHTML with unescaped `kpi.*` fields in `renderUepsKpiPanel`) before merge. PR #1287 — close as superseded.
 
 **Status change vs 18:00 UTC:** GREEN → GREEN (no change). PR #1292 action item resolved (rebase done, CI green). **No commit — verdict unchanged.**
+
+---
+
+
+
+## 23:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** CI Tests workflow only triggers on paths `paper_trading/**`, `alpha_engine/**`, `tests/**`, `requirements.txt`, `alpha_engine/requirements.txt`, `.github/workflows/ci-tests.yml`. Recent non-`[skip ci]` commits on main since 22:00 UTC:
+- `feat(scrape-events): add date outlier cull step` (22:58Z, sha `b9494b6`) — touches events scraper, not CI-gated paths → **no CI trigger**
+- `feat(scrape-events): add date outlier cull step after validation` (22:59Z, sha `802a03c`) — same; not CI-gated → **no CI trigger**
+- PR #1302 merged (23:12Z, audit report only, 1 file changed) → **no CI trigger**
+- PR #1301 merged (23:12Z, audit report only, 1 file changed) → **no CI trigger**
+
+Last CI Tests run: PR #1292 (merged 19:15Z) — `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ `scan` ✅ `Gitleaks` ✅ `Grep-DB` ✅ — 6/6 ALL GREEN. No CI-gated code pushed to main since. **Main CI: GREEN (stable, confirmed).**
+
+**Chronic workflows:** none — no chronic-cancellation pattern detected. Consistent with all prior 2026-05-21 entries (0 chronic cancellations across the day).
+
+**Merged this hour:** PR #1301 (21Z audit, merged 23:12:05Z by eltonaguiar, 3/3 security ✅), PR #1302 (22Z audit, merged 23:12:08Z by eltonaguiar, 3/3 security ✅).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1299 | chore(loop): LOOP_COMPLETE — all 2026-04-30 queue items done | Not triggered (docs/loop branch, not CI-path-matched) | ✅ 3/3 (scan/Gitleaks/Grep-DB all ✅ 20:21-20:22Z) | Pending operator review; no CI concern |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED — **stale pre-fix run** (26223207521, 11:29Z) | ✅ 4/4 | **CLOSE** — superseded by PR #1292 (merged 19:15Z); stale failure predates CI fix in PR #1296 (18:13Z) |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only, not CI-path-matched) | ✅ 3/3 (04:42-04:43Z) | DRAFT — operator review before undraft/merge |
+
+**Open PRs RED:** none (no active PR has a current, non-stale CI Tests failure on a live code branch).
+
+**Action required:** none. Main CI GREEN, no active failures. PR #1287 stale failure is on a HOLD/superseded branch — close to clean up queue.
+
+**Status change vs 22:00 UTC:** GREEN → GREEN (verdict unchanged). New data: PR #1301 merged (23:12Z, 21Z audit), PR #1302 merged (23:12Z, 22Z audit); two `feat(scrape-events)` direct pushes do not match CI path filter; no CI Tests triggered; main stays GREEN. **No commit — verdict unchanged.**
 
 ---
