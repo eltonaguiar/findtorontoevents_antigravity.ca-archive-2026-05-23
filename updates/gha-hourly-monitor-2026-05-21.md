@@ -574,3 +574,37 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 **Status change vs 17:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1294 merged (17:10Z, audit-only, 3/3 security ✅ — recommended merge executed ✅); PR #1292 still open with no new author push (CI last ran 16:31Z, now ~1h21m stale, 3 consecutive failures); no new PRs opened; main commits remain `[skip ci]` bot pushes; chronic workflows unchanged (none). **Verdict stable — pushed via MCP.**
 
 ---
+
+## 18:12 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** PR #1296 (`fix(ci): exclude integration/network tests; fix MDD gate leaking into unit tests`) merged at **18:13Z** with all 5 CI checks passing: `test (3.11)` ✅, `test (3.12)` ✅, Gitleaks ✅, Grep-DB ✅, scan ✅ (run 26242824060, jobs 77233362423/77233362525, completed 17:50–17:53Z). This is the first confirmed code-path CI run on main since `56922e59` (02:48Z, ~15h ago). The pre-existing `test (3.11)` failures that were flagging on PRs #1292 and #1287 are now fixed:
+- **Failure 1–3** (`TestIntegration` in `test_failover_system.py`) — fixed by adding `-m "not integration and not network"` to `ci-tests.yml` (GitHub Actions sandbox returns HTTP 403 for live API calls).
+- **Failure 4–5** (`TestMoneyReadyVerdict.test_money_ready_high_edge` + `test_m070_diversified_symbols_allow_money_ready`) — fixed by shuffling synthetic pick order with `random.Random(42)` (artificial 88% MDD eliminated → rolling MDD ≈ 8%) and patching `_load_dashboard_health` in test isolation.
+- Full suite: 5833 passed, 0 failed (Python 3.11.15) per PR #1296 test plan.
+
+**Chronic workflows:** none — no standalone chronic cancellation pattern detected. `test (3.12)` cancellations on PRs #1292/#1287 were cascade effects of `test (3.11)` failing first; root cause now resolved.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26239236282 — **pre-fix, stale since 16:31Z**) | ✅ 4/4 | **AUTHOR_FIX** — rebase onto main to pick up PR #1296 CI fix; should go GREEN after rebase. Then review Greptile P1 XSS finding (innerHTML injection in `renderUepsKpiPanel`) before merge. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521 — pre-fix) | ✅ 4/4 | **CLOSE** — superseded by #1292; pre-existing failures now resolved on main. |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 | Draft — operator review before undraft/merge. |
+
+**PR landscape changes since 18:00 UTC (initial section):**
+- PR #1296 **MERGED** at 18:13:12Z — CI fix for 5 pre-existing test failures; all 5 checks ✅ (most recently merged PR).
+- PR #1295 **MERGED** at 18:13:09Z — 17Z hourly audit; data-only, no CI triggered.
+- PR #1292: still open; CI last ran at 16:31Z (pre-fix state). **Needs rebase onto main.**
+- PR #1287: still open, stale; should be closed.
+
+**Action required:**
+1. **Author of PR #1292** — rebase `fix/b10-ueps-kpi-ci-2026-05-21` onto current main to pick up the CI fix from PR #1296. New CI run should go GREEN. Also address Greptile P1 XSS finding (escape `kpi.tickers`/`kpi.strategies`/`kpi.message` before innerHTML in `renderUepsKpiPanel`). Then request merge.
+2. **Author of PR #1287** — close this PR; superseded by #1292, and the pre-existing test failures it carried are now fixed on main.
+3. No operator action required for main branch CI — now confirmed GREEN.
+
+**Status change vs 18:00 UTC:** DEGRADED → **GREEN** (verdict changed). New data: PR #1296 merged (18:13Z, all 5 CI checks ✅, 5833 tests pass); PR #1295 merged (18:13Z, audit-only, 3/3 security ✅); pre-existing `test (3.11)` failures resolved; main CI confirmed GREEN for first time since 02:48Z today. **Verdict improved — committing.**
+
+---
