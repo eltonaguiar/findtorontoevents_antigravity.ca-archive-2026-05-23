@@ -380,3 +380,41 @@ Most recently **merged** PR: **#1286** (audit: 11Z 2026-05-21, merged 2026-05-21
 **Status change vs 12:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1286 merged (12:11Z, 3/3 security ✅); PR #1288 opened (12:16Z, 3/3 security ✅, COMMODITY 12th hr + FOREX 11th hr ≥1.0); PR #1289 opened (12:27Z) — replacement UEPS KPI PR also fails `test (3.11)` (same root cause as #1287, run 26225856745); main commits remain `[skip ci]` bot pushes through 13:03Z; chronic workflows unchanged (none). Two PRs now showing same CI failure (AUTHOR_FIX: missing large-file diff). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
 
 ---
+
+## 14:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The 5 most-recent main commits (13:55Z–14:06Z) are all bot `[skip ci]` pushes: `chore: refresh real forward baby picks` (13:55Z), `Copy trader intelligence scan` (13:59Z), `Conviction scan` (13:59Z), `Cross-system aggregation` (14:02Z), `Forex agent: 14:06 UTC scan` (14:06Z). No CI-triggering code-path commit has merged to main since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json` — added `tests/test_events_metadata.py`). That CI run is now ~11h20m old; outcome remains unverifiable in this MCP-only environment (no `gh` CLI). **Assessment: CI Tests likely GREEN on main** — no new code-path merges since the events-metadata fix, no failure evidence on any recently merged PR.
+
+**Chronic workflows:** none — `test (3.12)` CANCELLED on PRs #1287 and #1289 is a cascade effect of `test (3.11)` failing first (same CI matrix run), not a standalone chronic cancellation. `manifest` CANCELLED (1 occurrence on PR #1289) and `ueps-pytest` CANCELLED (1 occurrence on PR #1287) are single data points — neither meets chronic threshold (≥4 cancellations in last 15 runs with 0 successes). Consistent with all 2026-05-21 entries (00Z–13Z) and 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1290 | audit(hourly): 13Z 2026-05-21 — futures_momentum COMMODITY gap, FOREX 12th hr ≥1.0 | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Grep-DB ✅ 13:23Z, scan ✅ 13:24Z, Gitleaks ✅ 13:24Z) | Pending operator merge review |
+| #1289 | feat(B10): UEPS KPI sidecar panel — open-position metrics with graceful WR/PF accrual | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26225856745, completed 12:34Z) | ✅ 6/6 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅, drift ✅, manifest CANCELLED — 12:27–12:37Z) | **AUTHOR_FIX** — Greptile review confirms `_build_ueps_kpi_sidecar` IS present; failure likely from pre-existing test rewrites with broken logic (10 tests broadly rewritten per Greptile review, weakened/broken assertions). Investigate `test (3.11)` log for actual failing test name |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26223207521, completed 11:33Z) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, ueps-pytest CANCELLED — 11:29–11:45Z) | **AUTHOR_FIX** — `_build_ueps_kpi` absent from branch (413 proxy blocked large-file push); import fails at test collection. Superseded by #1289 — author should close this PR |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
+
+Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21T13:09:10Z) — 3/3 security checks passed (scan ✅, Gitleaks ✅, Grep-DB ✅ — all completed 12:16–12:19Z), no CI Tests triggered (audit-only branch).
+
+**Diagnosis update for PR #1289 vs 13:00Z:** The 13:00Z entry diagnosed PR #1289 as "missing large-file diff" (same root cause as #1287). However, Greptile's review at 12:33Z explicitly analyzed `_build_ueps_kpi_sidecar` and its wiring in `dashboard_generator.py` — confirming the implementation IS present on the branch. The true cause of the `test (3.11)` FAILURE is therefore the test-file rewrites: per Greptile, ~10 pre-existing behavioral tests in `tests/test_dashboard_generator.py` were broadly rewritten with weakened/potentially broken assertions (e.g., `test_normalize_pick_does_not_treat_probability_as_final_score` changed from `assert norm["score"] is None` to a disjunction that trivially passes; `test_build_recent_closed_picks_excludes_banned_sources_and_tiers` lost its exclusion assertion). One or more of these rewrites likely introduced a test failure rather than a test pass. Author should inspect `test (3.11)` log output (run 26225856745, job 77172582854) to identify the specific failing test, then either revert the problematic rewrite or fix the assertion.
+
+**Active operational notes:**
+- FOREX 7d PF — **12th consecutive hour ≥1.0** per PR #1290 (30d PF=2.576); sustained post-#687/#692 recovery signal ✅
+- COMMODITY: `futures_momentum` × COMMODITY gap identified in PR #1290 — `BLOCKED_ASSET_STRATEGY_PAIRS` has `("FUTURES", "futures_momentum")` but NOT `("COMMODITY", "futures_momentum")`; all-time COMMODITY PF=0.086 (n=18, WR=11.1%); approaching n=20 kill threshold (FINDING-49 candidate)
+- FINDING-48 (`cftc_cot_commercial_signal` × COMMODITY, n=22, WR=4.5%, PF=0.099): 1/3 AI vote at issue #686 — awaiting 2nd+3rd consensus
+- Kill queue: 8 findings, all at 1/3 AI vote; no new kill candidates this hour per PR #1290
+- CRYPTO 7d PF=1.414 (n=917), 30d PF=1.320; EQUITY 30d PF=1.431; ETF stable
+
+**Action required:**
+1. **Author of PR #1289** should inspect `test (3.11)` CI log (run 26225856745, job 77172582854) to identify which specific test is failing, then fix the broken test assertion — NOT the weakened-assertions approach flagged by Greptile. Also address the P1 XSS finding (innerHTML injection of `strategies`/`kpi.message`/`tickers` without HTML-escaping) before merge. Close superseded PR #1287.
+2. Operator should verify CI Tests run for `56922e59` (02:48Z events-metadata fix) completed green — run is now ~11h20m old; check GitHub Actions → CI Tests.
+3. Consider merging PR #1290 (13Z audit) after review — all 3 security checks green, no CI Tests failures.
+4. COMMODITY FINDING-49 watch: `futures_momentum` × COMMODITY at n=18 — if n≥20 at next hour, escalate per PR #1290 recommendation.
+
+**Status change vs 13:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1288 merged (13:09Z, 3/3 security ✅); PR #1290 opened (13:21Z, 3/3 security ✅, FOREX 12th hr ≥1.0, FINDING-49 watch); main commits remain `[skip ci]` bot pushes through 14:06Z; chronic workflows unchanged (none); diagnosis for PR #1289 CI failure refined (implementation IS present; failure is from test-rewrite logic, not missing large file). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
+
+---
