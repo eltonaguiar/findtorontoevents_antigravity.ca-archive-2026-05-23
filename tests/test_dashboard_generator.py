@@ -543,3 +543,73 @@ def test_build_btc_strategy_replication_report_flags_contradictions(
         "backtest_results.txt",
         "final_strategy.py",
     }
+
+
+# ── B10 Path B: _build_ueps_kpi_sidecar ─────────────────────────────────────
+
+def _make_ueps_pick(symbol: str, entry: float = 100.0) -> dict:
+    return {
+        "symbol": symbol,
+        "source_system": "ueps",
+        "direction": "LONG",
+        "entry_price": entry,
+        "take_profit": entry * 1.08,
+        "stop_loss": entry * 0.95,
+        "score": 55.0,
+        "confidence": 0.72,
+        "age_hours": 4.5,
+        "pnl_pct": 0.0,
+        "concept_family": "long_term_value",
+        "strategy": "magic_formula_x_piotroski_x_acquirers",
+    }
+
+
+def test_build_ueps_kpi_sidecar_empty_returns_empty_status() -> None:
+    result = dashboard_generator._build_ueps_kpi_sidecar([])
+    assert result["status"] == "empty"
+    assert result["open_positions"] == 0
+    assert result["aggregate"] is None
+    assert result["picks"] == []
+
+
+def test_build_ueps_kpi_sidecar_excludes_non_ueps_picks() -> None:
+    non_ueps = {
+        "symbol": "AAPL",
+        "source_system": "goldmine_stocks",
+        "direction": "LONG",
+        "entry_price": 200.0,
+        "take_profit": 216.0,
+        "stop_loss": 190.0,
+        "score": 70.0,
+    }
+    result = dashboard_generator._build_ueps_kpi_sidecar([non_ueps])
+    assert result["status"] == "empty"
+    assert result["open_positions"] == 0
+
+
+def test_build_ueps_kpi_sidecar_with_ueps_picks() -> None:
+    picks = [_make_ueps_pick("QCOM", 202.0), _make_ueps_pick("META", 600.0)]
+    result = dashboard_generator._build_ueps_kpi_sidecar(picks)
+
+    assert result["status"] == "active"
+    assert result["open_positions"] == 2
+    assert set(result["tickers"]) == {"QCOM", "META"}
+    assert result["strategies"] == ["magic_formula_x_piotroski_x_acquirers"]
+
+    agg = result["aggregate"]
+    assert agg is not None
+    assert agg["n_closed"] == 0
+    assert agg["closed_wr"] is None
+    assert agg["closed_pf"] is None
+    assert abs(agg["avg_tp_pct"] - 8.0) < 0.1
+    assert abs(agg["avg_sl_pct"] - (-5.0)) < 0.1
+    assert abs(agg["avg_rr"] - 1.6) < 0.1
+    assert abs(agg["avg_confidence"] - 0.72) < 0.01
+    assert abs(agg["avg_score"] - 55.0) < 0.1
+    assert len(result["picks"]) == 2
+
+
+def test_build_ueps_kpi_sidecar_message_mentions_accumulating() -> None:
+    picks = [_make_ueps_pick("JNJ")]
+    result = dashboard_generator._build_ueps_kpi_sidecar(picks)
+    assert "accumulating" in result["message"].lower()
