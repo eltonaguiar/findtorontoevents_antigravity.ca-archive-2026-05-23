@@ -33,9 +33,21 @@ BOND_SYMBOLS: frozenset[str] = frozenset({
 })
 
 ETF_SYMBOLS: frozenset[str] = frozenset({
-    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "ARKK", "XLF", "XLE", "XLK",
-    "GLD", "SLV", "USO", "EEM", "EFA", "SQQQ", "TQQQ", "UVXY",
-    # NOTE: TLT, IEF are in BOND_SYMBOLS above (bond ETFs, not equity ETFs)
+    # Broad market & core
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO",
+    # Sector SPDRs (all 11)
+    "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP",
+    "XLRE", "XLV", "XLY", "XLU",
+    # Thematic / innovation
+    "ARKK", "XBI", "SMH", "SOXX", "XHB", "IBB", "XRT", "XOP", "XME",
+    # International / EM
+    "EFA", "EEM",
+    # Real estate / alternatives
+    "VNQ", "GLD", "SLV", "USO",
+    # Leveraged / inverse
+    "SQQQ", "TQQQ", "UVXY",
+    # NOTE: TLT, IEF, and other bond ETFs are in BOND_SYMBOLS above
+    # (bond ETFs, not equity ETFs — checked before this frozenset)
 })
 
 EQUITY_SYMBOLS: frozenset[str] = frozenset({

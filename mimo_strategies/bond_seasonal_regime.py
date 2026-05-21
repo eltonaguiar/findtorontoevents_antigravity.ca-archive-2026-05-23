@@ -97,7 +97,7 @@ def generate_signals(df: pd.DataFrame, config: BondSeasonalRegimeConfig) -> pd.D
 STRATEGY_REGISTRY = {
     'bond_seasonal_regime': {
         'name': 'Bond Seasonal Regime',
-        'asset_class': 'BONDS',
+        'asset_class': 'BOND',
         'type': 'Seasonal + Mean Reversion',
         'timeframe': '1d',
         'target_wr': '55-60%',

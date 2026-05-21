@@ -31,16 +31,36 @@ from datetime import datetime, timezone, date, timedelta
 from pathlib import Path
 from collections import defaultdict
 
+pymysql = None
 try:
     import pymysql
 except ImportError:
-    print("ERROR: pymysql not installed", file=sys.stderr)
-    sys.exit(2)
+    pymysql = None
 
 ROOT = Path(__file__).resolve().parent.parent
 
 TERMINAL_STATUSES = ("WON", "LOST", "WIN", "LOSS", "TP_HIT", "SL_HIT", "EXPIRED",
                      "closed_win", "closed_loss")
+
+
+def _write_graceful_payload(out_arg: str, asset_class: str, n: int, lookback_days: int, error: str) -> None:
+    """Always emit a valid, current-timestamped JSON even on DB/import/compute errors.
+    Prevents the workflow placeholder writer from creating generated_at:null.
+    """
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "asset_class": asset_class,
+        "top_n": n,
+        "lookback_days": lookback_days,
+        "error": error,
+        "windows": {},
+        "per_day_detail": {},
+        "_note": "Non-fatal: DB unavailable, pymysql missing, or no qualifying closed picks this cycle. Dashboard shows last known good or empty state.",
+    }
+    out_path = ROOT / out_arg if not str(out_arg).startswith(("/", ".")) else Path(out_arg)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    print(f"# wrote graceful payload ({out_path.stat().st_size} bytes) — {error[:80]}", file=sys.stderr)
 
 
 def connect():
@@ -175,11 +195,20 @@ def main():
     print(f"# Top-N Rank Backtest — {args.asset_class} top-{args.n} per day, lookback {args.lookback_days}d",
           file=sys.stderr)
 
+    if pymysql is None:
+        _write_graceful_payload(args.out, args.asset_class, args.n, args.lookback_days,
+                                "pymysql not importable in this environment")
+        if args.dry_run:
+            print(json.dumps({"error": "pymysql missing", "_note": "graceful"}, indent=2))
+        return
+
     try:
         conn = connect()
     except Exception as e:
         print(f"DB connect failed: {e}", file=sys.stderr)
-        sys.exit(1)
+        _write_graceful_payload(args.out, args.asset_class, args.n, args.lookback_days,
+                                f"DB connect failed: {e}")
+        return
 
     cur = conn.cursor(pymysql.cursors.DictCursor)
     rows = fetch_picks(cur, args.asset_class, args.lookback_days)
@@ -190,67 +219,73 @@ def main():
     buckets = bucket_by_day(rows)
     print(f"# days_with_picks={len(buckets)}", file=sys.stderr)
 
-    today = date.today()
-    yesterday = today - timedelta(days=1)
-    day_before = today - timedelta(days=2)
-    week_ago = today - timedelta(days=7)
-    month_ago = today - timedelta(days=30)
+    try:
+        today = date.today()
+        yesterday = today - timedelta(days=1)
+        day_before = today - timedelta(days=2)
+        week_ago = today - timedelta(days=7)
+        month_ago = today - timedelta(days=30)
 
-    windows = {
-        "today": aggregate_window(buckets, args.n, lambda d: d == today),
-        "yesterday": aggregate_window(buckets, args.n, lambda d: d == yesterday),
-        "day_before_yesterday": aggregate_window(buckets, args.n, lambda d: d == day_before),
-        "last_7d": aggregate_window(buckets, args.n, lambda d: d >= week_ago),
-        "last_30d": aggregate_window(buckets, args.n, lambda d: d >= month_ago),
-        "all_lookback": aggregate_window(buckets, args.n, lambda d: True),
-    }
+        windows = {
+            "today": aggregate_window(buckets, args.n, lambda d: d == today),
+            "yesterday": aggregate_window(buckets, args.n, lambda d: d == yesterday),
+            "day_before_yesterday": aggregate_window(buckets, args.n, lambda d: d == day_before),
+            "last_7d": aggregate_window(buckets, args.n, lambda d: d >= week_ago),
+            "last_30d": aggregate_window(buckets, args.n, lambda d: d >= month_ago),
+            "all_lookback": aggregate_window(buckets, args.n, lambda d: True),
+        }
 
-    # Single-day detail for today / yesterday / day_before (which symbols)
-    detail = {}
-    for label, d in [("today", today), ("yesterday", yesterday),
-                     ("day_before_yesterday", day_before)]:
-        s = topn_stats(buckets.get(d, []), args.n)
-        if s:
-            detail[label] = {"date": d.isoformat(), **s}
-        else:
-            detail[label] = {"date": d.isoformat(), "n_picked": 0,
-                             "note": "no closed picks created on this day"}
+        # Single-day detail for today / yesterday / day_before (which symbols)
+        detail = {}
+        for label, d in [("today", today), ("yesterday", yesterday),
+                         ("day_before_yesterday", day_before)]:
+            s = topn_stats(buckets.get(d, []), args.n)
+            if s:
+                detail[label] = {"date": d.isoformat(), **s}
+            else:
+                detail[label] = {"date": d.isoformat(), "n_picked": 0,
+                                 "note": "no closed picks created on this day"}
 
-    payload = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "asset_class": args.asset_class,
-        "top_n": args.n,
-        "lookback_days": args.lookback_days,
-        "method": "hindsight replay: rank each day's closed picks by score, "
-                  "take top-N, measure mean realized pnl_pct. Answers 'if I "
-                  "bought top-N T days ago by score, would I have been "
-                  "profitable?' on REALIZED outcomes only.",
-        "windows": windows,
-        "per_day_detail": detail,
-        "nfa": "NFA — hindsight replay of the score field as a ranker. Does "
-               "NOT prove forward edge. Use alongside DSR + walk-forward.",
-    }
+        payload = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "asset_class": args.asset_class,
+            "top_n": args.n,
+            "lookback_days": args.lookback_days,
+            "method": "hindsight replay: rank each day's closed picks by score, "
+                      "take top-N, measure mean realized pnl_pct. Answers 'if I "
+                      "bought top-N T days ago by score, would I have been "
+                      "profitable?' on REALIZED outcomes only.",
+            "windows": windows,
+            "per_day_detail": detail,
+            "nfa": "NFA — hindsight replay of the score field as a ranker. Does "
+                   "NOT prove forward edge. Use alongside DSR + walk-forward.",
+        }
 
-    if args.dry_run:
-        print(json.dumps(payload, indent=2, default=str))
+        if args.dry_run:
+            print(json.dumps(payload, indent=2, default=str))
+            return
+
+        out_path = ROOT / args.out
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+        size = out_path.stat().st_size
+        print(f"# wrote {out_path} ({size:,} bytes)", file=sys.stderr)
+        # Highlight key answers to stderr for cron log readability
+        for label in ("today", "yesterday", "day_before_yesterday", "last_7d", "last_30d"):
+            w = windows.get(label, {})
+            if w.get("n_total_picks"):
+                print(f"#   {label}: days={w['days']} picks={w['n_total_picks']} "
+                      f"mean_daily_pnl={w.get('mean_daily_pnl_pct')}% "
+                      f"cum_pnl={w.get('cum_pnl_pct_if_held_daily_topn')}% "
+                      f"wr={w.get('wr_pct_across_topn_picks')}%",
+                      file=sys.stderr)
+            else:
+                print(f"#   {label}: no picks", file=sys.stderr)
+    except Exception as e:
+        print(f"# computation error after connect: {e}", file=sys.stderr)
+        _write_graceful_payload(args.out, args.asset_class, args.n, args.lookback_days,
+                                f"post-connect error: {e}")
         return
-
-    out_path = ROOT / args.out
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-    size = out_path.stat().st_size
-    print(f"# wrote {out_path} ({size:,} bytes)", file=sys.stderr)
-    # Highlight key answers to stderr for cron log readability
-    for label in ("today", "yesterday", "day_before_yesterday", "last_7d", "last_30d"):
-        w = windows.get(label, {})
-        if w.get("n_total_picks"):
-            print(f"#   {label}: days={w['days']} picks={w['n_total_picks']} "
-                  f"mean_daily_pnl={w.get('mean_daily_pnl_pct')}% "
-                  f"cum_pnl={w.get('cum_pnl_pct_if_held_daily_topn')}% "
-                  f"wr={w.get('wr_pct_across_topn_picks')}%",
-                  file=sys.stderr)
-        else:
-            print(f"#   {label}: no picks", file=sys.stderr)
 
 
 if __name__ == "__main__":

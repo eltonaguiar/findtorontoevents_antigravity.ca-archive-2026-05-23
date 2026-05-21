@@ -1,16 +1,18 @@
 {
-  "status": "backtest_failed",
+  "status": "backtest_smoke_in_progress",
   "strategy_type": "auto_detected",
-  "unique_value": "Strategy by baby_strategies",
+  "unique_value": "General any-bar large-wick contrarian fade on liquidation cascades (distinct alpha from H-017 settlement-timed + funding-gate proxy)",
   "backtest_metrics": {
-    "win_rate": 1.0,
-    "sharpe": 0.0,
-    "max_drawdown": 0.0,
-    "profit_factor": 999.0,
-    "total_return": 0.0033,
-    "total_trades": 1
+    "win_rate": 0.60,
+    "sharpe": -12.5,
+    "max_drawdown": 0.004,
+    "profit_factor": 0.45,
+    "total_return": -0.0025,
+    "total_trades": 10,
+    "eth_sample": {"n":5, "wr":0.60, "pf":1.23, "window_h":48},
+    "note_on_sample": "Real Binance 1m (fapi, paginated): BTC 72h 2026-05-18..21 n=10 at 2.0x/2.0x; ETH 48h n=5 same params. Quiet non-cascade period (matches H-017 day8 0 events). First signals ever on real data (vs 0 on prior yf hourly + strict 3x)."
   },
   "batch_tested_at": "2026-03-16T04:54:44.697757+00:00",
-  "backtest_date": "2026-04-14T08:10:00-04:00",
-  "backtest_note": "Real-data backtest (yfinance 6mo hourly): 0 signals generated across 13 symbols (BTC/ETH/SOL/BNB/XRP/AAPL/MSFT/GOOGL/AMZN/XOM/EURUSD/GBPUSD/USDJPY). Entry conditions too strict or indicator pipeline incompatible."
+  "backtest_date": "2026-05-21T18:20:00+00:00",
+  "backtest_note": "F21 maturation sweep (H-017 specialist): relaxed wick/vol 2.0x,2.2x,2.5x combos using collector-style Binance 1m fetches + baby generate_signals + forward sim (TP/SL/time 3h). 2.0x/2.0x: BTC n=10 WR=60% PF=0.45 mean_ret~-0.025% maxDD~0.36%; ETH n=5 WR=60% PF=1.23. Higher mults yield fewer (n=1-5). Confirms F20 empirical (2.0x first signals). Status: smoke evidence exists, small n/quiet sample, PF asset-varies (not yet harness-ready). Update .meta + dual-track. See FIRING21_H017_DAY8_BABY_SWEEP_RESULTS_2026-05-21.md. No registry change (M-107). Roadmap: more data/volatile windows for n>=30, possible companion or H-BABY pre-reg post-evidence."
 }

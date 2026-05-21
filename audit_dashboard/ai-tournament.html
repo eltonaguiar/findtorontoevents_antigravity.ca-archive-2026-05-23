@@ -45,6 +45,13 @@
   .integrity-legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 14px; background: rgba(255,255,255,0.02); border-radius: 6px; margin-bottom: 20px; font-size: 12px; align-items: center; }
   .integrity-legend strong { color: #e6e6f0; margin-right: 8px; }
 
+  /* Time window filter tabs */
+  .time-tabs { display: flex; gap: 4px; margin: 12px 0; }
+  .time-tab { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #6b7280; padding: 5px 14px; border-radius: 6px; font-size: 11px; cursor: pointer; font-weight: 600; letter-spacing: 0.3px; transition: all 0.15s; }
+  .time-tab:hover { background: rgba(96,165,250,0.1); color: #93c5fd; border-color: rgba(96,165,250,0.25); }
+  .time-tab.active { background: rgba(96,165,250,0.18); color: #60a5fa; border-color: #60a5fa; }
+  .time-tab .count { font-weight: 400; font-size: 10px; opacity: 0.7; margin-left: 3px; }
+
   /* Leaderboard table */
   table.lb { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
   table.lb th { background: rgba(255,255,255,0.04); font-weight: 700; padding: 8px 10px; text-align: left; border-bottom: 2px solid rgba(255,255,255,0.1); font-size: 11px; color: #a0a0b0; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -149,6 +156,14 @@
 
 <!-- LEADERBOARD -->
 <h2>Leaderboard — Forward-Test Only <span class="small">(min n=30 to rank; CI-adjusted score)</span></h2>
+
+<!-- TIME WINDOW FILTER TABS -->
+<div class="time-tabs" id="time-tabs">
+  <button class="time-tab active" data-window="all">ALL</button>
+  <button class="time-tab" data-window="5d">5D <span class="count" id="count-5d"></span></button>
+  <button class="time-tab" data-window="3d">3D <span class="count" id="count-3d"></span></button>
+  <button class="time-tab" data-window="today">Today <span class="count" id="count-today"></span></button>
+</div>
 <table class="lb" id="leaderboard">
   <thead>
     <tr>
@@ -301,78 +316,254 @@
 </footer>
 
 <script>
-// Populate leaderboard from JSON data file when available
-async function loadLeaderboard() {
-  try {
-    const resp = await fetch('./data/ai_tournament_leaderboard.json');
-    if (!resp.ok) return showEmptyLeaderboard();
-    const data = await resp.json();
-    if (!data.models || data.models.length === 0) return showEmptyLeaderboard();
+// ── State ──
+let allPicks = [];        // Merged from all pick files + leaderboard fallback
+let currentWindow = 'all'; // Active time window filter
 
-    const ranked = data.models
-      .filter(m => m.n_resolved >= 30)
-      .sort((a, b) => b.score - a.score);
-    const pending = data.models.filter(m => m.n_resolved < 30);
-
-    const tbody = document.getElementById('lb-body');
-    tbody.innerHTML = '';
-
-    ranked.forEach((m, i) => {
-      const tier = m.pf >= 2.0 && m.wr >= 0.55 ? '<span class="badge b-t1">T1</span>'
-                 : m.pf >= 1.5 && m.wr >= 0.50 ? '<span class="badge b-t2">T2</span>'
-                 : m.pf >= 1.3 && m.wr >= 0.45 ? '<span class="badge b-t3">T3</span>'
-                 : '<span class="badge b-below">BELOW</span>';
-      const wrClass = m.wr >= 0.55 ? 'pnl-pos' : m.wr < 0.45 ? 'pnl-neg' : 'pnl-neu';
-      const pfClass = m.pf >= 1.5 ? 'pnl-pos' : m.pf < 1.0 ? 'pnl-neg' : 'pnl-neu';
-      tbody.innerHTML += `<tr>
-        <td class="rank">#${i+1}</td>
-        <td class="model-name">${esc(m.model_id)}</td>
-        <td><span class="provider">${esc(m.provider)}</span></td>
-        <td class="num ${wrClass}">${(m.wr*100).toFixed(1)}%</td>
-        <td class="num small">[${(m.wr_ci_lo*100).toFixed(1)}%, ${(m.wr_ci_hi*100).toFixed(1)}%]</td>
-        <td class="num ${pfClass}">${m.pf.toFixed(2)}</td>
-        <td class="num">${m.score.toFixed(3)}</td>
-        <td class="num">${m.n_picks}</td>
-        <td class="num">${m.n_resolved}</td>
-        <td>${tier}</td>
-        <td><span class="badge b-t2">LIVE</span></td>
-      </tr>`;
-    });
-
-    pending.forEach(m => {
-      tbody.innerHTML += `<tr style="opacity:0.5">
-        <td class="rank">—</td>
-        <td class="model-name">${esc(m.model_id)}</td>
-        <td><span class="provider">${esc(m.provider)}</span></td>
-        <td class="num pnl-neu" colspan="6">n=${m.n_resolved} / need 30 to rank</td>
-        <td><span class="badge b-pending">BUILDING</span></td>
-        <td></td>
-      </tr>`;
-    });
-
-  } catch(e) { showEmptyLeaderboard(); }
+// ── Time window cutoffs (UTC) ──
+function getCutoffDays(window) {
+  if (window === 'all') return 0;
+  if (window === '5d') return 5;
+  if (window === '3d') return 3;
+  if (window === 'today') return 0;
+  return 0;
 }
 
-function showEmptyLeaderboard() {
-  document.getElementById('lb-body').innerHTML = `<tr><td colspan="11" style="text-align:center;color:#4b5563;padding:20px">
-    No ranked models yet — Phase 1B (model prompting) in progress. Check back after picks are collected and resolve.
-  </td></tr>`;
+function filterPicksByWindow(picks, window) {
+  if (window === 'all' || !picks.length) return picks;
+  const days = getCutoffDays(window);
+  const now = new Date();
+  const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - days * 86400000);
+  return picks.filter(p => {
+    try {
+      const d = new Date(p.submitted_at || p.created_at || '');
+      return !isNaN(d) && d >= cutoff;
+    } catch { return false; }
+  });
 }
+
+// ── Per-window stats calculator ──
+function calcModelStats(picks) {
+  const models = {};
+  for (const p of picks) {
+    const mid = p.model_id || 'unknown';
+    if (!models[mid]) {
+      models[mid] = { model_id: mid, provider: p.provider || '', n_picks: 0, n_resolved: 0, n_wins: 0,
+        sum_gains: 0, sum_losses: 0, tier: 'BUILDING', rank_eligible: false, rank: null };
+    }
+    const m = models[mid];
+    m.n_picks++;
+    if (p.status === 'WIN') {
+      m.n_resolved++;
+      m.n_wins++;
+      const pnl = parseFloat(p.pnl_pct) || 0;
+      if (pnl > 0) m.sum_gains += pnl;
+      else m.sum_losses += Math.abs(pnl);
+    } else if (p.status === 'LOSS') {
+      m.n_resolved++;
+      const pnl = parseFloat(p.pnl_pct) || 0;
+      if (pnl !== 0) m.sum_losses += Math.abs(pnl);
+    } else if (p.status !== 'OPEN' && p.pnl_pct != null) {
+      m.n_resolved++;
+      const pnl = parseFloat(p.pnl_pct) || 0;
+      if (pnl > 0) { m.n_wins++; m.sum_gains += pnl; }
+      else { m.sum_losses += Math.abs(pnl); }
+    }
+  }
+  // Calculate derived metrics
+  for (const mid of Object.keys(models)) {
+    const m = models[mid];
+    m.wr = m.n_resolved > 0 ? m.n_wins / m.n_resolved : 0;
+    m.pf = m.sum_losses > 0 ? m.sum_gains / m.sum_losses : (m.sum_gains > 0 ? 999 : 0);
+    // Score = WR * PF (simplified CI proxy for client-side; real CI in pipeline)
+    m.score = m.wr * m.pf;
+    m.wr_ci_lo = m.wr;
+    m.wr_ci_hi = 1;
+    m.pf_ci_lo = m.pf;
+    m.pf_ci_hi = m.pf;
+    m.rank_eligible = m.n_resolved >= 30;
+    if (m.rank_eligible) {
+      m.tier = m.pf >= 2.0 && m.wr >= 0.55 ? 'T1'
+             : m.pf >= 1.5 && m.wr >= 0.50 ? 'T2'
+             : m.pf >= 1.3 && m.wr >= 0.45 ? 'T3'
+             : 'BELOW';
+    } else {
+      m.tier = m.n_resolved > 0 ? 'BUILDING' : 'BUILDING';
+    }
+  }
+  return Object.values(models);
+}
+
+// ── Render leaderboard ──
+function renderLeaderboard(models) {
+  const tbody = document.getElementById('lb-body');
+  if (!models || models.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:#4b5563;padding:20px">
+      No data in this window — picks are still being collected or no models have resolved picks yet.
+    </td></tr>`;
+    return;
+  }
+
+  const ranked = models
+    .filter(m => m.rank_eligible)
+    .sort((a, b) => b.score - a.score);
+  const pending = models.filter(m => !m.rank_eligible);
+
+  tbody.innerHTML = '';
+
+  ranked.forEach((m, i) => {
+    const tier = m.tier === 'T1' ? '<span class="badge b-t1">T1</span>'
+               : m.tier === 'T2' ? '<span class="badge b-t2">T2</span>'
+               : m.tier === 'T3' ? '<span class="badge b-t3">T3</span>'
+               : '<span class="badge b-below">BELOW</span>';
+    const wrClass = m.wr >= 0.55 ? 'pnl-pos' : m.wr < 0.45 ? 'pnl-neg' : 'pnl-neu';
+    const pfClass = m.pf >= 1.5 ? 'pnl-pos' : m.pf < 1.0 ? 'pnl-neg' : 'pnl-neu';
+    tbody.innerHTML += `<tr>
+      <td class="rank">#${i+1}</td>
+      <td class="model-name">${esc(m.model_id)}</td>
+      <td><span class="provider">${esc(m.provider)}</span></td>
+      <td class="num ${wrClass}">${(m.wr*100).toFixed(1)}%</td>
+      <td class="num small">[${(m.wr_ci_lo*100).toFixed(1)}%, ${(m.wr_ci_hi*100).toFixed(1)}%]</td>
+      <td class="num ${pfClass}">${m.pf.toFixed(2)}</td>
+      <td class="num">${m.score.toFixed(3)}</td>
+      <td class="num">${m.n_picks}</td>
+      <td class="num">${m.n_resolved}</td>
+      <td>${tier}</td>
+      <td><span class="badge b-t2">LIVE</span></td>
+    </tr>`;
+  });
+
+  pending.forEach(m => {
+    const totalN = models.filter(x => x.rank_eligible).length;
+    tbody.innerHTML += `<tr style="opacity:0.5">
+      <td class="rank">—</td>
+      <td class="model-name">${esc(m.model_id)}</td>
+      <td><span class="provider">${esc(m.provider)}</span></td>
+      <td class="num pnl-neu" colspan="6">n=${m.n_resolved} / need 30 to rank</td>
+      <td><span class="badge b-pending">BUILDING</span></td>
+      <td></td>
+    </tr>`;
+  });
+}
+
+// ── Update tab counts ──
+function updateTabCounts() {
+  const wins = ['all', '5d', '3d', 'today'];
+  for (const w of wins.slice(1)) {
+    const filtered = filterPicksByWindow(allPicks, w);
+    const stats = calcModelStats(filtered);
+    const totalResolved = stats.reduce((s, m) => s + m.n_resolved, 0);
+    const el = document.getElementById('count-' + w);
+    if (el) el.textContent = totalResolved > 0 ? '(' + totalResolved + ')' : '';
+  }
+}
+
+// ── Switch time window ──
+function switchWindow(window) {
+  currentWindow = window;
+  document.querySelectorAll('.time-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector('.time-tab[data-window="' + window + '"]')?.classList.add('active');
+  const filtered = filterPicksByWindow(allPicks, window);
+  const models = calcModelStats(filtered);
+  renderLeaderboard(models);
+}
+
+// ── Tab click handlers ──
+(function attachTabHandlers() {
+  document.querySelectorAll('.time-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+      const win = this.getAttribute('data-window');
+      if (win) switchWindow(win);
+    });
+  });
+})();
 
 function esc(v) {
   if (v == null) return '—';
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-loadLeaderboard();
+// ── Load picks from multiple sources ──
+function mergePicksFromSources(sources) {
+  const seen = new Set();
+  const merged = [];
+  for (const src of sources) {
+    if (!Array.isArray(src)) continue;
+    for (const p of src) {
+      const key = (p.model_id || '') + '|' + (p.symbol || '') + '|' + (p.submitted_at || '');
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(p);
+      }
+    }
+  }
+  return merged;
+}
 
-// Load picks when available
+async function loadPicksAndLeaderboard() {
+  const sources = [];
+
+  // Try loading daily pick files (most complete source)
+  const today = new Date();
+  for (let d = 0; d < 5; d++) {
+    const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - d));
+    const ds = date.toISOString().slice(0, 10).replace(/-/g, '');
+    try {
+      const resp = await fetch('./data/ai_tournament/picks_' + ds + '.json');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data)) sources.push(data);
+      }
+    } catch { /* file may not exist yet */ }
+  }
+
+  // Fallback: try the merged picks file
+  if (sources.length === 0) {
+    try {
+      const resp = await fetch('./data/ai_tournament_picks_latest.json');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data)) sources.push(data);
+      }
+    } catch { /* not available */ }
+  }
+
+  // Last resort: try leaderboard JSON for model list (no picks detail)
+  let leaderboardModels = null;
+  try {
+    const resp = await fetch('./data/ai_tournament_leaderboard.json');
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.models && data.models.length > 0) {
+        leaderboardModels = data.models;
+      }
+    }
+  } catch { /* not available */ }
+
+  if (sources.length > 0) {
+    allPicks = mergePicksFromSources(sources);
+  } else if (leaderboardModels) {
+    // No pick-level data — show leaderboard models as all-time only
+    renderLeaderboard(leaderboardModels);
+    document.getElementById('lb-body').insertAdjacentHTML('beforeend',
+      '<tr><td colspan="11" style="text-align:center;color:#4b5563;padding:8px;font-size:11px">' +
+      '⚠ Time-window filters require pick-level data. Showing all-time only until <code>ai_tournament_picks_latest.json</code> is available.' +
+      '</td></tr>');
+    return;
+  }
+
+  // Render default view (all-time)
+  const models = calcModelStats(allPicks);
+  renderLeaderboard(models);
+  updateTabCounts();
+}
+
+// ── Load model picks detail (cards section) ──
 async function loadPicks() {
   try {
-    const resp = await fetch('./data/ai_tournament_picks_latest.json');
-    if (!resp.ok) return;
-    const picks = await resp.json();
-    if (!picks || picks.length === 0) return;
+    // Reuse the same picks we already loaded for the leaderboard
+    if (allPicks.length === 0) return;
+    const picks = allPicks;
 
     // Group by model
     const byModel = {};
@@ -427,7 +618,8 @@ async function loadPicks() {
   } catch(e) { /* keep placeholder */ }
 }
 
-loadPicks();
+// ── Init ──
+loadPicksAndLeaderboard().then(() => loadPicks());
 </script>
 </body>
 </html>

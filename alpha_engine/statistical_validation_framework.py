@@ -324,7 +324,12 @@ class MonteCarloResult:
             self.percentile_5 = float(np.percentile(self.simulated_sharpes, 5))
             self.percentile_95 = float(np.percentile(self.simulated_sharpes, 95))
             self.probability_of_loss = float(np.mean(self.simulated_sharpes < 0))
-            self.passes_stress = self.observed_sharpe > self.percentile_5
+            # Tight gate: the 5th percentile bootstrap Sharpe must be > 0.
+            # This means ≥95% of bootstrap resamples produce a positive Sharpe,
+            # not just that the observed Sharpe beats the 5th percentile.
+            # Harder to pass — eliminates strategies that are only good on average
+            # but have fat left tails that produce negative outcomes frequently.
+            self.passes_stress = self.percentile_5 > 0
 
     def to_dict(self) -> Dict[str, Any]:
         return {

@@ -136,6 +136,11 @@ def vt_thematic_etf_momentum(data: dict, context: dict | None = None) -> list[di
         d = _signal_to_dict(sig, "vt_thematic_etf_momentum", "etf")
         if d:
             d["source"] = "vt_baby"
+            try:
+                from .antigravity_strategies import _infer_asset_class
+                d["asset_class"] = _infer_asset_class(sig.symbol or "XBI")
+            except Exception:
+                d["asset_class"] = "ETF"
             out.append(d)
     return out
 

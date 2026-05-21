@@ -83,10 +83,14 @@ try:
     from alpha_engine.cot_positioning import (
         _load_emitted_releases as _cot_load_emitted_releases,
         _record_emitted_release as _cot_record_emitted_release,
+        _is_cot_row_public,
+        COT_PUBLICATION_LAG_DAYS,
     )
 except Exception as _e:
     _cot_load_emitted_releases = None
     _cot_record_emitted_release = None
+    _is_cot_row_public = None
+    COT_PUBLICATION_LAG_DAYS = 3
     print(f"[WARN] cot dedup ledger import failed (non-fatal): {_e}")
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -1696,10 +1700,14 @@ CFTC_URLS = [
 
 
 def _fetch_cftc_cot_data(code, limit=4):
-    """Fetch COT data for a single commodity code from CFTC Socrata API."""
+    """Fetch COT data for a single commodity code from CFTC Socrata API.
+    Uses canonical `report_date_as_yyyy_mm_dd` (YYYY-MM-DD) per CFTC schema
+    (6dca-aqww). Prior `as_of_date_in_form_yymmdd` was invalid and caused
+    the real-API path to silently fall back (M-095 hygiene).
+    """
     params = {
         "$where": f"cftc_contract_market_code='{code}'",
-        "$order": "as_of_date_in_form_yymmdd DESC",
+        "$order": "report_date_as_yyyy_mm_dd DESC",
         "$limit": limit,
     }
     resp = _get_with_failover(CFTC_URLS, params=params, timeout=20)
@@ -1723,6 +1731,12 @@ def scrape_cftc_cot_weekly(data_cache):
     TP = 2.0x ATR, SL = 1.5x ATR (commodity-appropriate).
 
     Falls back to RSI + seasonal proxy if API is unavailable.
+
+    M-095 PUBLICATION-LAG GUARD (Firing 10): before any real-API emit,
+    calls alpha_engine.cot_positioning._is_cot_row_public on the
+    report_date_as_yyyy_mm_dd. Violations are logged as ERROR and the pick
+    is skipped (fail-loud). Also forces source_system="cftc_socrata" for
+    auditability / COT_DEDUP / CT=F concentration tracking.
     """
     picks = []
     api_success = False
@@ -1826,12 +1840,36 @@ def scrape_cftc_cot_weekly(data_cache):
             except (ValueError, TypeError):
                 pass
 
-        report_date = latest.get("as_of_date_in_form_yymmdd", "unknown")
+        # === COMMODITY COT PUBLICATION-LAG GUARD (M-095) ===
+        # Fail-loud before emitting: CFTC COT reports (Tuesday settle) are
+        # published Friday ~15:30 ET. Using `report_date_as_yyyy_mm_dd` < 3d
+        # old would be look-ahead bias (the root cause of CT=F 73% leakage
+        # and falsified WR in H-001 / cftc_cot_commercial_signal path).
+        # Mirrors _is_cot_row_public + COT_PUBLICATION_LAG_DAYS from
+        # alpha_engine/cot_positioning.py (and inline in commodity_cot_contrarian.py).
+        report_date_raw = (latest.get("report_date_as_yyyy_mm_dd") or
+                           latest.get("as_of_date_in_form_yymmdd") or "unknown")
+        report_date_str = str(report_date_raw).split("T")[0][:10] if report_date_raw else ""
+        if report_date_str and _is_cot_row_public is not None:
+            try:
+                if not _is_cot_row_public(report_date_str):
+                    print(
+                        f"[ERROR] COMMODITY COT publication-lag violation (M-095 guard, "
+                        f"fail-loud): report {report_date_str} for {symbol} "
+                        f"({name}) is < {COT_PUBLICATION_LAG_DAYS}d old — data not yet "
+                        f"public per CFTC Friday release. Skipping this pick entirely. "
+                        f"See cot_positioning._is_cot_row_public and Firing-9 leakage inventory."
+                    )
+                    continue
+            except Exception as _lag_e:
+                print(f"[WARN] lag guard check failed for {symbol}: {_lag_e}")
+        report_date = report_date_str or "unknown"
 
         picks.append(_make_pick(
             "cftc_cot_commercial_signal", symbol, "commodity", "COMMODITY",
             direction, current, tp, sl, conf,
             f"CFTC COT: {'; '.join(reasons)}{trend_note}. {name}. Report: {report_date}.",
+            source_system="cftc_socrata",
             extra={
                 "commercial_net": round(commercial_net, 0),
                 "speculative_net": round(noncomm_net, 0),

@@ -38,12 +38,25 @@ DATA
 USAGE
   python tools/h017_liquidation_cascade.py
   python tools/h017_liquidation_cascade.py --json
+
+  # Daily shadow/paper accrual collector (Firing 13 / registry forward path for n>=50):
+  python tools/h017_liquidation_cascade.py --collect
+  python tools/h017_liquidation_cascade.py --collect --json
+  python tools/h017_liquidation_cascade.py --collect --dry-run --json   # safe preview, no write
+
+  Shadow log: alpha_engine/data/h017_liquidation_cascade_shadow.jsonl
+  (idempotent append of resolved-style records using the exact proxy logic;
+   deduped on symbol+entry_ts; compatible with validate_resolved_picks --input
+   and edge_stability_harness after conversion or direct load.)
+
+  Once n>=50 in shadow: run 6/8-gate via validate + harness (see Firing 13 sub-report).
 """
 from __future__ import annotations
 
 import argparse
 import json
 import math
+import os
 import sys
 import time
 import urllib.request
@@ -55,6 +68,9 @@ CACHE_DIR = REPO_ROOT / "tools" / "cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 REPORT_DATE = datetime.now(timezone.utc).strftime("%Y%m%d")
 REPORT_PATH = REPO_ROOT / "reports" / f"h017_liquidation_cascade_{REPORT_DATE}.json"
+
+# Shadow accrual log for daily collector (M-107 / registry H-017 forward path)
+SHADOW_LOG = REPO_ROOT / "alpha_engine" / "data" / "h017_liquidation_cascade_shadow.jsonl"
 
 H017_ID = "H-017"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
@@ -187,6 +203,139 @@ def _walk_forward_eff(records: list[dict],
         "per_window": per_window,
         "min_windows": min_windows,
     }
+
+
+def _to_resolved_pick(rec: dict, run_ts: str) -> dict:
+    """Convert internal cascade record to universal_resolved_picks-compatible schema.
+    Used by --collect shadow mode. Adds H-017 specific meta for later analysis.
+    """
+    direction = rec["direction"]
+    direction_str = "LONG" if direction > 0 else "SHORT"
+    # Approx 15bps hard stop (per spec) for SL field; actual exit in run is VWAP or time
+    sl_price = round(rec["entry_price"] * (1 - 0.0015 * direction), 6)
+    # Exit reason heuristic from existing backtest fields
+    exit_reason = "VWAP_REVERSION" if abs(rec["exit_price"] - rec["vwap_target"]) < 1e-5 else "TIME_STOP_30M"
+    # Use gross signed_ret for pnl_pct (consistent with how harnesses see raw edge); net in meta
+    pnl_pct = round(rec["signed_ret"] * 100.0, 4)
+    entry_iso = rec.get("entry_ts_str", "")
+    return {
+        "id": f"h017_{rec['symbol']}_{rec['entry_ts']}",
+        "symbol": rec["symbol"],
+        "direction": direction_str,
+        "entry_price": rec["entry_price"],
+        "take_profit": rec["vwap_target"],
+        "stop_loss": sl_price,
+        "timestamp": f"{entry_iso}:00+00:00" if entry_iso else run_ts,
+        "strategy": "funding_settlement_liquidation_cascade",
+        "source_system": "h017_shadow_collector",
+        "confidence": round(min(0.50 + (rec["displacement_atr"] * 0.12), 0.88), 3),
+        "exit_price": rec["exit_price"],
+        "pnl_pct": pnl_pct,
+        "exit_reason": exit_reason,
+        "status": "CLOSED",
+        "resolved_at": run_ts,
+        "current_price_at_resolve": rec["exit_price"],
+        "asset_class": "CRYPTO",
+        # H-017 specific (for regime splits, eff harness, post-gate analysis)
+        "h017_displacement_atr": rec["displacement_atr"],
+        "h017_volume_ratio": rec["volume_ratio"],
+        "h017_funding_rate": rec["funding_rate"],
+        "h017_net_ret_bps": round(rec["net_ret"] * 10000, 1),
+        "h017_settlement_anchor": "8h_UTC",
+    }
+
+
+def _load_shadow_log() -> list[dict]:
+    if not SHADOW_LOG.exists():
+        return []
+    out = []
+    for line in SHADOW_LOG.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+            if isinstance(obj, dict):
+                out.append(obj)
+        except Exception:
+            continue
+    return out
+
+
+def _write_shadow_log_atomic(records: list[dict]) -> None:
+    SHADOW_LOG.parent.mkdir(parents=True, exist_ok=True)
+    tmp = SHADOW_LOG.with_suffix(SHADOW_LOG.suffix + ".tmp")
+    body = "\n".join(json.dumps(r, separators=(",", ":")) for r in records)
+    tmp.write_text(body + ("\n" if body else ""), encoding="utf-8")
+    os.replace(tmp, SHADOW_LOG)
+
+
+def collect_shadow(dry_run: bool = False, json_out: bool = False) -> int:
+    """Daily shadow/paper accrual collector for H-017 (per registry forward_path).
+    Re-uses the exact proxy cascade detection + resolution logic.
+    Appends only *new* resolved-style records (dedup by id/symbol+ts).
+    Target: accumulate n>=50 qualifying cascade trades over 30-60d of daily runs.
+    Safe for CRYPTO even pre full hygiene (filter by asset_class later).
+    """
+    run_ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    print("# H-017 shadow collector (daily accrual)", file=sys.stderr)
+
+    all_new_picks: list[dict] = []
+    for sym in SYMBOLS:
+        print(f"# {sym} (collect)...", file=sys.stderr, end=" ", flush=True)
+        res = backtest_symbol(sym)
+        n = len(res.get("records", []))
+        err = res.get("error")
+        print(f"raw_records={n}" + (f" ERR:{err}" if err else ""), file=sys.stderr)
+        for rec in res.get("records", []):
+            pick = _to_resolved_pick(rec, run_ts)
+            all_new_picks.append(pick)
+
+    # Load + dedup
+    existing = _load_shadow_log()
+    seen: set[tuple] = set()
+    for e in existing:
+        k = (e.get("symbol"), e.get("id") or e.get("timestamp", ""))
+        seen.add(k)
+
+    new_unique = []
+    for p in all_new_picks:
+        k = (p.get("symbol"), p.get("id") or p.get("timestamp", ""))
+        if k not in seen:
+            seen.add(k)
+            new_unique.append(p)
+
+    print(f"# new_unique_resolved={len(new_unique)} (total_existing_before={len(existing)})", file=sys.stderr)
+
+    if not dry_run and new_unique:
+        merged = existing + new_unique
+        _write_shadow_log_atomic(merged)
+        print(f"# wrote {len(new_unique)} new → {SHADOW_LOG} (total now {len(merged)})", file=sys.stderr)
+    elif dry_run:
+        print("# dry-run: no write performed", file=sys.stderr)
+    else:
+        print("# no new unique cascade events today; log unchanged", file=sys.stderr)
+
+    # Also write a daily snapshot report (same dir as backtest reports) for audit
+    daily_report = REPO_ROOT / "reports" / f"h017_shadow_collect_{REPORT_DATE}.json"
+    daily_report.parent.mkdir(parents=True, exist_ok=True)
+    snapshot = {
+        "hypothesis_id": H017_ID,
+        "run_mode": "collect",
+        "run_ts": run_ts,
+        "new_resolved": len(new_unique),
+        "total_in_shadow": len(existing) + len(new_unique),
+        "new_records": new_unique,
+        "data_note": "Proxy cascade (displ>1.5xATR + vol>2x); 30m resolution; 15bps modeled SL. M-107 pre-reg.",
+        "next": "When total_in_shadow >=50: convert jsonl to list and feed validate_resolved_picks.py --by-asset-class CRYPTO --strategy-filter 'funding_settlement_liquidation_cascade' --input ...",
+    }
+    daily_report.write_text(json.dumps(snapshot, indent=2))
+    print(f"# daily snapshot → {daily_report}", file=sys.stderr)
+
+    if json_out:
+        print(json.dumps({"new": len(new_unique), "total": len(existing)+len(new_unique), "records": new_unique[:20]}, indent=2))
+
+    return 0
 
 
 def backtest_symbol(symbol: str) -> dict:
@@ -328,10 +477,16 @@ def backtest_symbol(symbol: str) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="H-017 liquidation cascade backtest")
-    parser.add_argument("--json", dest="json_out", action="store_true")
+    parser = argparse.ArgumentParser(description="H-017 liquidation cascade backtest / shadow collector")
+    parser.add_argument("--json", dest="json_out", action="store_true", help="Emit JSON to stdout (verdict or collect summary)")
+    parser.add_argument("--collect", action="store_true", help="Daily shadow/paper accrual mode: append recent resolved picks to shadow log (build n>=50)")
+    parser.add_argument("--dry-run", action="store_true", help="With --collect: preview only, do not persist to shadow log")
     args = parser.parse_args()
 
+    if args.collect:
+        return collect_shadow(dry_run=args.dry_run, json_out=args.json_out)
+
+    # --- original backtest / full-harness mode (for when longer history or verification) ---
     print("# H-017 Liquidation Cascade backtest", file=sys.stderr)
 
     all_records: list[dict] = []
