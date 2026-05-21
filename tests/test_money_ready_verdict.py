@@ -1,4 +1,5 @@
 """Tests for M-061: money_ready_verdict() unified edge verdict."""
+import random
 import pytest
 from unittest.mock import patch
 from alpha_engine.money_ready_verdict import _rolling_mdd, _mdd_cvar_gate
@@ -8,7 +9,12 @@ def _make_picks(n_won, n_lost, asset_class="COMMODITY", strategy="test_strat",
                 symbols=None, win_pnl=0.05, loss_pnl=-0.02):
     """Build synthetic picks. `symbols` round-robins so the default sample is
     diversified (no single-symbol concentration); pass a 1-element list to
-    build a concentrated sample for the M-070 guard tests."""
+    build a concentrated sample for the M-070 guard tests.
+
+    Picks are shuffled with a fixed seed so the equity curve resembles a
+    realistic interspersed win/loss sequence — avoids an artificial 88% MDD
+    that arises when all wins precede all losses in a sequential list.
+    """
     syms = symbols or ["AAA", "BBB", "CCC", "DDD", "EEE"]
     picks = []
     for i in range(n_won):
@@ -21,6 +27,8 @@ def _make_picks(n_won, n_lost, asset_class="COMMODITY", strategy="test_strat",
             "strategy": strategy, "asset_class": asset_class,
             "status": "LOST", "pnl_pct": loss_pnl, "symbol": syms[i % len(syms)],
         })
+    rng = random.Random(42)
+    rng.shuffle(picks)
     return picks
 
 
@@ -46,11 +54,15 @@ class TestMoneyReadyVerdict:
 
     def test_money_ready_high_edge(self):
         from alpha_engine.money_ready_verdict import money_ready_verdict
-        # High WR, high PF, sufficient n — should be MONEY_READY or at minimum WATCH
+        # High WR, high PF, sufficient n — should be MONEY_READY or at minimum WATCH.
+        # _load_dashboard_health is mocked to isolate verdict logic from live registry
+        # MDD data; otherwise real dashboard COMMODITY MDD (>55% threshold) leaks in
+        # and triggers the MDD gate even for synthetic high-edge data.
         picks = _make_picks(n_won=400, n_lost=100, asset_class="COMMODITY", strategy="cot_positioning")
         with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
             with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
-                results = money_ready_verdict()
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
         assert results["COMMODITY"]["wr"] == pytest.approx(0.80, abs=0.01)
         assert results["COMMODITY"]["pf"] > 1.5
         assert results["COMMODITY"]["verdict"] in ("MONEY_READY", "WATCH")
@@ -107,12 +119,14 @@ class TestMoneyReadyVerdict:
     def test_m070_diversified_symbols_allow_money_ready(self):
         # Same strong edge spread across 5 symbols — concentration guard does
         # not trip, so the class can reach MONEY_READY.
+        # _load_dashboard_health mocked to isolate from live registry MDD.
         from alpha_engine.money_ready_verdict import money_ready_verdict
         picks = _make_picks(400, 100, asset_class="COMMODITY",
                             strategy="cot_positioning")
         with patch("alpha_engine.money_ready_verdict._load_picks", return_value=picks):
             with patch("alpha_engine.money_ready_verdict._load_blocked", return_value=set()):
-                results = money_ready_verdict()
+                with patch("alpha_engine.money_ready_verdict._load_dashboard_health", return_value={}):
+                    results = money_ready_verdict()
         r = results["COMMODITY"]
         assert r["top_symbol_share"] <= 0.60
         assert r["concentration_capped"] is False
