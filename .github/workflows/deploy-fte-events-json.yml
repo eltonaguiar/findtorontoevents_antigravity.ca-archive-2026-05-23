@@ -13,6 +13,8 @@ on:
       - 'last_update.json'
       - 'metadata.json'
       - 'next/metadata.json'
+      - 'data/metadata.json'
+      - 'TORONTOEVENTS_ANTIGRAVITY/metadata.json'
 
 permissions:
   contents: read
@@ -118,8 +120,18 @@ jobs:
               ftp.cwd('next')
           with open('next/metadata.json', 'rb') as f:
               ftp.storbinary('STOR metadata.json', f)
+          for subdir in ('data', 'TORONTOEVENTS_ANTIGRAVITY'):
+              ftp.cwd('/findtorontoevents.ca')
+              try:
+                  ftp.cwd(subdir)
+              except ftplib.error_perm:
+                  ftp.mkd(subdir)
+                  ftp.cwd(subdir)
+              with open('metadata.json', 'rb') as f:
+                  ftp.storbinary('STOR metadata.json', f)
+              print(f'Deployed metadata.json to /findtorontoevents.ca/{subdir}/')
           ftp.quit()
-          print('Deployed metadata.json to / and /next/')
+          print('Deployed metadata.json to /, /next/, /data/, /TORONTOEVENTS_ANTIGRAVITY/')
           "
 
       - name: Verify deployment
@@ -147,6 +159,18 @@ jobs:
               print('::warning::metadata totalEvents mismatch (cache may lag)')
           "
           fi
+          for path in data/metadata.json TORONTOEVENTS_ANTIGRAVITY/metadata.json; do
+            echo "Checking live /$path ..."
+            curl -sL "https://findtorontoevents.ca/$path?t=$(date +%s)" | python3 -c "
+          import json, sys
+          live = json.load(sys.stdin)
+          repo = json.load(open('metadata.json'))
+          if live.get('lastUpdated') != repo.get('lastUpdated'):
+              print('::warning::', '$path', 'lastUpdated', live.get('lastUpdated'), '!=', repo.get('lastUpdated'))
+          else:
+              print('✓', '$path', 'lastUpdated', live.get('lastUpdated'))
+          " || echo "::warning:: could not verify $path"
+          done
 
       - name: Restore workspace (prevent post-checkout submodule exit 128)
         if: always()

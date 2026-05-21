@@ -21,12 +21,23 @@ Meanwhile `next/events.json` and `last_update.json` were current (~13k events, M
 3. **`.github/workflows/scrape-events.yml`** — validate and commit `metadata.json` / `next/metadata.json`.
 4. **`.github/workflows/deploy-fte-events-json.yml`** — trigger on metadata paths; FTP upload to `/findtorontoevents.ca/metadata.json` and `/findtorontoevents.ca/next/metadata.json`.
 
+## Intermittent Jan 27 without Ctrl+F5 (2026-05-21 follow-up)
+
+React `useEventsMetadata` uses **Promise.any()** across four URLs. Stale **309-byte** files at `/data/metadata.json` and `/TORONTOEVENTS_ANTIGRAVITY/metadata.json` (Jan 27) often **won the race** against fresh `/metadata.json` (796 bytes) — normal refresh showed Jan 27; hard refresh sometimes reordered winners.
+
+**Additional fixes:**
+- Deploy `metadata.json` to `/data/` and `/TORONTOEVENTS_ANTIGRAVITY/` on FTP.
+- `write_events_metadata()` mirrors to `data/` and `TORONTOEVENTS_ANTIGRAVITY/` in repo.
+- `TORONTOEVENTS_ANTIGRAVITY/index.html`: `[metadata-cache]` coalesces fetches to `/metadata.json` and `/next/metadata.json` only (`cache: no-store`).
+
+Deploy **index.html** via `deploy-fte-index.yml` after the metadata-cache script change.
+
 ## Verify
 
 ```bash
 python3 tools/regenerate_events_metadata.py
-python3 -m pytest tests/test_events_metadata.py -q
-curl -sL "https://findtorontoevents.ca/metadata.json" | python3 -m json.tool
+curl -sL "https://findtorontoevents.ca/data/metadata.json" | python3 -m json.tool
+curl -sL "https://findtorontoevents.ca/TORONTOEVENTS_ANTIGRAVITY/metadata.json" | python3 -m json.tool
 ```
 
-After deploy workflow succeeds, homepage header should show current `lastUpdated` and ~13k `totalEvents`.
+All four paths should show `lastUpdated` ≥ May 2026 and `totalEvents` ~13298. Console should log `✅ [metadata-cache] Loaded metadata from /metadata.json`.

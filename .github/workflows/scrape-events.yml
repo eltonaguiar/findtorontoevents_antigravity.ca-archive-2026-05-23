@@ -126,6 +126,8 @@ jobs:
           git add events.json last_update.json metadata.json
           [ -f next/events.json ] && git add next/events.json
           [ -f next/metadata.json ] && git add next/metadata.json
+          [ -f data/metadata.json ] && git add data/metadata.json
+          [ -f TORONTOEVENTS_ANTIGRAVITY/metadata.json ] && git add TORONTOEVENTS_ANTIGRAVITY/metadata.json
           bash .github/scripts/assert_no_conflict_markers.sh
           if git diff --staged --quiet; then
             echo "No changes to commit"

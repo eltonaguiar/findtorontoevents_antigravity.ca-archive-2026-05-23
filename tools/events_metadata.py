@@ -40,7 +40,14 @@ def write_events_metadata(events: list, last_updated_iso: Optional[str] = None) 
     if not last_updated_iso:
         last_updated_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     metadata = build_events_metadata(events, last_updated_iso)
-    paths = [PROJECT_ROOT / "metadata.json", PROJECT_ROOT / "next" / "metadata.json"]
+    # React tries Promise.any() across root, next/, data/, and TORONTOEVENTS_ANTIGRAVITY/;
+    # keep every path in sync so a fast stale copy cannot win the race.
+    paths = [
+        PROJECT_ROOT / "metadata.json",
+        PROJECT_ROOT / "next" / "metadata.json",
+        PROJECT_ROOT / "data" / "metadata.json",
+        PROJECT_ROOT / "TORONTOEVENTS_ANTIGRAVITY" / "metadata.json",
+    ]
     for path in paths:
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
