@@ -29,6 +29,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: false
+
+      - name: Fix orphan submodule gitlinks (openclaude post-checkout noise)
+        run: bash .github/scripts/fix_orphan_submodules.sh
 
       - name: Upload next/events.json to findtorontoevents.ca (50webs FTP)
         env:
@@ -142,3 +147,7 @@ jobs:
               print('::warning::metadata totalEvents mismatch (cache may lag)')
           "
           fi
+
+      - name: Restore workspace (prevent post-checkout submodule exit 128)
+        if: always()
+        run: bash .github/scripts/fix_orphan_submodules.sh
