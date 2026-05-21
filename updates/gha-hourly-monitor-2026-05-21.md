@@ -300,3 +300,48 @@ CI fix commit (`93e71bc`) resolved deploy/scrape exit-128 post-checkout failures
 **Status change vs 10:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1284 merged (10:10Z, 3/3 security ✅); PR #1285 opened (10:20Z, 3/3 security ✅, FINDING-48 new `cftc_cot`×COMMODITY 1/3 vote); main commits remain `[skip ci]` bot pushes through 11:04Z; no new CI-triggering commits; chronic workflows unchanged (none). FOREX 9th consecutive hour ≥1.0. Verdict stable — committed via MCP (git push blocked by HTTP 403 proxy).
 
 ---
+
+## 12:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The 5 most-recent main commits (11:55–12:03Z) are all bot `[skip ci]` pushes: `Signal recorder update` (11:55Z), `System F Claws of Doom sync` (11:55Z), `Crypto Smart Picks scan + portfolio update` (11:55Z), `Conviction scan` (12:00Z), `scheduled: pick check 2026-05-21T12:02Z` (12:03Z). No CI-triggering code-path commit has merged to main since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json`). That CI run is now ~9h15m old; outcome remains unverifiable in this MCP-only environment. **Assessment: CI Tests likely GREEN on main** — no new code-path merges since the events-metadata fix.
+
+**NEW: First CI Tests failure visible in open PR queue.** PR #1287 (`feat/ueps-kpi-panel-path-b-2026-04-30`, opened 11:29Z) triggered CI Tests and produced:
+- `test (3.11)` — **FAILURE** (completed 11:33:42Z, run ID 26223207521)
+- `test (3.12)` — CANCELLED (cancelled automatically when 3.11 failed first)
+- `ueps-pytest` — CANCELLED (completed 11:44:57Z — separate workflow job, likely cancelled due to parent failure)
+- `scan`, `Gitleaks secret scan`, `Grep for stale hardcoded DB passwords` — all SUCCESS
+
+This failure is on the **PR branch, not on main**. Main is unaffected.
+
+**Root cause of PR #1287 CI failure (AUTHOR_FIX):** The PR body explicitly states that `audit_trail/dashboard_generator.py` and `audit_dashboard/template.html` could NOT be pushed due to a proxy 413 payload-too-large error. The branch only contains `tests/test_ueps_kpi_panel.py` (14 tests for `_build_ueps_kpi`), but the function `_build_ueps_kpi` lives in the unpushed `dashboard_generator.py`. CI fails because the test module imports a function that does not exist in the pushed code — `ImportError` or `AttributeError` at test collection time. Fix: author must push the dashboard_generator.py diff via a non-proxy path (direct git push, MCP push_files, or chunked approach).
+
+**Chronic workflows:** none — `ueps-pytest` showed 1 cancellation on PR #1287 (single data point; PR #1287 is the first run of this workflow visible in this session). Does not meet chronic threshold (requires ≥4 cancellations in last 15 runs with 0 successes). All prior workflow history unchanged: 0 chronic cancellations consistent with 05:00Z 2026-05-20 guardian baseline (351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` CANCELLED (run 26223207521) | ✅ 3/3 (scan ✅, Gitleaks ✅, Grep-DB ✅ — 11:29–11:32Z) | **AUTHOR_FIX** — push `audit_trail/dashboard_generator.py` diff (missing `_build_ueps_kpi`); tests will pass locally once pushed |
+| #1286 | audit(hourly): 11Z 2026-05-21 — COMMODITY persistent 11th hr crisis, FOREX 10th hr ≥1.0 | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (scan ✅, Gitleaks ✅, Grep-DB ✅ — 11:17–11:20Z) | Pending operator merge review |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
+
+Most recently **merged** PR: **#1285** (audit: 10Z 2026-05-21, merged 2026-05-21T11:11:08Z) — 3/3 security checks passed (Gitleaks ✅ 10:22Z, scan ✅ 10:22Z, Grep-DB ✅ 10:22Z), no CI Tests triggered (audit-only branch).
+
+**Active operational notes:**
+- FOREX 7d PF — **10th consecutive hour ≥1.0** per PR #1286 (sustained post-#687/#692 recovery signal)
+- COMMODITY: 24h PF=0.000, 7d PF=0.088 (n=41), 7d WR=7.3% — **persistent 11th hour crisis** 🔴🔴 (`cftc_cot_commercial_signal` primary driver; FINDING-48 1/3 AI vote at issue #686)
+- EQUITY: `stocks_rsi2_pullback` recovery confirmed — WR 35.7%→44.8% (n=29) per PR #1286
+- CRYPTO: 24h PF=3.081 (n=94) — improving vs 11Z baseline (+0.129) per PR #1286
+- Kill queue: 7 items (FINDING-34, -36, -37/46, -44, -45, -47, -48) awaiting 3-AI consensus
+
+**Action required:**
+1. **Author of PR #1287** should push `audit_trail/dashboard_generator.py` diff (the `_build_ueps_kpi` function + payload injection hunk) via a method that bypasses the 413 proxy limit (e.g., `mcp__github__push_files` in chunks, or direct git push over SSH). CI will pass once the function exists in the branch. Do not merge until `test (3.11)` is green.
+2. Operator should verify CI Tests run for `56922e59` (02:48Z events-metadata fix) completed green — run is now ~9h15m old, check GitHub Actions → CI Tests.
+3. Consider merging PR #1286 (11Z audit) after review — all security checks green, no CI failures.
+4. COMMODITY FINDING-48 (`cftc_cot_commercial_signal`×COMMODITY) at 1/3 AI consensus — needs 2nd+3rd vote at issue #686.
+
+**Status change vs 11:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Significant new data: PR #1287 opened (11:29Z) with first CI Tests failure visible in open PR queue — `test (3.11)` FAILURE on branch (AUTHOR_FIX: missing `dashboard_generator.py` large-file diff due to 413 proxy error); PR #1285 merged (11:11Z, 3/3 security ✅); PR #1286 opened (11:17Z, 3/3 security ✅, COMMODITY persistent 11th hr + FOREX 10th hr ≥1.0); main commits remain `[skip ci]` bot pushes through 12:03Z; chronic workflows unchanged (none). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
+
+---
