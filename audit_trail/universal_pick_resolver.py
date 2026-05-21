@@ -1015,8 +1015,7 @@ def main():
             result = check_tp_sl(pick, current_price)
             if result:
                 reason, exit_price, pnl_pct = result
-            # F-1 PnL outlier cap +/-100% applied to JSON-side resolution too
-            if pnl_pct is not None:
+                # F-1 PnL outlier cap +/-100% applied to JSON-side resolution too
                 pnl_pct_raw_json = pnl_pct
                 pnl_pct = max(-100.0, min(100.0, float(pnl_pct)))
                 if abs(pnl_pct_raw_json) > 100.0:
