@@ -345,3 +345,38 @@ Most recently **merged** PR: **#1285** (audit: 10Z 2026-05-21, merged 2026-05-21
 **Status change vs 11:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). Significant new data: PR #1287 opened (11:29Z) with first CI Tests failure visible in open PR queue — `test (3.11)` FAILURE on branch (AUTHOR_FIX: missing `dashboard_generator.py` large-file diff due to 413 proxy error); PR #1285 merged (11:11Z, 3/3 security ✅); PR #1286 opened (11:17Z, 3/3 security ✅, COMMODITY persistent 11th hr + FOREX 10th hr ≥1.0); main commits remain `[skip ci]` bot pushes through 12:03Z; chronic workflows unchanged (none). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
 
 ---
+
+## 13:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The 10 most-recent main commits (12:50Z–13:03Z) are all bot `[skip ci]` pushes: Cross-system aggregation (12:50Z), Forward-test update (12:58Z), Meme scanner export (12:58Z), Pick monitor + price validation (12:58Z), ML Tracker (12:58Z), auto: pre-spike scan (13:00Z), strategy-health banned_strategies update (12:59Z), Mutation Lab evolution (13:01Z), Audit impact tracker update (13:02Z), TV strategy scan (13:02Z). No CI-triggering code-path commit has merged to main since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json` — added `tests/test_events_metadata.py`). That CI run is now ~10h20m old; outcome remains unverifiable in this MCP-only environment (no `gh` CLI). **Assessment: CI Tests likely GREEN on main** — no new code-path merges, no failure evidence on any recently merged PR.
+
+**Chronic workflows:** none — `test (3.12)` CANCELLED on PRs #1287 and #1289 is a cascade effect of `test (3.11)` failing first (same CI run), not a standalone chronic cancellation. `manifest` CANCELLED (1 occurrence, run 26225831337 on PR #1289) and `ueps-pytest` CANCELLED (1 occurrence, run 26223207521 on PR #1287) are single data points — neither meets chronic threshold (≥4 cancellations / 0 successes / 15 runs). Consistent with all 2026-05-21 entries (00Z–12Z) and 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1289 | feat(B10): UEPS KPI sidecar panel — open-position metrics with graceful WR/PF accrual | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26225856745, completed 12:34Z) | ✅ 6/6 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅, drift ✅ — all 12:27–12:30Z) | **AUTHOR_FIX** — push `audit_trail/dashboard_generator.py` diff via MCP `push_files` to bypass 413 proxy limit; `_build_ueps_kpi_sidecar` function missing from branch |
+| #1288 | audit(hourly): 12Z 2026-05-21 — COMMODITY 12th hr crisis, FOREX 11th hr ≥1.0, no new kills | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (scan ✅, Gitleaks ✅, Grep-DB ✅ — 12:16–12:19Z) | Pending operator merge review |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (run 26223207521, completed 11:33Z) | ✅ 4/4 (scan ✅, Gitleaks ✅, Grep-DB ✅, ueps-pytest CANCELLED — 11:29–11:45Z) | **AUTHOR_FIX** — superseded by #1289; author should close this PR to avoid confusion |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
+
+Most recently **merged** PR: **#1286** (audit: 11Z 2026-05-21, merged 2026-05-21T12:11:29Z) — 3/3 security checks passed, no CI Tests triggered (audit-only branch).
+
+**Active operational notes:**
+- FOREX 7d PF — **11th consecutive hour ≥1.0** per PR #1288 (30d PF=2.591); sustained post-#687/#692 recovery signal
+- COMMODITY: 24h PF=0.000, 7d PF=0.088 (n=41), 7d WR=7.3% — **persistent 12th hour crisis** 🔴🔴; `cftc_cot_commercial_signal` primary driver (FINDING-48, 1/3 AI vote at issue #686)
+- PR #1289 is a re-attempt of PR #1287 (both UEPS KPI panel), same branch/feature, same CI failure root cause — author opened new PR after 413 proxy blocked large-file push on #1287 branch
+- CRYPTO 24h PF=3.191 (n=88), 7d PF=1.482 (n=908); EQUITY 24h PF=2.321 (n=8); ETF 7d PF=1.322
+
+**Action required:**
+1. **Author of PR #1289** should push `audit_trail/dashboard_generator.py` diff (contains `_build_ueps_kpi_sidecar` + payload injection) via `mcp__github__push_files` in chunks to bypass 413 proxy limit. Also push `audit_dashboard/template.html` diff. Then close superseded PR #1287.
+2. Operator should verify CI Tests run for `56922e59` (02:48Z events-metadata fix) completed green — run is now ~10h20m old; check GitHub Actions → CI Tests.
+3. Consider merging PR #1288 (12Z audit) after review — all security checks green, no CI failures.
+4. COMMODITY FINDING-48 (`cftc_cot_commercial_signal`×COMMODITY, 12th persistent hour) — needs 2nd+3rd AI consensus vote at issue #686 to proceed to kill.
+
+**Status change vs 12:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1286 merged (12:11Z, 3/3 security ✅); PR #1288 opened (12:16Z, 3/3 security ✅, COMMODITY 12th hr + FOREX 11th hr ≥1.0); PR #1289 opened (12:27Z) — replacement UEPS KPI PR also fails `test (3.11)` (same root cause as #1287, run 26225856745); main commits remain `[skip ci]` bot pushes through 13:03Z; chronic workflows unchanged (none). Two PRs now showing same CI failure (AUTHOR_FIX: missing large-file diff). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
+
+---
