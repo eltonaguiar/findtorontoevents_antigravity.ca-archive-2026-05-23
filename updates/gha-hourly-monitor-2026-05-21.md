@@ -239,3 +239,34 @@ CI fix commit (`93e71bc`) resolved deploy/scrape exit-128 post-checkout failures
 **Status change vs 07:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1282 merged (08:09Z, 3/3 security ✅); PR #1283 opened (08:17Z, 3/3 security ✅, FINDING-46 new ig_contrarian SHORT surge); all main commits remain `[skip ci]` bot pushes through 09:07Z; no new CI-triggering commits; chronic workflows unchanged (none). EQUITY 24h major recovery (+0.312), FOREX 7th consecutive hour ≥1.0. **Verdict stable — committed via MCP (git push blocked by persistent HTTP 403 in proxy).**
 
 ---
+
+## 10:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The 10 most-recent main commits (09:54Z–10:02Z) are all bot `[skip ci]` pushes: `chore: refresh real forward baby picks` (09:54Z), Mercury 2 scan (09:55Z), Dynamic universe update (09:56Z), Skyrocket Detector scan (09:56Z), MOMENTUM TRACKER (09:57Z), Live spike trading update (09:59Z), Auto-update continuous improvement report (10:00Z), Gainer Capture (10:01Z), Claude Gainer ST scan (10:00Z), Sustained Gainer scan (10:02Z). No CI-triggering code-path commits since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json` — added `tests/test_events_metadata.py`). That CI run is now ~7h15m old; outcome remains unverifiable in this MCP-only environment (no `gh` CLI). **Assessment: CI Tests likely GREEN** — no new code-path triggers since the events-metadata fix.
+
+**Chronic workflows:** none — consistent with all 2026-05-21 entries (00Z–09Z) and the 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations confirmed across 351 workflows / 600 runs). No direct per-workflow run query available in MCP-only environment; no new chronic-cancellation evidence in commit/PR data.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1284 | audit(hourly): 09Z 2026-05-21 — EQUITY 24h PF 2.321 surge, FOREX 8th hr ≥1.0, FINDING-47 | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 09:22Z, scan ✅ 09:22Z, Grep-DB ✅ 09:22Z) | **Do NOT merge** without operator review per PR body |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (scan ✅ 04:42Z, Gitleaks ✅ 04:42Z, Grep-DB ✅ 04:43Z) | Draft — operator review before undraft/merge |
+
+2 open PRs (1 audit tracking + 1 draft docs). All security checks green on both. No CI Tests failures on any PR. Most recently **merged** PR: **#1283** (audit: 08Z 2026-05-21, merged 2026-05-21T09:10:37Z) — 3/3 security checks passed (Gitleaks ✅ 08:19Z, scan ✅ 08:19Z, Grep-DB ✅ 08:19Z), no CI Tests triggered (audit branch).
+
+**Active operational notes from open PRs:**
+- EQUITY 24h PF surged to **2.321** (n=8, +0.931 vs 08Z) per PR #1284 — largest single-hour 24h jump recorded this session, but n=8 is very small
+- FOREX 7d PF=1.070 — **8th consecutive hour ≥1.0** (30d PF=2.577) per PR #1284; sustained recovery signal
+- FINDING-47 (NEW): `crypto_mtf_ema_slope_alignment_v1` SHORT split — SHORT n=38, WR=31.6%, PF=0.497 (meets kill threshold); LONG healthy (n=51, WR=58.8%, PF=1.640); 1/3 AI vote, awaiting 2nd+3rd consensus before blocking SHORT direction only
+- COMMODITY bypass persistent: 24h PF=0.000, 7d WR=7.3% — routing issue ongoing (issue #686)
+- Kill queue: 10 items (9 existing + FINDING-47 SHORT) awaiting 3-AI consensus
+- CRYPTO: 24h PF=2.867 (n=90), 7d PF=1.468, 30d PF=1.365 — stable range; elite strategies (PF 2.34–3.97) dragged by `quan_engine` 18% vol @ PF 0.70 + `unknown` 7% @ PF 0.35
+
+**Action required:** none (CI perspective). Operator should: (1) verify CI Tests run for `56922e59` (02:48Z events-metadata fix) completed green — run is now ~7h15m old, check GitHub Actions → CI Tests; (2) review FINDING-47 `crypto_mtf` SHORT-direction kill — 1/3 AI, needs 2nd+3rd consensus at issue #686; (3) monitor EQUITY 24h n=8 spike (PF 2.321) — very small sample, may revert; (4) note COMMODITY 24h PF=0.000 n=3 bypass persistent without external trigger.
+
+**Status change vs 09:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1283 merged (09:10Z, 3/3 security ✅); PR #1284 opened (09:20Z, 3/3 security ✅, FINDING-47 new `crypto_mtf` SHORT split); all main commits remain `[skip ci]` bot pushes through 10:02Z; no new CI-triggering commits; chronic workflows unchanged (none). EQUITY 24h surge +0.931 to PF 2.321 (n=8), FOREX 8th consecutive hour ≥1.0. **Verdict stable — pushed via MCP (git push blocked by high-frequency bot traffic on proxy).**
+
+---
