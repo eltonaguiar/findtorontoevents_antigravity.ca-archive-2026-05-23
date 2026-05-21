@@ -608,3 +608,32 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 **Status change vs 18:00 UTC:** DEGRADED → **GREEN** (verdict changed). New data: PR #1296 merged (18:13Z, all 5 CI checks ✅, 5833 tests pass); PR #1295 merged (18:13Z, audit-only, 3/3 security ✅); pre-existing `test (3.11)` failures resolved; main CI confirmed GREEN for first time since 02:48Z today. **Verdict improved — committing.**
 
 ---
+
+## 19:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last CI runs):** PR #1296 (merged 18:13Z): `test (3.11)` ✅ `test (3.12)` ✅ — 5/5 all checks success, 5833 tests pass. PR #1292 (open, rebased ~18:26Z): `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ `scan` ✅ `Gitleaks` ✅ `Grep-DB` ✅ — 6/6 all checks success. Recent main commits are all `[skip ci]` bot data-pipeline commits; no new CI-triggering code changes since PR #1296 merge. Main branch CI: **GREEN**.
+
+**Chronic workflows:** none — no chronic-cancellation pattern detected. The `ueps-pytest` cancellation visible on PR #1287 was a cascade from pre-fix `test (3.11)` failure; root cause resolved by PR #1296 on 18:13Z. All current non-stale PRs show clean CI runs.
+
+**Open PRs CI snapshot (19:00 UTC):**
+
+| PR | Title | CI Tests | Security | Status | Recommended action |
+|---|---|---|---|---|---|
+| #1297 | audit(hourly): 18Z — FINDING-55, FOREX 18th hr ≥1.0 | Not triggered (audit/data PR, no path-gate match) | 3/3 ✅ | OPEN | No action — data-only, merges on schedule |
+| #1292 | feat(B10): UEPS KPI sidecar panel (Path B, 23/23 tests) | `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ — **6/6 ALL GREEN** (run 26245197357, completed 18:36–18:39Z) | 3/3 ✅ | **OPEN — CI FULLY GREEN** | Ready for human review/merge. Greptile P1 XSS finding (innerHTML injection in `renderUepsKpiPanel`) should be addressed before merge: escape `kpi.tickers`/`kpi.strategies`/`kpi.message`. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar PnL (Path B); B22 resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, pre-fix) | 4/4 ✅ | OPEN — STALE | **CLOSE** — superseded by #1292. |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only) | 3/3 ✅ | DRAFT | Operator review before undraft/merge. |
+
+**Key updates since 18:00 UTC:**
+- ✅ **PR #1292 REBASED and CI-GREEN** — action item from 18:00 UTC section completed. `fix/b10-ueps-kpi-ci-2026-05-21` was rebased onto post-#1296 main; new CI run (26245197357) launched at 18:26Z, all 6 checks passed by 18:39Z. PR is now fully CI-green and ready for merge review.
+- ✅ PR #1297 (18Z audit) opened at 18:19Z, security scans all green.
+- Main branch only received `[skip ci]` bot commits this hour (data pipelines, scanners, portfolio tracker).
+
+**Action required:** none for CI health.
+- **Optional/author-discretion:** PR #1292 — address Greptile P1 XSS (innerHTML with unescaped `kpi.*` fields in `renderUepsKpiPanel`) before merge. PR #1287 — close as superseded.
+
+**Status change vs 18:00 UTC:** GREEN → GREEN (no change). PR #1292 action item resolved (rebase done, CI green). **No commit — verdict unchanged.**
+
+---
