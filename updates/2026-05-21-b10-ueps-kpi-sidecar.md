@@ -1,7 +1,7 @@
 # B10 Path B — UEPS KPI Sidecar Panel
 
 **Date:** 2026-05-21
-**PR:** feat/b10-ueps-kpi-sidecar-2026-04-30
+**PR:** fix/b10-ueps-kpi-rebased-2026-05-21
 **Queue item:** B10 (UEPS KPI Panel) from `reports/REMAINING_ACTION_ITEMS_2026_04_30.md`
 **Path chosen:** Path B — sidecar unrealized PnL (no operator gate-lift required)
 
@@ -25,27 +25,34 @@
 
 ### `tests/test_dashboard_generator.py`
 - 4 new tests: empty input, non-ueps exclusion, full aggregate checks (TP/SL/RR/conf/score), message text.
-- All 23 tests pass (0 regressions).
+- All 4 pass; no regressions in existing suite (23/23 total).
 
 ## Why Path B (not A or C)
 
 | Path | Notes |
 |------|-------|
-| A: Wire UEPS into outcome_resolver | Correct long-term fix; requires significant resolver surgery. Out of scope for one-hour loop run. |
+| A: Wire UEPS into outcome_resolver | Correct long-term fix; requires significant resolver surgery. Out of scope for this loop run. |
 | B: Sidecar unrealized PnL | **Implemented.** Shows live open-position metrics immediately. WR/PF gracefully shows "accruing" — no false data. |
 | C: Operator gate-lift | Was recommended in status docs but requires a human reply. Path B is implementable autonomously. |
 
-## Current data (2026-05-21T10:30Z)
+## Current data (2026-05-21)
 
 - 22 UEPS picks open (QCOM, META, MA, PYPL, COST, GOOGL, JNJ, PEP, LIN, TXN, V, PFE,
   NFLX, T, IBM, MDT, ADBE, HD, XOM, BMY, BA, TSLA)
 - Strategy: magic_formula_x_piotroski_x_acquirers
 - Avg TP: +8%, Avg SL: -5%, Avg RR: 1.60
-- Avg confidence: ~72%, Avg score: 28.6
 - 0 closed picks (sidecar path; resolver not wired yet)
 
 ## Wire-Up Rule
 
 `_build_ueps_kpi_sidecar` is called from `generate_payload()` in the main
 dashboard generation path — it is wired. Production caller:
-`audit_trail/dashboard_generator.py::generate_payload()` line ~16978.
+`audit_trail/dashboard_generator.py::generate_payload()`.
+
+## Note on superseded PRs
+
+This PR replaces PR #1292 (`fix/b10-ueps-kpi-ci-2026-05-21`) and PR #1289
+(`feat/b10-ueps-kpi-sidecar-2026-04-30`). Both had conflicts with the merged
+PR #1296 on `ci-tests.yml` (different pytest marker filters). This rebased
+branch avoids that conflict by omitting the ci-tests.yml change (main already
+has the stronger `-m "not integration and not network"` filter from #1296).
