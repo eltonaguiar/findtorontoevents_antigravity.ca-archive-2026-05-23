@@ -15,4 +15,6 @@ python3 tools/gha_swarm_curated_review.py \
   $ARGUMENTS
 ```
 
+Pass `--strict` to only report failed/cancelled/timed_out jobs (noise reduction).
+
 Then read `docs/GHA_SWARM_CURATED_REVIEW.md` and produce the same top-5-failing-jobs summary described in the aliased command.

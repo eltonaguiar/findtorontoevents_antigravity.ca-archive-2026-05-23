@@ -1,6 +1,6 @@
 ---
 description: EXHAUSTIVE curated review of GitHub Actions job logs — walks every workflow's latest run (plus prior runs when the latest is in-progress) and produces a full triage report. Slower than the standard variant.
-argument-hint: [--since-days N] [--runs-per-workflow N]
+argument-hint: [--since-days N] [--runs-per-workflow N] [--strict]
 ---
 
 User invoked `/swarm-gh_actions-log-review-thorough $ARGUMENTS`.
@@ -28,6 +28,8 @@ python3 tools/gha_swarm_curated_review.py \
   --out docs/GHA_SWARM_CURATED_REVIEW_THOROUGH.md \
   --skip-ftp-env \
   $ARGUMENTS
+
+Use `--strict` to only report jobs whose conclusion was `failure`, `cancelled`, or `timed_out` (drops successful runs with warnings — reduces noise on large repos).
 ```
 
 ## After the script completes
