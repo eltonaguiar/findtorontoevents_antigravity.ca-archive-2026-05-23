@@ -16976,6 +16976,10 @@ def generate():
 
         payload["summary"]["total_active_picks"] = len(payload["picks"]["active"])
         payload["summary"]["total_active_raw_picks"] = len(payload["picks"]["active_raw"])
+        # B10 Path B: UEPS KPI sidecar panel (active_raw is now fully assembled).
+        payload["picks"]["ueps_kpi"] = _build_ueps_kpi_sidecar(
+            payload["picks"].get("active_raw", [])
+        )
         quality_stats = dict(payload["summary"].get("quality_stats") or {})
         quality_stats.update(
             {
@@ -17736,6 +17740,92 @@ def generate():
     log.info("  Written to:    %s", out_path)
 
     return payload
+
+
+def _build_ueps_kpi_sidecar(active_raw_picks):
+    """Build UEPS KPI payload from sidecar active_raw picks (B10 Path B).
+
+    Gate 2 of B10 (n>=10 closed UEPS picks) is architecturally blocked: the
+    UEPS B28 sidecar path bypasses outcome_resolver, so picks never accumulate
+    in recent_closed. This function builds the KPI panel from live open
+    positions instead (unrealized PnL, position metadata, TP/SL/RR).
+
+    Contract keys consumed by template.html::ueps-kpi-panel:
+      open_positions, status, message, strategies, tickers, aggregate
+    """
+    ueps_picks = [
+        p for p in (active_raw_picks or [])
+        if isinstance(p, dict) and p.get("source_system") == "ueps"
+    ]
+
+    if not ueps_picks:
+        return {
+            "open_positions": 0,
+            "status": "empty",
+            "message": "No UEPS positions open. UEPS cron runs every 4h.",
+            "strategies": [],
+            "tickers": [],
+            "aggregate": None,
+            "picks": [],
+        }
+
+    scores = [p["score"] for p in ueps_picks if p.get("score") is not None]
+    confidences = [p["confidence"] for p in ueps_picks if p.get("confidence") is not None]
+    ages = [p["age_hours"] for p in ueps_picks if p.get("age_hours") is not None]
+    pnl_pcts = [p["pnl_pct"] for p in ueps_picks if p.get("pnl_pct") is not None]
+
+    tp_pcts, sl_pcts = [], []
+    for p in ueps_picks:
+        ep = p.get("entry_price") or 0
+        tp = p.get("take_profit") or 0
+        sl = p.get("stop_loss") or 0
+        if ep and tp and sl:
+            tp_pcts.append((tp - ep) / ep * 100)
+            sl_pcts.append((sl - ep) / ep * 100)
+
+    avg_tp = sum(tp_pcts) / len(tp_pcts) if tp_pcts else None
+    avg_sl = sum(sl_pcts) / len(sl_pcts) if sl_pcts else None
+    avg_rr = abs(avg_tp / avg_sl) if (avg_tp and avg_sl) else None
+
+    slim_picks = [
+        {
+            "symbol": p.get("symbol") or p.get("ticker") or "?",
+            "direction": p.get("direction", "LONG"),
+            "entry_price": p.get("entry_price"),
+            "take_profit": p.get("take_profit"),
+            "stop_loss": p.get("stop_loss"),
+            "score": p.get("score"),
+            "confidence": p.get("confidence"),
+            "age_hours": p.get("age_hours"),
+            "pnl_pct": p.get("pnl_pct"),
+            "concept_family": p.get("concept_family", "long_term_value"),
+        }
+        for p in ueps_picks
+    ]
+
+    return {
+        "open_positions": len(ueps_picks),
+        "status": "active",
+        "message": (
+            "Accumulating trade history — closed-pick metrics (WR/PF) available after first UEPS exits."
+        ),
+        "strategies": sorted(set(p.get("strategy") or "UEPS" for p in ueps_picks)),
+        "tickers": [p.get("symbol") or p.get("ticker") or "?" for p in ueps_picks],
+        "aggregate": {
+            "avg_score": sum(scores) / len(scores) if scores else None,
+            "avg_confidence": sum(confidences) / len(confidences) if confidences else None,
+            "avg_age_hours": sum(ages) / len(ages) if ages else None,
+            "sum_unrealized_pnl_pct": sum(pnl_pcts) if pnl_pcts else 0.0,
+            "avg_unrealized_pnl_pct": sum(pnl_pcts) / len(pnl_pcts) if pnl_pcts else None,
+            "avg_tp_pct": avg_tp,
+            "avg_sl_pct": avg_sl,
+            "avg_rr": avg_rr,
+            "n_closed": 0,
+            "closed_wr": None,
+            "closed_pf": None,
+        },
+        "picks": slim_picks,
+    }
 
 
 def _build_ueps_aggregate_stats(closed_picks):

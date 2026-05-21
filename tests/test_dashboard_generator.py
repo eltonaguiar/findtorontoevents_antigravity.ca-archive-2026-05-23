@@ -491,7 +491,7 @@ def test_build_btc_strategy_replication_report_flags_contradictions() -> None:
     }
 
 
-# ── B10 Path B: _build_ueps_kpi_sidecar ────────────────────────────────────────────
+# ── B10 Path B: _build_ueps_kpi_sidecar ────────────────────────────────────
 
 def _make_ueps_pick(symbol: str, entry: float = 100.0) -> dict:
     return {
