@@ -458,3 +458,46 @@ Most recently **merged** PR: **#1288** (audit: 12Z 2026-05-21, merged 2026-05-21
 **Status change vs 14:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1289 closed (14:27Z); PR #1290 merged (14:12Z, 3/3 security ✅); PR #1291 opened (14:18Z, audit, 3/3 security ✅); PR #1292 opened (14:26Z) with same `test (3.11)` CI failure; FINDING-50 and FINDING-51 logged; FOREX 13th consecutive hr ≥1.0.
 
 ---
+
+## 16:00 UTC
+
+**Verdict:** DEGRADED
+
+**Main CI Tests (last 5):** CI Tests is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). The 10 most-recent main commits (15:16Z–16:05Z) are all bot `[skip ci]` pushes: `Volatile Alt scan 2026-05-21 15:16 [AUTO] [skip ci]` (15:16Z), `System F Claws of Doom: sync 16:00Z` (16:00Z), `data: skyrocket_picks refresh – 0 picks 16:00Z` (16:00Z), `Crypto Smart Picks: scan + portfolio update 16:00Z` (16:00Z), `Signal recorder update 16:00Z` (16:00Z), `Live spike trading update 16:00Z` (16:00Z), `chore: new-strategies-scanner picks + shadow log` (16:00Z), `chore: mega mutation tracker hourly update` (15:58Z), `Rapid Fire scan 16:02Z` (16:02Z), `ML Tracker: 1 active, 19 resolved @ 16:05Z` (16:05Z). No CI-triggering code-path commit has landed on main since **`56922e59`** (02:48Z, `fix(events): regenerate and deploy metadata.json`). That CI run is now ~13h20m old; outcome remains unverifiable in this MCP-only environment (no `gh` CLI). **Assessment: CI Tests likely GREEN on main** — no new code-path merges since events-metadata fix. However: loop run #39 analysis on PR #1292 (15:40Z) warns the `test (3.11)` failures seen on feature branches may be **pre-existing on main** (CI was not triggered on main for days before PR #1289 opened and revealed the failure). Operator should confirm via GitHub Actions → CI Tests.
+
+**Chronic workflows:** none — `test (3.12)` CANCELLED on PRs #1287 and #1292 remains a cascade effect of `test (3.11)` failing first (same CI matrix run). No standalone chronic pattern. Consistent with all 2026-05-21 entries (00Z–15Z) and 05:00Z 2026-05-20 guardian baseline (0 chronic cancellations across 351 workflows / 600 runs).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1293 (NEW) | audit(hourly): 15Z 2026-05-21 — COMMODITY pre-block decay confirmed, FINDING-52, FOREX 15th hr ≥1.0 | Not triggered (audit branch, no path-gate match) | ✅ 3/3 (Gitleaks ✅ 15:21Z, Grep-DB ✅ 15:20Z, scan ✅ 15:20Z) | Pending operator merge review |
+| #1292 | feat(B10): UEPS KPI sidecar panel — CI-green (Path B, 23/23 tests) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (NEW run 26237354955, jobs 77214108075/77214108097, 15:57–16:04Z) | ✅ 6/6 (scan ✅, Gitleaks ✅, Grep-DB ✅, audit ✅, drift ✅, scan ✅ — 15:57–16:01Z) | **AUTHOR_FIX** — new CI run triggered ~15:57Z still fails `test (3.11)`. Loop run #39 (15:40Z) diagnoses failure as likely **pre-existing on main** (not from the 4 new B10 tests). Author must: (1) identify failing test via run 26237354955 job 77214108075 log; (2) apply Greptile P1 XSS fix (innerHTML injection of `tickers`/`strategies`/`message` without escaping in `renderUepsKpiPanel`). Do not merge until both CI and XSS are resolved. |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B); B22 status-quo resolved | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, 11:33Z) | ✅ 4/4 | **AUTHOR_FIX** — superseded by #1292; author should close this PR |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md for cloud agent VMs | Not triggered (docs-only, no path-gate match) | ✅ 3/3 (04:42–04:43Z) | Draft — operator review before undraft/merge |
+
+**PR landscape changes since 15:00 UTC:**
+- PR #1291 **MERGED** at 15:09Z — 14Z audit PR, 3/3 security ✅, no CI Tests triggered (audit-only branch). Most recently merged PR.
+- PR #1293 **OPENED** at 15:17Z — 15Z audit PR, 3/3 security ✅, no CI Tests triggered.
+- PR #1292 received a **new CI run** (26237354955, triggered ~15:57Z) — `test (3.11)` still FAILING; loop run #39 comment added at 15:41Z (XSS fix patch + pre-existing failure diagnosis).
+
+**New findings from PR #1293 (15Z audit):**
+- COMMODITY: pre-block legacy drain root-caused (cftc_cot / futures_momentum 7d trades are pre-kill-block window May 14–16; roll-off expected ~2026-05-23; no new kill action needed)
+- **FINDING-52** (NEW): `multi_asset_copytrader` worst symbols (PL=F, GC=F, HG=F all 0% WR per mutation_analysis) — needs n≥20 verification before kill gate
+- FOREX: **15th consecutive hour 7d PF ≥1.0** post-#687/#692 recovery ✅
+- FINDING-50 and FINDING-51 re-confirmed (1/3 AI vote each; need Kimi + Copilot/Cursor 2nd+3rd votes)
+- EQUITY 7d recovering: `stocks_rsi2_pullback` n=29, WR=44.8%, PF=1.287 (improving vs 14Z)
+
+**Security note (PR #1292 — Greptile + loop run #39):** `renderUepsKpiPanel` IIFE in `audit_dashboard/template.html` concatenates `kpi.tickers`, `kpi.strategies`, and `kpi.message` directly into `panel.innerHTML` without HTML escaping — stored XSS vector if pick feed is corrupted. Patch provided in loop run #39 comment (15:41Z): add `esc()` helper using `textContent` assignment and apply to all three fields. Must be applied before merge.
+
+**Action required:**
+1. **Author of PR #1292** — inspect `test (3.11)` log (run 26237354955, job 77214108075) to identify the specific failing test. Apply XSS fix from loop run #39 comment (15:41Z). Fix or diagnose the pre-existing test failure before merge.
+2. **Author of PR #1287** — close this PR; superseded by #1292.
+3. Operator should review and merge PR #1293 (15Z audit) — 3/3 security ✅, no CI Tests failures.
+4. FINDING-52 (`multi_asset_copytrader` worst symbols PL=F/GC=F/HG=F) needs n≥20 verification before kill gate.
+5. FINDING-50 (`rapid_fire` × UUSDT) and FINDING-51 (`cta_replicator` × NG=F) still at 1/3 AI vote — need Kimi + Copilot/Cursor confirmations.
+6. Operator should confirm via GitHub Actions → CI Tests that the main branch's `test (3.11)` state is actually GREEN (loop run #39 warns of a potential pre-existing failure that CI hasn't caught since all main commits carry `[skip ci]`).
+
+**Status change vs 15:00 UTC:** DEGRADED → DEGRADED (verdict unchanged). New data: PR #1291 merged (15:09Z, 3/3 security ✅); PR #1293 opened (15:17Z, audit, 3/3 security ✅, FOREX 15th consecutive hr ≥1.0, FINDING-52 new, COMMODITY decay root-caused); PR #1292 new CI run (15:57Z, run 26237354955) still failing `test (3.11)` — XSS fix and pre-existing test diagnosis both outstanding; PR #1287 should be closed (still open, superseded); chronic workflows unchanged (none). **Verdict stable — pushed via MCP (git push blocked by HTTP 403 proxy).**
+
+---
