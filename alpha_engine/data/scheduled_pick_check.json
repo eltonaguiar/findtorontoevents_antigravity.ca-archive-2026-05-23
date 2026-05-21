@@ -1,90 +1,66 @@
 {
-  "checked_at": "2026-05-21T00:11:49.659259Z",
-  "edge_picks_found": [
-    {
-      "tier": "B",
-      "symbol": "XRPUSDT",
-      "direction": "LONG",
-      "strategy": "moderate consensus (claude_gainer_st, kimi, quan_engine)",
-      "source_system": "aggregated_picks",
-      "confidence": 0.665,
-      "entry_price": 1.39251,
-      "current_price": 1.3567,
-      "take_profit": 1.47598714,
-      "stop_loss": 1.33685857,
-      "rr_ratio": 1.5,
-      "pnl_pct": -2.57,
-      "age_hours": 12.8,
-      "forward_wr": 78.4,
-      "forward_trades": 333,
-      "warnings": [
-        "confidence 0.665 in dead zone [0.65,0.75)",
-        "technical_alignment=STRONG SELL on 1h/4h/1d",
-        "htf_bias=BEAR",
-        "has_conflict=true",
-        "source_system is aggregated_picks not claude_gainer_st directly",
-        "quan_engine inverse_long_trap penalty applied",
-        "emitter_registry would_block=true (not enforced)"
-      ],
-      "note": "claude_gainer_st present in aggregated strategy + agreeing_systems; border-case Tier B"
-    }
+  "checked_at": "2026-05-21T01:12:36+00:00",
+  "total_active_picks": 30,
+  "edge_picks_found": [],
+  "stale_files": [
+    "bitget_picks"
   ],
   "data_freshness": {
     "okx_picks": {
       "path": "copy_trader_intel/data/okx_picks.json",
-      "last_modified": "2026-05-21T05:10:25Z",
-      "age_seconds": 19,
+      "last_modified": "2026-05-21T01:10:48+00:00",
+      "age_seconds": 108,
       "stale": false
     },
     "bybit_picks": {
       "path": "copy_trader_intel/data/bybit_picks.json",
-      "last_modified": "2026-05-21T05:10:25Z",
-      "age_seconds": 19,
+      "last_modified": "2026-05-21T01:10:48+00:00",
+      "age_seconds": 108,
       "stale": false
     },
     "bitget_picks": {
       "path": "copy_trader_intel/data/bitget_picks.json",
-      "last_modified": "2026-05-15T21:55:26Z",
-      "age_seconds": 439718,
-      "stale": true,
-      "stale_note": "~5 days stale — bitget pipeline appears down"
+      "last_modified": "2026-05-15T22:02:06+00:00",
+      "age_seconds": 443430,
+      "stale": true
     },
     "polymarket_picks": {
       "path": "copy_trader_intel/data/polymarket_picks.json",
-      "last_modified": "2026-05-21T05:10:25Z",
-      "age_seconds": 19,
+      "last_modified": "2026-05-21T01:10:48+00:00",
+      "age_seconds": 108,
       "stale": false
     },
     "highscore_active_picks": {
       "path": "copy_trader_intel/data/highscore_active_picks.json",
-      "last_modified": "2026-05-21T05:10:25Z",
-      "age_seconds": 19,
+      "last_modified": "2026-05-21T01:10:48+00:00",
+      "age_seconds": 108,
       "stale": false
     },
     "polymarket_signals": {
       "path": "alpha_engine/data/polymarket_signals.json",
-      "last_modified": "2026-05-21T05:10:23Z",
-      "age_seconds": 21,
+      "last_modified": "2026-05-21T01:10:46+00:00",
+      "age_seconds": 110,
       "stale": false
     },
     "kalshi_signals": {
       "path": "alpha_engine/data/kalshi_signals.json",
-      "last_modified": "2026-05-21T05:10:23Z",
-      "age_seconds": 21,
+      "last_modified": "2026-05-21T01:10:46+00:00",
+      "age_seconds": 110,
       "stale": false
     },
     "prediction_market_whales": {
       "path": "alpha_engine/data/prediction_market_whales.json",
-      "last_modified": "2026-05-21T05:10:23Z",
-      "age_seconds": 21,
+      "last_modified": "2026-05-21T01:10:46+00:00",
+      "age_seconds": 110,
       "stale": false
     }
   },
-  "recommendation": "WAIT",
-  "recommendation_reason": "1 borderline Tier-B pick (XRPUSDT LONG via claude_gainer_st in aggregated consensus) but confidence is in dead zone [0.65,0.75), technical reads STRONG SELL across 1h/4h/1d, HTF bias BEAR, and emitter_registry would_block=true. No clean Tier-A (fear_greed) picks present. bitget_picks.json is ~5 days stale — investigate pipeline. Do NOT trade until technical alignment clears or a clean Tier-A match surfaces.",
-  "tier_a_count": 0,
-  "tier_b_count": 1,
-  "stale_feeds": [
-    "bitget_picks"
-  ]
+  "recommendation": "STALE_DATA",
+  "notes": {
+    "no_tier_a_reason": "No active picks with fear_greed strategy on LTCUSDT/BNBUSDT/TRXUSDT/XRPUSDT/DOTUSDT/LINKUSDT",
+    "no_tier_b_claude_gainer_st": "No picks with primary source_system=claude_gainer_st (present only as contributing system in aggregated_picks)",
+    "no_tier_b_dna_winner_short": "All dna_winner_picks are LONG not SHORT",
+    "stale_warning": "bitget_picks.json is 123h stale (last updated ~5 days ago)",
+    "notable_excluded": "QQQ LONG (conf=0.990 danger zone); SUIUSDT/NEARUSDT/ZECUSDT (tsmom_strategy excluded)"
+  }
 }
