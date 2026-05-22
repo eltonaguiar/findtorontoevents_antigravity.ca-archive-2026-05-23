@@ -13,6 +13,9 @@ name: CI Tests
     paths:
       - 'paper_trading/**'
       - 'alpha_engine/**'
+      - 'audit_trail/**'
+      - 'audit_dashboard/template.html'
+      - 'audit_dashboard/dashboard_enhancements.js'
       - 'tests/**'
       - 'requirements.txt'
       - 'alpha_engine/requirements.txt'
@@ -21,6 +24,9 @@ name: CI Tests
     paths:
       - 'paper_trading/**'
       - 'alpha_engine/**'
+      - 'audit_trail/**'
+      - 'audit_dashboard/template.html'
+      - 'audit_dashboard/dashboard_enhancements.js'
       - 'tests/**'
       - 'requirements.txt'
       - 'alpha_engine/requirements.txt'
@@ -69,6 +75,12 @@ jobs:
           pip install -r requirements.txt
           pip install -r alpha_engine/requirements.txt
           pip install "pytest>=7,<9" pytest-cov
+
+      - name: Run dashboard card-metrics JS guard
+        # Node test (not pytest) — locks in the compounded-return card fix so
+        # the sum-of-percentages bug cannot regress. Ubuntu runners ship node;
+        # the test reads audit_dashboard/template.html, no npm install needed.
+        run: node tests/test_card_metrics.js
 
       - name: Run all tests
         run: |
