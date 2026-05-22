@@ -101,6 +101,25 @@
       rel="noopener">Alpha Performance</a>
   </div>
 
+  <!-- AUDIT-VALIDATION-PROGRESS (amendable in-progress entry — update as the stat audit advances) -->
+  <div class="update-entry" style="--dot-color: #f59e0b; background: #1c1407; border: 2px solid #f59e0b; margin: 10px 20px; border-radius: 12px; padding: 18px 22px; max-width: 820px; margin-left: auto; margin-right: auto;" data-tags="audit,validation,honesty,stats,pnl-inflation,skeptic,goal-1,improvement,in-progress" data-category="trading" data-types="documentation,improvement,fix">
+    <div class="update-date" style="line-height:1.4; color:#f59e0b; font-weight:700;">May 22, 2026 — In Progress • <strong>/audit Dashboard Stat-Validation Audit (multi-agent + Grok skeptic pass)</strong></div>
+    <div class="update-body" style="margin-top:10px; color:#d1d5db; font-size:0.92em; line-height:1.55;">
+      <p style="margin:0 0 8px;"><strong>Why:</strong> the headline tier/asset-class cards (crypto All-Tiers <strong>+692%</strong>, B-Tier +448%, A-Tier +165%, EQUITY +292%, FOREX +19%) looked too good to be true. A 4-subagent swarm + Grok review audited every card against the source ledger. <strong>They are not real returns.</strong></p>
+      <p style="margin:0 0 6px;"><strong>Confirmed flaws (P0):</strong></p>
+      <ul style="margin:0 0 8px; padding-left:20px;">
+        <li><strong>Sum-of-percentages, not a return.</strong> "Overall PnL" on every tier/asset card is the arithmetic sum of per-trade <code>pnl_pct</code> (each clamped ±500%), never compounded. The honest compounded equal-weight figure is <strong>+50.6%</strong>, not +692%. EQUITY's honest number is actually <strong>negative</strong> (−0.08%, PF 0.92) — the +292% card even has the wrong sign.</li>
+        <li><strong>Recency-truncated denominator.</strong> Cards aggregate a 3,500-row recent slice of 6,778 valid closed trades, silently dropping ~3,278 older trades. Four different crypto trade-counts appear in one payload.</li>
+        <li><strong>Incoherent per-class aggregates.</strong> <code>by_asset_class</code> claims FUTURES closed=214 with wins+losses=2; CRYPTO closed=10,345 with wins+losses=6,003.</li>
+        <li><strong>Resolver writer bug.</strong> <code>status</code> (WON/LOST) contradicts <code>pnl_pct</code> sign on 20+ rows; un-deduped mirror picks (885) inflate per-card totals.</li>
+      </ul>
+      <p style="margin:0 0 6px;"><strong>Fundamentals broken:</strong> DB-Health ghost rows are real DB corruption (36k live / ~655k historical) only partially quarantined — the largest <code>meta_strategy</code> cohort still pollutes stats; the "655k" footnote is a stale hardcoded string. Top-5 EQUITY backtest is empty because <code>pymysql</code> is missing from the <code>audit-dashboard.yml</code> CI step (not a data gap). The ML-Gatekeeper A/B sleeve is a never-wired feature (NEW-sleeve producer was never built).</p>
+      <p style="margin:0 0 6px;"><strong>Winner-pattern hunt — the "edge" is a leakage artifact (thread lightly).</strong> A tag scan of 3,452 picks first looked promising (<code>sym_track_wr</code> top quartile 76.5% WR vs 16.8% bottom). But it is <strong>data leakage, not a tradeable edge</strong>: <code>sym_track_wr</code> is computed from <em>all</em> closed picks for a symbol — including the very pick being scored and every later one. Smoking gun: for 81 of 139 symbol groups the stamped value is numerically identical to that group's own realized win rate. Same circularity in <code>trust_tier</code> and <code>strat_fwd_wr</code>. Confirmed by a 2-engine AI swarm second-opinion ("textbook target leakage, conclusive"). The "STRONG" star is anti-predictive (40.5% WR, below baseline) and "FWD WR 80%" picks realize only ~63-65%. A real edge requires point-in-time recomputation that survives the walk-forward harness — not yet found.</p>
+      <p style="margin:0 0 6px;"><strong>Shipped this session:</strong> tier/asset cards now show a bold <strong>"Compound Return (EW)"</strong> as the honest headline; the old sum is relabeled <strong>"&Sigma; Trade % (sum)"</strong> with a not-a-return tooltip; unrealized PnL split into its own row. Full audit written up in <code>reports/AUDIT_STAT_VALIDATION_2026-05-22.md</code>.</p>
+      <p style="margin:0;"><strong>Still open:</strong> point-in-time recompute of <code>sym_track_wr</code>/trust, surface the silent <code>pymysql</code> CI failure (empty Top-5 backtest), refresh the stale ghost-row footnote, finish the <code>meta_strategy</code> ghost quarantine, fix <code>by_asset_class</code> wins/losses&ne;closed coherence, and add an ELI5 explainer to the ML-Gatekeeper panel. This card is amended as fixes land.</p>
+    </div>
+  </div>
+
   <!-- New Research Loop Entry -->
   <div class="update-entry" style="--dot-color: #22c55e; background: #0f172a; border: 2px solid #22c55e; margin: 10px 20px; border-radius: 12px; padding: 18px 22px; max-width: 820px; margin-left: auto; margin-right: auto;" data-tags="research,6gate,asset-class,validation,loop,improvement" data-category="trading" data-types="documentation,improvement">
     <div class="update-date" style="line-height:1.4; color:#22c55e; font-weight:700;">May 21, 2026 — Ongoing • <strong>Continual 6-Gate Asset-Class Research Loop (30m recurring)</strong></div>
@@ -1040,7 +1059,7 @@
 
     <!-- Update: May 17, 2026 ~05:40 UTC — M-046/M-047 gates + CRYPTO T1 certification + weekly filter -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="gates,commodity,crypto,equity,vix,kelly,weekly-filter,t1-certification,goal-1,swarm-review" data-category="trading" data-types="feature,documentation">
-      <div class="update-date">May 21, 2026 &mdash; LIVE (updated hourly)</div>
+      <div class="update-date">May 22, 2026 &mdash; LIVE (updated hourly)</div>
       <div class="update-body" style="margin-top:10px;color:#d1d5db;font-size:0.92em;line-height:1.6;">
         <p style="margin:0 0 8px;"><strong style="color:#fbbf24;">Session deliverables (autonomous loop, swarm round 5 reviewed):</strong></p>
         <ul style="margin:0 0 10px;padding-left:18px;">
@@ -10041,7 +10060,7 @@
         <!-- ═══════════════════════════════════════════════════════ -->
 
         <h4 style="color:#a78bfa; border-bottom: 1px solid #2a2a3e; padding-bottom: 4px;">
-          May 21, 2026 &mdash; 11:35 PM EST | Hourly Portfolio Update
+          May 22, 2026 &mdash; 01:48 AM EST | Hourly Portfolio Update
         </h4>
         <p><strong>34 active, 2 waiting</strong> | 54 open positions | 546 closed trades | W/L: 160/386 (29% WR) | <span style="color:#22c55e">INTEGRITY: All 27 portfolios CLEAN</span></p>
         <p><strong>Top 3:</strong> Sector Rotation (+1.43%), Beaten Majors Long-Only (+0.61%), Claude's Best (+0.37%)</p>
@@ -10095,6 +10114,7 @@
         </table>
         <p style="font-size:0.85em; color:#6b7280"><em>Total portfolio equity: $721,881.23. See <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/audit_dashboard/portfolio_history.html" target="_blank">full audit trail</a> for individual trade details.</em></p>
         <hr style="border-color:#2a2a3e; margin: 12px 0;">
+
 
 
 
@@ -10624,7 +10644,7 @@
         <!-- PORTFOLIO SCOREBOARD                                    -->
         <!-- ═══════════════════════════════════════════════════════ -->
 
-        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 21, 11:35 PM EST)</h4>
+        <h4>Portfolio Scoreboard (26 portfolios &mdash; Updated May 22, 01:48 AM EST)</h4>
         <p style="color:#ef4444; font-size: 0.85em"><em>Previous scoreboard had inflated returns due to synthetic price bug. These are the REAL numbers after full data cleanup.</em></p>
         <table>
           <tr>

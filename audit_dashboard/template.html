@@ -5976,9 +5976,15 @@ function renderNonCryptoPanel() {
         var upnl = p.unrealized_pnl_pct || p._livePnl || 0;
         unrealizedPnl += Math.max(-500, Math.min(500, upnl));
       });
-      var overallPnl = totalPnl + unrealizedPnl;
+      // Honest headline: equal-weight COMPOUNDED return on the visible closed
+      // picks (chrono order, ±500% per-trade cap). The raw sum-of-% below
+      // overstates badly at high trade counts. See updates/ 2026-05-22 audit.
+      var _ncOrd = catClosed.slice().sort(function(a, b) { return _pickCloseTs(a) - _pickCloseTs(b); });
+      var _ncProd = 1;
+      _ncOrd.forEach(function(p) { var r = Math.max(-500, Math.min(500, getResolvedTradePnl(p))) / 100; _ncProd *= (1 + r); });
+      var compoundPnl = _ncOrd.length ? Math.round((_ncProd - 1) * 10000) / 100 : null;
+      var compoundColor = compoundPnl == null ? 'var(--text-dim)' : compoundPnl >= 0 ? 'var(--green)' : 'var(--red)';
       var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
-      var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
       // Compute profit factor. Match W/L counter classification (FLAT_PNL_THRESHOLD = 0.01) so
       // sub-1bp resolver dust doesn't get charged toward grossWins. Bug fix (2026-05-02): Futures
@@ -6029,12 +6035,12 @@ function renderNonCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades. A win is any trade with positive PnL. A loss is negative PnL. Flat means exactly 0% PnL." style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       var _pfNote = serverClosedCount < 30 ? ' <span style="font-size:9px;color:var(--text-dim)" title="Small sample size — PF unreliable below n=30">(n=' + serverClosedCount + ')</span>' : '';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. n=' + serverClosedCount + ' closed trades. Above 1.0 = profitable. Above 1.5 = strong. PF on small samples (n<30) can be dominated by single outlier trades. \'—\' = no resolved wins or losses (only flat picks)." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + _pfNote + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Sum of per-trade % returns across all closed trades (not compounded portfolio return). Divide by n for avg per-trade edge." style="cursor:help;text-decoration:underline dotted">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="SUM of per-trade % returns — NOT a portfolio return. Overstates reality because it assumes a fixed notional re-bet every trade with no compounding. Reference only; the bold Compound Return row below is the honest figure." style="cursor:help;text-decoration:underline dotted">&Sigma; Trade % (sum)</span><span class="nc-val" style="color:' + pnlColor + '">' + pnlDisplay + '</span></div>';
       var avgPnl = resolved > 0 ? totalPnl / resolved : 0;
       var avgPnlColor = avgPnl >= 0.5 ? 'var(--green)' : avgPnl >= 0 ? 'var(--yellow)' : 'var(--red)';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. More meaningful than the sum — shows the per-trade edge. +0.5% avg is solid; +1%+ is excellent." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColor + '">' + fmt(avgPnl, 2) + '%</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Unrealized PnL from currently open positions (mark-to-market)">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
-      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Realized + Unrealized PnL combined">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Unrealized PnL from currently open positions (mark-to-market)">Unrealized (open)</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Equal-weight COMPOUNDED return on closed picks: start with $1, multiply by (1 + pnl_pct) for each trade in time order, ±500% per-trade cap. What a real equal-weight portfolio would have returned — the honest headline." style="cursor:help;text-decoration:underline dotted">Compound Return (EW)</span><span class="nc-val" style="color:' + compoundColor + ';font-weight:700">' + (compoundPnl == null ? '&mdash;' : fmtPct(compoundPnl)) + '</span></div>';
       cardsHtml += topStratHtml;
 
       // Recent 5 picks preview (closed, sorted by closed_at DESC).
@@ -6354,8 +6360,11 @@ function renderCryptoPanel() {
       var upnl = p.unrealized_pnl_pct || p._livePnl || 0;
       unrealizedPnl += Math.max(-500, Math.min(500, upnl));
     });
-    var overallPnl = totalPnl + unrealizedPnl;
-    var overallColor = overallPnl >= 0 ? 'var(--green)' : 'var(--red)';
+    // Honest headline: equal-weight compounded return on closed picks (chrono,
+    // ±500% per-trade cap) — NOT the raw sum-of-percentages, which overstates by
+    // ~14x at this trade count. See updates/ 2026-05-22 stat-validation audit.
+    var compoundPnl = compoundEwCappedPct(catClosed, 500);
+    var compoundColor = compoundPnl == null ? 'var(--text-dim)' : compoundPnl >= 0 ? 'var(--green)' : 'var(--red)';
     var unrealizedColor = unrealizedPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
     // Match :5530 PF compute with FLAT_PNL_THRESHOLD (defined at :4390) so sub-1bp
@@ -6386,12 +6395,12 @@ function renderCryptoPanel() {
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Wins / Losses / Flat (breakeven) trades" style="cursor:help;text-decoration:underline dotted">W / L / F</span><span class="nc-val">' + wins + ' / ' + losses + ' / ' + flat + '</span></div>';
       var _cpfNote = resolved < 30 ? ' <span style="font-size:9px;color:var(--text-dim)" title="Small sample — PF unreliable below n=30">(n=' + resolved + ')</span>' : '';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Profit Factor = Gross Wins / Gross Losses. n=' + resolved + ' closed trades. PF on small samples (n<30) can be dominated by single outlier trades." style="cursor:help;text-decoration:underline dotted">Profit Factor</span><span class="nc-val" style="color:' + pfColor + '">' + pfDisplay + _cpfNote + '</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Sum of per-trade % returns (not compounded portfolio return). Divide by n for avg per-trade edge." style="cursor:help;text-decoration:underline dotted">Realized PnL</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="SUM of per-trade % returns — NOT a portfolio return. Inflated vs reality because it assumes you re-bet a fixed notional every trade and never compound. Shown for reference only; the bold Compound Return row below is the honest figure." style="cursor:help;text-decoration:underline dotted">&Sigma; Trade % (sum)</span><span class="nc-val" style="color:' + pnlColor + '">' + fmtPct(totalPnl) + '</span></div>';
       var avgPnlC = resolved > 0 ? totalPnl / resolved : 0;
       var avgPnlColorC = avgPnlC >= 0.5 ? 'var(--green)' : avgPnlC >= 0 ? 'var(--yellow)' : 'var(--red)';
       cardsHtml += '<div class="nc-row"><span class="nc-lbl" title="Average PnL per closed trade. +0.5% is solid per-trade edge; +1%+ is excellent. More meaningful than the sum." style="cursor:help;text-decoration:underline dotted">Avg PnL/trade</span><span class="nc-val" style="color:' + avgPnlColorC + '">' + fmt(avgPnlC, 2) + '%</span></div>';
-      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
-      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700">Overall PnL</span><span class="nc-val" style="color:' + overallColor + ';font-weight:700">' + fmtPct(overallPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row"><span class="nc-lbl">Unrealized (open)</span><span class="nc-val" style="color:' + unrealizedColor + '">' + fmtPct(unrealizedPnl) + '</span></div>';
+      cardsHtml += '<div class="nc-row" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;margin-top:2px"><span class="nc-lbl" style="font-weight:700" title="Equal-weight COMPOUNDED return on closed picks: start with $1, multiply by (1 + pnl_pct) for each trade in time order, ±500% per-trade cap. This is what a real equal-weight portfolio would have returned. The honest headline number." style="cursor:help;text-decoration:underline dotted">Compound Return (EW)</span><span class="nc-val" style="color:' + compoundColor + ';font-weight:700">' + (compoundPnl == null ? '&mdash;' : fmtPct(compoundPnl)) + '</span></div>';
 
       // 2026-04-16: Last-20 picks preview (active + closed combined, sorted DESC).
       // Phase 2 of Recent-N rollout — gives crypto tiles parity with the non-crypto
