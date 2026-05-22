@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-22T20:12:27.733480+00:00",
+  "generated_at": "2026-05-22T21:11:34.755886+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
@@ -7,30 +7,30 @@
     "pnl_integrity": {
       "name": "pnl_integrity",
       "ok": false,
-      "elapsed_s": 6.43,
+      "elapsed_s": 6.6,
       "attempts": 3,
-      "error": "InternalError: Packet sequence number wrong - got 4 expected 2",
+      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
       "tier_label": "Tier 1"
     },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 3.86,
+      "elapsed_s": 3.59,
       "attempts": 1,
       "data": {
         "total_ghost_rows": 0,
         "cohort_count": 0,
         "top_cohorts": [],
         "per_class_errors": {
-          "CRYPTO": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "MEMECOIN": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "FOREX": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "EQUITY": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "FUTURES": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "ETF": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "PENNY_STOCK": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "COMMODITY": "InternalError: Packet sequence number wrong - got 4 expected 2",
-          "UNKNOWN": "InternalError: Packet sequence number wrong - got 4 expected 2"
+          "CRYPTO": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "MEMECOIN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "FOREX": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "EQUITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "FUTURES": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "ETF": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "PENNY_STOCK": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "COMMODITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+          "UNKNOWN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")"
         },
         "per_class_sample": {},
         "tier": "green",
@@ -38,25 +38,25 @@
       },
       "tier_label": "Tier 1"
     },
-    "open_bloat": {
-      "name": "open_bloat",
-      "ok": false,
-      "elapsed_s": 6.34,
-      "attempts": 3,
-      "error": "InternalError: Packet sequence number wrong - got 4 expected 2",
-      "tier_label": "Tier 1"
-    },
     "won_pnl_contradiction": {
       "name": "won_pnl_contradiction",
       "ok": false,
-      "elapsed_s": 6.32,
+      "elapsed_s": 6.26,
       "attempts": 3,
-      "error": "InternalError: Packet sequence number wrong - got 4 expected 2",
+      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
       "tier_label": "Tier 3"
+    },
+    "open_bloat": {
+      "name": "open_bloat",
+      "ok": false,
+      "elapsed_s": 6.44,
+      "attempts": 3,
+      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+      "tier_label": "Tier 1"
     }
   },
   "overall": {
-    "elapsed_s": 22.95,
+    "elapsed_s": 22.88,
     "checks_run": 4,
     "checks_passed": 1,
     "checks_failed": 3,
