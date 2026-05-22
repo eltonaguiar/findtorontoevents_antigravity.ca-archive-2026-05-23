@@ -1,13 +1,13 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-05-22T01:20:17.772849
+**Generated:** 2026-05-22T03:37:50.736804
 **Status:** ⏳ OPTIMIZING
 
 ---
 
 ## 📊 Overall Performance
 - **Total Signals Tracked:** 336
-- **Signals Validated:** 330
+- **Signals Validated:** 331
 - **Overall Accuracy:** 58.6%
 - **Target Accuracy:** 60%
 - **Status:** ⏳ BELOW TARGET
@@ -19,7 +19,7 @@
 | ETH-USD | 63.6% | 44 | ⚠️ |
 | SOL-USD | 50.0% | 28 | ⚠️ |
 | ADA-USD | 66.7% | 23 | ✅ |
-| DOT-USD | 66.7% | 29 | ✅ |
+| DOT-USD | 66.7% | 30 | ✅ |
 
 ## 💱 Forex Performance
 | Pair | Accuracy | Signals | Status |
