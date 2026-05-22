@@ -927,16 +927,16 @@
     /* events-chip-tap-targets-2026-05-01: enforce a 48 px minimum touch
      * area on mobile (Material baseline; covers iOS 44 pt and WCAG 2.2 SC
      * 2.5.8 target size). Targets the imperatively-injected toggles
-     * (#tbd-toggle, #multiday-toggle, #thumbnail-toggle, #near-me-toggle,
-     * #next-month-chip) AND React's filter-chip class shape so the row
-     * stays consistent. Scoped to `(pointer: coarse)` so desktop pointer
-     * users keep the existing compact chip styling. */
+     * (#near-me-toggle, #next-month-chip, #tbd-chip) AND React's
+     * filter-chip class shape so the row stays consistent. Scoped to
+     * `(pointer: coarse)` so desktop pointer users keep the existing
+     * compact chip styling.
+     * 2026-05-22: #tbd-toggle/#multiday-toggle/#thumbnail-toggle removed
+     * (bottom-right declutter); #tbd-chip is the relocated TBD top-bar chip. */
     @media (hover: none) and (pointer: coarse) {
-      #tbd-toggle,
-      #multiday-toggle,
-      #thumbnail-toggle,
       #near-me-toggle,
-      #next-month-chip {
+      #next-month-chip,
+      #tbd-chip {
         min-height: 48px;
         min-width: 48px;
       }
@@ -3310,9 +3310,12 @@
   let maxDistance = 10; // km
   let filterActive = false;
 
-  // Load thumbnail preference from localStorage
+  // Thumbnails are always ON (2026-05-22: bottom-right "Thumbnails" toggle
+  // button removed). Force-enabled regardless of any stale localStorage
+  // showThumbnails:false left by the old toggle, so removing the button
+  // never hides thumbnails.
   var _settings = (function() { try { return JSON.parse(localStorage.getItem('toronto-events-settings') || '{}'); } catch(e) { return {}; } })();
-  let thumbnailsEnabled = _settings.showThumbnails !== false; // default ON
+  let thumbnailsEnabled = true;
   
   // Toronto postal code to coordinate mapping (approximate centers)
   const postalCodeCoords = {
@@ -3475,62 +3478,27 @@
     nearMeBtn.id = 'near-me-toggle';
     nearMeBtn.innerHTML = '📍 Near Me';
     
-    // Multi-Day Toggle Button
-    const multiDayBtn = document.createElement('button');
-    multiDayBtn.className = 'filter-toggle-btn';
-    multiDayBtn.id = 'multiday-toggle';
-    multiDayBtn.innerHTML = '📅 Show Multi-Day Events';
-    
-    // Thumbnail Toggle Button
-    const thumbnailBtn = document.createElement('button');
-    thumbnailBtn.className = 'filter-toggle-btn' + (thumbnailsEnabled ? ' active' : '');
-    thumbnailBtn.id = 'thumbnail-toggle';
-    thumbnailBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Thumbnails';
-
-    // TBD Events Toggle Button (hidden by default)
-    const tbdBtn = document.createElement('button');
-    tbdBtn.className = 'filter-toggle-btn';
-    tbdBtn.id = 'tbd-toggle';
-    tbdBtn.innerHTML = '🔲 Show TBD Events';
+    // NOTE (2026-05-22 bottom-right declutter): the "Show Multi-Day Events",
+    // "Thumbnails", and "Show TBD Events" floating buttons were removed from
+    // this bottom-right stack — they overlapped each other and the FABs.
+    //  - Multi-day visibility is controlled by the top filter bar's
+    //    "MULTI-DAY OFF" chip; showMultiDayEvents stays false (hidden-by-
+    //    default) as before.
+    //  - Thumbnails are now always ON (thumbnailsEnabled defaults true,
+    //    applyThumbnails() still runs on every render).
+    //  - TBD visibility moved to a top-bar chip (#tbd-chip), injected by
+    //    _injectTbdChip() below, driving the same showTBDEvents flag.
 
     container.appendChild(nearMePanel);
     container.appendChild(nearMeBtn);
-    container.appendChild(multiDayBtn);
-    container.appendChild(tbdBtn);
-    container.appendChild(thumbnailBtn);
 
     document.body.appendChild(container);
-    
+
     // Event listeners
     nearMeBtn.addEventListener('click', function() {
       nearMePanel.classList.toggle('visible');
     });
-    
-    multiDayBtn.addEventListener('click', function() {
-      showMultiDayEvents = !showMultiDayEvents;
-      multiDayBtn.classList.toggle('active', showMultiDayEvents);
-      multiDayBtn.innerHTML = showMultiDayEvents ? '📅 Hide Multi-Day Events' : '📅 Show Multi-Day Events';
-      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
-      applyFilters();
-    });
 
-    tbdBtn.addEventListener('click', function() {
-      showTBDEvents = !showTBDEvents;
-      tbdBtn.classList.toggle('active', showTBDEvents);
-      tbdBtn.innerHTML = showTBDEvents ? '✅ Showing TBD Events' : '🔲 Show TBD Events';
-      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
-      applyFilters();
-    });
-
-    thumbnailBtn.addEventListener('click', function() {
-      thumbnailsEnabled = !thumbnailsEnabled;
-      thumbnailBtn.classList.toggle('active', thumbnailsEnabled);
-      var s = (function() { try { return JSON.parse(localStorage.getItem('toronto-events-settings') || '{}'); } catch(e) { return {}; } })();
-      s.showThumbnails = thumbnailsEnabled;
-      localStorage.setItem('toronto-events-settings', JSON.stringify(s));
-      applyThumbnails();
-    });
-    
     document.getElementById('use-location-btn').addEventListener('click', function() {
       const statusEl = document.getElementById('near-me-status');
       statusEl.textContent = 'Getting your location...';
@@ -4735,6 +4703,55 @@
     return true;
   }
 
+  // ─── TBD events top-bar chip ──────────────────────────────────────────────
+  // 2026-05-22: replaces the old bottom-right "Show TBD Events" floating
+  // button (which overlapped the FAB stack). Lives in the top filter bar
+  // alongside "MULTI-DAY OFF" / "EXPENSIVE HIDDEN" / "ONGOING HIDDEN" and
+  // drives the SAME `showTBDEvents` flag the old button drove. applyFilters()
+  // (~line 3762) reads showTBDEvents to show/hide undated / "Date TBD" cards.
+  function _setTbdChipClass(btn, active) {
+    var base = 'px-4 py-2 rounded-full font-semibold text-sm transition-all';
+    var on = 'bg-gradient-to-r from-[var(--pk-600)] to-[var(--pk-500)] text-white shadow-lg';
+    var off = 'bg-white/5 text-[var(--text-2)] hover:bg-white/10';
+    btn.className = base + ' ' + (active ? on : off);
+  }
+
+  function _injectTbdChip() {
+    // Anchor next to the other status chips. Prefer the Next Month chip (our
+    // own, always last in the date row); fall back to "This Month".
+    var anchor = document.getElementById('next-month-chip') ||
+                 _findReactChipByText('This Month');
+    if (!anchor) return false;
+    var existing = document.getElementById('tbd-chip');
+    if (existing && existing.previousElementSibling === anchor) {
+      _setTbdChipClass(existing, !!showTBDEvents);
+      return true;
+    }
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    var btn = document.createElement('button');
+    btn.id = 'tbd-chip';
+    btn.type = 'button';
+    btn.title = 'Show events with no confirmed date (Date TBD)';
+    _syncTbdChipLabel(btn);
+    _setTbdChipClass(btn, !!showTBDEvents);
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      showTBDEvents = !showTBDEvents;
+      _setTbdChipClass(btn, showTBDEvents);
+      _syncTbdChipLabel(btn);
+      if (window._resetApplyFiltersGuard) window._resetApplyFiltersGuard();
+      try { applyFilters(); } catch (err) {}
+    });
+    anchor.insertAdjacentElement('afterend', btn);
+    return true;
+  }
+
+  function _syncTbdChipLabel(btn) {
+    btn.textContent = showTBDEvents ? 'TBD SHOWN' : 'TBD HIDDEN';
+  }
+
   // ─── This Month override ──────────────────────────────────────────────────
   // Bug report 2026-04-30: user clicks "This Month" and Apr 30 events don't
   // show because (a) the bundled React filter hides events whose endDate is
@@ -4976,6 +4993,7 @@
       _injectDebounce = setTimeout(function () {
         _injectDebounce = null;
         _injectNextMonthChip();
+        _injectTbdChip();
       }, 250);
     }
     _scheduleInject();
