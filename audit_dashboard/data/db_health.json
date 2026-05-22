@@ -1,13 +1,48 @@
 {
-  "generated_at": "2026-05-22T18:14:17.412560+00:00",
+  "generated_at": "2026-05-22T19:11:57.025014+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
   "checks": {
+    "open_bloat": {
+      "name": "open_bloat",
+      "ok": true,
+      "elapsed_s": 103.42,
+      "attempts": 1,
+      "data": {
+        "open_count": 29254204,
+        "info_schema_estimate": 1271867,
+        "last_terminal_write": "2026-05-12 23:42:27",
+        "hours_since_last_close": 235,
+        "validator_frozen": true,
+        "tier": "red",
+        "threshold_pass": false
+      },
+      "tier_label": "Tier 1"
+    },
+    "pnl_integrity": {
+      "name": "pnl_integrity",
+      "ok": true,
+      "elapsed_s": 1.08,
+      "attempts": 1,
+      "data": {
+        "sampled": 26945,
+        "id_range": [
+          16262086,
+          16462086
+        ],
+        "gt1pct_mismatch": 10501,
+        "gt001pct_mismatch": 12735,
+        "mismatch_pct": 38.97,
+        "tier": "red",
+        "threshold_pass": false
+      },
+      "tier_label": "Tier 1"
+    },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 498.81,
+      "elapsed_s": 486.55,
       "attempts": 1,
       "data": {
         "total_ghost_rows": 56559,
@@ -151,29 +186,10 @@
       },
       "tier_label": "Tier 1"
     },
-    "pnl_integrity": {
-      "name": "pnl_integrity",
-      "ok": true,
-      "elapsed_s": 0.94,
-      "attempts": 1,
-      "data": {
-        "sampled": 26945,
-        "id_range": [
-          16262086,
-          16462086
-        ],
-        "gt1pct_mismatch": 10501,
-        "gt001pct_mismatch": 12735,
-        "mismatch_pct": 38.97,
-        "tier": "red",
-        "threshold_pass": false
-      },
-      "tier_label": "Tier 1"
-    },
     "won_pnl_contradiction": {
       "name": "won_pnl_contradiction",
       "ok": true,
-      "elapsed_s": 0.32,
+      "elapsed_s": 0.14,
       "attempts": 1,
       "data": {
         "by_status": [
@@ -197,9 +213,9 @@
           },
           {
             "status": "LOST",
-            "n": 3189,
-            "avg_pnl": -3.41251094,
-            "negative_pnl_count": 3166
+            "n": 3191,
+            "avg_pnl": -3.41040179,
+            "negative_pnl_count": 3168
           }
         ],
         "contradiction_detected": true,
@@ -207,26 +223,10 @@
         "threshold_pass": false
       },
       "tier_label": "Tier 3"
-    },
-    "open_bloat": {
-      "name": "open_bloat",
-      "ok": true,
-      "elapsed_s": 101.05,
-      "attempts": 1,
-      "data": {
-        "open_count": 29254204,
-        "info_schema_estimate": 1271867,
-        "last_terminal_write": "2026-05-12 23:42:27",
-        "hours_since_last_close": 234,
-        "validator_frozen": true,
-        "tier": "red",
-        "threshold_pass": false
-      },
-      "tier_label": "Tier 1"
     }
   },
   "overall": {
-    "elapsed_s": 601.12,
+    "elapsed_s": 591.18,
     "checks_run": 4,
     "checks_passed": 1,
     "checks_failed": 3,
