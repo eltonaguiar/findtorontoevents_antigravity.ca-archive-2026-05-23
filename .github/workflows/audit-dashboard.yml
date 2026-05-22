@@ -72,16 +72,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # 2026-04-27: changed fetch-depth 1 -> 0 (full clone). Previous shallow
-          # clone forced `git fetch --unshallow` in the commit step, which takes
-          # 16-18 min on a 5GB+ repo and exhausted the push-retry budget — cron
-          # runs would burn the whole budget on the unshallow then hit a single
-          # contention failure with no time to retry. Full clone adds ~2 min to
-          # checkout but saves ~14 min in the commit step (net ~12 min faster).
-          # Cost on cloud runners is acceptable; on self-hosted the .git is
-          # already populated so the cost is near-zero.
-          # See updates/2026-04-27-workflow-health-investigation.md.
+          # 2026-04-27: changed fetch-depth 1 -> 0 (full clone) to avoid
+          # `git fetch --unshallow` in the commit step (16-18 min on a 5GB repo).
+          # 2026-05-22: the repo .git has since grown to ~19GB (a 44MB
+          # dashboard_data.json is committed every hour — 17GB historical-blob
+          # pack). A full-blob clone now HANGS actions/checkout — runs
+          # 26284532166 (11:14) and 26289708726 (13:09) both timed out with the
+          # Checkout step stuck `in_progress` for 60+ min, zero log output.
+          # `filter: blob:none` keeps ALL commit + tree history (so the commit
+          # step still needs no --unshallow) but skips downloading the ~17GB of
+          # historical blobs — blobs are fetched lazily on demand. The working
+          # tree is fully materialised (current blobs are fetched). This treats
+          # the checkout hang; the root cause (committing a 44MB JSON hourly)
+          # still needs fixing — see reports/AUDIT_STAT_VALIDATION_2026-05-22.md.
           fetch-depth: 0
+          filter: blob:none
           token: ${{ secrets.GH_PAT || github.token }}
 
       - name: Set up Python
