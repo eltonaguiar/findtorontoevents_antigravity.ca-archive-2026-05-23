@@ -108,6 +108,17 @@ def _fetch_yfinance_gainers() -> list[str]:
     if extra:
         seed += [t.strip().upper() for t in extra.split(",") if t.strip()]
 
+    # Drop delisted / renamed tickers — they return all-NaN from yfinance,
+    # spam "possibly delisted" warnings, and waste API calls.
+    try:
+        from delisted_symbols import filter_delisted
+    except ImportError:
+        from STOCKS.scanners.delisted_symbols import filter_delisted
+    _before = len(seed)
+    seed = filter_delisted(seed)
+    if len(seed) != _before:
+        log.info(f"Filtered {_before - len(seed)} delisted ticker(s) from seed list")
+
     gainers: list[str] = []
     log.info(f"Checking {len(seed)} seed tickers via yfinance …")
 

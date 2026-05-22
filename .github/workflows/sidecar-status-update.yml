@@ -35,6 +35,12 @@ jobs:
           update-environment: false
           python-version: '3.11'
 
+      - name: Fetch dashboard data (FTP — file is gitignored, regenerated hourly)
+        run: |
+          mkdir -p audit_dashboard/data
+          curl -fsS --max-time 180 "https://findtorontoevents.ca/audit/data/dashboard_data.json" \
+            -o audit_dashboard/data/dashboard_data.json || echo "::warning::dashboard_data.json fetch failed — downstream step may degrade"
+
       - name: Render sidecar status markdown
         run: python tools/render_sidecar_status_md.py
 

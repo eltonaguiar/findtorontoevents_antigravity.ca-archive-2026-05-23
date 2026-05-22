@@ -20,19 +20,71 @@ CACHE_DIR = Path(__file__).resolve().parent / "data" / "orderbook_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# Binance spot mirrors. api.binance.com is geo-blocked (HTTP 451) from GitHub
+# runners; data-api.binance.vision is the public-data mirror and is NOT
+# geo-blocked, binance.us is the US-accessible exchange. Per CLAUDE.md API
+# Failover Rule, never rely on a single endpoint.
+BINANCE_DEPTH_BASES = [
+    "https://data-api.binance.vision",  # public data API — not geo-blocked
+    "https://api.binance.com",
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api.binance.us",
+]
+
+
+def _fetch_orderbook_kucoin(symbol: str, levels: int) -> Dict:
+    """Failover: KuCoin order book. Symbol BTCUSDT -> BTC-USDT."""
+    if symbol.endswith("USDT"):
+        ku_sym = f"{symbol[:-4]}-USDT"
+    else:
+        ku_sym = symbol
+    # KuCoin level2_20 returns top-20 depth (use level2_100 for deeper).
+    endpoint = "level2_20" if levels <= 20 else "level2_100"
+    r = requests.get(
+        f"https://api.kucoin.com/api/v1/market/orderbook/{endpoint}",
+        params={"symbol": ku_sym}, timeout=10)
+    r.raise_for_status()
+    data = (r.json() or {}).get("data") or {}
+    return {"bids": data.get("bids", [])[:levels],
+            "asks": data.get("asks", [])[:levels]}
+
+
 def fetch_orderbook_snapshot(symbol: str = "BTCUSDT", levels: int = 20) -> Dict:
     """
-    Fetch order book snapshot from Binance.
-    Returns raw bids/asks at specified depth level.
+    Fetch order book snapshot with multi-endpoint failover.
+
+    Tries Binance spot mirrors in order; HTTP 451 (geo-block) is treated as
+    "endpoint dead -> fall through", NOT a fatal error. If every Binance
+    mirror is geo-blocked, falls back to KuCoin. Returns empty bids/asks only
+    when all providers fail.
     """
+    for base in BINANCE_DEPTH_BASES:
+        try:
+            r = requests.get(f"{base}/api/v3/depth",
+                             params={"symbol": symbol, "limit": levels}, timeout=10)
+            if r.status_code in (451, 403):
+                # Geo-blocked — endpoint dead, try next provider.
+                continue
+            r.raise_for_status()
+            ob = r.json()
+            if ob.get("bids") and ob.get("asks"):
+                return ob
+        except Exception as e:
+            print(f"[OBI] {symbol} depth via {base} failed: {e}")
+            continue
+
+    # All Binance mirrors exhausted/geo-blocked — fall through to KuCoin.
     try:
-        r = requests.get(f"https://api.binance.com/api/v3/depth",
-                         params={"symbol": symbol, "limit": levels}, timeout=10)
-        r.raise_for_status()
-        return r.json()
+        ob = _fetch_orderbook_kucoin(symbol, levels)
+        if ob.get("bids") and ob.get("asks"):
+            print(f"[OBI] {symbol}: served from KuCoin failover")
+            return ob
     except Exception as e:
-        print(f"[OBI] Failed to fetch {symbol} depth: {e}")
-        return {"bids": [], "asks": []}
+        print(f"[OBI] {symbol} depth via KuCoin failover failed: {e}")
+
+    print(f"[OBI] Failed to fetch {symbol} depth from all providers")
+    return {"bids": [], "asks": []}
 
 
 def compute_obi_features(orderbook: Dict) -> Dict[str, float]:

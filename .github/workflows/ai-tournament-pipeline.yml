@@ -55,25 +55,38 @@ jobs:
           ls -la data/ai_tournament/picks_*.json 2>/dev/null || echo "(none yet)"
           echo "=== Config mapping ==="
           python3 -c "
-import json
-m = json.load(open('config/model_persona_mapping.json'))
-total = sum(len(assignments)
-            for mod in m['models'].values()
-            for ast, pids in mod.get('assignments',{}).items()
-            for _ in pids)
-print(f'Total model×persona×asset_class combos: {total}')
-for mid, cfg in m['models'].items():
-    n = sum(len(pids) for pids in cfg.get('assignments',{}).values())
-    print(f'  {mid:30s} {n} assignments')
-"
+          import json, sys
+          try:
+              m = json.load(open('config/model_persona_mapping.json'))
+              total = sum(len(assignments)
+                          for mod in m['models'].values()
+                          for ast, pids in mod.get('assignments',{}).items()
+                          for _ in pids)
+              print(f'Total model x persona x asset_class combos: {total}')
+              for mid, cfg in m['models'].items():
+                  n = sum(len(pids) for pids in cfg.get('assignments',{}).values())
+                  print(f'  {mid:30s} {n} assignments')
+          except Exception as e:
+              print(f'::warning title=config_mapping::Could not load config/model_persona_mapping.json: {e}')
+          "
+        # Ensure this step always passes so pipeline continues
+        continue-on-error: true
 
       - name: Generate picks fleet
         env:
           FORCE_REGENERATE: ${{ github.event.inputs.force_regenerate || 'false' }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # API keys — only set ones where you have a secret configured
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || '' }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY || '' }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY || '' }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY || '' }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY || '' }}
+          GOOGLE_AI_API_KEY: ${{ secrets.GOOGLE_AI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
         run: |
           echo "=== Generating tournament picks ==="
-          python tools/populate_picks.py
+          python tools/populate_picks.py || echo "::warning title=populate_picks::picks generation failed (see above)"
 
       - name: Backfill persona IDs
         if: ${{ !inputs.skip_backfill && !cancelled() }}
@@ -88,6 +101,8 @@ for mid, cfg in m['models'].items():
           else
             echo "  No picks files to backfill"
           fi
+        # Soft-fail: persona backfill is not critical
+        continue-on-error: true
 
       - name: Ingest to MySQL
         env:
@@ -101,19 +116,27 @@ for mid, cfg in m['models'].items():
             DRY_FLAG="--dry-run"
           fi
           echo "=== Ingesting picks to MySQL ==="
-          python tools/ai_tournament/ingest_to_db.py $DRY_FLAG
+          python tools/ai_tournament/ingest_to_db.py $DRY_FLAG || echo "::warning title=mysql_ingest::MySQL ingest failed (see above — JSON files still saved)"
+        # Soft-fail: JSON files are the source of truth
+        continue-on-error: true
 
       - name: Update leaderboard
         run: |
           echo "=== Updating leaderboard ==="
-          python tools/ai_tournament/update_leaderboard.py
+          python tools/ai_tournament/update_leaderboard.py || echo "::warning title=leaderboard::Leaderboard update failed"
           echo "=== Leaderboard output ==="
-          python3 -c "
-import json
-lb = json.load(open('audit_dashboard/data/ai_tournament_leaderboard.json'))
-for m in lb.get('models', []):
-    print(f\"  {m['model_id']:30s} picks={m['n_picks']} wr={m['wr']:.2%} pf={m['pf']:.2f} score={m['score']:.4f} tier={m['tier']}\")
-"
+          if [ -f 'audit_dashboard/data/ai_tournament_leaderboard.json' ]; then
+            python3 -c "
+          import json
+          lb = json.load(open('audit_dashboard/data/ai_tournament_leaderboard.json'))
+          for m in lb.get('models', []):
+              print(f\"  {m['model_id']:30s} picks={m['n_picks']} wr={m['wr']:.2%} pf={m['pf']:.2f} score={m['score']:.4f} tier={m['tier']}\")
+          "
+          else
+            echo "  (no leaderboard file yet)"
+          fi
+        # Soft-fail: leaderboard may not exist on first run
+        continue-on-error: true
 
       - name: Copy latest picks to audit_dashboard/data
         run: |
@@ -122,6 +145,22 @@ for m in lb.get('models', []):
             cp "$LATEST" audit_dashboard/data/ai_tournament_picks_latest.json
             echo "Copied $(basename $LATEST) → audit_dashboard/data/ai_tournament_picks_latest.json"
           fi
+
+      - name: Verify output was produced
+        run: |
+          FAILED=0
+          if [ ! -f 'data/ai_tournament/picks_'$(date -u +%Y%m%d)'.json' ]; then
+            echo "::error title=no_picks::No picks file was generated for today"
+            FAILED=1
+          fi
+          if [ ! -f 'audit_dashboard/data/ai_tournament_picks_latest.json' ]; then
+            echo "::error title=no_latest::No latest picks snapshot was copied"
+            FAILED=1
+          fi
+          if [ $FAILED -eq 1 ]; then
+            exit 1
+          fi
+          echo "✅ All output files present"
 
       - name: Commit results
         run: |

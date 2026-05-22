@@ -359,6 +359,19 @@ def scan(watchlist: Optional[list[str]] = None,
     if watchlist is None:
         watchlist = DEFAULT_WATCHLIST
 
+    # Drop delisted / renamed tickers — they return all-NaN from yfinance
+    # and spam "possibly delisted; no price data found" warnings.
+    try:
+        import sys as _sys, os as _os
+        _scanners = _os.path.join(_os.path.dirname(__file__),
+                                  "..", "..", "STOCKS", "scanners")
+        if _scanners not in _sys.path:
+            _sys.path.insert(0, _scanners)
+        from delisted_symbols import filter_delisted
+        watchlist = filter_delisted(watchlist)
+    except ImportError:
+        pass
+
     if data is None:
         data = fetch_data(watchlist, period="6mo", interval="1d")
 

@@ -16,6 +16,10 @@
   section { margin: 24px 0; }
   a { color: #60a5fa; }
   header { padding: 16px; background: rgba(255,255,255,0.03); border-radius: 8px; margin-bottom: 16px; }
+  .nav { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .nav a { background: rgba(255,255,255,0.05); padding: 6px 14px; border-radius: 6px; font-size: 13px; border: 1px solid rgba(255,255,255,0.08); text-decoration: none; }
+  .nav a:hover { background: rgba(96,165,250,0.12); text-decoration: none; }
+  .nav a.active { background: rgba(96,165,250,0.2); border-color: #60a5fa; color: #93c5fd; }
 </style>
 </head>
 <body>
@@ -30,6 +34,14 @@
     &nbsp;•&nbsp; All run timestamps shown below are also <strong>EST/EDT</strong>; the <code>run_*</code> directory IDs are UTC.
   </div>
 </header>
+
+<!-- NAV -->
+<nav class="nav">
+  <a href="/audit/">← Main Audit</a>
+  <a href="/audit/ai-tournament.html">🏆 AI Tournament</a>
+  <a href="/audit/ai_leaderboard.html">AI Leaderboard (internal)</a>
+  <a href="/audit/research_index.html" class="active">Research Index</a>
+</nav>
 
 <section style="margin-top:12px">
   <h2>How to read this page</h2>
