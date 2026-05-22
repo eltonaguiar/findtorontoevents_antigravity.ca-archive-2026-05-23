@@ -2894,15 +2894,17 @@
 <!-- Multi-Day Filter and Near Me Feature -->
 <style id="event-filter-styles">
   /* Filter Controls Container */
-  /* 2026-05-22: shifted left to right:128px so the lone surviving "Near Me"
-   * button clears the AI-assistant FAB cluster (#fte-ai-btn / #fte-mute-btn /
-   * React gear) which owns the right-edge strip x≈[1170..1258]. At width
-   * ~115px the button's right edge lands at ~1152 — left of the AI FAB with
-   * margin. Was right:20px, which put it directly under the AI FAB. */
+  /* 2026-05-22: the lone surviving "Near Me" button overlapped the
+   * AI-assistant FAB cluster (#fte-ai-btn / #fte-mute-btn / React gear),
+   * which owns the bottom-right corner up to ~200px off the bottom edge.
+   * Stay at right:20px (a left shift pushed the Near Me panel off-screen
+   * because the page has horizontal overflow on phones, breaking fixed-
+   * position math) and instead raise the whole control to bottom:220px so
+   * it sits ABOVE the entire AI cluster. */
   .custom-filter-controls {
     position: fixed;
-    bottom: 95px;
-    right: 128px;
+    bottom: 220px;
+    right: 20px;
     z-index: 300;
     display: flex;
     flex-direction: column;
@@ -2954,23 +2956,13 @@
     display: block;
     animation: slideIn 0.3s ease;
   }
-  /* 2026-05-22: the parent .custom-filter-controls was shifted to right:128px
-   * to clear the AI FAB. On narrow phones the 280px+ panel, right-anchored to
-   * that shifted container, overflowed the left viewport edge (~58px clipped
-   * at 390px wide). Pin the panel to the viewport on small screens instead. */
+  /* 2026-05-22: keep the panel anchored to its container (right:20px) — it
+   * fits within phone viewports there. Just cap its width so the 280px
+   * min-width never forces horizontal overflow on the narrowest phones. */
   @media (max-width: 480px) {
     .near-me-panel {
-      position: fixed;
-      left: 8px;
-      right: 8px;
-      bottom: 150px;
       min-width: 0;
-      width: auto;
-      /* The page has ~67px of horizontal scroll overflow, so a fixed
-       * element's containing block is the scrollWidth (~457px), not the
-       * 390px visual viewport — left/right:8px alone resolved to a 441px
-       * panel that ran off the right edge. Cap to the visual viewport. */
-      max-width: calc(100vw - 16px);
+      max-width: calc(100vw - 32px);
       box-sizing: border-box;
     }
   }
