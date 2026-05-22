@@ -134,6 +134,30 @@ until then it is a mirage. Cutoff would go in `dashboard_generator.py:5425` and
 `edge_stability_harness.is_admissible()` on the canonical deduped net-of-slippage ledger
 (per the M-107 / pre-registration rule) before it is documented as "proven".
 
+### RESULT — point-in-time recompute run (2026-05-22)
+
+`_stamp_pit_sym_track` was run over the live `recent_closed` ledger and the leakage +
+quartile analysis re-run on both fields:
+
+| Metric | Leakage rate | Q1 → Q4 realized WR | Q4−Q1 spread |
+|---|---|---|---|
+| `sym_track_wr` (all-time, leaky) | **0.511** (67/131) | 20.5% → 76.8% | **56.3 pts** |
+| `sym_track_wr_pit` (point-in-time) | **0.100** (13/130) | 36.0% → 61.5% | **25.5 pts** |
+
+- **Leakage confirmed & removed:** the point-in-time metric's leakage rate falls from
+  0.51 to 0.10 — below the 0.20 health threshold. `sym_track_wr_pit` is leakage-free.
+- **~31 of the 56 "edge" points were pure leakage.** A **~25-point residual signal
+  survives** — point-in-time symbol track record does carry forward information
+  (poor-prior symbols realize ~36% WR, strong-prior ~61.5%).
+- **But it is NOT a clean ranker:** Q2 (47.3%) ≈ Q3 (46.1%) — only the Q1/Q4 extremes
+  separate. It is an "avoid bad-track symbols / lean into strong-track" effect, not a
+  smooth gradient.
+- **Verdict:** the advertised "76.5% monotonic edge" was a mirage; the real residual is
+  weaker, non-monotonic, and not yet validated after costs. It is worth a proper
+  walk-forward + `edge_stability_harness` pass before any "edge" claim — but it is not
+  nothing. (Computed over the 3,500-row `recent_closed` window as its own history; the
+  full-ledger pipeline value will be marginally stronger.)
+
 ---
 
 ## Fixes shipped vs recommended
