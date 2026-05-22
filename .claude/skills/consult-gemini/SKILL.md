@@ -7,7 +7,10 @@ Query Google Gemini for a second opinion, non-interactively.
 ## When to use
 User asks "ask gemini" / "/consult-gemini" / second opinion from Gemini.
 ## The one command that works
-`powershell -NoProfile -Command 'Set-Location $env:TEMP; gemini -p "PROMPT" --output-format json -y --skip-trust'`
+**Windows:** `powershell -NoProfile -Command 'Set-Location $env:TEMP; gemini -p "PROMPT" --output-format json -y --skip-trust'`
+
+**Linux (verified 2026-05-22):** `cd /tmp && gemini -p "PROMPT" -y --skip-trust --output-format json`
+— `--skip-trust` is mandatory; without it the run aborts `exit 55` (not a trusted directory).
 
 Output is one JSON object; the answer is the `.response` field (Gemini puts the
 model reply there; fall back to scanning the object if absent).
