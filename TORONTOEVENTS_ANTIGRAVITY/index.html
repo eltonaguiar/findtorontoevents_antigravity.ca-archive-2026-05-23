@@ -438,8 +438,22 @@
     #injected-promos {
       display: block !important;
       visibility: visible !important;
+      /* 2026-05-22: promo cards contain a non-shrinking flex button row
+       * (~246px) that overran the 173px grid track, making the whole page
+       * ~67px wider than a 390px phone — that horizontal overflow clipped
+       * every position:fixed element (Near Me, AI FAB) off the right edge.
+       * Clip the overrun and let the button row wrap so nothing is lost. */
+      overflow-x: hidden !important;
+      max-width: 100vw !important;
     }
-    
+    #injected-promos .promo-banner .flex.items-center.gap-2 {
+      min-width: 0 !important;
+    }
+    #injected-promos .promo-banner a[class*="rounded-full"],
+    #injected-promos .promo-banner span[class*="rounded-full"] {
+      white-space: normal !important;
+    }
+
     /* Info tooltip hover styles */
     .info-tooltip-wrapper:hover .info-tooltip-content {
       opacity: 1 !important;
