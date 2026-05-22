@@ -165,14 +165,27 @@ A live DB inspection (`ejaguiar1_stocks.bt_backtest_trades`) confirmed the cohor
   CRYPTO scan dies on shared-host `/tmp` exhaustion (`db_health.json` shows the lost
   connection), so only the 36K MEMECOIN slice is currently reported.
 
-**Recommended fix (needs sign-off — blocks ~1.95M rows, materially shifts every
-aggregate):** add a class-scoped block — either ~141 `(asset_class, "meta_strategy",
-symbol)` triples in `BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES` (`quality_gates.py:2911`),
-or a new `BLOCKED_STRATEGY_BY_CLASS = {("CRYPTO","meta_strategy"),
-("MEMECOIN","meta_strategy")}` set wired into `passes_active_gate` +
-`_is_historical_blocked_pick`. Per swarm guidance, diff WR/PF aggregates with vs without
-the block before committing. Also fix `db_health_check.py::check_ghost_rows` so the
-CRYPTO branch survives `/tmp` exhaustion.
+**Mandatory diff result — quarantine NOT needed (premise disproved 2026-05-22):**
+A 2-engine swarm chose "Option A: class-scoped block in `quality_gates.py`". Per the
+swarm's own "diff before ship" rule, the with/without check was run first — and it
+disproved the premise:
+- `meta_strategy` appears **0 times** in the published `dashboard_data.json`.
+- `asset_class_health.CRYPTO.n` is 1085 and `by_asset_class.CRYPTO.closed` is 10,345 —
+  nowhere near the 1.84M-row cohort; the aggregates demonstrably never ingested it.
+- `meta_strategy` is already in `dashboard_generator.py::_GHOST_SYSTEMS` (line 4314) and
+  is skipped at three collection callsites (8562 / 10322 / 10359). The dashboard
+  generator does **not** read `bt_backtest_trades` at all.
+
+**Conclusion:** the ghost cohort does NOT pollute the dashboard's performance
+aggregates — it is already excluded. A `quality_gates.py` block (Option A) would change
+nothing on `/audit` and was therefore NOT shipped — the mandatory diff correctly
+prevented a no-op kill in the gate path. The cohort only inflates the raw
+`bt_backtest_trades` table and the `db_health` ghost-row *metric*. Residual, separate
+(non-dashboard-aggregate) work: (1) fix `db_health_check.py::check_ghost_rows` so the
+CRYPTO scan survives shared-host `/tmp` exhaustion (it currently crashes, so the 1.84M
+CRYPTO ghosts are never counted); (2) DB hygiene — the offline `meta_strategy`
+permutation backtester should stop dumping ~1.95M synthetic rows into the shared
+`bt_backtest_trades` table. Neither affects `/audit` headline numbers.
 
 ### Swarm-guided next steps (deferred items)
 A 2-engine swarm review (DeepSeek + xAI) advised the two remaining items NOT be done as quick patches:
