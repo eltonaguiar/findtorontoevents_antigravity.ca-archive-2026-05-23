@@ -1,10 +1,20 @@
 """Deep-dive verification of flagged ghost cohorts."""
-import json
+import os, json
 import pymysql
+
+
+def _db_creds():
+    raw = os.environ.get("DB_PASSWORDS_JSON")
+    if not raw and os.path.exists(".env.dbpw"):
+        raw = open(".env.dbpw").read()
+    if not raw:
+        raise SystemExit("DB_PASSWORDS_JSON not set — see docs/db_remediation.md")
+    return json.loads(raw)
+
 
 def conn():
     return pymysql.connect(host="mysql.50webs.com", port=3306,
-        user="ejaguiar1_stocks", password=os.environ.get("DB_PASS_STOCKS", ""), database="ejaguiar1_stocks",
+        user="ejaguiar1_stocks", password=_db_creds()["stocks"], database="ejaguiar1_stocks",
         connect_timeout=15, read_timeout=60, charset="utf8mb4", autocommit=True)
 
 def q(sql, params=()):
@@ -186,7 +196,7 @@ print("\n"+"="*80)
 print("LM_ARENA_BETS (sports DB) deep-dive")
 print("="*80)
 sports = pymysql.connect(host="mysql.50webs.com", port=3306,
-    user="ejaguiar1_sportsbet", password="eltonsportsbets", database="ejaguiar1_sportsbet",
+    user="ejaguiar1_sportsbet", password=_db_creds()["sportsbet"], database="ejaguiar1_sportsbet",
     connect_timeout=15, read_timeout=60, charset="utf8mb4", autocommit=True)
 try:
     with sports.cursor(pymysql.cursors.DictCursor) as cur:

@@ -13,10 +13,20 @@ from datetime import datetime, date, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pymysql
 
+
+def _db_creds():
+    raw = os.environ.get("DB_PASSWORDS_JSON")
+    if not raw and os.path.exists(".env.dbpw"):
+        raw = open(".env.dbpw").read()
+    if not raw:
+        raise SystemExit("DB_PASSWORDS_JSON not set — see docs/db_remediation.md")
+    return json.loads(raw)
+
+
 DB_HOST = "mysql.50webs.com"
 DB_PORT = 3306
 DB_USER = "ejaguiar1_stocks"
-DB_PASS = "stocks"
+DB_PASS = _db_creds()["stocks"]
 DB_NAME = "ejaguiar1_stocks"
 
 
