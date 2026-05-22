@@ -143,12 +143,19 @@ until then it is a mirage. Cutoff would go in `dashboard_generator.py:5425` and
 | Card headline → compounded "Compound Return (EW)", sum relabeled "Σ Trade %" | **Shipped** (`template.html`) |
 | Unrealized split out of the "realized" headline | **Shipped** |
 | `updates/index.html` progress card | **Shipped + deployed** |
-| `pymysql` CI silent-failure (Top-5 backtest) | Recommended — surface install error in `audit-dashboard.yml:286` |
-| Ghost-row "655k" stale footnote | Recommended — wire to live `db_health.json` |
-| `meta_strategy` ghost cohort quarantine | Recommended — P1, finish the sweep |
-| ML-Gatekeeper ELI5 copy | Recommended |
-| Point-in-time recompute of `sym_track_wr` / trust | Recommended — required before any "edge" claim |
-| `by_asset_class` wins/losses ≠ closed coherence bug | Recommended — P1 |
+| Metric regression test suite (pytest + node) | **Shipped** — `tests/test_audit_metric_invariants.py`, `test_card_metrics.js`, `test_metric_leakage_guard.py` |
+| `pymysql` CI silent-failure (Top-5 backtest) | **Shipped** — `audit-dashboard.yml:286` now emits a `::warning` instead of `2>/dev/null \|\| true` |
+| Ghost-row "655k" stale footnote | **Shipped** — `dashboard_enhancements.js` now reads live `ghost_rows.total_ghost_rows` |
+| ML-Gatekeeper ELI5 copy | **Shipped** — plain-English explainer added, technical detail collapsed |
+| `by_asset_class` wins/losses ≠ closed coherence bug | **Shipped** — `dashboard_generator.py` now counts `closed` only for valid resolved picks + adds `flat`; `closed == wins+losses+flat`. Live until next pipeline regen of `dashboard_data.json`. |
+| `meta_strategy` ghost cohort quarantine | **Deferred** — swarm guidance: verify the ~1.6M rows are all constant-`pnl_pct` before blocking; needs DB inspection |
+| Point-in-time recompute of `sym_track_wr` / trust | **Deferred** — swarm guidance: ship behind a shadow column (`sym_track_wr_pit`), not a silent in-place change; required before any "edge" claim |
+
+### Swarm-guided next steps (deferred items)
+A 2-engine swarm review (DeepSeek + xAI) advised the two remaining items NOT be done as quick patches:
+- **Ghost quarantine:** confirm `pnl_pct` is exactly constant across the `meta_strategy` cohort and that no live strategy still writes that template, then diff WR/PF aggregates with vs without the block before committing.
+- **Leakage recompute:** add `sym_track_wr_pit` / `trust_score_pit` as *shadow* columns computed point-in-time (only picks strictly earlier than each pick's timestamp), compare distributions against the leaky originals for one cycle, then cut over. A silent in-place change would invalidate prior research notes and surprise stakeholders when the apparent edge vanishes. `tests/test_metric_leakage_guard.py` already contains a reference `point_in_time_sym_wr()` implementation.
+Also recommended: a CI data-quality gate that fails if `closed != wins+losses+flat` or if any `pnl_pct` series is perfectly flat for >N rows.
 
 **Refs:** `audit_dashboard/data/dashboard_data.json`, `audit_dashboard/template.html`,
 `audit_trail/dashboard_generator.py`, `audit_trail/stamp_pick_quality.py`,

@@ -283,7 +283,7 @@ jobs:
           DB_STOCKS_NAME: ejaguiar1_stocks
           PYTHONUTF8: '1'
         run: |
-          pip install pymysql -q 2>/dev/null || true
+          pip install pymysql -q || echo "::warning title=pymysql install failed::Top-5 Rank Backtest panel will be empty this run — pip install pymysql failed (see log above)"
           python tools/top_n_rank_backtest.py --n 10 --asset-class EQUITY --lookback-days 90 || echo "top_n_rank_backtest failed (non-fatal)"
           # 2026-05-21: generator hardened (tools/top_n_rank_backtest.py) — always
           # writes real generated_at + error + _note. Placeholder below is defense only.

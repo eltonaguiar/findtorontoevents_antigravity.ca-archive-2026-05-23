@@ -495,11 +495,19 @@
 
     let html = '<div class="enh-section" id="enh-ml-gatekeeper-ab">';
     html += '<h3>&#x1F9EA; ML Gatekeeper A/B Sleeve <span class="enh-badge enh-badge-neutral">LEAKAGE PURGE TEST</span></h3>';
-    html += '<div style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5;">' +
-            'OLD: trained WITH <code>forward_wr</code>+<code>strat_fwd_wr</code>+<code>eb_forward_wr</code>+<code>age_hours</code> features. ' +
-            'NEW: leakage-purged via <code>ML_GATE_DROP_LEAKAGE=1</code>. ' +
-            'Hash-bucket split (md5 mod 2). Decision rule at 30d: one-sided z-test, p&lt;0.10, WR delta &ge;2pp. ' +
-            'Plan: <a href="/reports/ml_gatekeeper_ab_sleeve_design_2026-05-12.md" style="color:#06b6d4">design doc</a>.' +
+    html += '<div style="font-size:12px;color:#aaa;margin-bottom:10px;line-height:1.6;">' +
+            '<strong style="color:#cbd5e1;">In plain English:</strong> the ML &ldquo;gatekeeper&rdquo; is the model that decides ' +
+            'which picks are strong enough to surface. We suspect the OLD version was &ldquo;peeking at the answer&rdquo; &mdash; it ' +
+            'learned partly from a pick&rsquo;s own forward win-rate, a clue that already hints at the outcome (data leakage). ' +
+            'The NEW version has those leaky clues stripped out. New picks are split 50/50 between the two versions, and after ' +
+            '30 days we keep whichever one actually surfaces more real winners. ' +
+            '<em style="color:#fbbf24;">Right now the NEW side shows no data &mdash; its pick-producer was never built &mdash; so ' +
+            'there is nothing to compare yet; the panel will stay half-empty until that ships.</em>' +
+            '<details style="margin-top:6px"><summary style="cursor:pointer;color:#06b6d4;">Technical detail</summary>' +
+            '<span style="color:#888;">OLD: trained WITH <code>forward_wr</code>+<code>strat_fwd_wr</code>+<code>eb_forward_wr</code>+<code>age_hours</code> features. ' +
+            'NEW: leakage-purged via <code>ML_GATE_DROP_LEAKAGE=1</code>. Hash-bucket split (md5 mod 2). ' +
+            'Decision rule at 30d: one-sided z-test, p&lt;0.10, WR delta &ge;2pp. ' +
+            'Plan: <a href="/reports/ml_gatekeeper_ab_sleeve_design_2026-05-12.md" style="color:#06b6d4">design doc</a>.</span></details>' +
             '</div>';
     html += '<div class="enh-grid">';
     html += '<div class="enh-card">' +
@@ -662,7 +670,8 @@
       html += '<span style="color:#86efac;">&check;</span> <strong>PnL Integrity</strong>: PR #876 (<code>818ff966</code>) clamps pnl_pct [-100, 200]% killing FOREX unit corruption + SUPREME EDGE P0 #7 (<code>1c535a19</code>) clamps pnl_series before max_dd. <br>';
       html += '<span style="color:#fbbf24;">&deg;</span> <strong>WON-vs-PnL contradiction</strong>: confidence normalizer migrated across 9/9 callsites (commit <code>613c65cb</code>); writer bug audit pending. <br>';
       html += '<span style="color:#fbbf24;">&deg;</span> <strong>Raw-Pick Outcome Coverage (0.09%)</strong>: outcome_resolver running hourly but resolving 0 picks &mdash; <em>resolver still effectively dead, needs independent fix per kilo swarm carveout</em>. <br>';
-      html += '<span style="color:#f87171;">&times;</span> <strong>Ghost Rows (655k)</strong>: unresolved &mdash; escalated to P1 #1 quarantine sweep (MATIC + meta_strategy templates). <br>';
+      var _ghostLive = (ghosts && ghosts.total_ghost_rows != null) ? Number(ghosts.total_ghost_rows).toLocaleString() : 'n/a';
+      html += '<span style="color:#f87171;">&times;</span> <strong>Ghost Rows (' + htmlEscape(_ghostLive) + ' detected this scan)</strong>: partially quarantined &mdash; 4 of ~5 corrupt cohorts blocked from performance aggregates; the large <code>meta_strategy</code> template cohort is still open (P1 #1 sweep). Live count is sampled per scan and is lower than the historical ~655k census in <code>reports/wave0_census_final_2026-05-08.md</code>. <br>';
       html += '<span style="color:#888;font-size:11px;">Status detail: <a href="/updates/2026-05-11-money-maker-master-plan.html#db-health-remediation" style="color:#06b6d4">money-maker master plan &rarr; DB Health remediation</a> &middot; Original evidence: <code>reports/db_evidence_graded_final_2026-05-08.md</code> &middot; Next refresh of this panel will reflect post-fix state.</span>';
       html += '</div>';
     }

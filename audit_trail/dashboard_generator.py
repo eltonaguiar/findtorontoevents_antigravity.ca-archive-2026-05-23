@@ -14943,6 +14943,7 @@ def generate():
                 "closed": 0,
                 "wins": 0,
                 "losses": 0,
+                "flat": 0,
                 "pnl": 0.0,
                 "win_pnl": 0.0,
                 "loss_pnl": 0.0,
@@ -14953,9 +14954,14 @@ def generate():
         if p["status"] == "OPEN":
             b["active"] += 1
         else:
-            b["closed"] += 1
             if not _is_valid_resolved_pick(p):
                 continue  # Skip stale/snapshot closures from asset class stats
+            # `closed` is incremented only for valid resolved picks so the
+            # object stays internally coherent: closed == wins + losses + flat.
+            # (Pre-2026-05-22 this counted every non-OPEN row incl. stale
+            # snapshots, so closed disagreed with wins+losses — see
+            # reports/AUDIT_STAT_VALIDATION_2026-05-22.md.)
+            b["closed"] += 1
             # C2 / claim A4 (reports/crypto_edge_artifact_audit_2026_05_17.md):
             # the verdict aggregate must use NET pnl (after round-trip
             # execution cost), not gross. A near-zero gross "win" is a real
@@ -14974,6 +14980,8 @@ def generate():
             elif pnl < 0:
                 b["losses"] += 1
                 b["loss_pnl"] += pnl
+            else:
+                b["flat"] += 1
 
     for ac, b in ac_breakdown.items():
         total = b["wins"] + b["losses"]
