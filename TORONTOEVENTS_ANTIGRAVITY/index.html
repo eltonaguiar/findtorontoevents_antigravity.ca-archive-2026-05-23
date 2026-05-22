@@ -2954,6 +2954,20 @@
     display: block;
     animation: slideIn 0.3s ease;
   }
+  /* 2026-05-22: the parent .custom-filter-controls was shifted to right:128px
+   * to clear the AI FAB. On narrow phones the 280px+ panel, right-anchored to
+   * that shifted container, overflowed the left viewport edge (~58px clipped
+   * at 390px wide). Pin the panel to the viewport on small screens instead. */
+  @media (max-width: 480px) {
+    .near-me-panel {
+      position: fixed;
+      left: 8px;
+      right: 8px;
+      bottom: 150px;
+      min-width: 0;
+      width: auto;
+    }
+  }
   @keyframes slideIn {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }

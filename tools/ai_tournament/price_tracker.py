@@ -273,8 +273,11 @@ def log_price(symbol: str, price: float, source: str, date_str: str) -> None:
 
 
 def load_all_picks() -> list[dict[str, Any]]:
-    """Load all pick submissions from data/ai_tournament/submissions/."""
+    """Load all pick submissions from data/ai_tournament/submissions/,
+    falling back to picks_YYYYMMDD.json flat files if submissions/ is empty."""
     picks = []
+
+    # Primary: load from individual model submission envelopes
     if SUBMISSIONS_DIR.exists():
         for f in sorted(SUBMISSIONS_DIR.glob("*.json")):
             try:
@@ -289,6 +292,18 @@ def load_all_picks() -> list[dict[str, Any]]:
                         picks.append(data)
             except Exception:
                 pass
+
+    # Fallback: if submissions yielded nothing, read from flat picks_*.json files
+    if not picks and PICKS_DIR.exists():
+        print("[price-tracker] No picks in submissions/ — falling back to picks_*.json")
+        for f in sorted(PICKS_DIR.glob("picks_*.json"), reverse=True)[:5]:  # Last 5 days
+            try:
+                data = json.loads(f.read_text())
+                if isinstance(data, list):
+                    picks.extend(data)
+            except Exception as e:
+                print(f"  [warn] Failed to read {f.name}: {e}")
+
     return picks
 
 

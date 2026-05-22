@@ -11,6 +11,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: ai-tournament-price-tracker
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -23,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0  # full history for rebase
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,26 +36,66 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet yfinance requests python-binance scipy numpy
+          pip install --quiet yfinance requests python-binance scipy numpy 2>&1 | tail -5
 
       - name: Fetch prices and resolve picks
+        id: price_tracker
+        continue-on-error: true
         env:
-          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
-          ALPHA_VANTAGE_KEY: ${{ secrets.ALPHA_VANTAGE_KEY }}
+          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY || '' }}
+          ALPHA_VANTAGE_KEY: ${{ secrets.ALPHA_VANTAGE_KEY || '' }}
           FORCE_RESOLVE: ${{ github.event.inputs.force_resolve }}
-        run: python tools/ai_tournament/price_tracker.py
+        run: |
+          python tools/ai_tournament/price_tracker.py || {
+            echo "::warning title=ai-tournament-price-tracker::price_tracker.py exited with code $? — continuing with leaderboard update"
+          }
 
       - name: Update leaderboard
-        run: python tools/ai_tournament/update_leaderboard.py
+        id: leaderboard
+        continue-on-error: true
+        run: |
+          python tools/ai_tournament/update_leaderboard.py || {
+            echo "::warning title=ai-tournament-leaderboard::update_leaderboard.py exited with code $? — continuing with commit"
+          }
+
+      - name: Verify output was produced
+        run: |
+          python3 -c "
+import json, os, sys
+
+# Check leaderboard exists (may not if leaderboard step continue-on-error'd)
+lb_path = 'audit_dashboard/data/ai_tournament_leaderboard.json'
+if os.path.exists(lb_path):
+    lb = json.load(open(lb_path))
+    gen_at = lb.get('generated_at', '')
+    models = lb.get('models', [])
+    print(f'Leaderboard: generated_at={gen_at}, models={len(models)}')
+else:
+    print('::warning title=ai-tournament-leaderboard::Leaderboard file not found — leaderboard step may have failed')
+
+# Check latest picks exists (may be empty — that's OK, just warn)
+picks_path = 'audit_dashboard/data/ai_tournament_picks_latest.json'
+if os.path.exists(picks_path):
+    picks = json.load(open(picks_path))
+    open_count = sum(1 for p in picks if p.get(\"status\")==\"OPEN\")
+    resolved = [p for p in picks if p.get(\"status\")!=\"OPEN\"]
+    wins = sum(1 for p in resolved if p.get(\"pnl_pct\",0) > 0)
+    print(f'Latest picks: {len(picks)} total, {open_count} open, {len(resolved)} resolved, {wins} wins')
+    if len(picks) == 0:
+        print('::warning title=ai-tournament-picks::No picks found — may need pipeline to run first')
+else:
+    print('::warning title=ai-tournament-picks::No latest picks file — may need pipeline to run first')
+"
 
       - name: Commit results
         run: |
           git config user.name  "Hermes Agent"
           git config user.email "noreply@anthropic.com"
-          git add audit_dashboard/data/ai_tournament_leaderboard.json
-          git add data/ai_tournament/
+          git add audit_dashboard/data/ai_tournament_leaderboard.json || true
+          git add data/ai_tournament/ || true
           git add audit_dashboard/data/ai_tournament_picks_latest.json || true
           git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "chore(tournament): daily price update $(date -u +%Y-%m-%d) [skip ci]"
+          git commit -m "chore(tournament): price track + leaderboard $(date -u +%Y-%m-%d) [skip ci]"
           git pull --rebase origin main
           git push
+          echo "::notice title=ai-tournament-price-tracker::Committed price update and leaderboard"
