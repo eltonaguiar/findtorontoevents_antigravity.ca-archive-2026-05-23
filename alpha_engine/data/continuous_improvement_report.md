@@ -1,26 +1,27 @@
 # Continuous Improvement Report
 
-Generated: 2026-05-22T15:45:07.883108+00:00
+Generated: 2026-05-22T17:23:19.516283+00:00
 
 ## Topline
-- Open positions: 176
-- Price coverage: 82.95%
-- Open average PnL: 83.5535%
-- Directional correctness: 65.75%
+- Open positions: 127
+- Price coverage: 79.53%
+- Open average PnL: 89.5424%
+- Directional correctness: 49.5%
 - Regime: CHOPPY
 
 ## Alerts
 - [CRITICAL] PORTFOLIO_DRAWDOWN_BREACH: Paper portfolio derivatives hit 10.15% drawdown
-- [HIGH] PEER_STALE: alpha_engine data is stale (82291.1m old)
-- [HIGH] PEER_STALE: copy_trader_intel data is stale (45.4m old)
-- [HIGH] PEER_STALE: paper_trading data is stale (110584.2m old)
+- [HIGH] PEER_STALE: alpha_engine data is stale (82389.3m old)
+- [HIGH] PEER_STALE: copy_trader_intel data is stale (81.9m old)
+- [HIGH] PEER_STALE: paper_trading data is stale (110682.4m old)
+- [HIGH] PRICE_COVERAGE_GAP: Price coverage dropped to 79.5%
 - [HIGH] STRATEGY_DECAY: ml_enhanced_TRXUSDT is a rehabilitation candidate (WR 0.0%, PF 0.0, Sharpe None)
-- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on BTCUSDT ({'SHORT': 4, 'LONG': 8})
+- [MEDIUM] PEER_DIRECTION_CONFLICT: Peer systems disagree on XRPUSDT ({'SHORT': 6, 'LONG': 3})
 
 ## Recommendations
 - tighten_risk_and_reduce_gross_exposure: Choppy regime or drawdown breach warrants smaller sizing and tighter review cadence.
 - refresh_local_monitors: Data freshness or pricing gaps need a local refresh cycle before acting on signals. (`refresh_kpis`)
 - route_ml_enhanced_TRXUSDT_to_mutation_or_inverse: ml_enhanced_TRXUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
+- route_cta_commodity_momentum_term_to_mutation_or_inverse: cta_commodity_momentum_term is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - route_ml_enhanced_ETHUSDT_to_mutation_or_inverse: ml_enhanced_ETHUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
-- route_ml_enhanced_AAVEUSDT_to_mutation_or_inverse: ml_enhanced_AAVEUSDT is under threshold. Follow the repo policy: mutate or invert instead of disabling. (`alpha_mutation_scan`)
 - review_symbol_level_peer_conflicts: Conflicting peer directions can indicate regime disagreement or stale assumptions. (`refresh_portfolio_monitor`)
