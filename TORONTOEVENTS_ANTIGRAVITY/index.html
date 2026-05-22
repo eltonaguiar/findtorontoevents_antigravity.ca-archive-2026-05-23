@@ -2966,6 +2966,12 @@
       bottom: 150px;
       min-width: 0;
       width: auto;
+      /* The page has ~67px of horizontal scroll overflow, so a fixed
+       * element's containing block is the scrollWidth (~457px), not the
+       * 390px visual viewport — left/right:8px alone resolved to a 441px
+       * panel that ran off the right edge. Cap to the visual viewport. */
+      max-width: calc(100vw - 16px);
+      box-sizing: border-box;
     }
   }
   @keyframes slideIn {
