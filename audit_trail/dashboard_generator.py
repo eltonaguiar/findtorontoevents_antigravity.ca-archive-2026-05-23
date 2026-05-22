@@ -255,7 +255,7 @@ _CLOSED_PICK_KEEP_FIELDS = {
     #    detection), both flagged as 0% populated by the additional-fixes
     #    survey. ──
     "ml_score", "hf_conviction_tier", "va_cohort_id",
-    "sym_track_wr", "paper_trade", "entry_time",
+    "sym_track_wr", "sym_track_wr_pit", "sym_track_total_pit", "paper_trade", "entry_time",
     "is_smart_pick", "is_verified_alpha", "hc_tier",
     "smart_score_v2_shadow",
     # B17 (2026-05-02): after-cost reality fields from forward-edge-audit
@@ -5471,6 +5471,88 @@ def _build_strategy_symbol_track_stats(closed_picks: list) -> dict:
             round(entry["sym_track_wins"] / resolved * 100, 1) if resolved > 0 else None
         )
     return stats
+
+
+def _track_win_loss(pick: dict) -> tuple:
+    """Return (win, loss) as 1/0 flags for a closed pick.
+
+    Uses the exact same status/exit_reason/pnl precedence as
+    ``_build_strategy_symbol_track_stats`` so the point-in-time shadow metric
+    classifies outcomes identically to the leaky all-time metric.
+    """
+    pnl = float(pick.get("pnl_pct", 0) or 0)
+    status = (pick.get("status") or pick.get("outcome") or "").upper()
+    exit_reason = (pick.get("exit_reason") or "").upper()
+    if exit_reason == "TP_HIT":
+        return (1, 0)
+    if exit_reason == "SL_HIT":
+        return (0, 1)
+    if status in ("WON", "WIN", "TP_HIT", "CLOSED_TP"):
+        return (1, 0)
+    if status in ("LOST", "LOSS", "SL_HIT", "CLOSED_SL"):
+        return (0, 1)
+    if exit_reason == "TIME_EXIT" or status == "CLOSED":
+        if pnl > 0.01:
+            return (1, 0)
+        if pnl < -0.01:
+            return (0, 1)
+    return (0, 0)
+
+
+def _stamp_pit_sym_track(picks_to_stamp: list, resolved_closed: list) -> None:
+    """Stamp a leakage-FREE point-in-time (strategy, symbol) win rate.
+
+    Writes ``sym_track_wr_pit`` and ``sym_track_total_pit`` onto each pick in
+    ``picks_to_stamp``. For each pick the win rate is computed over ONLY
+    ``resolved_closed`` history in the same (strategy, symbol) bucket whose
+    timestamp is STRICTLY earlier than that pick's timestamp — the pick itself
+    and every same-or-later sibling are excluded.
+
+    This is a SHADOW column alongside the existing all-time ``sym_track_wr``,
+    which is target-leaked (computed over a window that includes the pick being
+    scored). See reports/AUDIT_STAT_VALIDATION_2026-05-22.md. ``sym_track_wr``
+    is intentionally left untouched for backward compatibility.
+    """
+    _min_dt = datetime.min.replace(tzinfo=timezone.utc)
+
+    def _ts(p):
+        raw = p.get("timestamp") or p.get("created_at") or p.get("entry_time") or ""
+        try:
+            dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            return _min_dt
+
+    # Bucket closed history by (strategy, symbol), sorted ascending by time.
+    hist: dict = {}
+    for cp in resolved_closed:
+        strat = cp.get("strategy", "")
+        sym = _normalize_symbol(cp.get("symbol", ""))
+        if not strat or not sym:
+            continue
+        win, loss = _track_win_loss(cp)
+        hist.setdefault(_track_stats_key(strat, sym), []).append((_ts(cp), win, loss))
+    for rows in hist.values():
+        rows.sort(key=lambda r: r[0])
+
+    for p in picks_to_stamp:
+        strat = p.get("strategy", "")
+        sym = _normalize_symbol(p.get("symbol", ""))
+        if not strat or not sym:
+            p["sym_track_wr_pit"] = None
+            p["sym_track_total_pit"] = 0
+            continue
+        rows = hist.get(_track_stats_key(strat, sym)) or []
+        p_ts = _ts(p)
+        wins = losses = 0
+        for h_ts, win, loss in rows:
+            if h_ts >= p_ts:  # strictly-earlier only — rest are same/later
+                break
+            wins += win
+            losses += loss
+        resolved = wins + losses
+        p["sym_track_wr_pit"] = round(wins / resolved * 100, 1) if resolved else None
+        p["sym_track_total_pit"] = resolved
 
 
 def _build_smart_gate_failure_histogram(active_picks: list) -> dict:
@@ -15567,6 +15649,12 @@ def generate():
             _recent_strat[sn].append(pick.get("pnl_pct", 0) or 0)
 
     _snapshot_at_issue_for_recent_closed(recent_closed, pre_leaderboard=True)
+
+    # Leakage-free shadow metric: stamp sym_track_wr_pit / sym_track_total_pit
+    # (point-in-time, strictly-earlier history only) alongside the all-time
+    # sym_track_wr stamped in the loop below. See
+    # reports/AUDIT_STAT_VALIDATION_2026-05-22.md.
+    _stamp_pit_sym_track(active + recent_closed, resolved_closed)
 
     for pick in active + recent_closed:
         strat_name = pick.get("strategy", "")

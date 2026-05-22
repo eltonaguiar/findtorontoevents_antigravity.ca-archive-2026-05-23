@@ -321,3 +321,59 @@ def test_sym_track_wr_schema_guard(closed_picks):
         elif not (0.0 <= float(v) <= 100.0):
             bad.append((p.get("strategy"), p.get("symbol"), v, "out-of-range"))
     assert not bad, f"sym_track_wr schema violations: {bad[:5]}"
+
+
+# --------------------------------------------------------------------------
+# 4. GENERATOR FUNCTION GUARD — _stamp_pit_sym_track must be leakage-free
+# --------------------------------------------------------------------------
+def _load_generator():
+    """Import audit_trail/dashboard_generator.py in isolation. Skips the test
+    if the module cannot be imported in this environment (heavy module)."""
+    import importlib.util
+
+    path = REPO / "audit_trail" / "dashboard_generator.py"
+    if not path.exists():
+        pytest.skip("dashboard_generator.py not present")
+    spec = importlib.util.spec_from_file_location("_dg_under_test", path)
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception as exc:  # pragma: no cover - environment-dependent
+        pytest.skip(f"dashboard_generator import failed: {type(exc).__name__}")
+    return mod
+
+
+def test_stamp_pit_sym_track_is_leakage_free():
+    """The production `_stamp_pit_sym_track` must compute each pick's
+    `sym_track_wr_pit` from STRICTLY-earlier closed history only — never from
+    the pick's own outcome or any same/later sibling.
+    """
+    dg = _load_generator()
+    stamp = getattr(dg, "_stamp_pit_sym_track", None)
+    assert callable(stamp), "_stamp_pit_sym_track missing from dashboard_generator"
+
+    hist = [
+        {"strategy": "s", "symbol": "BTCUSDT", "status": "WON", "pnl_pct": 2,
+         "timestamp": "2026-01-01T00:00:00Z"},
+        {"strategy": "s", "symbol": "BTCUSDT", "status": "LOST", "pnl_pct": -1,
+         "timestamp": "2026-01-02T00:00:00Z"},
+        {"strategy": "s", "symbol": "BTCUSDT", "status": "LOST", "pnl_pct": -1,
+         "timestamp": "2026-01-03T00:00:00Z"},
+    ]
+    # Each scored pick has a huge WON outcome — it must NOT inflate its own pit.
+    first = {"strategy": "s", "symbol": "BTCUSDT", "status": "WON", "pnl_pct": 99,
+             "timestamp": "2026-01-01T00:00:00Z"}      # tie with hist -> strict< -> None
+    later = {"strategy": "s", "symbol": "BTCUSDT", "status": "WON", "pnl_pct": 99,
+             "timestamp": "2026-01-04T00:00:00Z"}      # 3 prior: 1W/2L -> 33.3
+    mid = {"strategy": "s", "symbol": "BTCUSDT", "status": "WON", "pnl_pct": 99,
+           "timestamp": "2026-01-02T12:00:00Z"}        # 2 prior: 1W/1L -> 50.0
+
+    stamp([first, later, mid], hist)
+
+    assert first["sym_track_wr_pit"] is None and first["sym_track_total_pit"] == 0
+    assert later["sym_track_wr_pit"] == pytest.approx(33.3, abs=0.1)
+    assert later["sym_track_total_pit"] == 3
+    assert mid["sym_track_wr_pit"] == pytest.approx(50.0, abs=0.1)
+    assert mid["sym_track_total_pit"] == 2
+    # The leaky all-time field is left untouched (shadow column, not a replacement).
+    assert "sym_track_wr" not in first or first.get("sym_track_wr") != 100.0

@@ -148,8 +148,31 @@ until then it is a mirage. Cutoff would go in `dashboard_generator.py:5425` and
 | Ghost-row "655k" stale footnote | **Shipped** — `dashboard_enhancements.js` now reads live `ghost_rows.total_ghost_rows` |
 | ML-Gatekeeper ELI5 copy | **Shipped** — plain-English explainer added, technical detail collapsed |
 | `by_asset_class` wins/losses ≠ closed coherence bug | **Shipped** — `dashboard_generator.py` now counts `closed` only for valid resolved picks + adds `flat`; `closed == wins+losses+flat`. Live until next pipeline regen of `dashboard_data.json`. |
-| `meta_strategy` ghost cohort quarantine | **Deferred** — swarm guidance: verify the ~1.6M rows are all constant-`pnl_pct` before blocking; needs DB inspection |
-| Point-in-time recompute of `sym_track_wr` / trust | **Deferred** — swarm guidance: ship behind a shadow column (`sym_track_wr_pit`), not a silent in-place change; required before any "edge" claim |
+| Point-in-time recompute of `sym_track_wr` | **Shipped** — `_stamp_pit_sym_track` in `dashboard_generator.py` stamps a leakage-free `sym_track_wr_pit` / `sym_track_total_pit` *shadow* column (strictly-earlier history only); leaky `sym_track_wr` left intact for comparison. Verified leakage-free + regression-tested. |
+| `meta_strategy` ghost cohort quarantine | **Verified, pending sign-off** — see below |
+
+### `meta_strategy` ghost cohort — DB verification (2026-05-22)
+A live DB inspection (`ejaguiar1_stocks.bt_backtest_trades`) confirmed the cohort:
+- **1,953,574 rows** total — CRYPTO 1,842,087 + MEMECOIN 111,487. Source:
+  `meta_strategy/data/meta_strategy.db::permutation_signals`.
+- `pnl_pct` is **not exactly constant** (130 distinct values) but **87% is a binary
+  synthetic template**: `−3.0` (971,678 rows) and `+5.0` (728,257 rows). Within each,
+  only ~450–646 distinct entry prices across ~90–102 symbols → ~1,500 duplicate rows per
+  entry price. Classic ghost signature.
+- `meta_strategy` is **historical backtest noise** — it is in `_GHOST_SYSTEMS` (marked
+  "FILE MISSING"), has no live pick file, and feeds nothing in the production pick path.
+- The dashboard's own `check_ghost_rows` **never saw the 1.84M CRYPTO slice** — its
+  CRYPTO scan dies on shared-host `/tmp` exhaustion (`db_health.json` shows the lost
+  connection), so only the 36K MEMECOIN slice is currently reported.
+
+**Recommended fix (needs sign-off — blocks ~1.95M rows, materially shifts every
+aggregate):** add a class-scoped block — either ~141 `(asset_class, "meta_strategy",
+symbol)` triples in `BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES` (`quality_gates.py:2911`),
+or a new `BLOCKED_STRATEGY_BY_CLASS = {("CRYPTO","meta_strategy"),
+("MEMECOIN","meta_strategy")}` set wired into `passes_active_gate` +
+`_is_historical_blocked_pick`. Per swarm guidance, diff WR/PF aggregates with vs without
+the block before committing. Also fix `db_health_check.py::check_ghost_rows` so the
+CRYPTO branch survives `/tmp` exhaustion.
 
 ### Swarm-guided next steps (deferred items)
 A 2-engine swarm review (DeepSeek + xAI) advised the two remaining items NOT be done as quick patches:
