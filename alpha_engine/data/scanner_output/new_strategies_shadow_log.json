@@ -3,25 +3,32 @@
   "shadow_start": "2026-05-17",
   "shadow_end": "2026-05-31T00:00:00+00:00",
   "promotion_decision_date": "2026-05-31",
-  "generated_at": "2026-05-21T16:00:43.176849+00:00",
-  "n_newly_resolved": 0,
+  "generated_at": "2026-05-22T15:47:17.510028+00:00",
+  "n_newly_resolved": 1,
   "summary": {
-    "n_total": 14,
-    "n_open": 14,
-    "n_closed": 0,
+    "n_total": 20,
+    "n_open": 19,
+    "n_closed": 1,
     "n_expired": 0,
-    "wins": 0,
+    "wins": 1,
     "losses": 0,
-    "win_rate": null,
-    "profit_factor": null,
-    "avg_pnl_pct": null,
+    "win_rate": 1.0,
+    "profit_factor": 9999.0,
+    "avg_pnl_pct": 3.9634,
     "promotion_criteria": {
       "n_closed_min": 10,
       "wr_min": 0.5,
       "pf_min": 1.5
     },
     "promotion_ready": false,
-    "by_strategy": {}
+    "by_strategy": {
+      "low_volatility_factor": {
+        "wins": 1,
+        "losses": 0,
+        "wr": 1.0,
+        "avg_pnl_pct": 3.9634
+      }
+    }
   },
   "picks": [
     {
@@ -394,7 +401,11 @@
           "low_volatility_factor"
         ]
       },
-      "_emitter_registry_would_block": true
+      "_emitter_registry_would_block": true,
+      "shadow_outcome": "WIN",
+      "shadow_exit_price": 311.1,
+      "shadow_pnl_pct": 3.9634,
+      "shadow_resolved_at": "2026-05-22T15:47:17.510028+00:00"
     },
     {
       "id": "new_equity_commodity_strategies_20::sector_rotation_etf::XLK::2026-05-20",
@@ -750,6 +761,326 @@
         "rr_sweet_spot:+5",
         "dead_zone_us_close(h=16):-15",
         "thursday_edge:61.9%WR:+4"
+      ],
+      "_emitter_registry_gate": {
+        "enabled": true,
+        "enforce_whitelist": false,
+        "toxic": false,
+        "allowlisted": false,
+        "would_block": true,
+        "enforce_block": false,
+        "reason": "",
+        "pair": [
+          "COMMODITY",
+          "contango_roll_yield"
+        ]
+      },
+      "_emitter_registry_would_block": true
+    },
+    {
+      "id": "new_equity_commodity_strategies_20::low_volatility_factor::SPY::2026-05-22",
+      "symbol": "SPY",
+      "strategy": "low_volatility_factor",
+      "source_system": "new_equity_commodity_strategies_20",
+      "asset_class": "EQUITY",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 747.72,
+      "take_profit": 762.85,
+      "stop_loss": 736.38,
+      "confidence": 0.6,
+      "risk_reward": 1.33,
+      "reason": "Low-vol anomaly: 20d vol=0.0066, in top-5 least volatile",
+      "timeframe": "1d",
+      "max_hold_bars": 30,
+      "status": "OPEN",
+      "timestamp": "2026-05-22T15:47:15.742921+00:00",
+      "generated_at": "2026-05-22T15:47:15.798764+00:00",
+      "entry_time": "2026-05-22T15:47:15.742921+00:00",
+      "extra": {
+        "category": "stock",
+        "emitter": "new_strategies_emitter"
+      },
+      "_pick_lifecycle_id": "c4cc79b6-e828-4df1-8af2-859a7c440112",
+      "safety": "UNKNOWN",
+      "safety_reason": "",
+      "score": 54.0,
+      "_penalties": [
+        "tight_rr_winner(1.3):+10",
+        "conf_danger_zone(0.60):-10",
+        "asset_class(EQUITY):+3",
+        "vix_yc_regime_favorable(vix=16.6,yc=0.30):+15",
+        "long_deadzone_combo(0.60):-12",
+        "null_ml_solo_source(0):-20",
+        "rr_sweet_spot:+5",
+        "equity_us_open_bonus(h=15):+12",
+        "friday_penalty:41.3%WR:-9"
+      ],
+      "_emitter_registry_gate": {
+        "enabled": true,
+        "enforce_whitelist": false,
+        "toxic": false,
+        "allowlisted": false,
+        "would_block": true,
+        "enforce_block": false,
+        "reason": "",
+        "pair": [
+          "EQUITY",
+          "low_volatility_factor"
+        ]
+      },
+      "_emitter_registry_would_block": true
+    },
+    {
+      "id": "new_equity_commodity_strategies_20::low_volatility_factor::QQQ::2026-05-22",
+      "symbol": "QQQ",
+      "strategy": "low_volatility_factor",
+      "source_system": "new_equity_commodity_strategies_20",
+      "asset_class": "EQUITY",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 720.71,
+      "take_profit": 741.99,
+      "stop_loss": 704.74,
+      "confidence": 0.6,
+      "risk_reward": 1.33,
+      "reason": "Low-vol anomaly: 20d vol=0.0103, in top-5 least volatile",
+      "timeframe": "1d",
+      "max_hold_bars": 30,
+      "status": "OPEN",
+      "timestamp": "2026-05-22T15:47:15.744197+00:00",
+      "generated_at": "2026-05-22T15:47:15.798782+00:00",
+      "entry_time": "2026-05-22T15:47:15.744197+00:00",
+      "extra": {
+        "category": "stock",
+        "emitter": "new_strategies_emitter"
+      },
+      "_pick_lifecycle_id": "8f3b1616-77c9-4c8c-ae3f-1b1012879fba",
+      "safety": "UNKNOWN",
+      "safety_reason": "",
+      "score": 54.0,
+      "_penalties": [
+        "tight_rr_winner(1.3):+10",
+        "conf_danger_zone(0.60):-10",
+        "asset_class(EQUITY):+3",
+        "vix_yc_regime_favorable(vix=16.6,yc=0.30):+15",
+        "long_deadzone_combo(0.60):-12",
+        "null_ml_solo_source(0):-20",
+        "rr_sweet_spot:+5",
+        "equity_us_open_bonus(h=15):+12",
+        "friday_penalty:41.3%WR:-9"
+      ],
+      "_emitter_registry_gate": {
+        "enabled": true,
+        "enforce_whitelist": false,
+        "toxic": false,
+        "allowlisted": false,
+        "would_block": true,
+        "enforce_block": false,
+        "reason": "",
+        "pair": [
+          "EQUITY",
+          "low_volatility_factor"
+        ]
+      },
+      "_emitter_registry_would_block": true
+    },
+    {
+      "id": "new_equity_commodity_strategies_20::low_volatility_factor::JNJ::2026-05-22",
+      "symbol": "JNJ",
+      "strategy": "low_volatility_factor",
+      "source_system": "new_equity_commodity_strategies_20",
+      "asset_class": "EQUITY",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 234.62,
+      "take_profit": 242.73,
+      "stop_loss": 228.54,
+      "confidence": 0.6,
+      "risk_reward": 1.33,
+      "reason": "Low-vol anomaly: 20d vol=0.0112, in top-5 least volatile",
+      "timeframe": "1d",
+      "max_hold_bars": 30,
+      "status": "OPEN",
+      "timestamp": "2026-05-22T15:47:15.745376+00:00",
+      "generated_at": "2026-05-22T15:47:15.798790+00:00",
+      "entry_time": "2026-05-22T15:47:15.745376+00:00",
+      "extra": {
+        "category": "stock",
+        "emitter": "new_strategies_emitter"
+      },
+      "_pick_lifecycle_id": "266e8569-86e1-4096-b862-9157bfdc07f8",
+      "safety": "UNKNOWN",
+      "safety_reason": "",
+      "score": 54.0,
+      "_penalties": [
+        "tight_rr_winner(1.3):+10",
+        "conf_danger_zone(0.60):-10",
+        "asset_class(EQUITY):+3",
+        "vix_yc_regime_favorable(vix=16.6,yc=0.30):+15",
+        "long_deadzone_combo(0.60):-12",
+        "null_ml_solo_source(0):-20",
+        "rr_sweet_spot:+5",
+        "equity_us_open_bonus(h=15):+12",
+        "friday_penalty:41.3%WR:-9"
+      ],
+      "_emitter_registry_gate": {
+        "enabled": true,
+        "enforce_whitelist": false,
+        "toxic": false,
+        "allowlisted": false,
+        "would_block": true,
+        "enforce_block": false,
+        "reason": "",
+        "pair": [
+          "EQUITY",
+          "low_volatility_factor"
+        ]
+      },
+      "_emitter_registry_would_block": true
+    },
+    {
+      "id": "new_equity_commodity_strategies_20::low_volatility_factor::AAPL::2026-05-22",
+      "symbol": "AAPL",
+      "strategy": "low_volatility_factor",
+      "source_system": "new_equity_commodity_strategies_20",
+      "asset_class": "EQUITY",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 310.6,
+      "take_profit": 322.47,
+      "stop_loss": 301.69,
+      "confidence": 0.6,
+      "risk_reward": 1.33,
+      "reason": "Low-vol anomaly: 20d vol=0.0120, in top-5 least volatile",
+      "timeframe": "1d",
+      "max_hold_bars": 30,
+      "status": "OPEN",
+      "timestamp": "2026-05-22T15:47:15.746524+00:00",
+      "generated_at": "2026-05-22T15:47:15.798796+00:00",
+      "entry_time": "2026-05-22T15:47:15.746524+00:00",
+      "extra": {
+        "category": "stock",
+        "emitter": "new_strategies_emitter"
+      },
+      "_pick_lifecycle_id": "e2dbf9e6-9083-4ff6-8b87-15c35d356a3b",
+      "safety": "UNKNOWN",
+      "safety_reason": "",
+      "score": 54.0,
+      "_penalties": [
+        "tight_rr_winner(1.3):+10",
+        "conf_danger_zone(0.60):-10",
+        "asset_class(EQUITY):+3",
+        "vix_yc_regime_favorable(vix=16.6,yc=0.30):+15",
+        "long_deadzone_combo(0.60):-12",
+        "null_ml_solo_source(0):-20",
+        "rr_sweet_spot:+5",
+        "equity_us_open_bonus(h=15):+12",
+        "friday_penalty:41.3%WR:-9"
+      ],
+      "_emitter_registry_gate": {
+        "enabled": true,
+        "enforce_whitelist": false,
+        "toxic": false,
+        "allowlisted": false,
+        "would_block": true,
+        "enforce_block": false,
+        "reason": "",
+        "pair": [
+          "EQUITY",
+          "low_volatility_factor"
+        ]
+      },
+      "_emitter_registry_would_block": true
+    },
+    {
+      "id": "new_equity_commodity_strategies_20::sector_rotation_etf::XLK::2026-05-22",
+      "symbol": "XLK",
+      "strategy": "sector_rotation_etf",
+      "source_system": "new_equity_commodity_strategies_20",
+      "asset_class": "EQUITY",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 181.15,
+      "take_profit": 190.46,
+      "stop_loss": 175.57,
+      "confidence": 0.63,
+      "risk_reward": 1.67,
+      "reason": "Sector leader: 8.3% excess return vs SPY over 4 weeks",
+      "timeframe": "1d",
+      "max_hold_bars": 21,
+      "status": "OPEN",
+      "timestamp": "2026-05-22T15:47:15.749545+00:00",
+      "generated_at": "2026-05-22T15:47:15.798802+00:00",
+      "entry_time": "2026-05-22T15:47:15.749545+00:00",
+      "extra": {
+        "category": "etf",
+        "emitter": "new_strategies_emitter"
+      },
+      "_pick_lifecycle_id": "14468c4e-6b71-48ea-9821-4ad50632d668",
+      "safety": "UNKNOWN",
+      "safety_reason": "",
+      "score": 42.0,
+      "_penalties": [
+        "mid_rr(1.7):+0",
+        "conf_danger_zone(0.63):-10",
+        "asset_class(EQUITY):+3",
+        "vix_yc_regime_favorable(vix=16.6,yc=0.30):+15",
+        "long_deadzone_combo(0.63):-12",
+        "null_ml_solo_source(0):-20",
+        "equity_us_open_bonus(h=15):+12",
+        "friday_penalty:41.3%WR:-9"
+      ],
+      "_emitter_registry_gate": {
+        "enabled": true,
+        "enforce_whitelist": false,
+        "toxic": false,
+        "allowlisted": false,
+        "would_block": true,
+        "enforce_block": false,
+        "reason": "",
+        "pair": [
+          "EQUITY",
+          "sector_rotation_etf"
+        ]
+      },
+      "_emitter_registry_would_block": true
+    },
+    {
+      "id": "new_equity_commodity_strategies_20::contango_roll_yield::HG=F::2026-05-22",
+      "symbol": "HG=F",
+      "strategy": "contango_roll_yield",
+      "source_system": "new_equity_commodity_strategies_20",
+      "asset_class": "COMMODITY",
+      "signal_type": "BUY",
+      "direction": "LONG",
+      "entry_price": 6.37,
+      "take_profit": 6.64,
+      "stop_loss": 6.18,
+      "confidence": 0.6,
+      "risk_reward": 1.42,
+      "reason": "Backwardation proxy: price 6.37 > 3m SMA 5.91 (+7.9%)",
+      "timeframe": "1d",
+      "max_hold_bars": 14,
+      "status": "OPEN",
+      "timestamp": "2026-05-22T15:47:15.789393+00:00",
+      "generated_at": "2026-05-22T15:47:15.798813+00:00",
+      "entry_time": "2026-05-22T15:47:15.789393+00:00",
+      "extra": {
+        "category": "commodity",
+        "emitter": "new_strategies_emitter"
+      },
+      "_pick_lifecycle_id": "35f9e1ed-f98f-4d72-a8ed-8b7f65406478",
+      "safety": "UNKNOWN",
+      "safety_reason": "",
+      "score": 24.0,
+      "_penalties": [
+        "tight_rr_winner(1.4):+10",
+        "conf_danger_zone(0.60):-10",
+        "long_deadzone_combo(0.60):-12",
+        "null_ml_solo_source(0):-20",
+        "rr_sweet_spot:+5",
+        "friday_penalty:41.3%WR:-9"
       ],
       "_emitter_registry_gate": {
         "enabled": true,
