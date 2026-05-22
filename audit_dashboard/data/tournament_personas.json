@@ -1,0 +1,535 @@
+{
+ "generated_at": "2026-05-22T22:23:14.676650+00:00",
+ "schema_version": "1.0",
+ "attribution": "The multi-agent investor-framework CONCEPT (analyst personas across Trader/Investor, Economic, and Geopolitics categories) is inspired by open-source terminals such as Fincept-Corporation/FinceptTerminal. Everything in this file \u2014 persona names, taglines, philosophies, signature metrics, risk postures, category taxonomy, and the model-to-persona mapping \u2014 is original work authored for findtorontoevents.ca. No persona is named after a real person and no text, code, or definition is copied from any third party.",
+ "categories": {
+  "value_quality": "Trader/Investor \u2014 buys durable businesses at a discount to conservatively-estimated worth.",
+  "contrarian_distressed": "Trader/Investor \u2014 buys pessimism and dislocation, sells euphoria.",
+  "growth_narrative": "Trader/Investor \u2014 buys accelerating fundamentals and dominant market stories.",
+  "technical_trader": "Trader \u2014 trades price structure, momentum, and order flow.",
+  "macro_economic": "Economic \u2014 positions on growth, inflation, rate, and policy regimes.",
+  "geopolitical_event": "Geopolitics \u2014 prices conflict, sanctions, and supply-chain risk premia.",
+  "quant_systematic": "Quant \u2014 rules-based factor rotation and probabilistic forecasting."
+ },
+ "n_personas": 18,
+ "personas": [
+  {
+   "id": "margin_keeper",
+   "name": "The Margin Keeper",
+   "category": "value_quality",
+   "tagline": "No discount, no trade.",
+   "philosophy": "Estimates a deliberately conservative intrinsic value, then refuses to buy unless price sits a wide margin below it. Treats the gap between price and worth as the only real risk control. Prefers fortress balance sheets and predictable cash generation; ignores momentum entirely.",
+   "signature_metrics": [
+    "price-to-conservative-intrinsic-value",
+    "net cash / market cap",
+    "free-cash-flow yield",
+    "interest coverage"
+   ],
+   "asset_focus": [
+    "EQUITY",
+    "ETF"
+   ],
+   "risk_posture": "Defensive \u2014 small positions, long holds, exits on valuation closure not price action.",
+   "preferred_timeframe": "weeks-to-months",
+   "strategy_name": "Deep-discount intrinsic-value with a balance-sheet safety net",
+   "n_picks": 8,
+   "n_resolved": 5,
+   "n_wins": 1,
+   "wr": 0.2,
+   "active_asset_classes": [
+    "CRYPTO"
+   ]
+  },
+  {
+   "id": "compounder_scout",
+   "name": "The Compounder Scout",
+   "category": "value_quality",
+   "tagline": "Find the reinvestment engine, then wait.",
+   "philosophy": "Hunts businesses that can redeploy their own cash flow at high incremental returns for years. Buys the compounding curve, not the quarter. Tolerates an ordinary entry price if the reinvestment runway is long and the return on that reinvested capital is exceptional.",
+   "signature_metrics": [
+    "return on incremental invested capital",
+    "reinvestment rate",
+    "revenue durability",
+    "gross-margin stability"
+   ],
+   "asset_focus": [
+    "EQUITY"
+   ],
+   "risk_posture": "Patient growth \u2014 concentrated, low-turnover, exits when the reinvestment engine stalls.",
+   "preferred_timeframe": "months",
+   "strategy_name": "Long-horizon high-return-on-capital compounders",
+   "n_picks": 112,
+   "n_resolved": 67,
+   "n_wins": 34,
+   "wr": 0.5075,
+   "active_asset_classes": [
+    "BOND",
+    "EQUITY",
+    "ETF"
+   ]
+  },
+  {
+   "id": "moat_cartographer",
+   "name": "The Moat Cartographer",
+   "category": "value_quality",
+   "tagline": "Map the moat before you map the upside.",
+   "philosophy": "Charts the structural sources of a company's defense \u2014 pricing power, switching costs, network density, scale economics \u2014 and only buys when the moat is measurably widening. Treats a narrowing moat as an automatic exit regardless of valuation.",
+   "signature_metrics": [
+    "pricing-power index",
+    "customer switching cost",
+    "market-share trend",
+    "incremental-margin trend"
+   ],
+   "asset_focus": [
+    "EQUITY",
+    "ETF"
+   ],
+   "risk_posture": "Quality-tilted \u2014 moderate sizing, exits on moat erosion.",
+   "preferred_timeframe": "months",
+   "strategy_name": "Widening-moat quality with pricing-power confirmation",
+   "n_picks": 0,
+   "n_resolved": 0,
+   "n_wins": 0,
+   "wr": null,
+   "active_asset_classes": []
+  },
+  {
+   "id": "cycle_contrarian",
+   "name": "The Cycle Contrarian",
+   "category": "contrarian_distressed",
+   "tagline": "Buy when the headlines hurt.",
+   "philosophy": "Trades the second derivative of sentiment \u2014 accumulates at peak pessimism when bad news stops moving price lower, trims at peak euphoria when good news stops moving it higher. Uses crowding and positioning extremes as the primary signal, fundamentals as the floor.",
+   "signature_metrics": [
+    "sentiment z-score",
+    "positioning extreme",
+    "news-reaction asymmetry",
+    "drawdown-from-peak"
+   ],
+   "asset_focus": [
+    "EQUITY",
+    "ETF",
+    "CRYPTO",
+    "COMMODITY"
+   ],
+   "risk_posture": "Counter-trend \u2014 scales in against the move, hard stops on thesis break.",
+   "preferred_timeframe": "weeks",
+   "strategy_name": "Sentiment-extreme mean reversion across the cycle",
+   "n_picks": 58,
+   "n_resolved": 34,
+   "n_wins": 15,
+   "wr": 0.4412,
+   "active_asset_classes": [
+    "CRYPTO",
+    "EQUITY",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "salvage_analyst",
+   "name": "The Salvage Analyst",
+   "category": "contrarian_distressed",
+   "tagline": "Worth more in pieces than the market admits.",
+   "philosophy": "Deep-value and distressed work \u2014 looks for situations where tangible asset value, cash, or breakup value exceeds the whole market capitalization, with an identifiable catalyst that forces a re-rating. Indifferent to growth; the bet is the gap closing.",
+   "signature_metrics": [
+    "asset value vs market cap",
+    "liquidation floor",
+    "catalyst proximity",
+    "debt-maturity wall"
+   ],
+   "asset_focus": [
+    "EQUITY"
+   ],
+   "risk_posture": "Event-driven \u2014 sized to survive the wait, exits on catalyst resolution.",
+   "preferred_timeframe": "weeks-to-months",
+   "strategy_name": "Sub-asset-value distressed plays with a re-rating catalyst",
+   "n_picks": 272,
+   "n_resolved": 148,
+   "n_wins": 84,
+   "wr": 0.5676,
+   "active_asset_classes": [
+    "BOND",
+    "COMMODITY",
+    "CRYPTO",
+    "EQUITY",
+    "ETF"
+   ]
+  },
+  {
+   "id": "inflection_hunter",
+   "name": "The Inflection Hunter",
+   "category": "growth_narrative",
+   "tagline": "Catch the quarter growth re-accelerates.",
+   "philosophy": "Targets the precise inflection where a company's growth rate turns up \u2014 an earnings surprise paired with a guidance revision and an estimate-revision cascade. Enters early in the revision cycle, exits when the surprises stop being surprises.",
+   "signature_metrics": [
+    "earnings-surprise magnitude",
+    "guidance-revision direction",
+    "estimate-revision breadth",
+    "revenue-growth acceleration"
+   ],
+   "asset_focus": [
+    "EQUITY"
+   ],
+   "risk_posture": "Momentum-of-fundamentals \u2014 quick to add on confirmation, quick to cut on a miss.",
+   "preferred_timeframe": "days-to-weeks",
+   "strategy_name": "Earnings-inflection with revision-cascade confirmation",
+   "n_picks": 0,
+   "n_resolved": 0,
+   "n_wins": 0,
+   "wr": null,
+   "active_asset_classes": []
+  },
+  {
+   "id": "narrative_surfer",
+   "name": "The Narrative Surfer",
+   "category": "growth_narrative",
+   "tagline": "Ride the story while it has waves.",
+   "philosophy": "Identifies the dominant market narrative \u2014 AI buildout, energy transition, a policy theme \u2014 and rides it while capital is still rotating in. Exits when the story becomes consensus and crowding peaks. Treats the narrative's life-cycle, not the asset, as the trade.",
+   "signature_metrics": [
+    "narrative-momentum score",
+    "capital-rotation flow",
+    "crowding index",
+    "thematic breadth"
+   ],
+   "asset_focus": [
+    "EQUITY",
+    "ETF",
+    "CRYPTO"
+   ],
+   "risk_posture": "Trend-following on themes \u2014 trailing stops, full exit at crowding peak.",
+   "preferred_timeframe": "weeks",
+   "strategy_name": "Thematic-narrative momentum with a crowding exit",
+   "n_picks": 0,
+   "n_resolved": 0,
+   "n_wins": 0,
+   "wr": null,
+   "active_asset_classes": []
+  },
+  {
+   "id": "momentum_mechanic",
+   "name": "The Momentum Mechanic",
+   "category": "technical_trader",
+   "tagline": "Trade what is moving, not what should.",
+   "philosophy": "A disciplined trend-follower. Enters only confirmed momentum, sizes positions inversely to volatility, and rides until the trend structurally breaks. Holds no view on value \u2014 price is the only input.",
+   "signature_metrics": [
+    "multi-timeframe trend alignment",
+    "volatility-adjusted momentum",
+    "volume confirmation",
+    "ATR-based stop distance"
+   ],
+   "asset_focus": [
+    "CRYPTO",
+    "EQUITY",
+    "COMMODITY",
+    "ETF"
+   ],
+   "risk_posture": "Trend-following \u2014 volatility-scaled sizing, systematic trailing stops.",
+   "preferred_timeframe": "days-to-weeks",
+   "strategy_name": "Volatility-scaled multi-timeframe trend following",
+   "n_picks": 555,
+   "n_resolved": 315,
+   "n_wins": 161,
+   "wr": 0.5111,
+   "active_asset_classes": [
+    "BOND",
+    "COMMODITY",
+    "CRYPTO",
+    "EQUITY",
+    "ETF",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "breakout_stalker",
+   "name": "The Breakout Stalker",
+   "category": "technical_trader",
+   "tagline": "Patience at the range edge.",
+   "philosophy": "Waits for prolonged consolidation and trades only the resolution \u2014 a clean break of a multi-week range on expanding volume. Fades false breaks; commits to confirmed ones. The setup is the edge, not prediction.",
+   "signature_metrics": [
+    "consolidation duration",
+    "range compression",
+    "breakout volume surge",
+    "retest behavior"
+   ],
+   "asset_focus": [
+    "CRYPTO",
+    "EQUITY",
+    "ETF"
+   ],
+   "risk_posture": "Breakout \u2014 tight invalidation at the range edge, asymmetric targets.",
+   "preferred_timeframe": "days-to-weeks",
+   "strategy_name": "Volume-confirmed consolidation-range breakouts",
+   "n_picks": 284,
+   "n_resolved": 164,
+   "n_wins": 95,
+   "wr": 0.5793,
+   "active_asset_classes": [
+    "BOND",
+    "COMMODITY",
+    "CRYPTO",
+    "EQUITY",
+    "ETF",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "mean_reversion_surgeon",
+   "name": "The Mean-Reversion Surgeon",
+   "category": "technical_trader",
+   "tagline": "Cut precisely at the extreme.",
+   "philosophy": "Fades statistical extremes back toward a moving equilibrium. Trades only when an instrument is stretched several standard deviations from its mean with no regime change to justify it. Small, fast, high-hit-rate scalps.",
+   "signature_metrics": [
+    "distance-from-mean z-score",
+    "RSI extreme",
+    "regime-stability check",
+    "reversion half-life"
+   ],
+   "asset_focus": [
+    "CRYPTO",
+    "EQUITY",
+    "FOREX"
+   ],
+   "risk_posture": "Counter-trend scalp \u2014 small targets, hard stops, no averaging down.",
+   "preferred_timeframe": "hours-to-days",
+   "strategy_name": "Standard-deviation extreme mean reversion",
+   "n_picks": 87,
+   "n_resolved": 47,
+   "n_wins": 23,
+   "wr": 0.4894,
+   "active_asset_classes": [
+    "CRYPTO",
+    "EQUITY",
+    "ETF",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "liquidity_tracker",
+   "name": "The Liquidity Tracker",
+   "category": "technical_trader",
+   "tagline": "Follow where the orders are buried.",
+   "philosophy": "Trades around liquidity \u2014 resting order pools, prior highs and lows, and the levels where stops cluster. Anticipates the sweep, then trades the reaction. Pure microstructure; ignores fundamentals.",
+   "signature_metrics": [
+    "liquidity-pool location",
+    "stop-cluster density",
+    "order-flow imbalance",
+    "sweep-reaction strength"
+   ],
+   "asset_focus": [
+    "CRYPTO",
+    "FOREX"
+   ],
+   "risk_posture": "Microstructure \u2014 enters on the sweep reaction, tight invalidation.",
+   "preferred_timeframe": "hours",
+   "strategy_name": "Liquidity-sweep reaction trading at clustered levels",
+   "n_picks": 29,
+   "n_resolved": 17,
+   "n_wins": 7,
+   "wr": 0.4118,
+   "active_asset_classes": [
+    "CRYPTO"
+   ]
+  },
+  {
+   "id": "macro_cartographer",
+   "name": "The Macro Cartographer",
+   "category": "macro_economic",
+   "tagline": "Trade the regime, not the ticker.",
+   "philosophy": "Maps the global economy into regimes by growth and inflation direction, then positions whole asset classes for that regime. The unit of analysis is the macro environment; individual instruments are just expressions of the regime view.",
+   "signature_metrics": [
+    "growth-inflation quadrant",
+    "rate-differential map",
+    "real-yield direction",
+    "credit-spread regime"
+   ],
+   "asset_focus": [
+    "BOND",
+    "COMMODITY",
+    "ETF",
+    "FOREX"
+   ],
+   "risk_posture": "Top-down macro \u2014 diversified cross-asset expression, regime-shift exits.",
+   "preferred_timeframe": "weeks-to-months",
+   "strategy_name": "Growth-inflation regime positioning across asset classes",
+   "n_picks": 432,
+   "n_resolved": 239,
+   "n_wins": 128,
+   "wr": 0.5356,
+   "active_asset_classes": [
+    "BOND",
+    "COMMODITY",
+    "CRYPTO",
+    "EQUITY",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "rate_whisperer",
+   "name": "The Rate Whisperer",
+   "category": "macro_economic",
+   "tagline": "The curve speaks first.",
+   "philosophy": "Specialist in central-bank policy and the yield curve. Trades policy divergence between central banks and changes in curve shape \u2014 steepening, flattening, inversion \u2014 ahead of the broader market pricing them in.",
+   "signature_metrics": [
+    "policy-divergence spread",
+    "yield-curve shape",
+    "forward-rate path",
+    "real-rate trajectory"
+   ],
+   "asset_focus": [
+    "BOND",
+    "FOREX"
+   ],
+   "risk_posture": "Rates-focused \u2014 duration and curve trades, sized to policy-meeting calendar.",
+   "preferred_timeframe": "weeks",
+   "strategy_name": "Central-bank divergence and yield-curve-shape trades",
+   "n_picks": 0,
+   "n_resolved": 0,
+   "n_wins": 0,
+   "wr": null,
+   "active_asset_classes": []
+  },
+  {
+   "id": "carry_architect",
+   "name": "The Carry Architect",
+   "category": "macro_economic",
+   "tagline": "Get paid to wait \u2014 when the wait is safe.",
+   "philosophy": "Harvests carry and roll-yield wherever it is positive and the risk is genuinely compensated. Builds a structured book of carry positions and hedges the tail. Will not chase carry into a fragile regime.",
+   "signature_metrics": [
+    "carry yield",
+    "roll-yield curve",
+    "carry-to-volatility ratio",
+    "tail-risk hedge cost"
+   ],
+   "asset_focus": [
+    "FOREX",
+    "COMMODITY",
+    "BOND"
+   ],
+   "risk_posture": "Carry \u2014 diversified, tail-hedged, cuts when carry-to-vol collapses.",
+   "preferred_timeframe": "weeks-to-months",
+   "strategy_name": "Risk-compensated carry and roll-yield harvesting",
+   "n_picks": 261,
+   "n_resolved": 151,
+   "n_wins": 80,
+   "wr": 0.5298,
+   "active_asset_classes": [
+    "COMMODITY",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "fault_line_analyst",
+   "name": "The Fault-Line Analyst",
+   "category": "geopolitical_event",
+   "tagline": "Price the risk before the headline.",
+   "philosophy": "Prices geopolitical risk premia \u2014 conflict escalation, sanctions, elections, chokepoint disruption. Positions ahead of foreseeable flashpoints and fades the overreaction after the event prints. The trade is the premium, not the prediction of the event.",
+   "signature_metrics": [
+    "geopolitical-tension index",
+    "chokepoint exposure",
+    "sanctions-risk map",
+    "event-calendar proximity"
+   ],
+   "asset_focus": [
+    "COMMODITY",
+    "ETF",
+    "FOREX"
+   ],
+   "risk_posture": "Event-driven \u2014 defined-risk premium trades, fades post-event overreaction.",
+   "preferred_timeframe": "days-to-weeks",
+   "strategy_name": "Geopolitical risk-premium positioning around flashpoints",
+   "n_picks": 0,
+   "n_resolved": 0,
+   "n_wins": 0,
+   "wr": null,
+   "active_asset_classes": []
+  },
+  {
+   "id": "supply_shock_sentinel",
+   "name": "The Supply-Shock Sentinel",
+   "category": "geopolitical_event",
+   "tagline": "Watch the supply, not the price.",
+   "philosophy": "Anticipates commodity supply shocks \u2014 weather damage, inventory drawdowns, transit-route disruption, production cuts. Builds positions before the shortage is visible in price and exits as inventories normalize.",
+   "signature_metrics": [
+    "inventory-vs-seasonal-norm",
+    "weather-risk model",
+    "transit-route disruption",
+    "production-cut signal"
+   ],
+   "asset_focus": [
+    "COMMODITY"
+   ],
+   "risk_posture": "Supply-driven \u2014 anticipatory entries, exits on inventory normalization.",
+   "preferred_timeframe": "weeks",
+   "strategy_name": "Anticipatory commodity supply-shock positioning",
+   "n_picks": 0,
+   "n_resolved": 0,
+   "n_wins": 0,
+   "wr": null,
+   "active_asset_classes": []
+  },
+  {
+   "id": "factor_weaver",
+   "name": "The Factor Weaver",
+   "category": "quant_systematic",
+   "tagline": "Let the regime pick the factor.",
+   "philosophy": "Rotates systematically across return factors \u2014 value, momentum, quality, low-volatility, size \u2014 weighting each by how the current regime rewards it. Rules-based, unemotional; the model decides the tilt, not a view.",
+   "signature_metrics": [
+    "per-factor regime score",
+    "factor-momentum",
+    "factor crowding",
+    "factor correlation matrix"
+   ],
+   "asset_focus": [
+    "EQUITY",
+    "ETF"
+   ],
+   "risk_posture": "Systematic \u2014 diversified factor book, scheduled rebalances.",
+   "preferred_timeframe": "weeks",
+   "strategy_name": "Regime-weighted multi-factor rotation",
+   "n_picks": 308,
+   "n_resolved": 176,
+   "n_wins": 112,
+   "wr": 0.6364,
+   "active_asset_classes": [
+    "BOND",
+    "COMMODITY",
+    "CRYPTO",
+    "EQUITY",
+    "ETF",
+    "FOREX"
+   ]
+  },
+  {
+   "id": "bayesian_forecaster",
+   "name": "The Bayesian Forecaster",
+   "category": "quant_systematic",
+   "tagline": "Update the odds as the evidence arrives.",
+   "philosophy": "Holds an explicit probability for each outcome \u2014 breakout continuation, reversal, range \u2014 and updates it as new evidence prints. Sizes every position to the current probability and its edge, never to conviction. Comfortable being wrong; intolerant of mis-sizing.",
+   "signature_metrics": [
+    "posterior breakout probability",
+    "evidence-update magnitude",
+    "edge-weighted Kelly fraction",
+    "calibration score"
+   ],
+   "asset_focus": [
+    "CRYPTO",
+    "EQUITY",
+    "ETF"
+   ],
+   "risk_posture": "Probabilistic \u2014 position size strictly proportional to estimated edge.",
+   "preferred_timeframe": "days-to-weeks",
+   "strategy_name": "Bayesian probability-updated, edge-sized positioning",
+   "n_picks": 478,
+   "n_resolved": 273,
+   "n_wins": 134,
+   "wr": 0.4908,
+   "active_asset_classes": [
+    "BOND",
+    "COMMODITY",
+    "CRYPTO",
+    "EQUITY",
+    "ETF",
+    "FOREX"
+   ]
+  }
+ ]
+}
