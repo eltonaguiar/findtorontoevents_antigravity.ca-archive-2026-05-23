@@ -1,65 +1,235 @@
 {
-  "generated_at": "2026-05-22T21:11:34.755886+00:00",
+  "generated_at": "2026-05-22T22:58:29.952800+00:00",
   "host": "mysql.50webs.com",
   "database": "ejaguiar1_stocks",
   "engine": "MySQL 8.4.7",
   "checks": {
     "pnl_integrity": {
       "name": "pnl_integrity",
-      "ok": false,
-      "elapsed_s": 6.6,
-      "attempts": 3,
-      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+      "ok": true,
+      "elapsed_s": 1.25,
+      "attempts": 1,
+      "data": {
+        "sampled": 26945,
+        "id_range": [
+          16262086,
+          16462086
+        ],
+        "gt1pct_mismatch": 10501,
+        "gt001pct_mismatch": 12735,
+        "mismatch_pct": 38.97,
+        "tier": "red",
+        "threshold_pass": false
+      },
       "tier_label": "Tier 1"
     },
     "ghost_rows": {
       "name": "ghost_rows",
       "ok": true,
-      "elapsed_s": 3.59,
+      "elapsed_s": 464.98,
       "attempts": 1,
       "data": {
-        "total_ghost_rows": 0,
-        "cohort_count": 0,
-        "top_cohorts": [],
-        "per_class_errors": {
-          "CRYPTO": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "MEMECOIN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "FOREX": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "EQUITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "FUTURES": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "ETF": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "PENNY_STOCK": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "COMMODITY": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
-          "UNKNOWN": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")"
+        "total_ghost_rows": 56559,
+        "cohort_count": 12,
+        "top_cohorts": [
+          {
+            "asset_class": "CRYPTO",
+            "strategy": "quan_engine",
+            "symbol": "MATICUSDT",
+            "direction": "LONG",
+            "pnl_pct": -15.0,
+            "n": 20474,
+            "distinct_entries": 1,
+            "sampled_at": 150000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "DOGEUSDT",
+            "direction": "LONG",
+            "pnl_pct": 5.0,
+            "n": 5661,
+            "distinct_entries": 4,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "WIFUSDT",
+            "direction": "SHORT",
+            "pnl_pct": -3.0,
+            "n": 4644,
+            "distinct_entries": 4,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "DOGEUSDT",
+            "direction": "LONG",
+            "pnl_pct": 1.3226,
+            "n": 4199,
+            "distinct_entries": 1,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "SHIBUSDT",
+            "direction": "LONG",
+            "pnl_pct": 5.082,
+            "n": 4158,
+            "distinct_entries": 1,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "WIFUSDT",
+            "direction": "LONG",
+            "pnl_pct": -3.0,
+            "n": 4104,
+            "distinct_entries": 2,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "sandbox_opposite",
+            "symbol": "DOGEUSDT",
+            "direction": "LONG",
+            "pnl_pct": -6.7574,
+            "n": 2862,
+            "distinct_entries": 1,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "DOGEUSDT",
+            "direction": "SHORT",
+            "pnl_pct": 5.0,
+            "n": 2610,
+            "distinct_entries": 2,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "WIFUSDT",
+            "direction": "SHORT",
+            "pnl_pct": 5.0,
+            "n": 2295,
+            "distinct_entries": 2,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "WIFUSDT",
+            "direction": "LONG",
+            "pnl_pct": 5.0,
+            "n": 2133,
+            "distinct_entries": 1,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "MEMECOIN",
+            "strategy": "meta_strategy",
+            "symbol": "FLOKIUSDT",
+            "direction": "LONG",
+            "pnl_pct": 4.991,
+            "n": 2106,
+            "distinct_entries": 1,
+            "sampled_at": 500000
+          },
+          {
+            "asset_class": "FOREX",
+            "strategy": "KIMI_signal_tracker",
+            "symbol": "GBPJPY",
+            "direction": "LONG",
+            "pnl_pct": 0.0,
+            "n": 1313,
+            "distinct_entries": 2,
+            "sampled_at": 500000
+          }
+        ],
+        "per_class_errors": {},
+        "per_class_sample": {
+          "CRYPTO": 150000,
+          "MEMECOIN": 500000,
+          "FOREX": 500000,
+          "EQUITY": 500000,
+          "FUTURES": 500000,
+          "ETF": 500000,
+          "PENNY_STOCK": 500000,
+          "COMMODITY": 500000,
+          "UNKNOWN": 500000
         },
-        "per_class_sample": {},
-        "tier": "green",
+        "tier": "yellow",
         "threshold_pass": true
       },
       "tier_label": "Tier 1"
     },
     "won_pnl_contradiction": {
       "name": "won_pnl_contradiction",
-      "ok": false,
-      "elapsed_s": 6.26,
-      "attempts": 3,
-      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+      "ok": true,
+      "elapsed_s": 0.33,
+      "attempts": 1,
+      "data": {
+        "by_status": [
+          {
+            "status": "WON",
+            "n": 2463,
+            "avg_pnl": -42.26257714,
+            "negative_pnl_count": 1
+          },
+          {
+            "status": "SL_HIT",
+            "n": 1053,
+            "avg_pnl": -2.19924691,
+            "negative_pnl_count": 1053
+          },
+          {
+            "status": "TP_HIT",
+            "n": 790,
+            "avg_pnl": 2.95155949,
+            "negative_pnl_count": 0
+          },
+          {
+            "status": "LOST",
+            "n": 3194,
+            "avg_pnl": -3.41146747,
+            "negative_pnl_count": 3171
+          }
+        ],
+        "contradiction_detected": true,
+        "tier": "red",
+        "threshold_pass": false
+      },
       "tier_label": "Tier 3"
     },
     "open_bloat": {
       "name": "open_bloat",
-      "ok": false,
-      "elapsed_s": 6.44,
-      "attempts": 3,
-      "error": "OperationalError: (1045, \"Access denied for user 'ejaguiar1_stocks'@'172.172.157.7' (using password: YES)\")",
+      "ok": true,
+      "elapsed_s": 100.47,
+      "attempts": 1,
+      "data": {
+        "open_count": 29254204,
+        "info_schema_estimate": 1271867,
+        "last_terminal_write": "2026-05-12 23:42:27",
+        "hours_since_last_close": 239,
+        "validator_frozen": true,
+        "tier": "red",
+        "threshold_pass": false
+      },
       "tier_label": "Tier 1"
     }
   },
   "overall": {
-    "elapsed_s": 22.88,
+    "elapsed_s": 567.03,
     "checks_run": 4,
     "checks_passed": 1,
     "checks_failed": 3,
-    "any_red": false
+    "any_red": true
   }
 }
