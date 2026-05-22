@@ -206,3 +206,10 @@ openclaude-vscode/
 # Scratch/temp files
 deleteme.txt
 tmp.txt
+
+# 2026-05-22 repo-bloat fix: these are regenerated every hour by
+# audit-dashboard.yml and FTP-deployed to findtorontoevents.ca/audit/data/.
+# Committing them added ~100MB/hr to .git history (repo hit 19GB → checkout
+# hung). They must NOT be tracked. See reports/AUDIT_STAT_VALIDATION_2026-05-22.md.
+audit_dashboard/data/dashboard_data.json
+audit_trail/data/dashboard_payload.json
