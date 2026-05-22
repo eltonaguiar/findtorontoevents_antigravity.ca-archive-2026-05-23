@@ -2894,10 +2894,15 @@
 <!-- Multi-Day Filter and Near Me Feature -->
 <style id="event-filter-styles">
   /* Filter Controls Container */
+  /* 2026-05-22: shifted left to right:128px so the lone surviving "Near Me"
+   * button clears the AI-assistant FAB cluster (#fte-ai-btn / #fte-mute-btn /
+   * React gear) which owns the right-edge strip x≈[1170..1258]. At width
+   * ~115px the button's right edge lands at ~1152 — left of the AI FAB with
+   * margin. Was right:20px, which put it directly under the AI FAB. */
   .custom-filter-controls {
     position: fixed;
     bottom: 95px;
-    right: 20px;
+    right: 128px;
     z-index: 300;
     display: flex;
     flex-direction: column;
