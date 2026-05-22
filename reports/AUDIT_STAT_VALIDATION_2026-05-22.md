@@ -1,0 +1,155 @@
+# /audit Dashboard — Stat-Validation Audit (2026-05-22)
+
+**Scope:** independent validation of every headline stat on `findtorontoevents.ca/audit`,
+triggered by operator skepticism of the tier/asset-class PnL cards. Method: 5-subagent
+swarm + Grok skeptic pass, each finding reproduced against the source ledger
+(`audit_dashboard/data/dashboard_data.json`).
+
+**Bottom line:** the impressive numbers are not real returns. No asset class shows a
+proven, leakage-free statistical edge. This is consistent with the existing
+"Honest Status" banner on `/updates` (0/8 cohorts admissible, 2026-05-18).
+
+---
+
+## Part 1 — The tier / asset-class cards are NOT returns (P0)
+
+The cards showing crypto All-Tiers **+692%**, B-Tier +448%, A-Tier +165%, EQUITY +292%,
+FOREX +19% compute "Overall PnL" as a **naive arithmetic sum** of per-trade `pnl_pct`,
+each clamped ±500%. They never compound.
+
+- Crypto card loop: `audit_dashboard/template.html:6337-6345` — `totalPnl += capped`.
+- Non-crypto card: same pattern at `template.html:5926-5934`.
+- ~2806 crypto trades × ~0.25% avg ≈ 700% → matches the +692% card.
+- The generator **already** computes the honest figure: `summary.total_pnl_pct_compounded_ew = 50.59`
+  vs `total_pnl_pct_sum_raw = 2258.52`. The cards just never called it.
+
+### Honest numbers (from `performance.asset_class_health`, post-resolver-v2)
+
+| Class | Card "Overall PnL" | Honest `total_pnl_pct` | PF / WR / n |
+|---|---|---|---|
+| CRYPTO | +692% | **+23.4%** | PF 1.35 / WR 48.2% / n=1085 |
+| EQUITY | +292% | **−0.08%** (negative — card sign is wrong) | PF 0.92 / WR 36.4% / n=55 |
+| FOREX | +19% | **+0.09%** | PF 1.37 / WR 53.5% / n=155 |
+| COMMODITY | — | +0.37% | PF 1.30 / WR 50.8% / n=61 |
+
+System-wide compounded equal-weight return: **+50.6%**, not +692%.
+
+### Other display flaws
+- **Recency truncation:** cards aggregate a 3,500-row recent slice of 6,778 valid closed
+  trades (`dashboard_generator.py:231 MAX_CLOSED_PICKS=3500`), silently dropping ~3,278
+  older trades. Four different crypto trade-counts appear in one payload (2832 / 2806 /
+  1085 / 10345).
+- **Unrealized mixed into "realized":** the bold "Overall PnL" row added open-position
+  mark-to-market (`overallPnl = totalPnl + unrealizedPnl`).
+- **Mirror duplicates:** `headline_mirror_duplicates_removed: 885` are deduped from the
+  headline only — per-card aggregation read the raw `recent_closed` array.
+
+### Fix shipped (this session)
+`template.html` — both card renderers now show a bold **"Compound Return (EW)"** as the
+honest headline (via `compoundEwCappedPct`), and the old sum is relabeled
+**"Σ Trade % (sum)"** with a tooltip stating it is not a return. Unrealized is shown as a
+separate "Unrealized (open)" row, no longer folded into the headline. JS syntax verified
+(`node --check`). Reaches production on the next `audit-dashboard.yml` run.
+
+---
+
+## Part 2 — Internal incoherence (P0/P1)
+
+- **`by_asset_class` aggregates are internally inconsistent.** FUTURES claims `closed=214`
+  but `wins+losses=2`; CRYPTO claims `closed=10345` but `wins+losses=6003`. The `closed`
+  count and the wins/losses it is supposedly derived from disagree by 2–4×. Any card
+  reading `by_asset_class` shows numbers that cannot be reconstructed from any trade list.
+- **Resolver writer bug (confirmed).** `status` (WON/LOST) contradicts `pnl_pct` sign on
+  20+ rows of `recent_closed`. DB-Health panel already flags this ("WON-vs-PnL
+  contradiction YES"). Outcome resolver is effectively dead (resolving ~0 picks/hr).
+
+---
+
+## Part 3 — The three broken fundamentals
+
+1. **DB-Health ghost rows — real DB corruption.** `tools/db_health_check.py:146`
+   `check_ghost_rows()` finds 36,085 constant-`pnl_pct` rows live (11 cohorts), mostly
+   `meta_strategy` MEMECOIN templates. The "655k" footnote is a **stale hardcoded string**
+   (`dashboard_enhancements.js:665`), not live data — traces to
+   `reports/wave0_census_final_2026-05-08.md`. Quarantine is **incomplete**: only 4 of ~5
+   cohorts are in `BLOCKED_ASSET_STRATEGY_SYMBOL_TRIPLES` (`quality_gates.py:2911`); the
+   largest `meta_strategy` cohort (~1.6M rows) is explicitly deferred and **still pollutes
+   WR/PF/MDD aggregates**. P1 sweep open.
+2. **Top-5 Rank Backtest (EQUITY) empty — silent CI failure.**
+   `audit_dashboard/data/top_n_rank_backtest.json` carries
+   `error: "pymysql not importable in this environment"`, generated 2026-05-21T18:02.
+   `audit-dashboard.yml:286` *does* run `pip install pymysql` — but as
+   `pip install pymysql -q 2>/dev/null || true`, which **silently swallows install
+   failure**. The panel is empty because pymysql failed to install and the error was
+   suppressed, not because there are no EQUITY picks. Recommended fix: surface the install
+   failure (drop `2>/dev/null || true`) or install pymysql once in a job-level setup step.
+3. **ML-Gatekeeper A/B sleeve — never-wired feature.** The OLD sleeve has data
+   (`ml_gatekeeper/data/active_picks.json`, 50 picks); the NEW sleeve file
+   (`active_picks_ab_new.json`) was never produced by any pipeline — the code itself
+   documents it as a "permanent 404" (`dashboard_enhancements.js:452-455`). `ab_summary.json`
+   shows `n_ab_tagged: 0`. Panel is half-empty by design. Needs a plain-language ELI5
+   explainer (current copy is dense jargon: "hash-bucket split md5 mod 2, one-sided
+   z-test p<0.10, WR delta ≥2pp").
+
+---
+
+## Part 4 — Winner-pattern hunt: the "edge" is a LEAKAGE ARTIFACT (P0 — read this)
+
+A tag-correlation scan of 3,452 resolved picks initially found a strong signal:
+`sym_track_wr` (symbol track-record WR) top-quartile picks realized **76.5% WR** vs
+**16.8%** bottom-quartile (60-pt spread); `trust_tier=PROVEN` 62.6% vs ~44%.
+
+**This is not a tradeable edge. It is data leakage.** Verified:
+
+- `sym_track_wr` is built by `_build_strategy_symbol_track_stats`
+  (`dashboard_generator.py:5425-5473`) over `resolved_closed` — **all** closed picks,
+  **no time filter** — then stamped onto every pick (`dashboard_generator.py:15563-15708`).
+  Each pick is tagged with the all-time WR of its `(strategy, symbol)` bucket, a window
+  that **includes that very pick and every pick after it**. Not point-in-time.
+- **Smoking gun:** for 81 of 139 `(strategy,symbol)` groups (n≥5), the stamped
+  `sym_track_wr` is numerically identical (≤0.6pp) to that group's *own* realized WR;
+  105/139 within 5pp. "High sym_track_wr predicts wins" reduces to "buckets that won a
+  lot, won a lot." Tautological.
+- Same leakage in `trust_score`/`trust_tier` (`stamp_pick_quality.py:181-206,393` — all-time
+  per-strategy aggregate, no time cutoff) and `strat_fwd_wr`. `at_issue_trust_tier` is
+  largely backfilled from the live leaky value (`dashboard_generator.py:312-326`), so it
+  is not an independent pre-trade snapshot.
+- The spread is also driven by a few mega-buckets (`unknown/ONDOUSDT` = 233 picks), not a
+  stable cross-section — `unknown` is a known PF-0.35 drag per CLAUDE.md.
+
+### What IS genuinely true (low-information but honest)
+- "STRONG" star / "3+ consensus" badge: **anti-predictive** — STRONG-consensus picks
+  realize **40.5% WR, below the 46% baseline**. The star tells you nothing good.
+- Advertised "FWD WR 80%": picks with `forward_wr≥80` realize only **~63-65%** — a
+  persistent ~20-29pp gap. The forward number is inflated.
+- LONG beats SHORT (~9pp); `grade=F` → 20.6%; `regime_bonus=−30` → 37.6%. These are
+  descriptive, partially leaky, and not validated walk-forward.
+
+### To find a REAL edge (next step — thread lightly)
+Re-derive `sym_track_wr` **point-in-time**: for each pick, compute the `(strategy,symbol)`
+WR using only picks with `timestamp` strictly *before* that pick. Re-run the quartile
+analysis. If the 60-pt spread survives a true walk-forward recomputation, it is real;
+until then it is a mirage. Cutoff would go in `dashboard_generator.py:5425` and
+`stamp_pick_quality.py:181`. Any edge claim must additionally clear
+`edge_stability_harness.is_admissible()` on the canonical deduped net-of-slippage ledger
+(per the M-107 / pre-registration rule) before it is documented as "proven".
+
+---
+
+## Fixes shipped vs recommended
+
+| Item | Status |
+|---|---|
+| Card headline → compounded "Compound Return (EW)", sum relabeled "Σ Trade %" | **Shipped** (`template.html`) |
+| Unrealized split out of the "realized" headline | **Shipped** |
+| `updates/index.html` progress card | **Shipped + deployed** |
+| `pymysql` CI silent-failure (Top-5 backtest) | Recommended — surface install error in `audit-dashboard.yml:286` |
+| Ghost-row "655k" stale footnote | Recommended — wire to live `db_health.json` |
+| `meta_strategy` ghost cohort quarantine | Recommended — P1, finish the sweep |
+| ML-Gatekeeper ELI5 copy | Recommended |
+| Point-in-time recompute of `sym_track_wr` / trust | Recommended — required before any "edge" claim |
+| `by_asset_class` wins/losses ≠ closed coherence bug | Recommended — P1 |
+
+**Refs:** `audit_dashboard/data/dashboard_data.json`, `audit_dashboard/template.html`,
+`audit_trail/dashboard_generator.py`, `audit_trail/stamp_pick_quality.py`,
+`audit_trail/quality_gates.py`, `tools/top_n_rank_backtest.py`, `tools/db_health_check.py`.
