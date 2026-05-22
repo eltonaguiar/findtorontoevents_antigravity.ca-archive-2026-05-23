@@ -7,7 +7,9 @@ Query OpenAI Codex for a second opinion, non-interactively.
 ## When to use
 User asks "ask codex" / "/consult-codex" / second opinion from Codex.
 ## The one command that works
-`powershell -NoProfile -Command 'Set-Location $env:TEMP; codex exec --yolo --json "PROMPT"'`
+**Windows:** `powershell -NoProfile -Command 'Set-Location $env:TEMP; codex exec --yolo --json "PROMPT"'`
+
+**Linux (verified 2026-05-22):** `cd /tmp && codex exec --yolo --json "PROMPT"`
 
 Output is an NDJSON event stream (one JSON object per line). The final assistant
 response is in the last event; the answer text is in its `text` field (or the

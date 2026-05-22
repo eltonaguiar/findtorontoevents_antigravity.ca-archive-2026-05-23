@@ -7,7 +7,9 @@ Query opencode for a second opinion, non-interactively.
 ## When to use
 User asks "ask opencode" / "/consult-opencode" / second opinion from opencode.
 ## The one command that works
-`powershell -NoProfile -Command 'Set-Location $env:TEMP; opencode run "PROMPT"'`
+**Windows:** `powershell -NoProfile -Command 'Set-Location $env:TEMP; opencode run "PROMPT"'`
+
+**Linux (verified 2026-05-22):** `cd /tmp && opencode run "PROMPT"`
 
 The model's reply is printed directly to stdout as plain text. The entire
 trimmed stdout is the answer.

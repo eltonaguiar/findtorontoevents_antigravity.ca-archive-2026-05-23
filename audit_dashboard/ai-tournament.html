@@ -136,6 +136,18 @@
 <div class="filterbar" id="persona-filter"></div>
 <div class="grid" id="persona-grid"><div class="loading">Loading personas…</div></div>
 
+<!-- WINNER PATTERNS -->
+<h2>Patterns the system thinks are working <span class="small">— research signal, sample-size + confidence column required reading</span></h2>
+<p class="small" style="color:#f59e0b">⚠ Same synthetic-seed caveat as the leaderboard. A pattern with n=3-5 and confidence_score &lt; 0.1 is a hypothesis, not evidence. Sort by Confidence/Sample to find the patterns that have weight.</p>
+<table class="lb" id="wp">
+  <thead><tr>
+    <th data-k="pattern_type">Type</th><th data-k="pattern_name">Name</th><th data-k="description">Description</th>
+    <th data-k="observed_wr" class="num">WR</th><th data-k="sample_size" class="num">n</th>
+    <th data-k="confidence_score" class="num">Confidence</th>
+  </tr></thead>
+  <tbody id="wp-body"><tr><td colspan="6" class="loading">Loading patterns…</td></tr></tbody>
+</table>
+
 <!-- MODEL PICKS -->
 <h2>Model Picks <span class="small">— most recent picks per model, with rationale + EST open/close</span></h2>
 <div class="filterbar" id="pick-filter"></div>
@@ -163,7 +175,39 @@ const flagBadge = f => {
 const tierBadge = t => `<span class="badge b-${(t||'below').toLowerCase()}">${esc(t||'—')}</span>`;
 const pct = v => v==null ? '—' : (v*100).toFixed(1)+'%';
 
-let LB=[], PICKS=[], PERSONAS=[], GAMEPLANS=[];
+let LB=[], PICKS=[], PERSONAS=[], GAMEPLANS=[], PATTERNS=[];
+
+// ---- Winner patterns ----
+let wpSort = {k:'confidence_score', dir:-1};
+function renderWP(){
+  const rows = [...PATTERNS].sort((a,b)=>{
+    let x=a[wpSort.k], y=b[wpSort.k];
+    if (typeof x==='string') return wpSort.dir*(x>y?1:x<y?-1:0);
+    return wpSort.dir*((x??-1)-(y??-1));
+  });
+  $('#wp-body').innerHTML = rows.map(p=>{
+    const conf = p.confidence_score??0;
+    const dim = conf < 0.2 ? 'style="opacity:0.55"' : '';
+    const wrC = p.observed_wr>=.6?'pos':p.observed_wr<.5?'neg':'neu';
+    return `<tr ${dim}>
+      <td><span class="badge ${conf>=0.5?'b-t3':conf>=0.2?'b-building':'b-below'}">${esc(p.pattern_type)}</span></td>
+      <td class="mname">${esc(p.pattern_name)}</td>
+      <td class="small">${esc(p.description)}</td>
+      <td class="num ${wrC}">${pct(p.observed_wr)}</td>
+      <td class="num">${p.sample_size}</td>
+      <td class="num">${p.confidence_score!=null?p.confidence_score.toFixed(2):'—'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="loading">No patterns.</td></tr>';
+}
+function wireWPsort(){
+  document.querySelectorAll('#wp th').forEach(th=>{
+    th.addEventListener('click',()=>{
+      const k=th.dataset.k;
+      wpSort = {k, dir: wpSort.k===k ? -wpSort.dir : -1};
+      renderWP();
+    });
+  });
+}
 
 // ---- Leaderboard ----
 let lbSort = {k:'score', dir:-1};
@@ -310,18 +354,21 @@ function wirePickFilter(){
 async function loadJSON(u){ const r=await fetch(u); if(!r.ok) throw new Error(u); return r.json(); }
 (async ()=>{
   try {
-    const [lb,pk,pe,gp] = await Promise.all([
+    const [lb,pk,pe,gp,wp] = await Promise.all([
       loadJSON('./data/tournament_leaderboard.json'),
       loadJSON('./data/tournament_picks.json'),
       loadJSON('./data/tournament_personas.json'),
       loadJSON('./data/tournament_gameplans.json').catch(()=>({gameplans:[]})),
+      loadJSON('./data/tournament_winner_patterns.json').catch(()=>({patterns:[]})),
     ]);
-    LB = lb.models||[]; PICKS = pk.picks||[]; PERSONAS = pe.personas||[]; GAMEPLANS = gp.gameplans||[];
+    LB = lb.models||[]; PICKS = pk.picks||[]; PERSONAS = pe.personas||[];
+    GAMEPLANS = gp.gameplans||[]; PATTERNS = wp.patterns||[];
     $('#persona-attrib').textContent = pe.attribution||'';
     $('#gen-stamp').textContent = 'Leaderboard generated '+(lb.generated_at||'')+' · '+
       LB.length+' models · '+PICKS.length+' picks shown · '+PERSONAS.length+' personas.';
     renderLB(); wireLBsort();
     wirePersonaFilter(); renderPersonas();
+    renderWP(); wireWPsort();
     wirePickFilter(); renderModels();
   } catch(e){
     $('#lb-body').innerHTML = '<tr><td colspan="10" class="loading">Tournament data not available yet ('+esc(e.message)+').</td></tr>';
