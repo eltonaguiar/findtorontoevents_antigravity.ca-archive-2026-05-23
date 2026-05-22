@@ -470,8 +470,17 @@ jobs:
             cp audit_dashboard/antigravity_picks_data.json _site/audit/antigravity_picks_data.json 2>/dev/null || true
             cp audit_dashboard/kimi_top_picks.html _site/audit/kimi_top_picks.html 2>/dev/null || true
             # Keep the runtime JSONs in sync with the embedded dashboard HTML.
-            cp audit_dashboard/data/dashboard_data.json _site/audit/data/dashboard_data.json 2>/dev/null || true
-            cp audit_trail/data/dashboard_payload.json _site/audit/data/dashboard_payload.json 2>/dev/null || true
+            # 2026-05-22: dashboard_data.json (~44MB) + dashboard_payload.json
+            # (~57MB) are no longer committed to git (repo-bloat fix — they were
+            # adding ~100MB/hr to .git history; see
+            # reports/AUDIT_STAT_VALIDATION_2026-05-22.md). They are still
+            # generated and FTP-deployed to findtorontoevents.ca/audit/data/ by
+            # audit-dashboard.yml — fetch the live copies from there so the Pages
+            # /audit mirror stays fresh. Fall back to a local copy if present.
+            curl -fsS --max-time 180 "https://findtorontoevents.ca/audit/data/dashboard_data.json" -o _site/audit/data/dashboard_data.json 2>/dev/null \
+              || cp audit_dashboard/data/dashboard_data.json _site/audit/data/dashboard_data.json 2>/dev/null || true
+            curl -fsS --max-time 180 "https://findtorontoevents.ca/audit/data/dashboard_payload.json" -o _site/audit/data/dashboard_payload.json 2>/dev/null \
+              || cp audit_trail/data/dashboard_payload.json _site/audit/data/dashboard_payload.json 2>/dev/null || true
             cp audit_trail/data/universal_resolved_picks.json _site/audit/data/universal_resolved_picks.json 2>/dev/null || true
             cp audit_trail/data/stock_prices.json _site/audit/data/stock_prices.json 2>/dev/null || true
             # Data files needed by dashboard tabs
