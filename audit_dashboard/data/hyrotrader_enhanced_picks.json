@@ -74,101 +74,6 @@
   },
   "picks": [
     {
-      "id": "hyro-v2-xrp-bbsqueeze",
-      "rank": 4,
-      "asset_class": "CRYPTO",
-      "label": "XRP \u2014 BB Squeeze Breakout",
-      "symbol_hint": "XRPUSDT",
-      "direction": "BOTH",
-      "confidence_pct": 85,
-      "timeframe": "1H",
-      "strategy": "squeeze_breakout",
-      "backtest_grade": "A",
-      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
-      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
-      "entry_price": null,
-      "stop_loss": null,
-      "take_profit": null,
-      "status": "pending_entry",
-      "opened_at": null,
-      "closed_at": null,
-      "pnl_pct": null,
-      "sl_confirmed": false,
-      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
-      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
-      "technical_indicators": {
-        "rsi": 44.52,
-        "macd": {
-          "macd": -0.0085,
-          "signal": -0.0111,
-          "histogram": 0.0026,
-          "direction": "bullish"
-        },
-        "bollinger": {
-          "upper": 1.39,
-          "middle": 1.37,
-          "lower": 1.35,
-          "pct_b": 0.43,
-          "squeeze": true
-        },
-        "atr_pct": 1.25,
-        "volume": {
-          "ratio": 0.02,
-          "expansion": false,
-          "direction": "neutral"
-        },
-        "trend": "strong_downtrend",
-        "sma_20": 1.37,
-        "sma_50": 1.41,
-        "current_price": 1.3691
-      },
-      "enhanced_scoring": {
-        "enhanced_score": 75,
-        "breakdown": {
-          "base": 85,
-          "bb_squeeze": 3,
-          "ml_edge_blend": -13,
-          "ml_blend_weights": "85%/15%"
-        },
-        "validation": "high_conviction",
-        "notes": [
-          "Bollinger squeeze - volatility compression"
-        ],
-        "warnings": [
-          "ML cross-strategy match: using cci_divergence ranking for squeeze_breakout/XRPUSDT",
-          "ML optimizer: F \u2014 weak edge (0.9)"
-        ]
-      },
-      "backtest": {
-        "status": "completed",
-        "win_rate": 71.9,
-        "avg_pnl": 0.88,
-        "total_trades": 160,
-        "wins": 115,
-        "losses": 45,
-        "avg_bars_held": 19.1
-      },
-      "short_term_entry": {
-        "entry_quality": 71,
-        "actionable": true,
-        "horizon": "4-24h",
-        "reasons": [
-          "trend_aligned",
-          "atr_in_tradeable_band",
-          "backtest_wr_support"
-        ]
-      },
-      "ml_edge": {
-        "ml_score": 0.9,
-        "ml_grade": "F",
-        "ml_method": "ml",
-        "ml_boost_applied": true,
-        "ml_cross_strategy_match": true
-      },
-      "processed_at": "2026-05-22T01:04:15.229421+00:00",
-      "ml_rank": 1
-    },
-    {
       "id": "hyro-v2-sol-multiema",
       "rank": 5,
       "asset_class": "CRYPTO",
@@ -192,40 +97,43 @@
       "stop_plan": "SL = 1.4\u00d7 ATR. ADX filter + EMA alignment = high-probability entries.",
       "take_profit_plan": "TP = 2.2\u00d7 risk. Fewer trades (35/6mo) but highest quality.",
       "technical_indicators": {
-        "rsi": 52.81,
+        "rsi": 55.29,
         "macd": {
-          "macd": 0.0429,
-          "signal": -0.3326,
-          "histogram": 0.3754,
+          "macd": 0.0716,
+          "signal": -0.3268,
+          "histogram": 0.3984,
           "direction": "bullish"
         },
         "bollinger": {
-          "upper": 87.85,
-          "middle": 85.66,
-          "lower": 83.47,
-          "pct_b": 0.76,
+          "upper": 87.91,
+          "middle": 85.68,
+          "lower": 83.44,
+          "pct_b": 0.831,
           "squeeze": false
         },
-        "atr_pct": 1.315,
+        "atr_pct": 1.328,
         "volume": {
-          "ratio": 0.35,
+          "ratio": 0.55,
           "expansion": false,
           "direction": "neutral"
         },
         "trend": "uptrend",
-        "sma_20": 85.66,
+        "sma_20": 85.68,
         "sma_50": 87.26,
-        "current_price": 86.8
+        "current_price": 87.16
       },
       "enhanced_scoring": {
-        "enhanced_score": 75,
+        "enhanced_score": 79,
         "breakdown": {
           "base": 88,
-          "ml_edge_blend": -13,
+          "bb_overbought": 5,
+          "ml_edge_blend": -14,
           "ml_blend_weights": "85%/15%"
         },
         "validation": "high_conviction",
-        "notes": [],
+        "notes": [
+          "Price at upper Bollinger Band"
+        ],
         "warnings": [
           "ML cross-strategy match: using cci_divergence ranking for ema_pullback_adx/SOLUSDT",
           "ML optimizer: F \u2014 weak edge (0.2)"
@@ -233,11 +141,11 @@
       },
       "backtest": {
         "status": "completed",
-        "win_rate": 57.5,
-        "avg_pnl": 0.82,
+        "win_rate": 56.9,
+        "avg_pnl": 0.81,
         "total_trades": 160,
-        "wins": 92,
-        "losses": 67,
+        "wins": 91,
+        "losses": 68,
         "avg_bars_held": 18.1
       },
       "short_term_entry": {
@@ -256,7 +164,101 @@
         "ml_boost_applied": true,
         "ml_cross_strategy_match": true
       },
-      "processed_at": "2026-05-22T01:04:15.610035+00:00",
+      "processed_at": "2026-05-22T02:17:57.720536+00:00",
+      "ml_rank": 1
+    },
+    {
+      "id": "hyro-v2-xrp-bbsqueeze",
+      "rank": 4,
+      "asset_class": "CRYPTO",
+      "label": "XRP \u2014 BB Squeeze Breakout",
+      "symbol_hint": "XRPUSDT",
+      "direction": "BOTH",
+      "confidence_pct": 85,
+      "timeframe": "1H",
+      "strategy": "squeeze_breakout",
+      "backtest_grade": "A",
+      "backtest_stats": "+$947 PnL, PF 1.41, 40% WR, $279 max DD, 101 trades/6mo",
+      "thesis": "BB width at 40-bar low (squeeze) + volume breakout above upper/below lower BB + EMA50 trend confirmation. Captures explosive moves after low-vol compression.",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "status": "pending_entry",
+      "opened_at": null,
+      "closed_at": null,
+      "pnl_pct": null,
+      "sl_confirmed": false,
+      "stop_plan": "SL = 1.4\u00d7 ATR. Only fires when BB is in squeeze \u2014 avoids choppy conditions.",
+      "take_profit_plan": "TP = 2.2\u00d7 risk. Breakout targets are wider because squeeze precedes volatility expansion.",
+      "technical_indicators": {
+        "rsi": 46.34,
+        "macd": {
+          "macd": -0.0081,
+          "signal": -0.011,
+          "histogram": 0.0029,
+          "direction": "bullish"
+        },
+        "bollinger": {
+          "upper": 1.39,
+          "middle": 1.37,
+          "lower": 1.35,
+          "pct_b": 0.545,
+          "squeeze": true
+        },
+        "atr_pct": 1.256,
+        "volume": {
+          "ratio": 0.03,
+          "expansion": false,
+          "direction": "neutral"
+        },
+        "trend": "uptrend",
+        "sma_20": 1.37,
+        "sma_50": 1.41,
+        "current_price": 1.3739
+      },
+      "enhanced_scoring": {
+        "enhanced_score": 75,
+        "breakdown": {
+          "base": 85,
+          "bb_squeeze": 3,
+          "ml_edge_blend": -13,
+          "ml_blend_weights": "85%/15%"
+        },
+        "validation": "high_conviction",
+        "notes": [
+          "Bollinger squeeze - volatility compression"
+        ],
+        "warnings": [
+          "ML cross-strategy match: using cci_divergence ranking for squeeze_breakout/XRPUSDT",
+          "ML optimizer: F \u2014 weak edge (2.2)"
+        ]
+      },
+      "backtest": {
+        "status": "completed",
+        "win_rate": 71.9,
+        "avg_pnl": 0.89,
+        "total_trades": 160,
+        "wins": 115,
+        "losses": 45,
+        "avg_bars_held": 19.2
+      },
+      "short_term_entry": {
+        "entry_quality": 63,
+        "actionable": false,
+        "horizon": "4-24h",
+        "reasons": [
+          "atr_in_tradeable_band",
+          "backtest_wr_support"
+        ]
+      },
+      "ml_edge": {
+        "ml_score": 2.2,
+        "ml_grade": "F",
+        "ml_method": "ml",
+        "ml_boost_applied": true,
+        "ml_cross_strategy_match": true
+      },
+      "processed_at": "2026-05-22T02:17:57.322261+00:00",
       "ml_rank": 2
     },
     {
@@ -283,30 +285,30 @@
       "stop_plan": "SL = 1.5\u00d7 ATR below entry (long) or above entry (short). Must be live within 5 min.",
       "take_profit_plan": "TP = 2\u00d7 risk. Book profits at target \u2014 trailing DD punishes round-trips.",
       "technical_indicators": {
-        "rsi": 46.7,
+        "rsi": 51.22,
         "macd": {
-          "macd": -119.7019,
-          "signal": -222.5406,
-          "histogram": 102.8386,
+          "macd": -88.7959,
+          "signal": -216.3594,
+          "histogram": 127.5635,
           "direction": "bullish"
         },
         "bollinger": {
-          "upper": 78122.4,
-          "middle": 77257.89,
-          "lower": 76393.38,
-          "pct_b": 0.545,
+          "upper": 78166.16,
+          "middle": 77277.26,
+          "lower": 76388.35,
+          "pct_b": 0.751,
           "squeeze": false
         },
-        "atr_pct": 0.853,
+        "atr_pct": 0.858,
         "volume": {
-          "ratio": 0.14,
+          "ratio": 0.17,
           "expansion": false,
           "direction": "neutral"
         },
         "trend": "uptrend",
-        "sma_20": 77257.89,
-        "sma_50": 78197.66,
-        "current_price": 77336.07
+        "sma_20": 77277.26,
+        "sma_50": 78205.41,
+        "current_price": 77723.5
       },
       "enhanced_scoring": {
         "enhanced_score": 68,
@@ -318,17 +320,17 @@
         "validation": "moderate",
         "notes": [],
         "warnings": [
-          "Low volatility: 0.853% ATR - limited move potential",
-          "ML optimizer: F \u2014 weak edge (11.3)"
+          "Low volatility: 0.858% ATR - limited move potential",
+          "ML optimizer: F \u2014 weak edge (10.7)"
         ]
       },
       "backtest": {
         "status": "completed",
-        "win_rate": 63.7,
-        "avg_pnl": 0.57,
+        "win_rate": 63.1,
+        "avg_pnl": 0.56,
         "total_trades": 160,
-        "wins": 102,
-        "losses": 57,
+        "wins": 101,
+        "losses": 58,
         "avg_bars_held": 20.0
       },
       "short_term_entry": {
@@ -340,13 +342,13 @@
         ]
       },
       "ml_edge": {
-        "ml_score": 11.3,
+        "ml_score": 10.7,
         "ml_grade": "F",
         "ml_method": "ml",
         "ml_boost_applied": true,
         "ml_cross_strategy_match": false
       },
-      "processed_at": "2026-05-22T01:04:14.089684+00:00",
+      "processed_at": "2026-05-22T02:17:56.123912+00:00",
       "ml_rank": 3
     },
     {
@@ -373,30 +375,30 @@
       "stop_plan": "SL = 1.5\u00d7 ATR. ADX confirms trend strength before entry \u2014 fewer false signals.",
       "take_profit_plan": "TP = 2\u00d7 risk. +DI > -DI = long; -DI > +DI = short.",
       "technical_indicators": {
-        "rsi": 44.62,
+        "rsi": 48.39,
         "macd": {
-          "macd": -10.0674,
-          "signal": -14.6881,
-          "histogram": 4.6207,
+          "macd": -9.1285,
+          "signal": -14.5003,
+          "histogram": 5.3718,
           "direction": "bullish"
         },
         "bollinger": {
-          "upper": 2152.33,
-          "middle": 2128.54,
-          "lower": 2104.74,
-          "pct_b": 0.488,
+          "upper": 2153.44,
+          "middle": 2129.13,
+          "lower": 2104.81,
+          "pct_b": 0.718,
           "squeeze": true
         },
-        "atr_pct": 1.195,
+        "atr_pct": 1.211,
         "volume": {
-          "ratio": 0.04,
+          "ratio": 0.22,
           "expansion": false,
           "direction": "neutral"
         },
-        "trend": "strong_downtrend",
-        "sma_20": 2128.54,
-        "sma_50": 2175.22,
-        "current_price": 2127.95
+        "trend": "uptrend",
+        "sma_20": 2129.13,
+        "sma_50": 2175.45,
+        "current_price": 2139.72
       },
       "enhanced_scoring": {
         "enhanced_score": 65,
@@ -416,19 +418,18 @@
       },
       "backtest": {
         "status": "completed",
-        "win_rate": 58.8,
-        "avg_pnl": 0.85,
+        "win_rate": 58.1,
+        "avg_pnl": 0.84,
         "total_trades": 160,
-        "wins": 94,
-        "losses": 66,
+        "wins": 93,
+        "losses": 67,
         "avg_bars_held": 19.0
       },
       "short_term_entry": {
-        "entry_quality": 71,
-        "actionable": true,
+        "entry_quality": 63,
+        "actionable": false,
         "horizon": "4-24h",
         "reasons": [
-          "trend_aligned",
           "atr_in_tradeable_band",
           "backtest_wr_support"
         ]
@@ -440,7 +441,7 @@
         "ml_boost_applied": true,
         "ml_cross_strategy_match": false
       },
-      "processed_at": "2026-05-22T01:04:14.470796+00:00",
+      "processed_at": "2026-05-22T02:17:56.524897+00:00",
       "ml_rank": 4
     },
     {
@@ -467,161 +468,73 @@
       "stop_plan": "SL = 1.5\u00d7 ATR. CMF direction confirms volume-price agreement.",
       "take_profit_plan": "TP = 2\u00d7 risk. 85 trades/6mo = ~3-4/week \u2014 good for 10-day minimum.",
       "technical_indicators": {
-        "rsi": 53.38,
+        "rsi": 57.4,
         "macd": {
-          "macd": 0.0231,
-          "signal": -0.0118,
-          "histogram": 0.0349,
+          "macd": 0.0291,
+          "signal": -0.0106,
+          "histogram": 0.0397,
           "direction": "bullish"
         },
         "bollinger": {
-          "upper": 9.53,
+          "upper": 9.54,
           "middle": 9.28,
-          "lower": 9.03,
-          "pct_b": 0.74,
+          "lower": 9.02,
+          "pct_b": 0.867,
           "squeeze": false
         },
-        "atr_pct": 1.285,
+        "atr_pct": 1.287,
         "volume": {
-          "ratio": 0.43,
+          "ratio": 0.52,
           "expansion": false,
           "direction": "neutral"
         },
         "trend": "uptrend",
         "sma_20": 9.28,
         "sma_50": 9.4,
-        "current_price": 9.4
+        "current_price": 9.475
       },
       "enhanced_scoring": {
-        "enhanced_score": 61,
+        "enhanced_score": 64,
         "breakdown": {
           "base": 87,
-          "ml_edge_blend": -26,
+          "bb_overbought": 5,
+          "ml_edge_blend": -28,
           "ml_blend_weights": "70%/30%"
         },
         "validation": "high_conviction",
-        "notes": [],
+        "notes": [
+          "Price at upper Bollinger Band"
+        ],
         "warnings": [
-          "ML optimizer: F \u2014 weak edge (1.3)"
+          "ML optimizer: F \u2014 weak edge (0.2)"
         ]
       },
       "backtest": {
         "status": "completed",
-        "win_rate": 55.0,
-        "avg_pnl": 0.58,
+        "win_rate": 54.4,
+        "avg_pnl": 0.56,
         "total_trades": 160,
-        "wins": 88,
-        "losses": 72,
+        "wins": 87,
+        "losses": 73,
         "avg_bars_held": 17.6
       },
       "short_term_entry": {
-        "entry_quality": 63,
+        "entry_quality": 55,
         "actionable": false,
         "horizon": "4-24h",
         "reasons": [
-          "atr_in_tradeable_band",
-          "backtest_wr_support"
+          "atr_in_tradeable_band"
         ]
       },
       "ml_edge": {
-        "ml_score": 1.3,
+        "ml_score": 0.2,
         "ml_grade": "F",
         "ml_method": "ml",
         "ml_boost_applied": true,
         "ml_cross_strategy_match": false
       },
-      "processed_at": "2026-05-22T01:04:14.851929+00:00",
+      "processed_at": "2026-05-22T02:17:56.922116+00:00",
       "ml_rank": 5
-    },
-    {
-      "id": "hyro-v2-btc-adxvol",
-      "rank": 7,
-      "asset_class": "CRYPTO",
-      "label": "Bitcoin \u2014 ADX Vol Breakout",
-      "symbol_hint": "BTCUSDT",
-      "direction": "BOTH",
-      "confidence_pct": 82,
-      "timeframe": "1H",
-      "strategy": "adx_vol_breakout",
-      "backtest_grade": "B+",
-      "backtest_stats": "+$619 PnL, PF 1.46, 37% WR, $327 max DD, 57 trades/6mo",
-      "thesis": "BTC ADX vol breakout \u2014 same strategy as ETH but wider DD ($327). Still passes with $173 buffer. Use as secondary BTC setup when CCI is not signaling.",
-      "entry_price": null,
-      "stop_loss": null,
-      "take_profit": null,
-      "status": "pending_entry",
-      "opened_at": null,
-      "closed_at": null,
-      "pnl_pct": null,
-      "sl_confirmed": false,
-      "stop_plan": "SL = 1.5\u00d7 ATR. Confirm ADX > 25 and volume surge before entry.",
-      "take_profit_plan": "TP = 2\u00d7 risk.",
-      "technical_indicators": {
-        "rsi": 46.7,
-        "macd": {
-          "macd": -119.7019,
-          "signal": -222.5406,
-          "histogram": 102.8386,
-          "direction": "bullish"
-        },
-        "bollinger": {
-          "upper": 78122.4,
-          "middle": 77257.89,
-          "lower": 76393.38,
-          "pct_b": 0.545,
-          "squeeze": false
-        },
-        "atr_pct": 0.853,
-        "volume": {
-          "ratio": 0.14,
-          "expansion": false,
-          "direction": "neutral"
-        },
-        "trend": "uptrend",
-        "sma_20": 77257.89,
-        "sma_50": 78197.66,
-        "current_price": 77336.07
-      },
-      "enhanced_scoring": {
-        "enhanced_score": 61,
-        "breakdown": {
-          "base": 82,
-          "ml_edge_blend": -21,
-          "ml_blend_weights": "70%/30%"
-        },
-        "validation": "moderate",
-        "notes": [],
-        "warnings": [
-          "Low volatility: 0.853% ATR - limited move potential",
-          "ML optimizer: F \u2014 weak edge (11.3)"
-        ]
-      },
-      "backtest": {
-        "status": "completed",
-        "win_rate": 63.7,
-        "avg_pnl": 0.57,
-        "total_trades": 160,
-        "wins": 102,
-        "losses": 57,
-        "avg_bars_held": 20.0
-      },
-      "short_term_entry": {
-        "entry_quality": 58,
-        "actionable": false,
-        "horizon": "4-24h",
-        "reasons": [
-          "backtest_wr_support"
-        ]
-      },
-      "ml_edge": {
-        "ml_score": 11.3,
-        "ml_grade": "F",
-        "ml_method": "ml",
-        "ml_boost_applied": true,
-        "ml_cross_strategy_match": false
-      },
-      "processed_at": "2026-05-22T01:04:16.364312+00:00",
-      "ml_rank": 6
     },
     {
       "id": "hyro-v2-sol-cci",
@@ -647,51 +560,54 @@
       "stop_plan": "SL = 1.5\u00d7 ATR. CCI crosses -100 upward = long; crosses +100 downward = short.",
       "take_profit_plan": "TP = 2\u00d7 risk.",
       "technical_indicators": {
-        "rsi": 52.81,
+        "rsi": 55.29,
         "macd": {
-          "macd": 0.0429,
-          "signal": -0.3326,
-          "histogram": 0.3754,
+          "macd": 0.0716,
+          "signal": -0.3268,
+          "histogram": 0.3984,
           "direction": "bullish"
         },
         "bollinger": {
-          "upper": 87.85,
-          "middle": 85.66,
-          "lower": 83.47,
-          "pct_b": 0.76,
+          "upper": 87.91,
+          "middle": 85.68,
+          "lower": 83.44,
+          "pct_b": 0.831,
           "squeeze": false
         },
-        "atr_pct": 1.315,
+        "atr_pct": 1.328,
         "volume": {
-          "ratio": 0.35,
+          "ratio": 0.55,
           "expansion": false,
           "direction": "neutral"
         },
         "trend": "uptrend",
-        "sma_20": 85.66,
+        "sma_20": 85.68,
         "sma_50": 87.26,
-        "current_price": 86.8
+        "current_price": 87.16
       },
       "enhanced_scoring": {
-        "enhanced_score": 59,
+        "enhanced_score": 62,
         "breakdown": {
           "base": 84,
-          "ml_edge_blend": -25,
+          "bb_overbought": 5,
+          "ml_edge_blend": -27,
           "ml_blend_weights": "70%/30%"
         },
         "validation": "high_conviction",
-        "notes": [],
+        "notes": [
+          "Price at upper Bollinger Band"
+        ],
         "warnings": [
           "ML optimizer: F \u2014 weak edge (0.2)"
         ]
       },
       "backtest": {
         "status": "completed",
-        "win_rate": 57.5,
-        "avg_pnl": 0.82,
+        "win_rate": 56.9,
+        "avg_pnl": 0.81,
         "total_trades": 160,
-        "wins": 92,
-        "losses": 67,
+        "wins": 91,
+        "losses": 68,
         "avg_bars_held": 18.1
       },
       "short_term_entry": {
@@ -710,18 +626,108 @@
         "ml_boost_applied": true,
         "ml_cross_strategy_match": false
       },
-      "processed_at": "2026-05-22T01:04:15.987429+00:00",
+      "processed_at": "2026-05-22T02:17:58.120021+00:00",
+      "ml_rank": 6
+    },
+    {
+      "id": "hyro-v2-btc-adxvol",
+      "rank": 7,
+      "asset_class": "CRYPTO",
+      "label": "Bitcoin \u2014 ADX Vol Breakout",
+      "symbol_hint": "BTCUSDT",
+      "direction": "BOTH",
+      "confidence_pct": 82,
+      "timeframe": "1H",
+      "strategy": "adx_vol_breakout",
+      "backtest_grade": "B+",
+      "backtest_stats": "+$619 PnL, PF 1.46, 37% WR, $327 max DD, 57 trades/6mo",
+      "thesis": "BTC ADX vol breakout \u2014 same strategy as ETH but wider DD ($327). Still passes with $173 buffer. Use as secondary BTC setup when CCI is not signaling.",
+      "entry_price": null,
+      "stop_loss": null,
+      "take_profit": null,
+      "status": "pending_entry",
+      "opened_at": null,
+      "closed_at": null,
+      "pnl_pct": null,
+      "sl_confirmed": false,
+      "stop_plan": "SL = 1.5\u00d7 ATR. Confirm ADX > 25 and volume surge before entry.",
+      "take_profit_plan": "TP = 2\u00d7 risk.",
+      "technical_indicators": {
+        "rsi": 51.22,
+        "macd": {
+          "macd": -88.7959,
+          "signal": -216.3594,
+          "histogram": 127.5635,
+          "direction": "bullish"
+        },
+        "bollinger": {
+          "upper": 78166.16,
+          "middle": 77277.26,
+          "lower": 76388.35,
+          "pct_b": 0.751,
+          "squeeze": false
+        },
+        "atr_pct": 0.858,
+        "volume": {
+          "ratio": 0.17,
+          "expansion": false,
+          "direction": "neutral"
+        },
+        "trend": "uptrend",
+        "sma_20": 77277.26,
+        "sma_50": 78205.41,
+        "current_price": 77723.5
+      },
+      "enhanced_scoring": {
+        "enhanced_score": 61,
+        "breakdown": {
+          "base": 82,
+          "ml_edge_blend": -21,
+          "ml_blend_weights": "70%/30%"
+        },
+        "validation": "moderate",
+        "notes": [],
+        "warnings": [
+          "Low volatility: 0.858% ATR - limited move potential",
+          "ML optimizer: F \u2014 weak edge (10.7)"
+        ]
+      },
+      "backtest": {
+        "status": "completed",
+        "win_rate": 63.1,
+        "avg_pnl": 0.56,
+        "total_trades": 160,
+        "wins": 101,
+        "losses": 58,
+        "avg_bars_held": 20.0
+      },
+      "short_term_entry": {
+        "entry_quality": 58,
+        "actionable": false,
+        "horizon": "4-24h",
+        "reasons": [
+          "backtest_wr_support"
+        ]
+      },
+      "ml_edge": {
+        "ml_score": 10.7,
+        "ml_grade": "F",
+        "ml_method": "ml",
+        "ml_boost_applied": true,
+        "ml_cross_strategy_match": false
+      },
+      "processed_at": "2026-05-22T02:17:58.521351+00:00",
       "ml_rank": 7
     }
   ],
-  "enhanced_at": "2026-05-22T01:04:16.664864+00:00",
+  "enhanced_at": "2026-05-22T02:17:58.821858+00:00",
   "ml_integrated": true,
   "enhancement_summary": {
     "total_picks": 7,
     "high_conviction": 5,
     "moderate": 2,
     "low_confidence": 0,
-    "actionable_short_term": 2,
+    "actionable_short_term": 0,
     "ml_boosted": 7
   }
 }
