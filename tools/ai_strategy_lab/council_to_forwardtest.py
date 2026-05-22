@@ -33,10 +33,19 @@ if str(REPO_ROOT) not in sys.path:
 # DB helpers
 # ---------------------------------------------------------------------------
 
+def _db_creds():
+    raw = os.environ.get("DB_PASSWORDS_JSON")
+    if not raw and os.path.exists(".env.dbpw"):
+        raw = open(".env.dbpw").read()
+    if not raw:
+        raise SystemExit("DB_PASSWORDS_JSON not set — see docs/db_remediation.md")
+    return json.loads(raw)
+
+
 DB_CONFIG = dict(
     host="mysql.50webs.com",
     user="ejaguiar1_stocks",
-    password="stocks12345",
+    password=_db_creds()["stocks"],
     database="ejaguiar1_stocks",
     connection_timeout=15,
 )

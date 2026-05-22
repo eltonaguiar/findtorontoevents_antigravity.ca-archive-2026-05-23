@@ -127,6 +127,7 @@ jobs:
         env:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
+          DB_PASSWORDS_JSON: ${{ secrets.DB_PASSWORDS_JSON }}
           THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
           ODDS_API_IO_KEY: ${{ secrets.ODDS_API_IO_KEY }}
           MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
@@ -138,24 +139,27 @@ jobs:
           fi
           echo "=== Writing 50webs db_config.php ==="
           python3 - <<'PYEOF'
-          import os
+          import os, json
+          creds       = json.loads(os.environ['DB_PASSWORDS_JSON'])
           odds_key    = os.environ.get('THE_ODDS_API_KEY', '')
           odds_io_key = os.environ.get('ODDS_API_IO_KEY', '')
           massive_key = os.environ.get('MASSIVE_API_KEY', '')
           fmp_key     = os.environ.get('FMP_API_KEY', '')
+          stocks_pw   = creds['stocks']
+          sports_pw   = creds['sportsbet']
           config = f"""<?php
           error_reporting(0);
           ini_set('display_errors', '0');
           $servername = 'mysql.50webs.com';
           $username   = 'ejaguiar1_stocks';
-          $password   = 'stocks';
+          $password   = '{stocks_pw}';
           $dbname     = 'ejaguiar1_stocks';
           $FREECRYPTO_API_KEY    = 'qb8ddikglknpseumlz4w';
           $CURRENCYLAYER_API_KEY = '';
           $FINNHUB_API_KEY       = 'cvstlkhr01qhup0t0j7gcvstlkhr01qhup0t0j80';
           $sports_servername = 'mysql.50webs.com';
           $sports_username   = 'ejaguiar1_sportsbet';
-          $sports_password   = 'eltonsportsbets';
+          $sports_password   = '{sports_pw}';
           $sports_dbname     = 'ejaguiar1_sportsbet';
           $THE_ODDS_API_KEY = '{odds_key}';
           $ODDS_API_IO_KEY  = '{odds_io_key}';
@@ -163,8 +167,11 @@ jobs:
           $MASSIVE_API_KEY = '{massive_key}';
           ?>
           """
-          with open('live-monitor/api/db_config.php', 'w') as f:
+          target = 'live-monitor/api/db_config.php'
+          tmp = target + '.tmp'
+          with open(tmp, 'w') as f:
               f.write(config)
+          os.rename(tmp, target)
           print("50webs db_config.php written")
           PYEOF
           echo "=== Deploying to findtorontoevents.ca (50webs) ==="
