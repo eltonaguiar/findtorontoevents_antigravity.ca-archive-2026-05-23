@@ -176,3 +176,31 @@ Last confirmed CI Tests run: **PR #1292** (merged 2026-05-21T19:15Z) — `test (
 **Status change vs 04:00 UTC:** GREEN → GREEN (verdict unchanged). Changes since 04:00Z: PR #1308 merged (04:11Z); PR #1309 opened (04:18Z) with 3/3 security ✅ (FINDING-67 new, COMMODITY 7d PF=0.246 CRITICAL, FINDING-66 `luxalgo_confluence` continuing watch); ~10 additional `[skip ci]` bot commits to main (04:32Z–05:13Z). No new CI Tests triggered; chronic workflow list unchanged at none. **Verdict stable — file written, no commit.**
 
 ---
+
+## 06:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** 5 success, 0 failure, 0 in_progress (path-gated; no new CI-triggering commits since 05:00Z; last confirmed run was PR #1292 at 18:26–18:39Z 2026-05-21 — all 6 jobs green). All recent main commits (05:13Z–06:15Z 2026-05-22) are bot `[skip ci]` pushes: scheduled pick check (06:09Z), Dashboard pick trader (06:11Z), Auto-update prediction quality metrics (06:11Z), audit 05Z PR #1310 merge (06:12Z), mega mutation tracker (06:13Z), Signal recorder update (06:15Z), System F Claws of Doom (06:15Z), Crypto Smart Picks (06:15Z). No CI-path code changes landed on main.
+
+**Chronic workflows:** none — bot workflow cadence unchanged from 05:00Z baseline. All bot systems continue committing to main at normal frequency (15+ commits in the 05:13–06:15Z window). No workflow shows ≥4 cancellations in 15 runs with 0 successes.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1299 | chore(loop): LOOP_COMPLETE — all 2026-04-30 queue items done | Not triggered (docs-only) | ✅ 3/3 (scan ✅, Gitleaks ✅, Grep-DB ✅ — 20:19–20:22Z 2026-05-21) | HOLD — `mergeable_state=dirty` (conflict); author rebase required |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, 11:29Z 2026-05-21) | ✅ 4/4 | **CLOSE** — superseded by PR #1292 (merged 2026-05-21T19:15Z); stale failure predates the #1296 fix |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only) | ✅ 3/3 (04:40–04:43Z 2026-05-21) | DRAFT — hold for operator undraft |
+
+**Open PRs RED:** none — no active PR has a current non-stale CI Tests failure on a live code branch. PR #1287's failure remains a stale pre-fix run predating PR #1296 (merged 18:13Z 2026-05-21).
+
+**Action required:** none for CI health.
+- **Optional cleanup:** close PR #1287 — superseded by #1292; removes a misleading red CI signal from the queue.
+- PR #1299 author should rebase to resolve merge conflict before merge.
+- FINDING-59: `futures_momentum` at n=17 (3 trades from n=20 kill gate), `cftc_cot_commercial_signal` at n=16 — Axis-1 mutation prep recommended per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`.
+- FINDING-67: `crypto_mtf_ema_slope_alignment_v1` n=21, WR=47.6%, PF=0.626 — continuing watch; requires 3-AI consensus gate per issue #686.
+
+**Status change vs 05:00 UTC:** GREEN → GREEN (verdict unchanged). Changes since 05:00Z: PR #1309 merged; PR #1310 (audit 05Z) opened and merged at 06:12Z; ~12 additional `[skip ci]` bot commits to main (05:13Z–06:15Z). No new CI Tests triggered; chronic workflow list unchanged at none. **Verdict stable — file written, no commit.**
+
+---
