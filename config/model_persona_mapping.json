@@ -54,7 +54,7 @@
     },
     "cursor_agent": {
       "provider": "Cursor (Anthropic)",
-      "api_type": "openai_compat",
+      "api_type": "anthropic",
       "api_key_env": "ANTHROPIC_API_KEY",
       "model_name": "claude-sonnet-4-20250514",
       "endpoint": "https://api.anthropic.com/v1/messages",
@@ -110,10 +110,10 @@
     },
     "gemini_25_pro": {
       "provider": "Google",
-      "api_type": "google",
+      "api_type": "openai_compat",
       "api_key_env": "GOOGLE_AI_API_KEY",
       "model_name": "gemini-2.5-pro-exp-03-25",
-      "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro-exp-03-25:generateContent",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       "assignments": {
         "CRYPTO": ["onchain_analytics"],
         "EQUITY": ["earnings_momentum"],
@@ -122,7 +122,7 @@
     },
     "mistral_large": {
       "provider": "Mistral",
-      "api_type": "mistral",
+      "api_type": "openai_compat",
       "api_key_env": "MISTRAL_API_KEY",
       "model_name": "mistral-large-2411",
       "endpoint": "https://api.mistral.ai/v1/chat/completions",

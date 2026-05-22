@@ -61,31 +61,31 @@ jobs:
       - name: Verify output was produced
         run: |
           python3 -c "
-import json, os, sys
+          import json, os, sys
 
-# Check leaderboard exists (may not if leaderboard step continue-on-error'd)
-lb_path = 'audit_dashboard/data/ai_tournament_leaderboard.json'
-if os.path.exists(lb_path):
-    lb = json.load(open(lb_path))
-    gen_at = lb.get('generated_at', '')
-    models = lb.get('models', [])
-    print(f'Leaderboard: generated_at={gen_at}, models={len(models)}')
-else:
-    print('::warning title=ai-tournament-leaderboard::Leaderboard file not found — leaderboard step may have failed')
+          # Check leaderboard exists (may not if leaderboard step continue-on-error'd)
+          lb_path = 'audit_dashboard/data/ai_tournament_leaderboard.json'
+          if os.path.exists(lb_path):
+              lb = json.load(open(lb_path))
+              gen_at = lb.get('generated_at', '')
+              models = lb.get('models', [])
+              print(f'Leaderboard: generated_at={gen_at}, models={len(models)}')
+          else:
+              print('::warning title=ai-tournament-leaderboard::Leaderboard file not found — leaderboard step may have failed')
 
-# Check latest picks exists (may be empty — that's OK, just warn)
-picks_path = 'audit_dashboard/data/ai_tournament_picks_latest.json'
-if os.path.exists(picks_path):
-    picks = json.load(open(picks_path))
-    open_count = sum(1 for p in picks if p.get(\"status\")==\"OPEN\")
-    resolved = [p for p in picks if p.get(\"status\")!=\"OPEN\"]
-    wins = sum(1 for p in resolved if p.get(\"pnl_pct\",0) > 0)
-    print(f'Latest picks: {len(picks)} total, {open_count} open, {len(resolved)} resolved, {wins} wins')
-    if len(picks) == 0:
-        print('::warning title=ai-tournament-picks::No picks found — may need pipeline to run first')
-else:
-    print('::warning title=ai-tournament-picks::No latest picks file — may need pipeline to run first')
-"
+          # Check latest picks exists (may be empty — that's OK, just warn)
+          picks_path = 'audit_dashboard/data/ai_tournament_picks_latest.json'
+          if os.path.exists(picks_path):
+              picks = json.load(open(picks_path))
+              open_count = sum(1 for p in picks if p.get(\"status\")==\"OPEN\")
+              resolved = [p for p in picks if p.get(\"status\")!=\"OPEN\"]
+              wins = sum(1 for p in resolved if p.get(\"pnl_pct\",0) > 0)
+              print(f'Latest picks: {len(picks)} total, {open_count} open, {len(resolved)} resolved, {wins} wins')
+              if len(picks) == 0:
+                  print('::warning title=ai-tournament-picks::No picks found — may need pipeline to run first')
+          else:
+              print('::warning title=ai-tournament-picks::No latest picks file — may need pipeline to run first')
+          "
 
       - name: Commit results
         run: |
