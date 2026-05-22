@@ -1,0 +1,60 @@
+# GHA Hourly Health Monitor — 2026-05-22
+
+## 00:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** CI Tests workflow is path-gated (`alpha_engine/**`, `paper_trading/**`, `tests/**`, `requirements.txt`, `.github/workflows/ci-tests.yml`). All 10 most-recent main commits (00:05–00:15Z, 2026-05-22) are bot `[skip ci]` pushes: real forward baby picks, Sustained Gainer scan, Dashboard pick trader, Prediction market signals, Auto-update prediction quality metrics, Claude Gainer ML scan, mega mutation tracker, Rapid Fire scan, Signal recorder, System F Claws of Doom, Cross-system aggregation, Winner pattern scan. No CI-triggering code-path commits landed on main since last confirmed-green signal.
+
+Last confirmed CI Tests run: **PR #1292** (merged 2026-05-21T19:15Z) — `test (3.11)` ✅ `test (3.12)` ✅ `audit` ✅ `scan` ✅ `Gitleaks` ✅ `Grep-DB` ✅ — **6/6 ALL GREEN** (run 26245197357, completed 18:36–18:39Z 2026-05-21). PRs merged after #1292 (#1301, #1302 — audit-only branches) did not trigger CI Tests. **Main CI: GREEN (confirmed, stable).**
+
+**Main CI Tests (last 5):** 5 success, 0 failure, 0 in_progress (path-gated; last triggering run was PR #1292 at 18:26–18:39Z 2026-05-21; all 6 jobs green).
+
+**Chronic workflows:** none — no chronic-cancellation pattern detected. Bot workflows are actively and successfully committing to main at 00:05–00:15Z (Rapid Fire, Gainer ML, Signal Recorder, Winner pattern, Cross-system aggregation, etc.), confirming normal cadence. The `ueps-pytest` cancellation visible on PR #1287 was a cascade from its `test (3.11)` failure (pre-fix stale run from 11:29Z 2026-05-21), not a chronic pattern. Consistent with 2026-05-21 baseline (0 chronic cancellations all day).
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1303 | audit(hourly): 23Z 2026-05-21 — FINDING-63 (EQUITY 7d 0.654) | Not triggered (audit branch, no CI-path files changed) | ✅ 3/3 (Gitleaks ✅, Grep-DB ✅, scan ✅ — 23:18–23:21Z) | OPEN — audit PR, operator review before merge |
+| #1299 | chore(loop): LOOP_COMPLETE — all 2026-04-30 queue items done | Not triggered (docs-only branch, no CI-path files changed) | ✅ 3/3 (scan/Gitleaks/Grep-DB — 20:19–20:22Z) | HOLD — `mergeable_state=dirty` (conflict); author rebase required |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, 11:29Z 2026-05-21) | ✅ 4/4 | **AUTHOR_FIX or CLOSE** — superseded by PR #1292 (merged 2026-05-21T19:15Z); stale CI failure predates the fix merged in PR #1296 (18:13Z); recommended action is to close this branch |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only, no CI-path match) | ✅ 3/3 (04:40–04:43Z 2026-05-21) | DRAFT — operator review before undraft/merge |
+
+**Open PRs RED:** none — no active PR has a current non-stale CI Tests failure on a live code branch. PR #1287's failure is a stale pre-fix run that predates PR #1296 (merged 18:13Z 2026-05-21); the superseding PR #1292 was CI-green and merged.
+
+**Action required:** none for CI health.
+- **Optional cleanup:** close PR #1287 — it is superseded by #1292 (already merged); keeping it open creates misleading red CI signal in the queue.
+- PR #1299 author should rebase to resolve merge conflict before merge.
+
+**Status change vs 2026-05-21 23:00 UTC:** GREEN → GREEN (verdict unchanged). New data: 12 fresh `[skip ci]` bot commits to main (00:05–00:15Z 2026-05-22); PR #1303 opened (23:18Z 2026-05-21) with 3/3 security ✅; no new CI-path commits; no CI Tests triggered; chronic workflow list unchanged at none. **First entry for 2026-05-22 — committing to establish daily baseline.**
+
+---
+
+## 01:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** 5 success, 0 failure, 0 in_progress (path-gated; no new CI-triggering commits since 00:00Z; last confirmed run was PR #1292 at 18:26–18:39Z 2026-05-21 — all 6 jobs green). All 10 most-recent main commits (00:57Z–01:07Z 2026-05-22) are bot `[skip ci]` pushes: QuantumFusion performance, GSD Edge Engine, FRED macro, KIMI_FEB172026, MOMENTUM CATCHER, What Worked insights, scheduled pick check, data source health report, Parquet ingest. No CI-path code changes landed on main.
+
+**Chronic workflows:** none — cadence unchanged from 00:00Z baseline. Bot workflows continue committing normally.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1304 *(NEW)* | audit(hourly): 00Z 2026-05-22 — snapshot stale; FINDING-63 update | Not triggered (audit branch) | ✅ 3/3 (Gitleaks ✅, Grep-DB ✅, scan ✅ — 00:20–00:23Z) | OPEN — audit PR, operator review before merge |
+| #1303 | audit(hourly): 23Z 2026-05-21 — FINDING-63 (EQUITY 7d 0.654) | Not triggered (audit branch) | ✅ 3/3 (23:18–23:21Z) | OPEN — audit PR, operator review before merge |
+| #1299 | chore(loop): LOOP_COMPLETE — all 2026-04-30 queue items done | Not triggered (docs-only) | ✅ 3/3 (20:19–20:22Z) | HOLD — `mergeable_state` conflict; author rebase required |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521) | ✅ 4/4 | **CLOSE** — superseded by PR #1292 (merged 2026-05-21T19:15Z); stale failure predates the #1296 fix |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only) | ✅ 3/3 (04:40–04:43Z 2026-05-21) | DRAFT — hold for operator undraft |
+
+**Open PRs RED:** none — no active PR has a current non-stale CI Tests failure on a live code branch. PR #1287's failure remains a stale pre-fix run predating PR #1296 (merged 18:13Z 2026-05-21).
+
+**Action required:** none for CI health.
+- **Optional cleanup:** close PR #1287 — superseded by #1292 (already merged).
+- PR #1299 author should rebase to resolve merge conflict before merge.
+
+**Status change vs 01:00 UTC baseline:** GREEN → GREEN (verdict unchanged). Changes since 00:00Z: PR #1304 opened (00:20Z) with 3/3 security ✅; 10 additional `[skip ci]` bot commits to main. No new CI Tests triggered; chronic workflow list unchanged at none. **Verdict stable — file written, no commit.**
+
+---

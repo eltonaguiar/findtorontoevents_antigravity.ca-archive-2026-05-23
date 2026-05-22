@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-05-21T21:54:52.203703+00:00",
+    "timestamp": "2026-05-22T00:47:40.959333+00:00",
     "total_mutations": 18,
     "total_picks": 1,
     "mutations_triggered": 1,
@@ -11,31 +11,32 @@
   },
   "picks": [
     {
-      "strategy": "gainer_momentum_streak_mut",
-      "symbol": "BTCUSDT",
+      "strategy": "justin_moderate_mut",
+      "symbol": "NEARUSDT",
       "signal_type": "BUY",
-      "entry_price": 77717.62,
-      "take_profit": 78310.45,
-      "stop_loss": 77322.4,
-      "confidence": 0.6206,
-      "risk_reward": 1.5,
-      "reason": "Gainer momentum streak: 3 consecutive green bars, RSI=54.1, volume accelerating \u2014 early pump phase",
-      "timestamp": "2026-05-21T21:54:52.103177+00:00",
+      "entry_price": 1.963,
+      "take_profit": 2.0782,
+      "stop_loss": 1.6945,
+      "confidence": 0.5581,
+      "risk_reward": 0.43,
+      "reason": "Justin moderate: 20-bar breakout, vol=1.18x, RSI=73.3, range=15.50%, ATR_mult=2.5",
+      "timestamp": "2026-05-22T00:47:40.955983+00:00",
       "category": "crypto",
       "trust_tier": "SANDBOX",
       "trust_weight": 0.3,
-      "parent_system": "claude_gainer",
-      "mutation_type": "aggressive",
-      "green_streak": 3,
-      "rsi_14": 54.1,
-      "timeframe": "1h"
+      "parent_system": "justin_breakout_volume_v2",
+      "mutation_type": "moderate",
+      "volume_ratio": 1.18,
+      "rsi_14": 73.3,
+      "range_pct": 0.155,
+      "timeframe": "4h"
     }
   ],
   "mutations_triggered": [
     {
-      "strategy": "gainer_momentum_streak_mut",
-      "parent": "claude_gainer",
-      "mutation": "aggressive",
+      "strategy": "justin_moderate_mut",
+      "parent": "justin_breakout_volume_v2",
+      "mutation": "moderate",
       "picks": 1
     }
   ],
@@ -49,12 +50,12 @@
     "kimi_drought_adaptive_mut",
     "gainer_compression_relaxed_mut",
     "gainer_obv_divergence_mut",
+    "gainer_momentum_streak_mut",
     "battleground_ml_relaxed_mut",
     "battleground_rsi_no_regime_mut",
     "battleground_vwap_1h_mut",
     "battleground_contrarian_sell_mut",
     "justin_conservative_mut",
-    "justin_moderate_mut",
     "justin_aggressive_mut",
     "justin_scalper_mut"
   ]
