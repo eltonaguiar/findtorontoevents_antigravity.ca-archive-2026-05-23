@@ -1,26 +1,26 @@
 {
-  "generated_at": "2026-05-22T20:41:47.288724+00:00",
+  "generated_at": "2026-05-22T21:33:59.113188+00:00",
   "metrics": {
-    "total_non_crypto": 42,
-    "flagged_count": 4,
-    "pass_count": 41,
-    "pass_rate": 97.6,
-    "avg_confidence": 0.669,
+    "total_non_crypto": 45,
+    "flagged_count": 6,
+    "pass_count": 43,
+    "pass_rate": 95.6,
+    "avg_confidence": 0.666,
     "avg_risk_reward": 1.61,
     "direction_balance": {
       "long": 19,
-      "short": 18,
-      "ratio": "19L/18S",
-      "pct_long": 45.2
+      "short": 20,
+      "ratio": "19L/20S",
+      "pct_long": 42.2
     },
     "freshness_hours": 0.0,
     "coverage": {
       "etf": 3,
       "futures": 1,
-      "forex": 12,
       "commodity": 15,
-      "bond": 4,
-      "equity": 7
+      "bond": 5,
+      "equity": 8,
+      "forex": 13
     }
   },
   "flagged_picks": [
@@ -60,11 +60,32 @@
       "id": "unknown",
       "symbol": "TLT",
       "category": "bond",
+      "strategy": "bond_yield_momentum",
+      "direction": "?",
+      "issues": [
+        "LONG but TP (82.4969) <= entry (84.255)",
+        "LONG but SL (85.0989) >= entry (84.255)"
+      ]
+    },
+    {
+      "id": "unknown",
+      "symbol": "TLT",
+      "category": "bond",
       "strategy": "bond_yield_curve_slope",
       "direction": "?",
       "issues": [
         "LONG but TP (82.8241) <= entry (84.2399)",
         "LONG but SL (84.9478) >= entry (84.2399)"
+      ]
+    },
+    {
+      "id": "multi_asset_stocks_rsi2_pullback::NVDA::2026-05-22_1940",
+      "symbol": "NVDA",
+      "category": "equity",
+      "strategy": "stocks_rsi2_pullback",
+      "direction": "LONG",
+      "issues": [
+        "confidence 0.00 < 0.50 minimum"
       ]
     }
   ],
@@ -96,7 +117,7 @@
   },
   "multi_asset_mirror": {
     "path": "/home/runner/work/findtorontoevents_antigravity.ca/findtorontoevents_antigravity.ca/multi_asset/data/active_picks.json",
-    "total_picks": 29,
+    "total_picks": 30,
     "commodity_class_count": 15
   }
 }
