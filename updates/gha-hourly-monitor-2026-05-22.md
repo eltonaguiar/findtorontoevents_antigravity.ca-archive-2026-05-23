@@ -147,3 +147,32 @@ Last confirmed CI Tests run: **PR #1292** (merged 2026-05-21T19:15Z) — `test (
 **Status change vs 03:00 UTC:** GREEN → GREEN (verdict unchanged). Changes since 03:00Z: PRs #1307 and #1306 merged (03:15–03:16Z); PR #1308 opened (03:23Z) with 3/3 security ✅ (EQUITY recovery +0.470 7d PF, FINDING-66 `luxalgo_confluence` newly crossing n=20 gate); ~8 additional `[skip ci]` bot commits to main (03:47Z–04:07Z). No new CI Tests triggered; chronic workflow list unchanged at none. **Verdict stable — file written, no commit.**
 
 ---
+
+## 05:00 UTC
+
+**Verdict:** GREEN
+
+**Main CI Tests (last 5):** 5 success, 0 failure, 0 in_progress (path-gated; no new CI-triggering commits since 04:00Z; last confirmed run was PR #1292 at 18:26–18:39Z 2026-05-21 — all 6 jobs green). All recent main commits (04:32Z–05:13Z 2026-05-22) are bot `[skip ci]` pushes: Daily update (04:32Z), Copy trader intelligence scan (04:50Z), DNA picks update (04:53Z), actions failure guardian (04:54Z), Signal Engine scan 0 active picks (04:55Z), consensus outcomes (04:55Z), GSD Edge Engine auto-update (04:56Z), Scanner data update (04:57Z), Gainer scan (05:06Z), scheduled pick check (05:13Z). No CI-path code changes landed on main.
+
+**Chronic workflows:** none — bot workflow cadence unchanged from 04:00Z baseline. All bot systems continue committing to main at normal frequency. Security checks (Gitleaks, Grep-DB, scan) consistently succeed across all sampled runs. No workflow shows ≥4 cancellations in 15 runs with 0 successes.
+
+**Open PRs CI snapshot:**
+
+| PR | Title | CI Tests | Security | Recommended action |
+|---|---|---|---|---|
+| #1309 *(NEW)* | audit(hourly): 04Z 2026-05-22 — FINDING-67 new; COMMODITY critical; #1308 merged | Not triggered (audit branch) | ✅ 3/3 (scan ✅, Gitleaks ✅, Grep-DB ✅ — 04:19–04:22Z) | OPEN — audit PR, operator review before merge |
+| #1299 | chore(loop): LOOP_COMPLETE — all 2026-04-30 queue items done | Not triggered (docs-only) | ✅ 3/3 (20:19–20:22Z 2026-05-21) | HOLD — `mergeable_state=dirty` (conflict); author rebase required |
+| #1287 | feat(b10): UEPS KPI panel — sidecar unrealized PnL (Path B) | `test (3.11)` ❌ FAILURE / `test (3.12)` ❌ CANCELLED (stale run 26223207521, 11:29Z 2026-05-21) | ✅ 4/4 | **CLOSE** — superseded by PR #1292 (merged 2026-05-21T19:15Z); stale failure predates the #1296 fix |
+| #1279 (DRAFT) | docs: correct reliable local tests info in AGENTS.md | Not triggered (docs-only) | ✅ 3/3 (04:40–04:43Z 2026-05-21) | DRAFT — hold for operator undraft |
+
+**Open PRs RED:** none — no active PR has a current non-stale CI Tests failure on a live code branch. PR #1287's failure remains a stale pre-fix run predating PR #1296 (merged 18:13Z 2026-05-21).
+
+**Action required:** none for CI health.
+- **Optional cleanup:** close PR #1287 — superseded by #1292; keeps a misleading red CI signal out of the queue.
+- PR #1299 author should rebase to resolve merge conflict before merge.
+- FINDING-59: `futures_momentum` at n=17 (3 trades from n=20 kill gate), `cftc_cot_commercial_signal` at n=16 — Axis-1 mutation prep recommended per `docs/MUTATION_THREE_AXIS_PROTOCOL.md`.
+- FINDING-67: `crypto_mtf_ema_slope_alignment_v1` n=21, WR=47.6%, PF=0.626 — newly flagged; above 0.5 kill floor, requires 3-AI consensus gate (issue #686).
+
+**Status change vs 04:00 UTC:** GREEN → GREEN (verdict unchanged). Changes since 04:00Z: PR #1308 merged (04:11Z); PR #1309 opened (04:18Z) with 3/3 security ✅ (FINDING-67 new, COMMODITY 7d PF=0.246 CRITICAL, FINDING-66 `luxalgo_confluence` continuing watch); ~10 additional `[skip ci]` bot commits to main (04:32Z–05:13Z). No new CI Tests triggered; chronic workflow list unchanged at none. **Verdict stable — file written, no commit.**
+
+---
