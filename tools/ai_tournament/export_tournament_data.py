@@ -161,7 +161,8 @@ def main() -> None:
     cur.execute("""SELECT model_id, persona_id, asset_class, philosophy,
                           timeframe_pref, entry_conditions, tp_methodology,
                           sl_methodology, exit_triggers, position_sizing,
-                          max_risk_per_trade, preferred_markets FROM tournament_gameplans""")
+                          max_risk_per_trade, preferred_markets, asset_class_notes
+                   FROM tournament_gameplans""")
     gameplans = []
     for r in cur.fetchall():
         op = original(r["persona_id"] or "")
@@ -179,6 +180,7 @@ def main() -> None:
             "position_sizing": r["position_sizing"] or "",
             "max_risk_per_trade": r["max_risk_per_trade"] or "",
             "preferred_markets": parse_list(r["preferred_markets"]),
+            "asset_class_notes": r["asset_class_notes"] or "",
         })
     (OUTDIR / "tournament_gameplans.json").write_text(json.dumps(
         {"generated_at": generated, "n_gameplans": len(gameplans),

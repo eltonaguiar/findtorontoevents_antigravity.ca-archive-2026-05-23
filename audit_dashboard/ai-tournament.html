@@ -266,6 +266,7 @@ function renderGameplans(mid){
         <span class="small">persona: <b>${esc(g.persona_name)}</b> · ${esc(g.timeframe_pref||'')}</span>
       </div>
       <div class="why"><b>Philosophy:</b> ${esc(g.philosophy||'—')}</div>
+      ${g.asset_class_notes?`<div class="crit"><b>${esc(g.asset_class)} notes:</b> ${esc(g.asset_class_notes)}</div>`:''}
       ${g.entry_conditions.length?`<div class="crit"><b>Entry criteria:</b> ${g.entry_conditions.map(esc).join(' · ')}</div>`:''}
       ${g.exit_triggers.length?`<div class="crit"><b>Exit triggers:</b> ${g.exit_triggers.map(esc).join(' · ')}</div>`:''}
       <div class="crit"><b>TP:</b> ${esc(g.tp_methodology||'—')} &nbsp; <b>SL:</b> ${esc(g.sl_methodology||'—')}</div>
