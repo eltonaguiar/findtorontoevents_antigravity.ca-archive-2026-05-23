@@ -231,6 +231,35 @@ def main() -> None:
          "n_personas": len(roster), "personas": roster}, indent=1))
     print(f"tournament_personas.json: {len(roster)} personas")
 
+    # ---- winner patterns ----
+    cur.execute("""SELECT pattern_name, pattern_type, description, observed_wr,
+                          sample_size, confidence_score, model_ids, persona_ids,
+                          asset_classes, first_observed, last_observed
+                   FROM tournament_winner_patterns ORDER BY confidence_score DESC, sample_size DESC""")
+    patterns = []
+    for r in cur.fetchall():
+        patterns.append({
+            "pattern_name": r["pattern_name"],
+            "pattern_type": r["pattern_type"],
+            "description": r["description"] or "",
+            "observed_wr": jsafe(r["observed_wr"]),
+            "sample_size": int(r["sample_size"] or 0),
+            "confidence_score": jsafe(r["confidence_score"]),
+            "model_ids": parse_list(r["model_ids"]),
+            "persona_ids": parse_list(r["persona_ids"]),
+            "asset_classes": parse_list(r["asset_classes"]),
+            "first_observed": jsafe(r["first_observed"]),
+            "last_observed": jsafe(r["last_observed"]),
+        })
+    (OUTDIR / "tournament_winner_patterns.json").write_text(json.dumps(
+        {"generated_at": generated, "n_patterns": len(patterns),
+         "caveat": ("Patterns flagged by the tournament's pattern-derivation pass over the "
+                    "synthetic-seed pool. Sample sizes and confidence_score vary widely — "
+                    "tiny-n patterns are research signal, not evidence. Read the n and "
+                    "confidence columns before reading the WR."),
+         "patterns": patterns}, indent=1))
+    print(f"tournament_winner_patterns.json: {len(patterns)} patterns")
+
     conn.close()
     print("export complete.")
 

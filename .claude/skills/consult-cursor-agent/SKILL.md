@@ -7,7 +7,10 @@ Query Cursor Agent for a second opinion, non-interactively.
 ## When to use
 User asks "ask cursor-agent" / "/consult-cursor-agent" / second opinion from Cursor Agent.
 ## The one command that works
-`powershell -NoProfile -Command 'Set-Location $env:TEMP; agent -p "PROMPT" --output-format json --trust --yolo'`
+**Windows:** `powershell -NoProfile -Command 'Set-Location $env:TEMP; agent -p "PROMPT" --output-format json --trust --yolo'`
+
+**Linux (verified 2026-05-22):** `cd /tmp && cursor-agent -p "PROMPT" --output-format json --trust --yolo`
+— the Linux binary is `cursor-agent` (the `agent` alias may not be on PATH).
 
 Output is one JSON object; the answer is the **`.result`** field
 (`{"type":"result","subtype":"success","result":"...","usage":{...}}`).

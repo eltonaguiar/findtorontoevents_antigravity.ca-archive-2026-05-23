@@ -7,7 +7,10 @@ Query kilo for a second opinion, non-interactively.
 ## When to use
 User asks "ask kilo" / "/consult-kilo" / second opinion from Kilo.
 ## The one command that works
-`powershell -NoProfile -Command 'Set-Location $env:TEMP; kilo run "PROMPT"'`
+**Windows:** `powershell -NoProfile -Command 'Set-Location $env:TEMP; kilo run "PROMPT"'`
+
+**Linux (verified 2026-05-22):** `cd /tmp && kilocode run --model "kilo/nvidia/nemotron-3-super-120b-a12b:free" "PROMPT"`
+— on Linux the binary is `kilocode` (not `kilo`); the `:free` Nemotron model suffix runs quota-free.
 
 The model's reply is printed directly to stdout as plain text. The entire
 trimmed stdout is the answer.
