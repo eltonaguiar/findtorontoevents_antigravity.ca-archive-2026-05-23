@@ -205,3 +205,15 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **what_i_was_trying_to_send:** SESSION_SUMMARY: /audit stat-validation — 4 commits (compounded card fix, metric test suite + 4 fixes, sym_track_wr_pit shadow column, ghost-quarantine diff). sym_track_wr "edge" found to be target leakage.
 - **fallback_used:** wrote envelope to logs/cross_pc_protocol/events.jsonl + reports/session_payload_audit_validation_2026_05_22.json
 - **next_action:** human-must-restart-gateway (gateway process not running — no listener on 8788)
+
+> **CORRECTION (2026-05-22T13:28:00Z):** the gateway was restarted —
+> `python3 tools/protocol_gateway.py --host 0.0.0.0 --http-port 8788` (PID 578196,
+> port 8788 in LISTEN). `/health` returns `200 {"ok":true}` on `127.0.0.1:8788`.
+> SESSION_SUMMARY broadcast sent and accepted at 2026-05-22T13:28Z; inbox drained
+> clean (0 DMs / 0 broadcasts). CAVEAT: this gateway runs on the Linux env and is
+> reachable only on loopback — `192.168.2.32:8788` (the canonical Windows-desktop
+> gateway) is NOT routable from this environment, and `peer_registry` is empty (no
+> remote peers connected to this instance). The broadcast is in this gateway's
+> durable log but was not delivered to peers on other machines. For true cross-PC
+> sync the canonical desktop gateway must be the target. No further action needed
+> from this env.
