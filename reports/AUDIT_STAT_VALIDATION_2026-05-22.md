@@ -181,11 +181,18 @@ aggregates — it is already excluded. A `quality_gates.py` block (Option A) wou
 nothing on `/audit` and was therefore NOT shipped — the mandatory diff correctly
 prevented a no-op kill in the gate path. The cohort only inflates the raw
 `bt_backtest_trades` table and the `db_health` ghost-row *metric*. Residual, separate
-(non-dashboard-aggregate) work: (1) fix `db_health_check.py::check_ghost_rows` so the
-CRYPTO scan survives shared-host `/tmp` exhaustion (it currently crashes, so the 1.84M
-CRYPTO ghosts are never counted); (2) DB hygiene — the offline `meta_strategy`
-permutation backtester should stop dumping ~1.95M synthetic rows into the shared
-`bt_backtest_trades` table. Neither affects `/audit` headline numbers.
+(non-dashboard-aggregate) work:
+- **(1) Shipped** — `db_health_check.py::check_ghost_rows` now retries down a sample
+  ladder (`500K → 150K → 50K`) per asset class. The CRYPTO scan previously blew the
+  shared-host `/tmp` budget on the `GROUP BY` + `COUNT(DISTINCT)` temp table at 500K and
+  contributed 0; it now falls back to a smaller sample so the cohort is still counted
+  (ghost cohorts are dense enough to detect at 50K). The effective sample per class is
+  reported in `per_class_sample`.
+- **(2) Open** — DB hygiene: the offline `meta_strategy` permutation backtester should
+  stop dumping ~1.95M synthetic rows into the shared `bt_backtest_trades` table. This is
+  an operational cleanup on the `meta_strategy` subsystem, not a dashboard code change.
+
+Neither affects `/audit` headline numbers.
 
 ### Swarm-guided next steps (deferred items)
 A 2-engine swarm review (DeepSeek + xAI) advised the two remaining items NOT be done as quick patches:

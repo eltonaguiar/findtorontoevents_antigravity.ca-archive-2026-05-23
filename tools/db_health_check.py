@@ -151,38 +151,56 @@ def check_ghost_rows() -> dict:
                "PENNY_STOCK", "COMMODITY", "UNKNOWN"]
     cohorts = []
     per_class_errors = {}
-    # Per-class LIMIT subquery (freebuff pattern) — caps GROUP BY tmp size to
-    # 500K rows per class, fits shared-host /tmp budget. Trades full coverage
-    # for working query; misses ghosts that hit only beyond 500K-row sample.
-    SAMPLE_PER_CLASS = 500000
+    # Per-class LIMIT subquery (freebuff pattern) — caps GROUP BY tmp size per
+    # class. 2026-05-22 P1 fix: heavy classes (CRYPTO ~1.8M rows) blow the
+    # shared-host /tmp budget on the GROUP BY + COUNT(DISTINCT) temp table at
+    # 500K, so CRYPTO silently contributed 0 ghosts (errno 28 / lost
+    # connection). Retry down a sample ladder so the class still gets a
+    # (smaller-sampled) count instead of vanishing from the metric. Ghost
+    # cohorts are dense enough that a 50K sample still detects them.
+    SAMPLE_LADDER = [500000, 150000, 50000]
+    per_class_sample = {}
     for ac in classes:
-        try:
-            c, cur = _conn()
-            cur.execute("""
-                SELECT strategy, symbol, direction, ROUND(pnl_pct, 4) AS pnl,
-                       COUNT(*) AS n, COUNT(DISTINCT entry_price) AS distinct_entries
-                FROM (
-                    SELECT strategy, symbol, direction, pnl_pct, entry_price
-                    FROM bt_backtest_trades USE INDEX (idx_bt_asset)
-                    WHERE asset_class = %s AND pnl_pct IS NOT NULL
-                    LIMIT %s
-                ) t
-                GROUP BY strategy, symbol, direction, ROUND(pnl_pct, 4)
-                HAVING COUNT(*) > 1000 AND COUNT(DISTINCT entry_price) < 5
-                ORDER BY n DESC LIMIT 10
-            """, (ac, SAMPLE_PER_CLASS))
-            for r in cur.fetchall():
-                cohorts.append({
-                    "asset_class": ac, "strategy": r[0], "symbol": r[1],
-                    "direction": r[2],
-                    "pnl_pct": float(r[3]) if r[3] is not None else None,
-                    "n": int(r[4]), "distinct_entries": int(r[5]),
-                })
-            c.close()
-        except Exception as e:
-            per_class_errors[ac] = f"{type(e).__name__}: {e}"
-            try: c.close()
-            except Exception: pass
+        last_err = None
+        for sample in SAMPLE_LADDER:
+            c = None
+            try:
+                c, cur = _conn()
+                cur.execute("""
+                    SELECT strategy, symbol, direction, ROUND(pnl_pct, 4) AS pnl,
+                           COUNT(*) AS n, COUNT(DISTINCT entry_price) AS distinct_entries
+                    FROM (
+                        SELECT strategy, symbol, direction, pnl_pct, entry_price
+                        FROM bt_backtest_trades USE INDEX (idx_bt_asset)
+                        WHERE asset_class = %s AND pnl_pct IS NOT NULL
+                        LIMIT %s
+                    ) t
+                    GROUP BY strategy, symbol, direction, ROUND(pnl_pct, 4)
+                    HAVING COUNT(*) > 1000 AND COUNT(DISTINCT entry_price) < 5
+                    ORDER BY n DESC LIMIT 10
+                """, (ac, sample))
+                rows = cur.fetchall()
+                c.close()
+                for r in rows:
+                    cohorts.append({
+                        "asset_class": ac, "strategy": r[0], "symbol": r[1],
+                        "direction": r[2],
+                        "pnl_pct": float(r[3]) if r[3] is not None else None,
+                        "n": int(r[4]), "distinct_entries": int(r[5]),
+                        "sampled_at": sample,
+                    })
+                per_class_sample[ac] = sample
+                last_err = None
+                break  # this sample size worked — stop laddering down
+            except Exception as e:
+                last_err = f"{type(e).__name__}: {e}"
+                try:
+                    if c is not None:
+                        c.close()
+                except Exception:
+                    pass
+        if last_err:
+            per_class_errors[ac] = last_err
     cohorts.sort(key=lambda x: x["n"], reverse=True)
     total_ghosts = sum(c_["n"] for c_ in cohorts)
     return {
@@ -190,6 +208,7 @@ def check_ghost_rows() -> dict:
         "cohort_count": len(cohorts),
         "top_cohorts": cohorts[:15],
         "per_class_errors": per_class_errors,
+        "per_class_sample": per_class_sample,
         "tier": "green" if total_ghosts < 1000 else "yellow" if total_ghosts < 100000 else "red",
         "threshold_pass": total_ghosts < 100000,
     }
