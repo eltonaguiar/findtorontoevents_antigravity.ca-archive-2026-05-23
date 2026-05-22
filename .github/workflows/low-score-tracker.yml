@@ -32,6 +32,12 @@ jobs:
       - name: Install dependencies
         run: python -m pip install numpy pandas requests
 
+      - name: Fetch dashboard payload (FTP — file is gitignored, regenerated hourly)
+        run: |
+          mkdir -p audit_trail/data
+          curl -fsS --max-time 180 "https://findtorontoevents.ca/audit/data/dashboard_payload.json" \
+            -o audit_trail/data/dashboard_payload.json || echo "::warning::dashboard_payload.json fetch failed — downstream step may degrade"
+
       - name: Run low-score tracker
         run: python -m alpha_engine.low_score_tracker
 

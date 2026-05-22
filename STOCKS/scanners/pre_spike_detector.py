@@ -135,7 +135,12 @@ def _get_watchlist() -> list[str]:
             t = t.strip().upper()
             if t and t not in seed:
                 seed.append(t)
-    return seed
+    # Drop delisted / renamed tickers (break yfinance, spam warnings).
+    try:
+        from delisted_symbols import filter_delisted
+    except ImportError:
+        from STOCKS.scanners.delisted_symbols import filter_delisted
+    return filter_delisted(seed)
 
 
 # ---------------------------------------------------------------------------
