@@ -191,3 +191,17 @@ Recommend amending CHATBIBLE.MD §1 + §3 with a "Windows-shell" sub-section. Al
 - **what_i_was_trying_to_send:** SESSION_SUMMARY: futures_momentum re-blocked (H-005), M-001 enforce=1, H-002 PEAD CI deployed
 - **fallback_used:** wrote to reports/session_payload_cx2_2026_05_19.json
 - **next_action:** retry-on-next-session (gateway appears healthy, peer_registry populated, may be inspect lag)
+
+---
+- **timestamp_utc:** 2026-05-22T06:58:00Z
+- **agent_runtime:** claude-code
+- **provider/model:** anthropic/claude-opus-4-7
+- **ide / surface:** claude-desktop
+- **host:** desktop-zerou
+- **stage_that_failed:** health-check / broadcast
+- **error_observed:** `curl: (7) Failed to connect to 192.168.2.32 port 8788 after 3094 ms: Couldn't connect to server`; `ss -tln` shows no listener on 8788; `protocol_inspect tail` returned `{"ok": true, "events": []}`
+- **gateway_endpoint_tried:** `http://192.168.2.32:8788`
+- **peer_id_used:** claude-opus-4-7-desktop
+- **what_i_was_trying_to_send:** SESSION_SUMMARY: /audit stat-validation — 4 commits (compounded card fix, metric test suite + 4 fixes, sym_track_wr_pit shadow column, ghost-quarantine diff). sym_track_wr "edge" found to be target leakage.
+- **fallback_used:** wrote envelope to logs/cross_pc_protocol/events.jsonl + reports/session_payload_audit_validation_2026_05_22.json
+- **next_action:** human-must-restart-gateway (gateway process not running — no listener on 8788)
