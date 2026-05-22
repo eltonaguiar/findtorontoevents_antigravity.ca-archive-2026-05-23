@@ -4861,52 +4861,107 @@ def _compound_rolling_window(
     return round((prod - 1.0) * 100.0, 2)
 
 
+# Hard bounds for any annualized-return metric the dashboard emits. A
+# degenerate input must never be able to produce 9999 or astronomical CAGRs.
+_ANNUALIZED_FLOOR_PCT = -99.9
+_ANNUALIZED_CEIL_PCT = 999.9
+# Minimum data span / count required to annualize meaningfully.
+_ANNUALIZE_MIN_DAYS = 30
+_ANNUALIZE_MIN_TRADES = 2
+
+
+def _annualize_cagr(
+    final_equity: float,
+    initial_equity: float,
+    days_elapsed: float,
+) -> float | None:
+    """True geometric CAGR over an actual elapsed-time window.
+
+    CAGR = ((final_equity / initial_equity) ** (365.25 / days_elapsed) - 1) * 100
+
+    Returns None when inputs are too thin to annualize (< 30 days span) or
+    non-positive equities. The result is hard-clamped to
+    [_ANNUALIZED_FLOOR_PCT, _ANNUALIZED_CEIL_PCT] so a degenerate input can
+    never emit a 9999-style sentinel or an absurd value.
+    """
+    if days_elapsed is None or days_elapsed < _ANNUALIZE_MIN_DAYS:
+        return None
+    if initial_equity <= 0 or final_equity <= 0:
+        return None
+    try:
+        growth = final_equity / initial_equity
+        cagr = (growth ** (365.25 / days_elapsed) - 1.0) * 100.0
+    except (OverflowError, ValueError, ZeroDivisionError):
+        # Explosive input: clamp by sign rather than fabricate a number.
+        return _ANNUALIZED_CEIL_PCT if final_equity > initial_equity else _ANNUALIZED_FLOOR_PCT
+    if not math.isfinite(cagr):
+        return _ANNUALIZED_CEIL_PCT if final_equity > initial_equity else _ANNUALIZED_FLOOR_PCT
+    cagr = max(_ANNUALIZED_FLOOR_PCT, min(_ANNUALIZED_CEIL_PCT, cagr))
+    return round(cagr, 2)
+
+
 def _compound_per_day_geomean_annualized(
     picks: list[dict],
     max_pnl_pct: float = 10.0,
-    sanity_cap: float = 9999.0,
+    sanity_cap: float = 500.0,  # retained for back-compat signature; unused
 ) -> float | None:
-    """Annualized geometric mean of daily portfolio PnL%.
+    """True geometric CAGR of an equal-weight closed-trade equity curve.
 
-    Steps:
-      1. Group resolved picks by day (YYYY-MM-DD prefix of timestamp).
-      2. Sum capped per-trade pnl_pct within each day → daily_pnl[day]
-         (each trade is 1 unit of capital; daily sum = portfolio day return
-         under equal-weight sizing).
-      3. Compute mean daily return mu_d (in %).
-      4. Annualize geometrically: ((1 + mu_d/100) ^ 252 - 1) * 100.
-      5. Clamp at +/- ``sanity_cap`` (and floor at -99% = total wipeout).
+    BROKEN PREDECESSOR (the source of the 9999 sentinel): the old formula
+    annualized an *additive* sum of capped daily PnL% with the exponent
+    ``252 / trading_days``. With a short window (e.g. 8 trading days) and a
+    modestly positive additive total return, ``252/8 = 31.5`` and
+    ``(1 + total_return)^31.5`` exploded into the thousands, then got
+    ceiling-clamped to 9999 — a misleading headline.
 
-    Returns None when there are <2 days of data (insufficient sample).
+    CORRECT APPROACH (this implementation):
+      1. Build an equal-weight compounding equity curve: start at 1.0, and for
+         each closed trade in timestamp order multiply by ``(1 + capped_pnl)``.
+         This is a real geometric product, not an additive sum.
+      2. Measure the ACTUAL elapsed calendar span between the first and last
+         trade timestamp (days), not an assumed 252.
+      3. CAGR = ((final_equity / 1.0) ** (365.25 / days_elapsed) - 1) * 100.
+      4. Hard-clamp to [-99.9%, +999.9%].
+
+    Returns None when the data is too thin to annualize meaningfully:
+    < 2 trades, or an elapsed span < 30 days.
     """
     if not picks:
         return None
 
-    daily: dict[str, float] = defaultdict(float)
+    dated: list[tuple[str, float]] = []
     for p in picks:
         ts = str(p.get("timestamp") or "")
         if len(ts) < 10 or ts[4] != "-":
             continue
-        day = ts[:10]
         raw = float(p.get("pnl_pct", 0) or 0)
         capped = max(-max_pnl_pct, min(max_pnl_pct, raw))
-        daily[day] += capped
+        dated.append((ts, capped))
 
-    if len(daily) < 2:
+    if len(dated) < _ANNUALIZE_MIN_TRADES:
         return None
 
-    daily_vals = list(daily.values())
-    mean_daily = sum(daily_vals) / len(daily_vals)
-    try:
-        annualized = ((1.0 + mean_daily / 100.0) ** 252 - 1.0) * 100.0
-    except (OverflowError, ValueError):
-        annualized = sanity_cap if mean_daily > 0 else -99.0
+    dated.sort(key=lambda t: t[0])
 
-    if annualized > sanity_cap:
-        annualized = sanity_cap
-    elif annualized < -99.0:
-        annualized = -99.0
-    return round(annualized, 2)
+    # Elapsed calendar span from first to last trade, in days.
+    try:
+        first = datetime.fromisoformat(dated[0][0][:19].replace("Z", ""))
+        last = datetime.fromisoformat(dated[-1][0][:19].replace("Z", ""))
+        days_elapsed = (last - first).total_seconds() / 86400.0
+    except (ValueError, TypeError):
+        return None
+    if days_elapsed < _ANNUALIZE_MIN_DAYS:
+        return None
+
+    # Equal-weight compounding equity curve (geometric product).
+    equity = 1.0
+    for _, capped in dated:
+        equity *= (1.0 + capped / 100.0)
+        if equity <= 0:
+            equity = 1e-9  # bankrupt; floor so CAGR clamps to -99.9
+            break
+
+    return _annualize_cagr(equity, 1.0, days_elapsed)
 
 
 def _per_trade_sharpe(

@@ -1,5 +1,14 @@
 """Concentration cap check for active picks (per-symbol + HHI).
 
+Size-aware escape hatch (v3, 2026-05-22): the percentage per-symbol cap
+mechanically over-blocks low-count classes — with ~12 picks in a class,
+the 3rd pick on a symbol = 25%% > 20%% FOREX cap and gets rejected even
+though the absolute count is tiny. ``passes_concentration_cap`` now only
+rejects when BOTH the %% cap is exceeded AND the absolute post-add symbol
+count exceeds ``MIN_COUNT`` (default 3). A small book passes the %% cap;
+a large book still enforces it.
+
+
 Addresses the COMMODITY CT=F 75.6% / COT over-emission phantom-edge
 pattern (PR #961 falsification audit) and mimo's per-class concentration
 proposal — using verified-only thresholds and a clean, namespaced caller
@@ -24,22 +33,19 @@ Counts are over currently-active picks for that asset class. If the new
 pick would push the symbol's share above ``max_per_symbol_pct``, the
 caller MUST reject before sizing.
 
-Intentionally sidecar (no production caller in this commit).
-
-Wiring Plan (per CLAUDE.md Wire-Up Rule):
-    Target caller: ``audit_trail/quality_gates.py::passes_active_gate``.
-    Pick dict has ``asset_class`` and ``symbol`` already; the
-    ``active_picks`` snapshot is reachable via
-    ``alpha_engine/data/active_picks.json``. Expected wire-up PR after
-    #961 (COT dedup) merges so COMMODITY counts reflect post-dedup
-    reality, not the 75.6% CT=F over-emission artifact.
+WIRED (production caller): ``audit_trail/quality_gates.py::passes_active_gate``
+invokes ``passes_concentration_cap`` (~line 7002), guarded by the
+``CONCENTRATION_CAP_ENABLED`` kill-switch.
 
 NFA. Read-only.
 """
 from __future__ import annotations
 import os
+import logging
 from collections import Counter
 from typing import Iterable
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CAPS_PCT: dict[str, int] = {
     # 2026-05-17: CRYPTO lowered 15→10. ml_enhanced_APEUSDT_* had 7 correlated
@@ -56,6 +62,14 @@ DEFAULT_CAPS_PCT: dict[str, int] = {
 }
 
 MIN_ACTIVE_FOR_CAP = 10  # below this, do not apply cap (avoids cold-start lockout)
+
+# Size-aware escape hatch: the % cap only rejects once the absolute post-add
+# symbol count EXCEEDS this floor. Below/at it, a pick passes the % cap even
+# in a small book — fixes the FOREX/COMMODITY 0-active-picks over-block.
+# Clamped to [1, MIN_ACTIVE_FOR_CAP - 1] so it can never disable the early
+# return nor allow unbounded concentration.
+MIN_COUNT = max(1, min(int(os.getenv("CONCENTRATION_MIN_COUNT", "3")),
+                       MIN_ACTIVE_FOR_CAP - 1))
 
 
 def _class_of(p: dict) -> str:
@@ -104,10 +118,21 @@ def passes_concentration_cap(asset_class: str,
         return True, ""
     sym_after = counts.get(sym, 0) + 1
     share_after = 100.0 * sym_after / total_after
-    if share_after > cap:
+    # Size-aware: only reject when the % cap is exceeded AND the absolute
+    # post-add symbol count is above MIN_COUNT. A small book (sym_after <=
+    # MIN_COUNT) passes the % cap — the escape hatch that fixes low-count
+    # classes (FOREX/COMMODITY) emitting 0 active picks.
+    if share_after > cap and sym_after > MIN_COUNT:
         return False, (
             f"concentration_cap_blocked: {ac}/{sym} would be "
-            f"{share_after:.1f}% > {cap}% cap (n={sym_after}/{total_after})"
+            f"{share_after:.1f}% > {cap}% cap "
+            f"(n={sym_after}/{total_after}, count > MIN_COUNT={MIN_COUNT})"
+        )
+    if share_after > cap:
+        logger.debug(
+            "concentration_cap escape hatch: %s/%s at %.1f%% > %d%% cap "
+            "ALLOWED (n=%d/%d <= MIN_COUNT=%d, small-book exemption)",
+            ac, sym, share_after, cap, sym_after, total_after, MIN_COUNT,
         )
     return True, ""
 

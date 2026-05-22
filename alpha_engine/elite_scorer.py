@@ -39,10 +39,90 @@ Usage:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from pathlib import Path
 from typing import Optional
+
+_logger = logging.getLogger("elite_scorer")
+
+# ---------------------------------------------------------------------------
+# Confidence tier coercion (BUGFIX 2026-05-22)
+#
+# Several upstream pick generators (ml_crypto_predictor's live_picks_tracker,
+# polymarket_scraper, claude_gainer_ml/live_scanner) emit `confidence` as a
+# STRING TIER ('HIGH'/'MEDIUM'/'LOW') instead of a numeric probability. When
+# these picks flowed into compute_ml_replacement_score's
+#     conf = float(pick.get("confidence", 0) or 0)
+# the call raised ValueError ("could not convert string to float: 'LOW'"),
+# which bubbled up to enrich_picks_with_elite_score's catch-all and assigned
+# the silent fallback `elite_score = 25` for every affected pick. This
+# repeatedly hit the 9 BTC/ETH/SOL/XRP/ADA/AVAX/DOT/LTC/BCH picks emitted
+# by the live ML tracker on the MySQL Trading Picks Sync workflow.
+#
+# Mapping rationale: matches the empirical thresholds in
+# ml_crypto_predictor/enhanced_models/live_picks_tracker.py:391-396 where
+#   prob >= 0.75 -> HIGH, prob >= 0.65 -> MEDIUM, else LOW.
+# We use the midpoint of each band so the scorer assigns a meaningful score
+# rather than masking the value with 0 (and triggering the underconfidence
+# floor).
+# ---------------------------------------------------------------------------
+_CONFIDENCE_TIER_MAP: dict[str, float] = {
+    "HIGH": 0.80,
+    "MEDIUM": 0.68,
+    "LOW": 0.50,
+    # Generous synonyms occasionally seen in pick metadata
+    "VERY_HIGH": 0.90,
+    "ULTRA": 0.90,
+    "STRONG": 0.80,
+    "MODERATE": 0.68,
+    "WEAK": 0.50,
+    "VERY_LOW": 0.35,
+}
+
+
+def coerce_confidence(value, default: float = 0.0) -> float:
+    """Robustly convert a confidence value (numeric OR tier-string) to float.
+
+    - Numeric values are passed through float().
+    - String tier labels ('HIGH'/'MEDIUM'/'LOW' and synonyms, case-insensitive)
+      are mapped to numeric midpoints via _CONFIDENCE_TIER_MAP.
+    - Unparseable values log a WARNING and return `default` — we intentionally
+      DO NOT silently mask (the silent fallback that this replaces wiped the
+      score to 25 on 9 picks per cycle of the MySQL sync workflow).
+    """
+    if value is None or value == "":
+        return default
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        s = value.strip()
+        if not s:
+            return default
+        # Try numeric first ("0.72")
+        try:
+            return float(s)
+        except ValueError:
+            pass
+        # Try tier label
+        key = s.upper().replace("-", "_").replace(" ", "_")
+        if key in _CONFIDENCE_TIER_MAP:
+            return _CONFIDENCE_TIER_MAP[key]
+        _logger.warning(
+            "elite_scorer: unparseable confidence value %r -- using default %s",
+            value,
+            default,
+        )
+        return default
+    # Anything else (list/dict/etc.)
+    _logger.warning(
+        "elite_scorer: unexpected confidence type %s (%r) -- using default %s",
+        type(value).__name__,
+        value,
+        default,
+    )
+    return default
 
 # ---------------------------------------------------------------------------
 # Outlier symbols excluded from strategy performance stats.
@@ -623,7 +703,9 @@ def compute_ml_replacement_score(pick: dict) -> int:
     _source = (pick.get("source_system") or "").lower()
 
     # --- Confidence (source-specific calibration) ---
-    conf = float(pick.get("confidence", 0) or 0)
+    # Use coerce_confidence: handles numeric AND tier-string inputs
+    # ('HIGH'/'MEDIUM'/'LOW' from ml_crypto_predictor live_picks_tracker).
+    conf = coerce_confidence(pick.get("confidence"), default=0.0)
     
     # QUAN_ENGINE CONFIDENCE INVERSION FIX (2026-03-26)
     # Investigation: quan_engine conf 0.50-0.59 has 36.7% WR (BEST)
@@ -1580,7 +1662,11 @@ def compute_method_c_score(pick: dict, strategy_perf: Optional[dict] = None) -> 
     breakdown["ml_score"] = ml_pts
 
     # ── 3. Confidence (15% weight, 0-15 points) ──
-    conf = float(pick.get("confidence") or 0.5)
+    conf = coerce_confidence(pick.get("confidence"), default=0.5)
+    # If coercion fell back to default-on-missing (None/empty), use 0.5 as
+    # documented neutral prior. Numeric and tier inputs handled by coerce.
+    if conf == 0.0 and pick.get("confidence") in (None, "", 0, 0.0):
+        conf = 0.5
     conf = max(0.0, min(1.0, conf))
     if 0.80 <= conf <= 0.89:
         conf_pts = 15  # Sweet spot
@@ -1781,7 +1867,7 @@ def compute_elite_score(
     ]) or "copy_trader" in _ct_source or "copy_trader" in _ct_strategy \
        or _ct_source.startswith("multi_asset_")
     if _is_copy_pick:
-        raw_conf = float(pick.get("confidence", 0) or 0)
+        raw_conf = coerce_confidence(pick.get("confidence"), default=0.0)
         # Cap copy trader confidence at 0.60 — "moderate" tier, not "proven"
         # This prevents them from getting 12-15 pts in the ML component
         if raw_conf > 0.60:
@@ -2931,7 +3017,7 @@ def compute_elite_score(
     # if quality is effectively unscored and score-health says data missing,
     # clamp confidence so downstream ranking cannot treat this as high-conviction.
     try:
-        _raw_conf_guard = float(pick.get("confidence", 0) or 0)
+        _raw_conf_guard = coerce_confidence(pick.get("confidence"), default=0.0)
         if _raw_conf_guard > 1.0:
             _raw_conf_guard = _raw_conf_guard / 100.0
     except (TypeError, ValueError):
@@ -2955,7 +3041,7 @@ def compute_elite_score(
     _asset_class_upper = (pick.get("asset_class", "") or "").upper()
     _is_non_crypto_class = _asset_class_upper in ("FOREX", "EQUITY", "COMMODITY", "FUTURES", "BOND", "ETF")
     if not _is_non_crypto_class and _sym not in TIER1_COINS and _sym not in TIER2_COINS:
-        _raw_conf = float(pick.get("confidence", 0) or 0)
+        _raw_conf = coerce_confidence(pick.get("confidence"), default=0.0)
         if _raw_conf < 0.80:
             final_score = min(final_score, 45)
             breakdown["_mcap_gate_applied"] = True

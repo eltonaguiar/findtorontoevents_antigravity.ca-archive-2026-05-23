@@ -597,6 +597,18 @@ def main():
         scraper_results["ZuluTrade"] = len(zt_picks)
         print(f"  ZuluTrade: {len(zt_picks)} picks")
 
+        # CME Futures Bridge: feed live futures-agent scanner output into the
+        # non-crypto consensus engine (it reads futures_copytrader_picks.json).
+        # Wrapped — a bridge failure must log but never abort the scan run.
+        print("\n--- CME Futures Bridge (live scanner -> consensus) ---")
+        try:
+            from cme_futures_bridge import bridge_futures_picks
+            _bridged_futures = bridge_futures_picks()
+            scraper_results["CME-Futures-Bridge"] = len(_bridged_futures)
+            print(f"  CME Futures Bridge: {len(_bridged_futures)} picks bridged")
+        except Exception as e:
+            print(f"  [WARN] CME Futures Bridge failed (continuing without): {e}")
+
         # Multi-Asset Bridge: Forex, Commodity, Equity from institutional-style models
         print("\n--- Multi-Asset Bridge (Forex/Futures) ---")
         mab_picks = run_multi_asset_bridge()
