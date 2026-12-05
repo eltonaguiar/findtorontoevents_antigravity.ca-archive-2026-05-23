@@ -46,7 +46,7 @@
     
     // ========== API KEYS ==========
     // YouTube API Key (for future enhanced features)
-    const YOUTUBE_API_KEY = "AIzaSyBjZruHqjPi2I5XEkpfoNMO5LY-8pzbvgs";
+    const YOUTUBE_API_KEY = "<REDACTED>";
     
     // TMDB API Credentials (for movie data)
     const TMDB_API_KEY = "b84ff7bfe35ffad8779b77bcbbda317f";

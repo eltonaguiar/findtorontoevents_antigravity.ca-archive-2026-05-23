@@ -29,7 +29,7 @@ export const STOCK_API_KEYS = {
   RAPIDAPI: 'b1ee5c7d46msh15d35e04e051ad2p1b5e14jsncfbcbb51b443',
   
   // Google Custom Search (can be used for web scraping/search)
-  GOOGLE_CUSTOM_SEARCH: 'AIzaSyB3jhUkndfV6_c99tCh_h0byKpTjTh3ETU',
+  GOOGLE_CUSTOM_SEARCH: '<REDACTED>',
   GOOGLE_CSE_ID: 'd0432542ea931417b',
   
   // Alpaca Markets - Trading API (paper trading)
