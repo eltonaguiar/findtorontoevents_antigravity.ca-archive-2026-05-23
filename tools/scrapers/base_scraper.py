@@ -5,6 +5,7 @@ Base scraper class with common functionality for all Toronto event scrapers.
 import hashlib
 import json
 import re
+import time
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, asdict
@@ -412,15 +413,51 @@ class BaseScraper:
             "Accept-Language": "en-US,en;q=0.5"
         })
     
+    RETRY_STATUSES = (429, 502, 503, 504)
+    FETCH_MAX_ATTEMPTS = 4
+    FETCH_BACKOFF_SECONDS = 2.0
+    RETRY_AFTER_CAP_SECONDS = 30.0
+
+    def _retry_wait(self, response, attempt: int) -> float:
+        """Seconds to wait before the next attempt: Retry-After if given, else exponential backoff."""
+        retry_after = None
+        if response is not None and getattr(response, "headers", None) is not None:
+            retry_after = response.headers.get("Retry-After")
+        if retry_after:
+            try:
+                return min(max(float(retry_after), 0.0), self.RETRY_AFTER_CAP_SECONDS)
+            except (TypeError, ValueError):
+                pass
+        return self.FETCH_BACKOFF_SECONDS * (2 ** (attempt - 1))
+
     def fetch_page(self, url: str) -> Optional[BeautifulSoup]:
-        """Fetch and parse a web page"""
-        try:
-            response = self.session.get(url, timeout=30)
-            response.raise_for_status()
-            return BeautifulSoup(response.text, "html.parser")
-        except Exception as e:
-            print(f"[{self.SOURCE_NAME}] Error fetching {url}: {e}")
-            return None
+        """Fetch and parse a web page, retrying transient rate limits and 5xx errors."""
+        for attempt in range(1, self.FETCH_MAX_ATTEMPTS + 1):
+            try:
+                response = self.session.get(url, timeout=30)
+                status = getattr(response, "status_code", None)
+                if status in self.RETRY_STATUSES and attempt < self.FETCH_MAX_ATTEMPTS:
+                    wait = self._retry_wait(response, attempt)
+                    print(f"[{self.SOURCE_NAME}] HTTP {status} fetching {url} (attempt {attempt}/{self.FETCH_MAX_ATTEMPTS}); retrying in {wait:.1f}s")
+                    time.sleep(wait)
+                    continue
+                response.raise_for_status()
+                return BeautifulSoup(response.text, "html.parser")
+            except requests.HTTPError as e:
+                # A non-retryable status (e.g. 404): retrying cannot change it.
+                print(f"[{self.SOURCE_NAME}] Error fetching {url}: {e}")
+                return None
+            except requests.RequestException as e:
+                if attempt >= self.FETCH_MAX_ATTEMPTS:
+                    print(f"[{self.SOURCE_NAME}] Error fetching {url}: {e}")
+                    return None
+                wait = self._retry_wait(None, attempt)
+                print(f"[{self.SOURCE_NAME}] Error fetching {url}: {e} (attempt {attempt}/{self.FETCH_MAX_ATTEMPTS}); retrying in {wait:.1f}s")
+                time.sleep(wait)
+            except Exception as e:
+                print(f"[{self.SOURCE_NAME}] Error fetching {url}: {e}")
+                return None
+        return None
     
     def generate_event_id(self, title: str, date: str, source: str) -> str:
         """Generate a unique event ID from title + date + source"""
