@@ -51,6 +51,15 @@ whose recorded high-water covers a temporarily thinner live book reads ``ok``,
 never ``SHRUNK`` or ``UNDER``. The high-water fixes the COUNT for gating only;
 cell identity churn remains a separate task.
 
+IMPLICIT HIGH-WATER DISABLES THE OVER DETECTOR ON THE TRACKED PATH: because the
+tracked registry carries ``generated_utc`` the shipped sidecar always applies,
+``effective = max(cells, highwater)``, and the recorded high-water sits at or
+above every baseline, so ``mapped > effective`` can never be true for any of the
+9 baseline-bearing classes while the sidecar covers them - every one returns
+``ok``. Read ``ok`` as "not above the high-water", NEVER as "checked and fine".
+The ``state`` on that path is pinned by the tracked-path test in
+``tests/test_dsr_baseline_gap_report.py``.
+
 The gap between the baseline and the tested space (2026-12-24). The only
 comparison ``audit()`` makes is ``mapped > effective``, so a baseline FAR
 BELOW the space that was actually searched reads ``ok`` - and that is the
@@ -70,6 +79,13 @@ genuine OVER (baseline above the tested space) or MISSING (tested cells but
 no baseline) still exits 1. Making the gap itself gate would require
 changing ``NB_TRIALS_BY_CLASS``, which is a verdict-affecting input and is
 out of scope here.
+
+A second INFORMATIONAL field, ``highwater_state``, is
+``LIVE_CELLS_BELOW_HIGHWATER`` when the live ``cells`` reading has fallen below
+the recorded ``highwater`` - the collapse the implicit high-water hides from the
+OVER detector (``effective`` stays at the high-water, so the class still reads
+``ok``). It is likewise NOT in ``GATING_STATES`` and changes no exit code;
+it exists so a collapsed live book does not read as "checked and fine".
 
 ``--record-highwater`` also stamps each raised entry with the commit that
 established it. The sidecar claims to record "the snapshot and commit that
@@ -115,10 +131,17 @@ LEDGER_KEY = "cells"
 MIN_N = 20
 
 # The states that make --strict exit 1. The informational gap state
-# (BASELINE_BELOW_SPACE) is deliberately NOT in this tuple: it reports a
-# baseline that understates the space actually searched and must never change
-# an exit code or a live verdict. See the module docstring.
+# (BASELINE_BELOW_SPACE) and the informational collapse state
+# (LIVE_CELLS_BELOW_HIGHWATER) are deliberately NOT in this tuple: they report
+# conditions that must never change an exit code or a live verdict. See the
+# module docstring.
 GATING_STATES = ("MISSING", "UNDER", "OVER")
+
+# Informational only: the live book has collapsed BELOW the recorded high-water.
+# That is the case the implicit high-water hides from the OVER detector (live
+# cells can fall under the baseline and still read ``ok`` because effective is
+# the high-water). It is NOT a gating verdict - ``--strict`` never sees it.
+LIVE_COLLAPSED_STATE = "LIVE_CELLS_BELOW_HIGHWATER"
 
 
 def _norm(name: object) -> str:
@@ -334,6 +357,15 @@ def audit(measured: dict[str, dict]) -> list[dict]:
     ``gap_state`` is NOT part of ``GATING_STATES``: it never changes a
     ``--strict`` exit code and never moves a live verdict. It exists so the
     understated denominator is visible instead of silently reading ``ok``.
+
+    ``highwater_state`` is a second INFORMATIONAL field:
+    ``LIVE_CELLS_BELOW_HIGHWATER`` when the live ``cells`` reading has fallen
+    below the recorded ``highwater``. That is the collapse the implicit
+    high-water hides from the OVER detector - ``effective`` stays at the
+    high-water, so the class still reads ``ok`` even when the live book is now
+    below its own baseline. Like ``gap_state`` it is NOT in
+    ``GATING_STATES``; it exists so a collapsed live book does not read as
+    "checked and fine".
     """
     rows: list[dict] = []
     for cls in sorted(set(CANONICAL_ASSET_CLASSES) | set(measured)
@@ -366,13 +398,17 @@ def audit(measured: dict[str, dict]) -> list[dict]:
         # in it is `mapped`.
         gap = effective - mapped if mapped is not None else None
         gap_state = "BASELINE_BELOW_SPACE" if (gap is not None and gap > 0) else None
+        # Second informational field: live evidence collapsed below the mark
+        # that is carrying `effective`. Never gates (not in GATING_STATES).
+        highwater_state = (LIVE_COLLAPSED_STATE if hw > 0 and cells < hw else None)
         rows.append({"class": cls, "mapped": mapped, "cells": cells,
                      "highwater": hw, "effective": effective,
                      "cells_ge_20": int(m.get("cells_ge_20", 0)),
                      "book_cells": int(m.get("book_cells", 0)),
                      "ledger_cells": int(m.get("ledger_cells", 0)),
                      "state": state, "problems": problems,
-                     "gap": gap, "gap_state": gap_state})
+                     "gap": gap, "gap_state": gap_state,
+                     "highwater_state": highwater_state})
     return rows
 
 
@@ -418,7 +454,9 @@ def main(argv: list[str] | None = None) -> int:
                   f"{r['book_cells']:>6}{r['ledger_cells']:>7}"
                   f"{r['cells_ge_20']:>6}{gap_txt:>7}  {r['state']}"
                   + (f" -- {'; '.join(r['problems'])}" if r["problems"] else "")
-                  + (f" [gap: {r['gap_state']}]" if r["gap_state"] else ""))
+                  + (f" [gap: {r['gap_state']}]" if r["gap_state"] else "")
+                  + (f" [highwater: {r['highwater_state']}]"
+                     if r.get("highwater_state") else ""))
     bad = [r for r in rows if r["state"] in GATING_STATES]
     if args.strict and bad:
         return 1
